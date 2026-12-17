@@ -1,5 +1,6 @@
 import { BLEND_MODES, type Layer, type StudioDocument } from "./types";
 import { pruneAssets } from "./document";
+import { normalizeVideo } from "./video";
 import { normalizeAdjustments, isNeutral } from "./develop";
 
 export const FILE_FORMAT = "estudio";
@@ -55,6 +56,7 @@ export function parseDocument(text: string): StudioDocument {
     background: d.background ?? null, layers,
     artboards: d.artboards ?? [], assets: d.assets ?? {},
     timeline: d.timeline ?? { fps: 30, duration: 10, tracks: [] },
+    ...(d.video ? { video: normalizeVideo(d.video, d.timeline?.fps ?? 30) } : {}),
     createdAt: d.createdAt ?? Date.now(), updatedAt: d.updatedAt ?? Date.now(),
   };
 }

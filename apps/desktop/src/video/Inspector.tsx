@@ -1,0 +1,144 @@
+import { useState } from "react";
+import {
+  BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
+  setAdjustment, type Adjustments, type NumericAdjustment, type VClip,
+} from "@estudio/document";
+import { useApp } from "../store";
+import { Section } from "../components/Panels";
+import { Slider } from "../components/RevealPanels";
+import { endPatch, patchClip, patchTitle, setFps, setTransition, useVideo } from "./videoStore";
+
+const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
+const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
+
+function ClipSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, scale = 1 }: { clip: VClip; k: "x" | "y" | "scale" | "rotation" | "opacity" | "volume" | "fadeIn" | "fadeOut"; label: string; min: number; max: number; step?: number; digits?: number; reset: number; scale?: number }) {
+  return <Slider id={k} label={label} value={clip[k] * scale} min={min} max={max} step={step} digits={digits} reset={reset * scale}
+    onChange={(n) => patchClip(clip.id, { [k]: n / scale } as Partial<VClip>, true)} onDone={() => endPatch(label)} />;
+}
+
+const COLOR_KEYS: [NumericAdjustment, string, number?][] = [
+  ["exposure", "Exposición", 0.05], ["contrast", "Contraste"], ["highlights", "Luces"], ["shadows", "Sombras"],
+  ["temperature", "Temperatura"], ["tint", "Tinte"], ["saturation", "Saturación"], ["vibrance", "Intensidad"], ["vignette", "Viñeta"],
+];
+
+function ColorSection({ clip }: { clip: VClip }) {
+  const adj = clip.adjustments ?? defaultAdjustments();
+  const set = (next: Adjustments, live: boolean) => {
+    const a = isNeutral(next) ? undefined : next;
+    if (live) patchClip(clip.id, { adjustments: a }, true); else patchClip(clip.id, { adjustments: a }, false, "Color");
+  };
+  return (
+    <Section title="Color" defaultOpen={false}>
+      <div className="vid-presetrow">
+        {BUILTIN_PRESETS.slice(0, 6).map((p) => <button key={p.id} className="chipbtn" onClick={() => set(applyPreset(adj, p), false)}>{p.name}</button>)}
+      </div>
+      {COLOR_KEYS.map(([k, label, step]) => {
+        const [min, max] = RANGES[k];
+        return <Slider key={k} id={k} label={label} value={adj[k]} min={min} max={max} step={step ?? 1} digits={step ? 2 : 0}
+          onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => endPatch("Color")} />;
+      })}
+      <button className="btn sm" disabled={!clip.adjustments} onClick={() => set(normalizeAdjustments(defaultAdjustments()), false)}>Restablecer color</button>
+    </Section>
+  );
+}
+
+function TitleSection({ clip }: { clip: VClip }) {
+  const t = clip.title!;
+  return (
+    <Section title="Título">
+      <textarea className="vid-text" rows={3} value={t.text} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onBlur={() => endPatch("Editar título")} />
+      <label className="opt-line"><span>Tipografía</span>
+        <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
+      <div className="grid2">
+        <label className="opt">Tamaño <input type="number" min={8} max={600} value={t.fontSize} onChange={(e) => patchTitle(clip.id, { fontSize: Math.max(8, +e.target.value || 8) })} /></label>
+        <label className="opt">Color <input type="color" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(e) => patchTitle(clip.id, { color: e.target.value })} /></label>
+      </div>
+      <div className="row">
+        <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold })}><b>N</b></button>
+        <button className={"chip" + (t.italic ? " on" : "")} title="Cursiva" onClick={() => patchTitle(clip.id, { italic: !t.italic })}><i>K</i></button>
+        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={t.align === a ? "on" : ""} onClick={() => patchTitle(clip.id, { align: a })}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+      </div>
+      <label className="opt-line"><span>Fondo</span>
+        <span className="row"><input type="checkbox" checked={!!t.background} onChange={(e) => patchTitle(clip.id, { background: e.target.checked ? "rgba(0,0,0,.55)" : null })} /> Caja detrás del texto</span></label>
+      <div className="vid-presetrow">
+        <button className="chipbtn" onClick={() => patchClip(clip.id, { x: 0, y: 0 }, false, "Posición")}>Centro</button>
+        <button className="chipbtn" onClick={() => patchClip(clip.id, { x: 0, y: -(useApp.getState().doc!.height * 0.32) }, false, "Posición")}>Arriba</button>
+        <button className="chipbtn" onClick={() => patchClip(clip.id, { x: 0, y: useApp.getState().doc!.height * 0.32 }, false, "Posición")}>Abajo</button>
+      </div>
+    </Section>
+  );
+}
+
+function TrDuration({ clip }: { clip: VClip }) {
+  const tr = clip.transition!; const [d, setD] = useState(tr.duration);
+  return <Slider label="Duración (s)" value={d} min={0.2} max={Math.max(0.3, Math.min(3, clip.duration * 0.9))} step={0.1} digits={1} reset={1}
+    onChange={setD} onDone={() => { if (Math.abs(d - tr.duration) > 0.01) setTransition(clip.id, tr.type, d); }} />;
+}
+
+export function Inspector() {
+  const doc = useApp((s) => s.doc)!; const selected = useVideo((s) => s.selected);
+  const v = getVideo(doc); const f = selected.length === 1 ? findClip(v, selected[0]) : null;
+  if (selected.length > 1) return <Section title="Selección"><p className="empty">{selected.length} clips seleccionados. Puedes moverlos, duplicarlos o borrarlos juntos.</p></Section>;
+  if (!f) {
+    return (
+      <Section title="Proyecto">
+        <div className="vid-facts">
+          <div><span>Tamaño</span><b>{doc.width} × {doc.height}</b></div>
+          <div><span>Duración</span><b>{formatTimecode(projectDuration(v), v.fps)}</b></div>
+          <div><span>Clips</span><b>{v.tracks.reduce((n, t) => n + t.clips.length, 0)}</b></div>
+        </div>
+        <label className="opt-line"><span>Fotogramas por segundo</span>
+          <select value={v.fps} onChange={(e) => setFps(+e.target.value)} data-testid="fps">{[24, 25, 30, 50, 60].map((n) => <option key={n} value={n}>{n} fps</option>)}</select></label>
+        <p className="empty">Selecciona un clip en la línea de tiempo para ajustar su posición, audio, color o título.</p>
+      </Section>
+    );
+  }
+  const { clip, track } = f; const m = clip.mediaId ? v.media[clip.mediaId] : undefined;
+  const visual = clip.kind === "title" || m?.kind === "video" || m?.kind === "image";
+  const sound = !!m && m.kind !== "image" && m.hasAudio;
+  const dissolveFrom = clip.transition;
+  return (
+    <>
+      <Section title="Clip">
+        <input className="vid-name" value={clip.name} aria-label="Nombre del clip" onChange={(e) => patchClip(clip.id, { name: e.target.value }, true)} onBlur={() => endPatch("Renombrar clip")} />
+        <div className="vid-facts">
+          <div><span>Inicio</span><b>{formatTimecode(clip.start, v.fps)}</b></div>
+          <div><span>Duración</span><b>{formatTimecode(clip.duration, v.fps)}</b></div>
+          <div><span>Pista</span><b>{track.name}</b></div>
+        </div>
+      </Section>
+      {visual && (
+        <Section title="Transformar">
+          <ClipSlider clip={clip} k="opacity" label="Opacidad" min={0} max={100} reset={1} scale={100} />
+          <ClipSlider clip={clip} k="scale" label="Escala" min={10} max={400} reset={1} scale={100} />
+          <ClipSlider clip={clip} k="x" label="Posición X" min={-doc.width} max={doc.width} reset={0} />
+          <ClipSlider clip={clip} k="y" label="Posición Y" min={-doc.height} max={doc.height} reset={0} />
+          <ClipSlider clip={clip} k="rotation" label="Rotación" min={-180} max={180} reset={0} />
+        </Section>
+      )}
+      <Section title="Fundidos">
+        <ClipSlider clip={clip} k="fadeIn" label="Fundido de entrada (s)" min={0} max={Math.min(5, clip.duration)} step={0.1} digits={1} reset={0} />
+        <ClipSlider clip={clip} k="fadeOut" label="Fundido de salida (s)" min={0} max={Math.min(5, clip.duration)} step={0.1} digits={1} reset={0} />
+        <p className="vid-help">Fundido a negro en el video y subida/bajada de volumen en el audio.</p>
+      </Section>
+      {sound && (
+        <Section title="Audio">
+          <ClipSlider clip={clip} k="volume" label="Volumen (%)" min={0} max={200} reset={1} scale={100} />
+        </Section>
+      )}
+      {(dissolveFrom || (visual && clip.kind !== "title")) && (
+        <Section title="Transición" defaultOpen={!!dissolveFrom}>
+          {dissolveFrom ? (
+            <>
+              <div className="seg sm">{(["dissolve", "wipe", "slide"] as const).map((t) => <button key={t} className={dissolveFrom.type === t ? "on" : ""} onClick={() => setTransition(clip.id, t, dissolveFrom.duration)}>{t === "dissolve" ? "Disolver" : t === "wipe" ? "Barrido" : "Deslizar"}</button>)}</div>
+              <TrDuration key={clip.id + dissolveFrom.duration} clip={clip} />
+              <div className="row"><button className="btn sm" onClick={() => setTransition(clip.id, null)}>Quitar</button></div>
+            </>
+          ) : <p className="empty">Ve a “Transiciones” para unir este clip con el anterior.</p>}
+        </Section>
+      )}
+      {clip.kind === "title" && <TitleSection clip={clip} />}
+      {m && (m.kind === "video" || m.kind === "image") && <ColorSection clip={clip} />}
+    </>
+  );
+}

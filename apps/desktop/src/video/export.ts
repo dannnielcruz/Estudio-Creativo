@@ -1,0 +1,116 @@
+import {
+  AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
+  getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
+} from "mediabunny";
+import { audioGain, clipEnd, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { createCanvas } from "../render";
+import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
+import { decodeBlob, loadImageFor, mediaBlob } from "./mediaStore";
+
+export interface ExportOptions {
+  /** alto de salida en px (el ancho conserva la proporción); 0 = igual que el proyecto */
+  height: number;
+  quality: "media" | "alta" | "maxima";
+  onProgress?(p: { phase: "audio" | "video" | "final"; value: number }): void;
+  signal?: AbortSignal;
+}
+export interface ExportResult { blob: Blob; ext: "mp4" | "webm"; mime: string; codec: string; note?: string }
+
+const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+export class ExportCancelled extends Error { constructor() { super("Exportación cancelada"); } }
+
+/** Mezcla todo el audio del proyecto (volumen, fundidos y cruces) en un AudioBuffer estéreo de 48 kHz. */
+async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  const v = getVideo(doc); const dur = projectDuration(v); const rate = 48000;
+  const jobs = v.tracks.filter((t) => !t.muted).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
+  if (!jobs.length || dur <= 0) return null;
+  const ctx = new OfflineAudioContext(2, Math.ceil(dur * rate), rate);
+  const cache = new Map<string, AudioBuffer | null>();
+  let n = 0;
+  for (const { t, c } of jobs) {
+    if (signal?.aborted) throw new ExportCancelled();
+    const id = c.mediaId!;
+    if (!cache.has(id)) {
+      const blob = mediaBlob(id);
+      try { cache.set(id, blob ? await ctx.decodeAudioData((await blob.arrayBuffer()).slice(0)) : null); } catch { cache.set(id, null); }
+    }
+    onProgress(++n / jobs.length);
+    const buf = cache.get(id); if (!buf) continue;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); src.connect(g).connect(ctx.destination);
+    const step = 0.04; g.gain.setValueAtTime(audioGain(t, c, c.start + 1e-4), Math.max(0, c.start));
+    for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(audioGain(t, c, x), x);
+    g.gain.linearRampToValueAtTime(0, clipEnd(c));
+    src.start(c.start, c.in, c.duration);
+  }
+  return ctx.startRendering();
+}
+
+export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Promise<ExportResult> {
+  const v = getVideo(doc); const dur = projectDuration(v);
+  if (dur <= 0) throw new Error("La línea de tiempo está vacía.");
+  const ratio = doc.width / doc.height;
+  const H = even(opts.height > 0 ? opts.height : doc.height); const W = even(H * ratio);
+  const fps = v.fps;
+  const q = opts.quality === "maxima" ? QUALITY_VERY_HIGH : opts.quality === "alta" ? QUALITY_HIGH : QUALITY_MEDIUM;
+
+  // Códec: H.264 (MP4) si el sistema puede codificarlo; si no, VP9/VP8 en WebM.
+  const mp4Codec = await getFirstEncodableVideoCodec(["avc"], { width: W, height: H, frameRate: fps }).catch(() => null);
+  let format: Mp4OutputFormat | WebMOutputFormat, codec: string, ext: "mp4" | "webm", mime: string, note: string | undefined;
+  if (mp4Codec) { format = new Mp4OutputFormat(); codec = "avc"; ext = "mp4"; mime = "video/mp4"; }
+  else {
+    const web = await getFirstEncodableVideoCodec(["vp9", "vp8", "av1"], { width: W, height: H, frameRate: fps });
+    if (!web) throw new Error("Este equipo no puede codificar video. Actualiza la app o el sistema.");
+    format = new WebMOutputFormat(); codec = web; ext = "webm"; mime = "video/webm";
+    note = "Este equipo no puede escribir H.264, así que se exportó como WebM.";
+  }
+
+  opts.onProgress?.({ phase: "audio", value: 0 });
+  const audio = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal);
+
+  const target = new BufferTarget();
+  const output = new Output({ format, target });
+  const canvas = createCanvas(W, H); const ctx = canvas.getContext("2d", { alpha: false })!;
+  const vsrc = new CanvasSource(canvas, { codec: codec as any, bitrate: q });
+  output.addVideoTrack(vsrc, { frameRate: fps });
+  let asrc: AudioBufferSource | null = null;
+  if (audio) {
+    const ac = await getFirstEncodableAudioCodec(ext === "mp4" ? ["aac", "opus"] : ["opus", "vorbis"], { numberOfChannels: 2, sampleRate: 48000 }).catch(() => null);
+    if (ac) { asrc = new AudioBufferSource({ codec: ac, bitrate: QUALITY_HIGH }); output.addAudioTrack(asrc); }
+    else note = (note ? note + " " : "") + "Este equipo no puede codificar el audio: el video salió sin sonido.";
+  }
+  await output.start();
+  if (asrc && audio) { await asrc.add(audio); asrc.close(); }
+
+  const pool = new MediaPool(() => null);
+  const src: DrawSource = { video: (c) => (pool.entry(c.id)?.el as HTMLVideoElement) ?? null, image: (id) => images.get(id) ?? null };
+  const images = new Map<string, HTMLImageElement>();
+  try {
+    const total = Math.max(1, Math.round(dur * fps));
+    for (let i = 0; i < total; i++) {
+      if (opts.signal?.aborted) throw new ExportCancelled();
+      const t = i / fps; const items = frameAt(v, t);
+      const waits: Promise<void>[] = [];
+      for (const it of items) {
+        if (it.clip.kind !== "media") continue;
+        const m = v.media[it.clip.mediaId ?? ""]; if (!m) continue;
+        if (m.kind === "image") { if (!images.has(m.id)) { const im = await loadImageFor(m.id); if (im) images.set(m.id, im); } continue; }
+        const e = pool.get(it.clip, v); if (e) waits.push(seekElement(e.el, it.sourceTime, 4000));
+      }
+      await Promise.all(waits);
+      drawFrame(ctx, v, doc.width, t, src, items);
+      await vsrc.add(t, 1 / fps);
+      pool.gc(new Set(items.map((x) => x.clip.id)), 2500);
+      if (i % 4 === 0) opts.onProgress?.({ phase: "video", value: i / total });
+    }
+    vsrc.close();
+    opts.onProgress?.({ phase: "final", value: 1 });
+    await output.finalize();
+  } catch (e) {
+    try { await output.cancel(); } catch { /* ya cerrado */ }
+    throw e;
+  } finally { pool.dispose(); }
+  return { blob: new Blob([target.buffer!], { type: mime }), ext, mime, codec, note };
+}
+
+export { decodeBlob };

@@ -1,3 +1,5 @@
+import type { VideoProject } from "./video";
+
 export type BlendMode =
   | "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten"
   | "color-dodge" | "color-burn" | "hard-light" | "soft-light"
@@ -136,6 +138,8 @@ export interface StudioDocument {
   artboards: Artboard[];
   assets: Record<string, Asset>;
   timeline: Timeline;
+  /** Espacio de Video: medios, pistas y clips (ver video.ts). */
+  video?: VideoProject;
   createdAt: number;
   updatedAt: number;
 }

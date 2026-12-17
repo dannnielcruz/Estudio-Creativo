@@ -9,3 +9,4 @@ export * from "./boolean";
 export * from "./vector";
 export * from "./svg";
 export * from "./develop";
+export * from "./video";

@@ -1,0 +1,157 @@
+import { create } from "zustand";
+import {
+  addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
+  placeClip, projectDuration, removeMedia, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
+  type MediaItem, type TitleStyle, type TransitionType, type VClip, type VideoProject,
+} from "@estudio/document";
+import { useApp } from "../store";
+import { Player } from "./engine";
+import { importMediaFile, kindOfFile } from "./mediaStore";
+
+export type VideoTool = "select" | "razor";
+export type VideoPanel = "media" | "titles" | "transitions";
+
+interface VideoUi {
+  time: number; playing: boolean;
+  selected: string[];
+  tool: VideoTool; snap: boolean; pps: number; panel: VideoPanel;
+  missing: string[]; importing: number;
+  exportOpen: boolean;
+  set(p: Partial<Omit<VideoUi, "set">>): void;
+}
+
+export const useVideo = create<VideoUi>((set) => ({
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false,
+  set: (p) => set(p),
+}));
+
+const video = (): VideoProject => { const d = useApp.getState().doc; return d ? getVideo(d) : createVideoProject(); };
+
+export const player = new Player({
+  project: video,
+  size: () => { const d = useApp.getState().doc; const w = d?.width ?? 1920, h = d?.height ?? 1080; const k = Math.min(1, 1280 / w); return { w: Math.round(w * k) & ~1, h: Math.round(h * k) & ~1, projW: w }; },
+  onTime: (t) => { if (useVideo.getState().time !== t) useVideo.setState({ time: t }); },
+  onState: (playing) => useVideo.setState({ playing }),
+});
+
+// ---------- Transporte ----------
+let rateIdx = 0; const RATES = [1, 2, 4];
+export const transport = {
+  toggle() { if (player.playing) player.pause(); else { rateIdx = 0; player.play(1, 1); } },
+  pause() { player.pause(); },
+  goto(t: number) { if (player.playing) player.pause(); void player.seek(t); },
+  step(frames: number) { const fps = video().fps; transport.goto(Math.max(0, player.time + frames / fps)); },
+  forward() { rateIdx = player.playing && player.direction === 1 ? Math.min(RATES.length - 1, rateIdx + 1) : 0; player.play(RATES[rateIdx], 1); },
+  backward() { rateIdx = player.playing && player.direction === -1 ? Math.min(RATES.length - 1, rateIdx + 1) : 0; player.play(RATES[rateIdx], -1); },
+  end() { transport.goto(projectDuration(video())); },
+};
+
+// ---------- Edición (todo pasa por commit: deshacer/rehacer incluido) ----------
+const app = () => useApp.getState();
+const sel = () => useVideo.getState().selected;
+const select = (ids: string[]) => useVideo.setState({ selected: ids });
+
+export function edit(label: string, fn: (v: VideoProject) => VideoProject) {
+  app().commit(label, (d) => updateVideo(d, fn));
+  setTimeout(() => player.refresh(), 0);
+}
+
+/** Pista destino adecuada para un medio: la primera con hueco en `start`, o la primera del tipo. */
+function trackFor(v: VideoProject, kind: "video" | "audio", start: number, duration: number): string {
+  const tracks = v.tracks.filter((t) => t.kind === kind && !t.locked);
+  const free = tracks.find((t) => !t.clips.some((c) => c.start < start + duration - 0.05 && clipEnd(c) > start + 0.05));
+  return (free ?? tracks[0] ?? v.tracks.find((t) => t.kind === kind)!).id;
+}
+
+export async function importFiles(files: File[], opts: { addToTimeline?: boolean; at?: number } = {}) {
+  const ui = useVideo.getState(); ui.set({ importing: ui.importing + files.length });
+  const items: MediaItem[] = [];
+  for (const f of files) {
+    if (!kindOfFile(f)) { app().toast(`“${f.name}” no es un video, audio ni imagen compatible.`, "error"); continue; }
+    const it = await importMediaFile(f);
+    if (it) items.push(it); else app().toast(`No se pudo leer “${f.name}”. Prueba con MP4, MOV o WebM.`, "error");
+    useVideo.setState((s) => ({ importing: Math.max(0, s.importing - 1) }));
+  }
+  if (!items.length) { useVideo.setState({ importing: 0 }); return; }
+  edit(items.length > 1 ? "Importar medios" : "Importar medio", (v) => {
+    let p = v; for (const it of items) p = addMedia(p, it);
+    if (opts.addToTimeline) { let at = opts.at ?? player.time; for (const it of items) { const c = newMediaClip(it, at); p = placeClip(p, trackFor(p, it.kind === "audio" ? "audio" : "video", at, c.duration), c); at += c.duration; } }
+    return p;
+  });
+  useVideo.setState({ importing: 0 });
+  app().toast(items.length > 1 ? `${items.length} medios importados` : "Medio importado");
+}
+
+export function addToTimeline(mediaId: string, trackId?: string, at?: number) {
+  const v = video(); const m = v.media[mediaId]; if (!m) return;
+  const start = at ?? player.time; const c = newMediaClip(m, start);
+  const want = v.tracks.find((t) => t.id === trackId);
+  const tid = want && clipFitsTrack(v, c, want) ? want.id : trackFor(v, m.kind === "audio" ? "audio" : "video", start, c.duration);
+  edit("Añadir clip", (p) => placeClip(p, tid, c));
+  select([c.id]);
+}
+
+export function deleteMedia(id: string) { edit("Quitar medio", (v) => removeMedia(v, id)); select(sel().filter((s) => !!findClip(video(), s))); }
+
+export function splitAtPlayhead() {
+  const v = video(); const t = player.time;
+  const targets = sel().length ? sel() : v.tracks.flatMap((tr) => tr.clips.filter((c) => c.start < t && clipEnd(c) > t).map((c) => c.id));
+  const ids: string[] = [];
+  let did = false;
+  edit("Cortar", (p) => { let cur = p; for (const id of targets) { const r = splitClip(cur, id, t); if (r.newId) { cur = r.video; ids.push(r.newId); did = true; } } return cur; });
+  if (did) select(ids.length ? ids : sel()); else app().toast("Coloca el cabezal sobre un clip para cortarlo.");
+}
+
+export function splitClipAt(id: string, t: number) {
+  let nid: string | null = null;
+  edit("Cortar", (p) => { const r = splitClip(p, id, t); nid = r.newId; return r.video; });
+  if (nid) select([nid]);
+}
+
+export function deleteSelected(ripple: boolean) {
+  const ids = sel(); if (!ids.length) return;
+  edit(ripple ? "Borrar y cerrar hueco" : "Borrar clip", (v) => deleteClips(v, ids, ripple)); select([]);
+}
+
+export function duplicateSelected() {
+  const ids: string[] = [];
+  edit("Duplicar clip", (v) => { let cur = v; for (const id of sel()) { const r = duplicateClip(cur, id); cur = r.video; if (r.newId) ids.push(r.newId); } return cur; });
+  if (ids.length) select(ids);
+}
+
+export function patchClip(id: string, patch: Partial<VClip>, live = false, label = "Editar clip") {
+  const fn = (d: any) => updateVideo(d, (v) => updateClip(v, id, patch));
+  if (live) { app().preview(fn); player.refresh(); } else { app().commit(label, fn); setTimeout(() => player.refresh(), 0); }
+}
+export const endPatch = (label: string) => { app().endPreview(label); setTimeout(() => player.refresh(), 0); };
+
+export function patchTitle(id: string, patch: Partial<TitleStyle>, live = false) {
+  const f = findClip(video(), id); if (!f?.clip.title) return;
+  const title = { ...f.clip.title, ...patch };
+  patchClip(id, { title, name: patch.text !== undefined ? (title.text.split("\n")[0].slice(0, 28) || "Título") : f.clip.name }, live, "Editar título");
+}
+
+export function addTitle(style: Partial<TitleStyle> = {}, over: Partial<VClip> = {}, text = "Tu título") {
+  const v = video(); const t = player.time;
+  const c = newTitleClip(t, 4, { text, ...style }, over);
+  const topVideo = [...v.tracks].reverse().find((tr) => tr.kind === "video" && !tr.locked);
+  const tid = (topVideo && !topVideo.clips.some((x) => x.start < t + 3.95 && clipEnd(x) > t + 0.05)) ? topVideo.id : trackFor(v, "video", t, 4);
+  edit("Añadir título", (p) => placeClip(p, tid, c)); select([c.id]);
+}
+
+export function setTransition(clipId: string, type: TransitionType | null, duration = 1) {
+  const v = video();
+  if (type === null) { edit("Quitar transición", (p) => removeTransition(p, clipId)); return; }
+  if (!applyTransition(v, clipId, type, duration)) { app().toast("La transición necesita otro clip pegado justo antes, en la misma pista."); return; }
+  edit("Transición", (p) => applyTransition(p, clipId, type, duration) ?? p);
+}
+
+export const trackActions = {
+  add: (kind: "video" | "audio") => edit(kind === "video" ? "Nueva pista de video" : "Nueva pista de audio", (v) => addTrack(v, kind)),
+  remove: (id: string) => edit("Quitar pista", (v) => removeTrack(v, id)),
+  patch: (id: string, p: Partial<{ muted: boolean; hidden: boolean; locked: boolean; name: string }>) => edit("Pista", (v) => updateTrack(v, id, p)),
+};
+
+export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }
+
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };

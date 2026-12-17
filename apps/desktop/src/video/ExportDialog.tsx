@@ -1,0 +1,55 @@
+import { useRef, useState } from "react";
+import { getVideo, projectDuration, formatDuration } from "@estudio/document";
+import { useApp } from "../store";
+import { saveFile } from "../platform";
+import { ExportCancelled, exportVideo, type ExportResult } from "./export";
+import { transport, useVideo } from "./videoStore";
+
+const SIZES = [{ h: 0, label: "Igual que el proyecto" }, { h: 2160, label: "4K (2160p)" }, { h: 1080, label: "Full HD (1080p)" }, { h: 720, label: "HD (720p)" }, { h: 480, label: "480p" }];
+const QUALITIES = [{ id: "media", label: "Estándar" }, { id: "alta", label: "Alta" }, { id: "maxima", label: "Máxima" }] as const;
+
+export function ExportDialog() {
+  const doc = useApp((s) => s.doc)!; const set = useVideo((s) => s.set);
+  const v = getVideo(doc); const dur = projectDuration(v);
+  const [h, setH] = useState(0); const [q, setQ] = useState<(typeof QUALITIES)[number]["id"]>("alta");
+  const [state, setState] = useState<"idle" | "working" | "done" | "error">("idle");
+  const [prog, setProg] = useState({ phase: "audio", value: 0 }); const [msg, setMsg] = useState(""); const [res, setRes] = useState<ExportResult | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const close = () => { abort.current?.abort(); set({ exportOpen: false }); };
+
+  const start = async () => {
+    transport.pause(); setState("working"); setMsg(""); abort.current = new AbortController();
+    try {
+      const r = await exportVideo(doc, { height: h, quality: q, signal: abort.current.signal, onProgress: (p) => setProg(p) });
+      setRes(r);
+      const saved = await saveFile({ blob: r.blob, defaultName: `${doc.name}.${r.ext}`, filterName: r.ext === "mp4" ? "Video MP4" : "Video WebM", extensions: [r.ext] });
+      setState("done"); setMsg(saved ? (r.note ?? "") : "Exportación lista. No se guardó el archivo.");
+    } catch (e) {
+      if (e instanceof ExportCancelled) { setState("idle"); return; }
+      setState("error"); setMsg((e as Error).message || "No se pudo exportar el video.");
+    }
+  };
+  const pct = Math.round((prog.phase === "audio" ? prog.value * 0.1 : prog.phase === "video" ? 0.1 + prog.value * 0.9 : 1) * 100);
+  return (
+    <div className="vid-modal" role="dialog" aria-modal="true" aria-label="Exportar video" onPointerDown={(e) => { if (e.target === e.currentTarget && state !== "working") close(); }}>
+      <div className="vid-dialog" data-testid="export-dialog">
+        <h2>Exportar video</h2>
+        {dur <= 0 ? <p className="empty">La línea de tiempo está vacía. Añade clips para poder exportar.</p> : (
+          <>
+            <div className="vid-facts"><div><span>Duración</span><b>{formatDuration(dur)}</b></div><div><span>Fotogramas</span><b>{v.fps} fps</b></div><div><span>Formato</span><b>MP4 (H.264)</b></div></div>
+            <label className="opt-line"><span>Tamaño</span><select value={h} disabled={state === "working"} onChange={(e) => setH(+e.target.value)} data-testid="export-size">{SIZES.map((s) => <option key={s.h} value={s.h}>{s.label}</option>)}</select></label>
+            <label className="opt-line"><span>Calidad</span><div className="seg sm">{QUALITIES.map((o) => <button key={o.id} className={q === o.id ? "on" : ""} disabled={state === "working"} onClick={() => setQ(o.id)}>{o.label}</button>)}</div></label>
+          </>
+        )}
+        {state === "working" && <div className="vid-progress" data-testid="export-progress"><div style={{ width: `${pct}%` }} /><span>{prog.phase === "audio" ? "Preparando audio…" : prog.phase === "video" ? `Creando video… ${pct}%` : "Terminando…"}</span></div>}
+        {state === "done" && <p className="vid-ok" data-testid="export-done">Video exportado{res ? ` (${res.ext.toUpperCase()}, ${(res.blob.size / 1048576).toFixed(1)} MB)` : ""}. {msg}</p>}
+        {state === "error" && <p className="vid-err">{msg}</p>}
+        <div className="vid-dialog-actions">
+          {state === "working" ? <button className="btn" onClick={() => abort.current?.abort()}>Cancelar exportación</button>
+            : <><button className="btn" onClick={close}>{state === "done" ? "Cerrar" : "Cancelar"}</button>
+              {state !== "done" && dur > 0 && <button className="btn primary" onClick={start} data-testid="export-start">Exportar</button>}</>}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,3 +1,4 @@
+import type { UiData } from "./ui/types";
 export type BlendMode =
   | "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten"
   | "color-dodge" | "color-burn" | "hard-light" | "soft-light"
@@ -140,6 +141,8 @@ export interface StudioDocument {
   timeline: Timeline;
   /** Composiciones y fotogramas clave del espacio Motion (opcional). */
   motion?: Motion;
+  /** Diseño de interfaces (espacio UI / Web). Ausente hasta que se usa. */
+  ui?: UiData;
   createdAt: number;
   updatedAt: number;
 }

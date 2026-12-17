@@ -23,7 +23,7 @@ export const WORKSPACES: WorkspaceInfo[] = [
     icon: "sliders", createTitle: "Revelar y organizar fotos", presetGroup: "print", presetId: "a4" },
   { id: "video", label: "Video", tagline: "Corta, une y exporta videos", accent: "#a855f7", ready: true,
     icon: "film", createTitle: "Editar un video", presetGroup: "video", presetId: "hd" },
-  { id: "motion", label: "Motion", tagline: "Anima textos, formas y gráficos", accent: "#ec4899", ready: false,
+  { id: "motion", label: "Motion", tagline: "Anima textos, formas y gráficos", accent: "#ec4899", ready: true,
     icon: "play", createTitle: "Crear una animación", presetGroup: "video", presetId: "hd" },
   { id: "ui", label: "UI / Web", tagline: "Diseña apps y sitios web", accent: "#22c55e", ready: false,
     icon: "layout", createTitle: "Diseñar una app o sitio web", presetGroup: "web", presetId: "web-desktop" },

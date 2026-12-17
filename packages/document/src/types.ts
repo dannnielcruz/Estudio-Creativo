@@ -127,6 +127,8 @@ export interface Timeline {
   tracks: { id: string; name: string; kind: "video" | "audio" | "motion"; clips: unknown[] }[];
 }
 
+import type { Motion } from "./motion";
+
 export interface StudioDocument {
   id: string;
   name: string;
@@ -140,6 +142,8 @@ export interface StudioDocument {
   timeline: Timeline;
   /** Espacio de Video: medios, pistas y clips (ver video.ts). */
   video?: VideoProject;
+  /** Composiciones y fotogramas clave del espacio Motion (opcional). */
+  motion?: Motion;
   createdAt: number;
   updatedAt: number;
 }

@@ -8,7 +8,7 @@ import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore"
 import {
   addToTimeline, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
-import { VIcon } from "./VIcon";
+import { Icon } from "../components/Icon";
 
 const HEAD_W = 148, RULER_H = 28, ROW_V = 58, ROW_A = 46;
 const rowH = (t: VTrack) => (t.kind === "video" ? ROW_V : ROW_A);
@@ -55,7 +55,7 @@ function ClipView({ clip, track, project, pps, selected, razor, onDown }: ClipPr
     <div className={cls} style={style} data-clip={clip.id} data-testid="clip" title={`${clip.name} · ${formatDuration(clip.duration)}`}
       onPointerDown={(e) => onDown(e, "move")}>
       {m && (m.kind === "audio" || m.hasAudio) && width > 8 && <Wave mediaId={m.id} from={clip.in} duration={clip.duration} width={width} height={m.kind === "audio" ? h : Math.round(h * 0.38)} />}
-      {clip.transition && <div className="clip-tr" style={{ width: clip.transition.duration * pps }} title="Transición"><VIcon name={clip.transition.type === "dissolve" ? "dissolve" : clip.transition.type === "wipe" ? "wipe" : "slide"} size={12} /></div>}
+      {clip.transition && <div className="clip-tr" style={{ width: clip.transition.duration * pps }} title="Transición"><Icon name={clip.transition.type === "dissolve" ? "dissolve" : clip.transition.type === "wipe" ? "wipe" : "slide"} size={12} /></div>}
       {clip.fadeIn > 0 && <svg className="clip-fade in" width={clip.fadeIn * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 0,10" /></svg>}
       {clip.fadeOut > 0 && <svg className="clip-fade out" width={clip.fadeOut * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 10,10" /></svg>}
       <div className="clip-label"><span>{clip.name}</span>{missing && <b> · falta el archivo</b>}</div>
@@ -219,21 +219,21 @@ export function Timeline() {
     <div className="vid-timeline" data-testid="timeline">
       <div className="tl-toolbar">
         <div className="seg sm">
-          <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)"><VIcon name="cursor" size={14} /> Seleccionar</button>
-          <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" data-testid="razor"><VIcon name="razor" size={14} /> Cuchilla</button>
+          <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)"><Icon name="cursor" size={14} /> Seleccionar</button>
+          <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" data-testid="razor"><Icon name="razor" size={14} /> Cuchilla</button>
         </div>
         <span className="vsep" />
-        <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" data-testid="split"><VIcon name="scissors" size={14} /> Cortar</button>
-        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" data-testid="delete"><VIcon name="trash" size={14} /> Borrar</button>
-        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" data-testid="ripple"><VIcon name="ripple" size={14} /> Borrar y unir</button>
-        <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)"><VIcon name="copy" size={14} /> Duplicar</button>
+        <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" data-testid="split"><Icon name="scissors" size={14} /> Cortar</button>
+        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" data-testid="delete"><Icon name="trash" size={14} /> Borrar</button>
+        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" data-testid="ripple"><Icon name="ripple" size={14} /> Borrar y unir</button>
+        <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)"><Icon name="copy" size={14} /> Duplicar</button>
         <span className="vsep" />
-        <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" data-testid="snap"><VIcon name="magnet" size={14} /> Imán</button>
+        <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" data-testid="snap"><Icon name="magnet" size={14} /> Imán</button>
         <span className="grow" />
-        <button className="vbtn sm" onClick={() => setZoom(pps / 1.4)} title="Alejar"><VIcon name="zoomOut" size={16} /></button>
+        <button className="vbtn sm" onClick={() => setZoom(pps / 1.4)} title="Alejar"><Icon name="zoomOut" size={16} /></button>
         <input type="range" className="tl-zoom" min={Math.log(4)} max={Math.log(400)} step={0.01} value={Math.log(pps)} onChange={(e) => setZoom(Math.exp(+e.target.value))} aria-label="Zoom de la línea de tiempo" data-testid="zoom" />
-        <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)"><VIcon name="zoomIn" size={16} /></button>
-        <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana"><VIcon name="fit" size={14} /> Ajustar</button>
+        <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)"><Icon name="zoom" size={16} /></button>
+        <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana"><Icon name="fit" size={14} /> Ajustar</button>
       </div>
       <div className="tl-scroll" ref={scroller} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".clip,.tl-head,.tl-ruler")) return; set({ selected: [] }); }}>
         <div className="tl-content" style={{ width: HEAD_W + contentW }}>
@@ -247,10 +247,10 @@ export function Timeline() {
                 <b title={t.kind === "video" ? "Pista de video" : "Pista de audio"}>{t.name}</b>
                 <div className="th-btns">
                   {t.kind === "video"
-                    ? <button className={t.hidden ? "off" : ""} title={t.hidden ? "Mostrar pista" : "Ocultar pista"} onClick={() => trackActions.patch(t.id, { hidden: !t.hidden })}><VIcon name={t.hidden ? "eyeOff" : "eye"} size={14} /></button>
-                    : <button className={t.muted ? "off" : ""} title={t.muted ? "Activar sonido" : "Silenciar pista"} onClick={() => trackActions.patch(t.id, { muted: !t.muted })}><VIcon name={t.muted ? "mute" : "volume"} size={14} /></button>}
-                  <button className={t.locked ? "off" : ""} title={t.locked ? "Desbloquear pista" : "Bloquear pista"} onClick={() => trackActions.patch(t.id, { locked: !t.locked })}><VIcon name="lock" size={14} /></button>
-                  {project.tracks.filter((x) => x.kind === t.kind).length > 1 && !t.clips.length && <button className="rm" title="Quitar pista vacía" onClick={() => trackActions.remove(t.id)}><VIcon name="x" size={14} /></button>}
+                    ? <button className={t.hidden ? "off" : ""} title={t.hidden ? "Mostrar pista" : "Ocultar pista"} onClick={() => trackActions.patch(t.id, { hidden: !t.hidden })}><Icon name={t.hidden ? "eyeOff" : "eye"} size={14} /></button>
+                    : <button className={t.muted ? "off" : ""} title={t.muted ? "Activar sonido" : "Silenciar pista"} onClick={() => trackActions.patch(t.id, { muted: !t.muted })}><Icon name={t.muted ? "mute" : "volume"} size={14} /></button>}
+                  <button className={t.locked ? "off" : ""} title={t.locked ? "Desbloquear pista" : "Bloquear pista"} onClick={() => trackActions.patch(t.id, { locked: !t.locked })}><Icon name="lock" size={14} /></button>
+                  {project.tracks.filter((x) => x.kind === t.kind).length > 1 && !t.clips.length && <button className="rm" title="Quitar pista vacía" onClick={() => trackActions.remove(t.id)}><Icon name="x" size={14} /></button>}
                 </div>
               </div>
               <div className="tl-lane" style={{ width: contentW }} ref={(el) => { if (el) lanes.current.set(t.id, el); else lanes.current.delete(t.id); }}

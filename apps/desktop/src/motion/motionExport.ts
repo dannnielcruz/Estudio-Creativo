@@ -1,5 +1,6 @@
-import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from "mp4-muxer";
-import { Muxer as WebmMuxer, ArrayBufferTarget as WebmTarget } from "webm-muxer";
+import {
+  BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, getFirstEncodableVideoCodec,
+} from "mediabunny";
 import {
   GifEncoder, buildPalette, encodeApng, exportLottie, type Composition, type StudioDocument,
 } from "@estudio/document";
@@ -42,43 +43,31 @@ const frameCount = (comp: Composition) => Math.max(1, Math.round(comp.duration *
 const toBlobAsync = (c: HTMLCanvasElement, type = "image/png") => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("No se pudo crear la imagen"))), type));
 
 async function exportVideo(kind: "mp4" | "webm", doc: StudioDocument, comp: Composition, o: ExportOptions): Promise<ExportResult> {
-  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined")
-    throw new Error("Este sistema no puede codificar video aquí. Prueba con GIF, PNG animado o Lottie.");
   const fc = frameCanvas(doc, o.scale, true);
   const { w, h } = fc; const fps = comp.fps;
-  const bitrate = Math.min(40e6, Math.max(1.5e6, Math.round(w * h * fps * 0.12)));
-  const tries = kind === "mp4"
-    ? [{ codec: "avc1.640034" }, { codec: "avc1.640028" }, { codec: "avc1.4d0028" }, { codec: "avc1.42001f" }]
-    : [{ codec: "vp09.00.10.08" }, { codec: "vp8" }];
-  let cfg: VideoEncoderConfig | null = null;
-  for (const t of tries) {
-    const c: VideoEncoderConfig = { codec: t.codec, width: w, height: h, bitrate, framerate: fps, ...(kind === "mp4" ? { avc: { format: "avc" as const } } : {}) };
-    try { const s = await VideoEncoder.isConfigSupported(c); if (s.supported) { cfg = s.config as VideoEncoderConfig; break; } } catch { /* siguiente */ }
-  }
-  if (!cfg) throw new Error(kind === "mp4" ? "Este sistema no puede crear MP4. Prueba con WebM o GIF." : "Este sistema no puede crear WebM. Prueba con MP4 o GIF.");
-  const target = kind === "mp4" ? new Mp4Target() : new WebmTarget();
-  const muxer: any = kind === "mp4"
-    ? new Mp4Muxer({ target: target as Mp4Target, video: { codec: "avc", width: w, height: h }, fastStart: "in-memory" })
-    : new WebmMuxer({ target: target as WebmTarget, video: { codec: cfg.codec.startsWith("vp09") ? "V_VP9" : "V_VP8", width: w, height: h, frameRate: fps } });
-  let failure: Error | null = null;
-  const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { failure = e as Error; } });
-  enc.configure(cfg);
+  const codec = await getFirstEncodableVideoCodec(kind === "mp4" ? ["avc"] : ["vp9", "vp8"], { width: w, height: h, frameRate: fps }).catch(() => null);
+  if (!codec) throw new Error(kind === "mp4" ? "Este sistema no puede crear MP4. Prueba con WebM o GIF." : "Este sistema no puede crear WebM. Prueba con MP4 o GIF.");
+  const target = new BufferTarget();
+  const output = new Output({ format: kind === "mp4" ? new Mp4OutputFormat() : new WebMOutputFormat(), target });
+  const src = new CanvasSource(fc.c, { codec, bitrate: QUALITY_HIGH });
+  output.addVideoTrack(src, { frameRate: fps });
+  await output.start();
   const n = frameCount(comp);
-  for (let i = 0; i < n; i++) {
-    if (o.signal?.cancelled) { enc.close(); throw new Error("Exportación cancelada"); }
-    if (failure) throw failure;
-    drawFrame(fc, doc, comp, i / fps, true);
-    const frame = new VideoFrame(fc.c, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
-    enc.encode(frame, { keyFrame: i % Math.max(1, Math.round(fps * 2)) === 0 });
-    frame.close();
-    while (enc.encodeQueueSize > 6) await tick();
-    if (i % 4 === 0) { o.onProgress(i / n); await tick(); }
+  try {
+    for (let i = 0; i < n; i++) {
+      if (o.signal?.cancelled) throw new Error("Exportación cancelada");
+      drawFrame(fc, doc, comp, i / fps, true);
+      await src.add(i / fps, 1 / fps);
+      if (i % 4 === 0) { o.onProgress(i / n); await tick(); }
+    }
+    src.close();
+    await output.finalize();
+  } catch (e) {
+    try { await output.cancel(); } catch { /* ya cerrado */ }
+    throw e;
   }
-  await enc.flush(); enc.close();
-  if (failure) throw failure;
-  muxer.finalize();
   const mime = kind === "mp4" ? "video/mp4" : "video/webm";
-  return { blob: new Blob([(target as Mp4Target).buffer], { type: mime }), ext: kind, mime, warnings: [] };
+  return { blob: new Blob([target.buffer!], { type: mime }), ext: kind, mime, warnings: [] };
 }
 
 async function exportGif(doc: StudioDocument, comp: Composition, o: ExportOptions): Promise<ExportResult> {

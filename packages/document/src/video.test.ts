@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addMedia, addTrack, applyTransition, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
-  fadeEnvelope, findClip, findFreeStart, formatTimecode, frameAt, moveClip, newMediaClip, newTitleClip, parseDocument,
+  fadeEnvelope, findClip, findFreeStart, formatTimecode, frameAt, getVideo, moveClip, newMediaClip, newTitleClip, parseDocument,
   placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
   trimClip, updateClip, updateVideo, type MediaItem, type VideoProject,
 } from "./index";
@@ -299,9 +299,9 @@ describe("video: guardado", () => {
     const m = vid("m1");
     d = updateVideo(d, () => placeClip(addMedia(v0, m), v0.tracks[0].id, newMediaClip(m, 1, { duration: 3 })));
     const back = parseDocument(serializeDocument(d));
-    expect(back.video!.fps).toBe(24);
+    expect(back.timeline.fps).toBe(24);
     expect(back.video!.tracks[0].clips[0].start).toBe(1);
-    expect(back.video!.media.m1.name).toBe("m1.mp4");
+    expect(back.timeline.media.m1.name).toBe("m1.mp4");
   });
 
   it("los documentos sin video siguen abriendo", () => {
@@ -312,9 +312,55 @@ describe("video: guardado", () => {
   it("repara clips con campos faltantes", () => {
     const d = createDocument();
     const raw = JSON.parse(serializeDocument(d));
-    raw.document.video = { fps: 25, media: {}, tracks: [{ kind: "video", clips: [{ start: 2, duration: 3 }] }] };
+    raw.document.video = { tracks: [{ kind: "video", clips: [{ start: 2, duration: 3 }] }] };
     const back = parseDocument(JSON.stringify(raw));
     const c = back.video!.tracks[0].clips[0];
     expect([c.volume, c.opacity, c.scale, c.fadeIn]).toEqual([1, 1, 1, 0]);
+  });
+});
+
+describe("modelo común: migración v1 → v2", () => {
+  const v1 = (extra: any) => JSON.stringify({
+    format: "estudio", version: 1, savedAt: 1,
+    document: { id: "d", name: "Viejo", width: 100, height: 100, layers: [], artboards: [], assets: {}, timeline: { fps: 30, duration: 10, tracks: [] }, ...extra },
+  });
+
+  it("mueve fps y medios de doc.video al reloj compartido", () => {
+    const m = vid("m1");
+    const back = parseDocument(v1({ video: { fps: 24, media: { m1: m }, tracks: [{ kind: "video", clips: [] }] } }));
+    expect(back.timeline).toEqual({ fps: 24, media: { m1: m } });
+    expect((back.video as any).fps).toBeUndefined();
+    expect(back.video!.tracks).toHaveLength(1);
+  });
+
+  it("descarta el timeline de relleno (duration/tracks) sin perder fps", () => {
+    const back = parseDocument(v1({ timeline: { fps: 60, duration: 10, tracks: [{ id: "x" }] } }));
+    expect(back.timeline).toEqual({ fps: 60, media: {} });
+  });
+
+  it("motion y ui siguen abriendo", () => {
+    const back = parseDocument(v1({ motion: { version: 1, activeId: "c", comps: [{ id: "c", name: "A", fps: 30, duration: 2, anims: {} }] } }));
+    expect(back.motion!.comps).toHaveLength(1);
+  });
+
+  it("ida y vuelta v2 conserva todo y guarda versión 2", () => {
+    let d = createDocument();
+    const m = vid("m1"); const v0 = getVideo(d);
+    d = updateVideo(d, () => addMedia(v0, m));
+    const text = serializeDocument(d);
+    expect(JSON.parse(text).version).toBe(2);
+    expect(parseDocument(text).timeline.media.m1.name).toBe("m1.mp4");
+  });
+
+  it("rechaza archivos de una versión más nueva", () => {
+    expect(() => parseDocument(JSON.stringify({ format: "estudio", version: 3, document: {} }))).toThrow(/más nueva/);
+  });
+
+  it("getVideo es estable por referencia hasta que algo cambia", () => {
+    let d = createDocument();
+    d = updateVideo(d, (v) => addMedia(v, vid("m1")));
+    expect(getVideo(d)).toBe(getVideo(d));
+    const d2 = { ...d, name: "otro" };
+    expect(getVideo(d2)).toBe(getVideo(d));
   });
 });

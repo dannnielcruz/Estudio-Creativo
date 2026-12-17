@@ -41,8 +41,13 @@ V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/�
 V mover · M selección · B pincel · E borrador · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
-- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo), historial, serialización `.estudio`, presets. Probado con Vitest.
+- `packages/document`: modelo de documento puro (capas, assets, mesas, reloj y medios comunes `timeline`, slices de Video/Motion/UI), historial único, serialización `.estudio` (v2, migra v1), registro de espacios (`spaces.ts`). Probado con Vitest.
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
+
+## Arquitectura y decisiones
+- [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
+- [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
+- Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
 Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, incrustar medios en el `.estudio`, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.

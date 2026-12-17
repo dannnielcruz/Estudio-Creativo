@@ -4,7 +4,7 @@ import {
   type Composition, type KeyRef, type Keyframe, type Layer, type PropId, type StudioDocument,
 } from "@estudio/document";
 import { useApp } from "../store";
-import { MI } from "../motion/MotionIcon";
+import { Icon } from "./Icon";
 import { compOf, setProps, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { NumField, fmtTime } from "./MotionPanels";
 
@@ -101,8 +101,8 @@ export function MotionTimeline() {
     rows.push(
       <div key={l.id} className={"mt-row layer" + (isActive ? " active" : "")} style={{ height: ROW_H }}>
         <div className="mt-label" onClick={() => setActive(l.id)}>
-          <button className={"mt-twirl" + (open ? " open" : "")} aria-label={open ? "Plegar" : "Desplegar"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); mo().toggleExpanded(l.id); }}><MI name="chevron" size={13} /></button>
-          <button className="mt-eye" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); useApp.getState().patchLayer(l.id, { visible: !l.visible }, "Visibilidad"); }}><MI name={l.visible ? "eye" : "eyeOff"} size={14} /></button>
+          <button className={"mt-twirl" + (open ? " open" : "")} aria-label={open ? "Plegar" : "Desplegar"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); mo().toggleExpanded(l.id); }}><Icon name="chevron" size={13} /></button>
+          <button className="mt-eye" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); useApp.getState().patchLayer(l.id, { visible: !l.visible }, "Visibilidad"); }}><Icon name={l.visible ? "eye" : "eyeOff"} size={14} /></button>
           <span className={"mt-kind " + l.kind} aria-hidden="true" />
           <span className="mt-name">{l.name}</span>
           {parent && <span className="mt-parent" title={`Principal: ${parent.name}`}>↳ {parent.name}</span>}
@@ -123,7 +123,7 @@ export function MotionTimeline() {
         rows.push(
           <div key={l.id + p} className={"mt-row prop" + (isActive ? " active" : "")} style={{ height: ROW_H }}>
             <div className="mt-label sub">
-              <button className={"mo-watch" + (animated ? " on" : "")} title={animated ? "Quitar animación" : "Animar"} aria-pressed={animated} onClick={() => useApp.getState().commit("Animar " + info.label, (d) => toggleAnimated(d, null, l.id, p, t))}><MI name="stopwatch" size={14} /></button>
+              <button className={"mo-watch" + (animated ? " on" : "")} title={animated ? "Quitar animación" : "Animar"} aria-pressed={animated} onClick={() => useApp.getState().commit("Animar " + info.label, (d) => toggleAnimated(d, null, l.id, p, t))}><Icon name="stopwatch" size={14} /></button>
               <button className={"mt-propname" + (graphSel ? " on" : "")} title="Ver la curva de esta propiedad" onClick={() => { setActive(l.id); mo().setGraphProp({ layerId: l.id, prop: p }); }}>{info.label}</button>
               {p === "color"
                 ? <input type="color" className="mt-color" value={String(valueAt(a, "color", t) || "#6d5efc")} onChange={(e) => setProps(l.id, [["color", e.target.value]], "Color", true)} onPointerUp={() => useApp.getState().endPreview("Color")} onBlur={() => useApp.getState().endPreview("Color")} />
@@ -144,23 +144,23 @@ export function MotionTimeline() {
     <div className="mt" aria-label="Línea de tiempo">
       <div className="mt-head">
         <div className="mt-transport" role="group" aria-label="Reproducción">
-          <button className="icon-btn" title="Ir al inicio (Inicio)" onClick={() => { mo().setPlaying(false); mo().setT(0); }}><MI name="toStart" /></button>
-          <button className="icon-btn" title="Fotograma anterior (←)" onClick={() => stepFrames(-1)}><MI name="stepBack" /></button>
-          <button className="icon-btn play" title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"} aria-pressed={playing} onClick={togglePlay} data-act="play"><MI name={playing ? "pause" : "play"} size={17} /></button>
-          <button className="icon-btn" title="Fotograma siguiente (→)" onClick={() => stepFrames(1)}><MI name="stepFwd" /></button>
-          <button className="icon-btn" title="Ir al final (Fin)" onClick={() => { mo().setPlaying(false); mo().setT(comp.duration); }}><MI name="toEnd" /></button>
-          <button className={"icon-btn" + (loop ? " on" : "")} title="Repetir" aria-pressed={loop} onClick={() => mo().setLoop(!loop)}><MI name="loop" /></button>
+          <button className="icon-btn" title="Ir al inicio (Inicio)" onClick={() => { mo().setPlaying(false); mo().setT(0); }}><Icon name="skipStart" size={16} /></button>
+          <button className="icon-btn" title="Fotograma anterior (←)" onClick={() => stepFrames(-1)}><Icon name="stepBack" size={16} /></button>
+          <button className="icon-btn play" title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"} aria-pressed={playing} onClick={togglePlay} data-act="play"><Icon name={playing ? "pause" : "play"} size={17} /></button>
+          <button className="icon-btn" title="Fotograma siguiente (→)" onClick={() => stepFrames(1)}><Icon name="stepFwd" size={16} /></button>
+          <button className="icon-btn" title="Ir al final (Fin)" onClick={() => { mo().setPlaying(false); mo().setT(comp.duration); }}><Icon name="skipEnd" size={16} /></button>
+          <button className={"icon-btn" + (loop ? " on" : "")} title="Repetir" aria-pressed={loop} onClick={() => mo().setLoop(!loop)}><Icon name="loop" size={16} /></button>
         </div>
         <div className="mt-time" data-testid="timecode"><b>{fmtTime(t, comp.fps)}</b><span>{t.toFixed(2)} s · {Math.round(t * comp.fps)} / {Math.round(comp.duration * comp.fps)}</span></div>
         <span className="grow" />
         <div className="seg sm" role="tablist" aria-label="Vista">
-          <button className={view === "timeline" ? "on" : ""} role="tab" aria-selected={view === "timeline"} onClick={() => mo().setView("timeline")}><MI name="list" size={13} /> Líneas</button>
-          <button className={view === "graph" ? "on" : ""} role="tab" aria-selected={view === "graph"} onClick={() => mo().setView("graph")} data-act="graph"><MI name="curve" size={13} /> Curvas</button>
+          <button className={view === "timeline" ? "on" : ""} role="tab" aria-selected={view === "timeline"} onClick={() => mo().setView("timeline")}><Icon name="list" size={13} /> Líneas</button>
+          <button className={view === "graph" ? "on" : ""} role="tab" aria-selected={view === "graph"} onClick={() => mo().setView("graph")} data-act="graph"><Icon name="easeCurve" size={13} /> Curvas</button>
         </div>
         <div className="mt-zoomctl" title="Zoom de la línea de tiempo">
-          <button className="icon-btn sm" onClick={() => mo().setPps(pps / 1.3)}><MI name="minus" size={13} /></button>
+          <button className="icon-btn sm" onClick={() => mo().setPps(pps / 1.3)}><Icon name="minus" size={13} /></button>
           <input type="range" min={20} max={600} value={pps} onChange={(e) => mo().setPps(+e.target.value)} aria-label="Zoom de la línea de tiempo" />
-          <button className="icon-btn sm" onClick={() => mo().setPps(pps * 1.3)}><MI name="plus" size={13} /></button>
+          <button className="icon-btn sm" onClick={() => mo().setPps(pps * 1.3)}><Icon name="plus" size={13} /></button>
         </div>
       </div>
       {view === "graph" ? <MotionGraph doc={doc} comp={comp} /> : (

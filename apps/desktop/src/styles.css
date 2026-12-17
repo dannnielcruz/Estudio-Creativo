@@ -151,21 +151,9 @@ button.preset:hover { border-color:var(--brand); background:var(--surface); box-
 .history li.on { background:var(--accent-strong); color:#fff; } .history li.future { opacity:.45; }
 .hint { color:var(--muted); margin:0; }
 
-/* Marcadores */
-.ph-banner { flex:none; display:flex; align-items:center; gap:8px; padding:9px 16px; background:color-mix(in srgb,var(--accent) 12%,var(--surface)); border-bottom:1px solid var(--border); }
-.ph-banner svg { color:var(--accent); }
-.ph-center { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--canvas); } .ph-stage { flex:1; min-height:0; display:grid; place-items:center; padding:24px; overflow:hidden; }
 .preview-wrap { max-width:100%; max-height:100%; width:100%; height:100%; display:grid; place-items:center; }
 .preview-frame { max-width:100%; max-height:100%; height:100%; box-shadow:0 6px 36px rgba(0,0,0,.25); background:#fff; display:grid; } .preview-frame canvas { width:100%; height:100%; object-fit:contain; display:block; }
 .preview-frame.device { border:10px solid #111; border-radius:34px; max-width:340px; overflow:hidden; }
-.ph-block { padding:12px 14px; border-bottom:1px solid var(--border); } .ph-block h3,.ph-soon h3 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-.ph-lines { height:8px; border-radius:4px; background:var(--surface2); margin-bottom:6px; } .ph-lines.short { width:60%; }
-.ph-soon { padding:14px; } .ph-soon ul { margin:0; padding-left:18px; color:var(--muted); line-height:1.7; }
-.ph-timeline { flex:none; height:150px; padding:10px 14px; background:var(--surface); border-top:1px solid var(--border); display:flex; flex-direction:column; gap:6px; }
-.tl-head { display:flex; justify-content:space-between; color:var(--muted); } .tl-track { display:flex; align-items:center; gap:10px; height:26px; background:var(--surface2); border-radius:6px; padding-right:8px; }
-.tl-track span { width:70px; padding-left:8px; color:var(--muted); font-size:12px; } .tl-track i { height:18px; border-radius:5px; background:var(--accent); opacity:.8; }
-.ph-filmstrip { flex:none; height:84px; display:flex; gap:8px; padding:10px; background:var(--surface); border-top:1px solid var(--border); }
-.ph-filmstrip div { width:100px; border-radius:6px; background:var(--surface2); } .ph-filmstrip .on { outline:2px solid var(--accent); }
 /* Marca y paletas */
 .ws-brand .ws-body { overflow:auto; background:var(--bg); }
 .brand-main { flex:1; min-width:0; padding:var(--sp-8) clamp(18px,4vw,56px); overflow:auto; display:flex; flex-direction:column; gap:var(--sp-5); }

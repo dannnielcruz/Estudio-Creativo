@@ -1,4 +1,4 @@
-import type { VideoProject } from "./video";
+import type { MediaItem, VTrack } from "./video";
 
 import type { UiData } from "./ui/types";
 export type BlendMode =
@@ -121,12 +121,18 @@ export interface Artboard {
   height: number;
 }
 
-/** Placeholder: shared timeline used by Video / Motion workspaces later. */
+/**
+ * Reloj y medios compartidos del proyecto (modelo común de Video, Motion y futuros espacios).
+ * `fps` es la velocidad de fotogramas del proyecto; `media` es el catálogo único de medios
+ * (metadatos; los bytes viajan aparte). Ver docs/adr/0001.
+ */
 export interface Timeline {
   fps: number;
-  duration: number; // seconds
-  tracks: { id: string; name: string; kind: "video" | "audio" | "motion"; clips: unknown[] }[];
+  media: Record<string, MediaItem>;
 }
+
+/** Pistas del espacio Video (el reloj y los medios viven en `Timeline`). */
+export interface VideoData { tracks: VTrack[] }
 
 import type { Motion } from "./motion";
 
@@ -141,8 +147,8 @@ export interface StudioDocument {
   artboards: Artboard[];
   assets: Record<string, Asset>;
   timeline: Timeline;
-  /** Espacio de Video: medios, pistas y clips (ver video.ts). */
-  video?: VideoProject;
+  /** Espacio de Video: pistas y clips. fps y medios viven en `timeline`. */
+  video?: VideoData;
   /** Composiciones y fotogramas clave del espacio Motion (opcional). */
   motion?: Motion;
   /** Diseño de interfaces (espacio UI / Web). Ausente hasta que se usa. */

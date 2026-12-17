@@ -3,12 +3,14 @@
 Estudio todo en uno (foto, vector, revelado, video, motion, UI/Web y marca) para Mac y Windows.
 Un solo proyecto compartido por todos los espacios; cambias de espacio con un clic y sin cerrar nada.
 
-## Estado: Fase 1
+## Estado: Fase 2
 - Inicio amigable: tipo de creación, tamaños predefinidos (redes, web, app, impresión, video), proyectos recientes (se guardan solos).
 - Selector de espacios en la barra superior (color y distribución propios; el estado de cada espacio se conserva).
 - **Foto** (funcional): mover, selección rectangular, pincel, borrador, texto, formas, recorte, zoom y mano; capas con opacidad, modos de mezcla, visibilidad, bloqueo, reordenar (arrastrar); propiedades; historial con deshacer/rehacer; importar imágenes (también arrastrando).
 - **Marca y paletas** (funcional): armonías de color a partir de un color base.
-- Vector, Revelado, Video, Motion y UI/Web: vistas previas que ya muestran el mismo documento.
+- **Vector** (funcional): pluma Bézier, selección directa de nodos (mover, manijas, agregar/quitar, suave/esquina), formas (rectángulo con esquinas, elipse, polígono, estrella, línea), relleno y borde con grosor, guiones, remates, uniones y degradados (lineal/radial), operaciones booleanas (unir, restar, intersecar, excluir), agrupar, alinear/distribuir, mesas de trabajo múltiples, importar y exportar SVG.
+- **Revelado** (funcional, no destructivo con WebGL): exposición, contraste, luces altas, sombras, blancos, negros, temperatura, matiz, intensidad, saturación, claridad, nitidez, viñeta, curvas (RGB y por canal), mezclador de color por 8 tonos, histograma, antes/después (dividido o tecla `\`), preajustes (de fábrica y propios), copiar/pegar/sincronizar ajustes. El resultado se ve también en Foto y al exportar.
+- Video, Motion y UI/Web: vistas previas que ya muestran el mismo documento.
 - Guardar/abrir `.estudio` (JSON con imágenes embebidas) y exportar PNG/JPG. Tema claro/oscuro.
 
 ## Cómo ejecutar
@@ -24,6 +26,9 @@ pnpm tauri:build    # instalador del sistema actual (.dmg / .msi / .exe)
 ```
 Instaladores para Mac y Windows: workflow **Instaladores de escritorio** (Actions → Run workflow, o al subir una etiqueta `v*`).
 
+## Atajos (Vector)
+V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/⌘+G agrupar (⇧ desagrupar) · Ctrl/⌘+J duplicar · flechas mover · Supr borrar.
+
 ## Atajos (Foto)
 V mover · M selección · B pincel · E borrador · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
@@ -32,5 +37,5 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
 
 ## Pendiente / siguientes fases
-Vector real (pluma, SVG), revelado no destructivo, video y motion con línea de tiempo, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
+Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, video y motion con línea de tiempo, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
 Nota: la compilación de Tauri (Rust) no se pudo verificar en el entorno de desarrollo Linux por falta de librerías GTK; debe validarse con el workflow en Mac/Windows.

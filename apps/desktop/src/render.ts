@@ -1,4 +1,8 @@
-import type { Asset, Layer, ShapeLayer, StudioDocument, TextLayer } from "@estudio/document";
+import {
+  adjustmentsKey, boundsOf, gradientGeometry, isGradient, isNeutral, layerBox, pathToD,
+  type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
+} from "@estudio/document";
+import { develop } from "./develop";
 
 /** Mapa assetId -> bitmap listo para dibujar. Los bitmaps de capas pintadas viven aquí. */
 const bitmaps = new Map<string, HTMLCanvasElement>();
@@ -66,6 +70,7 @@ export function textMetrics(l: TextLayer) {
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export function layerBounds(l: Layer): Rect {
+  if (l.kind === "path") return layerBox(l);
   if (l.kind === "text") { const m = textMetrics(l); return { x: l.x, y: l.y, width: m.width, height: m.height }; }
   if (l.kind === "shape") {
     const w = l.width, h = l.height;
@@ -99,6 +104,49 @@ function drawShape(ctx: CanvasRenderingContext2D, l: ShapeLayer) {
   }
 }
 
+// ---- Trazados vectoriales ----
+const pathCache = new WeakMap<object, { path: Path2D; box: Rect }>();
+function pathFor(l: PathLayer) {
+  let e = pathCache.get(l.subpaths);
+  if (!e) { e = { path: new Path2D(pathToD(l.subpaths)), box: boundsOf(l.subpaths) }; pathCache.set(l.subpaths, e); }
+  return e;
+}
+
+function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | CanvasGradient {
+  if (!isGradient(p)) return p;
+  const geo = gradientGeometry(p, box);
+  const g = "r" in geo ? ctx.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, geo.r) : ctx.createLinearGradient(geo.x1, geo.y1, geo.x2, geo.y2);
+  for (const s of p.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
+  return g;
+}
+
+function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
+  const { path, box } = pathFor(l);
+  ctx.save();
+  ctx.translate(l.x, l.y);
+  if (l.fill) { ctx.fillStyle = paintFor(ctx, l.fill, box); ctx.fill(path, l.fillRule); }
+  if (l.stroke && l.strokeWidth > 0) {
+    ctx.strokeStyle = paintFor(ctx, l.stroke, box); ctx.lineWidth = l.strokeWidth;
+    ctx.lineCap = l.cap; ctx.lineJoin = l.join; ctx.miterLimit = l.miterLimit; ctx.setLineDash(l.dash);
+    ctx.stroke(path);
+  }
+  ctx.restore();
+}
+
+// ---- Revelado: resultado en caché por (imagen, ajustes) ----
+const developed = new Map<string, HTMLCanvasElement>();
+function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean): HTMLCanvasElement {
+  if (!l.adjustments || isNeutral(l.adjustments)) return bmp;
+  if (live) return develop(bmp, l.adjustments, { fresh: true });
+  const key = `${l.assetId}|${adjustmentsKey(l.adjustments)}`;
+  let c = developed.get(key);
+  if (c) { developed.delete(key); developed.set(key, c); return c; }
+  c = develop(bmp, l.adjustments);
+  developed.set(key, c);
+  while (developed.size > 8) developed.delete(developed.keys().next().value!);
+  return c;
+}
+
 export interface RenderOptions {
   /** bitmaps temporales por id de capa (pintura en curso) */
   live?: Map<string, HTMLCanvasElement>;
@@ -112,26 +160,38 @@ export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocumen
   ctx.clearRect(0, 0, doc.width, doc.height);
   if (doc.background && !opts.transparent) { ctx.fillStyle = doc.background; ctx.fillRect(0, 0, doc.width, doc.height); }
   ctx.beginPath(); ctx.rect(0, 0, doc.width, doc.height); ctx.clip();
+  renderLayers(ctx, doc, opts);
+  ctx.restore();
+}
+
+/** Dibuja solo las capas (sin fondo ni recorte); permite vistas con zoom y varias mesas. */
+export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
+  ctx.save();
+  {
   for (const l of doc.layers) {
     if (!l.visible || l.opacity <= 0) continue;
     ctx.save();
     ctx.globalAlpha = l.opacity;
     ctx.globalCompositeOperation = l.blendMode === "normal" ? "source-over" : (l.blendMode as GlobalCompositeOperation);
     if (l.kind === "raster") {
-      const bmp = opts.live?.get(l.id) ?? getBitmap(l.assetId);
-      if (bmp) ctx.drawImage(bmp, l.x, l.y, l.width, l.height);
+      const liveBmp = opts.live?.get(l.id);
+      const bmp = liveBmp ?? getBitmap(l.assetId);
+      if (bmp) ctx.drawImage(developedBitmap(l, bmp, !!liveBmp), l.x, l.y, l.width, l.height);
     } else if (l.kind === "text") drawText(ctx, l);
+    else if (l.kind === "path") drawPathLayer(ctx, l);
     else drawShape(ctx, l);
     ctx.restore();
+  }
   }
   ctx.restore();
 }
 
 /** Devuelve el id de la capa visible más alta bajo el punto (coordenadas de documento). */
-export function pickLayer(doc: StudioDocument, px: number, py: number): string | null {
+export function pickLayer(doc: StudioDocument, px: number, py: number, tol = 4): string | null {
   for (let i = doc.layers.length - 1; i >= 0; i--) {
     const l = doc.layers[i];
     if (!l.visible || l.locked) continue;
+    if (l.kind === "path") { if (hitPath(l, px, py, tol)) return l.id; continue; }
     if (l.kind === "raster") {
       const bmp = getBitmap(l.assetId);
       if (!bmp) continue;
@@ -144,6 +204,20 @@ export function pickLayer(doc: StudioDocument, px: number, py: number): string |
     }
   }
   return null;
+}
+
+/** ¿(px, py) toca el relleno o el trazo de la capa? `tol` es la tolerancia en unidades de documento. */
+export function hitPath(l: PathLayer, px: number, py: number, tol = 4): boolean {
+  const { path } = pathFor(l);
+  const x = px - l.x, y = py - l.y;
+  const c = measureCtx;
+  if (l.fill && l.subpaths.some((s) => s.closed || s.nodes.length > 2) && c.isPointInPath(path, x, y, l.fillRule)) return true;
+  c.save();
+  c.lineWidth = Math.max(l.stroke ? l.strokeWidth : 0, tol * 2);
+  c.lineCap = l.cap; c.lineJoin = l.join;
+  const hit = c.isPointInStroke(path, x, y);
+  c.restore();
+  return hit && (!!l.stroke || !l.fill || tol > 0);
 }
 
 export async function exportBlob(doc: StudioDocument, type: "image/png" | "image/jpeg", quality = 0.92): Promise<Blob> {

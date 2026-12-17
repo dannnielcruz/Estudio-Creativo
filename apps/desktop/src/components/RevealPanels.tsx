@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  BUILTIN_PRESETS, HSL_BANDS, RANGES, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
+  moveCurvePoint, removeCurvePoint, setAdjustment, setHsl, setLayerAdjustments,
+  type Adjustments, type CurveChannel, type CurvePoint, type DevelopPreset, type Histogram, type NumericAdjustment, type RasterLayer,
+} from "@estudio/document";
+import { useApp } from "../store";
+import { useDevelop } from "../developStore";
+import { HistoryPanel, Section } from "./Panels";
+import { Icon } from "./Icon";
+
+/** Edita los ajustes de una capa. `live` = arrastre (sin historial); al soltar se llama a `done`. */
+export function useAdjust(layer: RasterLayer | undefined) {
+  const adj = layer?.adjustments ?? defaultAdjustments();
+  const set = (next: Adjustments, live: boolean, label = "Revelado") => {
+    if (!layer) return;
+    const app = useApp.getState();
+    if (live) app.preview((d) => setLayerAdjustments(d, layer.id, next)); else app.commit(label, (d) => setLayerAdjustments(d, layer.id, next));
+  };
+  const done = (label: string) => { if (layer) useApp.getState().endPreview(label); };
+  return { adj, set, done };
+}
+
+// ---------- Deslizador ----------
+
+interface SliderProps { label: string; value: number; min: number; max: number; step?: number; track?: string; unit?: string; digits?: number;
+  onChange(n: number): void; onDone(): void; reset?: number; id?: string }
+
+export function Slider({ label, value, min, max, step = 1, track, onChange, onDone, reset = 0, digits = 0, id }: SliderProps) {
+  const shown = digits ? value.toFixed(digits) : String(Math.round(value));
+  return (
+    <div className="rs" data-slider={id ?? label}>
+      <div className="rs-head"><span onDoubleClick={() => { onChange(reset); onDone(); }} title="Doble clic para restablecer">{label}</span><b className={value !== reset ? "chg" : ""}>{value > 0 && min < 0 ? "+" : ""}{shown}</b></div>
+      <input type="range" min={min} max={max} step={step} value={value} style={track ? ({ "--track": track } as React.CSSProperties) : undefined} aria-label={label}
+        onChange={(e) => onChange(+e.target.value)} onPointerUp={onDone} onKeyUp={onDone} onDoubleClick={() => { onChange(reset); onDone(); }} />
+    </div>
+  );
+}
+
+function AdjSlider({ k, label, adj, set, done, track, step, digits }: { k: NumericAdjustment; label: string; adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"]; track?: string; step?: number; digits?: number }) {
+  const [min, max] = RANGES[k];
+  return <Slider id={k} label={label} value={adj[k]} min={min} max={max} step={step} digits={digits} track={track}
+    onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => done(label)} />;
+}
+
+// ---------- Histograma ----------
+
+export function HistogramView({ hist }: { hist: Histogram | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const ctx = c.getContext("2d")!; const W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    if (!hist || !hist.count) return;
+    const max = Math.max(1, ...[hist.r, hist.g, hist.b].map((a) => { const s = Array.from(a).sort((x, y) => y - x); return s[2] ?? s[0]; }));
+    const plot = (data: Uint32Array, color: string) => {
+      ctx.beginPath(); ctx.moveTo(0, H);
+      for (let i = 0; i < 256; i++) ctx.lineTo((i / 255) * W, H - Math.min(1, data[i] / max) * (H - 4));
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+    };
+    ctx.globalCompositeOperation = "lighter";
+    plot(hist.r, "rgba(239,68,68,.75)"); plot(hist.g, "rgba(34,197,94,.75)"); plot(hist.b, "rgba(59,130,246,.75)");
+    ctx.globalCompositeOperation = "source-over";
+  }, [hist]);
+  return (
+    <div className="hist" data-testid="histogram">
+      <canvas ref={ref} width={256} height={90} />
+      <div className="hist-scale"><span>Sombras</span><span>Tonos medios</span><span>Luces</span></div>
+    </div>
+  );
+}
+
+// ---------- Curvas ----------
+
+const CH_COLORS: Record<CurveChannel, string> = { rgb: "#e5e7eb", r: "#ef4444", g: "#22c55e", b: "#3b82f6" };
+const CH_LABEL: Record<CurveChannel, string> = { rgb: "RGB", r: "Rojo", g: "Verde", b: "Azul" };
+
+export function CurveEditor({ adj, set, done }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"] }) {
+  const channel = useDevelop((s) => s.channel); const setChannel = useDevelop((s) => s.setChannel);
+  const svg = useRef<SVGSVGElement>(null);
+  const drag = useRef<number | null>(null);
+  const S = 220;
+  const pts = adj.curves[channel];
+  const lut = buildCurveLut(pts, 64);
+  const d = Array.from(lut).map((y, i) => `${i ? "L" : "M"}${(i / 63) * S} ${S - y * S}`).join("");
+  const pos = (e: React.PointerEvent) => { const r = svg.current!.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height)) }; };
+  const write = (p: CurvePoint[], live: boolean) => set({ ...adj, curves: { ...adj.curves, [channel]: p } }, live);
+  const down = (e: React.PointerEvent) => {
+    const m = pos(e);
+    let best = -1, bd = 1e9;
+    pts.forEach((p, i) => { const dd = Math.hypot((p.x - m.x) * S, (p.y - m.y) * S); if (dd < bd) { bd = dd; best = i; } });
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (bd <= 10) drag.current = best;
+    else { const r = addCurvePoint(pts, m.x, m.y); drag.current = r.index; write(r.points, true); }
+  };
+  const move = (e: React.PointerEvent) => { if (drag.current === null) return; const m = pos(e); write(moveCurvePoint(pts, drag.current, m.x, m.y), true); };
+  const up = () => { if (drag.current !== null) { drag.current = null; done("Curva"); } };
+  return (
+    <div className="curve" data-testid="curve-editor">
+      <div className="seg sm">{(Object.keys(CH_LABEL) as CurveChannel[]).map((c) => <button key={c} className={channel === c ? "on" : ""} onClick={() => setChannel(c)} data-channel={c}>{CH_LABEL[c]}</button>)}</div>
+      <svg ref={svg} viewBox={`0 0 ${S} ${S}`} width="100%" onPointerDown={down} onPointerMove={move} onPointerUp={up}
+        onDoubleClick={(e) => { const m = pos(e as unknown as React.PointerEvent); const i = pts.findIndex((p) => Math.hypot((p.x - m.x) * S, (p.y - m.y) * S) <= 10); if (i > 0 && i < pts.length - 1) { write(removeCurvePoint(pts, i), false); } }}>
+        <rect width={S} height={S} className="curve-bg" />
+        {[1, 2, 3].map((i) => <g key={i}><line x1={(S / 4) * i} y1={0} x2={(S / 4) * i} y2={S} className="curve-grid" /><line x1={0} y1={(S / 4) * i} x2={S} y2={(S / 4) * i} className="curve-grid" /></g>)}
+        <line x1={0} y1={S} x2={S} y2={0} className="curve-diag" />
+        <path d={d} fill="none" stroke={CH_COLORS[channel]} strokeWidth={2} />
+        {pts.map((p, i) => <circle key={i} cx={p.x * S} cy={S - p.y * S} r={5} className="curve-pt" stroke={CH_COLORS[channel]} />)}
+      </svg>
+      <div className="row"><span className="hint small">Clic = agregar punto · Doble clic en un punto = quitarlo</span>
+        <button className="link" onClick={() => { write(identityCurve(), false); }}>Restablecer curva</button></div>
+    </div>
+  );
+}
+
+// ---------- Mezclador de color (HSL) ----------
+
+export function HslPanel({ adj, set, done }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"] }) {
+  const band = useDevelop((s) => s.band); const setBand = useDevelop((s) => s.setBand);
+  const b = adj.hsl[band];
+  const track = HSL_BANDS[band].color;
+  return (
+    <div className="hsl" data-testid="hsl-panel">
+      <div className="swatches">
+        {HSL_BANDS.map((x, i) => (
+          <button key={x.id} className={"band" + (i === band ? " on" : "") + (adj.hsl[i].h || adj.hsl[i].s || adj.hsl[i].l ? " chg" : "")} style={{ background: x.color }} title={x.label} onClick={() => setBand(i)} data-band={x.id} aria-label={x.label} />
+        ))}
+      </div>
+      <div className="hint small band-name">{HSL_BANDS[band].label}</div>
+      <Slider id="hsl-h" label="Tono" value={b.h} min={-100} max={100} onChange={(n) => set(setHsl(adj, band, { h: n }), true)} onDone={() => done("Color: tono")} track={`linear-gradient(90deg, ${track}, #fff)`} />
+      <Slider id="hsl-s" label="Saturación" value={b.s} min={-100} max={100} onChange={(n) => set(setHsl(adj, band, { s: n }), true)} onDone={() => done("Color: saturación")} track={`linear-gradient(90deg, #888, ${track})`} />
+      <Slider id="hsl-l" label="Luminosidad" value={b.l} min={-100} max={100} onChange={(n) => set(setHsl(adj, band, { l: n }), true)} onDone={() => done("Color: luminosidad")} track={`linear-gradient(90deg, #000, ${track}, #fff)`} />
+    </div>
+  );
+}
+
+// ---------- Preajustes ----------
+
+export function PresetsPanel({ adj, set, layerId }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; layerId: string | undefined }) {
+  const user = useDevelop((s) => s.presets); const dev = useDevelop.getState();
+  const [name, setName] = useState("");
+  const apply = (p: DevelopPreset, mode: "replace" | "add" = "replace") => set(applyPreset(adj, p, mode), false, `Preajuste: ${p.name}`);
+  const save = () => {
+    const n = name.trim() || `Preajuste ${user.length + 1}`;
+    dev.savePreset(n, adj); setName(""); useApp.getState().toast(`Preajuste “${n}” guardado`);
+  };
+  const chip = (p: DevelopPreset) => (
+    <div className="preset-chip" key={p.id}>
+      <button className="pc-main" onClick={(e) => apply(p, e.altKey ? "add" : "replace")} title="Clic = aplicar · Alt+clic = sumar a los ajustes actuales" data-preset={p.id} disabled={!layerId}>{p.name}</button>
+      {!p.builtin && <button className="icon-btn sm" title="Borrar preajuste" onClick={() => dev.deletePreset(p.id)}><Icon name="x" size={12} /></button>}
+    </div>
+  );
+  return (
+    <div className="presets-panel">
+      <div className="chips">{BUILTIN_PRESETS.map(chip)}</div>
+      {user.length > 0 && <><div className="hint small">Mis preajustes</div><div className="chips">{user.map(chip)}</div></>}
+      <div className="row">
+        <input value={name} placeholder="Nombre del preajuste" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && layerId && save()} aria-label="Nombre del preajuste" style={{ flex: 1, minWidth: 0 }} />
+        <button className="btn sm" disabled={!layerId || isNeutral(adj)} onClick={save} data-act="save-preset"><Icon name="plus" size={13} /> Guardar</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Panel completo ----------
+
+export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined; hist: Histogram | null }) {
+  const { adj, set, done } = useAdjust(layer);
+  const sp = { adj, set, done };
+  const warm = "linear-gradient(90deg,#3b82f6,#e5e7eb,#f59e0b)", tint = "linear-gradient(90deg,#22c55e,#e5e7eb,#ec4899)";
+  return (
+    <aside className={"sidepanel reveal-side" + (layer ? "" : " disabled")}>
+      <Section title="Histograma"><HistogramView hist={hist} /></Section>
+      <Section title="Preajustes"><PresetsPanel adj={adj} set={set} layerId={layer?.id} /></Section>
+      <Section title="Luz">
+        <AdjSlider k="exposure" label="Exposición" step={0.05} digits={2} {...sp} track="linear-gradient(90deg,#111,#888,#fff)" />
+        <AdjSlider k="contrast" label="Contraste" {...sp} />
+        <AdjSlider k="highlights" label="Luces altas" {...sp} />
+        <AdjSlider k="shadows" label="Sombras" {...sp} />
+        <AdjSlider k="whites" label="Blancos" {...sp} />
+        <AdjSlider k="blacks" label="Negros" {...sp} />
+      </Section>
+      <Section title="Color">
+        <AdjSlider k="temperature" label="Temperatura" {...sp} track={warm} />
+        <AdjSlider k="tint" label="Matiz" {...sp} track={tint} />
+        <AdjSlider k="vibrance" label="Intensidad" {...sp} track="linear-gradient(90deg,#9ca3af,#f43f5e)" />
+        <AdjSlider k="saturation" label="Saturación" {...sp} track="linear-gradient(90deg,#9ca3af,#a855f7,#f43f5e)" />
+      </Section>
+      <Section title="Curvas"><CurveEditor {...sp} /></Section>
+      <Section title="Mezclador de color"><HslPanel {...sp} /></Section>
+      <Section title="Detalle">
+        <AdjSlider k="clarity" label="Claridad" {...sp} />
+        <AdjSlider k="sharpen" label="Nitidez" {...sp} />
+      </Section>
+      <Section title="Efectos"><AdjSlider k="vignette" label="Viñeta" {...sp} /></Section>
+      <HistoryPanel />
+    </aside>
+  );
+}

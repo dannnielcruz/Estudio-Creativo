@@ -5,11 +5,15 @@ import { TopBar } from "./components/TopBar";
 import { Home } from "./components/Home";
 import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
 import { PlaceholderWorkspace } from "./workspaces/PlaceholderWorkspace";
+import { VectorWorkspace } from "./workspaces/VectorWorkspace";
+import { RevealWorkspace } from "./workspaces/RevealWorkspace";
+import { importSvgFile } from "./vectorActions";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { exportBlob } from "./render";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 
+const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
 
 export default function App() {
@@ -24,7 +28,7 @@ export default function App() {
 
   const onOpen = useCallback(async () => {
     const files = await pickFiles(".estudio,image/*");
-    if (files[0]) await useApp.getState().openFile(files[0]);
+    if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
 
   const onSave = useCallback(async () => {
@@ -69,7 +73,8 @@ export default function App() {
       if (!e.dataTransfer?.files.length) return; e.preventDefault();
       const st = useApp.getState();
       for (const f of Array.from(e.dataTransfer.files)) {
-        if (st.doc && st.screen === "editor" && f.type.startsWith("image/")) await st.importImage(f); else await st.openFile(f);
+        if (isSvg(f) && (st.workspace === "vector" || !st.doc)) await importSvgFile(f);
+        else if (st.doc && st.screen === "editor" && f.type.startsWith("image/")) await st.importImage(f); else await st.openFile(f);
       }
     };
     window.addEventListener("dragover", over); window.addEventListener("drop", drop);
@@ -87,7 +92,9 @@ export default function App() {
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
       {editor && workspace === "foto" && <PhotoWorkspace />}
       {editor && workspace === "marca" && <BrandWorkspace />}
-      {editor && workspace !== "foto" && workspace !== "marca" && <PlaceholderWorkspace id={workspace} />}
+      {editor && workspace === "vector" && <VectorWorkspace />}
+      {editor && workspace === "revelado" && <RevealWorkspace />}
+      {editor && workspace !== "foto" && workspace !== "marca" && workspace !== "vector" && workspace !== "revelado" && <PlaceholderWorkspace id={workspace} />}
       {!editor && <Home onOpen={onOpen} />}
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>

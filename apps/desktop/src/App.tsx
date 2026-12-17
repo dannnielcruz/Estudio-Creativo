@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { serializeDocument } from "@estudio/document";
 import { useApp, type ToolId } from "./store";
-import { workspaceById } from "./workspaces";
 import { TopBar } from "./components/TopBar";
 import { Home } from "./components/Home";
 import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
@@ -22,7 +21,10 @@ export default function App() {
   const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { document.documentElement.style.setProperty("--accent", workspaceById(workspace).accent); }, [workspace]);
+  const tool = useApp((s) => s.wsUi[s.workspace].tool);
+  const mode = screen === "editor" && doc ? workspace : "home";
+  // Los avisos pertenecen a la vista y acción activas: al cambiar de espacio, pantalla o herramienta se descartan.
+  useEffect(() => { useApp.setState({ toasts: [] }); }, [mode, tool]);
 
   const onOpen = useCallback(async () => {
     const files = await pickFiles(".estudio,image/*");
@@ -86,7 +88,7 @@ export default function App() {
 
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-workspace={workspace}>
+    <div className="app" ref={dropRef} data-workspace={mode}>
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
       {editor && workspace === "foto" && <PhotoWorkspace />}
       {editor && workspace === "marca" && <BrandWorkspace />}
@@ -97,7 +99,7 @@ export default function App() {
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>
       )}
-      <div className="toasts">{toasts.map((t) => <div key={t.id} className={"toast " + t.kind}>{t.text}</div>)}</div>
+      <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );
 }

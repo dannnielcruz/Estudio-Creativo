@@ -42,8 +42,8 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
   const W = bmp?.width ?? layer.width, H = bmp?.height ?? layer.height;
   const fit = useCallback(() => {
     const el = vp.current; if (!el) return;
-    const z = Math.min((el.clientWidth - 60) / W, (el.clientHeight - 60) / H, 4);
-    setView({ zoom: z, panX: (el.clientWidth - W * z) / 2, panY: (el.clientHeight - H * z) / 2, fitted: true });
+    const z = Math.min((el.clientWidth - 60) / W, (el.clientHeight - 128) / H, 4);
+    setView({ zoom: z, panX: (el.clientWidth - W * z) / 2, panY: (el.clientHeight - 48 - H * z) / 2, fitted: true });
   }, [W, H, setView]);
   useEffect(() => { if (view.fitted) fit(); }, [layer.id, W, H, fit]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

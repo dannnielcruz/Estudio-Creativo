@@ -1,0 +1,79 @@
+/* ==========================================================================
+   Estudio · sistema de diseño (tokens)
+   Fuente única de verdad visual. Los espacios nuevos deben usar SOLO estas
+   variables (no colores, radios ni sombras sueltas).
+   ========================================================================== */
+:root {
+  /* Tipografía */
+  --font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 18px; --fs-2xl: 24px; --fs-3xl: 32px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --lh-tight: 1.2; --lh-normal: 1.45;
+  --tracking-caps: .06em;
+
+  /* Escala de espaciado (base 4) */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+
+  /* Radios */
+  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-pill: 999px;
+  --radius: var(--r-md);
+
+  /* Alturas de control */
+  --h-sm: 28px; --h-md: 34px; --h-lg: 40px;
+
+  /* Movimiento */
+  --ease: cubic-bezier(.2,.7,.2,1); --t-fast: .12s; --t-base: .18s;
+
+  /* Layout */
+  --topbar-h: 56px; --optionsbar-h: 44px; --toolbar-w: 56px; --sidepanel-w: 304px;
+
+  /* Marca neutra (inicio) */
+  --brand: #6d5efc; --brand-strong: #5b4de0;
+}
+
+/* Tema claro */
+:root[data-theme="light"] {
+  --bg: #f6f7fb;          /* fondo de la app */
+  --surface: #ffffff;     /* tarjetas y paneles */
+  --surface2: #f0f2f7;    /* campos, controles en reposo */
+  --surface3: #e6e9f1;    /* hover de campos */
+  --canvas: #e9ebf2;      /* área de trabajo */
+  --border: #e3e6ee;
+  --border-strong: #ccd1de;
+  --text: #191b24;
+  --text-2: #444a5c;
+  --muted: #6b7185;
+  --shadow-sm: 0 1px 2px rgba(22,26,45,.06);
+  --shadow: 0 2px 4px rgba(22,26,45,.04), 0 8px 24px rgba(22,26,45,.07);
+  --shadow-lg: 0 4px 10px rgba(22,26,45,.06), 0 18px 44px rgba(22,26,45,.14);
+  --stage-shadow: 0 2px 6px rgba(22,26,45,.10), 0 18px 50px rgba(22,26,45,.18);
+}
+/* Tema oscuro */
+:root[data-theme="dark"] {
+  --bg: #14151b; --surface: #1d1f28; --surface2: #262935; --surface3: #2f3342; --canvas: #101116;
+  --border: #2e3140; --border-strong: #41465a;
+  --text: #eceef5; --text-2: #c5c9d8; --muted: #9097ac;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
+  --shadow: 0 2px 4px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.35);
+  --shadow-lg: 0 4px 10px rgba(0,0,0,.3), 0 18px 44px rgba(0,0,0,.5);
+  --stage-shadow: 0 2px 6px rgba(0,0,0,.4), 0 18px 50px rgba(0,0,0,.55);
+}
+
+/* Acento por espacio de trabajo.
+   --accent        color vivo (indicadores, puntos, foco)
+   --accent-strong tono profundo: rellenos con texto blanco y texto sobre fondo claro
+   --accent-text   color de texto/íconos de acento según el tema
+   --accent-soft   fondo tenue; --accent-ring  anillo de foco */
+:root { --ws-foto:#3b82f6; --ws-vector:#f59e0b; --ws-revelado:#14b8a6; --ws-video:#a855f7; --ws-motion:#ec4899; --ws-ui:#22c55e; --ws-marca:#f97316; }
+.app, :root { --accent: var(--brand); --accent-strong: var(--brand-strong); }
+[data-workspace="foto"]     { --accent:#3b82f6; --accent-strong:#1d4ed8; }
+[data-workspace="vector"]   { --accent:#f59e0b; --accent-strong:#b45309; }
+[data-workspace="revelado"] { --accent:#14b8a6; --accent-strong:#0f766e; }
+[data-workspace="video"]    { --accent:#a855f7; --accent-strong:#7e22ce; }
+[data-workspace="motion"]   { --accent:#ec4899; --accent-strong:#be185d; }
+[data-workspace="ui"]       { --accent:#22c55e; --accent-strong:#15803d; }
+[data-workspace="marca"]    { --accent:#f97316; --accent-strong:#c2410c; }
+[data-workspace="home"]     { --accent: var(--brand); --accent-strong: var(--brand-strong); }
+:root[data-theme="light"] .app { --accent-text: var(--accent-strong); }
+:root[data-theme="dark"]  .app { --accent-text: var(--accent); }
+.app { --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent); --accent-ring: color-mix(in srgb, var(--accent) 38%, transparent); }

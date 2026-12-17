@@ -51,8 +51,8 @@ export function CanvasView() {
   const fit = useCallback(() => {
     const vp = viewport.current; const d = useApp.getState().doc;
     if (!vp || !d) return;
-    const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 80) / d.height, 1);
-    useApp.getState().setView({ zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - d.height * zoom) / 2, fitted: true });
+    const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 128) / d.height, 1);
+    useApp.getState().setView({ zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - 48 - d.height * zoom) / 2, fitted: true });
   }, []);
   useEffect(() => {
     if (!doc) return;

@@ -47,3 +47,14 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 ## Pendiente / siguientes fases
 Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, incrustar medios en el `.estudio`, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
 Nota: la compilación de Tauri (Rust) no se pudo verificar en el entorno de desarrollo Linux por falta de librerías GTK; debe validarse con el workflow en Mac/Windows.
+
+## UI / Web (funcional)
+Espacio tipo Figma sobre el mismo documento (`doc.ui`, modelo en `packages/document/src/ui`).
+- **Frames y dispositivos** (iPhone, Android, iPad, escritorio…), páginas, capas en árbol, mover/redimensionar, texto, formas, imágenes.
+- **Auto layout** (dirección, espacio, relleno, alineación, ajustar/llenar/fijo), **restricciones** y **cuadrículas** de diseño.
+- **Componentes, instancias con sobrescrituras y variantes**; desvincular.
+- **Estilos** de color, texto y efecto; **paleta de Marca** vinculada (al cambiarla se actualiza todo el diseño).
+- **Prototipo**: conexiones arrastrando, transiciones, reproductor con vista previa.
+- **Inspección**: medidas, CSS por elemento y código HTML/CSS del frame. **Exportar** frames a PNG (1x–3x), JPG y SVG.
+- Atajos: V/F/R/O/T/H herramientas · Ctrl/⌘+G agrupar · Mayús+A auto layout · Ctrl/⌘+Alt+K componente · Ctrl/⌘+D duplicar · Ctrl/⌘+0 ajustar.
+Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en CSS.

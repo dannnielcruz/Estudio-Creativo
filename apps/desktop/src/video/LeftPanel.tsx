@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem, type TransitionType } from "@estudio/document";
+import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem, type VTransitionType } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { hasMedia, relinkMedia, subscribeMedia } from "./mediaStore";
@@ -97,7 +97,7 @@ function TitlesPanel() {
   );
 }
 
-const TRANSITIONS: { id: TransitionType; name: string; desc: string }[] = [
+const TRANSITIONS: { id: VTransitionType; name: string; desc: string }[] = [
   { id: "dissolve", name: "Disolvencia cruzada", desc: "Un clip se funde con el otro; el audio cruza suavemente." },
   { id: "wipe", name: "Barrido", desc: "El clip nuevo aparece de izquierda a derecha." },
   { id: "slide", name: "Deslizar", desc: "El clip nuevo entra desde la derecha." },

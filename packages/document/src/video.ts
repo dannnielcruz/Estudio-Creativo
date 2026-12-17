@@ -24,11 +24,11 @@ export interface MediaItem {
   thumb?: string;
 }
 
-export type TransitionType = "dissolve" | "wipe" | "slide";
-export const TRANSITION_TYPES: TransitionType[] = ["dissolve", "wipe", "slide"];
+export type VTransitionType = "dissolve" | "wipe" | "slide";
+export const TRANSITION_TYPES: VTransitionType[] = ["dissolve", "wipe", "slide"];
 
 /** Transición de entrada: el clip se solapa con el anterior de su pista durante `duration` segundos. */
-export interface Transition { type: TransitionType; duration: number }
+export interface VTransition { type: VTransitionType; duration: number }
 
 export interface TitleStyle {
   text: string;
@@ -64,7 +64,7 @@ export interface VClip {
   scale: number;
   rotation: number;
   adjustments?: Adjustments;
-  transition?: Transition;
+  transition?: VTransition;
   title?: TitleStyle;
 }
 
@@ -201,7 +201,7 @@ const normalizeAll = (v: VideoProject): VideoProject => {
 };
 
 /** Aplica (o cambia) una transición de entrada. Necesita un clip anterior pegado o ya solapado en la pista. */
-export function applyTransition(v: VideoProject, clipId: string, type: TransitionType, duration = 1): VideoProject | null {
+export function applyTransition(v: VideoProject, clipId: string, type: VTransitionType, duration = 1): VideoProject | null {
   const f = findClip(v, clipId); if (!f) return null;
   const { track, clip } = f;
   const prev = sorted(track.clips).filter((c) => c.id !== clip.id && c.start < clip.start - EPS).at(-1);
@@ -427,7 +427,7 @@ export interface FrameItem {
   sourceTime: number;
   /** opacidad final (clip × fundidos × disolvencia) */
   alpha: number;
-  transition: { type: TransitionType; progress: number } | null;
+  transition: { type: VTransitionType; progress: number } | null;
 }
 
 /** Capas visibles en `t`, de abajo hacia arriba (lo último se dibuja encima). */

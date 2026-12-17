@@ -2,7 +2,7 @@ import { create } from "zustand";
 import {
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
   placeClip, projectDuration, removeMedia, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
-  type MediaItem, type TitleStyle, type TransitionType, type VClip, type VideoProject,
+  type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Player } from "./engine";
@@ -139,7 +139,7 @@ export function addTitle(style: Partial<TitleStyle> = {}, over: Partial<VClip> =
   edit("Añadir título", (p) => placeClip(p, tid, c)); select([c.id]);
 }
 
-export function setTransition(clipId: string, type: TransitionType | null, duration = 1) {
+export function setTransition(clipId: string, type: VTransitionType | null, duration = 1) {
   const v = video();
   if (type === null) { edit("Quitar transición", (p) => removeTransition(p, clipId)); return; }
   if (!applyTransition(v, clipId, type, duration)) { app().toast("La transición necesita otro clip pegado justo antes, en la misma pista."); return; }

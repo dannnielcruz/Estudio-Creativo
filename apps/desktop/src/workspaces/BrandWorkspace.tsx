@@ -39,28 +39,39 @@ export function BrandWorkspace() {
     <div className="ws ws-brand">
       <div className="ws-body">
         <div className="brand-main">
-          <h2>Paleta de colores</h2>
-          <p className="hint">Elige un color base y descubre combinaciones armónicas. Haz clic en un color para copiarlo y usarlo como color principal en Foto.</p>
+          <header>
+            <h2>Paleta de colores</h2>
+            <p className="hint">Elige un color base y descubre combinaciones armónicas. Haz clic en un color para copiarlo y usarlo como color principal en Foto.</p>
+          </header>
           <div className="brand-controls">
             <label className="opt">Color base <input type="color" value={fg} onChange={(e) => setColors({ fg: e.target.value })} /></label>
             <div className="seg">{Object.entries(HARMONIES).map(([k, v]) => <button key={k} className={k === harmony ? "on" : ""} onClick={() => setHarmony(k)}>{v.label}</button>)}</div>
           </div>
-          <div className="palette">
-            {colors.map((c, i) => (
-              <button key={i} className="chipcolor" style={{ background: c, color: contrast(c) }} onClick={() => copy(c)}>
-                <Icon name="copy" size={16} /><span>{c.toUpperCase()}</span>
-              </button>
-            ))}
+          <div className="palette-card">
+            <div className="palette">
+              {colors.map((c, i) => (
+                <button key={i} className="chipcolor" style={{ background: c, color: contrast(c) }} onClick={() => copy(c)} title="Copiar color">
+                  <Icon name="copy" size={16} /><span>{c.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="brand-board" style={{ background: colors[0], color: contrast(colors[0]) }}>
-            <div className="bb-title" style={{ color: contrast(colors[0]) }}>Tu marca</div>
-            <div className="bb-sub">Así se ve tu paleta en un diseño</div>
-            <div className="bb-actions"><span style={{ background: colors[2], color: contrast(colors[2]) }}>Botón principal</span><span style={{ background: colors[4], color: contrast(colors[4]) }}>Secundario</span></div>
+          <div className="brand-board">
+            <div className="bb-cover">
+              <span className="bb-mark" style={{ background: colors[0] }} />
+              <div className="bb-title">Tu marca</div>
+              <div className="bb-sub">Así se ve tu paleta en un diseño</div>
+              <div className="bb-actions"><span style={{ background: colors[2], color: contrast(colors[2]) }}>Botón principal</span><span style={{ background: colors[4], color: contrast(colors[4]) }}>Secundario</span></div>
+            </div>
+            <div className="bb-strip">{colors.map((c, i) => <i key={i} style={{ background: c }} />)}</div>
           </div>
         </div>
         <aside className="sidepanel">
-          <div className="ph-block"><h3>Tu proyecto</h3><div className="mini"><DocPreview /></div></div>
-          <div className="ph-soon"><h3>Próximamente</h3><ul><li>Extraer paleta de una imagen</li><li>Tipografías y escalas</li><li>Kit de marca exportable</li><li>Verificador de contraste</li></ul></div>
+          <div className="brand-side">
+            <h3>Tu proyecto</h3>
+            <div className="mini"><DocPreview /></div>
+            <span className="meta">Es el mismo archivo que editas en Foto.</span>
+          </div>
         </aside>
       </div>
     </div>

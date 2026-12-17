@@ -9,8 +9,17 @@ const BLEND_ES: Record<string, string> = {
   difference: "Diferencia", exclusion: "Exclusión", hue: "Tono", saturation: "Saturación", color: "Color", luminosity: "Luminosidad",
 };
 
-function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
-  return <section className="side-section"><header><h3>{title}</h3><div>{actions}</div></header>{children}</section>;
+/** Sección plegable: las opciones avanzadas futuras pueden vivir en `<Section defaultOpen={false}>`. */
+export function Section({ title, children, actions, defaultOpen = true }: { title: string; children: React.ReactNode; actions?: React.ReactNode; defaultOpen?: boolean }) {
+  return (
+    <details className="side-section" open={defaultOpen}>
+      <summary>
+        <h3><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>{title}</h3>
+        {actions && <div className="side-actions" onClick={(e) => e.preventDefault()}>{actions}</div>}
+      </summary>
+      <div className="side-body">{children}</div>
+    </details>
+  );
 }
 
 export function LayersPanel() {

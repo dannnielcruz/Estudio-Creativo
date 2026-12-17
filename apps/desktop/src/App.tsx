@@ -10,6 +10,7 @@ import { RevealWorkspace } from "./workspaces/RevealWorkspace";
 import { UiWorkspace } from "./workspaces/UiWorkspace";
 import { exportSelectedFrame, importImageInto } from "./uiActions";
 import { importSvgFile } from "./vectorActions";
+import { VideoWorkspace } from "./video/VideoWorkspace";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBlob } from "./render";
@@ -99,9 +100,10 @@ export default function App() {
       {editor && workspace === "marca" && <BrandWorkspace />}
       {editor && workspace === "vector" && <VectorWorkspace />}
       {editor && workspace === "revelado" && <RevealWorkspace />}
+      {editor && workspace === "video" && <VideoWorkspace />}
       {editor && workspace === "motion" && <MotionWorkspace />}
       {editor && workspace === "ui" && <UiWorkspace />}
-      {editor && workspace !== "foto" && workspace !== "marca" && workspace !== "vector" && workspace !== "revelado" && workspace !== "motion" && workspace !== "ui" && <PlaceholderWorkspace id={workspace} />}
+      {editor && workspace !== "foto" && workspace !== "marca" && workspace !== "vector" && workspace !== "revelado" && workspace !== "motion" && workspace !== "video" && workspace !== "ui" && <PlaceholderWorkspace id={workspace} />}
       {!editor && <Home onOpen={onOpen} />}
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>

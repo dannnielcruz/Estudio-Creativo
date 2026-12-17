@@ -1,0 +1,492 @@
+import { uid } from "./ids";
+import type { Adjustments, StudioDocument } from "./types";
+
+/**
+ * Modelo de Video: medios, pistas y clips sobre una línea de tiempo en segundos.
+ * Todo son funciones puras e inmutables: la app las usa con `commit/preview` para tener deshacer/rehacer.
+ * Los archivos de video/audio NO viven aquí (pesan demasiado): solo sus metadatos (`MediaItem`).
+ */
+
+export type MediaKind = "video" | "audio" | "image";
+
+export interface MediaItem {
+  id: string;
+  kind: MediaKind;
+  name: string;
+  mime: string;
+  /** segundos (las imágenes fijas usan la duración por defecto de un clip) */
+  duration: number;
+  width: number;
+  height: number;
+  hasAudio: boolean;
+  size: number;
+  /** miniatura (data URL JPEG pequeña) */
+  thumb?: string;
+}
+
+export type VTransitionType = "dissolve" | "wipe" | "slide";
+export const TRANSITION_TYPES: VTransitionType[] = ["dissolve", "wipe", "slide"];
+
+/** Transición de entrada: el clip se solapa con el anterior de su pista durante `duration` segundos. */
+export interface VTransition { type: VTransitionType; duration: number }
+
+export interface TitleStyle {
+  text: string;
+  fontFamily: string;
+  /** px en la resolución del proyecto */
+  fontSize: number;
+  bold: boolean;
+  italic: boolean;
+  color: string;
+  align: "left" | "center" | "right";
+  /** fondo detrás del texto (null = sin fondo) */
+  background: string | null;
+}
+
+export interface VClip {
+  id: string;
+  kind: "media" | "title";
+  mediaId: string | null;
+  name: string;
+  /** posición en la línea de tiempo (s) */
+  start: number;
+  duration: number;
+  /** punto de entrada dentro del medio fuente (s) */
+  in: number;
+  /** 0..2 (1 = 100 %) */
+  volume: number;
+  fadeIn: number;
+  fadeOut: number;
+  opacity: number;
+  /** desplazamiento del centro en px del proyecto */
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  adjustments?: Adjustments;
+  transition?: VTransition;
+  title?: TitleStyle;
+}
+
+export interface VTrack {
+  id: string;
+  name: string;
+  kind: "video" | "audio";
+  muted: boolean;
+  hidden: boolean;
+  locked: boolean;
+  clips: VClip[];
+}
+
+export interface VideoProject {
+  fps: number;
+  media: Record<string, MediaItem>;
+  /** Pistas de video de abajo hacia arriba (la última se dibuja encima), luego las de audio. */
+  tracks: VTrack[];
+}
+
+export const MIN_CLIP = 0.1;
+export const STILL_DURATION = 5;
+const EPS = 1e-4;
+
+export const clipEnd = (c: VClip) => c.start + c.duration;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
+
+// ---------- Creación ----------
+
+export function newTrack(kind: "video" | "audio", n: number): VTrack {
+  return { id: uid("trk"), name: `${kind === "video" ? "V" : "A"}${n}`, kind, muted: false, hidden: false, locked: false, clips: [] };
+}
+
+export function createVideoProject(fps = 30): VideoProject {
+  return { fps, media: {}, tracks: [newTrack("video", 1), newTrack("video", 2), newTrack("audio", 1), newTrack("audio", 2)] };
+}
+
+export const getVideo = (doc: StudioDocument): VideoProject => doc.video ?? createVideoProject(doc.timeline?.fps || 30);
+
+/** Aplica un cambio al proyecto de video del documento. */
+export function updateVideo(doc: StudioDocument, fn: (v: VideoProject) => VideoProject): StudioDocument {
+  const cur = getVideo(doc); const next = fn(cur);
+  if (next === cur && doc.video) return doc;
+  return { ...doc, video: next, updatedAt: Date.now() };
+}
+
+export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip> = {}): VClip {
+  return {
+    id: uid("clip"), kind: "media", mediaId: item.id, name: item.name.replace(/\.[^.]+$/, ""),
+    start: round3(start), duration: round3(item.kind === "image" ? STILL_DURATION : Math.max(MIN_CLIP, item.duration)), in: 0,
+    volume: 1, fadeIn: 0, fadeOut: 0, opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...over,
+  };
+}
+
+export function defaultTitle(text = "Tu título"): TitleStyle {
+  return { text, fontFamily: "Inter, system-ui, sans-serif", fontSize: 96, bold: true, italic: false, color: "#ffffff", align: "center", background: null };
+}
+
+export function newTitleClip(start: number, duration = 4, title: Partial<TitleStyle> = {}, over: Partial<VClip> = {}): VClip {
+  const t = { ...defaultTitle(), ...title };
+  return {
+    id: uid("clip"), kind: "title", mediaId: null, name: t.text.split("\n")[0].slice(0, 28) || "Título",
+    start: round3(start), duration, in: 0, volume: 1, fadeIn: 0.3, fadeOut: 0.3, opacity: 1, x: 0, y: 0, scale: 1, rotation: 0,
+    title: t, ...over,
+  };
+}
+
+// ---------- Consultas ----------
+
+export function findClip(v: VideoProject, id: string | null | undefined): { track: VTrack; clip: VClip } | null {
+  if (!id) return null;
+  for (const track of v.tracks) { const clip = track.clips.find((c) => c.id === id); if (clip) return { track, clip }; }
+  return null;
+}
+
+export function projectDuration(v: VideoProject): number {
+  let d = 0;
+  for (const t of v.tracks) for (const c of t.clips) d = Math.max(d, clipEnd(c));
+  return round3(d);
+}
+
+/** ¿Puede este clip vivir en una pista de ese tipo? Audio puro → pistas de audio; lo demás → video. */
+export function clipFitsTrack(v: VideoProject, clip: VClip, track: VTrack): boolean {
+  const isAudio = clip.kind === "media" && v.media[clip.mediaId ?? ""]?.kind === "audio";
+  return isAudio ? track.kind === "audio" : track.kind === "video";
+}
+
+const sorted = (clips: VClip[]) => clips.slice().sort((a, b) => a.start - b.start);
+const mapTrack = (v: VideoProject, id: string, fn: (t: VTrack) => VTrack): VideoProject => ({ ...v, tracks: v.tracks.map((t) => (t.id === id ? fn(t) : t)) });
+
+/** Posición libre más cercana a `desired` donde cabe `duration` sin pisar otros clips de la pista. */
+export function findFreeStart(track: VTrack, desired: number, duration: number, ignoreId?: string): number {
+  const others = sorted(track.clips.filter((c) => c.id !== ignoreId));
+  const gaps: [number, number][] = []; let cursor = 0;
+  for (const c of others) { if (c.start - cursor >= duration - EPS) gaps.push([cursor, c.start]); cursor = Math.max(cursor, clipEnd(c)); }
+  gaps.push([cursor, Infinity]);
+  let best = Infinity, bestD = Infinity;
+  for (const [a, b] of gaps) {
+    const cand = clamp(desired, a, b - duration);
+    if (cand < a - EPS) continue;
+    const d = Math.abs(cand - desired);
+    if (d < bestD - EPS) { bestD = d; best = cand; }
+  }
+  return round3(Math.max(0, best));
+}
+
+// ---------- Transiciones ----------
+
+/** Solapamiento (s) de un clip con el anterior de su pista; 0 si no se solapan. */
+export function overlapWithPrevious(track: VTrack, clip: VClip): number {
+  let o = 0;
+  for (const c of track.clips) if (c.id !== clip.id && c.start < clip.start - EPS) o = Math.max(o, clipEnd(c) - clip.start);
+  return Math.max(0, o);
+}
+
+/** Deja la pista coherente: una transición solo existe si hay solape, y su duración es ese solape. */
+export function normalizeTrack(track: VTrack): VTrack {
+  let changed = false;
+  const clips = track.clips.map((c) => {
+    if (!c.transition) return c;
+    const o = round3(Math.min(overlapWithPrevious(track, c), c.duration * 0.9));
+    if (o < MIN_CLIP - EPS) { changed = true; const { transition: _t, ...rest } = c; return rest as VClip; }
+    if (Math.abs(o - c.transition.duration) > EPS) { changed = true; return { ...c, transition: { ...c.transition, duration: o } }; }
+    return c;
+  });
+  return changed ? { ...track, clips } : track;
+}
+
+const normalizeAll = (v: VideoProject): VideoProject => {
+  let ch = false;
+  const tracks = v.tracks.map((t) => { const n = normalizeTrack(t); if (n !== t) ch = true; return n; });
+  return ch ? { ...v, tracks } : v;
+};
+
+/** Aplica (o cambia) una transición de entrada. Necesita un clip anterior pegado o ya solapado en la pista. */
+export function applyTransition(v: VideoProject, clipId: string, type: VTransitionType, duration = 1): VideoProject | null {
+  const f = findClip(v, clipId); if (!f) return null;
+  const { track, clip } = f;
+  const prev = sorted(track.clips).filter((c) => c.id !== clip.id && c.start < clip.start - EPS).at(-1);
+  if (!prev) return null;
+  const ov = overlapWithPrevious(track, clip);
+  if (ov <= 0 && clip.start - clipEnd(prev) > 0.05) return null; // hay un hueco: no están pegados
+  const d = round3(clamp(duration, MIN_CLIP, Math.min(prev.duration, clip.duration) * 0.9));
+  const newStart = round3(clipEnd(prev) - d);
+  const delta = newStart - clip.start;
+  const clips = track.clips.map((c) => {
+    if (c.id === clip.id) return { ...c, start: newStart, transition: { type, duration: d } };
+    return c.start >= clip.start - EPS ? { ...c, start: round3(c.start + delta) } : c;
+  });
+  return normalizeAll(mapTrack(v, track.id, (t) => ({ ...t, clips })));
+}
+
+export function removeTransition(v: VideoProject, clipId: string): VideoProject {
+  const f = findClip(v, clipId); if (!f?.clip.transition) return v;
+  const { track, clip } = f;
+  const shift = overlapWithPrevious(track, clip);
+  const clips = track.clips.map((c) => {
+    if (c.id === clip.id) { const { transition: _t, ...rest } = c; return { ...rest, start: round3(c.start + shift) } as VClip; }
+    return c.start >= clip.start - EPS ? { ...c, start: round3(c.start + shift) } : c;
+  });
+  return mapTrack(v, track.id, (t) => ({ ...t, clips }));
+}
+
+// ---------- Edición ----------
+
+export function addMedia(v: VideoProject, item: MediaItem): VideoProject {
+  return { ...v, media: { ...v.media, [item.id]: item } };
+}
+
+export function removeMedia(v: VideoProject, id: string): VideoProject {
+  const media = { ...v.media }; delete media[id];
+  return { ...v, media, tracks: v.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.mediaId !== id) })) };
+}
+
+/** Coloca un clip en una pista (en el hueco libre más cercano a su `start`). */
+export function placeClip(v: VideoProject, trackId: string, clip: VClip): VideoProject {
+  const track = v.tracks.find((t) => t.id === trackId);
+  if (!track || track.locked || !clipFitsTrack(v, clip, track)) return v;
+  const start = findFreeStart(track, Math.max(0, clip.start), clip.duration);
+  return normalizeAll(mapTrack(v, trackId, (t) => ({ ...t, clips: [...t.clips, { ...clip, start }] })));
+}
+
+export function updateClip(v: VideoProject, id: string, patch: Partial<VClip>): VideoProject {
+  const f = findClip(v, id); if (!f) return v;
+  const next = { ...f.clip, ...patch };
+  next.duration = Math.max(MIN_CLIP, next.duration);
+  next.opacity = clamp(next.opacity, 0, 1);
+  next.volume = clamp(next.volume, 0, 2);
+  next.fadeIn = clamp(next.fadeIn, 0, next.duration); next.fadeOut = clamp(next.fadeOut, 0, next.duration);
+  return mapTrack(v, f.track.id, (t) => ({ ...t, clips: t.clips.map((c) => (c.id === id ? next : c)) }));
+}
+
+/** Mueve un clip a otra posición/pista. Si no cabe, usa el hueco libre más cercano. */
+export function moveClip(v: VideoProject, id: string, toTrackId: string, start: number): VideoProject {
+  const f = findClip(v, id); if (!f) return v;
+  const dest = v.tracks.find((t) => t.id === toTrackId);
+  if (!dest || dest.locked || f.track.locked || !clipFitsTrack(v, f.clip, dest)) return v;
+  const free = findFreeStart(dest, Math.max(0, start), f.clip.duration, id);
+  if (dest.id === f.track.id && Math.abs(free - f.clip.start) < EPS) return v;
+  const { transition: _t, ...bare } = f.clip;
+  const moved = { ...bare, start: free } as VClip;
+  const tracks = v.tracks.map((t) => {
+    if (t.id === f.track.id && t.id === dest.id) return { ...t, clips: t.clips.map((c) => (c.id === id ? moved : c)) };
+    if (t.id === f.track.id) return { ...t, clips: t.clips.filter((c) => c.id !== id) };
+    if (t.id === dest.id) return { ...t, clips: [...t.clips, moved] };
+    return t;
+  });
+  return normalizeAll({ ...v, tracks });
+}
+
+/** Corta el clip en `t` (tiempo de la línea de tiempo). Devuelve el proyecto y el id del clip nuevo (la parte derecha). */
+export function splitClip(v: VideoProject, id: string, t: number): { video: VideoProject; newId: string | null } {
+  const f = findClip(v, id);
+  if (!f || f.track.locked) return { video: v, newId: null };
+  const c = f.clip;
+  if (t <= c.start + MIN_CLIP / 2 || t >= clipEnd(c) - MIN_CLIP / 2) return { video: v, newId: null };
+  const cut = round3(t);
+  const left: VClip = { ...c, duration: round3(cut - c.start), fadeOut: 0 };
+  left.fadeIn = Math.min(left.fadeIn, left.duration);
+  const right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
+  right.fadeOut = Math.min(right.fadeOut, right.duration);
+  delete right.transition;
+  const clips = f.track.clips.flatMap((x) => (x.id === id ? [left, right] : [x]));
+  return { video: normalizeAll(mapTrack(v, f.track.id, (tr) => ({ ...tr, clips }))), newId: right.id };
+}
+
+/** Recorta un borde del clip hasta `t`, respetando vecinos y el largo del medio. */
+export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: number): VideoProject {
+  const f = findClip(v, id);
+  if (!f || f.track.locked) return v;
+  const { track, clip: c } = f; const media = c.mediaId ? v.media[c.mediaId] : undefined;
+  const finite = !!media && media.kind !== "image";
+  const others = track.clips.filter((x) => x.id !== id);
+  if (edge === "start") {
+    let lo = 0; for (const o of others) if (o.start < c.start - EPS) lo = Math.max(lo, clipEnd(o));
+    lo = Math.min(lo, c.start);
+    if (finite) lo = Math.max(lo, c.start - c.in);
+    else lo = Math.max(lo, c.start - c.in); // sin material antes del punto 0
+    const ns = round3(clamp(t, lo, clipEnd(c) - MIN_CLIP));
+    const delta = ns - c.start; if (Math.abs(delta) < EPS) return v;
+    const next: VClip = { ...c, start: ns, in: round3(c.in + delta), duration: round3(c.duration - delta) };
+    delete next.transition;
+    next.fadeIn = Math.min(next.fadeIn, next.duration); next.fadeOut = Math.min(next.fadeOut, next.duration);
+    return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
+  }
+  let hi = Infinity; for (const o of others) if (o.start >= clipEnd(c) - EPS) hi = Math.min(hi, o.start);
+  if (finite) hi = Math.min(hi, c.start + (media!.duration - c.in));
+  const ne = round3(clamp(t, c.start + MIN_CLIP, Math.max(hi, c.start + MIN_CLIP)));
+  const dur = round3(ne - c.start); if (Math.abs(dur - c.duration) < EPS) return v;
+  const next = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
+  return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
+}
+
+/** Borra clips. Con `ripple`, lo que viene después en la misma pista se corre para cerrar el hueco. */
+export function deleteClips(v: VideoProject, ids: string[], ripple = false): VideoProject {
+  const set = new Set(ids);
+  const tracks = v.tracks.map((t) => {
+    if (t.locked || !t.clips.some((c) => set.has(c.id))) return t;
+    const removed = sorted(t.clips.filter((c) => set.has(c.id)));
+    let rest = t.clips.filter((c) => !set.has(c.id));
+    if (ripple) {
+      for (const r of removed.slice().reverse()) {
+        rest = rest.map((c) => (c.start >= clipEnd(r) - EPS ? { ...c, start: round3(c.start - r.duration) } : c));
+      }
+    }
+    return { ...t, clips: rest };
+  });
+  return normalizeAll({ ...v, tracks });
+}
+
+export function duplicateClip(v: VideoProject, id: string): { video: VideoProject; newId: string | null } {
+  const f = findClip(v, id); if (!f) return { video: v, newId: null };
+  const copy: VClip = { ...f.clip, id: uid("clip"), start: clipEnd(f.clip) };
+  delete copy.transition;
+  const placed = placeClip(v, f.track.id, copy);
+  return placed === v ? { video: v, newId: null } : { video: placed, newId: copy.id };
+}
+
+// ---------- Pistas ----------
+
+export function addTrack(v: VideoProject, kind: "video" | "audio"): VideoProject {
+  const n = v.tracks.filter((t) => t.kind === kind).length + 1;
+  const track = newTrack(kind, n);
+  if (kind === "video") {
+    const lastVideo = v.tracks.map((t) => t.kind).lastIndexOf("video");
+    const tracks = v.tracks.slice(); tracks.splice(lastVideo + 1, 0, track);
+    return { ...v, tracks };
+  }
+  return { ...v, tracks: [...v.tracks, track] };
+}
+
+export function removeTrack(v: VideoProject, id: string): VideoProject {
+  const t = v.tracks.find((x) => x.id === id);
+  if (!t || v.tracks.filter((x) => x.kind === t.kind).length <= 1) return v;
+  return { ...v, tracks: v.tracks.filter((x) => x.id !== id) };
+}
+
+export function updateTrack(v: VideoProject, id: string, patch: Partial<VTrack>): VideoProject {
+  return mapTrack(v, id, (t) => ({ ...t, ...patch }));
+}
+
+// ---------- Imán (snapping) ----------
+
+/** Tiempos a los que conviene "pegarse": inicio, cabezal y bordes de todos los clips (menos los excluidos). */
+export function snapPoints(v: VideoProject, playhead: number, exclude: string[] = []): number[] {
+  const pts = new Set<number>([0, round3(playhead)]);
+  for (const t of v.tracks) for (const c of t.clips) { if (exclude.includes(c.id)) continue; pts.add(round3(c.start)); pts.add(round3(clipEnd(c))); }
+  return [...pts].sort((a, b) => a - b);
+}
+
+/** Devuelve el punto más cercano dentro del umbral, o null. */
+export function snapTo(t: number, points: number[], threshold: number): number | null {
+  let best: number | null = null, bd = threshold;
+  for (const p of points) { const d = Math.abs(p - t); if (d <= bd) { bd = d; best = p; } }
+  return best;
+}
+
+/** Imán para arrastrar un clip: prueba pegar su inicio o su final. Devuelve el nuevo inicio. */
+export function snapMove(start: number, duration: number, points: number[], threshold: number): { start: number; snapped: number | null } {
+  const a = snapTo(start, points, threshold), b = snapTo(start + duration, points, threshold);
+  const da = a === null ? Infinity : Math.abs(a - start), db = b === null ? Infinity : Math.abs(b - (start + duration));
+  if (a === null && b === null) return { start, snapped: null };
+  return da <= db ? { start: a!, snapped: a } : { start: b! - duration, snapped: b };
+}
+
+// ---------- Evaluación de un instante (vista previa y exportación comparten esto) ----------
+
+/** Envolvente de fundidos del propio clip (0..1) en el tiempo `t` de la línea de tiempo. */
+export function fadeEnvelope(c: VClip, t: number): number {
+  const local = t - c.start; let g = 1;
+  if (c.fadeIn > EPS && local < c.fadeIn) g = Math.min(g, clamp(local / c.fadeIn, 0, 1));
+  const rem = clipEnd(c) - t;
+  if (c.fadeOut > EPS && rem < c.fadeOut) g = Math.min(g, clamp(rem / c.fadeOut, 0, 1));
+  return g;
+}
+
+/** Progreso (0..1) de la transición de entrada del clip en `t`; null si no está en transición. */
+export function transitionProgress(c: VClip, t: number): number | null {
+  if (!c.transition) return null;
+  const p = (t - c.start) / c.transition.duration;
+  return p >= 0 && p < 1 ? p : null;
+}
+
+/** Ganancia de audio del clip en `t`: volumen × fundidos × cruce de transiciones (potencia constante). */
+export function audioGain(track: VTrack, c: VClip, t: number): number {
+  if (track.muted) return 0;
+  let g = c.volume * fadeEnvelope(c, t);
+  const p = transitionProgress(c, t);
+  if (p !== null) g *= Math.sin((p * Math.PI) / 2);
+  const next = track.clips.find((x) => x.transition && x.id !== c.id && x.start > c.start - EPS && x.start < clipEnd(c) - EPS && t >= x.start && t < clipEnd(c) + EPS);
+  if (next) { const q = transitionProgress(next, t); if (q !== null) g *= Math.cos((q * Math.PI) / 2); }
+  return g;
+}
+
+export interface FrameItem {
+  track: VTrack;
+  clip: VClip;
+  /** tiempo dentro del medio fuente (s) */
+  sourceTime: number;
+  /** opacidad final (clip × fundidos × disolvencia) */
+  alpha: number;
+  transition: { type: VTransitionType; progress: number } | null;
+}
+
+/** Capas visibles en `t`, de abajo hacia arriba (lo último se dibuja encima). */
+export function frameAt(v: VideoProject, t: number): FrameItem[] {
+  const out: FrameItem[] = [];
+  for (const track of v.tracks) {
+    if (track.kind !== "video" || track.hidden) continue;
+    for (const clip of sorted(track.clips)) {
+      if (t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
+      const progress = transitionProgress(clip, t);
+      let alpha = clip.opacity * fadeEnvelope(clip, t);
+      if (progress !== null && clip.transition!.type === "dissolve") alpha *= progress;
+      out.push({ track, clip, sourceTime: clip.in + (t - clip.start), alpha, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
+    }
+  }
+  return out;
+}
+
+/** Clips con sonido en `t` (video con audio y clips de audio), para reproducir y mezclar. */
+export function audibleAt(v: VideoProject, t: number): { track: VTrack; clip: VClip; sourceTime: number; gain: number }[] {
+  const out: { track: VTrack; clip: VClip; sourceTime: number; gain: number }[] = [];
+  for (const track of v.tracks) {
+    if (track.muted) continue;
+    for (const clip of track.clips) {
+      if (clip.kind !== "media" || t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
+      const m = v.media[clip.mediaId ?? ""]; if (!m || !m.hasAudio || m.kind === "image") continue;
+      out.push({ track, clip, sourceTime: clip.in + (t - clip.start), gain: audioGain(track, clip, t) });
+    }
+  }
+  return out;
+}
+
+// ---------- Utilidades ----------
+
+export function formatTimecode(t: number, fps: number): string {
+  const total = Math.max(0, Math.round(t * fps));
+  const f = total % fps, s = Math.floor(total / fps), m = Math.floor(s / 60), h = Math.floor(m / 60);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${h ? p(h) + ":" : ""}${p(m % 60)}:${p(s % 60)}:${p(f)}`;
+}
+
+export function formatDuration(t: number): string {
+  const s = Math.max(0, Math.round(t)); const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Valida/repara un proyecto de video leído de un archivo. */
+export function normalizeVideo(raw: any, fallbackFps = 30): VideoProject {
+  const base = createVideoProject(typeof raw?.fps === "number" ? raw.fps : fallbackFps);
+  const media: Record<string, MediaItem> = raw?.media && typeof raw.media === "object" ? raw.media : {};
+  const tracks: VTrack[] = Array.isArray(raw?.tracks) && raw.tracks.length
+    ? raw.tracks.map((t: any, i: number): VTrack => ({
+      id: t.id ?? uid("trk"), name: t.name ?? `P${i + 1}`, kind: t.kind === "audio" ? "audio" : "video",
+      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked,
+      clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
+        kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"),
+      })),
+    }))
+    : base.tracks;
+  return { fps: base.fps, media, tracks: normalizeAll({ fps: base.fps, media, tracks }).tracks };
+}

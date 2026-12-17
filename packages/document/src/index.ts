@@ -9,6 +9,7 @@ export * from "./boolean";
 export * from "./vector";
 export * from "./svg";
 export * from "./develop";
+export * from "./video";
 export * from "./motion";
 export * from "./motion-export";
 export * from "./ui";

@@ -14,6 +14,13 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - Video y UI/Web: vistas previas que ya muestran el mismo documento.
 - Guardar/abrir `.estudio` (JSON con imágenes embebidas) y exportar PNG/JPG. Tema claro/oscuro.
 
+## Video (funcional)
+- **Medios**: importa video, audio e imágenes (botón o arrastrando); miniaturas, duración y ondas de audio. Los archivos se guardan en este equipo (IndexedDB); si abres el proyecto en otro equipo, “Reconectar” vuelve a enlazarlos. El `.estudio` guarda la edición, no los archivos de video.
+- **Línea de tiempo** multipista (V1, V2… y A1, A2…): arrastrar clips entre pistas, recortar bordes, cuchilla/cortar (S), borrar y borrar cerrando el hueco, duplicar, imán a bordes y cabezal, zoom (Ctrl/⌘+rueda), pistas ocultas/silenciadas/bloqueadas.
+- **Reproductor**: Espacio, J K L (1×/2×/4×, también hacia atrás), flechas por fotograma, timecode.
+- **Clip**: opacidad, escala, posición, rotación, fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
+- **Exportar** MP4 (H.264 + AAC/Opus) con WebCodecs; si el sistema no codifica H.264 cae a WebM. Sin dependencias nativas, igual en Mac y Windows.
+
 ## Cómo ejecutar
 Requisitos: Node 22+, pnpm 10+. Para la app de escritorio: Rust estable y los [requisitos de Tauri](https://tauri.app/start/prerequisites/).
 
@@ -38,7 +45,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
 
 ## Pendiente / siguientes fases
-Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, video y motion con línea de tiempo, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
+Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, incrustar medios en el `.estudio`, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
 Nota: la compilación de Tauri (Rust) no se pudo verificar en el entorno de desarrollo Linux por falta de librerías GTK; debe validarse con el workflow en Mac/Windows.
 
 ## UI / Web (funcional)

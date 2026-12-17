@@ -1,0 +1,320 @@
+import { describe, expect, it } from "vitest";
+import {
+  addMedia, addTrack, applyTransition, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
+  fadeEnvelope, findClip, findFreeStart, formatTimecode, frameAt, moveClip, newMediaClip, newTitleClip, parseDocument,
+  placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
+  trimClip, updateClip, updateVideo, type MediaItem, type VideoProject,
+} from "./index";
+
+const vid = (id: string, duration = 10): MediaItem => ({ id, kind: "video", name: `${id}.mp4`, mime: "video/mp4", duration, width: 1920, height: 1080, hasAudio: true, size: 1 });
+const aud = (id: string, duration = 10): MediaItem => ({ id, kind: "audio", name: `${id}.mp3`, mime: "audio/mpeg", duration, width: 0, height: 0, hasAudio: true, size: 1 });
+const img = (id: string): MediaItem => ({ id, kind: "image", name: `${id}.png`, mime: "image/png", duration: 0, width: 100, height: 100, hasAudio: false, size: 1 });
+
+function base(): { v: VideoProject; v1: string; v2: string; a1: string } {
+  let v = createVideoProject(30);
+  v = addMedia(addMedia(addMedia(addMedia(v, vid("m1")), vid("m2")), aud("au")), img("im"));
+  return { v, v1: v.tracks[0].id, v2: v.tracks[1].id, a1: v.tracks[2].id };
+}
+const clipsOf = (v: VideoProject, trackId: string) => v.tracks.find((t) => t.id === trackId)!.clips.slice().sort((a, b) => a.start - b.start);
+
+describe("video: pistas y colocación", () => {
+  it("crea 2 pistas de video y 2 de audio", () => {
+    const v = createVideoProject();
+    expect(v.tracks.map((t) => t.kind)).toEqual(["video", "video", "audio", "audio"]);
+  });
+
+  it("coloca clips y calcula la duración del proyecto", () => {
+    const { v, v1, v2 } = base();
+    let p = placeClip(v, v1, newMediaClip(v.media.m1, 0));
+    p = placeClip(p, v2, newMediaClip(v.media.m2, 5));
+    expect(projectDuration(p)).toBe(15);
+  });
+
+  it("no deja pisar clips: usa el hueco libre más cercano", () => {
+    const { v, v1 } = base();
+    let p = placeClip(v, v1, newMediaClip(v.media.m1, 0)); // 0..10
+    p = placeClip(p, v1, newMediaClip(v.media.m2, 3)); // pide 3, ocupado → 10
+    expect(clipsOf(p, v1).map((c) => c.start)).toEqual([0, 10]);
+  });
+
+  it("los clips de audio solo caben en pistas de audio y los de video en pistas de video", () => {
+    const { v, v1, a1 } = base();
+    expect(placeClip(v, v1, newMediaClip(v.media.au, 0))).toBe(v);
+    expect(placeClip(v, a1, newMediaClip(v.media.m1, 0))).toBe(v);
+    expect(placeClip(v, a1, newMediaClip(v.media.au, 0))).not.toBe(v);
+  });
+
+  it("las imágenes fijas duran 5 s por defecto", () => {
+    const { v } = base();
+    expect(newMediaClip(v.media.im, 0).duration).toBe(5);
+  });
+
+  it("findFreeStart encuentra huecos intermedios", () => {
+    const { v, v1 } = base();
+    let p = placeClip(v, v1, newMediaClip(v.media.m1, 0, { duration: 2 }));
+    p = placeClip(p, v1, newMediaClip(v.media.m2, 6, { duration: 2 }));
+    const t = p.tracks[0];
+    expect(findFreeStart(t, 3, 2)).toBe(3);
+    expect(findFreeStart(t, 3, 5)).toBe(8); // no cabe en 2..6
+    expect(findFreeStart(t, 5, 2)).toBe(4);
+  });
+
+  it("agrega y elimina pistas (siempre queda una de cada tipo)", () => {
+    let { v } = base();
+    v = addTrack(v, "video");
+    expect(v.tracks.filter((t) => t.kind === "video")).toHaveLength(3);
+    expect(v.tracks[2].kind).toBe("video"); // se inserta encima de las de video, antes de las de audio
+    v = removeTrack(v, v.tracks[2].id);
+    let w = createVideoProject(); w = removeTrack(removeTrack(w, w.tracks[0].id), w.tracks[0].id);
+    expect(w.tracks.filter((t) => t.kind === "video")).toHaveLength(1);
+  });
+});
+
+describe("video: cortar, recortar, borrar", () => {
+  it("divide un clip conservando el material", () => {
+    const { v, v1 } = base();
+    const c = newMediaClip(v.media.m1, 2, { fadeIn: 1, fadeOut: 1 });
+    let p = placeClip(v, v1, c);
+    const r = splitClip(p, c.id, 6);
+    expect(r.newId).not.toBeNull();
+    const [a, b] = clipsOf(r.video, v1);
+    expect([a.start, a.duration, a.in, a.fadeOut]).toEqual([2, 4, 0, 0]);
+    expect([b.start, b.duration, b.in, b.fadeIn, b.fadeOut]).toEqual([6, 6, 4, 0, 1]);
+    expect(projectDuration(r.video)).toBe(12);
+  });
+
+  it("no divide en los bordes", () => {
+    const { v, v1 } = base();
+    const c = newMediaClip(v.media.m1, 0); const p = placeClip(v, v1, c);
+    expect(splitClip(p, c.id, 0).newId).toBeNull();
+    expect(splitClip(p, c.id, 10).newId).toBeNull();
+  });
+
+  it("recorta el inicio y el final, limitado por el medio y los vecinos", () => {
+    const { v, v1 } = base();
+    const c = newMediaClip(v.media.m1, 5, { duration: 4, in: 2 }); // usa 2..6 de un medio de 10 s
+    let p = placeClip(v, v1, c);
+    p = trimClip(p, c.id, "start", 6); // +1 s
+    let x = clipsOf(p, v1)[0]; expect([x.start, x.in, x.duration]).toEqual([6, 3, 3]);
+    p = trimClip(p, c.id, "start", 0); // hasta donde hay material: in = 0 → start = 6 - 3
+    x = clipsOf(p, v1)[0]; expect([x.start, x.in, x.duration]).toEqual([3, 0, 6]);
+    p = trimClip(p, c.id, "end", 99); // hasta fin del medio: 10 s
+    x = clipsOf(p, v1)[0]; expect(x.duration).toBe(10);
+    p = trimClip(p, c.id, "end", 0); // mínimo
+    expect(clipsOf(p, v1)[0].duration).toBeCloseTo(0.1);
+  });
+
+  it("no recorta hacia dentro del vecino", () => {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 4 }); const b = newMediaClip(v.media.m2, 6, { duration: 3 });
+    let p = placeClip(placeClip(v, v1, a), v1, b);
+    p = trimClip(p, a.id, "end", 8);
+    expect(clipsOf(p, v1)[0].duration).toBe(6);
+    p = trimClip(p, b.id, "start", 1);
+    expect(clipsOf(p, v1)[1].start).toBe(6); // pegado al final de a
+  });
+
+  it("las imágenes se pueden estirar sin límite", () => {
+    const { v, v1 } = base();
+    const c = newMediaClip(v.media.im, 0); let p = placeClip(v, v1, c);
+    p = trimClip(p, c.id, "end", 60);
+    expect(clipsOf(p, v1)[0].duration).toBe(60);
+  });
+
+  it("borra con y sin ripple", () => {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 3 }), b = newMediaClip(v.media.m1, 3, { duration: 2 }), c = newMediaClip(v.media.m1, 5, { duration: 4 });
+    const p = [a, b, c].reduce((acc, x) => placeClip(acc, v1, x), v);
+    const gap = deleteClips(p, [b.id]);
+    expect(clipsOf(gap, v1).map((x) => x.start)).toEqual([0, 5]);
+    const rip = deleteClips(p, [b.id], true);
+    expect(clipsOf(rip, v1).map((x) => x.start)).toEqual([0, 3]);
+    const rip2 = deleteClips(p, [a.id, b.id], true);
+    expect(clipsOf(rip2, v1).map((x) => x.start)).toEqual([0]);
+  });
+
+  it("ripple no mueve otras pistas ni pistas bloqueadas", () => {
+    const { v, v1, v2 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 3 }), o = newMediaClip(v.media.m2, 4, { duration: 3 });
+    let p = placeClip(placeClip(v, v1, a), v2, o);
+    p = deleteClips(p, [a.id], true);
+    expect(clipsOf(p, v2)[0].start).toBe(4);
+    const locked = { ...p, tracks: p.tracks.map((t) => (t.id === v2 ? { ...t, locked: true } : t)) };
+    expect(deleteClips(locked, [o.id]).tracks[1].clips).toHaveLength(1);
+  });
+
+  it("duplica un clip a continuación", () => {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 3 }); let p = placeClip(v, v1, a);
+    const r = duplicateClip(p, a.id);
+    expect(clipsOf(r.video, v1).map((x) => x.start)).toEqual([0, 3]);
+  });
+
+  it("mueve entre pistas del mismo tipo y respeta ocupados", () => {
+    const { v, v1, v2, a1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 3 }), b = newMediaClip(v.media.m2, 1, { duration: 3 });
+    let p = placeClip(placeClip(v, v1, a), v2, b);
+    p = moveClip(p, a.id, v2, 2); // v2 tiene b en 1..4 → se va a 4
+    expect(clipsOf(p, v2).map((x) => x.id)).toEqual([b.id, a.id]);
+    expect(clipsOf(p, v2)[1].start).toBe(4);
+    expect(moveClip(p, a.id, a1, 0)).toBe(p); // video no cabe en audio
+    expect(findClip(p, a.id)!.track.id).toBe(v2);
+  });
+});
+
+describe("video: transiciones", () => {
+  function two() {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 5 }), b = newMediaClip(v.media.m2, 5, { duration: 5 }), c = newMediaClip(v.media.m1, 10, { duration: 5 });
+    return { p: [a, b, c].reduce((acc, x) => placeClip(acc, v1, x), v), a, b, c, v1 };
+  }
+
+  it("la disolvencia solapa el clip con el anterior y recorre los siguientes", () => {
+    const { p, b, c, v1 } = two();
+    const r = applyTransition(p, b.id, "dissolve", 1)!;
+    const cl = clipsOf(r, v1);
+    expect(cl[1].start).toBe(4);
+    expect(cl[1].transition).toEqual({ type: "dissolve", duration: 1 });
+    expect(cl[2].start).toBe(9);
+    expect(projectDuration(r)).toBe(14);
+    expect(findClip(r, c.id)!.clip.start).toBe(9);
+  });
+
+  it("cambiar la duración reajusta el solape; quitarla restablece los cortes", () => {
+    const { p, b, v1 } = two();
+    let r = applyTransition(p, b.id, "dissolve", 1)!;
+    r = applyTransition(r, b.id, "wipe", 2)!;
+    expect(clipsOf(r, v1)[1].start).toBe(3);
+    expect(clipsOf(r, v1)[1].transition).toEqual({ type: "wipe", duration: 2 });
+    r = removeTransition(r, b.id);
+    expect(clipsOf(r, v1).map((x) => x.start)).toEqual([0, 5, 10]);
+    expect(clipsOf(r, v1)[1].transition).toBeUndefined();
+  });
+
+  it("necesita un clip anterior pegado", () => {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 2 }), b = newMediaClip(v.media.m2, 6, { duration: 2 });
+    const p = placeClip(placeClip(v, v1, a), v1, b);
+    expect(applyTransition(p, a.id, "dissolve")).toBeNull(); // primero de la pista
+    expect(applyTransition(p, b.id, "dissolve")).toBeNull(); // con hueco
+  });
+
+  it("la transición se limita al 90 % del clip más corto", () => {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 1 }), b = newMediaClip(v.media.m2, 1, { duration: 4 });
+    const p = applyTransition(placeClip(placeClip(v, v1, a), v1, b), b.id, "dissolve", 3)!;
+    expect(clipsOf(p, v1)[1].transition!.duration).toBeCloseTo(0.9);
+  });
+
+  it("al mover o recortar el clip, la transición se descarta si ya no hay solape", () => {
+    const { p, b, v1 } = two();
+    let r = applyTransition(p, b.id, "dissolve", 1)!;
+    r = trimClip(r, b.id, "start", 5);
+    expect(clipsOf(r, v1)[1].transition).toBeUndefined();
+  });
+
+  it("la disolvencia mezcla opacidades y el audio cruza con potencia constante", () => {
+    const { p, a, b, v1 } = two();
+    const r = applyTransition(p, b.id, "dissolve", 2)!; // b empieza en 3, solape 3..5
+    const f = frameAt(r, 4);
+    expect(f.map((x) => x.clip.id)).toEqual([a.id, b.id]);
+    expect(f[0].alpha).toBe(1);
+    expect(f[1].alpha).toBeCloseTo(0.5);
+    const track = r.tracks.find((t) => t.id === v1)!;
+    const ga = audioGain(track, findClip(r, a.id)!.clip, 4), gb = audioGain(track, findClip(r, b.id)!.clip, 4);
+    expect(ga ** 2 + gb ** 2).toBeCloseTo(1);
+    expect(frameAt(r, 6).map((x) => x.clip.id)).toEqual([b.id]);
+  });
+});
+
+describe("video: evaluación", () => {
+  it("fundidos de entrada y salida", () => {
+    const { v } = base();
+    const c = newMediaClip(v.media.m1, 10, { duration: 4, fadeIn: 2, fadeOut: 1 });
+    expect(fadeEnvelope(c, 10)).toBe(0);
+    expect(fadeEnvelope(c, 11)).toBeCloseTo(0.5);
+    expect(fadeEnvelope(c, 12)).toBe(1);
+    expect(fadeEnvelope(c, 13.5)).toBeCloseTo(0.5);
+  });
+
+  it("frameAt respeta orden de pistas, ocultas y límites [inicio, fin)", () => {
+    const { v, v1, v2 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 4 }), t = newTitleClip(2, 3, { text: "Hola" }, { fadeIn: 0, fadeOut: 0 });
+    let p = placeClip(placeClip(v, v1, a), v2, t);
+    expect(frameAt(p, 1).map((x) => x.clip.id)).toEqual([a.id]);
+    expect(frameAt(p, 3).map((x) => x.clip.id)).toEqual([a.id, t.id]);
+    expect(frameAt(p, 4).map((x) => x.clip.id)).toEqual([t.id]);
+    expect(frameAt(p, 5)).toEqual([]);
+    expect(frameAt(p, 3)[0].sourceTime).toBe(3);
+    p = { ...p, tracks: p.tracks.map((x) => (x.id === v2 ? { ...x, hidden: true } : x)) };
+    expect(frameAt(p, 3).map((x) => x.clip.id)).toEqual([a.id]);
+  });
+
+  it("audibleAt incluye audio de video y clips de audio, y respeta mute y volumen", () => {
+    const { v, v1, a1 } = base();
+    const a = newMediaClip(v.media.m1, 0, { duration: 4, volume: 0.5 }), m = newMediaClip(v.media.au, 0, { duration: 4 });
+    let p = placeClip(placeClip(v, v1, a), a1, m);
+    const r = audibleAt(p, 1);
+    expect(r.map((x) => x.gain).sort()).toEqual([0.5, 1]);
+    p = { ...p, tracks: p.tracks.map((x) => (x.id === a1 ? { ...x, muted: true } : x)) };
+    expect(audibleAt(p, 1)).toHaveLength(1);
+    const still = placeClip(p, v1, newMediaClip(p.media.im, 10));
+    expect(audibleAt(still, 11)).toHaveLength(0); // las imágenes no suenan
+  });
+
+  it("updateClip acota valores", () => {
+    const { v, v1 } = base();
+    const c = newMediaClip(v.media.m1, 0, { duration: 2 }); let p = placeClip(v, v1, c);
+    p = updateClip(p, c.id, { opacity: 3, volume: 9, fadeIn: 50 });
+    const x = findClip(p, c.id)!.clip;
+    expect([x.opacity, x.volume, x.fadeIn]).toEqual([1, 2, 2]);
+  });
+});
+
+describe("video: imán y utilidades", () => {
+  it("snapPoints reúne bordes de clips y cabezal; snapTo respeta el umbral", () => {
+    const { v, v1 } = base();
+    const a = newMediaClip(v.media.m1, 2, { duration: 3 }), b = newMediaClip(v.media.m2, 8, { duration: 2 });
+    const p = placeClip(placeClip(v, v1, a), v1, b);
+    expect(snapPoints(p, 6.5, [b.id])).toEqual([0, 2, 5, 6.5]);
+    const pts = snapPoints(p, 6.5);
+    expect(snapTo(5.1, pts, 0.2)).toBe(5);
+    expect(snapTo(5.5, pts, 0.2)).toBeNull();
+    expect(snapMove(4.9, 3, pts, 0.2)).toEqual({ start: 5, snapped: 5 }); // el inicio se pega al final del clip a
+    expect(snapMove(4.9, 3.05, [8], 0.2).start).toBeCloseTo(4.95); // el final (7.95) se pega a 8
+    expect(snapMove(20, 3, pts, 0.2).snapped).toBeNull();
+  });
+
+  it("formatTimecode", () => {
+    expect(formatTimecode(0, 30)).toBe("00:00:00");
+    expect(formatTimecode(61.5, 30)).toBe("01:01:15");
+    expect(formatTimecode(3600 + 2, 24)).toBe("01:00:02:00");
+  });
+});
+
+describe("video: guardado", () => {
+  it("se guarda y se lee dentro del documento", () => {
+    let d = createDocument({ width: 1920, height: 1080 });
+    const v0 = createVideoProject(24);
+    const m = vid("m1");
+    d = updateVideo(d, () => placeClip(addMedia(v0, m), v0.tracks[0].id, newMediaClip(m, 1, { duration: 3 })));
+    const back = parseDocument(serializeDocument(d));
+    expect(back.video!.fps).toBe(24);
+    expect(back.video!.tracks[0].clips[0].start).toBe(1);
+    expect(back.video!.media.m1.name).toBe("m1.mp4");
+  });
+
+  it("los documentos sin video siguen abriendo", () => {
+    const back = parseDocument(serializeDocument(createDocument()));
+    expect(back.video).toBeUndefined();
+  });
+
+  it("repara clips con campos faltantes", () => {
+    const d = createDocument();
+    const raw = JSON.parse(serializeDocument(d));
+    raw.document.video = { fps: 25, media: {}, tracks: [{ kind: "video", clips: [{ start: 2, duration: 3 }] }] };
+    const back = parseDocument(JSON.stringify(raw));
+    const c = back.video!.tracks[0].clips[0];
+    expect([c.volume, c.opacity, c.scale, c.fadeIn]).toEqual([1, 1, 1, 0]);
+  });
+});

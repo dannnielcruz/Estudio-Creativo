@@ -1,0 +1,14 @@
+{
+  "name": "estudio-creativo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @estudio/desktop dev",
+    "build": "pnpm --filter @estudio/document build && pnpm --filter @estudio/desktop build",
+    "test": "pnpm --filter @estudio/document test",
+    "typecheck": "pnpm -r typecheck",
+    "tauri:dev": "pnpm --filter @estudio/desktop tauri dev",
+    "tauri:build": "pnpm --filter @estudio/desktop tauri build"
+  }
+}

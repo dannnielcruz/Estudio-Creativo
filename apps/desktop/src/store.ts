@@ -1,0 +1,281 @@
+import { create } from "zustand";
+import {
+  History, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
+  newAsset, newRasterLayer, parseDocument, removeLayer, renameDocument, updateLayer,
+  serializeDocument,
+  type Layer, type StudioDocument, type BlendMode,
+} from "@estudio/document";
+import type { WorkspaceId } from "./workspaces";
+import { ensureAssets, createCanvas, loadImage, makeThumbnail, setBitmap } from "./render";
+import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
+import { readFileAsDataURL } from "./platform";
+
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand";
+export interface Rect { x: number; y: number; width: number; height: number }
+
+export interface ToolOptions {
+  brushSize: number; brushHardness: number; brushOpacity: number;
+  eraserSize: number;
+  shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
+  fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
+  autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
+}
+
+export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean }
+
+/** Estado de interfaz que se conserva por espacio de trabajo. */
+export interface WorkspaceUi { tool: ToolId; view: ViewState }
+
+interface Toast { id: number; text: string; kind: "info" | "error" }
+
+interface AppState {
+  screen: "home" | "editor";
+  workspace: WorkspaceId;
+  theme: "light" | "dark";
+  doc: StudioDocument | null;
+  dirty: boolean;
+  activeLayerId: string | null;
+  selection: Rect | null;
+  cropRect: Rect | null;
+  fg: string; bg: string;
+  options: ToolOptions;
+  wsUi: Record<WorkspaceId, WorkspaceUi>;
+  histLabels: string[]; histIndex: number;
+  recents: RecentItem[];
+  toasts: Toast[];
+  focusTextTick: number;
+
+  setTheme(t: "light" | "dark"): void;
+  goHome(): void;
+  switchWorkspace(id: WorkspaceId): void;
+  setTool(t: ToolId): void;
+  setView(v: Partial<ViewState>): void;
+  setOptions(o: Partial<ToolOptions>): void;
+  setColors(c: Partial<{ fg: string; bg: string }>): void;
+  swapColors(): void;
+  setSelection(r: Rect | null): void;
+  setCropRect(r: Rect | null): void;
+  setActive(id: string | null): void;
+  toast(text: string, kind?: Toast["kind"]): void;
+
+  newProject(o: { name: string; width: number; height: number; background: string | null }, ws?: WorkspaceId): void;
+  openDocument(doc: StudioDocument, ws?: WorkspaceId): Promise<void>;
+  openRecent(id: string, ws?: WorkspaceId): Promise<void>;
+  openFile(file: File): Promise<void>;
+  importImage(file: File): Promise<void>;
+  rename(name: string): void;
+
+  /** Aplica cambio y lo registra en el historial. */
+  commit(label: string, fn: (d: StudioDocument) => StudioDocument): void;
+  /** Aplica cambio sin historial (arrastre en vivo). */
+  preview(fn: (d: StudioDocument) => StudioDocument): void;
+  /** Cierra un arrastre: guarda el estado actual en el historial. */
+  endPreview(label: string): void;
+  undo(): void; redo(): void; jumpHistory(i: number): void;
+
+  addPaintLayer(): string;
+  duplicateActive(): void;
+  deleteActive(): void;
+  moveActive(dir: 1 | -1): void;
+  patchLayer(id: string, patch: Partial<Layer>, label?: string, live?: boolean): void;
+  setBlend(id: string, mode: BlendMode): void;
+  flush(): Promise<void>;
+}
+
+let history: History<StudioDocument> | null = null;
+let toastId = 0;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+const defaultView = (): ViewState => ({ zoom: 1, panX: 0, panY: 0, fitted: true });
+const freshWsUi = (): Record<WorkspaceId, WorkspaceUi> => ({
+  foto: { tool: "move", view: defaultView() }, vector: { tool: "move", view: defaultView() },
+  revelado: { tool: "move", view: defaultView() }, video: { tool: "move", view: defaultView() },
+  motion: { tool: "move", view: defaultView() }, ui: { tool: "move", view: defaultView() },
+  marca: { tool: "move", view: defaultView() },
+});
+
+const storedTheme = (): "light" | "dark" => {
+  try {
+    const t = localStorage.getItem("estudio.theme");
+    if (t === "light" || t === "dark") return t;
+  } catch { /* noop */ }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+
+export const useApp = create<AppState>((set, get) => {
+  const syncHist = () => {
+    if (!history) return set({ histLabels: [], histIndex: 0 });
+    set({ histLabels: history.list.map((e) => e.label), histIndex: history.position });
+  };
+  const scheduleSave = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { void get().flush(); }, 1500);
+  };
+  const applyDoc = (doc: StudioDocument) => {
+    const active = get().activeLayerId;
+    set({ doc, dirty: true, activeLayerId: active && getLayer(doc, active) ? active : doc.layers.at(-1)?.id ?? null });
+    scheduleSave();
+  };
+
+  return {
+    screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false,
+    activeLayerId: null, selection: null, cropRect: null,
+    fg: "#111111", bg: "#ffffff",
+    options: {
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
+      shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
+      fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
+      autoSelect: true, cropRatio: "free",
+    },
+    wsUi: freshWsUi(), histLabels: [], histIndex: 0,
+    recents: getRecents(), toasts: [], focusTextTick: 0,
+
+    setTheme(t) { try { localStorage.setItem("estudio.theme", t); } catch { /* noop */ } set({ theme: t }); },
+    goHome() { void get().flush(); set({ screen: "home", recents: getRecents() }); },
+    switchWorkspace(id) { set({ workspace: id, screen: get().doc ? "editor" : "home", cropRect: null }); },
+    setTool(t) {
+      const { workspace, wsUi } = get();
+      set({ wsUi: { ...wsUi, [workspace]: { ...wsUi[workspace], tool: t } }, cropRect: t === "crop" ? get().cropRect : null });
+    },
+    setView(v) {
+      const { workspace, wsUi } = get();
+      set({ wsUi: { ...wsUi, [workspace]: { ...wsUi[workspace], view: { ...wsUi[workspace].view, ...v } } } });
+    },
+    setOptions(o) { set({ options: { ...get().options, ...o } }); },
+    setColors(c) { set({ fg: c.fg ?? get().fg, bg: c.bg ?? get().bg }); },
+    swapColors() { set({ fg: get().bg, bg: get().fg }); },
+    setSelection(r) { set({ selection: r }); },
+    setCropRect(r) { set({ cropRect: r }); },
+    setActive(id) { set({ activeLayerId: id }); },
+    toast(text, kind = "info") {
+      const id = ++toastId;
+      set({ toasts: [...get().toasts, { id, text, kind }] });
+      setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 3500);
+    },
+
+    newProject(o, ws) {
+      const doc = createDocument(o);
+      history = new History(doc, "Nuevo proyecto");
+      const wsUi = freshWsUi();
+      set({ doc, dirty: true, screen: "editor", workspace: ws ?? get().workspace, activeLayerId: null,
+        selection: null, cropRect: null, wsUi });
+      syncHist(); scheduleSave();
+    },
+    async openDocument(doc, ws) {
+      await ensureAssets(doc);
+      history = new History(doc, "Abrir proyecto");
+      set({ doc, dirty: false, screen: "editor", workspace: ws ?? get().workspace,
+        activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, cropRect: null, wsUi: freshWsUi() });
+      syncHist();
+      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });
+      await saveProject(doc).catch(() => undefined);
+      set({ recents: getRecents() });
+    },
+    async openRecent(id, ws) {
+      try {
+        const doc = await loadProject(id);
+        if (!doc) return get().toast("No se encontró el proyecto guardado.", "error");
+        await get().openDocument(doc, ws);
+      } catch { get().toast("No se pudo abrir el proyecto.", "error"); }
+    },
+    async openFile(file) {
+      try {
+        if (/\.estudio$/i.test(file.name) || file.type === "application/json") {
+          const doc = parseDocument(await file.text());
+          await get().openDocument({ ...doc, id: doc.id }, "foto");
+        } else if (file.type.startsWith("image/")) {
+          const src = await readFileAsDataURL(file);
+          const img = await loadImage(src);
+          get().newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: img.naturalWidth, height: img.naturalHeight, background: null }, "foto");
+          await get().importImage(file);
+        } else get().toast("Formato no compatible.", "error");
+      } catch (e) { get().toast((e as Error).message || "No se pudo abrir el archivo.", "error"); }
+    },
+    async importImage(file) {
+      const { doc } = get();
+      if (!doc) return;
+      try {
+        const src = await readFileAsDataURL(file);
+        const img = await loadImage(src);
+        const w = img.naturalWidth, h = img.naturalHeight;
+        const asset = newAsset(src, w, h, file.type || "image/png");
+        const c = createCanvas(w, h); c.getContext("2d")!.drawImage(img, 0, 0);
+        setBitmap(asset.id, c);
+        // ajustar al lienzo si es más grande
+        const s = Math.min(1, doc.width / w, doc.height / h);
+        const lw = Math.round(w * s), lh = Math.round(h * s);
+        const layer = { ...newRasterLayer(doc, file.name.replace(/\.[^.]+$/, ""), asset.id, { width: lw, height: lh }),
+          x: Math.round((doc.width - lw) / 2), y: Math.round((doc.height - lh) / 2) };
+        get().commit("Importar imagen", (d) => addLayer(addAsset(d, asset), layer, get().activeLayerId));
+        set({ activeLayerId: layer.id });
+      } catch { get().toast("No se pudo importar la imagen.", "error"); }
+    },
+    rename(name) { get().commit("Renombrar proyecto", (d) => renameDocument(d, name)); },
+
+    commit(label, fn) {
+      const { doc } = get();
+      if (!doc || !history) return;
+      const next = fn(doc);
+      if (next === doc && history.current === doc) return;
+      history.push(next, label);
+      applyDoc(next); syncHist();
+    },
+    preview(fn) { const { doc } = get(); if (doc) applyDoc(fn(doc)); },
+    endPreview(label) {
+      const { doc } = get();
+      if (!doc || !history) return;
+      history.push(doc, label); syncHist();
+    },
+    undo() { if (history?.canUndo) { applyDoc(history.undo()); syncHist(); } },
+    redo() { if (history?.canRedo) { applyDoc(history.redo()); syncHist(); } },
+    jumpHistory(i) { if (history) { applyDoc(history.jump(i)); syncHist(); } },
+
+    addPaintLayer() {
+      const { doc, activeLayerId } = get();
+      if (!doc) return "";
+      const n = doc.layers.filter((l) => l.kind === "raster").length + 1;
+      const layer = newRasterLayer(doc, `Capa ${n}`);
+      get().commit("Nueva capa", (d) => addLayer(d, layer, activeLayerId));
+      set({ activeLayerId: layer.id });
+      return layer.id;
+    },
+    duplicateActive() {
+      const { activeLayerId } = get();
+      if (!activeLayerId) return;
+      let created: string | null = null;
+      get().commit("Duplicar capa", (d) => { const r = duplicateLayer(d, activeLayerId); created = r.layer?.id ?? null; return r.doc; });
+      if (created) set({ activeLayerId: created });
+    },
+    deleteActive() {
+      const { activeLayerId, doc } = get();
+      if (!activeLayerId || !doc) return;
+      const idx = doc.layers.findIndex((l) => l.id === activeLayerId);
+      get().commit("Eliminar capa", (d) => removeLayer(d, activeLayerId));
+      const after = get().doc!;
+      set({ activeLayerId: after.layers[Math.min(idx, after.layers.length - 1)]?.id ?? null });
+    },
+    moveActive(dir) {
+      const { activeLayerId, doc } = get();
+      if (!activeLayerId || !doc) return;
+      const idx = doc.layers.findIndex((l) => l.id === activeLayerId);
+      get().commit("Reordenar capa", (d) => moveLayer(d, activeLayerId, idx + dir));
+    },
+    patchLayer(id, patch, label = "Editar capa", live = false) {
+      if (live) get().preview((d) => updateLayer(d, id, patch));
+      else get().commit(label, (d) => updateLayer(d, id, patch));
+    },
+    setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
+
+    async flush() {
+      const { doc } = get();
+      if (!doc) return;
+      try {
+        await saveProject(doc);
+        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });
+        set({ dirty: false, recents: getRecents() });
+      } catch { /* almacenamiento lleno: se avisará al guardar manualmente */ }
+    },
+  };
+});
+
+export { serializeDocument };

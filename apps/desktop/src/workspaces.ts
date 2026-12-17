@@ -1,0 +1,34 @@
+export type WorkspaceId = "foto" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca";
+
+export interface WorkspaceInfo {
+  id: WorkspaceId;
+  label: string;
+  tagline: string;
+  accent: string;
+  ready: boolean;
+  /** Ícono (id de Icon) */
+  icon: string;
+  /** Qué quieres crear (hub) */
+  createTitle: string;
+  presetGroup: "social" | "web" | "app" | "print" | "video";
+  presetId: string;
+}
+
+export const WORKSPACES: WorkspaceInfo[] = [
+  { id: "foto", label: "Foto", tagline: "Edita y retoca imágenes con capas", accent: "#3b82f6", ready: true,
+    icon: "image", createTitle: "Editar una foto o crear una imagen", presetGroup: "social", presetId: "ig-square" },
+  { id: "vector", label: "Vector", tagline: "Logos, íconos e ilustraciones", accent: "#f59e0b", ready: false,
+    icon: "pen", createTitle: "Dibujar un logo o ilustración", presetGroup: "app", presetId: "icon" },
+  { id: "revelado", label: "Revelado", tagline: "Ajusta luz y color de tus fotos", accent: "#14b8a6", ready: false,
+    icon: "sliders", createTitle: "Revelar y organizar fotos", presetGroup: "print", presetId: "a4" },
+  { id: "video", label: "Video", tagline: "Corta, une y exporta videos", accent: "#a855f7", ready: false,
+    icon: "film", createTitle: "Editar un video", presetGroup: "video", presetId: "hd" },
+  { id: "motion", label: "Motion", tagline: "Anima textos, formas y gráficos", accent: "#ec4899", ready: false,
+    icon: "play", createTitle: "Crear una animación", presetGroup: "video", presetId: "hd" },
+  { id: "ui", label: "UI / Web", tagline: "Diseña apps y sitios web", accent: "#22c55e", ready: false,
+    icon: "layout", createTitle: "Diseñar una app o sitio web", presetGroup: "web", presetId: "web-desktop" },
+  { id: "marca", label: "Marca y paletas", tagline: "Colores, tipografías y marca", accent: "#f97316", ready: true,
+    icon: "palette", createTitle: "Crear una paleta o identidad de marca", presetGroup: "web", presetId: "og" },
+];
+
+export const workspaceById = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!;

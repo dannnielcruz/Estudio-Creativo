@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from "react";
+import { BLEND_MODES, type Layer } from "@estudio/document";
+import { useApp } from "../store";
+import { Icon } from "./Icon";
+
+const BLEND_ES: Record<string, string> = {
+  normal: "Normal", multiply: "Multiplicar", screen: "Trama", overlay: "Superponer", darken: "Oscurecer", lighten: "Aclarar",
+  "color-dodge": "Sobreexponer color", "color-burn": "Subexponer color", "hard-light": "Luz intensa", "soft-light": "Luz suave",
+  difference: "Diferencia", exclusion: "Exclusión", hue: "Tono", saturation: "Saturación", color: "Color", luminosity: "Luminosidad",
+};
+
+function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
+  return <section className="side-section"><header><h3>{title}</h3><div>{actions}</div></header>{children}</section>;
+}
+
+export function LayersPanel() {
+  const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, duplicateActive, deleteActive, moveActive, commit } = useApp();
+  const [dragId, setDragId] = useState<string | null>(null);
+  if (!doc) return null;
+  const active = doc.layers.find((l) => l.id === activeLayerId);
+  const list = [...doc.layers].reverse();
+  const drop = (target: Layer) => {
+    if (!dragId || dragId === target.id) return;
+    const to = doc.layers.findIndex((l) => l.id === target.id);
+    commit("Reordenar capa", (d) => {
+      const from = d.layers.findIndex((l) => l.id === dragId); const layers = d.layers.slice();
+      const [it] = layers.splice(from, 1); layers.splice(to, 0, it); return { ...d, layers };
+    });
+    setDragId(null);
+  };
+  return (
+    <Section title="Capas" actions={<>
+      <button className="icon-btn sm" onClick={addPaintLayer} title="Nueva capa"><Icon name="plus" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={duplicateActive} title="Duplicar"><Icon name="copy" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(1)} title="Subir"><Icon name="up" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(-1)} title="Bajar"><Icon name="down" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={deleteActive} title="Eliminar"><Icon name="trash" size={16} /></button>
+    </>}>
+      {active && (
+        <div className="layer-controls">
+          <select value={active.blendMode} onChange={(e) => setBlend(active.id, e.target.value as any)} aria-label="Modo de mezcla">
+            {BLEND_MODES.map((m) => <option key={m} value={m}>{BLEND_ES[m]}</option>)}
+          </select>
+          <label className="opt">Opacidad
+            <input type="range" min={0} max={100} value={Math.round(active.opacity * 100)}
+              onChange={(e) => patchLayer(active.id, { opacity: +e.target.value / 100 }, "Opacidad", true)}
+              onPointerUp={() => useApp.getState().endPreview("Opacidad")} />
+            <b>{Math.round(active.opacity * 100)}%</b>
+          </label>
+        </div>
+      )}
+      <ul className="layers">
+        {list.length === 0 && <li className="empty">Sin capas. Usa el pincel, el texto o las formas, o importa una imagen.</li>}
+        {list.map((l) => (
+          <li key={l.id} className={(l.id === activeLayerId ? "on " : "") + (dragId === l.id ? "dragging" : "")} draggable
+            onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(l)} onClick={() => setActive(l.id)}>
+            <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
+              <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
+            </button>
+            <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>
+            <span className="lname">{l.name}</span>
+            <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear capa"); }}>
+              <Icon name="lock" size={14} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+export function PropertiesPanel() {
+  const { doc, activeLayerId, patchLayer, focusTextTick } = useApp();
+  const ta = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!focusTextTick) return;
+    const t = setTimeout(() => { ta.current?.focus(); ta.current?.select(); }, 60);
+    return () => clearTimeout(t);
+  }, [focusTextTick]);
+  const l = doc?.layers.find((x) => x.id === activeLayerId);
+  if (!doc) return null;
+  if (!l) return <Section title="Propiedades"><p className="empty">Selecciona una capa para ver sus propiedades.</p></Section>;
+  const num = (label: string, key: string, v: number, min = -99999) => (
+    <label className="opt">{label}<input type="number" min={min} value={Math.round(v)} onChange={(e) => patchLayer(l.id, { [key]: +e.target.value } as any, "Editar capa")} /></label>
+  );
+  return (
+    <Section title="Propiedades">
+      <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
+      <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
+      {l.kind === "text" && (<>
+        <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
+        <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
+          <label className="opt">Color<input type="color" value={l.color} onChange={(e) => patchLayer(l.id, { color: e.target.value }, "Color de texto", true)} onBlur={() => useApp.getState().endPreview("Color de texto")} /></label></div>
+        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div className="row"><button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
+          <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
+      </>)}
+      {l.kind === "shape" && (<>
+        <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
+        {l.shape !== "line" && <label className="opt">Relleno<input type="color" value={l.fill ?? "#000000"} onChange={(e) => patchLayer(l.id, { fill: e.target.value }, "Relleno", true)} onBlur={() => useApp.getState().endPreview("Relleno")} /></label>}
+        <label className="opt">Borde<input type="color" value={l.stroke ?? "#000000"} onChange={(e) => patchLayer(l.id, { stroke: e.target.value, strokeWidth: l.strokeWidth || 4 }, "Borde", true)} onBlur={() => useApp.getState().endPreview("Borde")} /></label>
+        <div className="grid2">{num("Grosor", "strokeWidth", l.strokeWidth, 0)}{l.shape === "rect" && num("Esquinas", "radius", l.radius, 0)}</div>
+      </>)}
+      {l.kind === "raster" && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
+    </Section>
+  );
+}
+
+export function HistoryPanel() {
+  const { histLabels, histIndex, jumpHistory } = useApp();
+  return (
+    <Section title="Historial">
+      <ol className="history">
+        {histLabels.map((t, i) => (
+          <li key={i} className={i === histIndex ? "on" : i > histIndex ? "future" : ""} onClick={() => jumpHistory(i)}>{t}</li>
+        ))}
+      </ol>
+    </Section>
+  );
+}

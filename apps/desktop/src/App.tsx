@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useRef } from "react";
+import { serializeDocument } from "@estudio/document";
+import { useApp, type ToolId } from "./store";
+import { workspaceById } from "./workspaces";
+import { TopBar } from "./components/TopBar";
+import { Home } from "./components/Home";
+import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
+import { PlaceholderWorkspace } from "./workspaces/PlaceholderWorkspace";
+import { BrandWorkspace } from "./workspaces/BrandWorkspace";
+import { exportBlob } from "./render";
+import { pickFiles, saveFile } from "./platform";
+import { clearSelection } from "./components/OptionsBar";
+
+const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
+
+export default function App() {
+  const { screen, workspace, theme, doc, toasts } = useApp();
+  const dropRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => { document.documentElement.style.setProperty("--accent", workspaceById(workspace).accent); }, [workspace]);
+
+  const onOpen = useCallback(async () => {
+    const files = await pickFiles(".estudio,image/*");
+    if (files[0]) await useApp.getState().openFile(files[0]);
+  }, []);
+
+  const onSave = useCallback(async () => {
+    const d = useApp.getState().doc; if (!d) return;
+    const blob = new Blob([serializeDocument(d)], { type: "application/json" });
+    try { if (await saveFile({ blob, defaultName: `${d.name}.estudio`, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) { await useApp.getState().flush(); useApp.getState().toast("Proyecto guardado"); } }
+    catch { useApp.getState().toast("No se pudo guardar el archivo.", "error"); }
+  }, []);
+
+  const onExport = useCallback(async (t: "png" | "jpg") => {
+    const d = useApp.getState().doc; if (!d) return;
+    try {
+      const blob = await exportBlob(d, t === "png" ? "image/png" : "image/jpeg");
+      if (await saveFile({ blob, defaultName: `${d.name}.${t}`, filterName: t.toUpperCase(), extensions: [t] })) useApp.getState().toast(`Exportado como ${t.toUpperCase()}`);
+    } catch { useApp.getState().toast("No se pudo exportar.", "error"); }
+  }, []);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+      if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
+      if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
+      if (mod && k === "s") { e.preventDefault(); void onSave(); return; }
+      if (mod && k === "o") { e.preventDefault(); void onOpen(); return; }
+      if (mod && k === "j") { e.preventDefault(); st.duplicateActive(); return; }
+      if (mod && k === "a" && st.doc) { e.preventDefault(); st.setSelection({ x: 0, y: 0, width: st.doc.width, height: st.doc.height }); return; }
+      if (mod && k === "d") { e.preventDefault(); st.setSelection(null); return; }
+      if (mod || st.screen !== "editor" || st.workspace !== "foto") return;
+      if ((e.key === "Delete" || e.key === "Backspace") && st.selection && st.activeLayerId) { e.preventDefault(); clearSelection(st.commit, st.selection, st.activeLayerId); return; }
+      if ((e.key === "Delete" || e.key === "Backspace") && st.activeLayerId) { e.preventDefault(); st.deleteActive(); return; }
+      if (k === "x") { st.swapColors(); return; }
+      if (e.key === "[" || e.key === "]") { const key = st.wsUi.foto.tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
+      if (KEYS[k]) st.setTool(KEYS[k]);
+    };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, [onSave, onOpen]);
+
+  useEffect(() => {
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); };
+    const drop = async (e: DragEvent) => {
+      if (!e.dataTransfer?.files.length) return; e.preventDefault();
+      const st = useApp.getState();
+      for (const f of Array.from(e.dataTransfer.files)) {
+        if (st.doc && st.screen === "editor" && f.type.startsWith("image/")) await st.importImage(f); else await st.openFile(f);
+      }
+    };
+    window.addEventListener("dragover", over); window.addEventListener("drop", drop);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+  }, []);
+
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => { void useApp.getState().flush(); void e; };
+    window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
+  }, []);
+
+  const editor = screen === "editor" && doc;
+  return (
+    <div className="app" ref={dropRef} data-workspace={workspace}>
+      <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
+      {editor && workspace === "foto" && <PhotoWorkspace />}
+      {editor && workspace === "marca" && <BrandWorkspace />}
+      {editor && workspace !== "foto" && workspace !== "marca" && <PlaceholderWorkspace id={workspace} />}
+      {!editor && <Home onOpen={onOpen} />}
+      {editor && workspace === "foto" && (
+        <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>
+      )}
+      <div className="toasts">{toasts.map((t) => <div key={t.id} className={"toast " + t.kind}>{t.text}</div>)}</div>
+    </div>
+  );
+}

@@ -1,0 +1,81 @@
+import { useApp } from "../store";
+
+const Slider = ({ label, value, min, max, onChange, unit = "" }: { label: string; value: number; min: number; max: number; unit?: string; onChange(v: number): void }) => (
+  <label className="opt">{label}
+    <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} />
+    <b>{value}{unit}</b>
+  </label>
+);
+
+export function OptionsBar() {
+  const { workspace, wsUi, options: o, setOptions, selection, setSelection, doc, activeLayerId, patchLayer, commit } = useApp();
+  const tool = wsUi[workspace].tool;
+  const hints: Record<string, string> = {
+    move: "Arrastra para mover la capa.",
+    marquee: "Arrastra para seleccionar un área. Supr borra el contenido seleccionado.",
+    text: "Haz clic en el lienzo para añadir texto.",
+    zoom: "Clic para acercar, Alt+clic para alejar.",
+    hand: "Arrastra para mover la vista. También: barra espaciadora.",
+    crop: "Arrastra el área a conservar y pulsa Enter.",
+  };
+  return (
+    <div className="optionsbar">
+      {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
+      {tool === "brush" && (<>
+        <Slider label="Tamaño" value={o.brushSize} min={1} max={400} unit=" px" onChange={(v) => setOptions({ brushSize: v })} />
+        <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
+        <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+      </>)}
+      {tool === "eraser" && (<>
+        <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />
+        <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+      </>)}
+      {tool === "text" && (<>
+        <select value={o.fontFamily} onChange={(e) => setOptions({ fontFamily: e.target.value })} aria-label="Tipografía">
+          {["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif"].map((f) => <option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>)}
+        </select>
+        <label className="opt">Tamaño <input type="number" min={6} max={800} value={o.fontSize} onChange={(e) => setOptions({ fontSize: +e.target.value })} /></label>
+        <button className={"chip" + (o.bold ? " on" : "")} onClick={() => setOptions({ bold: !o.bold })}><b>N</b></button>
+        <button className={"chip" + (o.italic ? " on" : "")} onClick={() => setOptions({ italic: !o.italic })}><i>K</i></button>
+      </>)}
+      {tool === "shape" && (<>
+        <div className="seg sm">
+          {(["rect", "ellipse", "line"] as const).map((t) => <button key={t} className={o.shapeType === t ? "on" : ""} onClick={() => setOptions({ shapeType: t })}>{t === "rect" ? "Rectángulo" : t === "ellipse" ? "Elipse" : "Línea"}</button>)}
+        </div>
+        <label className="opt">Relleno <input type="color" value={o.shapeFill} onChange={(e) => setOptions({ shapeFill: e.target.value })} /></label>
+        <label className="opt">Borde <input type="color" value={o.shapeStroke} onChange={(e) => setOptions({ shapeStroke: e.target.value })} /></label>
+        <Slider label="Grosor" value={o.shapeStrokeWidth} min={0} max={60} unit=" px" onChange={(v) => setOptions({ shapeStrokeWidth: v })} />
+        {o.shapeType === "rect" && <Slider label="Esquinas" value={o.shapeRadius} min={0} max={200} unit=" px" onChange={(v) => setOptions({ shapeRadius: v })} />}
+      </>)}
+      {tool === "crop" && (
+        <label className="opt">Proporción
+          <select value={o.cropRatio} onChange={(e) => setOptions({ cropRatio: e.target.value as any })}>
+            <option value="free">Libre</option><option value="1:1">1:1</option><option value="4:5">4:5</option><option value="16:9">16:9</option><option value="9:16">9:16</option>
+          </select>
+        </label>
+      )}
+      {tool === "marquee" && doc && (<>
+        <button className="btn sm" onClick={() => setSelection({ x: 0, y: 0, width: doc.width, height: doc.height })}>Seleccionar todo</button>
+        <button className="btn sm" disabled={!selection} onClick={() => setSelection(null)}>Deseleccionar</button>
+        <button className="btn sm" disabled={!selection || !activeLayerId} onClick={() => clearSelection(commit, selection!, activeLayerId!)}>Borrar selección</button>
+      </>)}
+      <span className="hint">{hints[tool] ?? ""}</span>
+      {void patchLayer}
+    </div>
+  );
+}
+
+import { addAsset, newAsset, updateLayer, type RasterLayer } from "@estudio/document";
+import { createCanvas, getBitmap, setBitmap } from "../render";
+
+export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
+  const st = useApp.getState();
+  const l = st.doc?.layers.find((x) => x.id === layerId);
+  if (!l || l.kind !== "raster") return st.toast("Selecciona una capa de pintura.", "error");
+  if (l.locked) return st.toast("La capa está bloqueada.", "error");
+  const c = createCanvas(l.width, l.height); const ctx = c.getContext("2d")!;
+  const cur = getBitmap((l as RasterLayer).assetId); if (cur) ctx.drawImage(cur, 0, 0, l.width, l.height);
+  ctx.clearRect(sel.x - l.x, sel.y - l.y, sel.width, sel.height);
+  const a = newAsset(c.toDataURL("image/png"), c.width, c.height); setBitmap(a.id, c);
+  commit("Borrar selección", (d) => updateLayer(addAsset(d, a), l.id, { assetId: a.id } as any));
+}

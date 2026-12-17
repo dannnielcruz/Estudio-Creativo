@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  addAsset, addLayer, newAsset, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument,
+  type RasterLayer,
+} from "@estudio/document";
+import { useApp, type Rect } from "../store";
+import {
+  createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument, setBitmap,
+} from "../render";
+
+type Drag =
+  | { kind: "pan"; sx: number; sy: number; px: number; py: number }
+  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
+  | { kind: "marquee"; x0: number; y0: number }
+  | { kind: "crop"; x0: number; y0: number }
+  | { kind: "shape"; id: string; x0: number; y0: number }
+  | { kind: "paint"; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement; work: HTMLCanvasElement; last: { x: number; y: number } };
+
+const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
+
+export function CanvasView() {
+  const s = useApp();
+  const { doc, workspace, wsUi } = s;
+  const ui = wsUi[workspace];
+  const tool = ui.tool, view = ui.view;
+  const viewport = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const live = useRef(new Map<string, HTMLCanvasElement>());
+  const space = useRef(false);
+  const [, force] = useState(0);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  const raf = useRef(0);
+
+  const draw = useCallback(() => {
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const st = useApp.getState();
+      if (!canvas.current || !st.doc) return;
+      const c = canvas.current;
+      if (c.width !== st.doc.width) c.width = st.doc.width;
+      if (c.height !== st.doc.height) c.height = st.doc.height;
+      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, transparent: false });
+    });
+  }, []);
+
+  useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, draw]);
+  useEffect(() => onBitmapLoaded(draw), [draw]);
+
+  // Ajustar a la ventana
+  const fit = useCallback(() => {
+    const vp = viewport.current; const d = useApp.getState().doc;
+    if (!vp || !d) return;
+    const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 80) / d.height, 1);
+    useApp.getState().setView({ zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - d.height * zoom) / 2, fitted: true });
+  }, []);
+  useEffect(() => {
+    if (!doc) return;
+    const v = useApp.getState().wsUi[workspace].view;
+    if (v.fitted) fit();
+  }, [doc?.id, doc?.width, doc?.height, workspace, fit]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => { if (useApp.getState().wsUi[useApp.getState().workspace].view.fitted) fit(); });
+    if (viewport.current) ro.observe(viewport.current);
+    return () => ro.disconnect();
+  }, [fit]);
+
+  const toDoc = (e: { clientX: number; clientY: number }) => {
+    const r = viewport.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left - view.panX) / view.zoom, y: (e.clientY - r.top - view.panY) / view.zoom };
+  };
+
+  const zoomAt = (factor: number, cx: number, cy: number) => {
+    const z = Math.min(32, Math.max(0.02, view.zoom * factor));
+    const k = z / view.zoom;
+    s.setView({ zoom: z, panX: cx - (cx - view.panX) * k, panY: cy - (cy - view.panY) * k, fitted: false });
+  };
+
+  useEffect(() => {
+    const vp = viewport.current; if (!vp) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const st = useApp.getState(); const v = st.wsUi[st.workspace].view;
+      const r = vp.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) {
+        const f = Math.exp(-e.deltaY * 0.01);
+        const z = Math.min(32, Math.max(0.02, v.zoom * f)); const k = z / v.zoom;
+        const cx = e.clientX - r.left, cy = e.clientY - r.top;
+        st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
+      } else st.setView({ panX: v.panX - e.deltaX, panY: v.panY - e.deltaY, fitted: false });
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheel);
+  }, []);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !isTyping(e)) { space.current = true; e.preventDefault(); } };
+    const up = (e: KeyboardEvent) => { if (e.code === "Space") space.current = false; };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, []);
+
+  // Enter / Esc para recorte
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const st = useApp.getState();
+      if (st.wsUi[st.workspace].tool !== "crop" || isTyping(e)) return;
+      if (e.key === "Enter") applyCrop(); else if (e.key === "Escape") st.setCropRect(null);
+    };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  if (!doc) return null;
+
+  const ensureRaster = (): RasterLayer | null => {
+    const st = useApp.getState(); const d = st.doc!;
+    let l = d.layers.find((x) => x.id === st.activeLayerId);
+    if (l && l.kind !== "raster") { st.toast("Esta capa no es de pintura. Se creó una capa nueva.", "info"); l = undefined; }
+    if (l && l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
+    if (!l || l.kind !== "raster") { const id = st.addPaintLayer(); l = useApp.getState().doc!.layers.find((x) => x.id === id); }
+    return (l as RasterLayer) ?? null;
+  };
+
+  const stamp = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, hard: number, color: string) => {
+    const r = size / 2;
+    if (hard >= 99) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); return; }
+    const g = ctx.createRadialGradient(x, y, r * (hard / 100), x, y, r);
+    g.addColorStop(0, color); g.addColorStop(1, withAlpha(color, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  };
+
+  const paintTo = (d: Extract<Drag, { kind: "paint" }>, lx: number, ly: number) => {
+    const st = useApp.getState(); const o = st.options;
+    const size = d.erase ? o.eraserSize : o.brushSize;
+    const hard = d.erase ? 80 : o.brushHardness;
+    const sctx = d.stroke.getContext("2d")!;
+    const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
+    const step = Math.max(1, size * 0.12); const n = Math.max(1, Math.ceil(dist / step));
+    for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase ? "#000" : st.fg);
+    d.last = { x: lx, y: ly };
+    const w = d.work.getContext("2d")!;
+    w.save(); w.globalCompositeOperation = "source-over"; w.globalAlpha = 1; w.clearRect(0, 0, d.work.width, d.work.height);
+    w.drawImage(d.base, 0, 0);
+    const sel = st.selection;
+    const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
+    if (sel) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
+    w.globalAlpha = o.brushOpacity / 100;
+    if (d.erase) {
+      // borrar: quitar del base, respetando selección
+      w.globalCompositeOperation = "destination-out"; w.drawImage(d.stroke, 0, 0);
+    } else w.drawImage(d.stroke, 0, 0);
+    w.restore();
+    live.current.set(d.layerId, d.work);
+    draw();
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button === 1 || (e.button === 0 && (space.current || tool === "hand"))) {
+      drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY };
+      (e.target as Element).setPointerCapture(e.pointerId); return;
+    }
+    if (e.button !== 0) return;
+    const p = toDoc(e); const st = useApp.getState(); const o = st.options;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+
+    if (tool === "zoom") {
+      const r = viewport.current!.getBoundingClientRect();
+      zoomAt(e.altKey ? 1 / 1.5 : 1.5, e.clientX - r.left, e.clientY - r.top); return;
+    }
+    if (tool === "move") {
+      let id = st.activeLayerId;
+      if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; st.setActive(hit); } }
+      const l = st.doc!.layers.find((x) => x.id === id);
+      if (!l) return;
+      if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
+      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false };
+    } else if (tool === "marquee") { drag.current = { kind: "marquee", x0: p.x, y0: p.y }; st.setSelection(null); }
+    else if (tool === "crop") { drag.current = { kind: "crop", x0: p.x, y0: p.y }; st.setCropRect({ x: p.x, y: p.y, width: 0, height: 0 }); }
+    else if (tool === "brush" || tool === "eraser") {
+      const layer = ensureRaster(); if (!layer) return;
+      const base = createCanvas(layer.width, layer.height);
+      const cur = getBitmap(layer.assetId);
+      if (cur) base.getContext("2d")!.drawImage(cur, 0, 0, layer.width, layer.height);
+      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.id, erase: tool === "eraser",
+        stroke: createCanvas(layer.width, layer.height), base, work: createCanvas(layer.width, layer.height), last: { x: p.x - layer.x, y: p.y - layer.y } };
+      drag.current = d; paintTo(d, p.x - layer.x, p.y - layer.y);
+    } else if (tool === "text") {
+      const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Escribe aquí", color: st.fg,
+        fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic });
+      st.commit("Texto", (d) => addLayer(d, l, st.activeLayerId));
+      useApp.setState({ activeLayerId: l.id, focusTextTick: st.focusTextTick + 1 });
+      st.setTool("move");
+    } else if (tool === "shape") {
+      const l = newShapeLayer({ x: Math.round(p.x), y: Math.round(p.y), shape: o.shapeType, width: 1, height: 1,
+        fill: o.shapeType === "line" ? null : o.shapeFill, stroke: o.shapeType === "line" ? o.shapeFill : o.shapeStrokeWidth > 0 ? o.shapeStroke : null,
+        strokeWidth: o.shapeType === "line" ? Math.max(2, o.shapeStrokeWidth || 6) : o.shapeStrokeWidth, radius: o.shapeRadius });
+      st.preview((d) => addLayer(d, l, st.activeLayerId));
+      useApp.setState({ activeLayerId: l.id });
+      drag.current = { kind: "shape", id: l.id, x0: l.x, y0: l.y };
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const p = toDoc(e); setCursor({ x: Math.round(p.x), y: Math.round(p.y) });
+    const d = drag.current; if (!d) return;
+    const st = useApp.getState();
+    if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
+    else if (d.kind === "move") {
+      const nx = Math.round(d.ox + p.x - d.sx), ny = Math.round(d.oy + p.y - d.sy);
+      if (nx !== d.ox || ny !== d.oy) d.moved = true;
+      st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
+    } else if (d.kind === "marquee") {
+      const r = clampRect(normalizeRect(d.x0, d.y0, p.x, p.y), st.doc!.width, st.doc!.height);
+      st.setSelection(r.width > 1 && r.height > 1 ? r : null);
+    } else if (d.kind === "crop") {
+      let r = normalizeRect(d.x0, d.y0, p.x, p.y);
+      const ratio = RATIOS[st.options.cropRatio];
+      if (ratio) { const w = Math.abs(p.x - d.x0), h = w / ratio; r = normalizeRect(d.x0, d.y0, d.x0 + (p.x < d.x0 ? -w : w), d.y0 + (p.y < d.y0 ? -h : h)); }
+      st.setCropRect(r);
+    } else if (d.kind === "shape") {
+      let w = p.x - d.x0, h = p.y - d.y0;
+      const lay = st.doc!.layers.find((l) => l.id === d.id);
+      if (e.shiftKey && lay && (lay as any).shape !== "line") { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
+      st.preview((doc0) => updateLayer(doc0, d.id, { width: Math.round(w) || 1, height: Math.round(h) || 1 } as any));
+    } else if (d.kind === "paint") {
+      const l = st.doc!.layers.find((x) => x.id === d.layerId)!;
+      paintTo(d, p.x - l.x, p.y - l.y);
+    }
+  };
+
+  const onPointerUp = () => {
+    const d = drag.current; drag.current = null; if (!d) return;
+    const st = useApp.getState();
+    if (d.kind === "move") { if (d.moved) st.endPreview("Mover"); }
+    else if (d.kind === "shape") {
+      const lay = st.doc!.layers.find((l) => l.id === d.id) as any;
+      if (lay && Math.abs(lay.width) < 3 && Math.abs(lay.height) < 3) st.patchLayer(d.id, { width: 240, height: lay.shape === "line" ? 0 : 160 } as any, "Forma", true);
+      st.endPreview("Forma");
+    } else if (d.kind === "paint") {
+      const layer = st.doc!.layers.find((l) => l.id === d.layerId) as RasterLayer;
+      live.current.delete(d.layerId);
+      const asset = newAsset(d.work.toDataURL("image/png"), d.work.width, d.work.height);
+      setBitmap(asset.id, d.work);
+      st.commit(d.erase ? "Borrador" : "Pincel", (doc0) => updateLayer(addAsset(doc0, asset), layer.id, { assetId: asset.id } as any));
+    } else if (d.kind === "crop") {
+      const r = st.cropRect; if (!r || r.width < 4 || r.height < 4) st.setCropRect(null);
+    }
+  };
+
+  const applyCrop = () => {
+    const st = useApp.getState(); const r = st.cropRect; if (!r || !st.doc) return;
+    const cr = clampRect(r, st.doc.width, st.doc.height);
+    if (cr.width < 2 || cr.height < 2) return;
+    st.commit("Recortar", (d) => cropDocument(d, cr));
+    st.setCropRect(null); st.setView({ fitted: true }); st.setTool("move");
+  };
+  (window as any).__applyCrop = applyCrop;
+
+  const sel = s.selection, crop = s.cropRect;
+  const activeLayer = doc.layers.find((l) => l.id === s.activeLayerId);
+  const ab = activeLayer && tool === "move" ? layerBounds(activeLayer) : null;
+  const toolCursor = space.current || tool === "hand" ? "grab" : tool === "zoom" ? "zoom-in" : tool === "move" ? "default" : tool === "text" ? "text" : "crosshair";
+
+  return (
+    <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursor(null)}
+      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") useApp.setState({ focusTextTick: s.focusTextTick + 1 }); }}>
+      <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
+        <div className="checker" />
+        <canvas ref={canvas} width={doc.width} height={doc.height} />
+        <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
+          {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke" />}
+          {sel && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {crop && (
+            <g>
+              <path fillRule="evenodd" className="crop-dim"
+                d={`M-5000 -5000H${doc.width + 5000}V${doc.height + 5000}H-5000Z M${crop.x} ${crop.y}h${crop.width}v${crop.height}h${-crop.width}Z`} />
+              <rect x={crop.x} y={crop.y} width={crop.width} height={crop.height} className="crop-box" vectorEffect="non-scaling-stroke" />
+            </g>
+          )}
+        </svg>
+      </div>
+      <div className="statusbar">
+        <span>{doc.width} × {doc.height} px</span>
+        <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>
+        <span className="grow" />
+        <button className="link" onClick={fit}>Ajustar</button>
+        <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1 / view.zoom, r.width / 2, r.height / 2); }}>100%</button>
+        <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1 / 1.25, r.width / 2, r.height / 2); }}>−</button>
+        <b>{Math.round(view.zoom * 100)}%</b>
+        <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); }}>+</button>
+      </div>
+      {tool === "crop" && crop && crop.width > 3 && (
+        <div className="crop-actions" onPointerDown={(e) => e.stopPropagation()}>
+          <button className="btn primary" onClick={applyCrop}>Aplicar recorte ↵</button>
+          <button className="btn" onClick={() => s.setCropRect(null)}>Cancelar</button>
+        </div>
+      )}
+      {void force}
+    </div>
+  );
+}
+
+function isTyping(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+}
+
+function clampRect(r: Rect, w: number, h: number): Rect {
+  const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y);
+  const x1 = Math.min(w, r.x + r.width), y1 = Math.min(h, r.y + r.height);
+  return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
+}
+
+function withAlpha(hex: string, a: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}

@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  applyMatrix, invertMatrix, motionPath, numAt, resolveFrame, type Layer, type Matrix, type Resolved,
+} from "@estudio/document";
+import { useApp } from "../store";
+import { ensureAssets, layerBounds, onBitmapLoaded, pickLayer } from "../render";
+import { renderMotionFrame, renderOnion } from "../motion/motionRender";
+import { compOf, setProps, useMotion } from "../motion/motionStore";
+import { MI } from "../motion/MotionIcon";
+
+type Drag =
+  | { kind: "move"; id: string; p0: { x: number; y: number }; x0: number; y0: number; inv: Matrix | null }
+  | { kind: "scale"; id: string; ad: { x: number; y: number }; d0: number; sx0: number; sy0: number }
+  | { kind: "rotate"; id: string; ad: { x: number; y: number }; a0: number; r0: number }
+  | { kind: "anchor"; id: string; inv: Matrix | null; dx: number; dy: number; cx: number; cy: number };
+
+const linearInv = (m: Matrix | null): Matrix | null => (m ? [m[0], m[1], m[2], m[3], 0, 0] : null);
+
+export function MotionCanvas() {
+  const doc = useApp((s) => s.doc)!;
+  const activeId = useApp((s) => s.activeLayerId);
+  const setActive = useApp((s) => s.setActive);
+  const t = useMotion((s) => s.t);
+  const zoomSetting = useMotion((s) => s.zoom);
+  const onion = useMotion((s) => s.onion);
+  const playing = useMotion((s) => s.playing);
+  const comp = compOf(doc)!;
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = wrapRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const fit = Math.max(0.02, Math.min((size.w - 56) / doc.width, (size.h - 56) / doc.height));
+  const zoom = zoomSetting === "fit" ? fit : zoomSetting;
+  const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  const bs = Math.min(1, 2200 / Math.max(doc.width, doc.height), Math.max(0.15, zoom * dpr));
+  const pw = Math.max(1, Math.round(doc.width * bs)), ph = Math.max(1, Math.round(doc.height * bs));
+
+  const res = useMemo(() => resolveFrame(doc, comp, t, layerBounds), [doc, comp, t]);
+
+  useEffect(() => {
+    const draw = () => {
+      const c = cvRef.current; if (!c) return;
+      if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+      const ctx = c.getContext("2d")!;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph);
+      ctx.setTransform(pw / doc.width, 0, 0, ph / doc.height, 0, 0);
+      renderMotionFrame(ctx, doc, comp, t, { transparent: true });
+      if (onion.on && !playing) { ctx.setTransform(1, 0, 0, 1, 0, 0); renderOnion(ctx, doc, comp, t, onion, activeId); }
+    };
+    void ensureAssets(doc).then(draw); draw();
+    return onBitmapLoaded(draw);
+  }, [doc, comp, t, pw, ph, onion, playing, activeId]);
+
+  const toDoc = (e: { clientX: number; clientY: number }) => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * doc.width, y: ((e.clientY - r.top) / r.height) * doc.height };
+  };
+  const parentMatrix = (id: string): Matrix | null => {
+    const pid = comp.anims[id]?.parentId; return pid ? res.get(pid)?.matrix ?? null : null;
+  };
+
+  const startDragOnLayer = (id: string, p: { x: number; y: number }) => {
+    const a = comp.anims[id];
+    if (a?.pathLayerId) { useApp.getState().toast("Esta capa sigue un trazado: anima el recorrido en la línea de tiempo.", "info"); return; }
+    drag.current = { kind: "move", id, p0: p, x0: numAt(a, "x", t), y0: numAt(a, "y", t), inv: invertMatrix(linearInv(parentMatrix(id)) ?? [1, 0, 0, 1, 0, 0]) };
+  };
+
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const p = toDoc(e);
+    let hit: string | null = null;
+    for (let i = doc.layers.length - 1; i >= 0 && !hit; i--) {
+      const l = doc.layers[i]; const r = res.get(l.id);
+      if (!r || !r.visible || l.locked || r.opacity <= 0) continue;
+      const inv = invertMatrix(r.matrix); if (!inv) continue;
+      const q = applyMatrix(inv, p.x, p.y);
+      if (pickLayer({ ...doc, layers: [l] }, q.x, q.y, 6 / zoom) ) hit = l.id;
+    }
+    setActive(hit);
+    if (hit) { (e.currentTarget as Element).setPointerCapture(e.pointerId); startDragOnLayer(hit, p); }
+  };
+
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    const p = toDoc(e);
+    if (d.kind === "move") {
+      const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+      const q = d.inv ? { x: d.inv[0] * dx + d.inv[2] * dy, y: d.inv[1] * dx + d.inv[3] * dy } : { x: dx, y: dy };
+      let nx = d.x0 + q.x, ny = d.y0 + q.y;
+      if (e.shiftKey) { if (Math.abs(q.x) > Math.abs(q.y)) ny = d.y0; else nx = d.x0; }
+      setProps(d.id, [["x", Math.round(nx)], ["y", Math.round(ny)]], "Mover", true);
+    } else if (d.kind === "scale") {
+      const f = Math.max(0.01, Math.hypot(p.x - d.ad.x, p.y - d.ad.y) / d.d0);
+      setProps(d.id, [["scaleX", Math.round(d.sx0 * f)], ["scaleY", Math.round(d.sy0 * f)]], "Escalar", true);
+    } else if (d.kind === "rotate") {
+      let rot = d.r0 + ((Math.atan2(p.y - d.ad.y, p.x - d.ad.x) - d.a0) * 180) / Math.PI;
+      if (e.shiftKey) rot = Math.round(rot / 15) * 15;
+      setProps(d.id, [["rotation", Math.round(rot)]], "Girar", true);
+    } else if (d.kind === "anchor") {
+      const lp = d.inv ? applyMatrix(d.inv, p.x, p.y) : p;
+      setProps(d.id, [["anchorX", Math.round(lp.x - d.dx - d.cx)], ["anchorY", Math.round(lp.y - d.dy - d.cy)]], "Punto de ancla", true);
+    }
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current; drag.current = null;
+    if (d) { (e.currentTarget as Element).releasePointerCapture?.(e.pointerId); useApp.getState().endPreview(d.kind === "move" ? "Mover" : d.kind === "scale" ? "Escalar" : d.kind === "rotate" ? "Girar" : "Punto de ancla"); }
+  };
+
+  // --- Superposición de la capa activa ---
+  const sel: Layer | undefined = doc.layers.find((l) => l.id === activeId);
+  const r: Resolved | undefined = sel ? res.get(sel.id) : undefined;
+  const handlePx = 1 / zoom; // 1 px de pantalla en unidades de documento
+  let overlay: React.ReactNode = null;
+  if (sel && r && r.visible) {
+    const b = layerBounds(sel); const M = r.matrix;
+    const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => applyMatrix(M, x, y));
+    const ad = applyMatrix(M, r.anchor.x, r.anchor.y);
+    const topMid = { x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2 };
+    const cen = applyMatrix(M, r.center.x, r.center.y);
+    const dir = { x: topMid.x - cen.x, y: topMid.y - cen.y }; const dl = Math.hypot(dir.x, dir.y) || 1;
+    const rot = { x: topMid.x + (dir.x / dl) * 28 * handlePx, y: topMid.y + (dir.y / dl) * 28 * handlePx };
+    const path = motionPath(doc, comp, sel.id, layerBounds, 80);
+    const a = comp.anims[sel.id];
+    const keyTimes = Array.from(new Set([...(a?.tracks.x ?? []), ...(a?.tracks.y ?? []), ...(a?.tracks.pathT ?? [])].map((k) => k.t)));
+    const keyPts = keyTimes.map((kt) => { const rr = resolveFrame(doc, comp, kt, layerBounds).get(sel.id)!; return applyMatrix(rr.matrix, rr.center.x, rr.center.y); });
+    const hs = 5 * handlePx;
+    const begin = (kind: "scale" | "rotate" | "anchor") => (e: React.PointerEvent) => {
+      e.stopPropagation(); if (e.button !== 0) return;
+      (svgRef.current as Element).setPointerCapture(e.pointerId);
+      const p = toDoc(e);
+      if (kind === "scale") drag.current = { kind, id: sel.id, ad, d0: Math.max(1, Math.hypot(p.x - ad.x, p.y - ad.y)), sx0: numAt(a, "scaleX", t), sy0: numAt(a, "scaleY", t) };
+      else if (kind === "rotate") drag.current = { kind, id: sel.id, ad, a0: Math.atan2(p.y - ad.y, p.x - ad.x), r0: numAt(a, "rotation", t) };
+      else drag.current = { kind, id: sel.id, inv: invertMatrix(parentMatrix(sel.id) ?? [1, 0, 0, 1, 0, 0]), dx: numAt(a, "x", t), dy: numAt(a, "y", t), cx: r.center.x, cy: r.center.y };
+    };
+    overlay = (
+      <g className="mo-overlay">
+        {path.length > 1 && <polyline className="mo-path" points={path.map((p) => `${p.x},${p.y}`).join(" ")} strokeWidth={1.5 * handlePx} strokeDasharray={`${5 * handlePx} ${4 * handlePx}`} />}
+        {keyPts.map((p, i) => <circle key={i} className="mo-keypt" cx={p.x} cy={p.y} r={3.5 * handlePx} />)}
+        <polygon className="mo-box" points={corners.map((c) => `${c.x},${c.y}`).join(" ")} strokeWidth={1.5 * handlePx} />
+        <line className="mo-box" x1={topMid.x} y1={topMid.y} x2={rot.x} y2={rot.y} strokeWidth={1.5 * handlePx} />
+        {corners.map((c, i) => <rect key={i} className="mo-handle" data-handle="scale" x={c.x - hs} y={c.y - hs} width={hs * 2} height={hs * 2} strokeWidth={1.5 * handlePx} onPointerDown={begin("scale")} />)}
+        <circle className="mo-handle round" data-handle="rotate" cx={rot.x} cy={rot.y} r={hs * 1.2} strokeWidth={1.5 * handlePx} onPointerDown={begin("rotate")} />
+        <g data-handle="anchor" className="mo-anchor" onPointerDown={begin("anchor")}>
+          <circle cx={ad.x} cy={ad.y} r={7 * handlePx} className="mo-anchor-ring" strokeWidth={1.5 * handlePx} />
+          <path d={`M${ad.x - 11 * handlePx} ${ad.y}H${ad.x + 11 * handlePx}M${ad.x} ${ad.y - 11 * handlePx}V${ad.y + 11 * handlePx}`} strokeWidth={1.5 * handlePx} />
+          <circle cx={ad.x} cy={ad.y} r={12 * handlePx} fill="transparent" stroke="none" />
+        </g>
+      </g>
+    );
+  }
+
+  const w = doc.width * zoom, h = doc.height * zoom;
+  return (
+    <div className="mo-stage" ref={wrapRef}>
+      <div className="mo-scroll">
+        <div className={"mo-frame" + (doc.background ? "" : " checker")} style={{ width: w, height: h }}>
+          <canvas ref={cvRef} style={{ width: w, height: h, background: doc.background ?? "transparent" }} />
+          <svg ref={svgRef} className="mo-svg" width={w} height={h} viewBox={`0 0 ${doc.width} ${doc.height}`}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            <rect x={0} y={0} width={doc.width} height={doc.height} fill="transparent" />
+            {overlay}
+          </svg>
+        </div>
+      </div>
+      <div className="mo-zoom" role="group" aria-label="Zoom">
+        <button className="icon-btn sm" title="Alejar" onClick={() => useMotion.getState().setZoom(Math.max(0.05, +(zoom / 1.25).toFixed(3)))}><MI name="minus" size={14} /></button>
+        <span>{Math.round(zoom * 100)}%</span>
+        <button className="icon-btn sm" title="Acercar" onClick={() => useMotion.getState().setZoom(Math.min(8, +(zoom * 1.25).toFixed(3)))}><MI name="plus" size={14} /></button>
+        <button className="icon-btn sm" title="Ajustar a la ventana" onClick={() => useMotion.getState().setZoom("fit")}><MI name="fit" size={14} /></button>
+      </div>
+    </div>
+  );
+}

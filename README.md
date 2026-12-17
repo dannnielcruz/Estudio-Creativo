@@ -10,7 +10,8 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Marca y paletas** (funcional): armonías de color a partir de un color base.
 - **Vector** (funcional): pluma Bézier, selección directa de nodos (mover, manijas, agregar/quitar, suave/esquina), formas (rectángulo con esquinas, elipse, polígono, estrella, línea), relleno y borde con grosor, guiones, remates, uniones y degradados (lineal/radial), operaciones booleanas (unir, restar, intersecar, excluir), agrupar, alinear/distribuir, mesas de trabajo múltiples, importar y exportar SVG.
 - **Revelado** (funcional, no destructivo con WebGL): exposición, contraste, luces altas, sombras, blancos, negros, temperatura, matiz, intensidad, saturación, claridad, nitidez, viñeta, curvas (RGB y por canal), mezclador de color por 8 tonos, histograma, antes/después (dividido o tecla `\`), preajustes (de fábrica y propios), copiar/pegar/sincronizar ajustes. El resultado se ve también en Foto y al exportar.
-- Video, Motion y UI/Web: vistas previas que ya muestran el mismo documento.
+- **Motion** (funcional): composiciones (fps y duración), línea de tiempo con fotogramas clave (posición, escala, rotación, opacidad, ancla, color, escritura y recorrido), suavizados con editor Bézier y vista de curvas, papel cebolla, emparentado de capas, movimiento sobre trazados vectoriales, animaciones prediseñadas (aparecer, deslizar, pop, rebote, máquina de escribir…), reproducción y exportación a MP4, WebM, GIF, PNG animado y Lottie. Anima las mismas capas de Foto y Vector. Atajos: Espacio reproducir, ←/→ fotograma, Inicio/Fin, Supr borra fotogramas.
+- Video y UI/Web: vistas previas que ya muestran el mismo documento.
 - Guardar/abrir `.estudio` (JSON con imágenes embebidas) y exportar PNG/JPG. Tema claro/oscuro.
 
 ## Cómo ejecutar

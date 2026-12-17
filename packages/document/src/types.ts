@@ -18,6 +18,8 @@ export interface LayerBase {
   blendMode: BlendMode;
   x: number;
   y: number;
+  /** Capas con el mismo groupId se seleccionan y mueven juntas (Vector). */
+  groupId?: string | null;
 }
 
 export interface RasterLayer extends LayerBase {
@@ -25,6 +27,8 @@ export interface RasterLayer extends LayerBase {
   assetId: string | null; // null = transparent
   width: number;
   height: number;
+  /** Ajustes de Revelado (no destructivos). Ausente = sin ajustes. */
+  adjustments?: Adjustments;
 }
 
 export interface TextLayer extends LayerBase {
@@ -51,7 +55,50 @@ export interface ShapeLayer extends LayerBase {
   radius: number;
 }
 
-export type Layer = RasterLayer | TextLayer | ShapeLayer;
+/** Punto de ancla Bézier. Las manijas son desplazamientos relativos al ancla (0,0 = sin manija). */
+export interface Anchor { x: number; y: number; inX: number; inY: number; outX: number; outY: number }
+export interface Subpath { closed: boolean; nodes: Anchor[] }
+
+export interface GradientStop { offset: number; color: string }
+export interface Gradient {
+  type: "linear" | "radial";
+  /** grados, 0 = de izquierda a derecha (solo lineal) */
+  angle: number;
+  stops: GradientStop[];
+}
+export type Paint = string | Gradient;
+
+export type LineCap = "butt" | "round" | "square";
+export type LineJoin = "miter" | "round" | "bevel";
+
+/** Trazado vectorial. Las coordenadas de los nodos son locales; la capa se ubica con x, y. */
+export interface PathLayer extends LayerBase {
+  kind: "path";
+  subpaths: Subpath[];
+  fill: Paint | null;
+  stroke: Paint | null;
+  strokeWidth: number;
+  dash: number[];
+  cap: LineCap;
+  join: LineJoin;
+  miterLimit: number;
+  fillRule: "nonzero" | "evenodd";
+}
+
+export type Layer = RasterLayer | TextLayer | ShapeLayer | PathLayer;
+
+export interface CurvePoint { x: number; y: number } // 0..1
+export interface Curves { rgb: CurvePoint[]; r: CurvePoint[]; g: CurvePoint[]; b: CurvePoint[] }
+export interface HslBand { h: number; s: number; l: number } // -100..100
+/** Ajustes de revelado. Valores en -100..100 salvo exposición (-5..5) y nitidez (0..100). */
+export interface Adjustments {
+  exposure: number; contrast: number; highlights: number; shadows: number; whites: number; blacks: number;
+  temperature: number; tint: number; vibrance: number; saturation: number;
+  clarity: number; sharpen: number; vignette: number;
+  curves: Curves;
+  /** 8 bandas: rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta */
+  hsl: HslBand[];
+}
 
 export interface Asset {
   id: string;

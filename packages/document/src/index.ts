@@ -4,3 +4,8 @@ export * from "./history";
 export * from "./serialize";
 export * from "./presets";
 export * from "./ids";
+export * from "./path";
+export * from "./boolean";
+export * from "./vector";
+export * from "./svg";
+export * from "./develop";

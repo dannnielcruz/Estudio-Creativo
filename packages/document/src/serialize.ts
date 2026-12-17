@@ -1,5 +1,6 @@
 import { BLEND_MODES, type Layer, type StudioDocument } from "./types";
 import { pruneAssets } from "./document";
+import { normalizeAdjustments, isNeutral } from "./develop";
 
 export const FILE_FORMAT = "estudio";
 export const FILE_VERSION = 1;
@@ -31,10 +32,24 @@ export function parseDocument(text: string): StudioDocument {
   const d = raw.document;
   if (!d || typeof d.width !== "number" || typeof d.height !== "number" || !Array.isArray(d.layers))
     throw new InvalidFileError("El proyecto está dañado.");
-  const layers: Layer[] = d.layers.map((l: any) => ({
-    visible: true, locked: false, opacity: 1, x: 0, y: 0, ...l,
-    blendMode: BLEND_MODES.includes(l.blendMode) ? l.blendMode : "normal",
-  }));
+  const layers: Layer[] = d.layers.map((l: any) => {
+    const layer: any = {
+      visible: true, locked: false, opacity: 1, x: 0, y: 0, ...l,
+      blendMode: BLEND_MODES.includes(l.blendMode) ? l.blendMode : "normal",
+    };
+    if (layer.kind === "raster") {
+      if (layer.adjustments) {
+        const adj = normalizeAdjustments(layer.adjustments);
+        if (isNeutral(adj)) delete layer.adjustments; else layer.adjustments = adj;
+      } else delete layer.adjustments;
+    } else if (layer.kind === "path") {
+      layer.subpaths = Array.isArray(layer.subpaths) ? layer.subpaths : [];
+      layer.dash = Array.isArray(layer.dash) ? layer.dash : [];
+      layer.cap ??= "butt"; layer.join ??= "miter"; layer.miterLimit ??= 4; layer.fillRule ??= "nonzero";
+      layer.strokeWidth ??= 0; layer.fill ??= null; layer.stroke ??= null;
+    }
+    return layer as Layer;
+  });
   return {
     id: d.id, name: d.name ?? "Sin título", width: d.width, height: d.height,
     background: d.background ?? null, layers,

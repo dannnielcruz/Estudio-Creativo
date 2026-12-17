@@ -1,0 +1,56 @@
+import type { BooleanOp, VectorShape } from "@estudio/document";
+import { SHAPE_NAMES } from "@estudio/document";
+import { useApp } from "../store";
+import { useVector } from "../vectorStore";
+import { Icon } from "./Icon";
+import { booleanOp, exportSvgFile, groupSelection, ungroupSelection, importSvgFile } from "../vectorActions";
+import { pickFiles } from "../platform";
+
+const SHAPES: VectorShape[] = ["rect", "ellipse", "polygon", "star", "line"];
+const OPS: { op: BooleanOp; icon: string; label: string; tip: string }[] = [
+  { op: "union", icon: "union", label: "Unir", tip: "Unir: junta las formas en una" },
+  { op: "subtract", icon: "subtract", label: "Restar", tip: "Restar: quita las formas de arriba a la de abajo" },
+  { op: "intersect", icon: "intersect", label: "Intersecar", tip: "Intersecar: deja solo la zona compartida" },
+  { op: "exclude", icon: "exclude", label: "Excluir", tip: "Excluir: quita la zona compartida" },
+];
+
+export function VectorOptions() {
+  const tool = useApp((s) => s.wsUi.vector.tool);
+  const v = useVector();
+  const nSel = v.sel.length;
+  const slider = (label: string, key: "sides" | "points" | "innerRatio" | "radius", min: number, max: number, step = 1, fmt = (n: number) => String(n)) => (
+    <label className="opt">{label}<input type="range" min={min} max={max} step={step} value={v.shapeOpts[key]} onChange={(e) => v.setShapeOpts({ [key]: +e.target.value })} /><b>{fmt(v.shapeOpts[key])}</b></label>
+  );
+  return (
+    <div className="optionsbar wrap" role="toolbar" aria-label="Opciones de vector">
+      {tool === "shape" && (
+        <>
+          <div className="seg sm" aria-label="Tipo de forma">
+            {SHAPES.map((s) => <button key={s} className={v.shape === s ? "on" : ""} onClick={() => v.setShape(s)} data-shape={s}>{SHAPE_NAMES[s]}</button>)}
+          </div>
+          {v.shape === "rect" && slider("Esquinas", "radius", 0, 120)}
+          {v.shape === "polygon" && slider("Lados", "sides", 3, 16)}
+          {v.shape === "star" && (<>{slider("Puntas", "points", 3, 16)}{slider("Profundidad", "innerRatio", 0.1, 0.9, 0.05, (n) => `${Math.round(n * 100)}%`)}</>)}
+          <span className="hint small">Arrastra · Mayús = proporcional · Alt = desde el centro</span>
+        </>
+      )}
+      {tool === "pen" && <span className="hint small" style={{ marginLeft: 0 }}>Clic = esquina · Arrastrar = curva · Clic en el primer punto = cerrar · Enter = terminar</span>}
+      {tool === "direct" && <span className="hint small" style={{ marginLeft: 0 }}>Clic en un trazado y luego en sus nodos · Doble clic en la línea = agregar nodo · Doble clic en un nodo = suave/esquina · Supr = borrar nodo</span>}
+      {tool === "move" && <span className="hint small" style={{ marginLeft: 0 }}>Clic o arrastra para seleccionar · Mayús = sumar · Esquinas = cambiar tamaño</span>}
+      {tool === "artboard" && <span className="hint small" style={{ marginLeft: 0 }}>Arrastra para crear una mesa · Clic en una mesa para elegirla o moverla</span>}
+      <span className="vsep" />
+      <div className="btn-row" aria-label="Combinar formas">
+        {OPS.map((o) => <button key={o.op} className="btn sm" disabled={nSel < 2} title={o.tip} onClick={() => booleanOp(o.op)} data-op={o.op}><Icon name={o.icon} size={15} /> {o.label}</button>)}
+      </div>
+      <div className="btn-row">
+        <button className="btn sm" disabled={nSel < 2} onClick={groupSelection} title="Agrupar (Ctrl/⌘+G)" data-act="group"><Icon name="group" size={15} /> Agrupar</button>
+        <button className="btn sm" disabled={!nSel} onClick={ungroupSelection} title="Desagrupar (Ctrl/⌘+Mayús+G)"><Icon name="ungroup" size={15} /> Desagrupar</button>
+      </div>
+      <span className="grow" />
+      <div className="btn-row">
+        <button className="btn sm" onClick={async () => { const f = await pickFiles(".svg,image/svg+xml"); if (f[0]) await importSvgFile(f[0]); }} data-act="import-svg"><Icon name="upload" size={15} /> Importar SVG</button>
+        <button className="btn sm" onClick={() => exportSvgFile()} data-act="export-svg"><Icon name="download" size={15} /> Exportar SVG</button>
+      </div>
+    </div>
+  );
+}

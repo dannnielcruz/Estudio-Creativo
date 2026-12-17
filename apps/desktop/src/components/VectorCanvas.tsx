@@ -1,0 +1,524 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  addArtboard, addLayer, anchor, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newShapeFromDrag,
+  pathToD, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
+  type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
+} from "@estudio/document";
+import { useApp } from "../store";
+import { useVector, type NodeRef } from "../vectorStore";
+import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
+import { deleteSelection, nudge, selectIds, selectionBox, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
+
+type Pt = { x: number; y: number };
+type Handle = { hx: 0 | 0.5 | 1; hy: 0 | 0.5 | 1 };
+type Drag =
+  | { kind: "pan"; sx: number; sy: number; px: number; py: number }
+  | { kind: "move"; ids: string[]; start: Pt; startDoc: StudioDocument; moved: boolean }
+  | { kind: "scale"; ids: string[]; h: Handle; box: Box; startDoc: StudioDocument; shift: boolean }
+  | { kind: "marquee"; start: Pt; add: boolean; base: string[] }
+  | { kind: "nodes"; start: Pt; startDoc: StudioDocument; refs: NodeRef[]; moved: boolean }
+  | { kind: "handle"; ref: NodeRef; which: "in" | "out"; startDoc: StudioDocument; smooth: boolean }
+  | { kind: "shape"; id: string; x0: number; y0: number }
+  | { kind: "pen"; index: number }
+  | { kind: "artboard-new"; start: Pt }
+  | { kind: "artboard-move"; id: string; start: Pt; ox: number; oy: number; moved: boolean };
+
+const HANDLES: Handle[] = [
+  { hx: 0, hy: 0 }, { hx: 0.5, hy: 0 }, { hx: 1, hy: 0 }, { hx: 1, hy: 0.5 },
+  { hx: 1, hy: 1 }, { hx: 0.5, hy: 1 }, { hx: 0, hy: 1 }, { hx: 0, hy: 0.5 },
+];
+const CURSORS: Record<string, string> = { "0,0": "nwse-resize", "1,1": "nwse-resize", "1,0": "nesw-resize", "0,1": "nesw-resize", "0.5,0": "ns-resize", "0.5,1": "ns-resize", "0,0.5": "ew-resize", "1,0.5": "ew-resize" };
+
+const isTyping = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+};
+const pathLayers = (d: StudioDocument, ids: string[]) => d.layers.filter((l): l is PathLayer => l.kind === "path" && ids.includes(l.id));
+const abs = (l: PathLayer, a: Anchor): Pt => ({ x: l.x + a.x, y: l.y + a.y });
+
+export function VectorCanvas() {
+  const doc = useApp((s) => s.doc);
+  const workspace = useApp((s) => s.workspace);
+  const wsUi = useApp((s) => s.wsUi);
+  const v = useVector();
+  const ui = wsUi[workspace];
+  const tool = ui.tool, view = ui.view;
+  const viewport = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const space = useRef(false);
+  const raf = useRef(0);
+  const [cursorPt, setCursorPt] = useState<Pt | null>(null);
+  const [hover, setHover] = useState<string>("default");
+  const [marquee, setMarquee] = useState<Box | null>(null);
+  const [ghost, setGhost] = useState<Box | null>(null);
+  const [size, setSize] = useState({ w: 800, h: 600 });
+
+  // ---- dibujo ----
+  const draw = useCallback(() => {
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const st = useApp.getState(); const c = canvas.current, vp = viewport.current;
+      if (!c || !vp || !st.doc) return;
+      const dpr = window.devicePixelRatio || 1, w = vp.clientWidth, h = vp.clientHeight;
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      const vw = st.wsUi[st.workspace].view; const ctx = c.getContext("2d")!;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(vw.zoom * dpr, 0, 0, vw.zoom * dpr, vw.panX * dpr, vw.panY * dpr);
+      for (const ab of st.doc.artboards) {
+        ctx.save(); ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 24 * dpr / vw.zoom * vw.zoom; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = st.doc.background ?? "#ffffff"; ctx.fillRect(ab.x, ab.y, ab.width, ab.height); ctx.restore();
+      }
+      renderLayers(ctx, st.doc, {});
+    });
+  }, []);
+  useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, view.zoom, view.panX, view.panY, size, draw]);
+  useEffect(() => onBitmapLoaded(draw), [draw]);
+
+  const fit = useCallback(() => {
+    const vp = viewport.current; const d = useApp.getState().doc;
+    if (!vp || !d) return;
+    const b = artboardBounds(d);
+    const zoom = Math.min((vp.clientWidth - 120) / b.width, (vp.clientHeight - 120) / b.height, 2);
+    useApp.getState().setView({ zoom, panX: (vp.clientWidth - b.width * zoom) / 2 - b.x * zoom, panY: (vp.clientHeight - b.height * zoom) / 2 - b.y * zoom, fitted: true });
+  }, []);
+  useEffect(() => { if (doc && useApp.getState().wsUi[workspace].view.fitted) fit(); }, [doc?.id, doc?.width, doc?.height, doc?.artboards.length, workspace, size, fit]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => { const vp = viewport.current; if (vp) setSize({ w: vp.clientWidth, h: vp.clientHeight }); });
+    if (viewport.current) ro.observe(viewport.current);
+    return () => ro.disconnect();
+  }, []);
+
+  // selección: limpiar ids que ya no existen
+  useEffect(() => {
+    if (!doc) return;
+    const ok = v.sel.filter((id) => doc.layers.some((l) => l.id === id));
+    if (ok.length !== v.sel.length) v.setSel(ok);
+  }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toDoc = (e: { clientX: number; clientY: number }): Pt => {
+    const r = viewport.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left - view.panX) / view.zoom, y: (e.clientY - r.top - view.panY) / view.zoom };
+  };
+  const toScr = (p: Pt): Pt => ({ x: p.x * view.zoom + view.panX, y: p.y * view.zoom + view.panY });
+  const scrDist = (a: Pt, b: Pt) => Math.hypot((a.x - b.x) * view.zoom, (a.y - b.y) * view.zoom);
+
+  const zoomAt = (factor: number, cx: number, cy: number) => {
+    const st = useApp.getState(); const vw = st.wsUi[st.workspace].view;
+    const z = Math.min(64, Math.max(0.02, vw.zoom * factor)); const k = z / vw.zoom;
+    st.setView({ zoom: z, panX: cx - (cx - vw.panX) * k, panY: cy - (cy - vw.panY) * k, fitted: false });
+  };
+  useEffect(() => {
+    const vp = viewport.current; if (!vp) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const st = useApp.getState(); const vw = st.wsUi[st.workspace].view; const r = vp.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      else st.setView({ panX: vw.panX - e.deltaX, panY: vw.panY - e.deltaY, fitted: false });
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // ---- pluma ----
+  const draftToLayer = (nodes: Anchor[], closed: boolean) => {
+    const st = useApp.getState(), vs = useVector.getState();
+    if (nodes.length < 2) { vs.setDraft(null); return; }
+    const box = boundsOf([{ closed, nodes }]);
+    const local: Subpath = { closed, nodes: nodes.map((n) => ({ ...n, x: n.x - box.x, y: n.y - box.y })) };
+    const sw = vs.style.strokeWidth || 3;
+    const layer = newPathLayer({
+      name: closed ? "Forma" : "Trazado", x: box.x, y: box.y, subpaths: [local],
+      fill: closed ? vs.style.fill : null,
+      stroke: closed ? (vs.style.strokeWidth > 0 ? vs.style.stroke : null) : (vs.style.stroke ?? "#111111"),
+      strokeWidth: closed ? vs.style.strokeWidth : sw, cap: "round", join: "round",
+    });
+    st.commit("Pluma", (d) => addLayer(d, layer, st.activeLayerId));
+    vs.setDraft(null); selectIds([layer.id]);
+  };
+  const finishDraft = (closed = false) => { const d = useVector.getState().draft; if (d) draftToLayer(d, closed); };
+
+  // ---- teclado ----
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
+      const st = useApp.getState();
+      if (st.workspace !== "vector" || st.screen !== "editor") return;
+      if (e.code === "Space") { space.current = true; e.preventDefault(); return; }
+      const vs = useVector.getState(); const t = st.wsUi.vector.tool; const mod = e.metaKey || e.ctrlKey;
+      if (t === "pen" && vs.draft) {
+        if (e.key === "Enter") { e.preventDefault(); finishDraft(false); return; }
+        if (e.key === "Escape") { e.preventDefault(); vs.draft.length >= 2 ? finishDraft(false) : vs.setDraft(null); return; }
+        if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); const n = vs.draft.slice(0, -1); vs.setDraft(n.length ? n : null); return; }
+      }
+      if (mod && e.key.toLowerCase() === "a" && st.doc) { e.preventDefault(); selectIds(st.doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id)); return; }
+      if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); selectIds([]); return; }
+      if (mod && e.key.toLowerCase() === "g") { e.preventDefault(); e.shiftKey ? ungroupSelection() : groupSelection(); return; }
+      if (mod && e.key.toLowerCase() === "j") { e.preventDefault(); duplicateSelection(); return; }
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelection(); return; }
+      if (e.key === "Escape") { vs.setNodes([]); selectIds([]); return; }
+      if (e.key.startsWith("Arrow") && vs.sel.length && !mod) {
+        e.preventDefault(); const k = e.shiftKey ? 10 : 1;
+        nudge(e.key === "ArrowLeft" ? -k : e.key === "ArrowRight" ? k : 0, e.key === "ArrowUp" ? -k : e.key === "ArrowDown" ? k : 0); return;
+      }
+      if (mod) return;
+      const map: Record<string, "move" | "direct" | "pen" | "shape" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", u: "shape", o: "artboard", h: "hand", z: "zoom" };
+      const next = map[e.key.toLowerCase()];
+      if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === "Space") space.current = false; };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, []);
+
+  if (!doc) return null;
+
+  const selBox = selectionBox(doc, v.sel);
+  const handleAt = (scr: Pt): Handle | null => {
+    if (!selBox || tool !== "move") return null;
+    for (const h of HANDLES) {
+      const p = toScr({ x: selBox.x + h.hx * selBox.width, y: selBox.y + h.hy * selBox.height });
+      if (Math.hypot(p.x - scr.x, p.y - scr.y) <= 7) return h;
+    }
+    return null;
+  };
+  const scrOf = (e: { clientX: number; clientY: number }): Pt => { const r = viewport.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+  /** Nodo bajo el cursor entre las capas seleccionadas. */
+  const nodeAt = (p: Pt, onlySelected = false): NodeRef | null => {
+    const st = useApp.getState();
+    const layers = pathLayers(st.doc!, useVector.getState().sel);
+    for (const l of layers.slice().reverse()) for (let si = 0; si < l.subpaths.length; si++) {
+      const sp = l.subpaths[si];
+      for (let i = 0; i < sp.nodes.length; i++) {
+        if (scrDist(abs(l, sp.nodes[i]), p) <= 7 && (!onlySelected || useVector.getState().nodes.some((r) => r.layerId === l.id && r.sub === si && r.idx === i))) return { layerId: l.id, sub: si, idx: i };
+      }
+    }
+    return null;
+  };
+  const handleHit = (p: Pt): { ref: NodeRef; which: "in" | "out" } | null => {
+    const st = useApp.getState(); const vs = useVector.getState();
+    for (const r of vs.nodes) {
+      const l = st.doc!.layers.find((x) => x.id === r.layerId) as PathLayer | undefined; const a = l?.subpaths[r.sub]?.nodes[r.idx];
+      if (!l || !a) continue;
+      const base = abs(l, a);
+      if ((a.outX || a.outY) && scrDist({ x: base.x + a.outX, y: base.y + a.outY }, p) <= 6) return { ref: r, which: "out" };
+      if ((a.inX || a.inY) && scrDist({ x: base.x + a.inX, y: base.y + a.inY }, p) <= 6) return { ref: r, which: "in" };
+    }
+    return null;
+  };
+
+  const setSubpathNode = (d: StudioDocument, ref: NodeRef, fn: (a: Anchor) => Anchor): StudioDocument => {
+    const l = d.layers.find((x) => x.id === ref.layerId) as PathLayer | undefined; if (!l) return d;
+    const subs = l.subpaths.map((s, si) => (si !== ref.sub ? s : { ...s, nodes: s.nodes.map((n, i) => (i === ref.idx ? fn(n) : n)) }));
+    return setSubpaths(d, l.id, subs);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    const st = useApp.getState(); const vs = useVector.getState();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (e.button === 1 || (e.button === 0 && (space.current || tool === "hand"))) {
+      drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY }; return;
+    }
+    if (e.button !== 0) return;
+    const p = toDoc(e); const scr = scrOf(e); const doc0 = st.doc!;
+    const tol = 6 / view.zoom;
+
+    if (tool === "zoom") { zoomAt(e.altKey ? 1 / 1.5 : 1.5, scr.x, scr.y); return; }
+
+    if (tool === "move") {
+      const h = handleAt(scr);
+      if (h && selBox) { drag.current = { kind: "scale", ids: vs.sel, h, box: selBox, startDoc: doc0, shift: e.shiftKey }; return; }
+      const hit = pickLayer(doc0, p.x, p.y, tol);
+      if (hit) {
+        const group = expandGroups(doc0, [hit]);
+        let sel = vs.sel;
+        if (e.shiftKey) sel = group.every((id) => sel.includes(id)) ? sel.filter((id) => !group.includes(id)) : [...new Set([...sel, ...group])];
+        else if (!sel.includes(hit)) sel = group;
+        selectIds(sel);
+        if (sel.includes(hit)) drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false };
+      } else {
+        if (!e.shiftKey) selectIds([]);
+        drag.current = { kind: "marquee", start: p, add: e.shiftKey, base: e.shiftKey ? vs.sel : [] };
+      }
+      return;
+    }
+
+    if (tool === "direct") {
+      const hh = handleHit(p);
+      if (hh) {
+        const l = doc0.layers.find((x) => x.id === hh.ref.layerId) as PathLayer;
+        const a = l.subpaths[hh.ref.sub].nodes[hh.ref.idx];
+        drag.current = { kind: "handle", ref: hh.ref, which: hh.which, startDoc: doc0, smooth: isSmooth(a) && !e.altKey }; return;
+      }
+      const n = nodeAt(p);
+      if (n) {
+        const already = vs.nodes.some((r) => r.layerId === n.layerId && r.sub === n.sub && r.idx === n.idx);
+        let refs = vs.nodes;
+        if (e.shiftKey) refs = already ? refs.filter((r) => !(r.layerId === n.layerId && r.sub === n.sub && r.idx === n.idx)) : [...refs, n];
+        else if (!already) refs = [n];
+        vs.setNodes(refs);
+        if (!e.shiftKey || !already) drag.current = { kind: "nodes", start: p, startDoc: doc0, refs, moved: false };
+        return;
+      }
+      const hit = pickLayer(doc0, p.x, p.y, tol);
+      if (hit && doc0.layers.find((l) => l.id === hit)?.kind === "path") {
+        selectIds(e.shiftKey ? [...vs.sel, hit] : [hit]);
+      } else {
+        vs.setNodes([]);
+        drag.current = { kind: "marquee", start: p, add: e.shiftKey, base: [] };
+      }
+      return;
+    }
+
+    if (tool === "shape") {
+      const style = vs.style;
+      const layer = newShapeFromDrag(vs.shape, p.x, p.y, p.x + 1, p.y + 1,
+        { fill: style.fill, stroke: style.strokeWidth > 0 || vs.shape === "line" ? style.stroke : null, strokeWidth: style.strokeWidth }, vs.shapeOpts);
+      st.preview((d) => addLayer(d, layer, st.activeLayerId));
+      selectIds([layer.id]);
+      drag.current = { kind: "shape", id: layer.id, x0: p.x, y0: p.y }; return;
+    }
+
+    if (tool === "pen") {
+      const draft = vs.draft ?? [];
+      if (draft.length >= 2 && scrDist({ x: draft[0].x, y: draft[0].y }, p) <= 9) { draftToLayer(draft, true); return; }
+      const nodes = [...draft, anchor(p.x, p.y)];
+      vs.setDraft(nodes);
+      drag.current = { kind: "pen", index: nodes.length - 1 }; return;
+    }
+
+    if (tool === "artboard") {
+      const hit = doc0.artboards.slice().reverse().find((a) => p.x >= a.x && p.x <= a.x + a.width && p.y >= a.y && p.y <= a.y + a.height);
+      if (hit) { vs.setArtboard(hit.id); drag.current = { kind: "artboard-move", id: hit.id, start: p, ox: hit.x, oy: hit.y, moved: false }; }
+      else { vs.setArtboard(null); drag.current = { kind: "artboard-new", start: p }; }
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const p = toDoc(e); const scr = scrOf(e);
+    setCursorPt({ x: Math.round(p.x), y: Math.round(p.y) });
+    const d = drag.current; const st = useApp.getState(); const vs = useVector.getState();
+    if (!d) {
+      if (tool === "move") { const h = handleAt(scr); setHover(h ? CURSORS[`${h.hx},${h.hy}`] : "default"); }
+      else if (tool === "direct") setHover(nodeAt(p) || handleHit(p) ? "pointer" : "default");
+      else if (tool === "pen") { if (vs.draft) vs.setDraft([...vs.draft]); setHover("crosshair"); }
+      else setHover("crosshair");
+      return;
+    }
+    if (d.kind === "pan") { st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false }); return; }
+    if (d.kind === "move") {
+      let dx = p.x - d.start.x, dy = p.y - d.start.y;
+      if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      if (Math.abs(dx) + Math.abs(dy) > 0.5) d.moved = true;
+      st.preview(() => translateLayers(d.startDoc, d.ids, dx, dy));
+    } else if (d.kind === "scale") {
+      const { box, h } = d; const ax = box.x + (1 - h.hx) * box.width, ay = box.y + (1 - h.hy) * box.height;
+      const hx = box.x + h.hx * box.width, hy = box.y + h.hy * box.height;
+      let sx = h.hx === 0.5 ? 1 : (p.x - ax) / (hx - ax), sy = h.hy === 0.5 ? 1 : (p.y - ay) / (hy - ay);
+      if ((e.shiftKey || d.shift) && h.hx !== 0.5 && h.hy !== 0.5) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = Math.sign(sx || 1) * k; sy = Math.sign(sy || 1) * k; }
+      if (Math.abs(sx) < 0.01) sx = 0.01; if (Math.abs(sy) < 0.01) sy = 0.01;
+      st.preview(() => transformLayers(d.startDoc, d.ids, scaleAbout(sx, sy, ax, ay)));
+    } else if (d.kind === "marquee") {
+      setMarquee({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), width: Math.abs(p.x - d.start.x), height: Math.abs(p.y - d.start.y) });
+    } else if (d.kind === "nodes") {
+      let dx = p.x - d.start.x, dy = p.y - d.start.y;
+      if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      if (Math.abs(dx) + Math.abs(dy) > 0.3) d.moved = true;
+      st.preview(() => d.refs.reduce((acc, r) => setSubpathNode(acc, r, (n) => {
+        const orig = (d.startDoc.layers.find((l) => l.id === r.layerId) as PathLayer).subpaths[r.sub].nodes[r.idx];
+        return { ...n, x: orig.x + dx, y: orig.y + dy };
+      }), d.startDoc));
+    } else if (d.kind === "handle") {
+      const l = d.startDoc.layers.find((x) => x.id === d.ref.layerId) as PathLayer;
+      const a0 = l.subpaths[d.ref.sub].nodes[d.ref.idx];
+      const ox = p.x - (l.x + a0.x), oy = p.y - (l.y + a0.y);
+      st.preview(() => setSubpathNode(d.startDoc, d.ref, (n) => {
+        if (d.which === "out") {
+          const next = { ...n, outX: ox, outY: oy };
+          if (d.smooth) { const len = Math.hypot(a0.inX, a0.inY), L = Math.hypot(ox, oy) || 1; next.inX = (-ox / L) * len; next.inY = (-oy / L) * len; }
+          return next;
+        }
+        const next = { ...n, inX: ox, inY: oy };
+        if (d.smooth) { const len = Math.hypot(a0.outX, a0.outY), L = Math.hypot(ox, oy) || 1; next.outX = (-ox / L) * len; next.outY = (-oy / L) * len; }
+        return next;
+      }));
+    } else if (d.kind === "shape") {
+      let x1 = p.x, y1 = p.y, x0 = d.x0, y0 = d.y0;
+      const shape = vs.shape;
+      if (e.shiftKey) {
+        if (shape === "line") { const ang = Math.round(Math.atan2(y1 - y0, x1 - x0) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(x1 - x0, y1 - y0); x1 = x0 + Math.cos(ang) * len; y1 = y0 + Math.sin(ang) * len; }
+        else { const m = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); x1 = x0 + Math.sign(x1 - x0 || 1) * m; y1 = y0 + Math.sign(y1 - y0 || 1) * m; }
+      }
+      if (e.altKey && shape !== "line") { x0 = d.x0 - (x1 - d.x0); y0 = d.y0 - (y1 - d.y0); }
+      const nl = newShapeFromDrag(shape, x0, y0, x1, y1, {}, vs.shapeOpts);
+      st.preview((doc1) => ({ ...doc1, layers: doc1.layers.map((l) => (l.id === d.id ? { ...l, x: nl.x, y: nl.y, subpaths: nl.subpaths } : l)) }));
+    } else if (d.kind === "pen") {
+      const draft = vs.draft; if (!draft) return;
+      const a = draft[d.index];
+      const ox = p.x - a.x, oy = p.y - a.y;
+      if (Math.hypot(ox, oy) * view.zoom > 4) {
+        const n = draft.slice(); n[d.index] = { ...a, outX: ox, outY: oy, inX: -ox, inY: -oy }; vs.setDraft(n);
+      }
+    } else if (d.kind === "artboard-new") {
+      setGhost({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), width: Math.abs(p.x - d.start.x), height: Math.abs(p.y - d.start.y) });
+    } else if (d.kind === "artboard-move") {
+      const idx = st.doc!.artboards.findIndex((a) => a.id === d.id);
+      if (idx === 0) return; // la primera mesa define el lienzo del proyecto
+      d.moved = true;
+      st.preview((doc1) => updateArtboard(doc1, d.id, { x: Math.round(d.ox + p.x - d.start.x), y: Math.round(d.oy + p.y - d.start.y) }));
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = drag.current; drag.current = null; if (!d) return;
+    const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
+    if (d.kind === "move") { if (d.moved) st.endPreview("Mover"); }
+    else if (d.kind === "scale") st.endPreview("Cambiar tamaño");
+    else if (d.kind === "nodes") { if (d.moved) st.endPreview("Mover nodos"); }
+    else if (d.kind === "handle") st.endPreview("Editar curva");
+    else if (d.kind === "shape") {
+      const l = st.doc!.layers.find((x) => x.id === d.id) as PathLayer | undefined;
+      const b = l && boundsOf(l.subpaths);
+      if (l && b && b.width < 3 && b.height < 3) { // clic sin arrastrar: tamaño por defecto centrado
+        const sz = vs.shape === "line" ? 0 : 120;
+        const nl = newShapeFromDrag(vs.shape, d.x0 - sz / 2, d.y0 - sz / 2, d.x0 + (vs.shape === "line" ? 160 : sz / 2), d.y0 + (vs.shape === "line" ? 0 : sz / 2), {}, vs.shapeOpts);
+        st.preview((doc1) => ({ ...doc1, layers: doc1.layers.map((x) => (x.id === d.id ? { ...x, x: nl.x, y: nl.y, subpaths: nl.subpaths } : x)) }));
+      }
+      st.endPreview(`Forma`);
+    } else if (d.kind === "marquee") {
+      const box: Box = { x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), width: Math.abs(p.x - d.start.x), height: Math.abs(p.y - d.start.y) };
+      setMarquee(null);
+      if (box.width < 2 && box.height < 2) return;
+      if (tool === "direct") {
+        const refs: NodeRef[] = [];
+        for (const l of pathLayers(st.doc!, vs.sel)) l.subpaths.forEach((sp, si) => sp.nodes.forEach((n, i) => {
+          const q = abs(l, n); if (q.x >= box.x && q.x <= box.x + box.width && q.y >= box.y && q.y <= box.y + box.height) refs.push({ layerId: l.id, sub: si, idx: i });
+        }));
+        vs.setNodes(refs);
+      } else {
+        const hit = st.doc!.layers.filter((l) => l.visible && !l.locked).filter((l) => {
+          const b = boxOfLayer(l); return b.x < box.x + box.width && b.x + b.width > box.x && b.y < box.y + box.height && b.y + b.height > box.y;
+        }).map((l) => l.id);
+        selectIds([...new Set([...d.base, ...expandGroups(st.doc!, hit)])]);
+      }
+    } else if (d.kind === "artboard-new") {
+      setGhost(null);
+      const w = Math.abs(p.x - d.start.x), h = Math.abs(p.y - d.start.y);
+      const rect = w < 8 || h < 8
+        ? { x: d.start.x - 200, y: d.start.y - 150, width: 400, height: 300 }
+        : { x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), width: w, height: h };
+      let created = "";
+      st.commit("Nueva mesa", (doc1) => { const r = addArtboard(doc1, rect); created = r.artboard.id; return r.doc; });
+      vs.setArtboard(created);
+    } else if (d.kind === "artboard-move") { if (d.moved) st.endPreview("Mover mesa"); }
+  };
+
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
+    if (tool === "pen") { finishDraft(false); return; }
+    if (tool !== "direct") return;
+    const n = nodeAt(p);
+    if (n) {
+      st.commit("Suavizar nodo", (d) => {
+        const l = d.layers.find((x) => x.id === n.layerId) as PathLayer;
+        return setSubpaths(d, l.id, l.subpaths.map((s, si) => (si === n.sub ? toggleSmooth(s, n.idx) : s)));
+      });
+      return;
+    }
+    for (const l of pathLayers(st.doc!, vs.sel)) for (let si = 0; si < l.subpaths.length; si++) {
+      const c = closestOnSubpath(l.subpaths[si], p.x - l.x, p.y - l.y);
+      if (c && c.dist * view.zoom <= 7) {
+        st.commit("Agregar nodo", (d) => setSubpaths(d, l.id, l.subpaths.map((s, i) => (i === si ? splitSegment(s, c.seg, c.t) : s))));
+        vs.setNodes([{ layerId: l.id, sub: si, idx: c.seg + 1 }]);
+        return;
+      }
+    }
+  };
+
+  // ---- superposición (coordenadas de pantalla) ----
+  const selLayers = pathLayers(doc, v.sel);
+  const draft = v.draft;
+  const penNext = draft && cursorPt && tool === "pen" ? { x: cursorPt.x, y: cursorPt.y } : null;
+  const draftD = draft ? pathToD([{ closed: false, nodes: penNext && !drag.current ? [...draft, anchor(penNext.x, penNext.y)] : draft }]) : "";
+  const docT = `translate(${view.panX} ${view.panY}) scale(${view.zoom})`;
+  const toolCursor = space.current || tool === "hand" ? "grab" : tool === "zoom" ? "zoom-in" : tool === "move" || tool === "direct" ? hover : "crosshair";
+
+  return (
+    <div className="viewport vector-view" ref={viewport} style={{ cursor: toolCursor }}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursorPt(null)} onDoubleClick={onDoubleClick}>
+      <canvas ref={canvas} className="vcanvas" style={{ width: "100%", height: "100%" }} />
+      <svg className="voverlay" width={size.w} height={size.h} data-testid="vector-overlay">
+        {doc.artboards.map((ab) => {
+          const p = toScr({ x: ab.x, y: ab.y });
+          return (
+            <g key={ab.id}>
+              <rect x={p.x} y={p.y} width={ab.width * view.zoom} height={ab.height * view.zoom} className={"ab-frame" + (v.artboardId === ab.id ? " on" : "")} />
+              <text x={p.x} y={p.y - 7} className="ab-label">{ab.name} · {ab.width}×{ab.height}</text>
+            </g>
+          );
+        })}
+        {/* contorno de las capas seleccionadas */}
+        <g transform={docT}>
+          {selLayers.map((l) => <path key={l.id} d={pathToD(l.subpaths)} transform={`translate(${l.x} ${l.y})`} className="sel-outline" vectorEffect="non-scaling-stroke" />)}
+          {draft && <path d={draftD} className="draft-path" vectorEffect="non-scaling-stroke" />}
+        </g>
+        {tool === "move" && selBox && v.sel.length > 0 && (() => {
+          const a = toScr(selBox), w = selBox.width * view.zoom, h = selBox.height * view.zoom;
+          return (
+            <g>
+              <rect x={a.x} y={a.y} width={w} height={h} className="bbox" />
+              {HANDLES.map((hh) => <rect key={`${hh.hx}${hh.hy}`} x={a.x + hh.hx * w - 4} y={a.y + hh.hy * h - 4} width={8} height={8} className="hnd" />)}
+            </g>
+          );
+        })()}
+        {tool === "direct" && selLayers.map((l) => l.subpaths.map((sp, si) => (
+          <g key={l.id + si}>
+            {sp.nodes.map((n, i) => {
+              const on = v.nodes.some((r) => r.layerId === l.id && r.sub === si && r.idx === i);
+              const c = toScr(abs(l, n));
+              const ho = { x: c.x + n.outX * view.zoom, y: c.y + n.outY * view.zoom }, hi = { x: c.x + n.inX * view.zoom, y: c.y + n.inY * view.zoom };
+              return (
+                <g key={i}>
+                  {on && (n.outX || n.outY) ? <><line x1={c.x} y1={c.y} x2={ho.x} y2={ho.y} className="hline" /><circle cx={ho.x} cy={ho.y} r={4} className="hdot" /></> : null}
+                  {on && (n.inX || n.inY) ? <><line x1={c.x} y1={c.y} x2={hi.x} y2={hi.y} className="hline" /><circle cx={hi.x} cy={hi.y} r={4} className="hdot" /></> : null}
+                  <rect x={c.x - 4} y={c.y - 4} width={8} height={8} className={"node" + (on ? " on" : "")} />
+                </g>
+              );
+            })}
+          </g>
+        )))}
+        {draft && draft.map((n, i) => {
+          const c = toScr(n); const ho = { x: c.x + n.outX * view.zoom, y: c.y + n.outY * view.zoom }, hi = { x: c.x + n.inX * view.zoom, y: c.y + n.inY * view.zoom };
+          return (
+            <g key={i}>
+              {(n.outX || n.outY) && <><line x1={hi.x} y1={hi.y} x2={ho.x} y2={ho.y} className="hline" /><circle cx={ho.x} cy={ho.y} r={3.5} className="hdot" /><circle cx={hi.x} cy={hi.y} r={3.5} className="hdot" /></>}
+              <rect x={c.x - 4} y={c.y - 4} width={8} height={8} className={"node" + (i === 0 ? " first" : " on")} />
+            </g>
+          );
+        })}
+        {marquee && (() => { const a = toScr(marquee); return <rect x={a.x} y={a.y} width={marquee.width * view.zoom} height={marquee.height * view.zoom} className="marquee" />; })()}
+        {ghost && (() => { const a = toScr(ghost); return <rect x={a.x} y={a.y} width={ghost.width * view.zoom} height={ghost.height * view.zoom} className="marquee" />; })()}
+      </svg>
+      <div className="statusbar">
+        <span>{doc.artboards.length} mesa{doc.artboards.length === 1 ? "" : "s"}</span>
+        <span>{cursorPt ? `${cursorPt.x}, ${cursorPt.y}` : ""}</span>
+        <span>{v.sel.length ? `${v.sel.length} seleccionado${v.sel.length === 1 ? "" : "s"}` : ""}</span>
+        <span className="grow" />
+        <button className="link" onClick={fit}>Ajustar</button>
+        <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1 / view.zoom, r.width / 2, r.height / 2); }}>100%</button>
+        <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1 / 1.25, r.width / 2, r.height / 2); }}>−</button>
+        <b>{Math.round(view.zoom * 100)}%</b>
+        <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); }}>+</button>
+      </div>
+      {tool === "pen" && draft && (
+        <div className="crop-actions" onPointerDown={(e) => e.stopPropagation()}>
+          <button className="btn primary" onClick={() => finishDraft(false)}>Terminar trazado ↵</button>
+          {draft.length >= 3 && <button className="btn" onClick={() => finishDraft(true)}>Cerrar forma</button>}
+          <button className="btn" onClick={() => useVector.getState().setDraft(null)}>Cancelar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+

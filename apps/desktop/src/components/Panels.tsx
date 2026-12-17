@@ -9,7 +9,7 @@ const BLEND_ES: Record<string, string> = {
   difference: "Diferencia", exclusion: "Exclusión", hue: "Tono", saturation: "Saturación", color: "Color", luminosity: "Luminosidad",
 };
 
-function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
+export function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return <section className="side-section"><header><h3>{title}</h3><div>{actions}</div></header>{children}</section>;
 }
 
@@ -59,6 +59,7 @@ export function LayersPanel() {
             </button>
             <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>
             <span className="lname">{l.name}</span>
+            {l.kind === "raster" && l.adjustments && <span className="tag" title="Tiene ajustes de Revelado">Revelado</span>}
             <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear capa"); }}>
               <Icon name="lock" size={14} />
             </button>
@@ -102,6 +103,7 @@ export function PropertiesPanel() {
         <div className="grid2">{num("Grosor", "strokeWidth", l.strokeWidth, 0)}{l.shape === "rect" && num("Esquinas", "radius", l.radius, 0)}</div>
       </>)}
       {l.kind === "raster" && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
+      {l.kind === "raster" && l.assetId && <button className="btn sm" onClick={() => useApp.getState().switchWorkspace("revelado")}>{l.adjustments ? "Editar en Revelado" : "Revelar esta foto"}</button>}
     </Section>
   );
 }

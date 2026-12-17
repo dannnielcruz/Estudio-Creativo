@@ -10,7 +10,7 @@ import { ensureAssets, createCanvas, loadImage, makeThumbnail, setBitmap } from 
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand";
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {

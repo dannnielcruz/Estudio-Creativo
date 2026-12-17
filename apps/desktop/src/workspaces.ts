@@ -17,9 +17,9 @@ export interface WorkspaceInfo {
 export const WORKSPACES: WorkspaceInfo[] = [
   { id: "foto", label: "Foto", tagline: "Edita y retoca imágenes con capas", accent: "#3b82f6", ready: true,
     icon: "image", createTitle: "Editar una foto o crear una imagen", presetGroup: "social", presetId: "ig-square" },
-  { id: "vector", label: "Vector", tagline: "Logos, íconos e ilustraciones", accent: "#f59e0b", ready: false,
+  { id: "vector", label: "Vector", tagline: "Logos, íconos e ilustraciones", accent: "#f59e0b", ready: true,
     icon: "pen", createTitle: "Dibujar un logo o ilustración", presetGroup: "app", presetId: "icon" },
-  { id: "revelado", label: "Revelado", tagline: "Ajusta luz y color de tus fotos", accent: "#14b8a6", ready: false,
+  { id: "revelado", label: "Revelado", tagline: "Ajusta luz y color de tus fotos", accent: "#14b8a6", ready: true,
     icon: "sliders", createTitle: "Revelar y organizar fotos", presetGroup: "print", presetId: "a4" },
   { id: "video", label: "Video", tagline: "Corta, une y exporta videos", accent: "#a855f7", ready: false,
     icon: "film", createTitle: "Editar un video", presetGroup: "video", presetId: "hd" },

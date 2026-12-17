@@ -26,7 +26,7 @@ function Wave({ mediaId, from, duration, width, height }: { mediaId: string; fro
   useEffect(() => {
     const c = ref.current; if (!c || !peaks) return;
     const ctx = c.getContext("2d")!; ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = "rgba(255,255,255,.78)";
+    ctx.fillStyle = "rgba(255,255,255,.55)";
     const mid = c.height / 2; let top = 0.12; for (let i = 0; i < peaks.length; i++) if (peaks[i] > top) top = peaks[i];
     for (let x = 0; x < c.width; x++) {
       const a = Math.floor((from + (x / c.width) * duration) * PEAKS_PER_SEC), b = Math.max(a + 1, Math.floor((from + ((x + 1) / c.width) * duration) * PEAKS_PER_SEC));

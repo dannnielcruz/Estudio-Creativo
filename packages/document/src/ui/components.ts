@@ -246,8 +246,10 @@ export function setInstanceVariant(ui: UiData, instId: string, props: Record<str
     const parts = k.split("/"); const first = map[parts[0]];
     if (first) overrides[[first, ...parts.slice(1)].join("/")] = v;
   }
-  const root = ui.nodes[target.rootId];
-  return updateNode(ui, instId, { instanceOf: target.id, overrides, sizeW: root.sizeW, sizeH: root.sizeH, w: root.w, h: root.h });
+  const oldRoot = ui.nodes[comp.rootId]; const root = ui.nodes[target.rootId];
+  // el tamaño propio de la instancia se conserva salvo que fuera el del componente anterior
+  const sameSize = inst.sizeW === oldRoot.sizeW && inst.sizeH === oldRoot.sizeH && inst.w === oldRoot.w && inst.h === oldRoot.h;
+  return updateNode(ui, instId, { instanceOf: target.id, overrides, ...(sameSize ? { sizeW: root.sizeW, sizeH: root.sizeH, w: root.w, h: root.h } : {}) });
 }
 
 export const effectsEqual = (a: Effect[], b: Effect[]) => JSON.stringify(a) === JSON.stringify(b);

@@ -25,7 +25,7 @@ export const WORKSPACES: WorkspaceInfo[] = [
     icon: "film", createTitle: "Editar un video", presetGroup: "video", presetId: "hd" },
   { id: "motion", label: "Motion", tagline: "Anima textos, formas y gráficos", accent: "#ec4899", ready: true,
     icon: "play", createTitle: "Crear una animación", presetGroup: "video", presetId: "hd" },
-  { id: "ui", label: "UI / Web", tagline: "Diseña apps y sitios web", accent: "#22c55e", ready: false,
+  { id: "ui", label: "UI / Web", tagline: "Diseña apps y sitios web", accent: "#22c55e", ready: true,
     icon: "layout", createTitle: "Diseñar una app o sitio web", presetGroup: "web", presetId: "web-desktop" },
   { id: "marca", label: "Marca y paletas", tagline: "Colores, tipografías y marca", accent: "#f97316", ready: true,
     icon: "palette", createTitle: "Crear una paleta o identidad de marca", presetGroup: "web", presetId: "og" },

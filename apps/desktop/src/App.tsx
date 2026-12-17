@@ -7,6 +7,8 @@ import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
 import { PlaceholderWorkspace } from "./workspaces/PlaceholderWorkspace";
 import { VectorWorkspace } from "./workspaces/VectorWorkspace";
 import { RevealWorkspace } from "./workspaces/RevealWorkspace";
+import { UiWorkspace } from "./workspaces/UiWorkspace";
+import { exportSelectedFrame, importImageInto } from "./uiActions";
 import { importSvgFile } from "./vectorActions";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
@@ -41,6 +43,7 @@ export default function App() {
 
   const onExport = useCallback(async (t: "png" | "jpg") => {
     const d = useApp.getState().doc; if (!d) return;
+    if (useApp.getState().workspace === "ui" && d.ui) { await exportSelectedFrame(t); return; }
     try {
       const blob = await exportBlob(d, t === "png" ? "image/png" : "image/jpeg");
       if (await saveFile({ blob, defaultName: `${d.name}.${t}`, filterName: t.toUpperCase(), extensions: [t] })) useApp.getState().toast(`Exportado como ${t.toUpperCase()}`);
@@ -74,7 +77,8 @@ export default function App() {
       if (!e.dataTransfer?.files.length) return; e.preventDefault();
       const st = useApp.getState();
       for (const f of Array.from(e.dataTransfer.files)) {
-        if (isSvg(f) && (st.workspace === "vector" || !st.doc)) await importSvgFile(f);
+        if (st.workspace === "ui" && st.doc?.ui && st.screen === "editor" && f.type.startsWith("image/") && !isSvg(f)) await importImageInto(f, null);
+        else if (isSvg(f) && (st.workspace === "vector" || !st.doc)) await importSvgFile(f);
         else if (st.doc && st.screen === "editor" && f.type.startsWith("image/")) await st.importImage(f); else await st.openFile(f);
       }
     };
@@ -96,7 +100,8 @@ export default function App() {
       {editor && workspace === "vector" && <VectorWorkspace />}
       {editor && workspace === "revelado" && <RevealWorkspace />}
       {editor && workspace === "motion" && <MotionWorkspace />}
-      {editor && workspace !== "foto" && workspace !== "marca" && workspace !== "vector" && workspace !== "revelado" && workspace !== "motion" && <PlaceholderWorkspace id={workspace} />}
+      {editor && workspace === "ui" && <UiWorkspace />}
+      {editor && workspace !== "foto" && workspace !== "marca" && workspace !== "vector" && workspace !== "revelado" && workspace !== "motion" && workspace !== "ui" && <PlaceholderWorkspace id={workspace} />}
       {!editor && <Home onOpen={onOpen} />}
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>

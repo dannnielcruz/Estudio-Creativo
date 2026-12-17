@@ -27,7 +27,7 @@ export function brandPalette(base: string, harmony: Harmony): string[] {
   const [h, s, l] = hex2hsl(base);
   return HARMONY_OFFSETS[harmony].map((off, i) => harmony === "mono" ? hsl2hex(h, s, 18 + i * 17) : hsl2hex(h + off, s, i === 2 || i === 0 ? l : Math.min(85, Math.max(25, l + (i - 2) * 6))));
 }
-const BRAND_NAMES = ["Marca / Primario", "Marca / Secundario", "Marca / Base", "Marca / Acento", "Marca / Apoyo"];
+const BRAND_NAMES = ["Marca / 1", "Marca / 2", "Marca / Base", "Marca / 4", "Marca / 5"];
 
 /** Crea o actualiza los estilos de color vinculados a la paleta de Marca. Los nodos que los usan se actualizan solos. */
 export function syncBrandStyles(ui: UiData, base: string, harmony: Harmony): UiData {

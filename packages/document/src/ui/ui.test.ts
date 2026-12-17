@@ -128,6 +128,11 @@ describe("componentes e instancias", () => {
     expect(ui.nodes[i.id].instanceOf).toBe(v.id); expect(resolveNode(ui, i.id)!.node.fill).toBe("#ffffff");
     expect(flattenLayout(L(ui, i.id)).find((x) => x.node.type === "text")!.node.text).toBe("Hola");
   });
+  it("cambiar de variante conserva el tamaño propio de la instancia", () => {
+    let { ui, comp } = setup(); const v = addVariant(ui, comp, { Estilo: "B" })!; ui = v.ui;
+    const i = instantiate(ui, comp, null)!; ui = updateNode(i.ui, i.id, { sizeW: "fill" });
+    ui = setInstanceVariant(ui, i.id, { Estilo: "B" }); expect(ui.nodes[i.id].sizeW).toBe("fill");
+  });
   it("cambiar el tamaño de una instancia aplica restricciones del componente", () => {
     let ui = createUiData(); const c = newUiNode("frame", { w: 100, h: 50 }); ui = addNode(ui, c, null);
     const k = newUiNode("rect", { x: 80, y: 0, w: 20, h: 50, constraints: { h: "right", v: "top" } }); ui = addNode(ui, k, c.id);

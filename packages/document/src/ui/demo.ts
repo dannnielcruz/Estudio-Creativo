@@ -13,7 +13,7 @@ export function buildDemoUi(base = "#6d5efc"): UiData {
   const page = ui.pages[0].id;
   ui = syncBrandStyles(ui, base, "analogous");
   const brand = Object.values(ui.styles.colors).sort((a, b) => (a.source!.index - b.source!.index));
-  const [primary, , , accent] = brand;
+  const primary = brand[2], accent = brand[4];
   const P = primary.value as string, A = accent.value as string;
   const title = addTextStyle(ui, "Título", { fontFamily: "Inter, system-ui, sans-serif", fontSize: 30, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.4 }); ui = title.ui;
   const body = addTextStyle(ui, "Cuerpo", { fontFamily: "Inter, system-ui, sans-serif", fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0 }); ui = body.ui;

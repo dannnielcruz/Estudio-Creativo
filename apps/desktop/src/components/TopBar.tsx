@@ -22,8 +22,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       <div className="topbar-right">
         {inEditor && doc && (
           <>
-            <input className="doc-name" value={doc.name} aria-label="Nombre del proyecto"
-              onChange={() => {}} onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
+            <input className="doc-name" aria-label="Nombre del proyecto"
+              onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)"><Icon name="redo" /></button>

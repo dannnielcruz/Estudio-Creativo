@@ -1,0 +1,212 @@
+import {
+  alignLayers, booleanLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
+  removeNodes, rotationAbout, scaleAbout, shapeToPath, transformLayers, ungroupLayers, unionBox, boxOfLayer, uid,
+  type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
+  OP_NAMES,
+} from "@estudio/document";
+import { useApp } from "./store";
+import { useVector, type NodeRef } from "./vectorStore";
+import { saveFile } from "./platform";
+
+export const selectIds = (ids: string[]) => {
+  useVector.getState().setSel(ids);
+  useApp.setState({ activeLayerId: ids.at(-1) ?? null });
+};
+
+export const selectedLayers = (doc: StudioDocument | null, ids: string[]): Layer[] => (doc ? doc.layers.filter((l) => ids.includes(l.id)) : []);
+export const selectionBox = (doc: StudioDocument | null, ids: string[]): Box | null => {
+  const ls = selectedLayers(doc, ids);
+  return ls.length ? unionBox(ls.map(boxOfLayer)) : null;
+};
+
+export function translateLayers(doc: StudioDocument, ids: string[], dx: number, dy: number): StudioDocument {
+  const set = new Set(ids);
+  return { ...doc, layers: doc.layers.map((l) => (set.has(l.id) ? ({ ...l, x: l.x + dx, y: l.y + dy } as Layer) : l)), updatedAt: Date.now() };
+}
+
+export function deleteSelection() {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return;
+  if (v.nodes.length) { deleteNodes(v.nodes); return; }
+  if (!v.sel.length) return;
+  const ids = new Set(v.sel);
+  app.commit("Eliminar", (d) => ({ ...d, layers: d.layers.filter((l) => !ids.has(l.id)), updatedAt: Date.now() }));
+  selectIds([]);
+}
+
+export function deleteNodes(refs: NodeRef[]) {
+  const app = useApp.getState();
+  if (!app.doc || !refs.length) return;
+  app.commit("Eliminar nodos", (d) => {
+    const layers: Layer[] = [];
+    for (const l of d.layers) {
+      const mine = refs.filter((r) => r.layerId === l.id);
+      if (!mine.length || l.kind !== "path") { layers.push(l); continue; }
+      const subs: Subpath[] = [];
+      l.subpaths.forEach((sp, si) => {
+        const idx = mine.filter((r) => r.sub === si).map((r) => r.idx);
+        if (!idx.length) { subs.push(sp); return; }
+        const next = removeNodes(sp, idx);
+        if (next) subs.push(next);
+      });
+      if (subs.length) layers.push({ ...l, subpaths: subs });
+    }
+    return { ...d, layers, updatedAt: Date.now() };
+  });
+  useVector.getState().setNodes([]);
+  const doc = useApp.getState().doc!;
+  useVector.getState().setSel(useVector.getState().sel.filter((id) => doc.layers.some((l) => l.id === id)));
+}
+
+export function groupSelection() {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || v.sel.length < 2) return app.toast("Selecciona al menos dos objetos para agrupar.", "info");
+  let ids: string[] = [];
+  app.commit("Agrupar", (d) => {
+    const r = groupLayers(d, v.sel);
+    // las capas del grupo deben quedar contiguas para que el SVG las agrupe
+    const inG = r.doc.layers.filter((l) => l.groupId === r.groupId), rest = r.doc.layers.filter((l) => l.groupId !== r.groupId);
+    const topIdx = Math.max(...inG.map((l) => r.doc.layers.indexOf(l)));
+    const before = r.doc.layers.slice(0, topIdx + 1).filter((l) => l.groupId !== r.groupId).length;
+    ids = inG.map((l) => l.id);
+    return { ...r.doc, layers: [...rest.slice(0, before), ...inG, ...rest.slice(before)] };
+  });
+  selectIds(ids);
+}
+
+export function ungroupSelection() {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return;
+  if (!selectedLayers(app.doc, v.sel).some((l) => l.groupId)) return app.toast("La selección no está agrupada.", "info");
+  app.commit("Desagrupar", (d) => ungroupLayers(d, v.sel));
+}
+
+export function booleanOp(op: BooleanOp) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return;
+  // convierte rectángulos/elipses de Foto en trazados para poder combinarlos
+  const prep = (d: StudioDocument) => v.sel.reduce((acc, id) => shapeToPath(acc, id), d);
+  const paths = prep(app.doc).layers.filter((l) => l.kind === "path" && v.sel.includes(l.id));
+  if (paths.length < 2) return app.toast("Selecciona al menos dos formas o trazados.", "info");
+  let created: string | null = null;
+  app.commit(`Combinar: ${OP_NAMES[op]}`, (d) => { const r = booleanLayers(prep(d), v.sel, op); created = r.layer?.id ?? null; return r.doc; });
+  if (created) selectIds([created]); else { selectIds([]); app.toast("El resultado quedó vacío (las formas no se tocan).", "info"); }
+}
+
+export function alignSelection(mode: AlignMode) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || !v.sel.length) return;
+  const ab = app.doc.artboards.find((a) => a.id === v.artboardId) ?? app.doc.artboards[0];
+  const to = v.alignTo === "artboard" ? ab : undefined;
+  if (!to && v.sel.length < 2) return app.toast("Elige 2 objetos o cambia a “Alinear a la mesa”.", "info");
+  app.commit("Alinear", (d) => alignLayers(d, expandGroups(d, v.sel), mode, to));
+}
+export function distributeSelection(mode: DistributeMode) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return;
+  if (v.sel.length < 3) return app.toast("Distribuir necesita al menos 3 objetos.", "info");
+  app.commit("Distribuir", (d) => distributeLayers(d, v.sel, mode));
+}
+
+export function rotateSelection(deg: number) {
+  const app = useApp.getState(), v = useVector.getState();
+  const box = selectionBox(app.doc, v.sel);
+  if (!box) return;
+  app.commit("Girar", (d) => transformLayers(d, v.sel, rotationAbout(deg, box.x + box.width / 2, box.y + box.height / 2)));
+}
+export function flipSelection(axis: "h" | "v") {
+  const app = useApp.getState(), v = useVector.getState();
+  const box = selectionBox(app.doc, v.sel);
+  if (!box) return;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  app.commit(axis === "h" ? "Voltear horizontal" : "Voltear vertical", (d) => transformLayers(d, v.sel, axis === "h" ? scaleAbout(-1, 1, cx, cy) : scaleAbout(1, -1, cx, cy)));
+}
+export function resizeSelection(w: number | null, h: number | null) {
+  const app = useApp.getState(), v = useVector.getState();
+  const box = selectionBox(app.doc, v.sel);
+  if (!box || box.width < 0.01 || box.height < 0.01) return;
+  const sx = w && w > 0 ? w / box.width : 1, sy = h && h > 0 ? h / box.height : 1;
+  app.commit("Cambiar tamaño", (d) => transformLayers(d, v.sel, scaleAbout(sx, sy, box.x, box.y)));
+}
+export function moveSelectionTo(x: number | null, y: number | null) {
+  const app = useApp.getState(), v = useVector.getState();
+  const box = selectionBox(app.doc, v.sel);
+  if (!box) return;
+  app.commit("Mover", (d) => translateLayers(d, v.sel, x === null ? 0 : x - box.x, y === null ? 0 : y - box.y));
+}
+
+export function duplicateSelection() {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || !v.sel.length) return;
+  const ids: string[] = [];
+  const gmap = new Map<string, string>();
+  app.commit("Duplicar", (d) => {
+    const layers = [...d.layers];
+    for (const id of v.sel) {
+      const i = layers.findIndex((l) => l.id === id); if (i < 0) continue;
+      const src = layers[i];
+      const g = src.groupId ? (gmap.get(src.groupId) ?? (gmap.set(src.groupId, uid("group")), gmap.get(src.groupId)!)) : null;
+      const copy = { ...src, id: uid("layer"), x: src.x + 16, y: src.y + 16, name: `${src.name} copia`, groupId: g } as Layer;
+      ids.push(copy.id); layers.push(copy);
+    }
+    return { ...d, layers, updatedAt: Date.now() };
+  });
+  selectIds(ids);
+}
+
+export function nudge(dx: number, dy: number) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || !v.sel.length) return;
+  app.commit("Mover", (d) => translateLayers(d, v.sel, dx, dy));
+}
+
+export function reorderSelection(dir: 1 | -1 | "top" | "bottom") {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || !v.sel.length) return;
+  app.commit("Ordenar", (d) => {
+    const picked = d.layers.filter((l) => v.sel.includes(l.id)), rest = d.layers.filter((l) => !v.sel.includes(l.id));
+    if (dir === "top") return { ...d, layers: [...rest, ...picked] };
+    if (dir === "bottom") return { ...d, layers: [...picked, ...rest] };
+    const layers = d.layers.slice();
+    const order = dir === 1 ? [...layers.keys()].reverse() : [...layers.keys()];
+    for (const i of order) {
+      const j = i + dir;
+      if (v.sel.includes(layers[i].id) && j >= 0 && j < layers.length && !v.sel.includes(layers[j].id)) [layers[i], layers[j]] = [layers[j], layers[i]];
+    }
+    return { ...d, layers };
+  });
+}
+
+// ---------- SVG ----------
+
+export async function importSvgFile(file: File) {
+  const app = useApp.getState();
+  try {
+    const text = await file.text();
+    const imp = parseSvg(text);
+    if (!imp.layers.length) return app.toast("El SVG no tiene formas que se puedan editar.", "error");
+    if (!app.doc) {
+      app.newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: Math.max(16, imp.width), height: Math.max(16, imp.height), background: null }, "vector");
+    }
+    const st = useApp.getState(), v = useVector.getState();
+    const doc = st.doc!;
+    const ab = doc.artboards.find((a) => a.id === v.artboardId) ?? doc.artboards[0];
+    const before = doc.layers.length;
+    st.commit("Importar SVG", (d) => placeImportedLayers(d, imp, ab));
+    const ids = useApp.getState().doc!.layers.slice(before).map((l) => l.id);
+    selectIds(ids);
+    app.toast(`SVG importado: ${ids.length} objeto${ids.length === 1 ? "" : "s"}` + (imp.skipped.length ? ` (se omitió: ${imp.skipped.join(", ")})` : ""));
+  } catch (e) { app.toast((e as Error).message || "No se pudo importar el SVG.", "error"); }
+}
+
+export async function exportSvgFile(artboardId?: string) {
+  const app = useApp.getState();
+  if (!app.doc) return;
+  try {
+    const ab = artboardId ? app.doc.artboards.find((a) => a.id === artboardId) : undefined;
+    const svg = exportSvg(app.doc, { artboardId });
+    const name = ab && app.doc.artboards.length > 1 ? `${app.doc.name} - ${ab.name}` : app.doc.name;
+    if (await saveFile({ blob: new Blob([svg], { type: "image/svg+xml" }), defaultName: `${name}.svg`, filterName: "SVG", extensions: ["svg"] })) app.toast("Exportado como SVG");
+  } catch { app.toast("No se pudo exportar el SVG.", "error"); }
+}
+

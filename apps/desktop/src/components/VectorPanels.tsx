@@ -1,0 +1,250 @@
+import { useState } from "react";
+import {
+  addArtboard, defaultGradient, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  type Gradient, type Paint, type PathLayer,
+} from "@estudio/document";
+import { useApp } from "../store";
+import { useVector } from "../vectorStore";
+import { Section } from "./Panels";
+import { Icon } from "./Icon";
+import {
+  alignSelection, distributeSelection, duplicateSelection, deleteSelection, exportSvgFile, flipSelection, moveSelectionTo, reorderSelection,
+  resizeSelection, rotateSelection, selectIds, selectionBox, selectedLayers,
+} from "../vectorActions";
+
+const KIND_GLYPH: Record<string, string> = { raster: "▦", text: "T", shape: "◆", path: "✒" };
+
+export function VectorLayers() {
+  const doc = useApp((s) => s.doc); const patchLayer = useApp((s) => s.patchLayer);
+  const sel = useVector((s) => s.sel);
+  if (!doc) return null;
+  const list = [...doc.layers].reverse();
+  const click = (e: React.MouseEvent, id: string) => {
+    if (e.shiftKey || e.metaKey || e.ctrlKey) selectIds(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
+    else selectIds(doc.layers.find((l) => l.id === id)?.groupId ? doc.layers.filter((l) => l.groupId === doc.layers.find((x) => x.id === id)!.groupId).map((l) => l.id) : [id]);
+  };
+  const has = sel.length > 0;
+  return (
+    <Section title="Capas" actions={<>
+      <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection("top")} title="Traer al frente"><Icon name="toTop" size={15} /></button>
+      <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection(1)} title="Subir"><Icon name="up" size={15} /></button>
+      <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection(-1)} title="Bajar"><Icon name="down" size={15} /></button>
+      <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection("bottom")} title="Enviar al fondo"><Icon name="toBottom" size={15} /></button>
+      <button className="icon-btn sm" disabled={!has} onClick={duplicateSelection} title="Duplicar (Ctrl/⌘+J)"><Icon name="copy" size={15} /></button>
+      <button className="icon-btn sm" disabled={!has} onClick={deleteSelection} title="Eliminar"><Icon name="trash" size={15} /></button>
+    </>}>
+      <ul className="layers" data-testid="vector-layers">
+        {list.length === 0 && <li className="empty">Aún no hay objetos. Dibuja con la pluma (P) o con una forma (U), o importa un SVG.</li>}
+        {list.map((l) => (
+          <li key={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)}>
+            <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
+              <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
+            </button>
+            <span className={"kind " + l.kind}>{KIND_GLYPH[l.kind]}</span>
+            <span className="lname">{l.name}</span>
+            {l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
+            <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear"); }}>
+              <Icon name="lock" size={14} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+// ---------- Apariencia ----------
+
+const DASHES: { id: string; label: string; v: number[] }[] = [
+  { id: "solid", label: "Continuo", v: [] }, { id: "dash", label: "Rayas", v: [12, 8] }, { id: "dot", label: "Puntos", v: [1, 8] },
+];
+const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "dash");
+
+function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
+  label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
+}) {
+  const mode = paint === null ? "none" : isGradient(paint) ? "gradient" : "solid";
+  const g = isGradient(paint) ? paint : null;
+  const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
+  return (
+    <div className="paint" data-paint={label}>
+      <div className="paint-head">
+        <b>{label}</b>
+        <div className="seg sm">
+          <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
+          <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g?.stops[0].color ?? "#6d5efc", false)}>Sólido</button>
+          {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
+        </div>
+      </div>
+      {mode === "solid" && (
+        <label className="opt">Color<input type="color" value={paint as string} onChange={(e) => onChange(e.target.value, true)} onBlur={onDone} /></label>
+      )}
+      {g && (
+        <div className="grad">
+          <div className="grad-bar" style={{ background: gradCss(g) }} />
+          <div className="row">
+            <select value={g.type} onChange={(e) => setG({ type: e.target.value as Gradient["type"] }, false)} aria-label="Tipo de degradado">
+              <option value="linear">Lineal</option><option value="radial">Radial</option>
+            </select>
+            {g.type === "linear" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
+          </div>
+          {g.stops.map((s, i) => (
+            <div className="row stop" key={i}>
+              <input type="color" value={s.color} onChange={(e) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)) })} onBlur={onDone} aria-label={`Color ${i + 1}`} />
+              <input type="range" min={0} max={100} value={Math.round(s.offset * 100)} onChange={(e) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, offset: +e.target.value / 100 } : x)) })} onPointerUp={onDone} aria-label={`Posición ${i + 1}`} />
+              <button className="icon-btn sm" disabled={g.stops.length <= 2} title="Quitar color" onClick={() => setG({ stops: g.stops.filter((_, k) => k !== i) }, false)}><Icon name="x" size={13} /></button>
+            </div>
+          ))}
+          <button className="btn sm" onClick={() => setG({ stops: [...g.stops, { offset: 0.5, color: "#ffd166" }].sort((a, b) => a.offset - b.offset) }, false)}><Icon name="plus" size={13} /> Agregar color</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function gradCss(g: Gradient): string {
+  const stops = [...g.stops].sort((a, b) => a.offset - b.offset).map((s) => `${s.color} ${Math.round(s.offset * 100)}%`).join(", ");
+  return g.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(${g.angle + 90}deg, ${stops})`;
+}
+
+export function VectorAppearance() {
+  const doc = useApp((s) => s.doc); const { preview, commit, endPreview } = useApp.getState();
+  const v = useVector();
+  const targets = (doc ? selectedLayers(doc, v.sel) : []).filter((l): l is PathLayer => l.kind === "path");
+  const main = targets.at(-1);
+  const ids = targets.map((l) => l.id);
+  const cur = main ?? { fill: v.style.fill, stroke: v.style.stroke, strokeWidth: v.style.strokeWidth, dash: [] as number[], cap: "butt", join: "miter", miterLimit: 4, fillRule: "nonzero", opacity: 1 } as Partial<PathLayer> & Pick<PathLayer, "fill" | "stroke" | "strokeWidth" | "dash" | "cap" | "join" | "miterLimit" | "fillRule" | "opacity">;
+
+  const apply = (patch: Partial<PathLayer>, label: string, live: boolean) => {
+    if ("fill" in patch) v.setStyle({ fill: patch.fill ?? null });
+    if ("stroke" in patch) v.setStyle({ stroke: patch.stroke ?? null });
+    if ("strokeWidth" in patch) v.setStyle({ strokeWidth: patch.strokeWidth ?? 0 });
+    if (!ids.length) return;
+    if (live) preview((d) => setPathStyle(d, ids, patch)); else commit(label, (d) => setPathStyle(d, ids, patch));
+  };
+  const done = (label: string) => () => { if (ids.length) endPreview(label); };
+  if (!doc) return null;
+  return (
+    <Section title={ids.length ? "Apariencia" : "Estilo de objetos nuevos"}>
+      <PaintEditor label="Relleno" paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
+      <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
+      {cur.stroke && (
+        <>
+          <label className="opt">Grosor<input type="range" min={0} max={60} step={0.5} value={cur.strokeWidth} onChange={(e) => apply({ strokeWidth: +e.target.value }, "Grosor", true)} onPointerUp={done("Grosor")} /><b>{cur.strokeWidth}px</b></label>
+          <div className="opt-line"><span>Trazo</span><div className="seg sm">{DASHES.map((d) => <button key={d.id} className={dashMode(cur.dash) === d.id ? "on" : ""}
+            onClick={() => apply(d.id === "dot" ? { dash: [0.01, Math.max(6, cur.strokeWidth * 2)], cap: "round" } : { dash: d.v }, "Guiones", false)}>{d.label}</button>)}</div></div>
+          <div className="opt-line"><span>Remates</span><div className="seg sm">{(["butt", "round", "square"] as const).map((c) => <button key={c} className={cur.cap === c ? "on" : ""} onClick={() => apply({ cap: c }, "Remate", false)}>{c === "butt" ? "Plano" : c === "round" ? "Redondo" : "Cuadrado"}</button>)}</div></div>
+          <div className="opt-line"><span>Uniones</span><div className="seg sm">{(["miter", "round", "bevel"] as const).map((c) => <button key={c} className={cur.join === c ? "on" : ""} onClick={() => apply({ join: c }, "Unión", false)}>{c === "miter" ? "Punta" : c === "round" ? "Redonda" : "Bisel"}</button>)}</div></div>
+          {cur.join === "miter" && <label className="opt">Límite de punta<input type="range" min={1} max={20} value={cur.miterLimit} onChange={(e) => apply({ miterLimit: +e.target.value }, "Límite de punta", true)} onPointerUp={done("Límite de punta")} /><b>{cur.miterLimit}</b></label>}
+        </>
+      )}
+      {ids.length > 0 && (
+        <>
+          <div className="opt-line"><span>Relleno de huecos</span><div className="seg sm">
+            <button className={cur.fillRule === "nonzero" ? "on" : ""} onClick={() => apply({ fillRule: "nonzero" }, "Regla de relleno", false)}>Todo</button>
+            <button className={cur.fillRule === "evenodd" ? "on" : ""} onClick={() => apply({ fillRule: "evenodd" }, "Regla de relleno", false)}>Con huecos</button></div></div>
+          <label className="opt">Opacidad<input type="range" min={0} max={100} value={Math.round(cur.opacity * 100)} onChange={(e) => apply({ opacity: +e.target.value / 100 }, "Opacidad", true)} onPointerUp={done("Opacidad")} /><b>{Math.round(cur.opacity * 100)}%</b></label>
+        </>
+      )}
+      {!ids.length && <p className="hint">Se aplica a lo que dibujes después. Selecciona un objeto para editar el suyo.</p>}
+    </Section>
+  );
+}
+
+// ---------- Transformar y alinear ----------
+
+function NumField({ label, value, onCommit, disabled }: { label: string; value: number | ""; onCommit(n: number): void; disabled?: boolean }) {
+  return (
+    <label className="opt">{label}
+      <input type="number" disabled={disabled} defaultValue={value === "" ? "" : Math.round(value * 100) / 100} key={String(value)}
+        onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== value) onCommit(n); }}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+    </label>
+  );
+}
+
+export function VectorTransform() {
+  const doc = useApp((s) => s.doc);
+  const sel = useVector((s) => s.sel); const alignTo = useVector((s) => s.alignTo); const setAlignTo = useVector((s) => s.setAlignTo);
+  const [angle, setAngle] = useState(15);
+  const box = selectionBox(doc, sel);
+  const has = !!box;
+  const AL = [["left", "alignLeft", "Izquierda"], ["centerX", "alignCenterX", "Centro horizontal"], ["right", "alignRight", "Derecha"], ["top", "alignTop", "Arriba"], ["centerY", "alignCenterY", "Centro vertical"], ["bottom", "alignBottom", "Abajo"]] as const;
+  return (
+    <Section title="Transformar y alinear">
+      <div className="grid2">
+        <NumField label="X" value={box?.x ?? ""} disabled={!has} onCommit={(n) => moveSelectionTo(n, null)} />
+        <NumField label="Y" value={box?.y ?? ""} disabled={!has} onCommit={(n) => moveSelectionTo(null, n)} />
+        <NumField label="Ancho" value={box?.width ?? ""} disabled={!has} onCommit={(n) => resizeSelection(n, null)} />
+        <NumField label="Alto" value={box?.height ?? ""} disabled={!has} onCommit={(n) => resizeSelection(null, n)} />
+      </div>
+      <div className="btn-row">
+        <button className="btn sm" disabled={!has} onClick={() => rotateSelection(-90)} title="Girar 90° a la izquierda"><Icon name="rotate" size={14} /> −90°</button>
+        <button className="btn sm" disabled={!has} onClick={() => rotateSelection(90)} title="Girar 90° a la derecha"><Icon name="rotate" size={14} /> +90°</button>
+        <button className="icon-btn sm" disabled={!has} onClick={() => flipSelection("h")} title="Voltear horizontal"><Icon name="flipH" size={16} /></button>
+        <button className="icon-btn sm" disabled={!has} onClick={() => flipSelection("v")} title="Voltear vertical"><Icon name="flipV" size={16} /></button>
+      </div>
+      <div className="row">
+        <label className="opt grow">Girar<input type="number" value={angle} onChange={(e) => setAngle(+e.target.value)} style={{ width: 64 }} />°</label>
+        <button className="btn sm" disabled={!has} onClick={() => rotateSelection(angle)}>Aplicar</button>
+      </div>
+      <div className="opt-line"><span>Alinear a</span><div className="seg sm">
+        <button className={alignTo === "selection" ? "on" : ""} onClick={() => setAlignTo("selection")}>Selección</button>
+        <button className={alignTo === "artboard" ? "on" : ""} onClick={() => setAlignTo("artboard")}>Mesa</button></div></div>
+      <div className="btn-row align">
+        {AL.map(([m, icon, tip]) => <button key={m} className="icon-btn sm" disabled={!has} title={tip} onClick={() => alignSelection(m)} data-align={m}><Icon name={icon} size={17} /></button>)}
+        <button className="icon-btn sm" disabled={sel.length < 3} title="Distribuir horizontalmente" onClick={() => distributeSelection("horizontal")}><Icon name="distributeH" size={17} /></button>
+        <button className="icon-btn sm" disabled={sel.length < 3} title="Distribuir verticalmente" onClick={() => distributeSelection("vertical")}><Icon name="distributeV" size={17} /></button>
+      </div>
+    </Section>
+  );
+}
+
+// ---------- Mesas de trabajo ----------
+
+export function VectorArtboards() {
+  const doc = useApp((s) => s.doc); const commit = useApp((s) => s.commit);
+  const abId = useVector((s) => s.artboardId); const setArtboard = useVector((s) => s.setArtboard);
+  if (!doc) return null;
+  const ab = doc.artboards.find((a) => a.id === abId);
+  const edit = (patch: { name?: string; width?: number; height?: number; x?: number; y?: number }) => {
+    if (!ab) return;
+    commit("Editar mesa", (d) => {
+      let n = updateArtboard(d, ab.id, patch);
+      if (d.artboards[0].id === ab.id && (patch.width || patch.height)) n = { ...n, width: patch.width ?? d.width, height: patch.height ?? d.height };
+      return n;
+    });
+  };
+  const add = () => {
+    const right = Math.max(...doc.artboards.map((a) => a.x + a.width));
+    const last = doc.artboards[doc.artboards.length - 1];
+    let id = "";
+    commit("Nueva mesa", (d) => { const r = addArtboard(d, { x: right + 80, y: last.y, width: last.width, height: last.height }); id = r.artboard.id; return r.doc; });
+    setArtboard(id);
+    useApp.getState().setView({ fitted: true });
+  };
+  return (
+    <Section title="Mesas de trabajo" actions={<button className="icon-btn sm" onClick={add} title="Nueva mesa" data-act="add-artboard"><Icon name="plus" size={16} /></button>}>
+      <ul className="layers abs">
+        {doc.artboards.map((a) => (
+          <li key={a.id} className={a.id === abId ? "on" : ""} onClick={() => setArtboard(a.id)}>
+            <span className="kind">▭</span><span className="lname">{a.name}</span><small className="muted">{a.width}×{a.height}</small>
+          </li>
+        ))}
+      </ul>
+      {ab && (
+        <>
+          <input className="layer-name" key={ab.id + ab.name} defaultValue={ab.name} aria-label="Nombre de la mesa" onBlur={(e) => e.target.value !== ab.name && edit({ name: e.target.value || ab.name })} />
+          <div className="grid2">
+            <NumField label="Ancho" value={ab.width} onCommit={(n) => edit({ width: Math.max(1, Math.round(n)) })} />
+            <NumField label="Alto" value={ab.height} onCommit={(n) => edit({ height: Math.max(1, Math.round(n)) })} />
+          </div>
+          <div className="btn-row">
+            <button className="btn sm" onClick={() => exportSvgFile(ab.id)}><Icon name="download" size={14} /> SVG de esta mesa</button>
+            <button className="btn sm" disabled={doc.artboards.length <= 1} onClick={() => { commit("Eliminar mesa", (d) => removeArtboard(d, ab.id)); setArtboard(null); }}><Icon name="trash" size={14} /> Eliminar</button>
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}

@@ -1,5 +1,6 @@
 import { BLEND_MODES, type Layer, type StudioDocument } from "./types";
 import { pruneAssets } from "./document";
+import { normalizeUi } from "./ui/normalize";
 import { normalizeAdjustments, isNeutral } from "./develop";
 import { sanitizeMotion } from "./motion";
 
@@ -57,6 +58,7 @@ export function parseDocument(text: string): StudioDocument {
     artboards: d.artboards ?? [], assets: d.assets ?? {},
     timeline: d.timeline ?? { fps: 30, duration: 10, tracks: [] },
     ...(d.motion ? { motion: sanitizeMotion(d.motion) } : {}),
+    ...(d.ui ? { ui: normalizeUi(d.ui) } : {}),
     createdAt: d.createdAt ?? Date.now(), updatedAt: d.updatedAt ?? Date.now(),
   };
 }

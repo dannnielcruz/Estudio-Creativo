@@ -1,0 +1,192 @@
+import { applyConstraints, rootOf, updateNode } from "./model";
+import { resolveNode, type RNode } from "./components";
+import type { UiData, UiNode } from "./types";
+
+// ---------- Medición de texto ----------
+
+export interface TextSpec { text: string; fontFamily: string; fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number }
+export interface TextMeasure { w: number; h: number; lines: string[] }
+export interface Measurer { text(n: TextSpec, maxW?: number): TextMeasure }
+export type WidthFn = (s: string, n: TextSpec) => number;
+
+/** Ancho aproximado sin necesidad de fuentes (pruebas y exportación fuera del navegador). */
+export const approxWidth: WidthFn = (s, n) => s.length * n.fontSize * (n.fontWeight >= 600 ? 0.58 : 0.54) + s.length * n.letterSpacing;
+
+export function createMeasurer(width: WidthFn = approxWidth): Measurer {
+  return {
+    text(n, maxW) {
+      const lh = n.fontSize * n.lineHeight;
+      const lines: string[] = [];
+      for (const para of (n.text ?? "").split("\n")) {
+        if (maxW === undefined || maxW <= 0) { lines.push(para); continue; }
+        const words = para.split(/(\s+)/).filter((x) => x.length);
+        let cur = "";
+        for (const w of words) {
+          const trial = cur + w;
+          if (cur && width(trial.trimEnd(), n) > maxW + 0.01) { lines.push(cur.trimEnd()); cur = w.trimStart(); } else cur = trial;
+        }
+        lines.push(cur.trimEnd());
+      }
+      if (!lines.length) lines.push("");
+      const w = Math.max(0, ...lines.map((l) => width(l, n)));
+      return { w: Math.ceil(w), h: Math.max(lh, lines.length * lh), lines };
+    },
+  };
+}
+export const approxMeasurer: Measurer = createMeasurer();
+
+const textSpec = (n: UiNode): TextSpec => n;
+
+// ---------- Resultado ----------
+
+export interface LNode {
+  id: string;
+  rn: RNode;
+  node: UiNode;
+  /** Relativo al padre */
+  x: number; y: number; w: number; h: number;
+  /** Absoluto (coordenadas del lienzo) */
+  ax: number; ay: number;
+  children: LNode[];
+  lines?: string[];
+}
+
+// ---------- Tamaños naturales ----------
+
+interface Item { c: RNode; x: number; y: number; w: number; h: number }
+interface Arranged { w: number; h: number; items: Item[] }
+
+const visibleKids = (rn: RNode) => rn.children.filter((c) => c.node.visible);
+
+function natural(rn: RNode, m: Measurer, fw?: number, fh?: number): { w: number; h: number } {
+  const n = rn.node;
+  if (n.type === "text") {
+    const wDecl = fw ?? (n.sizeW === "fixed" ? n.w : undefined);
+    const me = m.text(textSpec(n), wDecl);
+    const w = wDecl ?? me.w;
+    const h = fh ?? (n.sizeH === "fixed" ? n.h : me.h);
+    return { w, h };
+  }
+  if (n.type === "frame" && n.layout) {
+    const a = arrange(rn, m, fw ?? (n.sizeW === "fixed" ? n.w : null), fh ?? (n.sizeH === "fixed" ? n.h : null));
+    return { w: a.w, h: a.h };
+  }
+  if (n.type === "frame") {
+    let w = fw ?? n.w, h = fh ?? n.h;
+    if ((n.sizeW === "hug" && fw === undefined) || (n.sizeH === "hug" && fh === undefined)) {
+      let bw = 0, bh = 0;
+      for (const c of visibleKids(rn)) { const s = natural(c, m); bw = Math.max(bw, c.node.x + s.w); bh = Math.max(bh, c.node.y + s.h); }
+      if (n.sizeW === "hug" && fw === undefined) w = bw;
+      if (n.sizeH === "hug" && fh === undefined) h = bh;
+    }
+    return { w, h };
+  }
+  return { w: fw ?? n.w, h: fh ?? n.h };
+}
+
+/** Calcula tamaños y posiciones de los hijos de un frame con auto layout. W/H null = ajustar al contenido. */
+function arrange(rn: RNode, m: Measurer, W: number | null, H: number | null): Arranged {
+  const L = rn.node.layout!; const row = L.dir === "row";
+  const kids = visibleKids(rn); const n = kids.length;
+  const padH = L.padL + L.padR, padV = L.padT + L.padB;
+  const iw = W === null ? null : Math.max(0, W - padH), ih = H === null ? null : Math.max(0, H - padV);
+  const mainAvail = row ? iw : ih; let counterAvail = row ? ih : iw;
+  const fillMain = (k: RNode) => (row ? k.node.sizeW : k.node.sizeH) === "fill" && mainAvail !== null;
+  const fillCounter = (k: RNode) => (row ? k.node.sizeH : k.node.sizeW) === "fill";
+  const mains: (number | null)[] = new Array(n).fill(null); const counters: number[] = new Array(n).fill(0);
+
+  if (row) {
+    kids.forEach((k, i) => { mains[i] = fillMain(k) ? null : natural(k, m).w; });
+  } else {
+    // columna: primero los anchos (contador), luego las alturas (principal)
+    kids.forEach((k, i) => { counters[i] = fillCounter(k) && counterAvail !== null ? counterAvail : natural(k, m).w; });
+    if (counterAvail === null) { counterAvail = Math.max(0, ...counters); kids.forEach((k, i) => { if (fillCounter(k)) counters[i] = counterAvail!; }); }
+    kids.forEach((k, i) => { mains[i] = fillMain(k) ? null : natural(k, m, counters[i]).h; });
+  }
+  const flexN = mains.filter((v) => v === null).length;
+  const fixedSum = mains.reduce<number>((a, v) => a + (v ?? 0), 0);
+  const gapsTotal = L.gap * Math.max(0, n - 1);
+  if (flexN && mainAvail !== null) { const each = Math.max(0, mainAvail - fixedSum - gapsTotal) / flexN; for (let i = 0; i < n; i++) if (mains[i] === null) mains[i] = each; }
+  for (let i = 0; i < n; i++) if (mains[i] === null) mains[i] = natural(kids[i], m)[row ? "w" : "h"];
+  const mainTotal = (mains as number[]).reduce((a, v) => a + v, 0) + gapsTotal;
+
+  if (row) {
+    kids.forEach((k, i) => { counters[i] = fillCounter(k) && counterAvail !== null ? counterAvail : natural(k, m, mains[i]!).h; });
+    if (counterAvail === null) { counterAvail = Math.max(0, ...counters); kids.forEach((k, i) => { if (fillCounter(k)) counters[i] = counterAvail!; }); }
+  }
+  const mainDim = mainAvail ?? mainTotal; const counterDim = counterAvail ?? 0;
+  const leftover = Math.max(0, mainDim - mainTotal);
+  let pos = L.primary === "center" ? leftover / 2 : L.primary === "end" ? leftover : 0;
+  const gap = L.primary === "between" && n > 1 ? L.gap + leftover / (n - 1) : L.gap;
+  const items: Item[] = [];
+  kids.forEach((k, i) => {
+    const ms = mains[i]!, cs = counters[i];
+    const co = L.counter === "center" ? (counterDim - cs) / 2 : L.counter === "end" ? counterDim - cs : 0;
+    items.push(row ? { c: k, x: L.padL + pos, y: L.padT + co, w: ms, h: cs } : { c: k, x: L.padL + co, y: L.padT + pos, w: cs, h: ms });
+    pos += ms + gap;
+  });
+  return { w: W ?? (row ? mainDim : counterDim) + padH, h: H ?? (row ? counterDim : mainDim) + padV, items };
+}
+
+// ---------- Layout final ----------
+
+function place(rn: RNode, m: Measurer, w: number, h: number, x: number, y: number, ax: number, ay: number): LNode {
+  const n = rn.node;
+  const out: LNode = { id: rn.id, rn, node: n, x, y, w, h, ax, ay, children: [] };
+  if (n.type === "text") { out.lines = m.text(textSpec(n), n.sizeW === "hug" ? undefined : w).lines; return out; }
+  if (n.type !== "frame") return out;
+  if (n.layout) {
+    const a = arrange(rn, m, w, h);
+    for (const it of a.items) out.children.push(place(it.c, m, it.w, it.h, it.x, it.y, ax + it.x, ay + it.y));
+    return out;
+  }
+  const design = rn.design ?? { w: n.w, h: n.h };
+  for (const c of visibleKids(rn)) {
+    const cn = c.node;
+    const nat = natural(c, m);
+    let g = { x: cn.x, y: cn.y, w: cn.sizeW === "fixed" ? cn.w : nat.w, h: cn.sizeH === "fixed" ? cn.h : nat.h };
+    if (cn.sizeW === "fill") g = { ...g, x: 0, w };
+    if (cn.sizeH === "fill") g = { ...g, y: 0, h };
+    if (w !== design.w || h !== design.h) g = applyConstraints(g, cn.constraints, design, { w, h });
+    out.children.push(place(c, m, g.w, g.h, g.x, g.y, ax + g.x, ay + g.y));
+  }
+  return out;
+}
+
+/** Calcula el layout completo de un nodo de nivel superior (resuelve instancias y estilos). */
+export function layoutRoot(ui: UiData, rootId: string, m: Measurer = approxMeasurer): LNode | null {
+  const rn = resolveNode(ui, rootId); if (!rn) return null;
+  const nat = natural(rn, m);
+  return place(rn, m, nat.w, nat.h, rn.node.x, rn.node.y, rn.node.x, rn.node.y);
+}
+
+export function flattenLayout(l: LNode): LNode[] { const out: LNode[] = [l]; for (const c of l.children) out.push(...flattenLayout(c)); return out; }
+export const findLayout = (l: LNode, id: string): LNode | null => { if (l.id === id) return l; for (const c of l.children) { const r = findLayout(c, id); if (r) return r; } return null; };
+
+/** Nodo más profundo (y más arriba) bajo un punto absoluto. `skipLocked` ignora capas bloqueadas. */
+export function hitTest(roots: LNode[], px: number, py: number, opts: { deep?: boolean; skipLocked?: boolean } = {}): LNode | null {
+  const inside = (l: LNode) => px >= l.ax && px <= l.ax + l.w && py >= l.ay && py <= l.ay + l.h;
+  const walk = (l: LNode, depth: number): LNode | null => {
+    if (!inside(l)) return null;
+    if (opts.skipLocked && l.node.locked) return null;
+    // en modo no profundo, solo se llega a los hijos directos del frame de nivel superior
+    if (l.node.type === "frame" && (opts.deep || depth === 0)) {
+      for (let i = l.children.length - 1; i >= 0; i--) { const r = walk(l.children[i], depth + 1); if (r) return r; }
+    }
+    return l;
+  };
+  for (let i = roots.length - 1; i >= 0; i--) { const r = walk(roots[i], 0); if (r) return r; }
+  return null;
+}
+
+/** Hace permanentes (en x, y, w, h) las posiciones calculadas por el auto layout de un frame. */
+export function bakeLayout(ui: UiData, frameId: string, m: Measurer = approxMeasurer): UiData {
+  const root = rootOf(ui, frameId); if (!root) return ui;
+  const l = layoutRoot(ui, root.id, m); const f = l && findLayout(l, frameId); if (!f) return ui;
+  let out = ui;
+  for (const c of f.children) {
+    if (!out.nodes[c.id]) continue; // hijos de instancias no se modifican
+    out = updateNode(out, c.id, { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h), sizeW: "fixed", sizeH: "fixed" });
+  }
+  return out;
+}

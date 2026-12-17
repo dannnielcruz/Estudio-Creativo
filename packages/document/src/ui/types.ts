@@ -1,0 +1,146 @@
+import type { Paint } from "../types";
+
+/** Modelo del espacio UI / Web. Vive dentro del documento compartido (`doc.ui`). */
+
+export type UiNodeType = "frame" | "rect" | "ellipse" | "text" | "image" | "instance";
+export type Sizing = "fixed" | "hug" | "fill";
+export type Align = "start" | "center" | "end";
+export type PrimaryAlign = Align | "between";
+
+export interface AutoLayout {
+  dir: "row" | "column";
+  gap: number;
+  padT: number; padR: number; padB: number; padL: number;
+  /** Eje principal (en row = horizontal). */
+  primary: PrimaryAlign;
+  /** Eje transversal. Un hijo con tamaño "fill" en este eje se estira. */
+  counter: Align;
+}
+
+export type ConstraintH = "left" | "right" | "leftright" | "center" | "scale";
+export type ConstraintV = "top" | "bottom" | "topbottom" | "center" | "scale";
+export interface Constraints { h: ConstraintH; v: ConstraintV }
+
+export interface LayoutGrid {
+  id: string;
+  kind: "columns" | "rows" | "grid";
+  /** columns/rows: cantidad. grid: tamaño de celda en `size`. */
+  count: number;
+  size: number;
+  gutter: number;
+  margin: number;
+  align: "stretch" | "start" | "center" | "end";
+  color: string;
+  visible: boolean;
+}
+
+export interface ShadowEffect { kind: "shadow"; x: number; y: number; blur: number; spread: number; color: string; inner?: boolean }
+export interface BlurEffect { kind: "blur"; radius: number }
+export type Effect = ShadowEffect | BlurEffect;
+
+export type TransitionType = "instant" | "dissolve" | "slide-left" | "slide-right" | "slide-up" | "slide-down";
+export interface Transition { type: TransitionType; duration: number; easing: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" }
+export interface Interaction {
+  id: string;
+  trigger: "click" | "hover" | "after";
+  /** Milisegundos (solo trigger "after"). */
+  delay: number;
+  action: "navigate" | "back";
+  /** Id del frame de destino (navigate). */
+  target: string | null;
+  transition: Transition;
+}
+
+export type FontWeight = 300 | 400 | 500 | 600 | 700 | 800;
+
+/** Propiedades que una instancia puede sobrescribir en los nodos de su componente. */
+export const OVERRIDABLE = [
+  "name", "visible", "opacity", "radius", "fill", "stroke", "strokeWidth", "effects",
+  "text", "fontSize", "fontWeight", "fontFamily", "textAlign", "lineHeight", "letterSpacing",
+  "w", "h", "sizeW", "sizeH", "assetId", "fit", "styles",
+] as const;
+export type OverridableKey = (typeof OVERRIDABLE)[number];
+
+export interface UiNode {
+  id: string;
+  name: string;
+  type: UiNodeType;
+  parentId: string | null;
+  /** De abajo hacia arriba (el último se dibuja encima). */
+  children: string[];
+  x: number; y: number; w: number; h: number;
+  sizeW: Sizing; sizeH: Sizing;
+  visible: boolean; locked: boolean; opacity: number;
+  radius: number;
+  fill: Paint | null;
+  stroke: Paint | null;
+  strokeWidth: number;
+  effects: Effect[];
+  /** Vínculos a estilos compartidos. */
+  styles: { fill?: string; stroke?: string; text?: string; effect?: string };
+  constraints: Constraints;
+  // frame
+  layout: AutoLayout | null;
+  clip: boolean;
+  grids: LayoutGrid[];
+  device?: string;
+  // texto (el color del texto es `fill`)
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: FontWeight;
+  lineHeight: number; // múltiplo del tamaño
+  letterSpacing: number;
+  textAlign: "left" | "center" | "right";
+  // imagen
+  assetId: string | null;
+  fit: "cover" | "contain" | "fill";
+  // componentes
+  /** Este frame es el componente principal. */
+  componentId?: string;
+  /** Instancia de un componente. */
+  instanceOf?: string;
+  /** Sobrescrituras por ruta de nodo origen ("a" o "a/b" para anidados). */
+  overrides: Record<string, Partial<Pick<UiNode, OverridableKey>>>;
+  // prototipo
+  interactions: Interaction[];
+  /** Frame de inicio del prototipo. */
+  flowStart?: boolean;
+}
+
+export interface UiPage { id: string; name: string; roots: string[] }
+
+export interface UiComponent {
+  id: string;
+  name: string;
+  /** Nodo (frame) principal. */
+  rootId: string;
+  setId?: string;
+  /** Valores de variante: { Estado: "Hover", Tamaño: "Grande" } */
+  variant?: Record<string, string>;
+}
+export interface UiComponentSet { id: string; name: string; props: Record<string, string[]> }
+
+export interface ColorStyle { id: string; name: string; value: Paint; source?: { kind: "marca"; index: number } }
+export interface TextStyle {
+  id: string; name: string; fontFamily: string; fontSize: number; fontWeight: FontWeight; lineHeight: number; letterSpacing: number;
+}
+export interface EffectStyle { id: string; name: string; effects: Effect[] }
+export type Harmony = "analogous" | "complementary" | "triad" | "split" | "mono";
+
+export interface UiStyles {
+  colors: Record<string, ColorStyle>;
+  texts: Record<string, TextStyle>;
+  effects: Record<string, EffectStyle>;
+  /** Paleta de Marca de la que provienen los estilos vinculados. */
+  brand: { base: string; harmony: Harmony } | null;
+}
+
+export interface UiData {
+  version: 1;
+  pages: UiPage[];
+  nodes: Record<string, UiNode>;
+  components: Record<string, UiComponent>;
+  componentSets: Record<string, UiComponentSet>;
+  styles: UiStyles;
+}

@@ -156,6 +156,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         const adj = normalizeAdjustments(rec(l.adjustments, `${path}.adjustments`));
         if (!isNeutral(adj)) layer.adjustments = adj;
       }
+      if (l.adjustsBelow === true && assetId === null) layer.adjustsBelow = true;
       return layer;
     }
     case "text":

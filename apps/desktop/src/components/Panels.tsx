@@ -5,6 +5,7 @@ import { BLEND_MODES, withFx, type Layer, type LayerFx } from "@estudio/document
 import { useApp } from "../store";
 import { Icon } from "./Icon";
 import { BrandDots } from "./BrandDots";
+import { AdjustSection } from "./AdjustSection";
 
 const BLEND_ES: Record<string, string> = {
   normal: "Normal", multiply: "Multiplicar", screen: "Trama", overlay: "Superponer", darken: "Oscurecer", lighten: "Aclarar",
@@ -192,9 +193,11 @@ export function PropertiesPanel() {
         <label className="opt">Borde<input type="color" value={l.stroke ?? "#000000"} onChange={(e) => patchLayer(l.id, { stroke: e.target.value, strokeWidth: l.strokeWidth || 4 }, "Borde", true)} onBlur={() => useApp.getState().endPreview("Borde")} /></label>
         <div className="grid2">{num("Grosor", "strokeWidth", l.strokeWidth, 0)}{l.shape === "rect" && num("Esquinas", "radius", l.radius, 0)}</div>
       </>)}
-      {l.kind === "raster" && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
+      {l.kind === "raster" && l.adjustsBelow && <p className="hint">Capa de ajuste: afecta a todas las capas de abajo. Pinta su máscara para limitar dónde.</p>}
+      {l.kind === "raster" && !l.adjustsBelow && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
       {l.kind === "raster" && l.assetId && <button className="btn sm" onClick={() => useApp.getState().switchWorkspace("revelado")}>{l.adjustments ? "Editar en Revelado" : "Revelar esta foto"}</button>}
     </Section>
+    {workspace === "foto" && <AdjustSection l={l} />}
     {workspace === "foto" && <FxSection l={l} />}
   </>);
 }

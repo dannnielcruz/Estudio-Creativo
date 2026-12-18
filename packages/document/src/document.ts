@@ -42,6 +42,11 @@ export function newRasterLayer(doc: StudioDocument, name = "Capa", assetId: stri
   };
 }
 
+/** Capa de ajuste (no destructiva): aplica Revelado a las capas de abajo; se puede enmascarar y bajar su opacidad. */
+export function newAdjustLayer(doc: StudioDocument, name = "Ajuste"): RasterLayer {
+  return { ...newRasterLayer(doc, name, null), adjustsBelow: true };
+}
+
 export function newTextLayer(p: Partial<TextLayer> & { x: number; y: number }): TextLayer {
   return {
     id: uid("layer"), kind: "text", name: "Texto", visible: true, locked: false,

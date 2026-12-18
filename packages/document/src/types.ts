@@ -60,6 +60,8 @@ export interface RasterLayer extends LayerBase {
   height: number;
   /** Ajustes de Revelado (no destructivos). Ausente = sin ajustes. */
   adjustments?: Adjustments;
+  /** Capa de ajuste: sin imagen propia, aplica `adjustments` a todo lo que hay debajo (la máscara limita dónde). */
+  adjustsBelow?: boolean;
 }
 
 export interface TextLayer extends LayerBase {

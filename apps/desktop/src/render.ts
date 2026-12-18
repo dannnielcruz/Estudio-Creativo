@@ -238,6 +238,7 @@ export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument,
       // Una base oculta no muestra a sus capas recortadas (como en Photoshop).
       continue;
     }
+    if (l.kind === "raster" && l.adjustsBelow) { drawAdjustLayer(ctx, doc, l, opts); continue; }
     const masked = !!l.mask?.enabled;
     const styled = hasFx(l);
     if (!masked && !styled && !visibleClipped.length) { drawComposited(ctx, doc, l, opts); continue; }
@@ -259,6 +260,20 @@ export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument,
     releaseTemp(base);
   }
   ctx.restore();
+}
+
+/** Capa de ajuste: revela lo ya dibujado debajo con los ajustes de la capa, limitado por su máscara y su opacidad. */
+function drawAdjustLayer(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: RasterLayer, opts: RenderOptions) {
+  if (!l.adjustments || isNeutral(l.adjustments)) return;
+  const cv = ctx.canvas; const tr = ctx.getTransform();
+  const snap = tempCanvas(cv.width, cv.height); snap.getContext("2d")!.drawImage(cv, 0, 0);
+  const dev = develop(snap, l.adjustments, { fresh: true });
+  releaseTemp(snap);
+  const out = tempCanvas(cv.width, cv.height); const oc = out.getContext("2d")!;
+  oc.drawImage(dev, 0, 0, cv.width, cv.height);
+  oc.setTransform(tr); applyLayerMask(oc, doc, l, opts); oc.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = l.opacity; ctx.drawImage(out, 0, 0); ctx.restore();
+  releaseTemp(out);
 }
 
 /** Aplica los estilos de capa (sombra, brillo, trazo) a la forma ya enmascarada de `base` y devuelve un lienzo nuevo. */

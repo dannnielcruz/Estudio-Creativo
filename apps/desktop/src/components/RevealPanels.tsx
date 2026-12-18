@@ -37,7 +37,7 @@ export function Slider({ label, value, min, max, step = 1, track, onChange, onDo
   );
 }
 
-function AdjSlider({ k, label, adj, set, done, track, step, digits }: { k: NumericAdjustment; label: string; adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"]; track?: string; step?: number; digits?: number }) {
+export function AdjSlider({ k, label, adj, set, done, track, step, digits }: { k: NumericAdjustment; label: string; adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"]; track?: string; step?: number; digits?: number }) {
   const [min, max] = RANGES[k];
   return <Slider id={k} label={label} value={adj[k]} min={min} max={max} step={step} digits={digits} track={track}
     onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => done(label)} />;

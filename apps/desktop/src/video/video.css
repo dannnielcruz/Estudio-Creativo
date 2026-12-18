@@ -81,7 +81,7 @@
 .tl-row { display: flex; border-bottom: 1px solid var(--border); position: relative; }
 .tl-head { position: sticky; left: 0; z-index: 4; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 var(--sp-2) 0 var(--sp-3); background: var(--surface); border-right: 1px solid var(--border); }
 .tl-head b { font-size: var(--fs-sm); color: var(--text-2); }
-.th-btns { display: flex; gap: 2px; } .th-btns button { width: 24px; height: 24px; border-radius: var(--r-xs); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.th-btns { display: flex; gap: 2px; } .th-btns button { width: 28px; height: 28px; border-radius: var(--r-xs); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
 .th-btns button:hover { background: var(--surface2); color: var(--text); } .th-btns button.off { color: var(--accent-text); background: var(--accent-soft); }
 .tl-lane { position: relative; flex: none; background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--border) 0); }
 .tl-row.audio .tl-lane { background-color: color-mix(in srgb, var(--surface2) 55%, transparent); }
@@ -121,23 +121,23 @@
 .vid-facts span { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-caps); }
 .vid-facts b { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .vid-presetrow { display: flex; flex-wrap: wrap; gap: 6px; }
-.chipbtn { height: 26px; padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--surface2); border: 1px solid var(--border); font-size: var(--fs-sm); font-weight: var(--fw-medium); transition: background var(--t-fast), border-color var(--t-fast); }
+.chipbtn { height: 28px; padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--surface2); border: 1px solid var(--border); font-size: var(--fs-sm); font-weight: var(--fw-medium); transition: background var(--t-fast), border-color var(--t-fast); }
 .chipbtn:hover { border-color: var(--accent); background: var(--accent-soft); }
 
 /* Exportar */
-.vid-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(10, 12, 20, .5); backdrop-filter: blur(4px); }
-.vid-dialog { width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); }
+.vid-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(20, 16, 12, .38); backdrop-filter: blur(6px); }
+.vid-dialog { width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); background: var(--glass-strong); backdrop-filter: var(--blur); border-radius: var(--r-xl); box-shadow: var(--island-shadow), var(--shadow-lg); animation: menu-in var(--t-select) var(--ease-out); }
 .vid-dialog h2 { margin: 0; font-size: var(--fs-xl); }
 .vid-dialog-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 .vid-progress { position: relative; height: 34px; border-radius: var(--r-pill); background: var(--surface2); overflow: hidden; }
 .vid-progress > div { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); border-right: 2px solid var(--accent); transition: width var(--t-base) linear; }
 .vid-progress span { position: relative; display: flex; align-items: center; justify-content: center; height: 100%; font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
-.vid-ok { margin: 0; color: var(--accent-text); font-weight: var(--fw-semibold); } .vid-err { margin: 0; color: #dc2626; font-weight: var(--fw-semibold); }
+.vid-ok { margin: 0; color: var(--accent-text); font-weight: var(--fw-semibold); } .vid-err { margin: 0; color: var(--danger); font-weight: var(--fw-semibold); }
 
 /* Propiedades animables del clip (cronómetro + control + rombo de fotograma) */
 .anim-row { display: flex; align-items: center; gap: 6px; }
 .anim-row .anim-slider { flex: 1; min-width: 0; }
-.anim-row .mo-watch, .anim-row .mo-key { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--muted); font-size: 12px; }
+.anim-row .mo-watch, .anim-row .mo-key { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--muted); font-size: 12px; }
 .anim-row .mo-watch:hover, .anim-row .mo-key:hover:not(:disabled) { background: var(--surface2); color: var(--text); }
 .anim-row .mo-watch.on { color: var(--accent-text); background: var(--accent-soft); }
 .anim-row .mo-key:disabled { opacity: .35; }

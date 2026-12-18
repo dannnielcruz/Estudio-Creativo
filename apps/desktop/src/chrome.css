@@ -18,7 +18,7 @@ input[type=range]:focus-visible { box-shadow:none; outline:var(--focus-w) solid 
     box-shadow var(--t-select) var(--ease-out),scale var(--t-press) var(--ease-out),opacity var(--t-hover) var(--ease-out),filter var(--t-hover) var(--ease-out);
 }
 :where(button:disabled,select:disabled) { cursor:default; }
-:where(button,[role=button],[role=tab],[role=menuitem],select,.layers li,.history li,.tree-row,.media-card,.cloud-entry,.chipbtn,[data-clickable]):active:not(:disabled) { scale:var(--press); }
+:where(button,[role=button],[role=tab],[role=menuitem],select,label.swatch,.layers li,.history li,.tree-row,.media-card,.cloud-entry,.chipbtn,[data-clickable]):active:not(:disabled) { scale:var(--press); }
 /* Superficies grandes: el press se nota igual pero más contenido */
 :where(.card,.preset,.thumb,.recent,.cloud-card,.media-card,.preset-card,.tr-card,.chipcolor,.clip,.palette-card) { --press:.985; }
 /* Ícono: escala 1.04 al hover */
@@ -98,3 +98,20 @@ select:active { background-color:var(--surface3); }
   .switcher.has-active .ws-tab:not(.active) > span { display:none; }
   .ws-tab { padding:0 var(--sp-3); }
 }
+
+/* ---- Sliders: pista fina, thumb que escala (ver arriba) ---- */
+input[type=range] { -webkit-appearance:none; appearance:none; height:var(--hit-min); background:transparent; }
+input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:var(--track,var(--surface3)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%; background:#fff; box-shadow:0 0 0 1.5px var(--accent-text),0 1px 4px rgba(0,0,0,.28); }
+input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--track,var(--surface3)); }
+input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-radius:50%; background:#fff; box-shadow:0 0 0 1.5px var(--accent-text); }
+
+/* ---- Áreas centrales de cada espacio: isla redondeada (el contenido de la obra queda dentro) ---- */
+.mo-main,.reveal-main,.vid-center { border-radius:var(--r-xl); overflow:hidden; box-shadow:var(--island-shadow); }
+.brand-main { border-radius:var(--r-xl); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
+.ws-brand .ws-body { background:transparent; }
+.vid-timeline,.reveal-film { border-top:0; }
+
+/* Con el panel derecho colapsado o en enfoque, la píldora de opciones se centra en el lienzo */
+.app[data-panel="collapsed"] .ws-photo .optionsbar { left:calc(50% + var(--toolbar-w) / 2); max-width:calc(100% - var(--toolbar-w) - 4 * var(--gap-island)); }
+.app[data-focus="true"] .ws-photo .optionsbar { display:none; }

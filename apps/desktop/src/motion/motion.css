@@ -27,15 +27,15 @@
 .mo-prop { display: grid; grid-template-columns: 26px 1fr auto 22px; align-items: center; gap: var(--sp-1); min-height: var(--h-sm); }
 .mo-prop .lbl { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mo-num { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: var(--fs-sm); }
-.mo-num input { height: 26px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-xs); padding: 0 var(--sp-1); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.mo-num input { height: 28px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-xs); padding: 0 var(--sp-1); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .mo-num input:focus { outline: 2px solid var(--accent-ring); border-color: var(--accent); }
 .mo-num i { font-style: normal; min-width: 14px; }
 .mo-colorrow { display: inline-flex; align-items: center; gap: var(--sp-2); justify-content: flex-end; }
-.mo-colorrow input[type=color], .mt-color { width: 34px; height: 24px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--r-xs); background: none; }
-.mo-watch { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--muted); }
+.mo-colorrow input[type=color], .mt-color { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--r-xs); background: none; }
+.mo-watch { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--muted); }
 .mo-watch:hover { background: var(--surface2); color: var(--text); }
 .mo-watch.on { color: var(--accent-text); background: var(--accent-soft); }
-.mo-keybtn { width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-xs); }
+.mo-keybtn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-xs); }
 .mo-keybtn i { width: 9px; height: 9px; transform: rotate(45deg); border: 1.5px solid var(--muted); border-radius: 2px; display: block; }
 .mo-keybtn:disabled { opacity: .3; cursor: default; }
 .mo-keybtn.on i { background: var(--accent); border-color: var(--accent); }
@@ -43,7 +43,7 @@
 .mo-link { margin-top: var(--sp-1); }
 .mo-presets h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--muted); }
 .mo-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-.mo-chip { white-space: nowrap; flex: none; height: 26px; padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--surface2); border: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); transition: background var(--t-fast), border-color var(--t-fast); }
+.mo-chip { white-space: nowrap; flex: none; height: 28px; padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--surface2); border: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); transition: background var(--t-fast), border-color var(--t-fast); }
 .mo-chip:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .mo-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .mo-chip:disabled { opacity: .4; cursor: default; }
@@ -86,7 +86,7 @@
 .mt-propname:hover, .mt-propname.on { color: var(--accent-text); }
 .mt-twirl { width: 18px; height: 18px; display: grid; place-items: center; color: var(--muted); transition: transform var(--t-fast); }
 .mt-twirl.open { transform: rotate(90deg); }
-.mt-eye { width: 20px; height: 20px; display: grid; place-items: center; color: var(--muted); }
+.mt-eye { width: 28px; height: 28px; display: grid; place-items: center; color: var(--muted); }
 .mt-eye:hover { color: var(--text); }
 .mt-kind { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }
 .mt-kind.text { background: var(--ws-foto); } .mt-kind.shape { background: var(--ws-motion); } .mt-kind.path { background: var(--ws-vector); } .mt-kind.raster { background: var(--ws-revelado); }

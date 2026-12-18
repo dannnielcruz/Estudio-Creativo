@@ -4,6 +4,7 @@ import {
   type Gradient, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
+import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
 import { Section } from "./Panels";
 import { Icon } from "./Icon";
@@ -17,6 +18,7 @@ const KIND_GLYPH: Record<string, string> = { raster: "▦", text: "T", shape: "�
 export function VectorLayers() {
   const doc = useApp((s) => s.doc); const patchLayer = useApp((s) => s.patchLayer);
   const sel = useVector((s) => s.sel);
+  const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
   if (!doc) return null;
   const list = [...doc.layers].reverse();
   const click = (e: React.MouseEvent, id: string) => {
@@ -33,10 +35,10 @@ export function VectorLayers() {
       <button className="icon-btn sm" disabled={!has} onClick={duplicateSelection} title="Duplicar (Ctrl/⌘+J)"><Icon name="copy" size={15} /></button>
       <button className="icon-btn sm" disabled={!has} onClick={deleteSelection} title="Eliminar"><Icon name="trash" size={15} /></button>
     </>}>
-      <ul className="layers" data-testid="vector-layers">
+      <ul className="layers" data-testid="vector-layers" ref={flip}>
         {list.length === 0 && <li className="empty">Aún no hay objetos. Dibuja con la pluma (P) o con una forma (U), o importa un SVG.</li>}
         {list.map((l) => (
-          <li key={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)}>
+          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>

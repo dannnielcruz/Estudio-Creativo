@@ -19,6 +19,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node tools/design/contrast.mjs
       - run: pnpm build
   e2e:
     runs-on: ubuntu-latest

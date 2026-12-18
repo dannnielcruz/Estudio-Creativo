@@ -57,6 +57,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
 - [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
 - [ADR 0004 — Capas de pintura como versiones con parches](docs/adr/0004-versiones-de-pintura-con-parches.md).
+- [ADR 0005 — Sistema de diseño «Tinta y luz»](docs/adr/0005-sistema-de-diseno-tinta-y-luz.md) y su guía en [docs/diseno/tinta-y-luz.md](docs/diseno/tinta-y-luz.md) (tokens, movimiento, atajos, contraste AA en [docs/diseno/contraste.md](docs/diseno/contraste.md)).
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
@@ -81,3 +82,8 @@ Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en
 - Lint con ESLint aislado en `tools/lint` (typescript-eslint aún no soporta TS 7). Prettier solo cubre carpetas ya formateadas (ver `.prettierignore`); el código de `apps/` y `packages/` se formatea por carpetas en PRs aparte para no chocar con ramas abiertas.
 - **Rendimiento:** `pnpm perf` corre la prueba de estrés (foto 6000×4000, 20 capas, 100 trazos); números antes/después y presupuestos en [docs/rendimiento.md](docs/rendimiento.md). Ejecútala al tocar pincel, render o guardado.
 - **Autoguardado:** espera 3 s sin cambios (máx. 15 s), no guarda a mitad de un trazo y, si falla, la barra superior lo muestra con un botón Reintentar.
+
+## Diseño «Tinta y luz» (Fase 6)
+- Identidad visual propia: chrome neutro cálido translúcido en islas flotantes (12px), obra saturada, degradado violeta→rosa solo en marca y acción primaria, acentos por espacio desaturados. Guía completa: [docs/diseno/tinta-y-luz.md](docs/diseno/tinta-y-luz.md).
+- Atajos del chrome: **Ctrl/⌘+.** panel derecho, **Ctrl/⌘+\\** modo enfoque (Esc sale).
+- Verificación: `node tools/design/contrast.mjs` (AA), `pnpm e2e` (incluye `e2e/estados.spec.ts`: `:active`, áreas ≥ 28px y texto ≥ 12px en todos los espacios), capturas y videos con `tools/design/capturas.mjs` y `tools/design/videos.mjs`.

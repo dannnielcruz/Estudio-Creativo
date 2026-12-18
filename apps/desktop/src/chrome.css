@@ -115,3 +115,9 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 /* Con el panel derecho colapsado o en enfoque, la píldora de opciones se centra en el lienzo */
 .app[data-panel="collapsed"] .ws-photo .optionsbar { left:calc(50% + var(--toolbar-w) / 2); max-width:calc(100% - var(--toolbar-w) - 4 * var(--gap-island)); }
 .app[data-focus="true"] .ws-photo .optionsbar { display:none; }
+
+/* "+ Imagen" vive dentro de la isla del lienzo, también con el panel colapsado o en enfoque */
+.app[data-panel="collapsed"] .fab,.app[data-focus="true"] .fab { right:calc(var(--gap-island) + var(--sp-3)); }
+/* Barra de estado: enlaces neutros (el acento queda para selección y foco) */
+.statusbar .link { color:var(--text-2); }
+.statusbar .link:hover { color:var(--text); background:var(--surface2); }

@@ -143,7 +143,7 @@ button.preset:hover { background:var(--surface3); }
 .statusbar .grow { flex:1; } .statusbar b { min-width:44px; text-align:center; color:var(--text); }
 .crop-actions { position:absolute; left:50%; bottom:56px; transform:translateX(-50%); display:flex; gap:var(--sp-2); }
 /* Acción primaria flotante */
-.fab { position:absolute; right:var(--sp-4); bottom:calc(var(--sp-12) + var(--sp-3)); height:var(--h-md); padding:0 var(--sp-4); border-radius:var(--r-pill); background:var(--brand-grad); color:var(--on-brand); font-weight:var(--fw-bold); box-shadow:0 1px 2px rgba(91,63,214,.3),0 8px 22px rgba(122,92,240,.35); z-index:5; }
+.fab { position:absolute; right:calc(var(--sidepanel-w) + 2 * var(--gap-island) + var(--sp-3)); bottom:calc(var(--sp-12) + var(--sp-3)); height:var(--h-md); padding:0 var(--sp-4); border-radius:var(--r-pill); background:var(--brand-grad); color:var(--on-brand); font-weight:var(--fw-bold); box-shadow:0 1px 2px rgba(91,63,214,.3),0 8px 22px rgba(122,92,240,.35); z-index:5; }
 /* Panel derecho: isla */
 .sidepanel { width:var(--sidepanel-w); flex:none; overflow-y:auto; background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-xl); box-shadow:var(--island-shadow); display:flex; flex-direction:column; scrollbar-width:thin; }
 .sidepanel.narrow { width:200px; }

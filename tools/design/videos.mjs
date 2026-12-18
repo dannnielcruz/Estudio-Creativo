@@ -27,7 +27,10 @@ async function session(name, fn) {
     const D = await import(/* @vite-ignore */ DOC);
     await window.__studio.useApp.getState().openDocument(D.createDocument({ width: 1600, height: 1000, name: "Campaña otoño" }), "foto");
     const s = window.__studio.useApp.getState();
-    const add = (l) => s.commit("Capa", (d) => D.addLayer(d, l, null));
+    const add = (l) =>
+      s.commit("Añadir " + ({ shape: "forma", text: "texto", path: "trazado" }[l.kind] ?? "capa") + " «" + (l.name ?? "") + "»", (d) =>
+        D.addLayer(d, l, null),
+      );
     add(D.newShapeLayer({ x: 140, y: 140, shape: "rect", width: 900, height: 620, fill: "#7a5cf0", radius: 48 }));
     add(D.newShapeLayer({ x: 760, y: 420, shape: "ellipse", width: 520, height: 520, fill: "#e0559f" }));
     add(D.newTextLayer({ x: 200, y: 260, text: "Otoño 24", fontSize: 150, color: "#ffffff", bold: true }));

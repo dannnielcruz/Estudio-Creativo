@@ -115,6 +115,7 @@ export const teoria: Course = {
       steps: [
         { id: "fill", say: "Cambia el color de la forma por su complementario (naranja frente al azul).", hint: "Selecciona la forma y cambia «Relleno».", done: changed((n, w) => n.kind === "shape" && w.kind === "shape" && n.fill !== w.fill) },
         { id: "text", say: "Añade un texto y comprueba si se lee: ajusta su color hasta que contraste.", hint: "T, clic en la forma, escribe; cambia el color del texto.", done: added("text") },
+        { id: "opacity", say: "Prueba bajar la opacidad de la forma y observa cómo cambia el contraste.", hint: "Panel de capas → «Opacidad».", done: changed((n, w) => n.opacity < w.opacity) },
       ],
       recap: ["Contraste de claridad = legibilidad.", "Complementarios dan energía; análogos, calma."],
     },
@@ -129,6 +130,7 @@ export const teoria: Course = {
       steps: [
         { id: "t1", say: "Escribe un título grande y en negrita.", hint: "T, clic y escribe; sube el tamaño y activa negrita.", done: added("text") },
         { id: "t2", say: "Añade un subtítulo más pequeño debajo.", hint: "Otro texto con tamaño menor.", done: (c) => c.doc.layers.filter((l) => l.kind === "text").length >= 2 && added("text")(c) },
+        { id: "t3", say: "Cambia el color del texto del subtítulo para darle menos peso que al título.", hint: "Selecciona el subtítulo y usa un color más suave.", done: changed((n, w) => n.kind === "text" && w.kind === "text" && n.color !== w.color) },
       ],
       recap: ["Tres niveles claros ordenan la lectura.", "Dos familias como máximo."],
     },

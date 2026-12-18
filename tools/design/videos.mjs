@@ -55,49 +55,68 @@ const glide = async (page, loc, hold = 0) => {
   }
 };
 
-await session(`switch-de-espacio-${theme}`, async (page) => {
-  for (const sp of ["Vector", "Revelado", "Video", "Motion", "UI / Web", "Marca", "Foto"]) {
-    await glide(page, page.locator("nav.switcher button.ws-tab", { hasText: sp }), 120);
-    await page.waitForTimeout(900);
-  }
-});
+const only = process.env.ONLY;
+if (!only || only === "switch")
+  await session(`switch-de-espacio-${theme}`, async (page) => {
+    for (const sp of ["Vector", "Revelado", "Video", "Motion", "UI / Web", "Marca", "Foto"]) {
+      await glide(page, page.locator("nav.switcher button.ws-tab", { hasText: sp }), 120);
+      await page.waitForTimeout(900);
+    }
+  });
 
-await session(`hover-y-press-${theme}`, async (page) => {
-  const tools = page.locator(".toolbar .tool:not(.tiny)");
-  for (let i = 0; i < 5; i++) await glide(page, tools.nth(i), i % 2 ? 260 : 0);
-  await glide(page, tools.nth(2), 300); // pincel: aparecen las opciones flotantes
-  const sliders = page.locator(".optionsbar input[type=range]");
-  if (await sliders.count()) {
-    const b = await sliders.first().boundingBox();
-    await page.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 10 });
-    await page.mouse.down();
-    await page.mouse.move(b.x + 90, b.y + b.height / 2, { steps: 12 });
+if (!only || only === "hover")
+  await session(`hover-y-press-${theme}`, async (page) => {
+    const tools = page.locator(".toolbar .tool:not(.tiny)");
+    for (let i = 0; i < 5; i++) await glide(page, tools.nth(i), i % 2 ? 260 : 0);
+    await glide(page, tools.nth(2), 300); // pincel: aparecen las opciones flotantes
+    const sliders = page.locator(".optionsbar input[type=range]");
+    if (await sliders.count()) {
+      const b = await sliders.first().boundingBox();
+      await page.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 10 });
+      await page.mouse.down();
+      await page.mouse.move(b.x + 90, b.y + b.height / 2, { steps: 12 });
+      await page.waitForTimeout(500);
+      await page.mouse.up();
+    }
+    const layers = page.locator(".layers li");
+    for (let i = 0; i < Math.min(3, await layers.count()); i++) await glide(page, layers.nth(i), 200);
+    await glide(page, page.getByRole("button", { name: "Guardar", exact: true }), 0);
+    await glide(page, page.getByRole("button", { name: "Exportar" }), 0);
+    await page.getByRole("button", { name: "Exportar" }).click();
+    await page.waitForTimeout(700);
+    await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(500);
-    await page.mouse.up();
-  }
-  const layers = page.locator(".layers li");
-  for (let i = 0; i < Math.min(3, await layers.count()); i++) await glide(page, layers.nth(i), 200);
-  await glide(page, page.getByRole("button", { name: "Guardar", exact: true }), 0);
-  await glide(page, page.getByRole("button", { name: "Exportar" }), 0);
-  await page.getByRole("button", { name: "Exportar" }).click();
-  await page.waitForTimeout(700);
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Escape");
-  await glide(page, page.getByRole("button", { name: "Deshacer" }), 0);
-  await page.waitForTimeout(700);
-  await glide(page, page.locator(".side-toggle").first(), 200);
-  await page.waitForTimeout(500);
-  await glide(page, page.locator(".side-toggle").first(), 200);
-  // Línea de tiempo (Video)
-  await page.locator("nav.switcher button.ws-tab", { hasText: "Video" }).click();
-  await page.waitForTimeout(900);
-  await page.locator('[data-testid="tab-titles"]').click();
-  await page.locator('[data-testid="title-preset"]').first().click();
-  await page.waitForTimeout(500);
-  await glide(page, page.locator(".clip").first(), 250);
-  for (const n of ["Cortar", "Borrar", "Duplicar"])
-    await glide(page, page.getByRole("button", { name: new RegExp(`^${n}`) }).first(), n === "Cortar" ? 260 : 0);
-  await glide(page, page.locator(".tl-head button").first(), 200);
-  await page.waitForTimeout(500);
-});
+    await page.keyboard.press("Escape");
+    await glide(page, page.getByRole("button", { name: "Deshacer" }), 0);
+    await page.waitForTimeout(700);
+    await glide(page, page.locator(".side-toggle").first(), 200);
+    await page.waitForTimeout(500);
+    await glide(page, page.locator(".side-toggle").first(), 200);
+    // Línea de tiempo (Video)
+    await page.locator("nav.switcher button.ws-tab", { hasText: "Video" }).click();
+    await page.waitForTimeout(900);
+    await page.locator('[data-testid="tab-titles"]').click();
+    await page.locator('[data-testid="title-preset"]').first().click();
+    await page.waitForTimeout(500);
+    await glide(page, page.locator(".clip").first(), 250);
+    for (const n of ["Cortar", "Borrar", "Duplicar"])
+      await glide(page, page.getByRole("button", { name: new RegExp(`^${n}`) }).first(), n === "Cortar" ? 260 : 0);
+    await glide(page, page.locator(".tl-head button").first(), 200);
+    await page.waitForTimeout(500);
+  });
+
+// Colapso del panel derecho y modo enfoque: el botón «+ Imagen» y las islas deslizan con --t-panel
+if (!only || only === "colapso")
+  await session(`colapso-y-enfoque-${theme}`, async (page) => {
+    await page.waitForTimeout(600);
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Control+.");
+      await page.waitForTimeout(900);
+      await page.keyboard.press("Control+.");
+      await page.waitForTimeout(900);
+    }
+    await page.keyboard.press("Control+\\");
+    await page.waitForTimeout(1100);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1100);
+  });

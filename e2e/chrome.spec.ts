@@ -100,4 +100,29 @@ test.describe("chrome Tinta y luz", () => {
     await page.mouse.up();
     await expect(page.locator(".range-bubble.show")).toHaveCount(0);
   });
+
+  test("«+ Imagen» desliza con el panel y conserva sus transiciones de botón", async ({ page }) => {
+    await boot(page);
+    await createFromHome(page);
+    const fab = page.locator(".fab");
+    const props = await fab.evaluate((el) => getComputedStyle(el).transitionProperty);
+    for (const p of ["right", "background-color", "scale", "box-shadow"]) expect(props).toContain(p);
+    const right = () => fab.evaluate((el) => parseFloat(getComputedStyle(el).right));
+    const open = await right();
+    await page.keyboard.press("Control+.");
+    await page.waitForTimeout(110); // a mitad de --t-panel: ni en el inicio ni en el final
+    const mid = await right();
+    await page.waitForTimeout(500);
+    const closed = await right();
+    expect(closed).toBeLessThan(open - 100);
+    expect(mid).toBeLessThan(open);
+    expect(mid).toBeGreaterThan(closed);
+    // También en enfoque se queda dentro de la isla del lienzo
+    await page.keyboard.press("Control+.");
+    await page.keyboard.press("Control+\\");
+    await page.waitForTimeout(600);
+    const vp = (await page.locator(".viewport").boundingBox())!;
+    const f = (await fab.boundingBox())!;
+    expect(f.x + f.width).toBeLessThanOrEqual(vp.x + vp.width + 1);
+  });
 });

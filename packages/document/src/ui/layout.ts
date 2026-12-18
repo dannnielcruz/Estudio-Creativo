@@ -91,6 +91,7 @@ function arrange(rn: RNode, m: Measurer, W: number | null, H: number | null): Ar
   const padH = L.padL + L.padR, padV = L.padT + L.padB;
   const iw = W === null ? null : Math.max(0, W - padH), ih = H === null ? null : Math.max(0, H - padV);
   const mainAvail = row ? iw : ih; let counterAvail = row ? ih : iw;
+  if (L.wrap && mainAvail !== null && n > 0) return arrangeWrap(rn, m, W, H, kids, mainAvail, counterAvail);
   const fillMain = (k: RNode) => (row ? k.node.sizeW : k.node.sizeH) === "fill" && mainAvail !== null;
   const fillCounter = (k: RNode) => (row ? k.node.sizeH : k.node.sizeW) === "fill";
   const mains: (number | null)[] = new Array(n).fill(null); const counters: number[] = new Array(n).fill(0);
@@ -126,6 +127,43 @@ function arrange(rn: RNode, m: Measurer, W: number | null, H: number | null): Ar
     pos += ms + gap;
   });
   return { w: W ?? (row ? mainDim : counterDim) + padH, h: H ?? (row ? counterDim : mainDim) + padV, items };
+}
+
+/** Auto layout con ajuste de línea: reparte los hijos en líneas que caben en el eje principal. */
+function arrangeWrap(rn: RNode, m: Measurer, W: number | null, H: number | null, kids: RNode[], mainAvail: number, counterAvail: number | null): Arranged {
+  const L = rn.node.layout!; const row = L.dir === "row";
+  const padH = L.padL + L.padR, padV = L.padT + L.padB;
+  const cgap = L.counterGap ?? L.gap;
+  const mains = kids.map((k) => Math.min(mainAvail, natural(k, m)[row ? "w" : "h"]));
+  // Empaquetar en líneas
+  const lines: number[][] = []; let cur: number[] = []; let used = 0;
+  kids.forEach((_, i) => {
+    const add = (cur.length ? L.gap : 0) + mains[i];
+    if (cur.length && used + add > mainAvail + 0.01) { lines.push(cur); cur = []; used = 0; }
+    used += (cur.length ? L.gap : 0) + mains[i]; cur.push(i);
+  });
+  if (cur.length) lines.push(cur);
+  const counters = kids.map((k, i) => natural(k, m, row ? mains[i] : undefined, row ? undefined : mains[i])[row ? "h" : "w"]);
+  const lineCounter = lines.map((ln) => Math.max(0, ...ln.map((i) => counters[i])));
+  const counterTotal = lineCounter.reduce((a, v) => a + v, 0) + cgap * Math.max(0, lines.length - 1);
+  const items: Item[] = [];
+  let cpos = 0;
+  lines.forEach((ln, li) => {
+    const lm = ln.reduce((a, i) => a + mains[i], 0) + L.gap * (ln.length - 1);
+    const leftover = Math.max(0, mainAvail - lm);
+    let pos = L.primary === "center" ? leftover / 2 : L.primary === "end" ? leftover : 0;
+    const gap = L.primary === "between" && ln.length > 1 ? L.gap + leftover / (ln.length - 1) : L.gap;
+    for (const i of ln) {
+      const stretch = (row ? kids[i].node.sizeH : kids[i].node.sizeW) === "fill";
+      const cs = stretch ? lineCounter[li] : counters[i];
+      const co = L.counter === "center" ? (lineCounter[li] - cs) / 2 : L.counter === "end" ? lineCounter[li] - cs : 0;
+      items.push(row ? { c: kids[i], x: L.padL + pos, y: L.padT + cpos + co, w: mains[i], h: cs } : { c: kids[i], x: L.padL + cpos + co, y: L.padT + pos, w: cs, h: mains[i] });
+      pos += mains[i] + gap;
+    }
+    cpos += lineCounter[li] + cgap;
+  });
+  const counterDim = counterAvail ?? counterTotal;
+  return { w: W ?? (row ? mainAvail : counterDim) + padH, h: H ?? (row ? counterDim : mainAvail) + padV, items };
 }
 
 // ---------- Layout final ----------

@@ -15,6 +15,10 @@ export interface AutoLayout {
   primary: PrimaryAlign;
   /** Eje transversal. Un hijo con tamaño "fill" en este eje se estira. */
   counter: Align;
+  /** Ajuste de línea: si no caben en el eje principal, los hijos pasan a otra línea. Solo con el eje principal de tamaño fijo o fill. */
+  wrap?: boolean;
+  /** Espacio entre líneas con `wrap` (por defecto, el mismo `gap`). */
+  counterGap?: number;
 }
 
 export type ConstraintH = "left" | "right" | "leftright" | "center" | "scale";

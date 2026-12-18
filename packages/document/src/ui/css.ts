@@ -58,7 +58,11 @@ export function cssDecls(l: LNode, parent: LNode | null): CssDecl[] {
   if (n.type === "frame" && n.layout) {
     const L = n.layout;
     d.push(["display", "flex"], ["flex-direction", L.dir]);
-    if (L.gap) d.push(["gap", px(L.gap)]);
+    if (L.wrap) d.push(["flex-wrap", "wrap"], ["align-content", "flex-start"]);
+    if (L.gap || (L.wrap && L.counterGap !== undefined && L.counterGap !== L.gap)) {
+      if (L.wrap && L.counterGap !== undefined && L.counterGap !== L.gap) d.push(["row-gap", px(L.dir === "row" ? L.counterGap : L.gap)], ["column-gap", px(L.dir === "row" ? L.gap : L.counterGap)]);
+      else d.push(["gap", px(L.gap)]);
+    }
     if (L.padT || L.padR || L.padB || L.padL) d.push(["padding", padding(L)]);
     if (L.primary !== "start") d.push(["justify-content", JUSTIFY[L.primary]]);
     if (L.counter !== "start") d.push(["align-items", ALIGN[L.counter]]);

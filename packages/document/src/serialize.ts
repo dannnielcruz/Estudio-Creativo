@@ -6,8 +6,8 @@ export { InvalidFileError, NewerVersionError };
 
 export const FILE_FORMAT = "estudio";
 /** Versión del paquete `.estudio` actual (zip con manifest). Ver `project/package.ts`. */
-export const FILE_VERSION = 8;
-/** Versión más antigua del paquete zip que esta app sabe abrir (se migra al guardar). v4 → v5: `brand` y `content` (opcionales). v5 → v6: máscaras de capa y recorte (`mask`, `clip`, opcionales); sin cambios de estructura. v6 → v7: estilos de capa (`fx`, opcional). v7 → v8: texto con `lineHeight`, `letterSpacing`, `underline` y `rotation` (opcionales). */
+export const FILE_VERSION = 9;
+/** Versión más antigua del paquete zip que esta app sabe abrir (se migra al guardar). v4 → v5: `brand` y `content` (opcionales). v5 → v6: máscaras de capa y recorte (`mask`, `clip`, opcionales); sin cambios de estructura. v6 → v7: estilos de capa (`fx`, opcional). v7 → v8: texto con `lineHeight`, `letterSpacing`, `underline` y `rotation` (opcionales). v8 → v9: auto layout de UI con `wrap` y `counterGap` (opcionales). */
 export const MIN_PACKAGE_VERSION = 4;
 export const FILE_EXTENSION = "estudio";
 /** Última versión del formato heredado: un solo JSON con imágenes en base64 (v1–v3). */

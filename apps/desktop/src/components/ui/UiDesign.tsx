@@ -182,6 +182,8 @@ function AutoLayoutSection() {
           <NumField label="↑" value={L.padT} min={0} onLive={(v) => set({ padT: v })} title="Relleno superior" /><NumField label="→" value={L.padR} min={0} onLive={(v) => set({ padR: v })} title="Relleno derecho" />
           <NumField label="↓" value={L.padB} min={0} onLive={(v) => set({ padB: v })} title="Relleno inferior" /><NumField label="←" value={L.padL} min={0} onLive={(v) => set({ padL: v })} title="Relleno izquierdo" />
         </div>
+        <label className="opt chk"><input type="checkbox" data-testid="al-wrap" checked={!!L.wrap} onChange={(e) => commitUi("Ajuste de línea", (u) => setLayoutProp(u, id, { wrap: e.target.checked }))} /> Ajustar a otra línea</label>
+        {L.wrap && <NumField label="Espacio entre líneas" value={L.counterGap ?? L.gap} min={0} onLive={(v) => set({ counterGap: v })} testid="al-cgap" />}
         <label className="opt">Alinear (principal)
           <select value={L.primary} onChange={(e) => commitUi("Alineación", (u) => setLayoutProp(u, id, { primary: e.target.value as typeof L.primary }))} data-testid="al-primary">
             <option value="start">Inicio</option><option value="center">Centro</option><option value="end">Fin</option><option value="between">Espacio entre</option></select></label>

@@ -2,6 +2,8 @@ import type { MediaItem, VTrack } from "./video";
 import type { Composition } from "./motion";
 
 import type { UiData } from "./ui/types";
+import type { BrandKit } from "./content/brand";
+import type { ContentData } from "./content/social";
 export type BlendMode =
   | "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten"
   | "color-dodge" | "color-burn" | "hard-light" | "soft-light"
@@ -151,6 +153,10 @@ export interface StudioDocument {
   timeline: Timeline;
   /** Diseño de interfaces (espacio UI / Web). Ausente hasta que se usa. */
   ui?: UiData;
+  /** Kit de marca (logos, colores, tipografías) compartido por todos los espacios. Ausente hasta que se usa. */
+  brand?: BrandKit;
+  /** Datos del espacio Contenido (carruseles, íconos): solo referencias a mesas. */
+  content?: ContentData;
   createdAt: number;
   updatedAt: number;
 }

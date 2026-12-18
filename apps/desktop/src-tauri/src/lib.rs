@@ -1,4 +1,5 @@
 mod accounts;
+mod ai;
 mod cloud;
 mod menu;
 mod oauth;
@@ -52,7 +53,11 @@ pub fn run() {
             accounts::remote_list,
             accounts::remote_stat,
             accounts::remote_read,
-            accounts::remote_write
+            accounts::remote_write,
+            ai::ai_key_set,
+            ai::ai_key_has,
+            ai::ai_key_clear,
+            ai::ai_http
         ])
         .menu(menu::build)
         .on_menu_event(|app, event| {

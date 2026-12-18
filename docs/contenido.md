@@ -1,0 +1,31 @@
+# Contenido: redes sociales e íconos
+
+Decisión y límites en [ADR 0007](adr/0007-contenido-y-kit-de-marca.md). Aquí, cómo se usa y dónde está cada cosa.
+
+## Redes sociales
+
+1. **Plataforma y formato** (Instagram, TikTok, Facebook, LinkedIn, X, YouTube, Pinterest; 15 formatos). El panel izquierdo muestra la galería de plantillas **en ese formato y con tu kit de marca**: Oferta, Cita, Anuncio, Evento, Consejos, Producto, Portada/miniatura y Testimonio.
+2. **Textos**: edita cada texto de la mesa en el panel derecho (tamaño y color, con los colores de marca a un clic). Para mover o dibujar, «Afinar en Vector».
+3. **Zonas seguras**: la superposición marca los márgenes seguros y lo que la interfaz de la plataforma tapa (perfil y botones en historias, duración en YouTube, foto de perfil en banners). No se exporta.
+4. **Todos los tamaños**: marca los formatos y «Crear versiones»; cada uno es una mesa nueva con las mismas capas reacomodadas. Revísalas y afina.
+5. **Carrusel**: 2–20 diapositivas (portada, contenido, cierre) con indicador n/N; duplicar, reordenar y quitar renumeran solos.
+6. **Exportar**: esta mesa, todas o el carrusel; 1× o 2×; PNG o JPG. Una mesa sale como imagen; varias, en un `.zip` con carpetas por plataforma (`instagram/verano-1080x1350.png`).
+
+## Íconos
+
+1. **Nuevo ícono** desde una plantilla: App iOS/iPadOS, App macOS, Android adaptable, Favicon y Glifo de interfaz 24. Trae cuadrícula (círculo, cuadrados, rectángulos), área segura y máscara de la plataforma.
+2. **Dibujo** en Vector («Editar en Vector»). La cuadrícula es solo guía.
+3. **Vista de píxeles** a tamaño real (los de 32 px o menos se amplían ×4 sin suavizar), con fondo claro u oscuro.
+4. **Exportar**:
+   - Un archivo: `.icns`, `.ico`, PNG o SVG.
+   - Conjunto por plataforma en un `.zip`: iOS (`AppIcon.appiconset` + `Contents.json`, sin transparencia), macOS (`.iconset` + `AppIcon.icns`, con margen y esquina), Windows (`icon.ico` 16–256), Android (`mipmap-*` clásico, redondo y adaptable + XML + Play Store 512) y Web (`favicon.ico`, PNG, `apple-touch-icon`, `site.webmanifest`, `head.html`, `favicon.svg`), más `svg/sprite.svg` con todos los íconos del proyecto.
+
+## Kit de marca (espacio Marca → «Kit de marca»)
+
+Colores con rol (principal, secundario, acento, claro, oscuro), tipografía de títulos y de texto, y logotipos (PNG, JPG, WebP o SVG, hasta 4 MB; viajan dentro del `.estudio`). «Usar la paleta generada» copia la armonía de la pestaña Paleta. Lo usan las plantillas y los íconos nuevos, los puntos de color de Foto (texto y formas) y Vector (relleno sólido) y la lista de tipografías del texto de Foto.
+
+## Código
+
+- Modelo y lógica: `packages/document/src/content/` (`brand`, `formats`, `templates`, `social`, `icons`, `zip`, `text`). Pruebas: `packages/document/src/content.test.ts`.
+- Interfaz: `apps/desktop/src/content/` (`ContentWorkspace`, `SocialView`, `IconView`, `export.ts`, `artboardRender.tsx`, `contentStore.ts`, `content.css`) y `workspaces/BrandKit.tsx`.
+- E2E: `e2e/contenido.spec.ts` (exporta, descomprime y comprueba dimensiones, transparencia y cabeceras `.ico`/`.icns`) y la auditoría de estados en `e2e/estados.spec.ts`.

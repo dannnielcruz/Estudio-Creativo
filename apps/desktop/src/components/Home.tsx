@@ -50,7 +50,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
     <main className="home">
       <section className="hero">
         <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
-        <p>Un solo proyecto, siete espacios. Cambia entre ellos con un clic sin cerrar nada.</p>
+        <p>Un solo proyecto, ocho espacios. Cambia entre ellos con un clic sin cerrar nada.</p>
       </section>
 
       <section className="panel-block first">

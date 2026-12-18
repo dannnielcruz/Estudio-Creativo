@@ -42,7 +42,7 @@ Hay **un** `History<StudioDocument>` (en `store.ts`) para todo el proyecto. Cada
 
 ### 4. Registro de espacios
 
-`packages/document/src/spaces.ts` (`SPACE_SLICES`) lista cada slice propio (hoy `ui`) con su validador; lo temporal se valida en `migrateTimeline`. `parseDocument` recorre ese registro, así que agregar un espacio no exige tocar el lector de archivos.
+`packages/document/src/spaces.ts` (`SPACE_SLICES`) lista cada slice propio (`ui`, y desde la [ADR 0007](0007-contenido-y-kit-de-marca.md) `brand` y `content`) con su validador; lo temporal se valida en `migrateTimeline`. `parseDocument` recorre ese registro, así que agregar un espacio no exige tocar el lector de archivos.
 
 ### 5. Qué debe cumplir un espacio nuevo
 

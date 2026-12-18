@@ -113,7 +113,7 @@ const freshWsUi = (): Record<WorkspaceId, WorkspaceUi> => ({
   foto: { tool: "move", view: defaultView() }, vector: { tool: "move", view: defaultView() },
   revelado: { tool: "move", view: defaultView() }, video: { tool: "move", view: defaultView() },
   motion: { tool: "move", view: defaultView() }, ui: { tool: "move", view: defaultView() },
-  marca: { tool: "move", view: defaultView() },
+  marca: { tool: "move", view: defaultView() }, contenido: { tool: "move", view: defaultView() },
 });
 
 const storedTheme = (): "light" | "dark" => {

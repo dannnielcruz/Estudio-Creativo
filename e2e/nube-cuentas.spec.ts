@@ -27,7 +27,7 @@ const toast = (page: Page) => page.evaluate(() => (window as any).__studio.useAp
 const SEED = [{ id: "f1", name: "Proyectos", is_dir: true }];
 
 async function start(page: Page, accounts: MockAccount[] = [ANA]) {
-  await installTauriMock(page, [], [], { providers: PROVIDERS, accounts });
+  await installTauriMock(page, [], [], "", { providers: PROVIDERS, accounts });
   const errors = await boot(page);
   await createFromHome(page, "Foto");
   await remote(page).seed(ANA.id, SEED);

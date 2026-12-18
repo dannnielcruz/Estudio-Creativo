@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "../store";
 import { DocPreview } from "../components/DocPreview";
 import { Icon } from "../components/Icon";
+import { BrandKitView } from "./BrandKit";
 
 const hsl2hex = (h: number, s: number, l: number) => {
   h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
@@ -29,6 +30,7 @@ const HARMONIES: Record<string, { label: string; offsets: number[] }> = {
 export function BrandWorkspace() {
   const { fg, setColors, toast } = useApp();
   const [harmony, setHarmony] = useState("analogous");
+  const [view, setView] = useState<"paleta" | "kit">("paleta");
   const [h, s, l] = hex2hsl(fg);
   const colors = useMemo(() => {
     const o = HARMONIES[harmony].offsets;
@@ -39,6 +41,11 @@ export function BrandWorkspace() {
     <div className="ws ws-brand">
       <div className="ws-body">
         <div className="brand-main">
+          <div className="seg brand-tabs" role="tablist" aria-label="Marca">
+            <button role="tab" aria-selected={view === "paleta"} className={view === "paleta" ? "on" : ""} data-testid="brand-tab-paleta" onClick={() => setView("paleta")}>Paleta</button>
+            <button role="tab" aria-selected={view === "kit"} className={view === "kit" ? "on" : ""} data-testid="brand-tab-kit" onClick={() => setView("kit")}>Kit de marca</button>
+          </div>
+          {view === "kit" ? <BrandKitView generated={colors} /> : <>
           <header>
             <h2>Paleta de colores</h2>
             <p className="hint">Elige un color base y descubre combinaciones armónicas. Haz clic en un color para copiarlo y usarlo como color principal en Foto.</p>
@@ -65,6 +72,7 @@ export function BrandWorkspace() {
             </div>
             <div className="bb-strip">{colors.map((c, i) => <i key={i} style={{ background: c }} />)}</div>
           </div>
+          </>}
         </div>
         <aside className="sidepanel">
           <div className="brand-side">

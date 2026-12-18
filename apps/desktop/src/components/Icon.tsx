@@ -1,4 +1,7 @@
 const P: Record<string, string> = {
+  share: "M18 8a3 3 0 1 0 .01 0 M6 15a3 3 0 1 0 .01 0 M18 21a3 3 0 1 0 .01 0 M8.6 13.5l6.8 4 M15.4 6.5l-6.8 4",
+  grid: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
   image: "M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M9 9.5a1 1 0 1 0 .01 0",
   pen: "M4 20l4-1 11-11-3-3L5 16z M14 7l3 3",
   sliders: "M5 6h14 M5 12h14 M5 18h14 M9 4v4 M15 10v4 M8 16v4",

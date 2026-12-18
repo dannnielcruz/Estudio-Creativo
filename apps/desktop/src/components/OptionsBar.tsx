@@ -1,3 +1,4 @@
+import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
 
 const Slider = ({ label, value, min, max, onChange, unit = "" }: { label: string; value: number; min: number; max: number; unit?: string; onChange(v: number): void }) => (
@@ -10,6 +11,7 @@ const Slider = ({ label, value, min, max, onChange, unit = "" }: { label: string
 export function OptionsBar() {
   const { workspace, wsUi, options: o, setOptions, selection, setSelection, doc, activeLayerId, patchLayer, commit } = useApp();
   const tool = wsUi[workspace].tool;
+  const brand = doc?.brand ? brandOf(doc) : null;
   const hints: Record<string, string> = {
     move: "Arrastra para mover la capa.",
     marquee: "Arrastra para seleccionar un área. Supr borra el contenido seleccionado.",
@@ -32,7 +34,7 @@ export function OptionsBar() {
       </>)}
       {tool === "text" && (<>
         <select value={o.fontFamily} onChange={(e) => setOptions({ fontFamily: e.target.value })} aria-label="Tipografía">
-          {["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif"].map((f) => <option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>)}
+          {[...new Set([...(brand ? [brand.fonts.heading, brand.fonts.body] : []), "Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif"])].map((f) => <option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}{brand && (f === brand.fonts.heading || f === brand.fonts.body) ? " · marca" : ""}</option>)}
         </select>
         <label className="opt">Tamaño <input type="number" min={6} max={800} value={o.fontSize} onChange={(e) => setOptions({ fontSize: +e.target.value })} /></label>
         <button className={"chip" + (o.bold ? " on" : "")} onClick={() => setOptions({ bold: !o.bold })}><b>N</b></button>

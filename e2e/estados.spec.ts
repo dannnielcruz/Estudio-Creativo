@@ -3,7 +3,7 @@ import { boot, createFromHome } from "./helpers";
 
 // Auditoría de "Tinta y luz": todo control clicable tiene estado :active (y por tanto hover/foco globales),
 // áreas de acierto de al menos 28px y ningún texto de interfaz por debajo de 12px.
-const SPACES = ["Foto", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Marca"];
+const SPACES = ["Foto", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Contenido", "Marca"];
 
 async function audit(page: Page) {
   return page.evaluate(() => {
@@ -90,6 +90,27 @@ for (const space of SPACES) {
     expect(r.tinyText, "texto < 12px").toEqual([]);
   });
 }
+
+// Vistas secundarias de Contenido y Marca (con contenido real para que existan todos los controles)
+test("auditoría de estados · Contenido (redes, íconos) y kit de marca", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Contenido");
+  await page.getByTestId("tpl-consejo").click();
+  await page.getByTestId("make-carousel").click();
+  await page.waitForTimeout(300);
+  let r = await audit(page);
+  expect(r, "redes").toEqual({ noActive: [], small: [], tinyText: [] });
+  await page.getByTestId("tab-iconos").click();
+  await page.getByTestId("icon-tpl-app-ios").click();
+  await page.waitForTimeout(300);
+  r = await audit(page);
+  expect(r, "íconos").toEqual({ noActive: [], small: [], tinyText: [] });
+  await page.locator("nav.switcher button.ws-tab", { hasText: "Marca" }).click();
+  await page.getByTestId("brand-tab-kit").click();
+  await page.waitForTimeout(200);
+  r = await audit(page);
+  expect(r, "kit de marca").toEqual({ noActive: [], small: [], tinyText: [] });
+});
 
 test("auditoría de estados · Inicio", async ({ page }) => {
   await boot(page);

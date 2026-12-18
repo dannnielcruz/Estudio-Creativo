@@ -27,6 +27,7 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | acento motion (texto)                                | --surface          | 4.64  | 4.5                         | ✅  |
 | acento ui (texto)                                    | --surface          | 4.68  | 4.5                         | ✅  |
 | acento marca (texto)                                 | --surface          | 4.63  | 4.5                         | ✅  |
+| acento contenido (texto)                             | --surface          | 5.37  | 4.5                         | ✅  |
 
 ## Tema oscuro
 
@@ -53,4 +54,5 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | acento motion (texto)                                | --surface          | 4.72  | 4.5                         | ✅  |
 | acento ui (texto)                                    | --surface          | 6.34  | 4.5                         | ✅  |
 | acento marca (texto)                                 | --surface          | 5.53  | 4.5                         | ✅  |
+| acento contenido (texto)                             | --surface          | 5.57  | 4.5                         | ✅  |
 | acento home (texto)                                  | --surface          | 6.13  | 4.5                         | ✅  |

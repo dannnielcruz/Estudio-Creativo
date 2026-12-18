@@ -94,7 +94,7 @@ select:active { background-color:var(--surface3); }
 }
 
 /* ---- Barra superior compacta: en ventanas estrechas solo la pestaña activa muestra su nombre ---- */
-@media (max-width:1480px) {
+@media (max-width:1720px) {
   .switcher.has-active .ws-tab:not(.active) > span { display:none; }
   .ws-tab { padding:0 var(--sp-3); }
 }
@@ -116,7 +116,9 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .app[data-panel="collapsed"] .ws-photo .optionsbar { left:calc(50% + var(--toolbar-w) / 2); max-width:calc(100% - var(--toolbar-w) - 4 * var(--gap-island)); }
 .app[data-focus="true"] .ws-photo .optionsbar { display:none; }
 
-/* "+ Imagen" vive dentro de la isla del lienzo, también con el panel colapsado o en enfoque */
+/* "+ Imagen" vive dentro de la isla del lienzo, también con el panel colapsado o en enfoque.
+   Desliza con el panel (--t-panel); repite las transiciones globales de botón para no pisarlas. */
+.fab { transition:right var(--t-panel) var(--ease-out),background-color var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out),border-color var(--t-hover) var(--ease-out),box-shadow var(--t-select) var(--ease-out),scale var(--t-press) var(--ease-out),opacity var(--t-hover) var(--ease-out),filter var(--t-hover) var(--ease-out); }
 .app[data-panel="collapsed"] .fab,.app[data-focus="true"] .fab { right:calc(var(--gap-island) + var(--sp-3)); }
 /* Barra de estado: enlaces neutros (el acento queda para selección y foco) */
 .statusbar .link { color:var(--text-2); }

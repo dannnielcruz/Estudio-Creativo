@@ -49,7 +49,9 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, account: &str) -> Result<(), String>;
 }
 
+/// Almacén en memoria: pruebas y plataformas sin llavero.
 #[derive(Default)]
+#[allow(dead_code)]
 pub struct MemoryStore(Mutex<HashMap<String, String>>);
 impl SecretStore for MemoryStore {
     fn get(&self, a: &str) -> Result<Option<String>, String> {
@@ -67,15 +69,15 @@ impl SecretStore for MemoryStore {
 
 /// Llavero del sistema. Se guarda el secreto como bytes (no como texto) para no duplicar su
 /// tamaño en UTF-16 en Windows, cuyo límite por credencial es de ~2.5 KB.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub struct KeyringStore;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 impl KeyringStore {
     fn entry(a: &str) -> Result<keyring::Entry, String> {
         keyring::Entry::new("app.estudiocreativo.desktop.cuentas", a).map_err(|e| format!("Llavero no disponible: {e}"))
     }
 }
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 impl SecretStore for KeyringStore {
     fn get(&self, a: &str) -> Result<Option<String>, String> {
         match Self::entry(a)?.get_secret() {
@@ -95,13 +97,13 @@ impl SecretStore for KeyringStore {
     }
 }
 
-/// Almacén real de esta plataforma. Linux no es objetivo de la app: allí los tokens solo viven en memoria.
+/// Almacén real de esta plataforma (Keychain, Administrador de credenciales o Secret Service).
 pub fn default_store() -> Box<dyn SecretStore> {
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         Box::new(KeyringStore)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         Box::new(MemoryStore::default())
     }

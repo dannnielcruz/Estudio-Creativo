@@ -11,6 +11,7 @@ import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } f
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
 import { adoptPackageMedia } from "./video/mediaStore";
+import { record } from "./perf";
 
 export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard";
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -287,8 +288,12 @@ export const useApp = create<AppState>((set, get) => {
       const { doc, readOnly } = get();
       if (!doc || readOnly) return;
       try {
+        const t0 = performance.now();
         await saveProject(doc);
-        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });
+        const t1 = performance.now();
+        const thumb = makeThumbnail(doc);
+        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb });
+        record("autosave:save", t1 - t0); record("autosave:thumb", performance.now() - t1);
         set({ dirty: false, recents: getRecents() });
       } catch { /* almacenamiento lleno: se avisará al guardar manualmente */ }
     },

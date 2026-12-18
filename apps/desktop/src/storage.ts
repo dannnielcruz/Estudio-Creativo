@@ -1,3 +1,4 @@
+import { record } from "./perf";
 import { openProject, openProjectText, writeProjectPackage, type StudioDocument } from "@estudio/document";
 
 const DB = "estudio-creativo";
@@ -22,7 +23,9 @@ function openDb(): Promise<IDBDatabase> {
  * (esos viven en su propia base `estudio-media`). Las entradas antiguas (JSON de texto) se siguen leyendo.
  */
 export async function saveProject(doc: StudioDocument): Promise<void> {
+  const t0 = performance.now();
   const packed = (await writeProjectPackage(doc)).bytes;
+  record("autosave:serialize", performance.now() - t0);
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");

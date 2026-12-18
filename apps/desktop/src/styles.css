@@ -114,7 +114,7 @@ button.preset:hover { background:var(--surface3); }
    solo cuando la herramienta activa tiene opciones. */
 .optionsbar { flex:none; min-height:var(--optionsbar-h); display:flex; align-items:center; gap:var(--sp-4); margin-bottom:var(--gap-island); padding:var(--sp-1) var(--sp-4); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-xl); box-shadow:var(--island-shadow); overflow-x:auto; scrollbar-width:none; }
 .optionsbar.wrap { flex-wrap:wrap; }
-.ws-photo .optionsbar { position:absolute; top:var(--gap-island); left:50%; translate:-50% 0; z-index:12; margin:0; max-width:calc(100% - 2 * var(--gap-island) - 2 * var(--toolbar-w)); background:var(--glass-strong); border-radius:var(--r-pill); box-shadow:var(--island-shadow),var(--shadow); }
+.ws-photo .optionsbar { position:absolute; top:var(--gap-island); left:calc(50% + (var(--toolbar-w) - var(--sidepanel-w)) / 2); translate:-50% 0; z-index:12; margin:0; max-width:calc(100% - var(--toolbar-w) - var(--sidepanel-w) - 4 * var(--gap-island)); background:var(--glass-strong); border-radius:var(--r-pill); box-shadow:var(--island-shadow),var(--shadow); }
 .optionsbar:not(:has(> :not(.hint))) { display:none; }
 .optionsbar .hint:only-child { display:none; }
 .optionsbar .hint { margin-left:auto; color:var(--muted); white-space:nowrap; font-size:var(--fs-sm); }

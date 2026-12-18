@@ -111,3 +111,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .brand-main { border-radius:var(--r-xl); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
 .ws-brand .ws-body { background:transparent; }
 .vid-timeline,.reveal-film { border-top:0; }
+
+/* Con el panel derecho colapsado o en enfoque, la píldora de opciones se centra en el lienzo */
+.app[data-panel="collapsed"] .ws-photo .optionsbar { left:calc(50% + var(--toolbar-w) / 2); max-width:calc(100% - var(--toolbar-w) - 4 * var(--gap-island)); }
+.app[data-focus="true"] .ws-photo .optionsbar { display:none; }

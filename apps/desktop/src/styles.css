@@ -305,3 +305,7 @@ label.opt { min-height:var(--hit-min); }
 .free-transform .ft-handle { fill:#fff; stroke:var(--accent); stroke-width:1.5; }
 .transform-fields { display:flex; align-items:center; gap:var(--sp-3); flex-wrap:nowrap; }
 .transform-fields input[type=number] { width:68px; }
+.builder-region { fill:var(--accent); fill-opacity:.28; stroke:var(--accent); stroke-width:1.5; pointer-events:none; }
+.builder-region.picked { fill-opacity:.5; }
+.builder-region.erase { fill:#e5484d; stroke:#e5484d; }
+.builder-trail { fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3; pointer-events:none; }

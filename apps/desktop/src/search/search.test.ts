@@ -40,6 +40,8 @@ describe("buscador inteligente", () => {
     ["erosionar lineas", "filtro.minmax"],
     ["subir los graves del audio", "video.ecualizador"],
     ["dibujar a mano alzada", "herramienta.vector.pencil"],
+    ["shape builder unir intersecciones", "herramienta.vector.builder"],
+    ["dividir figuras superpuestas y borrar partes", "herramienta.vector.builder"],
     ["pincel con estabilizador para lineas limpias", "foto.pinceles"],
     ["oscurecer solo el cielo", "revelado.ajustes-locales"],
     ["cambiar el texto del boton en cada instancia", "tema.ui.propiedades"],

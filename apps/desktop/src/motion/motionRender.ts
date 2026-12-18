@@ -1,6 +1,7 @@
 import {
   resolveFrame, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
 } from "@estudio/document";
+import { trimSubpaths } from "@estudio/document";
 import { createCanvas, fontString, layerBounds, renderLayers, textMetrics } from "../render";
 
 /** Con `reveal` < 1 dibuja solo las primeras letras, conservando la posición del texto completo. */
@@ -38,7 +39,13 @@ function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Lay
   ctx.save();
   ctx.transform(...r.matrix);
   const sl = styledLayer(l, r);
-  if (sl.kind === "text" && r.reveal < 1) {
+  if (sl.kind === "path" && r.trim && (r.trim.start > 0 || r.trim.end < 1)) {
+    // el recorte afecta al trazo: el relleno se dibuja entero y el trazo recortado va encima
+    const layers: Layer[] = [];
+    if (sl.fill) layers.push({ ...sl, stroke: null, strokeWidth: 0 });
+    if (sl.stroke) layers.push({ ...sl, id: sl.id + "-trim", fill: null, subpaths: trimSubpaths(sl.subpaths, r.trim.start, r.trim.end) });
+    renderLayers(ctx, { ...doc, layers }, { allLayers: doc.layers });
+  } else if (sl.kind === "text" && r.reveal < 1) {
     ctx.globalAlpha = sl.opacity;
     ctx.globalCompositeOperation = sl.blendMode === "normal" ? "source-over" : (sl.blendMode as GlobalCompositeOperation);
     drawRevealText(ctx, sl, r.reveal);

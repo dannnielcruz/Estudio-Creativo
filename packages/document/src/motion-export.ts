@@ -1,6 +1,6 @@
 // Exportadores puros de Motion: Lottie JSON, GIF animado y PNG animado (APNG).
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
-import { EFFECT_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
+import { EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
 import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
 import { gradientGeometry, isGradient, boxOfLayer } from "./vector";
@@ -125,6 +125,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       origin = { x: tl.align === "center" ? tl.x + w / 2 : tl.align === "right" ? tl.x + w : tl.x, y: tl.y + tl.fontSize * 0.86 };
     }
     if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: el desenfoque y la sombra animados no se exportan a Lottie.`);
+    if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);
     if (a?.matte) warn(`“${l.name}”: el mate de pista no se exporta a Lottie (la capa se verá sin recorte).`);
     const hasPath = !!(a?.pathLayerId && doc.layers.find((x) => x.id === a.pathLayerId)?.kind === "path");
     const sampler = hasPath ? pathSampler(doc.layers.find((x) => x.id === a!.pathLayerId) as PathLayer) : null;

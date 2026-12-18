@@ -58,3 +58,4 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 23 — Revelado: neblina, textura, grano, reducción de ruido y graduación de color (`.estudio` v23, ADR 0028; `docs/paridad.md` R1)
 - [x] Bloque 24 — Vector: contorno de trazo, desplazar trazado, simplificar y tijeras en nodos (`pathops.ts`; `docs/paridad.md` V1). Sin cambios de formato
 - [x] Bloque 25 — Video: modo de mezcla, recorte, croma y marcadores de clip (`.estudio` v24, ADR 0029; `docs/paridad.md` W1). Pendiente W1: congelar fotograma e invertir clip
+- [x] Bloque 26 — Motion: recortar trazo y oscilación (`.estudio` v25, ADR 0030; `docs/paridad.md` A1). Lottie avisa de que no los exporta

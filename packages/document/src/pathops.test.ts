@@ -55,3 +55,20 @@ describe("operaciones de trazado", () => {
     expect(parts.map((p) => p.nodes.length)).toEqual([2, 3]);
   });
 });
+
+describe("recortar trazo", () => {
+  it("recorta un tramo por fracciones de longitud", async () => {
+    const { trimSubpaths } = await import("./index");
+    const l = line([[0, 0], [100, 0]]);
+    expect(trimSubpaths([l], 0, 1)).toEqual([l]);
+    expect(trimSubpaths([l], 0.5, 0.5)).toEqual([]);
+    const t = trimSubpaths([l], 0.25, 0.75)[0];
+    expect(t.nodes[0].x).toBeCloseTo(25);
+    expect(t.nodes.at(-1)!.x).toBeCloseTo(75);
+    const L = line([[0, 0], [100, 0], [100, 100]]);
+    const m = trimSubpaths([L], 0, 0.75)[0];
+    expect(m.nodes.at(-1)!.x).toBeCloseTo(100);
+    expect(m.nodes.at(-1)!.y).toBeCloseTo(50);
+    expect(m.nodes.length).toBe(3);
+  });
+});

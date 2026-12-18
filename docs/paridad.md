@@ -140,7 +140,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Función                                                                                                                                                     | Apps | Estado                      | P   | Bloque |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | --------------------------- | --- | ------ |
 | Composiciones, capas, fotogramas clave, curvas, padres, trayecto, mates, efectos animables (desenfoque, sombra), presets, exportar Lottie/GIF/APNG/MP4/WebM | 4    | ✅                          | A   |        |
-| Recortar trazos (Trim Paths) y trazo animado                                                                                                                | 4    | ❌                          | A   | A1     |
+| Recortar trazos (Trim Paths) en trazados                                                                                                                    | 4    | ✅                          | A   | A1     |
 | Expresión tipo oscilación (wiggle) y bucle                                                                                                                  | 4    | ❌                          | A   | A1     |
 | Repetidor y formas generativas                                                                                                                              | 3    | ❌                          | B   | A2     |
 | Más efectos: brillo, tinte, ondas, ruido, degradado                                                                                                         | 4    | 🟡 solo desenfoque y sombra | B   | A2     |

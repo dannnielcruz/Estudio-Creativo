@@ -447,3 +447,12 @@ describe("efectos animables", () => {
     expect(comp(back).anims[a.id].tracks.blur).toHaveLength(2);
   });
 });
+
+describe("oscilación (wiggle)", () => {
+  it("el ruido es suave, determinista y acotado", async () => {
+    const { wiggleNoise } = await import("./motion");
+    for (let x = 0; x < 20; x += 0.37) { const v = wiggleNoise(5, x); expect(v).toBeGreaterThanOrEqual(-1); expect(v).toBeLessThanOrEqual(1); expect(wiggleNoise(5, x)).toBe(v); }
+    expect(Math.abs(wiggleNoise(5, 3.001) - wiggleNoise(5, 3))).toBeLessThan(0.05);
+    expect(wiggleNoise(1, 2.5)).not.toBe(wiggleNoise(2, 2.5));
+  });
+});

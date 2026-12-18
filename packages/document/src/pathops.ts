@@ -153,3 +153,34 @@ export function cutAtNodes(sp: Subpath, indices: number[]): Subpath[] {
   }
   return out.filter((p) => p.nodes.length >= 2);
 }
+
+// ---------- Recortar trazo (trim paths) ----------
+
+/** Tramo del trazado entre las fracciones `start` y `end` de su longitud (cada subtrazado por separado). Devuelve polilíneas abiertas. */
+export function trimSubpaths(subpaths: Subpath[], start: number, end: number): Subpath[] {
+  const a = Math.min(1, Math.max(0, start)), b = Math.min(1, Math.max(0, end));
+  if (a <= 0 && b >= 1) return subpaths;
+  if (b - a < 1e-6) return [];
+  const out: Subpath[] = [];
+  for (const sp of subpaths) {
+    const pts = flattenSubpath(sp, 0.2);
+    if (sp.closed && pts.length > 1) pts.push({ ...pts[0] });
+    if (pts.length < 2) continue;
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const L = cum[cum.length - 1];
+    if (L < 1e-9) continue;
+    const at = (d: number): Pt => {
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < d) i++;
+      const seg = cum[i] - cum[i - 1] || 1, u = Math.min(1, Math.max(0, (d - cum[i - 1]) / seg));
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * u, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * u };
+    };
+    const d0 = a * L, d1 = b * L;
+    const run: Pt[] = [at(d0)];
+    for (let i = 1; i < pts.length - 1; i++) if (cum[i] > d0 && cum[i] < d1) run.push(pts[i]);
+    run.push(at(d1));
+    out.push({ closed: false, nodes: run.map((p) => anchor(p.x, p.y)) });
+  }
+  return out;
+}

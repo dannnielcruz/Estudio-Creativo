@@ -1,12 +1,13 @@
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addArtboard, addLayer, anchor, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
+  addArtboard, addLayer, anchor, applyShapeBuilder, builderRegions, regionAtPoint, shapeToPath, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
   pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
   type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector, type NodeRef } from "../vectorStore";
+import { useBuilder } from "../builderStore";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
 import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
 
@@ -23,6 +24,7 @@ type Drag =
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "pen"; index: number }
   | { kind: "pencil"; pts: Pt[] }
+  | { kind: "builder" }
   | { kind: "artboard-new"; start: Pt }
   | { kind: "artboard-move"; id: string; start: Pt; ox: number; oy: number; moved: boolean };
 
@@ -106,6 +108,17 @@ export function VectorCanvas() {
   const toScr = (p: Pt): Pt => ({ x: p.x * view.zoom + view.panX, y: p.y * view.zoom + view.panY });
   const scrDist = (a: Pt, b: Pt) => Math.hypot((a.x - b.x) * view.zoom, (a.y - b.y) * view.zoom);
 
+  const builder = useBuilder();
+  // Constructor de formas: recalcula las regiones al cambiar la selección o el documento
+  useEffect(() => {
+    const b = useBuilder.getState();
+    if (tool !== "builder" || !doc) { if (b.regions.length || b.picked.length) b.set({ regions: [], ids: [], hover: null, picked: [], trail: [] }); return; }
+    const sel = useVector.getState().sel;
+    const d = sel.reduce((acc, id) => shapeToPath(acc, id), doc);
+    const ps = d.layers.filter((l): l is PathLayer => l.kind === "path" && sel.includes(l.id) && l.visible);
+    b.set({ ids: ps.map((l) => l.id), regions: ps.length >= 2 ? builderRegions(ps.map((l) => ({ id: l.id, subpaths: l.subpaths, x: l.x, y: l.y }))) : [], hover: null, picked: [], trail: [] });
+  }, [tool, doc, v.sel]);
+
   const zoomAt = (factor: number, cx: number, cy: number) => {
     const st = useApp.getState(); const vw = st.wsUi[st.workspace].view;
     const z = Math.min(64, Math.max(0.02, vw.zoom * factor)); const k = z / vw.zoom;
@@ -165,6 +178,7 @@ export function VectorCanvas() {
         nudge(e.key === "ArrowLeft" ? -k : e.key === "ArrowRight" ? k : 0, e.key === "ArrowUp" ? -k : e.key === "ArrowDown" ? k : 0); return;
       }
       if (mod) return;
+      if (e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); st.setTool("builder"); return; }
       const map: Record<string, "move" | "direct" | "pen" | "pencil" | "shape" | "text" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", n: "pencil", u: "shape", t: "text", o: "artboard", h: "hand", z: "zoom" };
       const next = map[e.key.toLowerCase()];
       if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
@@ -302,6 +316,13 @@ export function VectorCanvas() {
       drag.current = { kind: "shape", id: layer.id, x0: p.x, y0: p.y }; return;
     }
 
+    if (tool === "builder") {
+      const b = useBuilder.getState();
+      if (b.ids.length < 2) { st.toast("Selecciona al menos dos formas o trazados para usar el Constructor de formas.", "info"); return; }
+      const r = regionAtPoint(b.regions, p);
+      b.set({ erase: e.altKey, picked: r ? [r.id] : [], trail: [{ x: p.x, y: p.y }] });
+      drag.current = { kind: "builder" }; return;
+    }
     if (tool === "pencil") { drag.current = { kind: "pencil", pts: [{ x: p.x, y: p.y }] }; vs.setDraft([anchor(p.x, p.y)]); return; }
 
     if (tool === "pen") {
@@ -326,6 +347,7 @@ export function VectorCanvas() {
     if (!d) {
       if (tool === "move") { const h = handleAt(scr); setHover(selBox && onRotateHandle(scr) ? "alias" : h ? CURSORS[`${h.hx},${h.hy}`] : "default"); }
       else if (tool === "direct") setHover(nodeAt(p) || handleHit(p) ? "pointer" : "default");
+      else if (tool === "builder") { const b = useBuilder.getState(); const r = regionAtPoint(b.regions, p); if ((r?.id ?? null) !== b.hover) b.set({ hover: r?.id ?? null, erase: e.altKey }); setHover("crosshair"); }
       else if (tool === "pen") { if (vs.draft) vs.setDraft([...vs.draft]); setHover("crosshair"); }
       else setHover("crosshair");
       return;
@@ -381,6 +403,9 @@ export function VectorCanvas() {
       if (fromCenter(e) && shape !== "line") { x0 = d.x0 - (x1 - d.x0); y0 = d.y0 - (y1 - d.y0); }
       const nl = newShapeFromDrag(shape, x0, y0, x1, y1, {}, vs.shapeOpts);
       st.preview((doc1) => ({ ...doc1, layers: doc1.layers.map((l) => (l.id === d.id ? { ...l, x: nl.x, y: nl.y, subpaths: nl.subpaths } : l)) }));
+    } else if (d.kind === "builder") {
+      const b = useBuilder.getState(); const r = regionAtPoint(b.regions, p);
+      b.set({ trail: [...b.trail, { x: p.x, y: p.y }], picked: r && !b.picked.includes(r.id) ? [...b.picked, r.id] : b.picked });
     } else if (d.kind === "pencil") {
       const last = d.pts[d.pts.length - 1];
       if (Math.hypot(p.x - last.x, p.y - last.y) * view.zoom >= 2) { d.pts.push({ x: p.x, y: p.y }); vs.setDraft(d.pts.map((q) => anchor(q.x, q.y))); }
@@ -412,6 +437,17 @@ export function VectorCanvas() {
       const sp = fitOpen(d.pts, Math.max(0.5, 2 / view.zoom));
       const closed = e.altKey && sp.nodes.length >= 3;
       draftToLayer(sp.nodes, closed, "Lápiz");
+    }
+    else if (d.kind === "builder") {
+      const b = useBuilder.getState(); const picked = b.picked; b.set({ picked: [], trail: [] });
+      if (!picked.length) return;
+      if (!b.erase && picked.length < 2) { st.toast("Arrastra sobre dos o más regiones para unirlas (Alt = borrar).", "info"); return; }
+      const ids = b.ids; let created: string[] = [];
+      st.commit(b.erase ? "Constructor: borrar regiones" : "Constructor: unir regiones", (doc1) => {
+        const prepared = ids.reduce((acc, id) => shapeToPath(acc, id), doc1);
+        const r = applyShapeBuilder(prepared, ids, b.erase ? [] : [picked], b.erase ? picked : []); created = r.created; return r.doc;
+      });
+      selectIds(created);
     }
     else if (d.kind === "rotate") st.endPreview("Girar");
     else if (d.kind === "nodes") { if (d.moved) st.endPreview("Mover nodos"); }
@@ -501,6 +537,13 @@ export function VectorCanvas() {
         <g transform={docT}>
           {selLayers.map((l) => <path key={l.id} d={pathToD(l.subpaths)} transform={`translate(${l.x} ${l.y})`} className="sel-outline" vectorEffect="non-scaling-stroke" />)}
           {draft && <path d={draftD} className="draft-path" vectorEffect="non-scaling-stroke" />}
+          {tool === "builder" && builder.regions.map((r) => {
+            const on = builder.picked.includes(r.id), hov = builder.hover === r.id && !builder.picked.length;
+            if (!on && !hov) return null;
+            const d = r.poly.map((ring) => "M" + ring.map(([x, y]) => `${x} ${y}`).join("L") + "Z").join("");
+            return <path key={r.id} d={d} fillRule="evenodd" className={"builder-region" + (on ? " picked" : "") + (builder.erase ? " erase" : "")} data-testid={on ? "builder-picked" : "builder-hover"} vectorEffect="non-scaling-stroke" />;
+          })}
+          {tool === "builder" && builder.trail.length > 1 && <polyline points={builder.trail.map((q) => `${q.x},${q.y}`).join(" ")} className="builder-trail" vectorEffect="non-scaling-stroke" />}
         </g>
         {tool === "move" && selBox && v.sel.length > 0 && (() => {
           const a = toScr(selBox), w = selBox.width * view.zoom, h = selBox.height * view.zoom;

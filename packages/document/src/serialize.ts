@@ -1,11 +1,12 @@
-import { BLEND_MODES, type Layer, type StudioDocument } from "./types";
+import { BLEND_MODES, type Layer, type StudioDocument, type Timeline } from "./types";
 import { pruneAssets } from "./document";
 import { SPACE_SLICES } from "./spaces";
-import type { MediaItem } from "./video";
+import { normalizeTracks } from "./video";
+import { newComposition, sanitizeMotion } from "./motion";
 import { normalizeAdjustments, isNeutral } from "./develop";
 
 export const FILE_FORMAT = "estudio";
-export const FILE_VERSION = 2;
+export const FILE_VERSION = 3;
 export const FILE_EXTENSION = "estudio";
 
 export interface StudioFile {
@@ -52,7 +53,7 @@ export function parseDocument(text: string): StudioDocument {
     }
     return layer as Layer;
   });
-  const timeline = migrateTimeline(d);
+  const timeline = migrateTimeline(d, raw.version);
   const doc: StudioDocument = {
     id: d.id, name: d.name ?? "Sin título", width: d.width, height: d.height,
     background: d.background ?? null, layers,
@@ -66,11 +67,21 @@ export function parseDocument(text: string): StudioDocument {
   return doc;
 }
 
-/** v1 guardaba fps y medios dentro de `video` y un `timeline` de relleno; v2 los tiene en `timeline`. */
-function migrateTimeline(d: any): { fps: number; media: Record<string, MediaItem> } {
+/**
+ * Migra a la línea de tiempo v3 (reloj, medios, pistas y composiciones en `timeline`).
+ * - v1: fps y medios vivían en `video`; `timeline` era un relleno `{fps,duration,tracks}`.
+ * - v2: `timeline = {fps, media}`; pistas en `video.tracks`; composiciones en `motion`.
+ */
+function migrateTimeline(d: any, version: number): Timeline {
+  const legacy = version < 3;
   const num = (n: unknown) => (typeof n === "number" && n >= 1 && n <= 240 ? n : null);
-  const fps = num(d.video?.fps) ?? num(d.timeline?.fps) ?? 30;
-  const m = d.timeline?.media ?? d.video?.media;
+  const fps = (legacy ? num(d.video?.fps) : null) ?? num(d.timeline?.fps) ?? 30;
+  const m = d.timeline?.media ?? (legacy ? d.video?.media : undefined);
   const media = m && typeof m === "object" && !Array.isArray(m) ? m : {};
-  return { fps, media };
+  const rawTracks = legacy ? d.video?.tracks : d.timeline?.tracks;
+  const tracks = normalizeTracks({ tracks: rawTracks }, fps, media);
+  const rawMotion = legacy ? d.motion : { comps: d.timeline?.comps, activeId: d.timeline?.activeComp };
+  const motion = sanitizeMotion(rawMotion);
+  const comps = motion?.comps ?? [newComposition("Composición 1", fps)];
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id };
 }

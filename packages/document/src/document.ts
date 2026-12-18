@@ -1,4 +1,6 @@
 import { uid } from "./ids";
+import { defaultTracks } from "./video";
+import { newComposition } from "./motion";
 import type {
   Asset, BlendMode, Layer, RasterLayer, ShapeLayer, StudioDocument, TextLayer,
 } from "./types";
@@ -9,6 +11,7 @@ export function createDocument(opts: {
   const width = clampSize(opts.width ?? 1920);
   const height = clampSize(opts.height ?? 1080);
   const now = Date.now();
+  const comp = newComposition();
   const base: StudioDocument = {
     id: uid("doc"),
     name: opts.name ?? "Sin título",
@@ -17,7 +20,7 @@ export function createDocument(opts: {
     layers: [],
     artboards: [{ id: uid("ab"), name: "Mesa 1", x: 0, y: 0, width, height }],
     assets: {},
-    timeline: { fps: 30, media: {} },
+    timeline: { fps: 30, media: {}, tracks: defaultTracks(), comps: [comp], activeComp: comp.id },
     createdAt: now, updatedAt: now,
   };
   return base;

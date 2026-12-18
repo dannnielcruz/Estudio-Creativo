@@ -1,4 +1,5 @@
 import type { MediaItem, VTrack } from "./video";
+import type { Composition } from "./motion";
 
 import type { UiData } from "./ui/types";
 export type BlendMode =
@@ -122,19 +123,20 @@ export interface Artboard {
 }
 
 /**
- * Reloj y medios compartidos del proyecto (modelo común de Video, Motion y futuros espacios).
- * `fps` es la velocidad de fotogramas del proyecto; `media` es el catálogo único de medios
- * (metadatos; los bytes viajan aparte). Ver docs/adr/0001.
+ * Línea de tiempo del proyecto: un solo contenedor para todo lo temporal (ADR 0001).
+ * - Reloj y medios comunes: `fps`, `media` (catálogo único; los bytes viajan aparte).
+ * - `tracks`: pistas de clips (video, audio, títulos), con sus fotogramas clave.
+ * - `comps`/`activeComp`: composiciones con animación por capa (capas del documento).
+ * Video y Motion son vistas (`getVideo`, `getMotion`) sobre este mismo objeto.
  */
 export interface Timeline {
   fps: number;
   media: Record<string, MediaItem>;
+  tracks: VTrack[];
+  comps: Composition[];
+  activeComp: string;
 }
 
-/** Pistas del espacio Video (el reloj y los medios viven en `Timeline`). */
-export interface VideoData { tracks: VTrack[] }
-
-import type { Motion } from "./motion";
 
 export interface StudioDocument {
   id: string;
@@ -147,10 +149,6 @@ export interface StudioDocument {
   artboards: Artboard[];
   assets: Record<string, Asset>;
   timeline: Timeline;
-  /** Espacio de Video: pistas y clips. fps y medios viven en `timeline`. */
-  video?: VideoData;
-  /** Composiciones y fotogramas clave del espacio Motion (opcional). */
-  motion?: Motion;
   /** Diseño de interfaces (espacio UI / Web). Ausente hasta que se usa. */
   ui?: UiData;
   createdAt: number;

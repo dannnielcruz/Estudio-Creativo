@@ -1,6 +1,6 @@
 import { uid } from "./ids";
 import { clampNum, newKeyframe, removeKeyAt, snapTime, upsertKey, valueAtTrack, type Keyframe } from "./keyframes";
-import type { Adjustments, StudioDocument, VideoData } from "./types";
+import type { Adjustments, StudioDocument } from "./types";
 
 /**
  * Modelo de Video: medios, pistas y clips sobre una línea de tiempo en segundos.
@@ -112,37 +112,29 @@ export function createVideoProject(fps = 30, media: Record<string, MediaItem> = 
   return { fps, media, tracks: [newTrack("video", 1), newTrack("video", 2), newTrack("audio", 1), newTrack("audio", 2)] };
 }
 
+export const defaultTracks = (): VTrack[] => createVideoProject().tracks;
+
 const viewCache = new WeakMap<VTrack[], VideoProject>();
-const emptyCache = new WeakMap<object, VideoProject>();
 
 /**
- * Vista de Video: reloj y medios compartidos (`doc.timeline`) + pistas (`doc.video`).
- * Es estable por referencia mientras no cambien esas piezas, para que React/motores puedan comparar.
+ * Vista de Video sobre `doc.timeline` (reloj, medios y pistas).
+ * Estable por referencia mientras esas piezas no cambien, para que React y los motores puedan comparar.
  */
 export function getVideo(doc: StudioDocument): VideoProject {
   const tl = doc.timeline;
-  const tracks = doc.video?.tracks;
-  if (!tracks) {
-    // Proyecto aún vacío: la misma vista (mismos ids de pista) mientras el reloj no cambie.
-    let d = tl ? emptyCache.get(tl) : undefined;
-    if (!d) { d = createVideoProject(tl?.fps || 30, tl?.media); if (tl) emptyCache.set(tl, d); }
-    return d;
-  }
-  const hit = viewCache.get(tracks);
+  const hit = viewCache.get(tl.tracks);
   if (hit && hit.fps === tl.fps && hit.media === tl.media) return hit;
-  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks };
-  viewCache.set(tracks, view);
+  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks };
+  viewCache.set(tl.tracks, view);
   return view;
 }
 
-/** Aplica un cambio al proyecto de video; escribe pistas en `doc.video` y fps/medios en `doc.timeline`. */
+/** Aplica un cambio al proyecto de video; todo se escribe en `doc.timeline`. */
 export function updateVideo(doc: StudioDocument, fn: (v: VideoProject) => VideoProject): StudioDocument {
   const cur = getVideo(doc); const next = fn(cur);
-  if (next === cur && doc.video) return doc;
-  const timeline = next.fps === doc.timeline.fps && next.media === doc.timeline.media ? doc.timeline : { ...doc.timeline, fps: next.fps, media: next.media };
-  const video = doc.video && doc.video.tracks === next.tracks ? doc.video : { tracks: next.tracks };
+  if (next === cur) return doc;
   viewCache.set(next.tracks, next);
-  return { ...doc, timeline, video, updatedAt: Date.now() };
+  return { ...doc, timeline: { ...doc.timeline, fps: next.fps, media: next.media, tracks: next.tracks }, updatedAt: Date.now() };
 }
 
 export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip> = {}): VClip {
@@ -591,8 +583,8 @@ export function formatDuration(t: number): string {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** Valida/repara las pistas de video leídas de un archivo. `fps` y medios los valida el reloj compartido. */
-export function normalizeVideo(raw: any, fps = 30, media: Record<string, MediaItem> = {}): VideoData {
+/** Valida/repara las pistas leídas de un archivo. `fps` y medios los valida el reloj compartido. */
+export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaItem> = {}): VTrack[] {
   const base = createVideoProject(fps, media);
   const tracks: VTrack[] = Array.isArray(raw?.tracks) && raw.tracks.length
     ? raw.tracks.map((t: any, i: number): VTrack => ({
@@ -604,5 +596,5 @@ export function normalizeVideo(raw: any, fps = 30, media: Record<string, MediaIt
       })),
     }))
     : base.tracks;
-  return { tracks: normalizeAll({ fps, media, tracks }).tracks };
+  return normalizeAll({ fps, media, tracks }).tracks;
 }

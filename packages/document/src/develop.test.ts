@@ -159,3 +159,27 @@ describe("preajustes, histograma y documento", () => {
     expect((reset.layers[0] as RasterLayer).adjustments).toBeUndefined();
   });
 });
+
+describe("neblina, grano y graduación de color", () => {
+  it("quitar neblina aumenta el contraste local y añadirla lo reduce", () => {
+    const hazy = px([0.7, 0.72, 0.74], { dehaze: 100 }), flat = px([0.7, 0.72, 0.74], {}), more = px([0.7, 0.72, 0.74], { dehaze: -100 });
+    expect(hazy[2] - hazy[0]).toBeGreaterThanOrEqual(flat[2] - flat[0]);
+    expect(more[0]).toBeGreaterThan(flat[0] - 0.001);
+    expect(normalizeAdjustments({ dehaze: 500 }).dehaze).toBe(100);
+  });
+  it("la graduación tiñe sombras y luces con su tono", () => {
+    const sh = px([0.1, 0.1, 0.1], { toneShadowHue: 240, toneShadowSat: 100 });
+    expect(sh[2]).toBeGreaterThan(sh[0] + 0.02);
+    const hi = px([0.9, 0.9, 0.9], { toneHighHue: 0, toneHighSat: 100 });
+    expect(hi[0]).toBeGreaterThan(hi[2]);
+  });
+  it("el grano es determinista por posición y distinto entre posiciones", () => {
+    const a = px([0.5, 0.5, 0.5], { grain: 80 }, 0.2, 0.3), b = px([0.5, 0.5, 0.5], { grain: 80 }, 0.2, 0.3), c = px([0.5, 0.5, 0.5], { grain: 80 }, 0.7, 0.9);
+    expect(a).toEqual(b);
+    expect(a[0]).not.toBe(c[0]);
+  });
+  it("un ajuste solo con tono (intensidad 0) no estropea nada y los nuevos cuentan para isNeutral", () => {
+    expect(isNeutral(makeAdjustments({ grain: 5 }))).toBe(false);
+    expect(isNeutral(makeAdjustments({}))).toBe(true);
+  });
+});

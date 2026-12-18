@@ -23,16 +23,20 @@ export function defaultAdjustments(): Adjustments {
   return {
     exposure: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0,
     temperature: 0, tint: 0, vibrance: 0, saturation: 0, clarity: 0, sharpen: 0, vignette: 0,
+    dehaze: 0, texture: 0, grain: 0, denoise: 0, toneShadowHue: 0, toneShadowSat: 0, toneHighHue: 0, toneHighSat: 0,
     curves: { rgb: identityCurve(), r: identityCurve(), g: identityCurve(), b: identityCurve() },
     hsl: HSL_BANDS.map(() => ({ h: 0, s: 0, l: 0 })),
   };
 }
 
-const NUMERIC_KEYS = ["exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "vibrance", "saturation", "clarity", "sharpen", "vignette"] as const;
+const NUMERIC_KEYS = ["exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "vibrance", "saturation", "clarity", "sharpen", "vignette",
+  "dehaze", "texture", "grain", "denoise", "toneShadowHue", "toneShadowSat", "toneHighHue", "toneHighSat"] as const;
 export type NumericAdjustment = (typeof NUMERIC_KEYS)[number];
 export const RANGES: Record<NumericAdjustment, [number, number]> = {
   exposure: [-5, 5], contrast: [-100, 100], highlights: [-100, 100], shadows: [-100, 100], whites: [-100, 100], blacks: [-100, 100],
   temperature: [-100, 100], tint: [-100, 100], vibrance: [-100, 100], saturation: [-100, 100], clarity: [-100, 100], sharpen: [0, 100], vignette: [-100, 100],
+  dehaze: [-100, 100], texture: [-100, 100], grain: [0, 100], denoise: [0, 100],
+  toneShadowHue: [0, 360], toneShadowSat: [0, 100], toneHighHue: [0, 360], toneHighSat: [0, 100],
 };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -204,6 +208,7 @@ export function computeHistogram(data: Uint8ClampedArray | Uint8Array): Histogra
 const srgbToLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const linToSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const fract = (x: number) => x - Math.floor(x);
 const smoothstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 function rgb2hsl(r: number, g: number, b: number): [number, number, number] {
@@ -226,7 +231,7 @@ export const prepareDevelop = (adj: Adjustments): DevelopContext => ({
   adj, luts: buildChannelLuts(adj.curves), hasHsl: adj.hsl.some((b) => b.h || b.s || b.l),
 });
 
-/** Procesa un píxel (0..1). u, v = posición normalizada (para la viñeta). No incluye claridad ni nitidez. */
+/** Procesa un píxel (0..1). u, v = posición normalizada (viñeta y grano). No incluye claridad, textura, nitidez ni reducción de ruido (usan vecinos). */
 export function developPixel(rgb: [number, number, number], ctx: DevelopContext, u = 0.5, v = 0.5): [number, number, number] {
   const a = ctx.adj;
   const gain = Math.pow(2, a.exposure), tk = a.temperature / 100, nk = a.tint / 100;
@@ -242,6 +247,14 @@ export function developPixel(rgb: [number, number, number], ctx: DevelopContext,
   // contraste
   const k = a.contrast / 100, f = k >= 0 ? 1 + k : 1 + k * 0.9;
   r = clamp((r - 0.5) * f + 0.5, 0, 1); g = clamp((g - 0.5) * f + 0.5, 0, 1); b = clamp((b - 0.5) * f + 0.5, 0, 1);
+  // neblina
+  if (a.dehaze) {
+    const dk = Math.min(r, g, b), A = 0.85;
+    const t = a.dehaze > 0 ? Math.max(0.35, 1 - (a.dehaze / 100) * 0.55 * dk) : 1 + (a.dehaze / 100) * 0.4;
+    if (a.dehaze > 0) { r = (r - A * (1 - t)) / t; g = (g - A * (1 - t)) / t; b = (b - A * (1 - t)) / t; }
+    else { r = r * t + A * (1 - t); g = g * t + A * (1 - t); b = b * t + A * (1 - t); }
+    r = clamp(r, 0, 1); g = clamp(g, 0, 1); b = clamp(b, 0, 1);
+  }
   // curvas
   r = sampleLut(ctx.luts.r, r); g = sampleLut(ctx.luts.g, g); b = sampleLut(ctx.luts.b, b);
   // HSL por color
@@ -261,6 +274,22 @@ export function developPixel(rgb: [number, number, number], ctx: DevelopContext,
   r = gray + (r - gray) * vf; g = gray + (g - gray) * vf; b = gray + (b - gray) * vf;
   const sf = 1 + a.saturation / 100, g2 = lum(r, g, b);
   r = clamp(g2 + (r - g2) * sf, 0, 1); g = clamp(g2 + (g - g2) * sf, 0, 1); b = clamp(g2 + (b - g2) * sf, 0, 1);
+  // graduación de color (sombras / luces)
+  if (a.toneShadowSat || a.toneHighSat) {
+    const Ls = clamp(lum(r, g, b), 0, 1);
+    const tint = (hue: number, sat: number, w: number) => {
+      const [tr, tg, tb] = hsl2rgb(hue, 1, 0.5), tl = lum(tr, tg, tb), k = (sat / 100) * w * 0.5;
+      r += (tr - tl) * k; g += (tg - tl) * k; b += (tb - tl) * k;
+    };
+    if (a.toneShadowSat) tint(a.toneShadowHue, a.toneShadowSat, (1 - Ls) * (1 - Ls));
+    if (a.toneHighSat) tint(a.toneHighHue, a.toneHighSat, Ls * Ls);
+    r = clamp(r, 0, 1); g = clamp(g, 0, 1); b = clamp(b, 0, 1);
+  }
+  // grano
+  if (a.grain) {
+    const n = (fract(Math.sin(u * 12.9898 + v * 78.233) * 43758.5453) - 0.5) * (a.grain / 100) * 0.35;
+    r = clamp(r + n, 0, 1); g = clamp(g + n, 0, 1); b = clamp(b + n, 0, 1);
+  }
   // viñeta
   if (a.vignette) {
     const du = (u - 0.5) * 2, dv = (v - 0.5) * 2, dd = Math.sqrt(du * du + dv * dv) / Math.SQRT2;

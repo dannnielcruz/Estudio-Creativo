@@ -1,0 +1,135 @@
+import type { Course, StepCtx } from "../types";
+import { added, changed, J } from "../checks";
+import { withSunset, withRect } from "../practice";
+import type { StudioDocument } from "@estudio/document";
+
+const P = (name: string, w = 1200, h = 800) => ({ name: `Práctica: ${name}`, width: w, height: h, background: "#ffffff" });
+const nodes = (d: StudioDocument) => Object.values(d.ui?.nodes ?? {});
+const nodeCount = (d: StudioDocument, f: (n: ReturnType<typeof nodes>[number]) => boolean = () => true) => nodes(d).filter(f).length;
+const grew = (f?: Parameters<typeof nodeCount>[1]) => (c: StepCtx) => nodeCount(c.doc, f) > nodeCount(c.base, f);
+const brandColors = (d: StudioDocument) => d.brand?.colors.length ?? 0;
+
+export const ui: Course = {
+  id: "ui", title: "Diseño de apps y web", space: "ui", level: "Principiante",
+  blurb: "Pantallas, auto layout, componentes y prototipos: el flujo de diseño de interfaces.",
+  lessons: [
+    {
+      id: "ui-pantalla", title: "Tu primera pantalla", minutes: 6, space: "ui",
+      goal: "Crear un frame, llenarlo con elementos y ordenarlos con auto layout.",
+      theory: [{ title: "Frames y auto layout", body: [
+        "Un frame es una pantalla (o un contenedor dentro de ella). Todo lo que dibujas vive dentro de un frame.",
+        "Auto layout ordena los hijos como una fila o columna con espacio fijo entre ellos, y se reajusta solo si cambias el texto. Es la base de diseños que se adaptan.",
+      ], tip: "Piensa en cajas dentro de cajas: pantalla → sección → botón." }],
+      project: P("pantalla", 1200, 800),
+      steps: [
+        { id: "frame", say: "Elige Frame (F) y dibuja una pantalla en el lienzo.", hint: "Pulsa F y arrastra en el lienzo.", target: '[data-tool="frame"], [title^="Frame"]', done: grew((n) => n.type === "frame") },
+        { id: "text", say: "Añade un texto (T) dentro de la pantalla.", hint: "Pulsa T, haz clic dentro del frame y escribe.", done: grew((n) => n.type === "text") },
+        { id: "rect", say: "Dibuja un rectángulo (R) que sirva de botón.", hint: "Pulsa R y arrastra dentro del frame.", done: grew((n) => n.type === "rect") },
+        { id: "al", say: "Selecciona el frame y activa Auto layout en el panel de diseño.", why: "Así los elementos se ordenan solos.", hint: "Panel derecho → «Auto layout» (o Shift+A).", done: (c) => nodeCount(c.doc, (n) => !!n.layout) > nodeCount(c.base, (n) => !!n.layout) },
+      ],
+      recap: ["Todo vive dentro de frames.", "Auto layout ordena los elementos y se adapta."],
+    },
+    {
+      id: "ui-componentes", title: "Componentes y prototipo", minutes: 7, space: "ui",
+      goal: "Reutilizar un botón como componente y conectar dos pantallas en un prototipo.",
+      theory: [{ title: "Diseña una vez, reutiliza", body: [
+        "Un componente es un elemento maestro (un botón, una tarjeta). Sus instancias se actualizan solas si cambias el maestro: coherencia sin repetir trabajo.",
+        "Un prototipo enlaza pantallas: «al tocar este botón, ir a la pantalla 2». Sirve para probar el flujo antes de programar.",
+      ] }],
+      project: P("componentes", 1200, 800),
+      steps: [
+        { id: "frame", say: "Dibuja un frame y un rectángulo dentro para el botón.", hint: "F para el frame, R para el rectángulo.", done: (c) => nodeCount(c.doc, (n) => n.type === "frame") >= 1 && nodeCount(c.doc, (n) => n.type === "rect") >= 1 },
+        { id: "comp", say: "Selecciona el botón y conviértelo en componente (Ctrl/⌘ Alt K).", hint: "Clic derecho o panel → «Crear componente».", done: (c) => Object.keys(c.doc.ui?.components ?? {}).length > Object.keys(c.base.ui?.components ?? {}).length },
+        { id: "inst", say: "Crea una instancia del componente desde la pestaña Componentes.", hint: "Panel izquierdo → Componentes → arrastra o haz clic en el componente.", done: grew((n) => n.type === "instance") },
+        { id: "proto", say: "Abre la pestaña Prototipo y conecta el botón a otra pantalla.", hint: "Pestaña «Prototipo»: arrastra la flecha del botón hasta otro frame.", done: (c) => nodes(c.doc).some((n) => n.interactions.length) && !nodes(c.base).some((n) => n.interactions.length) },
+      ],
+      recap: ["Los componentes mantienen coherencia.", "Las instancias se actualizan con el maestro.", "Los prototipos prueban el flujo."],
+    },
+  ],
+};
+
+export const marca: Course = {
+  id: "marca", title: "Marca y contenido", space: "marca", level: "Principiante",
+  blurb: "Paleta, tipografía y kit de marca; después, publicaciones coherentes para redes.",
+  lessons: [
+    {
+      id: "marca-kit", title: "Tu kit de marca", minutes: 6, space: "marca",
+      goal: "Definir colores y tipografías de una marca para reutilizarlos en todo.",
+      theory: [{ title: "Coherencia = reconocimiento", body: [
+        "Una marca se reconoce por repetir lo mismo: unos pocos colores, dos tipografías (una para títulos y otra para texto) y un logo. El kit de marca los guarda juntos.",
+        "Una buena paleta: un color principal, uno de apoyo y neutros. El resto sobra.",
+      ], tip: "Regla 60-30-10: 60 % color dominante, 30 % secundario, 10 % acento." }],
+      project: P("marca", 1200, 630),
+      steps: [
+        { id: "name", say: "Pon nombre a tu marca en el kit.", hint: "Pestaña «Kit de marca» → campo «Nombre de la marca».", target: '[data-testid="kit-name"]', done: (c) => c.doc.brand?.name !== c.base.brand?.name },
+        { id: "color", say: "Añade un color a la paleta.", hint: "Botón «Agregar color».", target: '[data-testid="kit-add-color"]', done: (c) => brandColors(c.doc) > brandColors(c.base) },
+        { id: "font", say: "Elige otra tipografía para los títulos.", hint: "Desplegable «Tipografía de títulos».", done: (c) => J(c.doc.brand?.fonts) !== J(c.base.brand?.fonts) },
+      ],
+      recap: ["Pocos colores y dos tipografías dan coherencia.", "El kit se reutiliza en Contenido y UI."],
+    },
+    {
+      id: "contenido-carrusel", title: "Carrusel para redes", minutes: 5, space: "contenido",
+      goal: "Crear un carrusel de varias láminas con tu marca.",
+      theory: [{ title: "Contar en láminas", body: [
+        "Un carrusel cuenta una historia en pasos: portada que engancha, contenido (una idea por lámina) y cierre con llamada a la acción.",
+        "Mantén el mismo estilo en todas las láminas: así se siente una sola pieza.",
+      ] }],
+      project: P("carrusel", 1080, 1350),
+      steps: [
+        { id: "make", say: "Crea un carrusel desde el panel de Contenido.", hint: "Sección «Carrusel» → botón de crear carrusel.", target: '[data-testid="make-carousel"]', done: (c) => (c.doc.content?.carousels.length ?? 0) > (c.base.content?.carousels.length ?? 0) },
+        { id: "more", say: "Fíjate en que cada lámina es una mesa: exporta o edita su texto.", hint: "Haz clic en una lámina y edita el título.", manual: true, done: () => false },
+      ],
+      recap: ["Portada, contenido y cierre estructuran la historia.", "Un estilo único une las láminas."],
+    },
+  ],
+};
+
+export const teoria: Course = {
+  id: "teoria", title: "Fundamentos de diseño", space: "general", level: "Principiante",
+  blurb: "Composición, color y tipografía con ejercicios cortos sobre una foto.",
+  lessons: [
+    {
+      id: "teoria-composicion", title: "Composición: reglas de tercios", minutes: 5, space: "foto",
+      goal: "Colocar el punto de interés donde el ojo lo busca.",
+      theory: [{ title: "Tercios y jerarquía", body: [
+        "Divide la imagen en 3×3. Los puntos donde se cruzan las líneas son lugares fuertes para el sujeto principal; centrar todo suele verse estático.",
+        "Deja espacio hacia donde mira o se mueve el sujeto, y usa un elemento dominante: si todo pesa igual, nada destaca.",
+      ], tip: "Prueba: entrecierra los ojos. Lo que aún se ve es tu jerarquía." }],
+      project: P("composición"), setup: withSunset(),
+      steps: [
+        { id: "grid", say: "Muestra reglas y guías: Ver → Reglas (Ctrl/⌘ R).", hint: "Menú Ver → Reglas.", done: (c) => c.app.showRulers },
+        { id: "shape", say: "Dibuja una forma pequeña en un punto de tercio (a 1/3 del ancho y 1/3 del alto).", hint: "Pulsa U y arrastra: el ancho es 1200, así que 1/3 = 400; el alto es 800, 1/3 ≈ 267.", done: added("shape") },
+        { id: "text", say: "Añade un texto cerca de esa forma, alineado a ella.", hint: "T y clic cerca de la forma.", done: added("text") },
+      ],
+      recap: ["Los tercios dan equilibrio dinámico.", "Un elemento dominante crea jerarquía."],
+    },
+    {
+      id: "teoria-color", title: "Color: contraste y armonía", minutes: 5, space: "foto",
+      goal: "Elegir colores que se lean y combinen.",
+      theory: [{ title: "Contraste y armonía", body: [
+        "El contraste de claridad decide la legibilidad: texto oscuro sobre claro o al revés. El color por sí solo no basta: dos colores distintos con la misma claridad vibran y cansan.",
+        "Armonías sencillas: análogos (vecinos en la rueda), complementarios (opuestos: azul y naranja) o monocromáticos (un tono en varias claridades).",
+      ], tip: "Para un texto normal busca un contraste de al menos 4,5:1 (norma de accesibilidad)." }],
+      project: P("color"), setup: (d) => withRect(withSunset()(d) as StudioDocument, 300, 300, "#1d4ed8", 600, 200),
+      steps: [
+        { id: "fill", say: "Cambia el color de la forma por su complementario (naranja frente al azul).", hint: "Selecciona la forma y cambia «Relleno».", done: changed((n, w) => n.kind === "shape" && w.kind === "shape" && n.fill !== w.fill) },
+        { id: "text", say: "Añade un texto y comprueba si se lee: ajusta su color hasta que contraste.", hint: "T, clic en la forma, escribe; cambia el color del texto.", done: added("text") },
+      ],
+      recap: ["Contraste de claridad = legibilidad.", "Complementarios dan energía; análogos, calma."],
+    },
+    {
+      id: "teoria-tipografia", title: "Tipografía: jerarquía", minutes: 5, space: "foto",
+      goal: "Combinar tamaños y pesos para guiar la lectura.",
+      theory: [{ title: "Tres niveles bastan", body: [
+        "Título (grande y grueso), subtítulo (mediano) y texto (pequeño). La diferencia clara entre niveles es lo que ordena la lectura.",
+        "Usa como máximo dos familias tipográficas. Para variar, cambia tamaño o peso antes que añadir otra fuente.",
+      ] }],
+      project: P("tipografía"), setup: withSunset(),
+      steps: [
+        { id: "t1", say: "Escribe un título grande y en negrita.", hint: "T, clic y escribe; sube el tamaño y activa negrita.", done: added("text") },
+        { id: "t2", say: "Añade un subtítulo más pequeño debajo.", hint: "Otro texto con tamaño menor.", done: (c) => c.doc.layers.filter((l) => l.kind === "text").length >= 2 && added("text")(c) },
+      ],
+      recap: ["Tres niveles claros ordenan la lectura.", "Dos familias como máximo."],
+    },
+  ],
+};

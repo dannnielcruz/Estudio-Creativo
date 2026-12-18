@@ -4,9 +4,10 @@ import { foto } from "./foto";
 import { vector } from "./vector";
 import { revelado } from "./revelado";
 import { vectorizar, video, motion } from "./medios";
+import { ui, marca, teoria } from "./diseno";
 
 /** Para añadir un curso: crear `courses/<tema>.ts` y registrarlo aquí. */
-export const COURSES: Course[] = [empieza, foto, vector, revelado, vectorizar, video, motion];
+export const COURSES: Course[] = [empieza, foto, vector, revelado, vectorizar, video, motion, ui, marca, teoria];
 
 export function findLesson(courseId: string, lessonId: string) {
   const course = COURSES.find((c) => c.id === courseId);

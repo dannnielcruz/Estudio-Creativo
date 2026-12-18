@@ -109,3 +109,46 @@ test.describe("escuela: cursos de medios", () => {
     await expect(page.getByTestId("teacher-say")).toContainText("segundo título", { timeout: 5000 });
   });
 });
+
+test.describe("escuela: diseño y marca", () => {
+  const start = async (page: any, id: string) => {
+    await page.getByTestId("school-open").click();
+    await page.getByTestId(`lesson-${id}`).click();
+    await page.getByTestId("school-start").click();
+  };
+
+  test("UI detecta frame, texto y auto layout", async ({ page }) => {
+    await boot(page);
+    await start(page, "ui-pantalla");
+    await expect(page.getByTestId("teacher-say")).toContainText("Frame");
+    const f = await page.evaluate(() => {
+      const { uiActions } = (window as any).__studio;
+      uiActions.ensureUi();
+      return uiActions.createNode("frame", null, { x: 0, y: 0, w: 300, h: 200 });
+    });
+    await expect(page.getByTestId("teacher-say")).toContainText("texto");
+    await page.evaluate((f) => (window as any).__studio.uiActions.createNode("text", f, { w: 100, h: 30 }), f);
+    await expect(page.getByTestId("teacher-say")).toContainText("rectángulo");
+  });
+
+  test("Marca detecta colores añadidos y Fundamentos detecta reglas", async ({ page }) => {
+    await boot(page);
+    await start(page, "marca-kit");
+    await expect(page.getByTestId("teacher-say")).toContainText("nombre");
+    await page.getByTestId("teacher-skip").click();
+    await expect(page.getByTestId("teacher-say")).toContainText("color");
+    await page.evaluate(async (DOC) => {
+      const D: any = await import(/* @vite-ignore */ DOC);
+      (window as any).__studio.useApp.getState().commit("Color", (d: any) => D.addBrandColor(d, "#ff8800", "Naranja"));
+    }, DOC);
+    await expect(page.getByTestId("teacher-say")).toContainText("tipografía");
+    await page
+      .getByTestId("teacher-exit")
+      .or(page.getByRole("button", { name: "Salir de la lección" }))
+      .click();
+    await start(page, "teoria-composicion");
+    await expect(page.getByTestId("teacher-say")).toContainText("reglas");
+    await page.evaluate(() => (window as any).__studio.useApp.getState().setShowRulers(true));
+    await expect(page.getByTestId("teacher-say")).toContainText("forma pequeña");
+  });
+});

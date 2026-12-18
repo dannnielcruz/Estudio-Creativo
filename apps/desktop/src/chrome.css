@@ -94,7 +94,7 @@ select:active { background-color:var(--surface3); }
 }
 
 /* ---- Barra superior compacta: en ventanas estrechas solo la pestaña activa muestra su nombre ---- */
-@media (max-width:1480px) {
+@media (max-width:1720px) {
   .switcher.has-active .ws-tab:not(.active) > span { display:none; }
   .ws-tab { padding:0 var(--sp-3); }
 }

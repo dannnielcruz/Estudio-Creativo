@@ -7,6 +7,7 @@ import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
 import { Section } from "./Panels";
+import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
   alignSelection, distributeSelection, duplicateSelection, deleteSelection, exportSvgFile, flipSelection, moveSelectionTo, reorderSelection,
@@ -79,7 +80,10 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
         </div>
       </div>
       {mode === "solid" && (
-        <label className="opt">Color<input type="color" value={paint as string} onChange={(e) => onChange(e.target.value, true)} onBlur={onDone} /></label>
+        <>
+          <label className="opt">Color<input type="color" value={paint as string} onChange={(e) => onChange(e.target.value, true)} onBlur={onDone} /></label>
+          <BrandDots current={paint as string} onPick={(c) => { onChange(c, false); }} />
+        </>
       )}
       {g && (
         <div className="grad">

@@ -1,4 +1,4 @@
-export type WorkspaceId = "foto" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca";
+export type WorkspaceId = "foto" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca" | "contenido";
 
 export interface WorkspaceInfo {
   id: WorkspaceId;
@@ -27,6 +27,8 @@ export const WORKSPACES: WorkspaceInfo[] = [
     icon: "play", createTitle: "Crear una animación", presetGroup: "video", presetId: "hd" },
   { id: "ui", label: "UI / Web", tagline: "Diseña apps y sitios web", accent: "#22c55e", ready: true,
     icon: "layout", createTitle: "Diseñar una app o sitio web", presetGroup: "web", presetId: "web-desktop" },
+  { id: "contenido", label: "Contenido", tagline: "Publicaciones para redes e íconos de app", accent: "#e5484d", ready: true,
+    icon: "share", createTitle: "Crear publicaciones para redes o íconos", presetGroup: "social", presetId: "ig-post" },
   { id: "marca", label: "Marca y paletas", tagline: "Colores, tipografías y marca", accent: "#f97316", ready: true,
     icon: "palette", createTitle: "Crear una paleta o identidad de marca", presetGroup: "web", presetId: "og" },
 ];

@@ -44,7 +44,7 @@
 
   /* Acentos por espacio (desaturados ~20%) */
   --ws-foto: #4e86e3; --ws-vector: #de9822; --ws-revelado: #24a899; --ws-video: #a865e7;
-  --ws-motion: #dc5899; --ws-ui: #32b562; --ws-marca: #e2772d;
+  --ws-motion: #dc5899; --ws-ui: #32b562; --ws-marca: #e2772d; --ws-contenido: #dc5a5f;
 
   --danger: #c2362b; --on-danger: #ffffff; --danger-soft: color-mix(in srgb, #c2362b 12%, transparent);
   --focus-w: 3px;
@@ -96,6 +96,7 @@
 [data-workspace="motion"]   { --accent: var(--ws-motion);   --accent-strong: #d02c7d; --accent-dark: #dc5899; }
 [data-workspace="ui"]       { --accent: var(--ws-ui);       --accent-strong: #248146; --accent-dark: #32b562; }
 [data-workspace="marca"]    { --accent: var(--ws-marca);    --accent-strong: #b45819; --accent-dark: #e2772d; }
+[data-workspace="contenido"] { --accent: var(--ws-contenido); --accent-strong: #c42b36; --accent-dark: #ef6a6f; }
 [data-workspace="home"]     { --accent: var(--brand); --accent-strong: var(--brand-strong); --accent-dark: #a28df5; }
 :root[data-theme="light"] .app { --accent-text: var(--accent-strong); }
 :root[data-theme="dark"]  .app { --accent-text: var(--accent-dark, var(--accent)); }

@@ -10,6 +10,7 @@ import { exportSelectedFrame, importImageInto } from "./uiActions";
 import { importSvgFile } from "./vectorActions";
 import { VideoWorkspace } from "./video/VideoWorkspace";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
+import { ContentWorkspace } from "./content/ContentWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBlob } from "./render";
 import { pickFiles, saveFile } from "./platform";
@@ -153,6 +154,7 @@ export default function App() {
       )}
       {editor && workspace === "foto" && <PhotoWorkspace />}
       {editor && workspace === "marca" && <BrandWorkspace />}
+      {editor && workspace === "contenido" && <ContentWorkspace />}
       {editor && workspace === "vector" && <VectorWorkspace />}
       {editor && workspace === "revelado" && <RevealWorkspace />}
       {editor && workspace === "video" && <VideoWorkspace />}

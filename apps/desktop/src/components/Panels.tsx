@@ -4,6 +4,7 @@ import { useFlip } from "../chrome/flip";
 import { BLEND_MODES, type Layer } from "@estudio/document";
 import { useApp } from "../store";
 import { Icon } from "./Icon";
+import { BrandDots } from "./BrandDots";
 
 const BLEND_ES: Record<string, string> = {
   normal: "Normal", multiply: "Multiplicar", screen: "Trama", overlay: "Superponer", darken: "Oscurecer", lighten: "Aclarar",
@@ -114,6 +115,7 @@ export function PropertiesPanel() {
         <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
         <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
           <label className="opt">Color<input type="color" value={l.color} onChange={(e) => patchLayer(l.id, { color: e.target.value }, "Color de texto", true)} onBlur={() => useApp.getState().endPreview("Color de texto")} /></label></div>
+        <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />
         <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="row"><button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
@@ -121,6 +123,7 @@ export function PropertiesPanel() {
       {l.kind === "shape" && (<>
         <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
         {l.shape !== "line" && <label className="opt">Relleno<input type="color" value={l.fill ?? "#000000"} onChange={(e) => patchLayer(l.id, { fill: e.target.value }, "Relleno", true)} onBlur={() => useApp.getState().endPreview("Relleno")} /></label>}
+        {l.shape !== "line" && <BrandDots current={l.fill} onPick={(c) => patchLayer(l.id, { fill: c }, "Relleno de marca")} />}
         <label className="opt">Borde<input type="color" value={l.stroke ?? "#000000"} onChange={(e) => patchLayer(l.id, { stroke: e.target.value, strokeWidth: l.strokeWidth || 4 }, "Borde", true)} onBlur={() => useApp.getState().endPreview("Borde")} /></label>
         <div className="grid2">{num("Grosor", "strokeWidth", l.strokeWidth, 0)}{l.shape === "rect" && num("Esquinas", "radius", l.radius, 0)}</div>
       </>)}

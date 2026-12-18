@@ -23,7 +23,6 @@ function useVideoKeys() {
       const st = useApp.getState(); if (st.screen !== "editor" || st.workspace !== "video") return;
       const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && k === "d") { e.preventDefault(); duplicateSelected(); return; }
-      if (mod && k === "k") { e.preventDefault(); splitAtPlayhead(); return; }
       if (mod && k === "e") { e.preventDefault(); useVideo.getState().set({ exportOpen: true }); return; }
       if (mod) return;
       const ui = useVideo.getState();

@@ -1,0 +1,124 @@
+import type { WorkspaceId } from "../workspaces";
+import { WORKSPACES } from "../workspaces";
+import { useApp } from "../store";
+import { usePalette } from "../search/paletteStore";
+import { usePhotoDialog } from "../photoOps";
+import { toggleClip } from "../maskOps";
+import { reorderSelection, selectIds } from "../vectorActions";
+import { useUi } from "../uiStore";
+import { useVideo } from "../video/videoStore";
+import { useShortcuts } from "./dialogStore";
+
+export interface Shortcut {
+  ws: "global" | WorkspaceId;
+  group: string;
+  label: string;
+  /** Combinación (ver keys.ts). Varias se separan con " / ". */
+  keys: string;
+  /** Con `run` la combinación la atiende el despachador central; sin `run` la atiende el propio espacio (solo se lista). */
+  run?: () => void;
+  /** Funciona también con el cursor en un campo de texto. */
+  inText?: boolean;
+}
+
+const app = () => useApp.getState();
+const goTo = (i: number) => { const w = WORKSPACES[i]; const s = app(); if (w && s.screen === "editor" && s.doc) s.switchWorkspace(w.id); };
+
+export const SHORTCUTS: Shortcut[] = [
+  // ---- En todos los modos ----
+  { ws: "global", group: "Buscar y ayuda", label: "Buscar cualquier función", keys: "mod+k", inText: true },
+  { ws: "global", group: "Buscar y ayuda", label: "Buscar cualquier función (como en el navegador)", keys: "mod+f", inText: true, run: () => usePalette.getState().toggle() },
+  { ws: "global", group: "Buscar y ayuda", label: "Mostrar esta lista de atajos", keys: "mod+/", inText: true, run: () => useShortcuts.getState().toggle() },
+  { ws: "global", group: "Archivo", label: "Nuevo proyecto", keys: "mod+n" },
+  { ws: "global", group: "Archivo", label: "Abrir", keys: "mod+o" },
+  { ws: "global", group: "Archivo", label: "Guardar", keys: "mod+s" },
+  { ws: "global", group: "Archivo", label: "Guardar como…", keys: "mod+shift+s" },
+  { ws: "global", group: "Edición", label: "Deshacer", keys: "mod+z" },
+  { ws: "global", group: "Edición", label: "Rehacer", keys: "mod+shift+z / mod+y" },
+  { ws: "global", group: "Ventana", label: "Mostrar u ocultar el panel derecho", keys: "mod+." },
+  { ws: "global", group: "Ventana", label: "Modo enfoque (salir con Esc)", keys: "mod+\\" },
+  { ws: "global", group: "Ventana", label: "Imagen con IA", keys: "mod+shift+i" },
+  ...WORKSPACES.map<Shortcut>((w, i) => ({ ws: "global", group: "Cambiar de modo", label: `Ir a ${w.label}`, keys: `mod+alt+${i + 1}`, run: () => goTo(i) })),
+
+  // ---- Foto (Photoshop) ----
+  ...([["V", "Mover"], ["M", "Marco"], ["L", "Lazo"], ["W", "Varita mágica"], ["B", "Pincel"], ["E", "Borrador"], ["T", "Texto"], ["U", "Formas"], ["C", "Recortar"], ["Z", "Zoom"], ["H", "Mano"], ["G", "Degradado"], ["K", "Bote de pintura"], ["I", "Cuentagotas"], ["S", "Sello de clonar"], ["R", "Dedo (difuminar)"], ["O", "Esquivar / quemar"], ["J", "Curación puntual"], ["Q", "Pincel corrector"], ["Y", "Ojos rojos"]] as const).map<Shortcut>(([k, l]) => ({ ws: "foto", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "foto", group: "Color y pincel", label: "Intercambiar colores de frente y fondo", keys: "x" },
+  { ws: "foto", group: "Color y pincel", label: "Pincel más pequeño / más grande", keys: "[ / ]" },
+  { ws: "foto", group: "Capas", label: "Duplicar capa", keys: "mod+j" },
+  { ws: "foto", group: "Capas", label: "Borrar capa (o el contenido de la selección)", keys: "del" },
+  { ws: "foto", group: "Capas", label: "Recortar a la capa inferior / liberar", keys: "mod+alt+g", run: () => { if (app().activeLayerId) toggleClip(); } },
+  { ws: "foto", group: "Selección", label: "Seleccionar todo", keys: "mod+a" },
+  { ws: "foto", group: "Selección", label: "Deseleccionar", keys: "mod+d" },
+  { ws: "foto", group: "Edición", label: "Copiar / cortar / pegar", keys: "mod+c / mod+x / mod+v" },
+  { ws: "foto", group: "Imagen", label: "Transformar capa", keys: "mod+t", run: () => { if (app().doc) usePhotoDialog.getState().open("transform"); } },
+  { ws: "foto", group: "Imagen", label: "Tamaño de imagen", keys: "mod+alt+i", run: () => { if (app().doc) usePhotoDialog.getState().open("imageSize"); } },
+  { ws: "foto", group: "Imagen", label: "Tamaño de lienzo", keys: "mod+alt+c", run: () => { if (app().doc) usePhotoDialog.getState().open("canvasSize"); } },
+  { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
+  { ws: "foto", group: "Vista", label: "Mostrar u ocultar la cuadrícula", keys: "mod+'", run: () => app().setGridSize(app().gridSize > 0 ? 0 : 50) },
+
+  // ---- Vector (Illustrator) ----
+  ...([["V", "Selección"], ["A", "Selección directa"], ["P", "Pluma"], ["U", "Formas"], ["T", "Texto"], ["O", "Mesa de trabajo"], ["H", "Mano"], ["Z", "Zoom"]] as const).map<Shortcut>(([k, l]) => ({ ws: "vector", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "vector", group: "Dibujo", label: "Terminar el trazado de la pluma", keys: "enter" },
+  { ws: "vector", group: "Dibujo", label: "Quitar el último punto / cancelar", keys: "backspace / esc" },
+  { ws: "vector", group: "Dibujo", label: "Mover la vista", keys: "space" },
+  { ws: "vector", group: "Objetos", label: "Agrupar / desagrupar", keys: "mod+g / mod+shift+g" },
+  { ws: "vector", group: "Objetos", label: "Duplicar", keys: "mod+j" },
+  { ws: "vector", group: "Objetos", label: "Borrar", keys: "del" },
+  { ws: "vector", group: "Objetos", label: "Mover 1 px (10 px con Mayús)", keys: "left / right / up / down" },
+  { ws: "vector", group: "Orden", label: "Subir un nivel", keys: "mod+]", run: () => reorderSelection(1) },
+  { ws: "vector", group: "Orden", label: "Bajar un nivel", keys: "mod+[", run: () => reorderSelection(-1) },
+  { ws: "vector", group: "Orden", label: "Traer al frente", keys: "mod+shift+]", run: () => reorderSelection("top") },
+  { ws: "vector", group: "Orden", label: "Enviar al fondo", keys: "mod+shift+[", run: () => reorderSelection("bottom") },
+  { ws: "vector", group: "Selección", label: "Seleccionar todo", keys: "mod+a" },
+  { ws: "vector", group: "Selección", label: "Deseleccionar", keys: "mod+shift+a / mod+d", run: () => selectIds([]) },
+
+  // ---- Revelado (Lightroom) ----
+  { ws: "revelado", group: "Comparar", label: "Mantener para ver el antes", keys: "\\" },
+
+  // ---- Video (Premiere / Final Cut) ----
+  { ws: "video", group: "Reproducción", label: "Reproducir / pausar", keys: "space" },
+  { ws: "video", group: "Reproducción", label: "Retroceder (repite para acelerar)", keys: "j" },
+  { ws: "video", group: "Reproducción", label: "Pausa", keys: "k" },
+  { ws: "video", group: "Reproducción", label: "Avanzar (repite para acelerar)", keys: "l" },
+  { ws: "video", group: "Reproducción", label: "Fotograma anterior / siguiente", keys: "left / right" },
+  { ws: "video", group: "Reproducción", label: "Un segundo atrás / adelante", keys: "shift+left / shift+right" },
+  { ws: "video", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
+  { ws: "video", group: "Edición", label: "Cortar en el cabezal", keys: "s" },
+  { ws: "video", group: "Edición", label: "Duplicar clip", keys: "mod+d" },
+  { ws: "video", group: "Edición", label: "Borrar clip", keys: "del" },
+  { ws: "video", group: "Edición", label: "Borrar y cerrar el hueco", keys: "shift+del" },
+  { ws: "video", group: "Edición", label: "Poner o quitar marcador", keys: "m" },
+  { ws: "video", group: "Herramientas", label: "Selección", keys: "v" },
+  { ws: "video", group: "Herramientas", label: "Cuchilla", keys: "c" },
+  { ws: "video", group: "Herramientas", label: "Activar o desactivar el imán", keys: "n" },
+  { ws: "video", group: "Línea de tiempo", label: "Acercar", keys: "=", run: () => { const v = useVideo.getState(); v.set({ pps: Math.min(400, Math.round(v.pps * 1.25)) }); } },
+  { ws: "video", group: "Línea de tiempo", label: "Alejar", keys: "-", run: () => { const v = useVideo.getState(); v.set({ pps: Math.max(10, Math.round(v.pps / 1.25)) }); } },
+  { ws: "video", group: "Archivo", label: "Exportar video", keys: "mod+e" },
+
+  // ---- Motion (After Effects) ----
+  { ws: "motion", group: "Reproducción", label: "Reproducir / pausar", keys: "space" },
+  { ws: "motion", group: "Reproducción", label: "Fotograma anterior / siguiente", keys: "left / right" },
+  { ws: "motion", group: "Reproducción", label: "10 fotogramas atrás / adelante", keys: "shift+left / shift+right" },
+  { ws: "motion", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
+  { ws: "motion", group: "Animación", label: "Borrar fotogramas clave seleccionados", keys: "del" },
+
+  // ---- UI / Web (Figma) ----
+  ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "ui", group: "Objetos", label: "Agrupar / desagrupar", keys: "mod+g / mod+shift+g" },
+  { ws: "ui", group: "Objetos", label: "Duplicar", keys: "mod+d" },
+  { ws: "ui", group: "Objetos", label: "Borrar", keys: "del" },
+  { ws: "ui", group: "Objetos", label: "Auto layout", keys: "shift+a" },
+  { ws: "ui", group: "Objetos", label: "Crear componente", keys: "mod+alt+k" },
+  { ws: "ui", group: "Objetos", label: "Editar el texto seleccionado", keys: "enter" },
+  { ws: "ui", group: "Objetos", label: "Mover 1 px (10 px con Mayús)", keys: "left / right / up / down" },
+  { ws: "ui", group: "Orden", label: "Subir / bajar un nivel", keys: "mod+] / mod+[" },
+  { ws: "ui", group: "Orden", label: "Traer al frente / enviar al fondo", keys: "mod+shift+] / mod+shift+[" },
+  { ws: "ui", group: "Vista", label: "Ajustar a la pantalla", keys: "mod+0 / shift+1", run: () => useUi.getState().fit() },
+  { ws: "ui", group: "Vista", label: "Reproducir el prototipo", keys: "mod+enter" },
+  { ws: "ui", group: "Selección", label: "Quitar la selección", keys: "esc" },
+];
+
+export const SHORTCUT_SCOPES: { id: "global" | WorkspaceId; label: string }[] = [
+  { id: "global", label: "Todos los modos" },
+  ...WORKSPACES.filter((w) => SHORTCUTS.some((s) => s.ws === w.id)).map((w) => ({ id: w.id, label: w.label })),
+];

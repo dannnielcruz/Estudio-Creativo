@@ -1,0 +1,17 @@
+.sc-backdrop { position:fixed; inset:0; z-index:90; display:grid; place-items:center; background:color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.sc-dialog { width:min(720px, calc(100vw - 48px)); max-height:min(640px, calc(100vh - 64px)); display:flex; flex-direction:column; background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-lg); box-shadow:var(--island-shadow), var(--shadow-lg); overflow:hidden; }
+.sc-head { display:flex; align-items:center; justify-content:space-between; padding:var(--sp-3) var(--sp-4); }
+.sc-head h2 { margin:0; font-size:var(--fs-lg, 16px); }
+.sc-search { display:flex; align-items:center; gap:var(--sp-2); margin:0 var(--sp-4); padding:0 var(--sp-3); min-height:var(--h-md); border-radius:var(--r-md); background:var(--surface2); color:var(--muted); }
+.sc-search input { flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--text); font:inherit; }
+.sc-tabs { display:flex; flex-wrap:wrap; gap:var(--sp-1); padding:var(--sp-3) var(--sp-4) 0; }
+.sc-tab { min-height:28px; padding:0 var(--sp-3); border-radius:var(--r-pill); color:var(--text-2); }
+.sc-tab.on { background:var(--accent-soft); color:var(--accent-text); }
+.sc-body { overflow:auto; padding:var(--sp-3) var(--sp-4) var(--sp-4); display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-4) var(--sp-5, 24px); align-items:start; }
+@media (max-width:640px) { .sc-body { grid-template-columns:1fr; } }
+.sc-group h3 { margin:0 0 var(--sp-1); font-size:var(--fs-sm); color:var(--muted); font-weight:600; }
+.sc-row { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); min-height:30px; font-size:var(--fs-sm); }
+.sc-keys { display:flex; flex-wrap:wrap; gap:var(--sp-1); justify-content:flex-end; align-items:center; }
+.sc-keys i { font-style:normal; color:var(--muted); margin-right:var(--sp-1); }
+.sc-empty { grid-column:1/-1; color:var(--muted); }
+.sc-foot { padding:var(--sp-2) var(--sp-4); font-size:var(--fs-sm); color:var(--muted); }

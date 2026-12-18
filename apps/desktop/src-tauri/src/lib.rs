@@ -39,6 +39,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(opener::Pending::default())
         .invoke_handler(tauri::generate_handler![
+            menu::set_mode_menus,
             opener::take_pending_opens,
             cloud::cloud_folders,
             cloud::cloud_list,

@@ -37,6 +37,10 @@ import { Icon } from "./components/Icon";
 import { Palette } from "./search/Palette";
 import { usePalette } from "./search/paletteStore";
 import { setAppActions } from "./search/appActions";
+import { ModeMenus } from "./components/PhotoMenus";
+import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
+import { useShortcutDispatch } from "./shortcuts/dispatch";
+import { startNativeMenus } from "./menus/native";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand", l: "lasso", w: "wand", g: "gradient", k: "bucket", i: "eyedropper", s: "clone", r: "smudge", o: "dodge", j: "spot", q: "heal", y: "redeye" };
@@ -115,6 +119,9 @@ export default function App() {
     setAppActions({ open: () => void onOpen(), save: () => void onSave(), exportAs: (t) => void onExport(t) });
     return () => setAppActions(null);
   }, [onOpen, onSave, onExport]);
+
+  useShortcutDispatch();
+  useEffect(() => startNativeMenus(), []);
 
   // Buscador: Ctrl/⌘ K funciona en cualquier pantalla, también con el foco en un campo de texto.
   useEffect(() => {
@@ -197,6 +204,7 @@ export default function App() {
           <button className="btn sm" onClick={() => fileActions.dismissDisk()} data-testid="disk-dismiss">Ignorar</button>
         </div>
       )}
+      {editor && workspace !== "foto" && <ModeMenus ws={workspace} />}
       {editor && workspace === "foto" && <PhotoWorkspace />}
       {editor && workspace === "marca" && <BrandWorkspace />}
       {editor && workspace === "contenido" && <ContentWorkspace />}
@@ -217,6 +225,7 @@ export default function App() {
       <PhotoDialog />
       <FilterDialog />
       <Palette />
+      <ShortcutsDialog />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

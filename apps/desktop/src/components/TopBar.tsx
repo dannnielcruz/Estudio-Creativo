@@ -58,7 +58,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         ))}
       </nav>
       <div className="topbar-right">
-        <button className="btn search-btn" onClick={() => usePalette.getState().show()} title="Buscar funciones (Ctrl/⌘ K)" data-testid="search-open"><Icon name="search" size={16} /> <span>Buscar</span> <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
+        <button className="btn search-btn" onClick={() => usePalette.getState().show()} title="Buscar funciones (Ctrl/⌘ K o F)" data-testid="search-open"><Icon name="search" size={16} /> <span>Buscar</span> <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
         {inEditor && doc && (
           <>
             <input className="doc-name" aria-label="Nombre del proyecto" style={{ width: `${Math.min(26, Math.max(9, doc.name.length + 2))}ch` }}

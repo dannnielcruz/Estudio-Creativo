@@ -28,3 +28,4 @@ export * from "./project/relink";
 export { base64ToBytes, bytesToDataUrl, dataUrlToBytes } from "./project/base64";
 export * from "./layerfx";
 export * from "./curvefit";
+export * from "./trace";

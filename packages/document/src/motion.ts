@@ -28,7 +28,16 @@ export interface LayerAnim {
   /** Visible desde `inT` hasta `outT` (null = fin de la composición). */
   inT: number;
   outT: number | null;
+  /** Mate de pista: otra capa de la composición recorta o enmascara a esta. */
+  matte?: LayerMatte;
 }
+
+export type MatteMode = "alpha" | "alphaInv" | "luma" | "lumaInv";
+export interface LayerMatte { layerId: string; mode: MatteMode }
+export const MATTE_MODES: { id: MatteMode; label: string }[] = [
+  { id: "alpha", label: "Alfa" }, { id: "alphaInv", label: "Alfa invertido" },
+  { id: "luma", label: "Luminosidad" }, { id: "lumaInv", label: "Luminosidad invertida" },
+];
 
 export interface Composition {
   id: string; name: string; fps: number; duration: number;
@@ -293,6 +302,21 @@ export function findKeyframe(doc: StudioDocument, compId: string | null, ref: Ke
 
 export function setLayerAnim(doc: StudioDocument, compId: string | null, layerId: string, patch: Partial<Pick<LayerAnim, "autoOrient" | "pathLayerId" | "inT" | "outT">>): StudioDocument {
   return withAnim(doc, compId, layerId, (a) => ({ ...a, ...patch }));
+}
+
+/** Asigna (o quita con `null`) el mate de pista de una capa. Una capa no puede ser su propio mate ni formar ciclos. */
+export function setMatte(doc: StudioDocument, compId: string | null, layerId: string, matte: LayerMatte | null): StudioDocument {
+  const c = activeOrId(doc, compId);
+  if (matte) {
+    if (matte.layerId === layerId || !doc.layers.some((l) => l.id === matte.layerId)) return doc;
+    // ciclo: la fuente no puede depender (por mate) de esta capa
+    let cur: string | undefined = matte.layerId; let guard = 0;
+    while (cur && guard++ < 100) { if (cur === layerId) return doc; cur = c.anims[cur]?.matte?.layerId; }
+  }
+  return withAnim(doc, compId, layerId, (a) => {
+    const { matte: _old, ...rest } = a; void _old;
+    return matte ? { ...rest, matte } : rest;
+  });
 }
 
 /** ¿`ancestor` es `id` o uno de sus principales? (evita ciclos al emparentar) */
@@ -614,6 +638,9 @@ export function sanitizeMotion(raw: unknown): Motion | undefined {
         parentId: typeof a?.parentId === "string" ? a.parentId : null,
         pathLayerId: typeof a?.pathLayerId === "string" ? a.pathLayerId : null,
         autoOrient: !!a?.autoOrient, inT: num(a?.inT, 0), outT: a?.outT == null ? null : num(a.outT, 0),
+        ...(a?.matte && typeof a.matte.layerId === "string" && a.matte.layerId !== lid
+          ? { matte: { layerId: a.matte.layerId, mode: (["alpha", "alphaInv", "luma", "lumaInv"].includes(a.matte.mode) ? a.matte.mode : "alpha") as MatteMode } }
+          : {}),
       };
     }
     return {

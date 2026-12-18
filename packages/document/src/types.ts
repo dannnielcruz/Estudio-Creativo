@@ -152,6 +152,10 @@ export interface Adjustments {
   exposure: number; contrast: number; highlights: number; shadows: number; whites: number; blacks: number;
   temperature: number; tint: number; vibrance: number; saturation: number;
   clarity: number; sharpen: number; vignette: number;
+  /** Neblina (−100 añade, +100 quita), textura, grano, reducción de ruido (0..100). */
+  dehaze: number; texture: number; grain: number; denoise: number;
+  /** Graduación de color: tono (0..360) y saturación (0..100) de sombras y de luces. */
+  toneShadowHue: number; toneShadowSat: number; toneHighHue: number; toneHighSat: number;
   curves: Curves;
   /** 8 bandas: rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta */
   hsl: HslBand[];

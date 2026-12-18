@@ -55,3 +55,4 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 20 — modo de documento CMYK (Editar → Documento en modo CMYK: vista de prueba permanente, colores imprimibles, PNG/JPG como se imprimen; píxeles siguen en RGB, ADR 0026, `.estudio` v21)
 - [x] Bloque 21 — objetos inteligentes vinculados a un archivo externo (escritorio; recarga al enfocar la ventana, lista de rutas permitidas persistente en Rust; ADR 0027, `.estudio` v22). Pendiente: contenido editable como documento anidado, canales CMYK editables
 - [x] Bloque 22 — Foto: curación puntual (J), pincel corrector (Q, Alt+clic origen) y ojos rojos (Y); ver `docs/paridad.md` (F2). Sin cambios de formato
+- [x] Bloque 23 — Revelado: neblina, textura, grano, reducción de ruido y graduación de color (`.estudio` v23, ADR 0028; `docs/paridad.md` R1)

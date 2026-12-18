@@ -189,9 +189,21 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
       <Section title="Mezclador de color"><HslPanel {...sp} /></Section>
       <Section title="Detalle">
         <AdjSlider k="clarity" label="Claridad" {...sp} />
+        <AdjSlider k="texture" label="Textura" {...sp} />
+        <AdjSlider k="dehaze" label="Quitar neblina" {...sp} />
         <AdjSlider k="sharpen" label="Nitidez" {...sp} />
+        <AdjSlider k="denoise" label="Reducir ruido" {...sp} />
       </Section>
-      <Section title="Efectos"><AdjSlider k="vignette" label="Viñeta" {...sp} /></Section>
+      <Section title="Graduación de color">
+        <AdjSlider k="toneShadowHue" label="Sombras: tono" {...sp} track="linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)" />
+        <AdjSlider k="toneShadowSat" label="Sombras: intensidad" {...sp} />
+        <AdjSlider k="toneHighHue" label="Luces: tono" {...sp} track="linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)" />
+        <AdjSlider k="toneHighSat" label="Luces: intensidad" {...sp} />
+      </Section>
+      <Section title="Efectos">
+        <AdjSlider k="grain" label="Grano" {...sp} />
+        <AdjSlider k="vignette" label="Viñeta" {...sp} />
+      </Section>
       <HistoryPanel />
     </aside>
   );

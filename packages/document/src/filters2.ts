@@ -126,3 +126,26 @@ export function median(d: Uint8ClampedArray, w: number, h: number, radius: numbe
   }
   return d;
 }
+
+/** Mínimo (extiende lo oscuro) o máximo (extiende lo claro) en un cuadrado; separable. Deja el alfa como está. */
+export function minMax(d: Uint8ClampedArray, w: number, h: number, radius: number, max: boolean) {
+  const r = Math.max(1, Math.min(20, Math.round(radius)));
+  const pass = (src: Uint8ClampedArray, horizontal: boolean) => {
+    const out = new Uint8ClampedArray(src);
+    const len = horizontal ? w : h, lines = horizontal ? h : w;
+    for (let line = 0; line < lines; line++) for (let i = 0; i < len; i++) {
+      const o = (horizontal ? line * w + i : i * w + line) * 4;
+      for (let c = 0; c < 3; c++) {
+        let v = max ? 0 : 255;
+        for (let k = Math.max(0, i - r); k <= Math.min(len - 1, i + r); k++) {
+          const q = src[(horizontal ? line * w + k : k * w + line) * 4 + c];
+          if (max ? q > v : q < v) v = q;
+        }
+        out[o + c] = v;
+      }
+    }
+    return out;
+  };
+  d.set(pass(pass(d, true), false));
+  return d;
+}

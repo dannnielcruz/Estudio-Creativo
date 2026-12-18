@@ -31,6 +31,7 @@ const FILTER_WORDS: Record<string, string> = {
   wave: "ondulacion ondas wave ripple agua distorsion zigzag",
   vignette: "vineta vignette oscurecer bordes esquinas foco centro efecto retrato",
   radialBlur: "desenfoque radial zoom blur giratorio velocidad centro explosion",
+  minmax: "minimo maximo erosionar dilatar erode dilate min max ensanchar lineas adelgazar expandir claros oscuros contraer",
   median: "mediana median quitar ruido reducir ruido limpiar manchas despeckle suavizar sal y pimienta",
   threshold: "umbral blanco negro puro alto contraste lineas silueta",
 };

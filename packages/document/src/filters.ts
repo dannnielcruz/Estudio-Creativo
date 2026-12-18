@@ -1,9 +1,9 @@
-import { edges, emboss, median, radialBlur, swirl, vignetteFilter, wave } from "./filters2";
+import { edges, emboss, median, minMax, radialBlur, swirl, vignetteFilter, wave } from "./filters2";
 
 /** Filtros de imagen puros sobre RGBA (Uint8ClampedArray). Operan en el lugar y devuelven el mismo arreglo. */
 
 export type FilterId = "blur" | "motionBlur" | "sharpen" | "noise" | "pixelate" | "invert" | "grayscale" | "posterize" | "threshold"
-  | "emboss" | "edges" | "swirl" | "wave" | "vignette" | "radialBlur" | "median";
+  | "emboss" | "edges" | "swirl" | "wave" | "vignette" | "radialBlur" | "median" | "minmax";
 
 export interface FilterParam { key: string; label: string; min: number; max: number; step: number; def: number; unit?: string }
 export interface FilterInfo { id: FilterId; label: string; params: FilterParam[] }
@@ -43,6 +43,9 @@ export const FILTERS: FilterInfo[] = [
   { id: "radialBlur", label: "Desenfoque radial", params: [
     { key: "amount", label: "Intensidad", min: 1, max: 100, step: 1, def: 30, unit: "%" },
     { key: "spin", label: "Giro (si no, zoom)", min: 0, max: 1, step: 1, def: 0 } ] },
+  { id: "minmax", label: "Mínimo / máximo", params: [
+    { key: "radius", label: "Radio", min: 1, max: 20, step: 1, def: 2, unit: " px" },
+    { key: "max", label: "Máximo (si no, mínimo)", min: 0, max: 1, step: 1, def: 0 } ] },
   { id: "median", label: "Mediana (quitar ruido)", params: [{ key: "radius", label: "Radio", min: 1, max: 4, step: 1, def: 1, unit: " px" }] },
 ];
 
@@ -186,5 +189,6 @@ export function applyFilter(id: FilterId, d: Uint8ClampedArray, w: number, h: nu
     case "vignette": return vignetteFilter(d, w, h, p.amount, p.size);
     case "radialBlur": return radialBlur(d, w, h, p.amount, p.spin >= 1);
     case "median": return median(d, w, h, p.radius);
+    case "minmax": return minMax(d, w, h, p.radius, p.max >= 0.5);
   }
 }

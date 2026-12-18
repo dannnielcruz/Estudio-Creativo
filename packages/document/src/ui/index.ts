@@ -11,3 +11,4 @@ export * from "./edit";
 export * from "./css";
 export * from "./svg";
 export * from "./demo";
+export * from "./snap";

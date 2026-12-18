@@ -3,4 +3,5 @@ import "./general";
 import "./tools";
 import "./photo";
 import "./spaces";
+import "./paridad";
 import "./presets";

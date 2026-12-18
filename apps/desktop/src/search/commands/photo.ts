@@ -25,6 +25,13 @@ const FILTER_WORDS: Record<string, string> = {
   invert: "invertir negativo invert colores opuestos",
   grayscale: "blanco y negro grises monocromo desaturar bn bw escala de grises",
   posterize: "posterizar cartel pocos colores poster",
+  emboss: "relieve emboss bajorrelieve grabado 3d textura metal",
+  edges: "detectar bordes contornos find edges lineas boceto dibujo a lapiz sketch",
+  swirl: "remolino espiral twirl torcer girar distorsion distorsionar",
+  wave: "ondulacion ondas wave ripple agua distorsion zigzag",
+  vignette: "vineta vignette oscurecer bordes esquinas foco centro efecto retrato",
+  radialBlur: "desenfoque radial zoom blur giratorio velocidad centro explosion",
+  median: "mediana median quitar ruido reducir ruido limpiar manchas despeckle suavizar sal y pimienta",
   threshold: "umbral blanco negro puro alto contraste lineas silueta",
 };
 

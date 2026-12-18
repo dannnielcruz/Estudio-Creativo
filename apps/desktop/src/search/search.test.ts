@@ -27,6 +27,13 @@ describe("buscador inteligente", () => {
 
   const cases: [string, string][] = [
     ["quitar fondo", "ia.quitar-fondo"],
+    ["quitar mancha de la piel", "herramienta.foto.spot"],
+    ["ojo rojo", "herramienta.foto.redeye"],
+    ["bajorrelieve", "filtro.emboss"],
+    ["pantalla verde", "video.croma"],
+    ["offset path", "vector.desplazar"],
+    ["poner bandera en el video", "video.marcador"],
+    ["dehaze", "revelado.local"],
     ["hacer transparente el fondo", "ia.quitar-fondo"],
     ["recortar persona", "ia.quitar-fondo"],
     ["remove background", "ia.quitar-fondo"],

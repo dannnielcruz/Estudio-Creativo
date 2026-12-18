@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  addInteraction, hitTest, moveNode, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
+  addInteraction, hitTest, moveNode, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
   type LNode, type UiData, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "../../store";
@@ -18,10 +18,24 @@ const HANDLES: { id: Handle; fx: number; fy: number; cursor: string }[] = [
 type Drag =
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; ids: string[]; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; moved: boolean }
-  | { kind: "resize"; id: string; handle: Handle; start: { x: number; y: number }; ui0: UiData; box0: { x: number; y: number; w: number; h: number }; moved: boolean; ratio: number }
+  | { kind: "resize"; id: string; handle: Handle; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; box0: { x: number; y: number; w: number; h: number }; moved: boolean; ratio: number }
   | { kind: "create"; type: UiNodeType; start: { x: number; y: number }; container: LNode | null }
   | { kind: "marquee"; start: { x: number; y: number } }
   | { kind: "connect"; from: string; node: string };
+
+/** Caja que envuelve a los nodos movidos, con el desplazamiento dado. */
+function boxOf(ls: LNode[], dx: number, dy: number): SnapBox {
+  const x0 = Math.min(...ls.map((l) => l.ax)), y0 = Math.min(...ls.map((l) => l.ay));
+  const x1 = Math.max(...ls.map((l) => l.ax + l.w)), y1 = Math.max(...ls.map((l) => l.ay + l.h));
+  return { x: x0 + dx, y: y0 + dy, w: x1 - x0, h: y1 - y0 };
+}
+/** Cajas de todos los nodos de la página salvo los excluidos y sus descendientes (blancos del imán). */
+function othersOf(layouts: LNode[], exclude: Set<string>): SnapBox[] {
+  const out: SnapBox[] = [];
+  const walk = (l: LNode) => { if (exclude.has(l.id)) return; if (l.node.visible) out.push({ x: l.ax, y: l.ay, w: l.w, h: l.h }); l.children.forEach(walk); };
+  layouts.forEach(walk);
+  return out;
+}
 
 export function UiCanvas() {
   const doc = useApp((s) => s.doc); const ui = doc?.ui;
@@ -29,6 +43,7 @@ export function UiCanvas() {
   const ref = useRef<HTMLDivElement>(null); const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null); const space = useRef(false);
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [guides, setGuides] = useState<SnapGuide[]>([]);
   const [link, setLink] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
 
@@ -114,10 +129,17 @@ export function UiCanvas() {
     if (d.kind === "marquee") { setRubber({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) }); return; }
     if (d.kind === "create") { setRubber({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) }); return; }
     if (d.kind === "connect") { setLink(p); return; }
-    const dx = p.x - d.start.x, dy = p.y - d.start.y;
+    let dx = p.x - d.start.x, dy = p.y - d.start.y;
     if (!d.moved && Math.hypot(dx, dy) * zoom < 3) return; d.moved = true;
     if (d.kind === "move") {
       const ids = d.ids;
+      // guías inteligentes: imán a bordes y centros de otros objetos (Ctrl/⌘ lo desactiva)
+      const movers = ids.map((id) => findIn(d.layouts0, id)).filter((l): l is LNode => !!l);
+      const free = movers.length === ids.length && ids.every((id) => !(d.ui0.nodes[id]?.parentId && d.ui0.nodes[d.ui0.nodes[id].parentId!]?.layout));
+      if (free && movers.length && !(e.ctrlKey || e.metaKey)) {
+        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids)), 6 / zoom);
+        dx += sn.dx; dy += sn.dy; setGuides(sn.guides);
+      } else setGuides([]);
       previewUi(() => {
         let u = d.ui0;
         for (const id of ids) {
@@ -141,6 +163,15 @@ export function UiCanvas() {
       if (hd.includes("w")) { w = b.w - dx; x = b.x + dx; } if (hd.includes("n")) { h = b.h - dy; y = b.y + dy; }
       if (e.shiftKey && hd.length === 2) { const s = Math.max(w / b.w, h / b.h); w = b.w * s; h = b.h * s; if (hd.includes("w")) x = b.x + b.w - w; if (hd.includes("n")) y = b.y + b.h - h; }
       if (w < 1) { if (hd.includes("w")) x -= 1 - w; w = 1; } if (h < 1) { if (hd.includes("n")) y -= 1 - h; h = 1; }
+      {
+        const n0 = d.ui0.nodes[d.id], l0 = findIn(d.layouts0, d.id);
+        const auto0 = !!(n0?.parentId && d.ui0.nodes[n0.parentId]?.layout);
+        if (n0 && l0 && !auto0 && !(e.shiftKey && hd.length === 2) && !(e.ctrlKey || e.metaKey)) {
+          const ox = l0.ax - n0.x, oy = l0.ay - n0.y;
+          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id])), 6 / zoom);
+          x += sn.l; w += sn.r - sn.l; y += sn.t; h += sn.b - sn.t; setGuides(sn.guides);
+        } else setGuides([]);
+      }
       w = Math.round(w); h = Math.round(h); x = Math.round(x); y = Math.round(y);
       previewUi(() => {
         let u = d.ui0; const n = u.nodes[d.id]; const inAuto = !!(n.parentId && u.nodes[n.parentId]?.layout);
@@ -153,7 +184,7 @@ export function UiCanvas() {
   };
 
   const onUp = (e: React.PointerEvent) => {
-    const d = drag.current; drag.current = null; const p = toDoc(e);
+    const d = drag.current; drag.current = null; const p = toDoc(e); setGuides([]);
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
     if (!d) return;
     if (d.kind === "marquee") {
@@ -203,7 +234,7 @@ export function UiCanvas() {
   const startResize = (e: React.PointerEvent, handle: Handle, l: LNode) => {
     e.stopPropagation(); (svgRef.current as Element).setPointerCapture?.(e.pointerId);
     const n = ui.nodes[l.id]; if (!n) return;
-    drag.current = { kind: "resize", id: l.id, handle, start: toDoc(e), ui0: ui, box0: { x: n.x, y: n.y, w: Math.round(l.w), h: Math.round(l.h) }, moved: false, ratio: l.w / Math.max(1, l.h) };
+    drag.current = { kind: "resize", id: l.id, handle, start: toDoc(e), ui0: ui, layouts0: layouts, box0: { x: n.x, y: n.y, w: Math.round(l.w), h: Math.round(l.h) }, moved: false, ratio: l.w / Math.max(1, l.h) };
   };
 
   const selNodes = sel.map((id) => findIn(layouts, id)).filter((l): l is LNode => !!l);
@@ -287,6 +318,9 @@ export function UiCanvas() {
               onPointerDown={(e) => { e.stopPropagation(); (svgRef.current as Element).setPointerCapture?.(e.pointerId); drag.current = { kind: "connect", from: single.id, node: single.id }; }} />
           )}
           {link && single && <path d={`M${single.ax + single.w} ${single.ay + single.h / 2} L${link.x} ${link.y}`} stroke={accent} strokeWidth={2 * k} strokeDasharray={`${5 * k} ${4 * k}`} pointerEvents="none" />}
+          {guides.map((g, i) => (
+            <line key={"g" + i} data-guide={g.axis} pointerEvents="none" stroke="#ff3d71" strokeWidth={1 * k} x1={g.axis === "x" ? g.pos : g.a} x2={g.axis === "x" ? g.pos : g.b} y1={g.axis === "x" ? g.a : g.pos} y2={g.axis === "x" ? g.b : g.pos} />
+          ))}
           {rubber && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} fill="var(--accent-soft)" stroke={accent} strokeWidth={1 * k} pointerEvents="none" />}
         </g>
       </svg>

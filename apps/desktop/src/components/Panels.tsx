@@ -141,26 +141,20 @@ export function LayersPanel() {
   );
 }
 
-export function PropertiesPanel() {
-  const workspace = useApp((st) => st.workspace);
-  const { doc, activeLayerId, patchLayer, focusTextTick } = useApp();
+/** Controles de una capa de texto (contenido, tipografía, color, alineación, interlineado, espaciado, giro). */
+export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
+  const patchLayer = useApp((st) => st.patchLayer);
+  const focusTextTick = useApp((st) => st.focusTextTick);
   const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (!focusTextTick) return;
     const t = setTimeout(() => { ta.current?.focus(); ta.current?.select(); }, 60);
     return () => clearTimeout(t);
   }, [focusTextTick]);
-  const l = doc?.layers.find((x) => x.id === activeLayerId);
-  if (!doc) return null;
-  if (!l) return <Section title="Propiedades"><p className="empty">Selecciona una capa para ver sus propiedades.</p></Section>;
   const num = (label: string, key: string, v: number, min = -99999) => (
     <label className="opt">{label}<input type="number" min={min} value={Math.round(v)} onChange={(e) => patchLayer(l.id, { [key]: +e.target.value } as any, "Editar capa")} /></label>
   );
   return (<>
-    <Section title="Propiedades">
-      <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
-      <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
-      {l.kind === "text" && (<>
         <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
         <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
           <label className="opt">Color<input type="color" value={l.color} onChange={(e) => patchLayer(l.id, { color: e.target.value }, "Color de texto", true)} onBlur={() => useApp.getState().endPreview("Color de texto")} /></label></div>
@@ -174,7 +168,23 @@ export function PropertiesPanel() {
         <div className="row"><button className={"chip" + (l.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!l.underline} onClick={() => patchLayer(l.id, { underline: !l.underline } as Partial<Layer>, "Subrayado")}><u>S</u></button>
           <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
-      </>)}
+      </>);
+}
+
+export function PropertiesPanel() {
+  const workspace = useApp((st) => st.workspace);
+  const { doc, activeLayerId, patchLayer } = useApp();
+  const l = doc?.layers.find((x) => x.id === activeLayerId);
+  if (!doc) return null;
+  if (!l) return <Section title="Propiedades"><p className="empty">Selecciona una capa para ver sus propiedades.</p></Section>;
+  const num = (label: string, key: string, v: number, min = -99999) => (
+    <label className="opt">{label}<input type="number" min={min} value={Math.round(v)} onChange={(e) => patchLayer(l.id, { [key]: +e.target.value } as any, "Editar capa")} /></label>
+  );
+  return (<>
+    <Section title="Propiedades">
+      <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
+      <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
+      {l.kind === "text" && <TextControls l={l} />}
       {l.kind === "shape" && (<>
         <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
         {l.shape !== "line" && <label className="opt">Relleno<input type="color" value={l.fill ?? "#000000"} onChange={(e) => patchLayer(l.id, { fill: e.target.value }, "Relleno", true)} onBlur={() => useApp.getState().endPreview("Relleno")} /></label>}

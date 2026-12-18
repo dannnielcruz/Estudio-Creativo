@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addArtboard, addLayer, anchor, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newShapeFromDrag,
-  pathToD, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
+  addArtboard, addLayer, anchor, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
+  pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
   type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector, type NodeRef } from "../vectorStore";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
-import { deleteSelection, nudge, selectIds, selectionBox, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
+import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
 
 type Pt = { x: number; y: number };
 type Handle = { hx: 0 | 0.5 | 1; hy: 0 | 0.5 | 1 };
@@ -15,6 +15,7 @@ type Drag =
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; ids: string[]; start: Pt; startDoc: StudioDocument; moved: boolean }
   | { kind: "scale"; ids: string[]; h: Handle; box: Box; startDoc: StudioDocument; shift: boolean }
+  | { kind: "rotate"; ids: string[]; cx: number; cy: number; a0: number; startDoc: StudioDocument }
   | { kind: "marquee"; start: Pt; add: boolean; base: string[] }
   | { kind: "nodes"; start: Pt; startDoc: StudioDocument; refs: NodeRef[]; moved: boolean }
   | { kind: "handle"; ref: NodeRef; which: "in" | "out"; startDoc: StudioDocument; smooth: boolean }
@@ -162,7 +163,7 @@ export function VectorCanvas() {
         nudge(e.key === "ArrowLeft" ? -k : e.key === "ArrowRight" ? k : 0, e.key === "ArrowUp" ? -k : e.key === "ArrowDown" ? k : 0); return;
       }
       if (mod) return;
-      const map: Record<string, "move" | "direct" | "pen" | "shape" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", u: "shape", o: "artboard", h: "hand", z: "zoom" };
+      const map: Record<string, "move" | "direct" | "pen" | "shape" | "text" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", u: "shape", t: "text", o: "artboard", h: "hand", z: "zoom" };
       const next = map[e.key.toLowerCase()];
       if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
     };
@@ -182,6 +183,9 @@ export function VectorCanvas() {
     }
     return null;
   };
+  /** Asa de giro: un círculo sobre el centro superior de la caja de selección. */
+  const rotateHandle = (): Pt | null => (selBox && tool === "move" ? toScr({ x: selBox.x + selBox.width / 2, y: selBox.y }) : null);
+  const onRotateHandle = (scr: Pt) => { const h = rotateHandle(); return !!h && Math.hypot(h.x - scr.x, h.y - 26 - scr.y) <= 8; };
   const scrOf = (e: { clientX: number; clientY: number }): Pt => { const r = viewport.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
   /** Nodo bajo el cursor entre las capas seleccionadas. */
@@ -227,6 +231,10 @@ export function VectorCanvas() {
     if (tool === "zoom") { zoomAt(e.altKey ? 1 / 1.5 : 1.5, scr.x, scr.y); return; }
 
     if (tool === "move") {
+      if (selBox && v.sel.length && onRotateHandle(scr)) {
+        const cx = selBox.x + selBox.width / 2, cy = selBox.y + selBox.height / 2;
+        drag.current = { kind: "rotate", ids: vs.sel, cx, cy, a0: Math.atan2(p.y - cy, p.x - cx), startDoc: doc0 }; return;
+      }
       const h = handleAt(scr);
       if (h && selBox) { drag.current = { kind: "scale", ids: vs.sel, h, box: selBox, startDoc: doc0, shift: e.shiftKey }; return; }
       const hit = pickLayer(doc0, p.x, p.y, tol);
@@ -271,6 +279,14 @@ export function VectorCanvas() {
       return;
     }
 
+    if (tool === "text") {
+      const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Texto", color: typeof vs.style.fill === "string" ? vs.style.fill : "#111111", fontSize: 48 });
+      st.commit("Texto", (d) => addLayer(d, l, st.activeLayerId));
+      selectIds([l.id]);
+      useApp.setState({ focusTextTick: st.focusTextTick + 1 });
+      st.setTool("move"); return;
+    }
+
     if (tool === "shape") {
       const style = vs.style;
       const layer = newShapeFromDrag(vs.shape, p.x, p.y, p.x + 1, p.y + 1,
@@ -300,7 +316,7 @@ export function VectorCanvas() {
     setCursorPt({ x: Math.round(p.x), y: Math.round(p.y) });
     const d = drag.current; const st = useApp.getState(); const vs = useVector.getState();
     if (!d) {
-      if (tool === "move") { const h = handleAt(scr); setHover(h ? CURSORS[`${h.hx},${h.hy}`] : "default"); }
+      if (tool === "move") { const h = handleAt(scr); setHover(selBox && onRotateHandle(scr) ? "alias" : h ? CURSORS[`${h.hx},${h.hy}`] : "default"); }
       else if (tool === "direct") setHover(nodeAt(p) || handleHit(p) ? "pointer" : "default");
       else if (tool === "pen") { if (vs.draft) vs.setDraft([...vs.draft]); setHover("crosshair"); }
       else setHover("crosshair");
@@ -318,7 +334,11 @@ export function VectorCanvas() {
       let sx = h.hx === 0.5 ? 1 : (p.x - ax) / (hx - ax), sy = h.hy === 0.5 ? 1 : (p.y - ay) / (hy - ay);
       if ((e.shiftKey || d.shift) && h.hx !== 0.5 && h.hy !== 0.5) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = Math.sign(sx || 1) * k; sy = Math.sign(sy || 1) * k; }
       if (Math.abs(sx) < 0.01) sx = 0.01; if (Math.abs(sy) < 0.01) sy = 0.01;
-      st.preview(() => transformLayers(d.startDoc, d.ids, scaleAbout(sx, sy, ax, ay)));
+      st.preview(() => transformAll(d.startDoc, d.ids, scaleAbout(sx, sy, ax, ay)));
+    } else if (d.kind === "rotate") {
+      let deg = ((Math.atan2(p.y - d.cy, p.x - d.cx) - d.a0) * 180) / Math.PI;
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      st.preview(() => transformAll(d.startDoc, d.ids, rotationAbout(deg, d.cx, d.cy)));
     } else if (d.kind === "marquee") {
       setMarquee({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), width: Math.abs(p.x - d.start.x), height: Math.abs(p.y - d.start.y) });
     } else if (d.kind === "nodes") {
@@ -375,6 +395,7 @@ export function VectorCanvas() {
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
     if (d.kind === "move") { if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "scale") st.endPreview("Cambiar tamaño");
+    else if (d.kind === "rotate") st.endPreview("Girar");
     else if (d.kind === "nodes") { if (d.moved) st.endPreview("Mover nodos"); }
     else if (d.kind === "handle") st.endPreview("Editar curva");
     else if (d.kind === "shape") {
@@ -398,7 +419,7 @@ export function VectorCanvas() {
         vs.setNodes(refs);
       } else {
         const hit = st.doc!.layers.filter((l) => l.visible && !l.locked).filter((l) => {
-          const b = boxOfLayer(l); return b.x < box.x + box.width && b.x + b.width > box.x && b.y < box.y + box.height && b.y + b.height > box.y;
+          const b = boxOf(l); return b.x < box.x + box.width && b.x + b.width > box.x && b.y < box.y + box.height && b.y + b.height > box.y;
         }).map((l) => l.id);
         selectIds([...new Set([...d.base, ...expandGroups(st.doc!, hit)])]);
       }
@@ -468,6 +489,8 @@ export function VectorCanvas() {
           return (
             <g>
               <rect x={a.x} y={a.y} width={w} height={h} className="bbox" />
+              <line x1={a.x + w / 2} y1={a.y} x2={a.x + w / 2} y2={a.y - 26} className="bbox" />
+              <circle cx={a.x + w / 2} cy={a.y - 26} r={6} className="hnd rot" data-testid="rotate-handle" />
               {HANDLES.map((hh) => <rect key={`${hh.hx}${hh.hy}`} x={a.x + hh.hx * w - 4} y={a.y + hh.hy * h - 4} width={8} height={8} className="hnd" />)}
             </g>
           );

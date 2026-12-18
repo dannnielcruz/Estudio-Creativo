@@ -6,7 +6,7 @@ import {
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
-import { Section } from "./Panels";
+import { Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
@@ -167,6 +167,14 @@ function NumField({ label, value, onCommit, disabled }: { label: string; value: 
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
     </label>
   );
+}
+
+/** Texto de la capa seleccionada (si es una sola y de texto). */
+export function VectorText() {
+  const doc = useApp((s) => s.doc); const sel = useVector((s) => s.sel);
+  const l = sel.length === 1 ? doc?.layers.find((x) => x.id === sel[0]) : undefined;
+  if (!l || l.kind !== "text") return null;
+  return <Section title="Texto"><TextControls l={l} /></Section>;
 }
 
 export function VectorTransform() {

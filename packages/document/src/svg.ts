@@ -1,4 +1,5 @@
 import { uid } from "./ids";
+import { hasFx } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
 import { gradientGeometry, isGradient, newPathLayer } from "./vector";
 import type { Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
@@ -36,7 +37,7 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     return a;
   };
 
-  const render = (l: Layer): string => {
+  const renderCore = (l: Layer): string => {
     if (!l.visible) return "";
     const tr = l.x || l.y ? ` transform="translate(${fmt(l.x)} ${fmt(l.y)})"` : "";
     if (l.kind === "path") {
@@ -83,6 +84,88 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     return `<image x="${fmt(l.x)}" y="${fmt(l.y)}" width="${fmt(l.width)}" height="${fmt(l.height)}" href="${asset.src}" preserveAspectRatio="none"${common(l)}/>`;
   };
 
+  let fid = 0;
+  const docBox = ` x="${fmt(vb.x)}" y="${fmt(vb.y)}" width="${fmt(vb.width)}" height="${fmt(vb.height)}"`;
+
+  /** Filtro SVG con los estilos de capa (sombra, brillo, trazo), equivalente al render del lienzo. */
+  const fxFilter = (l: Layer): string | null => {
+    const fx = l.fx; if (!fx) return null;
+    const id = `fx${++fid}`; const parts: string[] = []; const merge: string[] = [];
+    const halo = (name: string, dx: number, dy: number, blur: number, color: string, opacity: number, twice: boolean) => {
+      parts.push(`<feGaussianBlur in="SourceAlpha" stdDeviation="${fmt(Math.max(0, blur) / 2)}" result="${name}b"/><feOffset in="${name}b" dx="${fmt(dx)}" dy="${fmt(dy)}" result="${name}o"/>`
+        + `<feFlood flood-color="${esc(color)}" flood-opacity="${fmt(Math.min(1, opacity))}"/><feComposite in2="${name}o" operator="in" result="${name}"/>`);
+      merge.push(name); if (twice) merge.push(name);
+    };
+    if (fx.shadow?.enabled) halo("sh", fx.shadow.dx, fx.shadow.dy, fx.shadow.blur, fx.shadow.color, fx.shadow.opacity, false);
+    if (fx.glow?.enabled) halo("gl", 0, 0, fx.glow.size, fx.glow.color, fx.glow.opacity, true);
+    const st = fx.stroke?.enabled && fx.stroke.width > 0 ? fx.stroke : null;
+    if (st && st.position === "outside") {
+      parts.push(`<feMorphology in="SourceAlpha" operator="dilate" radius="${fmt(st.width)}" result="sto"/><feFlood flood-color="${esc(st.color)}" flood-opacity="${fmt(st.opacity)}"/><feComposite in2="sto" operator="in" result="stk"/>`);
+      merge.push("stk");
+    }
+    merge.push("SourceGraphic");
+    if (st && st.position === "inside") {
+      parts.push(`<feMorphology in="SourceAlpha" operator="erode" radius="${fmt(st.width)}" result="ste"/><feComposite in="SourceAlpha" in2="ste" operator="out" result="sti"/><feFlood flood-color="${esc(st.color)}" flood-opacity="${fmt(st.opacity)}"/><feComposite in2="sti" operator="in" result="stk"/>`);
+      merge.push("stk");
+    }
+    if (!parts.length) return null;
+    defs.push(`<filter id="${id}" filterUnits="userSpaceOnUse"${docBox} color-interpolation-filters="sRGB">${parts.join("")}<feMerge>${merge.map((m) => `<feMergeNode in="${m}"/>`).join("")}</feMerge></filter>`);
+    return id;
+  };
+
+  /** Máscara de capa (alfa de una imagen) como `<mask>` de tipo alfa. */
+  const layerMask = (l: Layer): string | null => {
+    const m = l.mask; if (!m || !m.enabled) return null;
+    const asset = doc.assets[m.assetId];
+    const id = `mk${++fid}`; const rx = l.x + m.x, ry = l.y + m.y;
+    const ring = m.outside === 255
+      ? `<path fill="#fff" fill-rule="evenodd" d="M${fmt(vb.x)} ${fmt(vb.y)}h${fmt(vb.width)}v${fmt(vb.height)}h${fmt(-vb.width)}zM${fmt(rx)} ${fmt(ry)}h${fmt(m.width)}v${fmt(m.height)}h${fmt(-m.width)}z"/>` : "";
+    const img = asset ? `<image x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(m.width)}" height="${fmt(m.height)}" href="${asset.src}" preserveAspectRatio="none"/>` : "";
+    defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse"${docBox} style="mask-type:alpha">${ring}${img}</mask>`);
+    return id;
+  };
+
+  /** Capa con su máscara, estilos, opacidad y mezcla, en ese orden (como en el lienzo). */
+  const render = (l: Layer): string => {
+    if (!l.visible) return "";
+    const mk = layerMask(l); const fid2 = hasFx(l) ? fxFilter(l) : null;
+    if (!mk && !fid2) return renderCore(l);
+    let out = renderCore({ ...l, opacity: 1, blendMode: "normal" });
+    if (mk) out = `<g mask="url(#${mk})">${out}</g>`;
+    if (fid2) out = `<g filter="url(#${fid2})">${out}</g>`;
+    return `<g${common(l)}>${out}</g>`;
+  };
+
+  /** Forma de una capa base como recorte para las capas que se le recortan (`clip`). */
+  const clipSource = (b: Layer): string => {
+    const cid = `cp${++fid}`;
+    if (b.kind === "raster") {
+      const asset = b.assetId ? doc.assets[b.assetId] : undefined;
+      defs.push(`<mask id="${cid}" maskUnits="userSpaceOnUse"${docBox} style="mask-type:alpha">${asset ? `<image x="${fmt(b.x)}" y="${fmt(b.y)}" width="${fmt(b.width)}" height="${fmt(b.height)}" href="${asset.src}" preserveAspectRatio="none"/>` : ""}</mask>`);
+      return `mask="url(#${cid})"`;
+    }
+    const shape = renderCore({ ...b, visible: true, opacity: 1, blendMode: "normal" })
+      .replace(/ (fill|stroke)="[^"]*"/g, "").replace(/ style="[^"]*"/g, "");
+    defs.push(`<clipPath id="${cid}">${shape}</clipPath>`);
+    return `clip-path="url(#${cid})"`;
+  };
+
+  /** Dibuja una lista de capas; las que tienen `clip` se recortan a la forma de la capa base que tienen debajo. */
+  const renderStack = (layers: Layer[]): string => {
+    let out = ""; let i = 0;
+    while (i < layers.length) {
+      const l = layers[i]; i++;
+      const clipped: Layer[] = [];
+      while (i < layers.length && layers[i].clip) clipped.push(layers[i++]);
+      out += render(l);
+      if (clipped.length && l.visible) {
+        const inner = clipped.map(render).join("");
+        if (inner) out += `<g ${clipSource(l)}>${inner}</g>`;
+      }
+    }
+    return out;
+  };
+
   // Agrupa capas consecutivas que comparten groupId.
   const body: string[] = [];
   let i = 0;
@@ -91,8 +174,12 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     if (l.groupId) {
       const members: Layer[] = [];
       while (i < doc.layers.length && doc.layers[i].groupId === l.groupId) members.push(doc.layers[i++]);
-      body.push(`<g id="${esc(l.groupId)}">${members.map(render).join("")}</g>`);
-    } else { body.push(render(l)); i++; }
+      body.push(`<g id="${esc(l.groupId)}">${renderStack(members)}</g>`);
+    } else {
+      const run: Layer[] = [l]; i++;
+      while (i < doc.layers.length && doc.layers[i].clip && !doc.layers[i].groupId) run.push(doc.layers[i++]);
+      body.push(renderStack(run));
+    }
   }
   const bg = doc.background ? `<rect x="${fmt(vb.x)}" y="${fmt(vb.y)}" width="${fmt(vb.width)}" height="${fmt(vb.height)}" fill="${esc(doc.background)}"/>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(vb.width)}" height="${fmt(vb.height)}" viewBox="${fmt(vb.x)} ${fmt(vb.y)} ${fmt(vb.width)} ${fmt(vb.height)}">`

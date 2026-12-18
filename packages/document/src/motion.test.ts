@@ -5,6 +5,7 @@ import {
   linePath, lzwEncode, mixColor, motionPath, moveKeyframes, newLayerAnim, newPathLayer, newShapeLayer, newTextLayer,
   numAt, parseDocument, pathSampler, removeComposition, resolveFrame, serializeDocument, setKeyframeEase, setParent,
   setPropValue, toggleAnimated, toggleKeyframe, updateComposition, valueAt, crc32, isAnimated, type StudioDocument,
+  withComp,
 } from "./index";
 
 function setup() {
@@ -180,7 +181,7 @@ describe("trayecto vectorial", () => {
     d = addLayer(d, p);
     const c0 = { ...comp(d) };
     let x = setPropValue(d, null, a.id, "pathT", 0, 0);
-    x = { ...x, motion: (() => { const m = getMotion(x); m.comps[0].anims[a.id] = { ...m.comps[0].anims[a.id], pathLayerId: p.id, autoOrient: true }; return m; })() };
+    x = withComp(x, null, (c) => ({ ...c, anims: { ...c.anims, [a.id]: { ...c.anims[a.id], pathLayerId: p.id, autoOrient: true } } }));
     x = toggleAnimated(x, null, a.id, "pathT", 0);
     x = setPropValue(x, null, a.id, "pathT", 100, 2);
     const r = resolveFrame(x, comp(x), 2).get(a.id)!;
@@ -254,15 +255,14 @@ describe("serialización", () => {
   it("proyectos sin motion siguen abriendo", () => {
     const { d } = setup();
     const back = parseDocument(serializeDocument(d));
-    expect(back.motion).toBeUndefined();
     expect(getMotion(back).comps).toHaveLength(1);
   });
   it("sanea datos dañados", () => {
     const { d, a } = setup();
     const json = JSON.parse(serializeDocument(d));
-    json.document.motion = { comps: [{ id: "c", fps: 9999, duration: "x", anims: { [a.id]: { tracks: { x: [{ t: 1, v: "oops", ease: [1] }, { nope: 1 }] }, parentId: 5 } } }] };
+    json.version = 2; json.document.motion = { comps: [{ id: "c", fps: 9999, duration: "x", anims: { [a.id]: { tracks: { x: [{ t: 1, v: "oops", ease: [1] }, { nope: 1 }] }, parentId: 5 } } }] };
     const back = parseDocument(JSON.stringify(json));
-    const c = back.motion!.comps[0];
+    const c = getMotion(back).comps[0];
     expect(c.fps).toBe(120); expect(c.duration).toBe(5);
     expect(c.anims[a.id].tracks.x).toHaveLength(1);
     expect(c.anims[a.id].parentId).toBeNull();

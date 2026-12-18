@@ -1,5 +1,5 @@
 // Modelo de Motion: composiciones con fotogramas clave sobre las capas del documento compartido.
-// Las animaciones viven en `doc.motion`, indexadas por id de capa: las capas creadas en Foto o Vector
+// Las composiciones viven en `doc.timeline.comps`, indexadas por id de capa: las capas creadas en Foto o Vector
 // se animan sin copiarlas. Todo son funciones puras (inmutables) para poder deshacer/rehacer.
 import { uid } from "./ids";
 import {
@@ -94,22 +94,38 @@ export function defaultMotion(fps = 30): Motion {
   return { version: 1, activeId: c.id, comps: [c] };
 }
 
-export const getMotion = (doc: StudioDocument): Motion => doc.motion ?? defaultMotion(doc.timeline?.fps || 30);
+const motionCache = new WeakMap<Composition[], Motion>();
+
+/** Vista de Motion sobre `doc.timeline` (composiciones y composición activa). Estable por referencia. */
+export function getMotion(doc: StudioDocument): Motion {
+  const tl = doc.timeline;
+  const hit = motionCache.get(tl.comps);
+  if (hit && hit.activeId === tl.activeComp) return hit;
+  const view: Motion = { version: 1, activeId: tl.activeComp, comps: tl.comps };
+  motionCache.set(tl.comps, view);
+  return view;
+}
+
+/** Escribe una vista de Motion de vuelta en la línea de tiempo del documento. */
+function putMotion(doc: StudioDocument, m: Motion): StudioDocument {
+  const view: Motion = { version: 1, activeId: m.activeId, comps: m.comps };
+  motionCache.set(m.comps, view);
+  return { ...doc, timeline: { ...doc.timeline, comps: m.comps, activeComp: m.activeId }, updatedAt: Date.now() };
+}
 
 export function activeComp(m: Motion): Composition {
   return m.comps.find((c) => c.id === m.activeId) ?? m.comps[0];
 }
 
-const touch = (d: StudioDocument): StudioDocument => ({ ...d, updatedAt: Date.now() });
 
-/** Aplica un cambio a la composición `compId` (crea el bloque Motion si hace falta). */
+/** Aplica un cambio a la composición `compId`. */
 export function withComp(doc: StudioDocument, compId: string | null, fn: (c: Composition) => Composition): StudioDocument {
   const m = getMotion(doc);
   const id = compId ?? m.activeId;
   let found = false;
   const comps = m.comps.map((c) => { if (c.id !== id) return c; found = true; return fn(c); });
   if (!found) return doc;
-  return touch({ ...doc, motion: { ...m, comps } });
+  return putMotion(doc, { ...m, comps });
 }
 
 export function withAnim(doc: StudioDocument, compId: string | null, layerId: string, fn: (a: LayerAnim) => LayerAnim): StudioDocument {
@@ -119,13 +135,13 @@ export function withAnim(doc: StudioDocument, compId: string | null, layerId: st
 export function setActiveComp(doc: StudioDocument, id: string): StudioDocument {
   const m = getMotion(doc);
   if (!m.comps.some((c) => c.id === id)) return doc;
-  return touch({ ...doc, motion: { ...m, activeId: id } });
+  return putMotion(doc, { ...m, activeId: id });
 }
 
 export function addComposition(doc: StudioDocument, opts: { name?: string; fps?: number; duration?: number } = {}): { doc: StudioDocument; comp: Composition } {
   const m = getMotion(doc);
   const comp = newComposition(opts.name ?? `Composición ${m.comps.length + 1}`, opts.fps ?? activeComp(m).fps, opts.duration ?? activeComp(m).duration);
-  return { doc: touch({ ...doc, motion: { ...m, comps: [...m.comps, comp], activeId: comp.id } }), comp };
+  return { doc: putMotion(doc, { ...m, comps: [...m.comps, comp], activeId: comp.id }), comp };
 }
 
 export function duplicateComposition(doc: StudioDocument, id: string): StudioDocument {
@@ -136,14 +152,14 @@ export function duplicateComposition(doc: StudioDocument, id: string): StudioDoc
     ...JSON.parse(JSON.stringify(src)), id: uid("comp"), name: `${src.name} copia`,
   };
   for (const a of Object.values(copy.anims)) for (const tr of Object.values(a.tracks)) tr?.forEach((k) => { k.id = uid("kf"); });
-  return touch({ ...doc, motion: { ...m, comps: [...m.comps, copy], activeId: copy.id } });
+  return putMotion(doc, { ...m, comps: [...m.comps, copy], activeId: copy.id });
 }
 
 export function removeComposition(doc: StudioDocument, id: string): StudioDocument {
   const m = getMotion(doc);
   if (m.comps.length <= 1) return doc;
   const comps = m.comps.filter((c) => c.id !== id);
-  return touch({ ...doc, motion: { ...m, comps, activeId: m.activeId === id ? comps[0].id : m.activeId } });
+  return putMotion(doc, { ...m, comps, activeId: m.activeId === id ? comps[0].id : m.activeId });
 }
 
 export function updateComposition(doc: StudioDocument, id: string, patch: Partial<Pick<Composition, "name" | "fps" | "duration">>): StudioDocument {

@@ -11,7 +11,7 @@ export function Preview() {
   const empty = v.tracks.every((t) => t.clips.length === 0);
   useEffect(() => { player.attach(ref.current); player.refresh(); return () => player.attach(null); }, []);
   // Cambios de documento (deshacer/rehacer u otros espacios) redibujan el cuadro actual.
-  useEffect(() => { if (!player.playing) player.refresh(); }, [doc.video, doc.width, doc.height]);
+  useEffect(() => { if (!player.playing) player.refresh(); }, [doc.timeline.tracks, doc.width, doc.height]);
   return (
     <div className="vid-preview">
       <div className="vid-screen" style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>

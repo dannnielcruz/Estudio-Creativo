@@ -11,13 +11,14 @@ Todo lo que el usuario puede perder si no se guarda, y todo lo que otro espacio 
 | Capa del modelo | Campo | Dueño |
 |---|---|---|
 | Lienzo y contenido común | `width/height/background`, `layers`, `artboards`, `assets` | todos (Foto, Vector, Revelado los editan; Motion/Video/UI los consumen) |
-| **Reloj y medios comunes** | `timeline: { fps, media }` | Video y Motion. `fps` es la velocidad del proyecto; `media` es el único catálogo de medios (metadatos; los bytes viajan aparte). |
-| Datos propios de un espacio (*slice*) | `video` (pistas), `motion` (composiciones y animaciones por id de capa), `ui` (nodos, páginas, componentes, prototipo) | el espacio que lo declara |
+| **Línea de tiempo común** | `timeline: { fps, media, tracks, comps, activeComp }` | Video y Motion. Un solo reloj, un solo catálogo de medios (metadatos; los bytes viajan aparte), las pistas de clips (`tracks`) y las composiciones con animación por capa (`comps`). `getVideo(doc)` y `getMotion(doc)` son vistas sobre este mismo objeto; no existen `doc.video` ni `doc.motion`. |
+| Datos propios de un espacio (*slice*) | `ui` (nodos, páginas, componentes, prototipo) | UI/Web (ver 1c) |
 
 Reglas:
 - Un slice **referencia** entidades comunes por id (capas, assets, medios, paletas de Marca); nunca las copia. Motion anima capas de `layers`; UI vincula estilos a las paletas de Marca; Video lee `timeline.media`.
 - Un slice contiene solo datos serializables y funciones puras sobre `StudioDocument -> StudioDocument` (en `packages/document`, con pruebas). Sin referencias a DOM, Canvas ni stores.
-- `timeline` ya no es un marcador: sustituyó al placeholder `{fps,duration,tracks}`. Archivos v1 se migran automáticamente al abrir (ver `migrateTimeline` en `serialize.ts`).
+- `timeline` sustituyó al placeholder `{fps,duration,tracks}` y a los campos `doc.video`/`doc.motion`. Formato `.estudio` v3; v1 y v2 se migran automáticamente al abrir (`migrateTimeline` en `serialize.ts`, con pruebas).
+- Honestidad de alcance: clips (Video) y animación por capa (Motion) comparten contenedor, reloj, medios y motor de fotogramas clave, pero siguen siendo dos formas de dato distintas (un clip ocupa un tramo de pista; una capa se anima dentro de una composición). Unificar eso en un solo tipo no aporta hoy; se reevaluará cuando un espacio necesite mezclar ambos.
 
 ### 1b. Motor de fotogramas clave único
 `packages/document/src/keyframes.ts` es el único motor de animación (Keyframe, suavizados Bézier, interpolación de números y colores, alta/baja de fotogramas). Motion lo usa para capas y Video para propiedades de clips (opacidad, escala, posición, rotación; `VClip.keys`). Un espacio nuevo que necesite animar valores usa este motor; no escribe otro.
@@ -34,7 +35,7 @@ Un store de espacio **nunca** guarda una copia del documento ni de partes de él
 Hay **un** `History<StudioDocument>` (en `store.ts`) para todo el proyecto. Cada edición de cualquier espacio pasa por `commit(label, fn)` (o `preview` + `commit` para arrastres) y produce un snapshot inmutable. Consecuencias: deshacer/rehacer funciona entre espacios, y cambiar de espacio no cierra ni recarga nada. Los espacios no mantienen pilas de deshacer propias.
 
 ### 4. Registro de espacios
-`packages/document/src/spaces.ts` (`SPACE_SLICES`) lista cada slice con su validador. `parseDocument` recorre ese registro, así que agregar un espacio no exige tocar el lector de archivos.
+`packages/document/src/spaces.ts` (`SPACE_SLICES`) lista cada slice propio (hoy `ui`) con su validador; lo temporal se valida en `migrateTimeline`. `parseDocument` recorre ese registro, así que agregar un espacio no exige tocar el lector de archivos.
 
 ### 5. Qué debe cumplir un espacio nuevo
 1. Si guarda datos: un slice opcional en `StudioDocument`, un `normalize*` estricto (nunca confiar en el archivo) y su entrada en `SPACE_SLICES`.
@@ -54,7 +55,7 @@ Hay **un** `History<StudioDocument>` (en `store.ts`) para todo el proyecto. Cada
 - Cambios en `src-tauri` (seguridad, firma) van en PR aparte de los de interfaz.
 
 ## Consecuencias
-- (+) Un solo reloj y un solo catálogo de medios; Motion y Video no pueden divergir en fps ni duplicar medios.
+- (+) Un solo reloj, un solo catálogo de medios y un solo contenedor temporal; Motion y Video no pueden divergir en fps ni duplicar medios.
 - (+) Sumar espacios es mecánico y revisable con la lista del punto 5.
 - (−) Cambiar `timeline` toca a todos los espacios; por eso es el único contrato común y se mantiene mínimo.
 - Pendiente (otras fases): medios dentro del paquete `.estudio`, formato zip versionado.

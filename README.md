@@ -42,7 +42,7 @@ V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/�
 V mover · M selección · B pincel · E borrador · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
-- `packages/document`: modelo de documento puro (capas, assets, mesas, reloj y medios comunes `timeline`, slices de Video/Motion/UI), historial único, serialización `.estudio` (v2, migra v1), registro de espacios (`spaces.ts`). Probado con Vitest.
+- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, serialización `.estudio` (v3, migra v1 y v2), registro de espacios (`spaces.ts`). Probado con Vitest.
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
 
 ## Arquitectura y decisiones

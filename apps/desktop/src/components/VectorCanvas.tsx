@@ -94,7 +94,7 @@ export function VectorCanvas() {
     if (!doc) return;
     const ok = v.sel.filter((id) => doc.layers.some((l) => l.id === id));
     if (ok.length !== v.sel.length) v.setSel(ok);
-  }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc]);  
 
   const toDoc = (e: { clientX: number; clientY: number }): Pt => {
     const r = viewport.current!.getBoundingClientRect();

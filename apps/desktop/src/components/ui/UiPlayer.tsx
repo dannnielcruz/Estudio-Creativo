@@ -38,12 +38,12 @@ export function UiPlayer() {
     else { const [en, ex] = dist[anim.type]; a = to.animate([{ transform: en }, { transform: "none" }], opts); from?.animate([{ transform: "none" }, { transform: ex }], opts); }
     a.onfinish = () => setAnim(null);
     return () => { a.cancel(); };
-  }, [anim?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [anim?.key]);  
   // disparadores "después de un tiempo"
   useEffect(() => {
     const timers = spots.filter((h) => h.interaction.trigger === "after").map((h) => setTimeout(() => go(h.interaction), Math.max(0, h.interaction.delay)));
     return () => timers.forEach(clearTimeout);
-  }, [st?.current]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [st?.current]);  
 
   const s = cur ? Math.min(1, (box.w - 40) / cur.width, (box.h - 40) / cur.height) : 1;
   return (

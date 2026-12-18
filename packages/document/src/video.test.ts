@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMedia, addTrack, applyTransition, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
-  fadeEnvelope, findClip, findFreeStart, formatTimecode, frameAt, moveClip, newMediaClip, newTitleClip, parseDocument,
+  addMedia, addTrack, applyTransition, clipValue, setClipValue, toggleClipAnimated, toggleClipKey, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
+  fadeEnvelope, addComposition, getMotion, findClip, findFreeStart, formatTimecode, frameAt, getVideo, moveClip, newMediaClip, newTitleClip, parseDocument,
   placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
   trimClip, updateClip, updateVideo, type MediaItem, type VideoProject,
 } from "./index";
@@ -74,7 +74,7 @@ describe("video: cortar, recortar, borrar", () => {
   it("divide un clip conservando el material", () => {
     const { v, v1 } = base();
     const c = newMediaClip(v.media.m1, 2, { fadeIn: 1, fadeOut: 1 });
-    let p = placeClip(v, v1, c);
+    const p = placeClip(v, v1, c);
     const r = splitClip(p, c.id, 6);
     expect(r.newId).not.toBeNull();
     const [a, b] = clipsOf(r.video, v1);
@@ -145,7 +145,7 @@ describe("video: cortar, recortar, borrar", () => {
 
   it("duplica un clip a continuación", () => {
     const { v, v1 } = base();
-    const a = newMediaClip(v.media.m1, 0, { duration: 3 }); let p = placeClip(v, v1, a);
+    const a = newMediaClip(v.media.m1, 0, { duration: 3 }); const p = placeClip(v, v1, a);
     const r = duplicateClip(p, a.id);
     expect(clipsOf(r.video, v1).map((x) => x.start)).toEqual([0, 3]);
   });
@@ -299,22 +299,153 @@ describe("video: guardado", () => {
     const m = vid("m1");
     d = updateVideo(d, () => placeClip(addMedia(v0, m), v0.tracks[0].id, newMediaClip(m, 1, { duration: 3 })));
     const back = parseDocument(serializeDocument(d));
-    expect(back.video!.fps).toBe(24);
-    expect(back.video!.tracks[0].clips[0].start).toBe(1);
-    expect(back.video!.media.m1.name).toBe("m1.mp4");
+    expect(back.timeline.fps).toBe(24);
+    expect(back.timeline.tracks[0].clips[0].start).toBe(1);
+    expect(back.timeline.media.m1.name).toBe("m1.mp4");
   });
 
-  it("los documentos sin video siguen abriendo", () => {
+  it("los documentos sin clips siguen abriendo con pistas por defecto", () => {
     const back = parseDocument(serializeDocument(createDocument()));
-    expect(back.video).toBeUndefined();
+    expect(back.timeline.tracks.map((t) => t.kind)).toEqual(["video", "video", "audio", "audio"]);
   });
 
   it("repara clips con campos faltantes", () => {
     const d = createDocument();
     const raw = JSON.parse(serializeDocument(d));
-    raw.document.video = { fps: 25, media: {}, tracks: [{ kind: "video", clips: [{ start: 2, duration: 3 }] }] };
+    raw.document.timeline.tracks = ( [{ kind: "video", clips: [{ start: 2, duration: 3 }] }]);
     const back = parseDocument(JSON.stringify(raw));
-    const c = back.video!.tracks[0].clips[0];
+    const c = back.timeline.tracks[0].clips[0];
     expect([c.volume, c.opacity, c.scale, c.fadeIn]).toEqual([1, 1, 1, 0]);
+  });
+});
+
+describe("modelo común: migración de formato", () => {
+  const file = (version: number, doc: any) => JSON.stringify({ format: "estudio", version, savedAt: 1, document: { id: "d", name: "Viejo", width: 100, height: 100, layers: [], artboards: [], assets: {}, ...doc } });
+  const motionRaw = { version: 1, activeId: "c2", comps: [{ id: "c1", name: "A", fps: 30, duration: 2, anims: {} }, { id: "c2", name: "B", fps: 24, duration: 3, anims: {} }] };
+  const clipRaw = { id: "k1", kind: "title", name: "T", start: 1, duration: 2, title: { text: "Hola" }, keys: { opacity: [{ id: "a", t: 0, v: 0, ease: "hold" }] } };
+
+  it("v1: fps y medios salen de video y se descarta el timeline de relleno", () => {
+    const m = vid("m1");
+    const back = parseDocument(file(1, { timeline: { fps: 30, duration: 10, tracks: [] }, video: { fps: 24, media: { m1: m }, tracks: [{ id: "t1", kind: "video", clips: [clipRaw] }] }, motion: motionRaw }));
+    expect(back.timeline.fps).toBe(24); expect(back.timeline.media).toEqual({ m1: m });
+    expect(back.timeline.tracks).toHaveLength(1); expect(back.timeline.tracks[0].clips[0].keys!.opacity).toHaveLength(1);
+    expect(back.timeline.comps.map((c) => c.id)).toEqual(["c1", "c2"]); expect(back.timeline.activeComp).toBe("c2");
+    expect((back as any).video).toBeUndefined(); expect((back as any).motion).toBeUndefined();
+  });
+
+  it("v1 sin video ni motion: pistas y composición por defecto, fps del timeline viejo", () => {
+    const back = parseDocument(file(1, { timeline: { fps: 60, duration: 10, tracks: [] } }));
+    expect(back.timeline.fps).toBe(60);
+    expect(back.timeline.tracks.map((t) => t.kind)).toEqual(["video", "video", "audio", "audio"]);
+    expect(back.timeline.comps).toHaveLength(1); expect(back.timeline.activeComp).toBe(back.timeline.comps[0].id);
+  });
+
+  it("v2: timeline {fps, media} + video.tracks + motion pasan a timeline", () => {
+    const m = vid("m1");
+    const back = parseDocument(file(2, { timeline: { fps: 25, media: { m1: m } }, video: { tracks: [{ id: "t1", kind: "audio", clips: [] }] }, motion: motionRaw }));
+    expect(back.timeline).toMatchObject({ fps: 25, media: { m1: m }, activeComp: "c2" });
+    expect(back.timeline.tracks[0].kind).toBe("audio"); expect(back.timeline.comps).toHaveLength(2);
+  });
+
+  it("v3: ida y vuelta conserva todo y guarda versión 3", () => {
+    let d = createDocument();
+    const m = vid("m1"); const v0 = getVideo(d);
+    d = updateVideo(d, () => addMedia(v0, m));
+    d = addComposition(d, { name: "Otra" }).doc;
+    const text = serializeDocument(d);
+    const raw = JSON.parse(text);
+    expect(raw.version).toBe(3); expect(raw.document.video).toBeUndefined(); expect(raw.document.motion).toBeUndefined();
+    const back = parseDocument(text);
+    expect(back.timeline.media.m1.name).toBe("m1.mp4"); expect(back.timeline.comps).toHaveLength(2);
+    expect(back.timeline.activeComp).toBe(d.timeline.activeComp);
+  });
+
+  it("v3 dañado se repara: pistas basura y composiciones vacías", () => {
+    const raw = JSON.parse(serializeDocument(createDocument()));
+    raw.document.timeline.tracks = [{ kind: "audio", clips: "no" }]; raw.document.timeline.comps = [];
+    const back = parseDocument(JSON.stringify(raw));
+    expect(back.timeline.tracks[0].clips).toEqual([]); expect(back.timeline.comps).toHaveLength(1);
+  });
+
+  it("rechaza archivos de una versión más nueva sin tocarlos", () => {
+    expect(() => parseDocument(JSON.stringify({ format: "estudio", version: 4, document: {} }))).toThrow(/más nueva/);
+  });
+
+  it("getVideo y getMotion son estables por referencia hasta que algo cambia", () => {
+    let d = createDocument();
+    expect(getVideo(d)).toBe(getVideo(d)); expect(getMotion(d)).toBe(getMotion(d));
+    d = updateVideo(d, (v) => addMedia(v, vid("m1")));
+    expect(getVideo({ ...d, name: "otro" })).toBe(getVideo(d));
+  });
+
+  it("Video y Motion comparten un solo reloj: cambiar fps de un lado se ve del otro", () => {
+    let d = createDocument();
+    d = updateVideo(d, (v) => ({ ...v, fps: 24 }));
+    expect(d.timeline.fps).toBe(24); expect(getVideo(d).fps).toBe(24);
+  });
+});
+
+describe("fotogramas clave de clips (motor compartido con Motion)", () => {
+  const mk = () => newTitleClip(2, 4); // 2s..6s
+  it("interpola opacidad en tiempo de proyecto y respeta el valor fijo sin animar", () => {
+    let c = mk();
+    expect(clipValue(c, "opacity", 3)).toBe(1);
+    c = toggleClipAnimated(c, "opacity", 2, 30);            // fotograma en 0 con valor 1
+    c = setClipValue(c, "opacity", 0, 6, 30);               // fotograma en el final
+    c = { ...c, keys: { opacity: c.keys!.opacity!.map((k) => ({ ...k, ease: [0, 0, 1, 1] as [number, number, number, number] })) } };
+    expect(clipValue(c, "opacity", 2)).toBeCloseTo(1);
+    expect(clipValue(c, "opacity", 4)).toBeCloseTo(0.5, 2);
+    expect(clipValue(c, "opacity", 6)).toBeCloseTo(0);
+  });
+  it("frameAt aplica la animación a alpha y xform", () => {
+    let v = createVideoProject(30);
+    const c = setClipValue(toggleClipAnimated(mk(), "x", 2, 30), "x", 100, 6, 30);
+    v = placeClip(v, v.tracks[0].id, c);
+    const it = frameAt(v, 4)[0];
+    expect(it.xform.x).toBeGreaterThan(0); expect(it.xform.x).toBeLessThan(100);
+    expect(it.alpha).toBeCloseTo(1);
+  });
+  it("quitar la animación conserva el valor actual", () => {
+    let c = setClipValue(toggleClipAnimated(mk(), "scale", 2, 30), "scale", 2, 6, 30);
+    c = toggleClipAnimated(c, "scale", 6, 30);
+    expect(c.keys).toBeUndefined(); expect(c.scale).toBeCloseTo(2);
+  });
+  it("toggleClipKey agrega y quita un fotograma", () => {
+    let c = toggleClipAnimated(mk(), "rotation", 2, 30);
+    c = toggleClipKey(c, "rotation", 4, 30); expect(c.keys!.rotation).toHaveLength(2);
+    c = toggleClipKey(c, "rotation", 4, 30); expect(c.keys!.rotation).toHaveLength(1);
+  });
+  it("cortar divide la animación sin saltos de valor", () => {
+    let v = createVideoProject(30);
+    let c = toggleClipAnimated(mk(), "x", 2, 30); c = setClipValue(c, "x", 100, 6, 30);
+    c = { ...c, keys: { x: c.keys!.x!.map((k) => ({ ...k, ease: [0, 0, 1, 1] as [number, number, number, number] })) } };
+    v = placeClip(v, v.tracks[0].id, c);
+    const before = clipValue(c, "x", 4);
+    const r = splitClip(v, c.id, 4);
+    const [a, b] = clipsOf(r.video, v.tracks[0].id);
+    expect(clipValue(a, "x", 3)).toBeCloseTo(clipValue(c, "x", 3), 1);
+    expect(clipValue(b, "x", 4)).toBeCloseTo(before, 1);
+    expect(clipValue(b, "x", 5)).toBeCloseTo(clipValue(c, "x", 5), 1);
+  });
+  it("recortar el inicio mantiene la animación en su sitio", () => {
+    let v = createVideoProject(30);
+    let c = toggleClipAnimated(mk(), "x", 2, 30); c = setClipValue(c, "x", 100, 6, 30);
+    c = { ...c, keys: { x: c.keys!.x!.map((k) => ({ ...k, ease: [0, 0, 1, 1] as [number, number, number, number] })) } };
+    v = { ...v, media: {} }; v = placeClip(v, v.tracks[0].id, c);
+    const t = trimClip(v, c.id, "start", 3);
+    const n = clipsOf(t, v.tracks[0].id)[0];
+    expect(n.start).toBe(3);
+    expect(clipValue(n, "x", 4)).toBeCloseTo(clipValue(c, "x", 4), 1);
+  });
+  it("ida y vuelta guarda los fotogramas y un archivo dañado se repara", () => {
+    let d = createDocument();
+    const c = setClipValue(toggleClipAnimated(mk(), "opacity", 2, 30), "opacity", 0.2, 5, 30);
+    d = updateVideo(d, (v) => placeClip(v, v.tracks[0].id, c));
+    const back = parseDocument(serializeDocument(d));
+    expect(back.timeline.tracks[0].clips[0].keys!.opacity).toHaveLength(2);
+    const raw = JSON.parse(serializeDocument(d));
+    raw.document.timeline.tracks[0].clips[0].keys = { opacity: [{ t: "x", v: 1 }, { t: 1, v: 9 }], bogus: [] };
+    const fixed = parseDocument(JSON.stringify(raw)).timeline.tracks[0].clips[0].keys!;
+    expect(fixed.opacity).toHaveLength(1); expect(fixed.opacity![0].v).toBe(1);
   });
 });

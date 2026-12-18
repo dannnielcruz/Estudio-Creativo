@@ -6,7 +6,7 @@ import { MotionCanvas } from "../components/MotionCanvas";
 import { MotionTimeline } from "../components/MotionTimeline";
 import { CompositionSection, EaseSection, ExportSection, LayerSection, OnionSection, PresetsSection, PropertiesSection, runExport } from "../components/MotionPanels";
 import { HistoryPanel } from "../components/Panels";
-import { MI } from "../motion/MotionIcon";
+import { Icon } from "../components/Icon";
 import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO } from "../motion/motionExport";
 import "../motion/motion.css";
@@ -25,22 +25,22 @@ function MotionOptions() {
   return (
     <div className="optionsbar wrap" role="toolbar" aria-label="Opciones de Motion">
       <div className="mo-addbar" role="group" aria-label="Agregar capa">
-        <button className="btn sm" onClick={() => { const fs = Math.round(u / 7); add("Nuevo texto", () => newTextLayer({ x: Math.round(cx - fs * 1.6), y: Math.round(cy - fs * 0.6), fontSize: fs, text: "Hola", bold: true, color: "#191b24" })); }} data-act="add-text"><MI name="text" size={14} /> Texto</button>
-        <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nuevo rectángulo", () => newShapeLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), width: s, height: s, shape: "rect", radius: Math.round(s / 8), fill: "#ec4899" })); }} data-act="add-rect"><MI name="square" size={14} /> Rectángulo</button>
-        <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nueva elipse", () => newShapeLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), width: s, height: s, shape: "ellipse", fill: "#6d5efc" })); }} data-act="add-ellipse"><MI name="circle" size={14} /> Elipse</button>
+        <button className="btn sm" onClick={() => { const fs = Math.round(u / 7); add("Nuevo texto", () => newTextLayer({ x: Math.round(cx - fs * 1.6), y: Math.round(cy - fs * 0.6), fontSize: fs, text: "Hola", bold: true, color: "#191b24" })); }} data-act="add-text"><Icon name="text" size={14} /> Texto</button>
+        <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nuevo rectángulo", () => newShapeLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), width: s, height: s, shape: "rect", radius: Math.round(s / 8), fill: "#ec4899" })); }} data-act="add-rect"><Icon name="square" size={14} /> Rectángulo</button>
+        <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nueva elipse", () => newShapeLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), width: s, height: s, shape: "ellipse", fill: "#6d5efc" })); }} data-act="add-ellipse"><Icon name="circle" size={14} /> Elipse</button>
         <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nueva estrella", () => ({ ...newPathLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), subpaths: buildShape("star", s, s), fill: "#f59e0b" }), name: "Estrella" })); }}>★ Estrella</button>
-        <button className="btn sm" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}><MI name="image" size={14} /> Imagen</button>
+        <button className="btn sm" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}><Icon name="image" size={14} /> Imagen</button>
       </div>
       <span className="vsep" />
       <div className="btn-row">
-        <button className="btn sm" disabled={!activeId} onClick={() => useApp.getState().duplicateActive()}><MI name="copy" size={14} /> Duplicar</button>
-        <button className="btn sm" disabled={!activeId} onClick={() => useApp.getState().deleteActive()}><MI name="trash" size={14} /> Eliminar capa</button>
+        <button className="btn sm" disabled={!activeId} onClick={() => useApp.getState().duplicateActive()}><Icon name="copy" size={14} /> Duplicar</button>
+        <button className="btn sm" disabled={!activeId} onClick={() => useApp.getState().deleteActive()}><Icon name="trash" size={14} /> Eliminar capa</button>
       </div>
       <span className="vsep" />
-      <button className={"btn sm" + (onion.on ? " primary" : "")} aria-pressed={onion.on} onClick={() => setOnion({ on: !onion.on })} title="Muestra fotogramas anteriores (rojo) y siguientes (verde)" data-act="onion"><MI name="onion" size={14} /> Papel cebolla</button>
+      <button className={"btn sm" + (onion.on ? " primary" : "")} aria-pressed={onion.on} onClick={() => setOnion({ on: !onion.on })} title="Muestra fotogramas anteriores (rojo) y siguientes (verde)" data-act="onion"><Icon name="onion" size={14} /> Papel cebolla</button>
       <span className="hint small">{comp.name} · {comp.fps} fps · {comp.duration}s</span>
       <span className="grow" />
-      <button className="btn sm primary" disabled={busy !== null} onClick={() => void runExport()}><MI name="download" size={14} /> {busy !== null ? `Exportando ${Math.round(busy * 100)}%` : `Exportar ${EXPORT_INFO[kind].label}`}</button>
+      <button className="btn sm primary" disabled={busy !== null} onClick={() => void runExport()}><Icon name="download" size={14} /> {busy !== null ? `Exportando ${Math.round(busy * 100)}%` : `Exportar ${EXPORT_INFO[kind].label}`}</button>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { useApp } from "../store";
 import { saveFile } from "../platform";
 import { layerBounds } from "../render";
 import { Section } from "./Panels";
-import { MI } from "../motion/MotionIcon";
+import { Icon } from "./Icon";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO, exportMotion } from "../motion/motionExport";
 
@@ -20,7 +20,7 @@ export function NumField({ value, onCommit, step = 1, min, max, width = 64, suff
   const fmt = (v: number) => String(+v.toFixed(decimals));
   const [text, setText] = useState(fmt(value));
   const editing = useRef(false);
-  useEffect(() => { if (!editing.current) setText(fmt(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editing.current) setText(fmt(value)); }, [value]);  
   const commit = () => {
     editing.current = false;
     const n = parseFloat(text.replace(",", "."));
@@ -58,9 +58,9 @@ export function CompositionSection() {
   const m = getMotion(doc); const c = activeComp(m);
   return (
     <Section title="Composición" actions={<>
-      <button className="icon-btn sm" title="Nueva composición" onClick={() => { commit("Nueva composición", (d) => addComposition(d).doc); useMotion.getState().setT(0); }}><MI name="plus" size={15} /></button>
-      <button className="icon-btn sm" title="Duplicar composición" onClick={() => commit("Duplicar composición", (d) => duplicateComposition(d, c.id))}><MI name="copy" size={15} /></button>
-      <button className="icon-btn sm" title="Eliminar composición" disabled={m.comps.length < 2} onClick={() => commit("Eliminar composición", (d) => removeComposition(d, c.id))}><MI name="trash" size={15} /></button>
+      <button className="icon-btn sm" title="Nueva composición" onClick={() => { commit("Nueva composición", (d) => addComposition(d).doc); useMotion.getState().setT(0); }}><Icon name="plus" size={15} /></button>
+      <button className="icon-btn sm" title="Duplicar composición" onClick={() => commit("Duplicar composición", (d) => duplicateComposition(d, c.id))}><Icon name="copy" size={15} /></button>
+      <button className="icon-btn sm" title="Eliminar composición" disabled={m.comps.length < 2} onClick={() => commit("Eliminar composición", (d) => removeComposition(d, c.id))}><Icon name="trash" size={15} /></button>
     </>}>
       <div className="mo-form">
         <select value={c.id} aria-label="Composición" onChange={(e) => { commit("Cambiar composición", (d) => setActiveComp(d, e.target.value)); useMotion.getState().setT(0); }}>
@@ -99,7 +99,7 @@ export function PropertiesSection() {
   const onKey = (p: PropId) => (a?.tracks[p] ?? []).some((k) => Math.abs(k.t - t) < 0.5 / comp.fps);
   const row = (p: PropId, body: React.ReactNode) => (
     <div className="mo-prop" key={p}>
-      <button className={"mo-watch" + (isAnimated(a, p) ? " on" : "")} title={isAnimated(a, p) ? "Quitar animación (conserva el valor actual)" : "Animar esta propiedad"} aria-pressed={isAnimated(a, p)} onClick={() => watch(p)}><MI name="stopwatch" size={15} /></button>
+      <button className={"mo-watch" + (isAnimated(a, p) ? " on" : "")} title={isAnimated(a, p) ? "Quitar animación (conserva el valor actual)" : "Animar esta propiedad"} aria-pressed={isAnimated(a, p)} onClick={() => watch(p)}><Icon name="stopwatch" size={15} /></button>
       <span className="lbl">{PROPS[p].label}</span>
       {body}
       <button className={"mo-keybtn" + (onKey(p) ? " on" : "")} disabled={!isAnimated(a, p)} title={onKey(p) ? "Quitar fotograma aquí" : "Agregar fotograma aquí"} onClick={() => key(p)}><i /></button>
@@ -273,7 +273,7 @@ export function LayerSection() {
         {a?.pathLayerId && <label className="opt-line"><span>Orientar según el trazado</span><input type="checkbox" checked={a.autoOrient} onChange={(e) => commit("Orientar al trazado", (d) => setLayerAnim(d, null, layer.id, { autoOrient: e.target.checked }))} /></label>}
         <label className="opt-line"><span>Aparece en</span><NumField value={a?.inT ?? 0} step={0.1} min={0} max={comp.duration} decimals={2} suffix="s" onCommit={(v) => commit("Entrada de la capa", (d) => setLayerAnim(d, null, layer.id, { inT: v }))} /></label>
         <label className="opt-line"><span>Desaparece en</span><NumField value={a?.outT ?? comp.duration} step={0.1} min={0} max={comp.duration} decimals={2} suffix="s" onCommit={(v) => commit("Salida de la capa", (d) => setLayerAnim(d, null, layer.id, { outT: v >= comp.duration ? null : v }))} /></label>
-        <button className="btn sm" disabled={!a} onClick={() => commit("Quitar animación", (d) => clearLayerAnim(d, null, layer.id))}><MI name="trash" size={14} /> Quitar toda la animación de la capa</button>
+        <button className="btn sm" disabled={!a} onClick={() => commit("Quitar animación", (d) => clearLayerAnim(d, null, layer.id))}><Icon name="trash" size={14} /> Quitar toda la animación de la capa</button>
       </div>
     </Section>
   );
@@ -331,7 +331,7 @@ export function ExportSection() {
           </select>
         </label>}
         {busy === null
-          ? <button className="btn primary" onClick={() => void runExport()} data-act="export-motion"><MI name="download" size={15} /> Exportar {EXPORT_INFO[kind].label}</button>
+          ? <button className="btn primary" onClick={() => void runExport()} data-act="export-motion"><Icon name="download" size={15} /> Exportar {EXPORT_INFO[kind].label}</button>
           : <div className="mo-progress"><div style={{ width: `${Math.round(busy * 100)}%` }} /><button className="btn sm" onClick={() => { if (exportCtl) exportCtl.cancelled = true; }}>Cancelar</button></div>}
       </div>
     </Section>

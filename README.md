@@ -18,7 +18,7 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Medios**: importa video, audio e imágenes (botón o arrastrando); miniaturas, duración y ondas de audio. Los archivos se guardan en este equipo (IndexedDB); si abres el proyecto en otro equipo, “Reconectar” vuelve a enlazarlos. El `.estudio` guarda la edición, no los archivos de video.
 - **Línea de tiempo** multipista (V1, V2… y A1, A2…): arrastrar clips entre pistas, recortar bordes, cuchilla/cortar (S), borrar y borrar cerrando el hueco, duplicar, imán a bordes y cabezal, zoom (Ctrl/⌘+rueda), pistas ocultas/silenciadas/bloqueadas.
 - **Reproductor**: Espacio, J K L (1×/2×/4×, también hacia atrás), flechas por fotograma, timecode.
-- **Clip**: opacidad, escala, posición, rotación, fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
+- **Clip**: opacidad, escala, posición y rotación (con cronómetro y fotogramas clave, el mismo motor de Motion), fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
 - **Exportar** MP4 (H.264 + AAC/Opus) con WebCodecs; si el sistema no codifica H.264 cae a WebM. Sin dependencias nativas, igual en Mac y Windows.
 
 ## App de escritorio
@@ -34,6 +34,8 @@ Requisitos: Node 22+, pnpm 10+. Para la app de escritorio: Rust estable y los [r
 pnpm install
 pnpm dev            # versión web en http://127.0.0.1:1420
 pnpm test           # pruebas del modelo de documento
+pnpm e2e            # E2E con Playwright (levanta `pnpm dev` solo; primera vez: pnpm exec playwright install chromium)
+pnpm lint           # ESLint · pnpm format:check / pnpm format → Prettier
 pnpm build          # build web (apps/desktop/dist)
 pnpm tauri:dev      # app de escritorio en desarrollo
 pnpm tauri:build    # instalador del sistema actual (.dmg / .msi / .exe)
@@ -47,8 +49,13 @@ V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/�
 V mover · M selección · B pincel · E borrador · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
-- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo), historial, serialización `.estudio`, presets. Probado con Vitest.
+- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, serialización `.estudio` (v3, migra v1 y v2), registro de espacios (`spaces.ts`). Probado con Vitest.
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
+
+## Arquitectura y decisiones
+- [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
+- [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
+- Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
 Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, incrustar medios en el `.estudio`, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
@@ -64,3 +71,9 @@ Espacio tipo Figma sobre el mismo documento (`doc.ui`, modelo en `packages/docum
 - **Inspección**: medidas, CSS por elemento y código HTML/CSS del frame. **Exportar** frames a PNG (1x–3x), JPG y SVG.
 - Atajos: V/F/R/O/T/H herramientas · Ctrl/⌘+G agrupar · Mayús+A auto layout · Ctrl/⌘+Alt+K componente · Ctrl/⌘+D duplicar · Ctrl/⌘+0 ajustar.
 Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en CSS.
+
+## Calidad y pruebas (Fase 3)
+- **Regla de equipo:** ningún PR se fusiona sin CI verde (lint, formato, typecheck, pruebas, build y E2E) y sin una prueba E2E del flujo que toca.
+- E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), exportar PNG/JPG, abrir un archivo v1, y Video+Motion. Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
+- En local sin descargar navegadores: `PW_CHROMIUM=/ruta/a/chrome pnpm e2e`.
+- Lint con ESLint aislado en `tools/lint` (typescript-eslint aún no soporta TS 7). Prettier solo cubre carpetas ya formateadas (ver `.prettierignore`); el código de `apps/` y `packages/` se formatea por carpetas en PRs aparte para no chocar con ramas abiertas.

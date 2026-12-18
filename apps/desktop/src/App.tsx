@@ -4,7 +4,6 @@ import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
 import { Home } from "./components/Home";
 import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
-import { PlaceholderWorkspace } from "./workspaces/PlaceholderWorkspace";
 import { VectorWorkspace } from "./workspaces/VectorWorkspace";
 import { RevealWorkspace } from "./workspaces/RevealWorkspace";
 import { UiWorkspace } from "./workspaces/UiWorkspace";
@@ -114,7 +113,6 @@ export default function App() {
       {editor && workspace === "video" && <VideoWorkspace />}
       {editor && workspace === "motion" && <MotionWorkspace />}
       {editor && workspace === "ui" && <UiWorkspace />}
-      {editor && workspace !== "foto" && workspace !== "marca" && workspace !== "vector" && workspace !== "revelado" && workspace !== "motion" && workspace !== "video" && workspace !== "ui" && <PlaceholderWorkspace id={workspace} />}
       {!editor && <Home onOpen={onOpen} />}
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>

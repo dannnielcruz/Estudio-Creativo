@@ -9,7 +9,7 @@ import { Timeline } from "./Timeline";
 import { LeftPanel } from "./LeftPanel";
 import { Inspector } from "./Inspector";
 import { ExportDialog } from "./ExportDialog";
-import { VIcon } from "./VIcon";
+import { Icon } from "../components/Icon";
 import {
   deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, transport, useVideo,
 } from "./videoStore";
@@ -59,7 +59,7 @@ export function VideoWorkspace() {
     void hydrateMedia(v.media).then((missing) => { set({ missing }); player.refresh(); });
     set({ time: Math.min(useVideo.getState().time, projectDuration(v)) });
     return () => { player.pause(); };
-  }, [doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc.id]);  
 
   const v = getVideo(doc); const hasClips = v.tracks.some((t) => t.clips.length);
   return (
@@ -67,11 +67,11 @@ export function VideoWorkspace() {
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
       <div className="optionsbar vid-options">
-        <span className="vid-proj"><VIcon name="film" size={16} /> {doc.width} × {doc.height} · {v.fps} fps</span>
+        <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {v.fps} fps</span>
         <span className="hint small">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <span className="grow" />
-        <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><VIcon name="upload" size={14} /> Importar</button>
-        <button className="btn primary sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><VIcon name="download" size={14} /> Exportar</button>
+        <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
+        <button className="btn primary sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>
       </div>
       <div className="ws-body">
         <LeftPanel />

@@ -1,12 +1,12 @@
-import { BLEND_MODES, type Layer, type StudioDocument } from "./types";
+import { BLEND_MODES, type Layer, type StudioDocument, type Timeline } from "./types";
 import { pruneAssets } from "./document";
-import { normalizeVideo } from "./video";
-import { normalizeUi } from "./ui/normalize";
+import { SPACE_SLICES } from "./spaces";
+import { normalizeTracks } from "./video";
+import { newComposition, sanitizeMotion } from "./motion";
 import { normalizeAdjustments, isNeutral } from "./develop";
-import { sanitizeMotion } from "./motion";
 
 export const FILE_FORMAT = "estudio";
-export const FILE_VERSION = 1;
+export const FILE_VERSION = 3;
 export const FILE_EXTENSION = "estudio";
 
 export interface StudioFile {
@@ -53,14 +53,35 @@ export function parseDocument(text: string): StudioDocument {
     }
     return layer as Layer;
   });
-  return {
+  const timeline = migrateTimeline(d, raw.version);
+  const doc: StudioDocument = {
     id: d.id, name: d.name ?? "Sin título", width: d.width, height: d.height,
     background: d.background ?? null, layers,
     artboards: d.artboards ?? [], assets: d.assets ?? {},
-    timeline: d.timeline ?? { fps: 30, duration: 10, tracks: [] },
-    ...(d.video ? { video: normalizeVideo(d.video, d.timeline?.fps ?? 30) } : {}),
-    ...(d.motion ? { motion: sanitizeMotion(d.motion) } : {}),
-    ...(d.ui ? { ui: normalizeUi(d.ui) } : {}),
+    timeline,
     createdAt: d.createdAt ?? Date.now(), updatedAt: d.updatedAt ?? Date.now(),
   };
+  for (const slice of SPACE_SLICES) {
+    if (d[slice.key]) (doc as any)[slice.key] = slice.normalize(d[slice.key], doc);
+  }
+  return doc;
+}
+
+/**
+ * Migra a la línea de tiempo v3 (reloj, medios, pistas y composiciones en `timeline`).
+ * - v1: fps y medios vivían en `video`; `timeline` era un relleno `{fps,duration,tracks}`.
+ * - v2: `timeline = {fps, media}`; pistas en `video.tracks`; composiciones en `motion`.
+ */
+function migrateTimeline(d: any, version: number): Timeline {
+  const legacy = version < 3;
+  const num = (n: unknown) => (typeof n === "number" && n >= 1 && n <= 240 ? n : null);
+  const fps = (legacy ? num(d.video?.fps) : null) ?? num(d.timeline?.fps) ?? 30;
+  const m = d.timeline?.media ?? (legacy ? d.video?.media : undefined);
+  const media = m && typeof m === "object" && !Array.isArray(m) ? m : {};
+  const rawTracks = legacy ? d.video?.tracks : d.timeline?.tracks;
+  const tracks = normalizeTracks({ tracks: rawTracks }, fps, media);
+  const rawMotion = legacy ? d.motion : { comps: d.timeline?.comps, activeId: d.timeline?.activeComp };
+  const motion = sanitizeMotion(rawMotion);
+  const comps = motion?.comps ?? [newComposition("Composición 1", fps)];
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id };
 }

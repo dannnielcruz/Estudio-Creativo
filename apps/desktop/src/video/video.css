@@ -133,3 +133,12 @@
 .vid-progress > div { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); border-right: 2px solid var(--accent); transition: width var(--t-base) linear; }
 .vid-progress span { position: relative; display: flex; align-items: center; justify-content: center; height: 100%; font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
 .vid-ok { margin: 0; color: var(--accent-text); font-weight: var(--fw-semibold); } .vid-err { margin: 0; color: #dc2626; font-weight: var(--fw-semibold); }
+
+/* Propiedades animables del clip (cronómetro + control + rombo de fotograma) */
+.anim-row { display: flex; align-items: center; gap: 6px; }
+.anim-row .anim-slider { flex: 1; min-width: 0; }
+.anim-row .mo-watch, .anim-row .mo-key { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--muted); font-size: 12px; }
+.anim-row .mo-watch:hover, .anim-row .mo-key:hover:not(:disabled) { background: var(--surface2); color: var(--text); }
+.anim-row .mo-watch.on { color: var(--accent-text); background: var(--accent-soft); }
+.anim-row .mo-key:disabled { opacity: .35; }
+.anim-row .mo-key.on { color: var(--accent-text); }

@@ -1,0 +1,11 @@
+dist
+node_modules
+src-tauri
+pnpm-lock.yaml
+playwright-report
+test-results
+perf/results
+# El código existente se formateará por carpetas en PRs aparte para no chocar con ramas abiertas.
+apps/desktop/src
+packages/document/src
+README.md

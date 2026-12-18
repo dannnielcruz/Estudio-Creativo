@@ -1,9 +1,7 @@
 // Exportadores puros de Motion: Lottie JSON, GIF animado y PNG animado (APNG).
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
-import {
-  clampNum, numAt, parseHexColor, pathSampler,
-  type Composition, type Keyframe, type LayerAnim, type PropId,
-} from "./motion";
+import { numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
+import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
 import { gradientGeometry, isGradient, boxOfLayer } from "./vector";
 import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./types";
@@ -354,7 +352,7 @@ export class GifEncoder {
   }
   private nearest(r: number, g: number, b: number): number {
     const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-    let v = this.cache[key];
+    const v = this.cache[key];
     if (v >= 0) return v;
     const p = this.o.palette; let best = 0, bd = Infinity;
     const lim = this.transparentIndex >= 0 ? 255 : 256;

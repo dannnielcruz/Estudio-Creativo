@@ -33,7 +33,7 @@ export function VectorLayers() {
       <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection(1)} title="Subir"><Icon name="up" size={15} /></button>
       <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection(-1)} title="Bajar"><Icon name="down" size={15} /></button>
       <button className="icon-btn sm" disabled={!has} onClick={() => reorderSelection("bottom")} title="Enviar al fondo"><Icon name="toBottom" size={15} /></button>
-      <button className="icon-btn sm" disabled={!has} onClick={duplicateSelection} title="Duplicar (Ctrl/⌘+J)"><Icon name="copy" size={15} /></button>
+      <button className="icon-btn sm" disabled={!has} onClick={() => duplicateSelection()} title="Duplicar (Ctrl/⌘+J)"><Icon name="copy" size={15} /></button>
       <button className="icon-btn sm" disabled={!has} onClick={deleteSelection} title="Eliminar"><Icon name="trash" size={15} /></button>
     </>}>
       <ul className="layers" data-testid="vector-layers" ref={flip}>

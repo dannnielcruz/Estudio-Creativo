@@ -1,3 +1,4 @@
+import { snap45 } from "../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   applyMatrix, invertMatrix, motionPath, numAt, resolveFrame, type Layer, type Matrix, type Resolved,
@@ -97,7 +98,7 @@ export function MotionCanvas() {
       const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
       const q = d.inv ? { x: d.inv[0] * dx + d.inv[2] * dy, y: d.inv[1] * dx + d.inv[3] * dy } : { x: dx, y: dy };
       let nx = d.x0 + q.x, ny = d.y0 + q.y;
-      if (e.shiftKey) { if (Math.abs(q.x) > Math.abs(q.y)) ny = d.y0; else nx = d.x0; }
+      if (e.shiftKey) { const [sx, sy] = snap45(q.x, q.y); nx = d.x0 + sx; ny = d.y0 + sy; }
       setProps(d.id, [["x", Math.round(nx)], ["y", Math.round(ny)]], "Mover", true);
     } else if (d.kind === "scale") {
       const f = Math.max(0.01, Math.hypot(p.x - d.ad.x, p.y - d.ad.y) / d.d0);

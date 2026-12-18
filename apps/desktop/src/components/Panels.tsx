@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, withFx, type Layer, type LayerFx } from "@estudio/document";
+import { BLEND_MODES, duplicateLayer, moveLayer, withFx, type Layer, type LayerFx } from "@estudio/document";
 import { useApp } from "../store";
 import { Icon } from "./Icon";
 import { BrandDots } from "./BrandDots";
@@ -85,9 +85,16 @@ export function LayersPanel() {
   if (!doc) return null;
   const active = doc.layers.find((l) => l.id === activeLayerId);
   const list = [...doc.layers].reverse();
-  const drop = (target: Layer) => {
+  const drop = (target: Layer, copy = false) => {
     if (!dragId || dragId === target.id) return;
     const to = doc.layers.findIndex((l) => l.id === target.id);
+    if (copy) {
+      // Ctrl/⌘ o Alt al soltar: se duplica la capa arrastrada y la copia queda en esa posición.
+      let created: string | null = null;
+      commit("Duplicar capa", (d) => { const r = duplicateLayer(d, dragId); if (!r.layer) return d; created = r.layer.id; return moveLayer(r.doc, r.layer.id, to); });
+      if (created) useApp.setState({ activeLayerId: created });
+      setDragId(null); return;
+    }
     commit("Reordenar capa", (d) => {
       const from = d.layers.findIndex((l) => l.id === dragId); const layers = d.layers.slice();
       const [it] = layers.splice(from, 1); layers.splice(to, 0, it); return { ...d, layers };
@@ -119,7 +126,7 @@ export function LayersPanel() {
         {list.length === 0 && <li className="empty">Sin capas. Usa el pincel, el texto o las formas, o importa una imagen.</li>}
         {list.map((l) => (
           <li key={l.id} data-flip={l.id} className={(l.id === activeLayerId ? "on " : "") + (dragId === l.id ? "dragging" : "")} draggable
-            onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(l)} onClick={() => setActive(l.id)}>
+            onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, e.ctrlKey || e.metaKey || e.altKey)} onClick={() => setActive(l.id)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>

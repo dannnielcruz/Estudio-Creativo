@@ -1,3 +1,4 @@
+import { dragBox, fromCenter, snap45 } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument,
@@ -283,9 +284,11 @@ export function CanvasView() {
     if (tool === "move") {
       let id = st.activeLayerId;
       if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; st.setActive(hit); } }
-      const l = st.doc!.layers.find((x) => x.id === id);
+      let l = st.doc!.layers.find((x) => x.id === id);
       if (!l) return;
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
+      // Alt/Opción + arrastrar: se duplica la capa y se mueve la copia (como en Photoshop).
+      if (e.altKey) { st.setActive(l.id); useApp.getState().duplicateActive(); const s2 = useApp.getState(); l = s2.doc!.layers.find((x) => x.id === s2.activeLayerId) ?? l; }
       drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false };
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);
@@ -361,7 +364,9 @@ export function CanvasView() {
       st.preview((x) => moveGuide(x, d.id, d.raw < 0 || d.raw > ext ? (d.raw < 0 ? 0 : ext) : d.raw)); force((n) => n + 1);
     } else if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
     else if (d.kind === "move") {
-      let nx = Math.round(d.ox + p.x - d.sx), ny = Math.round(d.oy + p.y - d.sy);
+      let mdx = p.x - d.sx, mdy = p.y - d.sy;
+      if (e.shiftKey) [mdx, mdy] = snap45(mdx, mdy);
+      let nx = Math.round(d.ox + mdx), ny = Math.round(d.oy + mdy);
       snapLines.current = { x: null, y: null };
       const lay = st.doc!.layers.find((l) => l.id === d.id);
       if ((st.showRulers || st.gridSize > 0) && lay) {
@@ -385,10 +390,10 @@ export function CanvasView() {
       if (ratio) { const w = Math.abs(p.x - d.x0), h = w / ratio; r = normalizeRect(d.x0, d.y0, d.x0 + (p.x < d.x0 ? -w : w), d.y0 + (p.y < d.y0 ? -h : h)); }
       st.setCropRect(r);
     } else if (d.kind === "shape") {
-      let w = p.x - d.x0, h = p.y - d.y0;
       const lay = st.doc!.layers.find((l) => l.id === d.id);
-      if (e.shiftKey && lay && (lay as any).shape !== "line") { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
-      st.preview((doc0) => updateLayer(doc0, d.id, { width: Math.round(w) || 1, height: Math.round(h) || 1 } as any));
+      const isLine = (lay as any)?.shape === "line";
+      const bx = dragBox({ x: d.x0, y: d.y0 }, p, e.shiftKey && !isLine, fromCenter(e));
+      st.preview((doc0) => updateLayer(doc0, d.id, { x: Math.round(bx.x0), y: Math.round(bx.y0), width: Math.round(bx.x1 - bx.x0) || 1, height: Math.round(bx.y1 - bx.y0) || 1 } as any));
     } else if (d.kind === "paint") {
       d.pressure = e.pointerType === "pen" ? e.pressure : 1;
       paintTo(d, p.x - d.ox, p.y - d.oy);

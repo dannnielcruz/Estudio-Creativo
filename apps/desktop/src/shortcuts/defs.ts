@@ -38,6 +38,9 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "global", group: "Ventana", label: "Mostrar u ocultar el panel derecho", keys: "mod+." },
   { ws: "global", group: "Ventana", label: "Modo enfoque (salir con Esc)", keys: "mod+\\" },
   { ws: "global", group: "Ventana", label: "Imagen con IA", keys: "mod+shift+i" },
+  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Mover en línea recta (horizontal, vertical o diagonal de 45°) y crear formas con proporción 1:1", keys: "shift+drag" },
+  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Alt/Opción: crear formas desde el centro; arrastrar un objeto o una capa lo duplica (Foto, Vector y UI)", keys: "alt+drag" },
+  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Ctrl/⌘: crear formas desde el centro; soltar una capa con Ctrl/⌘ en el panel de capas la duplica (Foto)", keys: "mod+drag" },
   ...WORKSPACES.map<Shortcut>((w, i) => ({ ws: "global", group: "Cambiar de modo", label: `Ir a ${w.label}`, keys: `mod+alt+${i + 1}`, run: () => goTo(i) })),
 
   // ---- Foto (Photoshop) ----

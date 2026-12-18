@@ -1,3 +1,4 @@
+import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addInteraction, hitTest, moveNode, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
@@ -5,7 +6,7 @@ import {
 } from "@estudio/document";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
-import { commitUi, createNode, endPreviewUi, layoutPage, previewUi } from "../../uiActions";
+import { commitUi, createNode, duplicateSelection, endPreviewUi, getUi, layoutPage, previewUi } from "../../uiActions";
 import { boundsOfLayouts, findIn, frameAt, isInstanceChild, pathTo } from "../../uiGeometry";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -118,7 +119,11 @@ export function UiCanvas() {
     setSel(next);
     if (mode === "design" && next.includes(id) && !isInstanceChild(ui, id)) {
       const ids = next.filter((s) => !isInstanceChild(ui, s));
-      drag.current = { kind: "move", ids, start: p, ui0: ui, layouts0: layouts, moved: false };
+      if (e.altKey && ids.length) {
+        // Alt/Opción + arrastrar: duplica y mueve las copias (como en Figma).
+        duplicateSelection(0); const ui2 = getUi()!; const copies = useUi.getState().sel;
+        drag.current = { kind: "move", ids: copies, start: p, ui0: ui2, layouts0: layoutPage(ui2, pageId!), moved: false };
+      } else drag.current = { kind: "move", ids, start: p, ui0: ui, layouts0: layouts, moved: false };
     }
   };
 
@@ -127,11 +132,12 @@ export function UiCanvas() {
     if (!d) { const h = hitTest(layouts, p.x, p.y, { deep: mode === "inspect", skipLocked: false })?.id ?? null; if (h !== hover) useUi.getState().setHover(h); return; }
     if (d.kind === "pan") { useUi.getState().setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy }); return; }
     if (d.kind === "marquee") { setRubber({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) }); return; }
-    if (d.kind === "create") { setRubber({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) }); return; }
+    if (d.kind === "create") { const b = dragBox(d.start, p, e.shiftKey && d.type !== "text", fromCenter(e)); setRubber({ x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), w: Math.abs(b.x1 - b.x0), h: Math.abs(b.y1 - b.y0) }); return; }
     if (d.kind === "connect") { setLink(p); return; }
     let dx = p.x - d.start.x, dy = p.y - d.start.y;
     if (!d.moved && Math.hypot(dx, dy) * zoom < 3) return; d.moved = true;
     if (d.kind === "move") {
+      if (e.shiftKey) [dx, dy] = snap45(dx, dy);
       const ids = d.ids;
       // guías inteligentes: imán a bordes y centros de otros objetos (Ctrl/⌘ lo desactiva)
       const movers = ids.map((id) => findIn(d.layouts0, id)).filter((l): l is LNode => !!l);
@@ -194,8 +200,9 @@ export function UiCanvas() {
         setSel(layouts.filter((l) => l.ax < x1 && l.ax + l.w > x0 && l.ay < y1 && l.ay + l.h > y0).map((l) => l.id));
       }
     } else if (d.kind === "create") {
-      setRubber(null); const w = Math.abs(p.x - d.start.x), h = Math.abs(p.y - d.start.y); const click = w < 4 && h < 4;
-      const x = Math.min(d.start.x, p.x), y = Math.min(d.start.y, p.y); const c = d.container;
+      setRubber(null); const b = dragBox(d.start, p, e.shiftKey && d.type !== "text", fromCenter(e));
+      const w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0); const click = w < 4 && h < 4;
+      const x = Math.min(b.x0, b.x1), y = Math.min(b.y0, b.y1); const c = d.container;
       const lx = Math.round(x - (c?.ax ?? 0)), ly = Math.round(y - (c?.ay ?? 0));
       const base = d.type === "text" ? { w: click ? 120 : Math.round(w), h: 24, text: "Texto" } : { w: click ? 100 : Math.round(w), h: click ? 100 : Math.round(h) };
       const extra = d.type === "frame" ? { fill: "#ffffff", name: c ? "Frame" : "Frame", clip: false } : d.type === "ellipse" ? { fill: "#d9d9e3" } : d.type === "rect" ? { fill: "#d9d9e3", radius: 0 } : {};

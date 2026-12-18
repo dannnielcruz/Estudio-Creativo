@@ -1,3 +1,4 @@
+import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addArtboard, addLayer, anchor, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
@@ -245,7 +246,11 @@ export function VectorCanvas() {
         if (e.shiftKey) sel = group.every((id) => sel.includes(id)) ? sel.filter((id) => !group.includes(id)) : [...new Set([...sel, ...group])];
         else if (!sel.includes(hit)) sel = group;
         selectIds(sel);
-        if (sel.includes(hit)) drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false };
+        if (sel.includes(hit)) {
+          // Alt/Opción + arrastrar: duplica la selección en su sitio y mueve las copias (como en Illustrator).
+          if (e.altKey) { duplicateSelection(0); sel = useVector.getState().sel; drag.current = { kind: "move", ids: sel, start: p, startDoc: useApp.getState().doc!, moved: false }; }
+          else drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false };
+        }
       } else {
         if (!e.shiftKey) selectIds([]);
         drag.current = { kind: "marquee", start: p, add: e.shiftKey, base: e.shiftKey ? vs.sel : [] };
@@ -373,7 +378,7 @@ export function VectorCanvas() {
         if (shape === "line") { const ang = Math.round(Math.atan2(y1 - y0, x1 - x0) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(x1 - x0, y1 - y0); x1 = x0 + Math.cos(ang) * len; y1 = y0 + Math.sin(ang) * len; }
         else { const m = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); x1 = x0 + Math.sign(x1 - x0 || 1) * m; y1 = y0 + Math.sign(y1 - y0 || 1) * m; }
       }
-      if (e.altKey && shape !== "line") { x0 = d.x0 - (x1 - d.x0); y0 = d.y0 - (y1 - d.y0); }
+      if (fromCenter(e) && shape !== "line") { x0 = d.x0 - (x1 - d.x0); y0 = d.y0 - (y1 - d.y0); }
       const nl = newShapeFromDrag(shape, x0, y0, x1, y1, {}, vs.shapeOpts);
       st.preview((doc1) => ({ ...doc1, layers: doc1.layers.map((l) => (l.id === d.id ? { ...l, x: nl.x, y: nl.y, subpaths: nl.subpaths } : l)) }));
     } else if (d.kind === "pencil") {

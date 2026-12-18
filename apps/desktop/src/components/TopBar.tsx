@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../store";
 import { WORKSPACES } from "../workspaces";
 import { Icon } from "./Icon";
@@ -42,6 +42,22 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const { panelCollapsed, togglePanel, setFocus } = useChrome();
   const inEditor = screen === "editor" && !!doc;
   const { nav, pill } = useSwitcherPill(inEditor ? workspace : null);
+  // Clic en la pestaña ya activa: abre el selector de modos (en vez de no hacer nada).
+  const [picker, setPicker] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    if (!picker) return;
+    const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.(".ws-picker,.ws-tab.active")) setPicker(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPicker(null); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [picker]);
+  const onTab = (id: typeof workspace, el: HTMLElement) => {
+    if (inEditor && id === workspace) {
+      if (picker) return setPicker(null);
+      const r = el.getBoundingClientRect(); return setPicker({ left: r.left, top: r.bottom + 8 });
+    }
+    setPicker(null); switchWorkspace(id);
+  };
   return (
     <header className="topbar">
       <button className="brand" onClick={goHome} title="Inicio">
@@ -51,12 +67,22 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         <span className="ws-pill" ref={pill} aria-hidden />
         {WORKSPACES.map((w) => (
           <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
-            style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={() => switchWorkspace(w.id)}
+            style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => onTab(w.id, e.currentTarget)} aria-haspopup={inEditor && workspace === w.id ? "menu" : undefined} aria-expanded={inEditor && workspace === w.id ? !!picker : undefined}
             title={w.tagline + (doc ? "" : " (crea o abre un proyecto primero)")}>
             <Icon name={w.icon} size={17} /> <span>{w.label}</span>
           </button>
         ))}
       </nav>
+      {picker && (
+        <div className="ws-picker menu-pop" role="menu" data-open="true" data-testid="ws-picker" style={{ position: "fixed", left: picker.left, top: picker.top, right: "auto", transformOrigin: "top left" }}>
+          {WORKSPACES.map((w) => (
+            <button key={w.id} role="menuitem" data-testid={`ws-pick-${w.id}`} aria-current={w.id === workspace ? "true" : undefined}
+              style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={() => { setPicker(null); switchWorkspace(w.id); }}>
+              <Icon name={w.icon} size={17} /> <span style={{ marginLeft: 8, fontWeight: 600 }}>{w.label}</span> <small style={{ marginLeft: "auto", color: "var(--muted)" }}>{w.tagline}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="topbar-right">
         <button className="btn search-btn" onClick={() => usePalette.getState().show()} title="Buscar funciones (Ctrl/⌘ K)" data-testid="search-open"><Icon name="search" size={16} /> <span>Buscar</span> <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
         {inEditor && doc && (

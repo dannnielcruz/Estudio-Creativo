@@ -1,3 +1,5 @@
+/** Fecha fija (reproducible). fflate valida 1980–2099 con la hora LOCAL: 1980-01-01 UTC cae en 1979 al oeste de UTC y lanza "date not in range". Se usa mitad de 1981 para que sea válida en cualquier zona. */
+export const ZIP_MTIME = Date.UTC(1981, 5, 15, 12);
 import { unzipSync, zipSync, type Zippable } from "fflate";
 import type { StudioDocument } from "../types";
 import { pruneAssets } from "../document";
@@ -106,7 +108,7 @@ export async function writeProjectPackage(input: StudioDocument, opts: WriteOpti
     [DOCUMENT_PATH]: [enc.encode(JSON.stringify(body)), { level: 6 }],
     ...zip,
   };
-  return { bytes: zipSync(all, { mtime: 315532800000 }), includedMedia, skippedMedia };
+  return { bytes: zipSync(all, { mtime: ZIP_MTIME }), includedMedia, skippedMedia };
 }
 
 const corrupt = (msg: string): never => { throw new InvalidFileError(msg); };

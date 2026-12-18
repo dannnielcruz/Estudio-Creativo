@@ -53,19 +53,26 @@ export function rasterizeActive() {
   const st = useApp.getState(); const doc = st.doc;
   const l = doc?.layers.find((x) => x.id === st.activeLayerId);
   if (!doc || !l) { st.toast("Selecciona una capa.", "info"); return; }
-  if (l.kind === "raster") { st.toast("La capa ya es de pintura.", "info"); return; }
+  if (l.kind === "raster" && !l.rotation) { st.toast("La capa ya es de pintura.", "info"); return; }
   if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
-  const b = layerBounds(l); const pad = l.kind === "path" || l.kind === "shape" ? Math.ceil(l.strokeWidth) : 0;
+  let b = layerBounds(l);
+  if (l.kind === "raster" && l.rotation) {
+    // Caja del rectángulo girado.
+    const a = (l.rotation * Math.PI) / 180, cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const ex = (Math.abs(Math.cos(a)) * b.width + Math.abs(Math.sin(a)) * b.height) / 2, ey = (Math.abs(Math.sin(a)) * b.width + Math.abs(Math.cos(a)) * b.height) / 2;
+    b = { x: cx - ex, y: cy - ey, width: ex * 2, height: ey * 2 };
+  }
+  const pad = l.kind === "path" || l.kind === "shape" ? Math.ceil(l.strokeWidth) : 0;
   const bx = Math.floor(b.x - pad), by = Math.floor(b.y - pad);
   const w = Math.max(1, Math.ceil(b.x + b.width + pad) - bx), h = Math.max(1, Math.ceil(b.y + b.height + pad) - by);
   if (w > 16384 || h > 16384) { st.toast("La capa es demasiado grande para rasterizar.", "error"); return; }
   const c = createCanvas(w, h);
-  const solo: Layer = { ...l, x: l.x - bx, y: l.y - by, mask: undefined, clip: undefined, opacity: 1, blendMode: "normal", visible: true } as Layer;
+  const solo: Layer = { ...l, x: l.x - bx, y: l.y - by, mask: undefined, clip: undefined, fx: undefined, opacity: 1, blendMode: "normal", visible: true } as Layer;
   renderLayers(c.getContext("2d")!, { ...doc, width: w, height: h, layers: [solo] });
   const asset = commitFull(null, c);
   const base = { id: l.id, name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, blendMode: l.blendMode, x: bx, y: by,
     ...(l.groupId !== undefined ? { groupId: l.groupId } : {}), ...(l.clip ? { clip: true } : {}),
     ...(l.mask ? { mask: { ...l.mask, x: l.mask.x + (l.x - bx), y: l.mask.y + (l.y - by) } } : {}) };
-  const raster: RasterLayer = { ...base, kind: "raster", assetId: asset.id, width: w, height: h };
+  const raster: RasterLayer = { ...base, kind: "raster", assetId: asset.id, width: w, height: h, ...(l.fx ? { fx: l.fx } : {}) };
   st.commit("Rasterizar capa", (d) => ({ ...addAsset(d, asset), layers: d.layers.map((x) => (x.id === l.id ? raster : x)) }));
 }

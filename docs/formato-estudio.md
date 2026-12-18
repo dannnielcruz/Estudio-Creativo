@@ -1,4 +1,4 @@
-# Formato `.estudio` v11
+# Formato `.estudio` v12
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
@@ -28,7 +28,7 @@ proyecto.estudio
 
 ## Reglas de lectura
 
-- **Versión**: `version` entero ≥ 4 (la app abre de v4 a v11). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
+- **Versión**: `version` entero ≥ 4 (la app abre de v4 a v12). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
 - **Seguridad**: rutas solo `assets|thumbs|media/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
 - **Completitud**: cada `doc.assets[id]` necesita su archivo; cada capa raster con `assetId` necesita su asset. Los medios pueden faltar (se reconectan en lote).
 - **Errores**: siempre `InvalidFileError` con mensaje para la persona usuaria; ninguna excepción cruda llega a la interfaz.
@@ -44,7 +44,8 @@ proyecto.estudio
 | v7     | sin cambios de estructura; v8 añade, en las capas de texto, `lineHeight` (0.5–10, 1.2 por defecto), `letterSpacing` (px), `underline` y `rotation` (grados), todos opcionales. Se abre y, al guardar, queda en v9   |
 | v8     | sin cambios de estructura; v9 añade, en el auto layout de UI (`doc.ui`, `layout`), `wrap` (ajuste de línea) y `counterGap` (espacio entre líneas), opcionales. Se abre y, al guardar, queda en v10                  |
 | v9     | sin cambios de estructura; v10 añade `guides` (guías de alineación: `{id, axis: "x"\|"y", pos}`), opcional y de hasta 200. Se abre y, al guardar, queda en v10                                                      |
-| v10    | sin cambios de estructura; v11 añade `adjustsBelow` en capas de pintura sin imagen (`assetId: null`): capa de ajuste que aplica sus `adjustments` a todo lo de abajo. Opcional. Se abre y, al guardar, queda en v11 |
+| v10    | sin cambios de estructura; v11 añade `adjustsBelow` en capas de pintura sin imagen (`assetId: null`): capa de ajuste que aplica sus `adjustments` a todo lo de abajo. Opcional. Se abre y, al guardar, queda en v12 |
+| v11    | sin cambios de estructura; v12 añade `rotation` (grados) en capas de pintura con imagen: giro no destructivo alrededor del centro. Opcional. Se abre y, al guardar, queda en v12                                    |
 | v6     | sin cambios de estructura; v7 añade, por capa, `fx` (estilos de capa: `shadow`, `glow`, `stroke`, cada uno con `enabled`), opcional. Se abre y, al guardar, queda en v7                                             |
 | v3     | mismo modelo, pero con las imágenes en base64 dentro del JSON → se extraen a `assets/`                                                                                                                              |
 

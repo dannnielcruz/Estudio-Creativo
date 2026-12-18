@@ -30,7 +30,7 @@ export function PhotoMenus() {
             { label: "Eliminar máscara", onClick: deleteMask, testid: "mask-delete", disabled: !lay?.mask },
             { label: lay?.clip ? "Liberar recorte" : "Recortar a la capa inferior", onClick: toggleClip, testid: "clip-toggle", disabled: !lay },
             { label: "Vectorizar capa…", onClick: () => usePhotoDialog.getState().open("vectorize"), testid: "layer-vectorize", disabled: !lay || lay.kind !== "raster" },
-            { label: "Rasterizar capa (texto, forma, trazado)", onClick: rasterizeActive, testid: "layer-rasterize", disabled: !lay || lay.kind === "raster" },
+            { label: "Rasterizar capa (texto, forma, trazado, giro)", onClick: rasterizeActive, testid: "layer-rasterize", disabled: !lay || (lay.kind === "raster" && !lay.rotation) },
           ]} />
         );
       })()}

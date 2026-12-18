@@ -241,7 +241,7 @@ describe("archivos de una versión más nueva", () => {
   it("si ni siquiera se puede mostrar, falla sin tocar nada", async () => {
     const g = (await writeProjectPackage(sample())).bytes;
     const newer = tamper(g, (f) => {
-      editJson(f, "manifest.json", (m) => { m.version = 12; });
+      editJson(f, "manifest.json", (m) => { m.version = 13; });
       editJson(f, "document.json", (j) => { j.layers = "otra-estructura"; });
     });
     await rejects(openProject(newer), /más nueva/);

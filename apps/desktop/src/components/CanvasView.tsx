@@ -157,6 +157,7 @@ export function CanvasView() {
     let l = d.layers.find((x) => x.id === st.activeLayerId);
     if (l && l.kind !== "raster") { st.toast("Esta capa no es de pintura. Se creó una capa nueva.", "info"); l = undefined; }
     if (l && l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
+    if (l?.kind === "raster" && l.rotation) { st.toast("La capa está girada: aplica el giro (Capa → Rasterizar capa) para pintar.", "info"); return null; }
     if (!l || l.kind !== "raster") { const id = st.addPaintLayer(); l = useApp.getState().doc!.layers.find((x) => x.id === id); }
     return (l as RasterLayer) ?? null;
   };
@@ -165,6 +166,7 @@ export function CanvasView() {
   const paintTarget = (): { layerId: string; ox: number; oy: number; width: number; height: number; assetId: string | null; mask: boolean } | null => {
     const st = useApp.getState();
     const l = st.doc!.layers.find((x) => x.id === st.activeLayerId);
+    if (l?.kind === "raster" && l.rotation) { st.toast("La capa está girada: aplica el giro (Capa → Rasterizar capa) para pintar.", "info"); return null; }
     if (l?.kind === "raster" && l.adjustsBelow && !(st.editTarget === "mask" && l.mask)) { st.toast("Una capa de ajuste solo se pinta en su máscara.", "error"); return null; }
     if (st.editTarget === "mask" && l?.mask) {
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
@@ -451,7 +453,7 @@ export function CanvasView() {
         {s.selMask && <SelectionShape mask={s.selMask} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke"
-            transform={activeLayer?.kind === "text" && activeLayer.rotation ? `rotate(${activeLayer.rotation} ${ab.x + ab.width / 2} ${ab.y + ab.height / 2})` : undefined} />}
+            transform={(activeLayer?.kind === "text" || activeLayer?.kind === "raster") && activeLayer.rotation ? `rotate(${activeLayer.rotation} ${ab.x + ab.width / 2} ${ab.y + ab.height / 2})` : undefined} />}
           {s.gridSize > 0 && s.gridSize * view.zoom >= 4 && (<>
             <defs><pattern id="photo-grid" width={s.gridSize} height={s.gridSize} patternUnits="userSpaceOnUse"><path d={`M${s.gridSize} 0H0V${s.gridSize}`} fill="none" stroke="rgba(120,120,120,.45)" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern></defs>
             <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />

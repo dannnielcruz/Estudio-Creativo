@@ -157,6 +157,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         if (!isNeutral(adj)) layer.adjustments = adj;
       }
       if (l.adjustsBelow === true && assetId === null) layer.adjustsBelow = true;
+      if (l.rotation !== undefined && assetId !== null) { const r = num(l, "rotation", path, 0, -3600, 3600); if (r % 360 !== 0) layer.rotation = r; }
       return layer;
     }
     case "text":

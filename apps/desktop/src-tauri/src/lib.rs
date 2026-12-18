@@ -1,8 +1,77 @@
+mod menu;
+mod opener;
+mod updater;
+
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    // Instancia única: un segundo arranque (p. ej. doble clic en otro .estudio) entrega sus
+    // argumentos a la ventana ya abierta y termina.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let cwd = std::path::PathBuf::from(cwd);
+            opener::deliver(app, opener::project_paths(&argv, Some(&cwd)));
+            opener::focus_main(app);
+        }));
+    }
+
+    #[cfg(feature = "updater")]
+    {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .run(tauri::generate_context!())
+        .manage(opener::Pending::default())
+        .invoke_handler(tauri::generate_handler![opener::take_pending_opens])
+        .menu(menu::build)
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            if id == menu::ID_UPDATES {
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move { updater::check(handle, true).await });
+            } else {
+                menu::emit(app, id);
+            }
+        })
+        .setup(|app| {
+            // Windows/Linux: el archivo llega como argumento al arrancar.
+            let args: Vec<String> = std::env::args().skip(1).collect();
+            let cwd = std::env::current_dir().ok();
+            opener::deliver(app.handle(), opener::project_paths(&args, cwd.as_deref()));
+
+            // Búsqueda silenciosa de actualizaciones poco después de abrir.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio_sleep(8).await;
+                updater::check(handle, false).await;
+            });
+            Ok(())
+        })
+        .build(tauri::generate_context!())
         .expect("error al iniciar Estudio Creativo");
+
+    app.run(|_handle, _event| {
+        // macOS: doble clic / "Abrir con…" llega como evento, no como argumento.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &_event {
+            let paths: Vec<std::path::PathBuf> = urls
+                .iter()
+                .filter_map(|u| u.to_file_path().ok())
+                .filter(|p| opener::is_project_path(p) && p.is_file())
+                .collect();
+            opener::deliver(_handle, paths);
+        }
+        let _ = (&_handle, &_event);
+    });
+}
+
+async fn tokio_sleep(secs: u64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_secs(secs))).await;
 }

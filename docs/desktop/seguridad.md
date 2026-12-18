@@ -1,0 +1,33 @@
+# Seguridad de la app de escritorio
+
+Qué está configurado y por qué. Lo verifica `scripts/check-tauri-security.mjs` en cada PR.
+
+## CSP (Content Security Policy)
+Definida en `apps/desktop/src-tauri/tauri.conf.json` → `app.security.csp`:
+
+| Directiva | Valor | Motivo |
+|---|---|---|
+| `default-src` | `'self'` | Todo lo demás se bloquea por defecto. |
+| `script-src` | `'self' 'wasm-unsafe-eval'` | Sin scripts en línea ni `eval`. `wasm-unsafe-eval` solo por si una dependencia (códecs) compila WebAssembly. |
+| `style-src` | `'self' 'unsafe-inline'` | React aplica estilos en línea (`style=""`). Los estilos no ejecutan código. |
+| `img-src` / `media-src` | `'self' data: blob:` | Miniaturas, capas y medios se crean como `blob:`/`data:`. |
+| `connect-src` | `'self' ipc: http://ipc.localhost blob: data:` | Solo el canal interno de Tauri; **ninguna red externa**. |
+| `worker-src` | `'self' blob:` | Workers locales. |
+| `object-src`, `base-uri`, `form-action`, `frame-ancestors` | `'none'` | Sin plugins, sin `<base>`, sin formularios ni incrustaciones. |
+
+En desarrollo (`devCsp`) se permite el servidor de Vite (`ws://127.0.0.1:1420`) y scripts en línea para el refresco en caliente; **no** afecta al instalador.
+Cuando lleguen las conexiones a nube (fase posterior) habrá que añadir los dominios exactos a `connect-src`, no comodines.
+
+## Permisos de archivos
+La capacidad `capabilities/default.json` ya **no** define alcance (antes era casi todo `$HOME`). El plugin `fs` solo puede leer/escribir:
+1. Rutas que el usuario elige en un diálogo nativo de guardar/abrir (el plugin de diálogo las añade al alcance al elegirlas).
+2. Archivos `.estudio` que el sistema entrega al abrir (doble clic, "Abrir con…", segunda instancia): Rust valida extensión y existencia y los añade al alcance (`src-tauri/src/opener.rs`, con pruebas).
+
+Permisos concedidos: `dialog:allow-open/save`, `fs:allow-read-file`, `fs:allow-write-file`. No hay lectura de directorios, borrado, renombrado ni `exists`.
+
+## Instancia única
+`tauri-plugin-single-instance`: abrir otro `.estudio` con la app ya abierta enfoca la ventana existente y le entrega el archivo.
+
+## Pendiente conscientemente
+- Los proyectos `.estudio` aún no tienen validación estricta al abrir (va en la fase de formato de proyecto).
+- Los proyectos con medios de video aún dependen de IndexedDB (idem).

@@ -44,7 +44,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       <button className="brand" onClick={goHome} title="Inicio">
         <span className="logo" /> <span className="brand-name">Estudio</span>
       </button>
-      <nav className="switcher" aria-label="Espacios de trabajo" ref={nav}>
+      <nav className={"switcher" + (inEditor ? " has-active" : "")} aria-label="Espacios de trabajo" ref={nav}>
         <span className="ws-pill" ref={pill} aria-hidden />
         {WORKSPACES.map((w) => (
           <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
@@ -57,7 +57,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       <div className="topbar-right">
         {inEditor && doc && (
           <>
-            <input className="doc-name" aria-label="Nombre del proyecto"
+            <input className="doc-name" aria-label="Nombre del proyecto" style={{ width: `${Math.min(26, Math.max(9, doc.name.length + 2))}ch` }}
               onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>

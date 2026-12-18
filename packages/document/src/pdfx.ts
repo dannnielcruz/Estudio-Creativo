@@ -12,12 +12,38 @@ export interface PdfCmykOptions {
   /** Resolución con la que se calcula el tamaño de página (puntos = px × 72 / dpi). */
   dpi?: number;
   title?: string;
+  /** Sangrado en px a cada lado: `width`/`height` ya lo incluyen y el tamaño final (TrimBox) es la imagen menos ese margen. */
+  bleedPx?: number;
+  /** Marcas de corte en las cuatro esquinas, fuera del sangrado (la página crece para alojarlas). */
+  marks?: boolean;
   /** Perfil ICC CMYK: activa PDF/X-4. */
   icc?: Uint8Array;
   /** Nombre legible de la condición de impresión (descripción del perfil). */
   profileName?: string;
   deflate(data: Uint8Array): Promise<Uint8Array>;
   now?: Date;
+}
+
+/** Largo, separación y margen extra de las marcas de corte (puntos). */
+export const CROP_MARK = { len: 14, gap: 3, pad: 2 };
+
+/**
+ * Añade sangrado a una imagen RGBA repitiendo el borde (los píxeles de la orilla se prolongan `b` px hacia fuera).
+ * Es la opción segura cuando no hay contenido más allá del lienzo.
+ */
+export function extendBleed(rgba: Uint8ClampedArray, w: number, h: number, b: number): { data: Uint8ClampedArray; width: number; height: number } {
+  b = Math.max(0, Math.round(b));
+  if (!b) return { data: rgba, width: w, height: h };
+  const W = w + 2 * b, H = h + 2 * b, out = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    const sy = Math.min(h - 1, Math.max(0, y - b));
+    for (let x = 0; x < W; x++) {
+      const sx = Math.min(w - 1, Math.max(0, x - b));
+      const si = (sy * w + sx) * 4, di = (y * W + x) * 4;
+      out[di] = rgba[si]; out[di + 1] = rgba[si + 1]; out[di + 2] = rgba[si + 2]; out[di + 3] = rgba[si + 3];
+    }
+  }
+  return { data: out, width: W, height: H };
 }
 
 const enc = new TextEncoder();
@@ -33,7 +59,12 @@ export function pdfText(s: string): string {
 const xmlEsc = (s: string) => s.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
 
 export async function encodePdfCmyk(o: PdfCmykOptions): Promise<Uint8Array> {
-  const dpi = o.dpi ?? 300, W = (o.width * 72) / dpi, H = (o.height * 72) / dpi;
+  const dpi = o.dpi ?? 300;
+  const bPx = Math.max(0, Math.min(Math.floor((Math.min(o.width, o.height) - 1) / 2), Math.round(o.bleedPx ?? 0)));
+  const b = (bPx * 72) / dpi;
+  const IW = (o.width * 72) / dpi, IH = (o.height * 72) / dpi; // imagen completa (con sangrado)
+  const W = IW - 2 * b, H = IH - 2 * b; // tamaño final
+  const S = o.marks ? b + CROP_MARK.gap + CROP_MARK.len + CROP_MARK.pad : b; // margen de la página alrededor del tamaño final
   const title = o.title || "Sin título", now = o.now ?? new Date();
   const p2 = (n: number) => String(n).padStart(2, "0");
   const d = `${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}`;
@@ -65,10 +96,21 @@ export async function encodePdfCmyk(o: PdfCmykOptions): Promise<Uint8Array> {
   push("%PDF-1.6\n%\xE2\xE3\xCF\xD3\n");
   obj(1, `<< /Type /Catalog /Pages 2 0 R /Metadata 8 0 R${x ? " /OutputIntents [6 0 R]" : ""} >>`);
   obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  const box = `[0 0 ${num(W)} ${num(H)}]`;
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox ${box} /TrimBox ${box} /BleedBox ${box} /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  const rect = (x0: number, y0: number, x1: number, y1: number) => `[${num(x0)} ${num(y0)} ${num(x1)} ${num(y1)}]`;
+  const media = rect(0, 0, W + 2 * S, H + 2 * S), trim = rect(S, S, S + W, S + H), bleed = rect(S - b, S - b, S + W + b, S + H + b);
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox ${media} /TrimBox ${trim} /BleedBox ${bleed} /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
   obj(4, `/Type /XObject /Subtype /Image /Width ${o.width} /Height ${o.height} /ColorSpace ${x ? "[/ICCBased 7 0 R]" : "/DeviceCMYK"} /BitsPerComponent 8 /Filter /FlateDecode`, imgData);
-  const content = enc.encode(`q ${num(W)} 0 0 ${num(H)} 0 0 cm /Im0 Do Q`);
+  let draw = `q ${num(IW)} 0 0 ${num(IH)} ${num(S - b)} ${num(S - b)} cm /Im0 Do Q`;
+  if (o.marks) {
+    // Marcas en negro de registro (todas las tintas) de 0,25 pt, fuera del sangrado.
+    const off = b + CROP_MARK.gap, L = CROP_MARK.len, lines: string[] = [];
+    for (const [cx, sx] of [[S, -1], [S + W, 1]] as const) for (const [cy, sy] of [[S, -1], [S + H, 1]] as const) {
+      lines.push(`${num(cx + sx * off)} ${num(cy)} m ${num(cx + sx * (off + L))} ${num(cy)} l S`);
+      lines.push(`${num(cx)} ${num(cy + sy * off)} m ${num(cx)} ${num(cy + sy * (off + L))} l S`);
+    }
+    draw += ` q 1 1 1 1 K 0.25 w ${lines.join(" ")} Q`;
+  }
+  const content = enc.encode(draw);
   obj(5, "", content);
   if (x) {
     obj(6, `<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier ${pdfText(condition)} /OutputCondition ${pdfText(condition)} /Info ${pdfText(condition)} /RegistryName (http://www.color.org) /DestOutputProfile 7 0 R >>`);

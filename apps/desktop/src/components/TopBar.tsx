@@ -9,6 +9,7 @@ import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
 import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
+import { usePhotoDialog } from "../photoOps";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -79,6 +80,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               { label: "JPG (más ligero)", onClick: () => onExport("jpg") },
               { label: "TIFF CMYK (imprenta)", onClick: () => onExport("tiff"), testid: "export-tiff" },
               { label: "PDF CMYK / PDF/X-4 (imprenta)", onClick: () => onExport("pdf"), testid: "export-pdf" },
+              { label: "PDF con sangrado y marcas de corte…", onClick: () => usePhotoDialog.getState().open("printPdf"), testid: "export-pdf-print" },
             ]} />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>

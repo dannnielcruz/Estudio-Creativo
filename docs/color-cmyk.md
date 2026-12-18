@@ -5,6 +5,11 @@ Foto trabaja en sRGB. Para imprimir hay tres ayudas, todas en el menú **Editar*
 - **Prueba de color CMYK**: muestra en pantalla cómo se apagarían los colores al imprimir. Es solo una vista; el documento, el cuentagotas y la exportación no cambian.
 - **Lectura CMYK** en la barra de estado, bajo el cursor.
 - **Exportar → TIFF CMYK** y **PDF CMYK / PDF/X-4**: archivos de cuatro canales a 300 ppp para la imprenta.
+- **Exportar → PDF con sangrado y marcas de corte…**: el mismo PDF con sangrado (3 mm por defecto, hasta 10) y marcas de corte en las esquinas.
+
+## Sangrado y marcas de corte
+
+El sangrado es el margen que se imprime más allá del tamaño final para que, al cortar, no queden filos blancos; las marcas de corte indican por dónde cortar. En el PDF, el tamaño final queda en `TrimBox`, el sangrado en `BleedBox` y las marcas (negro de registro, fuera del sangrado) hacen la página más grande. Como el lienzo no tiene contenido más allá de sus bordes, el sangrado se genera **prolongando los píxeles del borde**: va bien con fondos lisos o degradados; si el borde tiene detalles importantes, amplía el lienzo y completa el fondo antes de exportar. TIFF no lleva sangrado ni marcas.
 
 ## Con y sin perfil ICC
 
@@ -23,4 +28,4 @@ La app no incluye perfiles propios por licencia: cada perfil tiene sus condicion
 
 ## Límites
 
-El PDF/X-4 se genera a mano y **no se ha validado con un preflight oficial** (Acrobat, callas, veraPDF): pídele a tu imprenta que lo compruebe antes de producir. Sin sangrado ni marcas de corte, sin modo de documento CMYK (se trabaja en sRGB y se convierte al exportar) y sin otras intenciones de conversión; ver `docs/brechas.md`.
+El PDF/X-4 se genera a mano y **no se ha validado con un preflight oficial** (Acrobat, callas, veraPDF): pídele a tu imprenta que lo compruebe antes de producir. Sin modo de documento CMYK (se trabaja en sRGB y se convierte al exportar) y sin otras intenciones de conversión; ver `docs/brechas.md`.

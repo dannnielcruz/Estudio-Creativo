@@ -16,7 +16,8 @@ import { ContentWorkspace } from "./content/ContentWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBitmap, exportBlob } from "./render";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
-import { approxCmykBytes, encodePdfCmyk, encodeTiffCmyk } from "@estudio/document";
+import { encodeTiffCmyk } from "@estudio/document";
+import { exportPrintPdf } from "./printOps";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
@@ -36,10 +37,6 @@ const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand", l: "lasso", w: "wand", g: "gradient", k: "bucket", i: "eyedropper", s: "clone", r: "smudge", o: "dodge" };
 
 /** Compresión zlib del navegador (la que espera FlateDecode en PDF). */
-async function deflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
 
 export default function App() {
   const { screen, workspace, theme, doc, toasts, readOnly } = useApp();
@@ -76,18 +73,7 @@ export default function App() {
       return;
     }
     try {
-      if (t === "pdf") {
-        const flat = await exportBitmap(d);
-        const px = flat.getContext("2d")!.getImageData(0, 0, flat.width, flat.height);
-        const icc = iccReady() ? useIcc.getState().profile : null;
-        const pdf = await encodePdfCmyk({
-          cmyk: icc ? iccRgbaToCmyk(px.data) : approxCmykBytes(px.data), width: flat.width, height: flat.height, title: d.name,
-          ...(icc ? { icc: icc.bytes, profileName: icc.name } : {}), deflate,
-        });
-        if (await saveFile({ blob: new Blob([pdf as BlobPart], { type: "application/pdf" }), defaultName: `${d.name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
-          useApp.getState().toast(icc ? `Exportado como PDF/X-4 con el perfil ${icc.name} (sin validar con un preflight oficial)` : "Exportado como PDF CMYK normal. Para PDF/X-4 carga un perfil ICC en Editar.");
-        return;
-      }
+      if (t === "pdf") { await exportPrintPdf(d); return; }
       if (t === "tiff") {
         const flat = await exportBitmap(d);
         const px = flat.getContext("2d")!.getImageData(0, 0, flat.width, flat.height);

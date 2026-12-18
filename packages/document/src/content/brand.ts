@@ -1,7 +1,7 @@
 import { uid } from "../ids";
 import type { Asset, StudioDocument } from "../types";
 
-/** Kit de marca: lo que Marca define una vez y el resto de espacios reutiliza (ADR 0006). */
+/** Kit de marca: lo que Marca define una vez y el resto de espacios reutiliza (ADR 0007). */
 export type BrandRole = "primary" | "secondary" | "accent" | "light" | "dark";
 export const BRAND_ROLES: { id: BrandRole; label: string }[] = [
   { id: "primary", label: "Principal" }, { id: "secondary", label: "Secundario" }, { id: "accent", label: "Acento" },

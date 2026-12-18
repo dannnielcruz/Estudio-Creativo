@@ -23,6 +23,9 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 - **Clip**: opacidad, escala, posición y rotación (con cronómetro y fotogramas clave, el mismo motor de Motion), fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
 - **Exportar** MP4 (H.264 + AAC/Opus) con WebCodecs; si el sistema no codifica H.264 cae a WebM. Sin dependencias nativas, igual en Mac y Windows.
 
+## Imagen con IA
+- Botón **IA** (o Ctrl/⌘+Shift+I) en cualquier espacio: **crear**, **rellenar** una selección, **expandir** el lienzo, **quitar fondo** y **variaciones**; el resultado entra como capa y se deshace. Usas tu propia llave (OpenAI recomendado, Stability AI alternativa) guardada en el llavero del sistema: [docs/ia-imagenes.md](docs/ia-imagenes.md).
+
 ## App de escritorio
 - **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)). Sin OAuth todavía.
 - **Seguro**: CSP estricta y archivos solo por selección del usuario ([docs/desktop/seguridad.md](docs/desktop/seguridad.md)).
@@ -59,7 +62,8 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
 - [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
 - [ADR 0004 — Capas de pintura como versiones con parches](docs/adr/0004-versiones-de-pintura-con-parches.md).
-- [ADR 0006 — Contenido (redes e íconos) y kit de marca](docs/adr/0006-contenido-y-kit-de-marca.md): dónde vive cada función y por qué no hay un formato de dibujo nuevo.
+- [ADR 0006 — Imágenes con IA: proveedor intercambiable, llave propia en el llavero](docs/adr/0006-imagenes-con-ia-proveedor-propio.md).
+- [ADR 0007 — Contenido (redes e íconos) y kit de marca](docs/adr/0007-contenido-y-kit-de-marca.md): dónde vive cada función y por qué no hay un formato de dibujo nuevo.
 - [ADR 0005 — Sistema de diseño «Tinta y luz»](docs/adr/0005-sistema-de-diseno-tinta-y-luz.md) y su guía en [docs/diseno/tinta-y-luz.md](docs/diseno/tinta-y-luz.md) (tokens, movimiento, atajos, contraste AA en [docs/diseno/contraste.md](docs/diseno/contraste.md)).
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 

@@ -1,4 +1,4 @@
-# ADR 0006 — Contenido (redes e íconos) y kit de marca
+# ADR 0007 — Contenido (redes e íconos) y kit de marca
 
 - Estado: aceptada (2026-12-18)
 - Contexto: Dani pidió herramientas para marketing y marca: publicaciones para redes (galería de plantillas por plataforma, un diseño en todos los tamaños, carruseles, zonas seguras, exportación por lotes), creación de íconos (cuadrículas, vista de píxeles de 16 a 1024, conjuntos para iOS, Android, macOS, Windows y web, hoja SVG) y un kit de marca (logotipos, colores, tipografías) reutilizable en todos los espacios. La [ADR 0001](0001-integracion-de-espacios.md) exige no fragmentar el modelo: un espacio nuevo no puede traer su propio formato de dibujo.

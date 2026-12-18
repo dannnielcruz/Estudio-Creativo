@@ -9,7 +9,7 @@ import { approxBox } from "./text";
 
 export interface Carousel { id: string; name: string; formatId: string; slideIds: string[] }
 export interface IconProject { id: string; name: string; artboardId: string; template: string }
-/** Datos del espacio Contenido: solo referencias (mesas, plantillas); el dibujo vive en `layers`/`artboards` (ADR 0006). */
+/** Datos del espacio Contenido: solo referencias (mesas, plantillas); el dibujo vive en `layers`/`artboards` (ADR 0007). */
 export interface ContentData { carousels: Carousel[]; icons: IconProject[] }
 export const emptyContent = (): ContentData => ({ carousels: [], icons: [] });
 export const contentOf = (doc: Pick<StudioDocument, "content">): ContentData => doc.content ?? emptyContent();

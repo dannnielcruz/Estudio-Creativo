@@ -1,6 +1,6 @@
 # Contenido: redes sociales e íconos
 
-Decisión y límites en [ADR 0006](adr/0006-contenido-y-kit-de-marca.md). Aquí, cómo se usa y dónde está cada cosa.
+Decisión y límites en [ADR 0007](adr/0007-contenido-y-kit-de-marca.md). Aquí, cómo se usa y dónde está cada cosa.
 
 ## Redes sociales
 

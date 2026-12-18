@@ -7,7 +7,7 @@ import { IconLeft, IconRight, IconStage } from "./IconView";
 
 /**
  * Contenido: publicaciones para redes e íconos de app. No guarda un modelo propio de dibujo:
- * todo son mesas y capas del documento común, así Vector, Foto y Marca los ven y editan (ADR 0006).
+ * todo son mesas y capas del documento común, así Vector, Foto y Marca los ven y editan (ADR 0007).
  */
 export function ContentWorkspace() {
   const tab = useContent((s) => s.tab); const set = useContent((s) => s.set);

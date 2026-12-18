@@ -13,6 +13,12 @@ function scaleSubpath(s: Subpath, sx: number, sy: number): Subpath {
 
 /** Escala la geometría de una capa respecto al origen del documento. Las capas de pintura solo cambian de tamaño visual. */
 export function scaleLayerGeometry(l: Layer, sx: number, sy: number): Layer {
+  const out = scaleOwnGeometry(l, sx, sy);
+  // La máscara se mide desde el origen de la capa: escala con ella.
+  return l.mask ? { ...out, mask: { ...l.mask, x: r(l.mask.x * sx), y: r(l.mask.y * sy), width: Math.max(1, r(l.mask.width * sx)), height: Math.max(1, r(l.mask.height * sy)) } } : out;
+}
+
+function scaleOwnGeometry(l: Layer, sx: number, sy: number): Layer {
   const avg = (sx + sy) / 2;
   const base = { x: r(l.x * sx), y: r(l.y * sy) };
   switch (l.kind) {

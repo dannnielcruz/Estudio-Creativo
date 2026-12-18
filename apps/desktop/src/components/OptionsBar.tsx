@@ -9,6 +9,7 @@ const Slider = ({ label, value, min, max, onChange, unit = "" }: { label: string
 );
 
 export function OptionsBar() {
+  const editTarget = useApp((st) => st.editTarget);
   const { workspace, wsUi, options: o, setOptions, selection, setSelection, doc, activeLayerId, patchLayer, commit } = useApp();
   const tool = wsUi[workspace].tool;
   const brand = doc?.brand ? brandOf(doc) : null;
@@ -80,6 +81,7 @@ export function OptionsBar() {
         <button className="btn sm" disabled={!selection} onClick={() => setSelection(null)}>Deseleccionar</button>
         <button className="btn sm" disabled={!selection || !activeLayerId} onClick={() => clearSelection(commit, selection!, activeLayerId!)}>Borrar selección</button>
       </>)}
+      {editTarget === "mask" && (tool === "brush" || tool === "eraser" || tool === "gradient") && <span className="chip on" data-testid="mask-mode">Editando la máscara · pincel claro muestra, oscuro oculta</span>}
       <span className="hint">{hints[tool] ?? ""}</span>
       {void patchLayer}
     </div>

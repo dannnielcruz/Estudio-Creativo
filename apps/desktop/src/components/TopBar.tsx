@@ -10,6 +10,7 @@ import { useChrome } from "../chrome/chromeStore";
 import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
 import { invertSelection } from "../selectionOps";
+import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { flipActive, rotateActive90, usePhotoDialog } from "../photoOps";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
@@ -65,6 +66,21 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
+            {workspace === "foto" && (() => {
+              const lay = doc.layers.find((x) => x.id === useApp.getState().activeLayerId);
+              return (
+                <Menu testid="layer-menu" trigger={<>Capa</>} items={[
+                  { label: "Añadir máscara (mostrar todo)", onClick: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
+                  { label: "Añadir máscara (ocultar todo)", onClick: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
+                  { label: "Máscara desde la selección", onClick: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },
+                  { label: lay?.mask?.enabled === false ? "Activar máscara" : "Desactivar máscara", onClick: toggleMask, testid: "mask-toggle", disabled: !lay?.mask },
+                  { label: "Invertir máscara", onClick: invertLayerMask, testid: "mask-invert", disabled: !lay?.mask },
+                  { label: "Aplicar máscara", onClick: applyLayerMask, testid: "mask-apply", disabled: !lay?.mask },
+                  { label: "Eliminar máscara", onClick: deleteMask, testid: "mask-delete", disabled: !lay?.mask },
+                  { label: lay?.clip ? "Liberar recorte" : "Recortar a la capa inferior", onClick: toggleClip, testid: "clip-toggle", disabled: !lay },
+                ]} />
+              );
+            })()}
             {workspace === "foto" && (
               <Menu testid="select-menu" trigger={<>Seleccionar</>} items={[
                 { label: "Todo", onClick: () => useApp.getState().setSelection({ x: 0, y: 0, width: doc.width, height: doc.height }), testid: "sel-all" },

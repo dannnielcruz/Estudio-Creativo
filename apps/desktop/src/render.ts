@@ -1,5 +1,5 @@
 import {
-  adjustmentsKey, boundsOf, gradientGeometry, isGradient, isNeutral, layerBox, pathToD,
+  adjustmentsKey, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD,
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop } from "./develop";
@@ -28,7 +28,7 @@ export function getBitmap(assetId: string | null): HTMLCanvasElement | undefined
   return bitmaps.get(assetId) ?? getVersionBitmap(assetId);
 }
 
-const layerAssetIds = (doc: StudioDocument) => doc.layers.flatMap((l) => (l.kind === "raster" && l.assetId ? [l.assetId] : []));
+const layerAssetIds = (doc: StudioDocument) => doc.layers.flatMap(layerIds);
 
 /** Marca qué assets muestra el documento actual (no se expulsan de la caché). */
 export function pinDocument(doc: StudioDocument) { setPinned(layerAssetIds(doc)); }
@@ -186,6 +186,8 @@ export interface RenderOptions {
   clip?: Rect;
   /** no pintar el fondo (para vistas con tablero) */
   transparent?: boolean;
+  /** máscaras temporales por id de capa (se está pintando en la máscara) */
+  liveMask?: Map<string, HTMLCanvasElement>;
 }
 
 export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
@@ -202,22 +204,84 @@ export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocumen
 /** Dibuja solo las capas (sin fondo ni recorte); permite vistas con zoom y varias mesas. */
 export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
   ctx.save();
-  {
-  for (const l of doc.layers) {
-    if (!l.visible || l.opacity <= 0) continue;
-    ctx.save();
-    ctx.globalAlpha = l.opacity;
-    ctx.globalCompositeOperation = l.blendMode === "normal" ? "source-over" : (l.blendMode as GlobalCompositeOperation);
-    if (l.kind === "raster") {
-      const liveBmp = opts.live?.get(l.id);
-      const bmp = liveBmp ?? getBitmap(l.assetId);
-      if (bmp) ctx.drawImage(developedBitmap(l, bmp, !!liveBmp), l.x, l.y, l.width, l.height);
-    } else if (l.kind === "text") drawText(ctx, l);
-    else if (l.kind === "path") drawPathLayer(ctx, l);
-    else drawShape(ctx, l);
-    ctx.restore();
+  const layers = doc.layers;
+  for (let i = 0; i < layers.length; i++) {
+    const l = layers[i];
+    if (l.clip && i > 0) continue; // se dibuja junto con su capa base
+    // Capas recortadas que dependen de esta como base (las siguientes con clip activo).
+    const clipped: Layer[] = [];
+    for (let j = i + 1; j < layers.length && layers[j].clip; j++) clipped.push(layers[j]);
+    const visibleClipped = clipped.filter((c) => c.visible && c.opacity > 0);
+    if (!l.visible || l.opacity <= 0) {
+      // Una base oculta no muestra a sus capas recortadas (como en Photoshop).
+      continue;
+    }
+    const masked = !!l.mask?.enabled;
+    if (!masked && !visibleClipped.length) { drawComposited(ctx, doc, l, opts); continue; }
+    // Base con máscara o con capas recortadas: se dibuja aparte para conocer su forma.
+    const base = tempCanvas(doc.width, doc.height);
+    drawLayerContent(base.getContext("2d")!, l, opts);
+    applyLayerMask(base.getContext("2d")!, doc, l, opts);
+    drawBitmapComposited(ctx, base, l);
+    for (const c of visibleClipped) {
+      const t = tempCanvas(doc.width, doc.height); const tc = t.getContext("2d")!;
+      drawLayerContent(tc, c, opts);
+      applyLayerMask(tc, doc, c, opts);
+      tc.globalCompositeOperation = "destination-in"; tc.drawImage(base, 0, 0);
+      drawBitmapComposited(ctx, t, c);
+      releaseTemp(t);
+    }
+    releaseTemp(base);
   }
-  }
+  ctx.restore();
+}
+
+const tempPool: HTMLCanvasElement[] = [];
+function tempCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = tempPool.pop();
+  if (c && c.width === Math.round(w) && c.height === Math.round(h)) { c.getContext("2d")!.clearRect(0, 0, c.width, c.height); return c; }
+  if (c) { c.width = 0; c.height = 0; }
+  return createCanvas(w, h);
+}
+function releaseTemp(c: HTMLCanvasElement) { if (tempPool.length < 3) tempPool.push(c); else { c.width = 0; c.height = 0; } }
+
+/** Dibuja el contenido de una capa tal cual (sin opacidad, mezcla ni máscara). */
+function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderOptions) {
+  if (l.kind === "raster") {
+    const liveBmp = opts.live?.get(l.id);
+    const bmp = liveBmp ?? getBitmap(l.assetId);
+    if (bmp) ctx.drawImage(developedBitmap(l, bmp, !!liveBmp), l.x, l.y, l.width, l.height);
+  } else if (l.kind === "text") drawText(ctx, l);
+  else if (l.kind === "path") drawPathLayer(ctx, l);
+  else drawShape(ctx, l);
+}
+
+/** Deja en el lienzo solo lo que la máscara de la capa deja ver. */
+function applyLayerMask(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, opts: RenderOptions) {
+  const m = l.mask; if (!m || !m.enabled) return;
+  const bmp = opts.liveMask?.get(l.id) ?? getBitmap(m.assetId);
+  const mc = tempCanvas(doc.width, doc.height); const mx = mc.getContext("2d")!;
+  if (m.outside === 255) mx.fillRect(0, 0, mc.width, mc.height);
+  const rx = l.x + m.x, ry = l.y + m.y;
+  if (bmp) { if (m.outside === 255) mx.clearRect(rx, ry, m.width, m.height); mx.drawImage(bmp, rx, ry, m.width, m.height); }
+  else if (m.outside === 255) mx.clearRect(rx, ry, m.width, m.height);
+  ctx.save(); ctx.globalCompositeOperation = "destination-in"; ctx.globalAlpha = 1; ctx.drawImage(mc, 0, 0); ctx.restore();
+  releaseTemp(mc);
+}
+
+function drawBitmapComposited(ctx: CanvasRenderingContext2D, bmp: HTMLCanvasElement, l: Layer) {
+  ctx.save();
+  ctx.globalAlpha = l.opacity;
+  ctx.globalCompositeOperation = l.blendMode === "normal" ? "source-over" : (l.blendMode as GlobalCompositeOperation);
+  ctx.drawImage(bmp, 0, 0);
+  ctx.restore();
+}
+
+function drawComposited(ctx: CanvasRenderingContext2D, _doc: StudioDocument, l: Layer, opts: RenderOptions) {
+  ctx.save();
+  ctx.globalAlpha = l.opacity;
+  ctx.globalCompositeOperation = l.blendMode === "normal" ? "source-over" : (l.blendMode as GlobalCompositeOperation);
+  drawLayerContent(ctx, l, opts);
   ctx.restore();
 }
 

@@ -3,6 +3,7 @@ import { useApp, type Rect } from "./store";
 import { commitVersion } from "./raster";
 import { createCanvas, getBitmap } from "./render";
 import { maskInto } from "./selectionOps";
+import { maskValueOf } from "./maskOps";
 
 export const hexToRgb = (hex: string): [number, number, number] => {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
@@ -57,7 +58,7 @@ export function bucketFill(layer: RasterLayer, x: number, y: number) {
 }
 
 /** Dibuja el degradado (color principal → color de fondo) en `work`, sobre `base`, dentro de la selección. */
-export function paintGradient(work: HTMLCanvasElement, base: HTMLCanvasElement | null, layer: RasterLayer, p0: { x: number; y: number }, p1: { x: number; y: number }) {
+export function paintGradient(work: HTMLCanvasElement, base: HTMLCanvasElement | null, origin: { x: number; y: number }, p0: { x: number; y: number }, p1: { x: number; y: number }, asMask = false) {
   const st = useApp.getState(); const o = st.options;
   const ctx = work.getContext("2d")!;
   ctx.save();
@@ -65,20 +66,34 @@ export function paintGradient(work: HTMLCanvasElement, base: HTMLCanvasElement |
   ctx.clearRect(0, 0, work.width, work.height);
   if (base) ctx.drawImage(base, 0, 0, work.width, work.height);
   const m = st.selMask, sel = st.selection;
-  // Con una selección con forma, el degradado se dibuja aparte y se recorta con la máscara.
-  const target = m ? createCanvas(work.width, work.height) : work;
-  const tctx = target.getContext("2d")!;
-  if (!m) {
+  const op = o.brushOpacity / 100;
+  const stop = (hex: string) => (asMask ? `rgba(0,0,0,${maskValueOf(hex) / 255})` : hex);
+  const g = (c: CanvasRenderingContext2D) => {
+    const gr = o.gradientType === "radial"
+      ? c.createRadialGradient(p0.x, p0.y, 0, p0.x, p0.y, Math.max(1, Math.hypot(p1.x - p0.x, p1.y - p0.y)))
+      : c.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+    // En la máscara cuenta la claridad: blanco = visible (opaco), negro = oculto (transparente).
+    gr.addColorStop(0, stop(st.fg)); gr.addColorStop(1, stop(st.bg));
+    return gr;
+  };
+  if (m) {
+    // Selección con forma: el degradado (y, en máscaras, el hueco que reemplaza) se recortan con la máscara.
+    const paint = createCanvas(work.width, work.height); const pc = paint.getContext("2d")!;
+    pc.fillStyle = g(pc); pc.fillRect(0, 0, work.width, work.height); maskInto(pc, m, origin.x, origin.y);
+    if (asMask) {
+      const hole = createCanvas(work.width, work.height); const hc = hole.getContext("2d")!;
+      hc.fillStyle = "#000"; hc.fillRect(0, 0, hole.width, hole.height); maskInto(hc, m, origin.x, origin.y);
+      ctx.globalAlpha = op; ctx.globalCompositeOperation = "destination-out"; ctx.drawImage(hole, 0, 0); ctx.globalCompositeOperation = "source-over";
+      hole.width = 0;
+    }
+    ctx.globalAlpha = op; ctx.drawImage(paint, 0, 0); paint.width = 0;
+  } else {
     ctx.beginPath();
-    if (sel) ctx.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); else ctx.rect(0, 0, work.width, work.height);
+    if (sel) ctx.rect(sel.x - origin.x, sel.y - origin.y, sel.width, sel.height); else ctx.rect(0, 0, work.width, work.height);
     ctx.clip();
-    ctx.globalAlpha = o.brushOpacity / 100;
+    if (asMask) { ctx.globalAlpha = op; ctx.globalCompositeOperation = "destination-out"; ctx.fillRect(0, 0, work.width, work.height); ctx.globalCompositeOperation = "source-over"; }
+    ctx.globalAlpha = op;
+    ctx.fillStyle = g(ctx); ctx.fillRect(0, 0, work.width, work.height);
   }
-  const g = o.gradientType === "radial"
-    ? tctx.createRadialGradient(p0.x, p0.y, 0, p0.x, p0.y, Math.max(1, Math.hypot(p1.x - p0.x, p1.y - p0.y)))
-    : tctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
-  g.addColorStop(0, st.fg); g.addColorStop(1, st.bg);
-  tctx.fillStyle = g; tctx.fillRect(0, 0, work.width, work.height);
-  if (m) { maskInto(tctx, m, layer.x, layer.y); ctx.globalAlpha = o.brushOpacity / 100; ctx.drawImage(target, 0, 0); target.width = 0; }
   ctx.restore();
 }

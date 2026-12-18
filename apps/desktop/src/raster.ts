@@ -9,7 +9,7 @@
  *  - el PNG (`asset.src`) se genera de forma perezosa solo para lo que va a guardarse (`materializeSources`).
  */
 import type { Asset, StudioDocument } from "@estudio/document";
-import { newAsset } from "@estudio/document";
+import { layerAssetIds, newAsset } from "@estudio/document";
 import { perfApi, record } from "./perf";
 
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -199,10 +199,10 @@ function canvasToDataURL(c: HTMLCanvasElement): Promise<string> {
 export async function materializeSources(doc: StudioDocument): Promise<void> {
   const todo: Version[] = [];
   const seen = new Set<string>();
-  for (const l of doc.layers) {
-    if (l.kind !== "raster" || !l.assetId || seen.has(l.assetId)) continue;
-    seen.add(l.assetId);
-    const v = versions.get(l.assetId);
+  for (const id of doc.layers.flatMap(layerAssetIds)) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const v = versions.get(id);
     if (v && !v.asset.src) todo.push(v);
   }
   for (const v of todo) {
@@ -218,7 +218,7 @@ export async function materializeSources(doc: StudioDocument): Promise<void> {
 /** Asset sin src pendiente de codificar (para pruebas). */
 export function pendingEncodes(doc: StudioDocument): number {
   let n = 0;
-  for (const l of doc.layers) if (l.kind === "raster" && l.assetId && versions.get(l.assetId) && !versions.get(l.assetId)!.asset.src) n++;
+  for (const id of doc.layers.flatMap(layerAssetIds)) if (versions.get(id) && !versions.get(id)!.asset.src) n++;
   return n;
 }
 

@@ -265,3 +265,7 @@ label.opt { min-height:var(--hit-min); }
 .anchor-grid button.on { background: var(--accent); border-color: var(--accent); }
 
 .sel-mask { position:absolute; pointer-events:none; image-rendering:pixelated; }
+
+.mask-chip { cursor:pointer; border:1px solid var(--border); background:var(--surface); color:var(--text-2); }
+.mask-chip.on { background:var(--accent-strong); border-color:var(--accent-strong); color:var(--on-brand); }
+.mask-chip.off { text-decoration:line-through; opacity:.7; }

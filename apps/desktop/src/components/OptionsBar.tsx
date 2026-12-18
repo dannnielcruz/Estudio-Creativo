@@ -103,12 +103,14 @@ import { addAsset, updateLayer, type RasterLayer } from "@estudio/document";
 import { createCanvas, getBitmap } from "../render";
 import { maskCanvas } from "../selectionOps";
 import { commitVersion } from "../raster";
+import { blockSmart } from "../smartOps";
 
 export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
   const st = useApp.getState();
   const l = st.doc?.layers.find((x) => x.id === layerId);
   if (!l || l.kind !== "raster") return st.toast("Selecciona una capa de pintura.", "error");
   if (l.locked) return st.toast("La capa está bloqueada.", "error");
+  if (blockSmart(l)) return;
   const c = createCanvas(l.width, l.height); const ctx = c.getContext("2d")!;
   const cur = getBitmap((l as RasterLayer).assetId); if (cur) ctx.drawImage(cur, 0, 0, l.width, l.height);
   if (st.selMask) {

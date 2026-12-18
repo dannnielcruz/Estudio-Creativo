@@ -64,6 +64,8 @@ export interface RasterLayer extends LayerBase {
   adjustsBelow?: boolean;
   /** Giro no destructivo en grados alrededor del centro; el bitmap original no se toca. Ausente = 0. */
   rotation?: number;
+  /** Objeto inteligente: la imagen es el original incrustado; no se edita en píxeles (sí transformar, ajustar, estilos y máscara). */
+  smart?: boolean;
 }
 
 export interface TextLayer extends LayerBase {

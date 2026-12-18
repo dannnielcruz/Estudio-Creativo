@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import {
+  formatSrt, importSubtitles, parseSrt, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
   editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
@@ -162,6 +163,21 @@ export const trackActions = {
   remove: (id: string) => edit("Quitar pista", (v) => removeTrack(v, id)),
   patch: (id: string, p: Partial<{ muted: boolean; hidden: boolean; locked: boolean; name: string }>) => edit("Pista", (v) => updateTrack(v, id, p)),
 };
+
+/** Importa un archivo SRT como pista de subtítulos (títulos temporizados). */
+export async function importSrt(file: File) {
+  const cues = parseSrt(await file.text());
+  if (!cues.length) { app().toast("No se encontraron subtítulos en ese archivo."); return; }
+  const h = app().doc?.height ?? 1080;
+  edit("Importar subtítulos", (v) => importSubtitles(v, cues, h, file.name.replace(/\.[^.]+$/, "") || "Subtítulos"));
+  app().toast(`${cues.length} subtítulos importados en una pista nueva.`);
+}
+
+/** SRT con los títulos de las pistas de subtítulos; null si no hay. */
+export function srtBlob(): Blob | null {
+  const cues = subtitleCues(video());
+  return cues.length ? new Blob([formatSrt(cues)], { type: "text/plain;charset=utf-8" }) : null;
+}
 
 export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }

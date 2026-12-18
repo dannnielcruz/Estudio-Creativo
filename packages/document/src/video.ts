@@ -86,6 +86,8 @@ export interface VTrack {
   muted: boolean;
   hidden: boolean;
   locked: boolean;
+  /** Pista de subtítulos: sus títulos se exportan como SRT. */
+  subtitles?: boolean;
   clips: VClip[];
 }
 
@@ -619,7 +621,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
   const tracks: VTrack[] = Array.isArray(raw?.tracks) && raw.tracks.length
     ? raw.tracks.map((t: any, i: number): VTrack => ({
       id: t.id ?? uid("trk"), name: t.name ?? `P${i + 1}`, kind: t.kind === "audio" ? "audio" : "video",
-      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked,
+      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
         opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys),

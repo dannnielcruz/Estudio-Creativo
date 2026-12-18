@@ -498,3 +498,22 @@ describe("video: velocidad de clip", () => {
     expect(clipSpeed({ ...newTitleClip(0, 2, {}), speed: 3 })).toBe(1);
   });
 });
+
+describe("subtítulos SRT", () => {
+  it("lee, escribe y vuelve a leer", async () => {
+    const { parseSrt, formatSrt } = await import("./index");
+    const cues = parseSrt("\uFEFF1\r\n00:00:01,500 --> 00:00:03,000\r\nHola <b>x</b>\r\n\r\n2\r\n01:00:00.250 --> 01:00:02.000\r\nAdiós\r\n\r\nruido\r\n\r\n3\r\n00:00:05,000 --> 00:00:04,000\r\nfecha al revés");
+    expect(cues).toEqual([{ start: 1.5, end: 3, text: "Hola x" }, { start: 3600.25, end: 3602, text: "Adiós" }]);
+    expect(parseSrt(formatSrt(cues))).toEqual(cues);
+    expect(formatSrt(cues).split("\n")[1]).toBe("00:00:01,500 --> 00:00:03,000");
+  });
+  it("importa a una pista marcada, recorta solapes y conserva la marca al normalizar", async () => {
+    const { importSubtitles, subtitleCues, createVideoProject, normalizeTracks } = await import("./index");
+    const v = importSubtitles(createVideoProject(), [{ start: 0, end: 3, text: "a" }, { start: 2, end: 4, text: "b" }], 720);
+    const t = v.tracks.find((x) => x.subtitles)!;
+    expect(t.clips.map((c) => [c.start, c.duration])).toEqual([[0, 2], [2, 2]]);
+    expect(v.tracks.indexOf(t)).toBe(2); // tras las pistas de video, antes de las de audio
+    expect(subtitleCues(v).map((c) => c.text)).toEqual(["a", "b"]);
+    expect(normalizeTracks({ tracks: v.tracks }).filter((x) => x.subtitles)).toHaveLength(1);
+  });
+});

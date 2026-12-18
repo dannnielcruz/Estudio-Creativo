@@ -10,7 +10,7 @@ Auditoría rápida (2026-12-18) de los demás espacios contra la visión (Illust
 | 4   | Motion  | Máscaras y mates de pista (track matte) por capa; la máscara de capa ya existe en el modelo | Alto       | M        | hecho (ADR 0018)                                         |
 | 5   | Motion  | Efectos animables (desenfoque, sombra) como propiedades con fotogramas clave                | Alto       | M–L      | hecho (ADR 0020)                                         |
 | 6   | Video   | Velocidad del clip (cámara lenta/rápida) y remapeo de tiempo                                | Alto       | M        | hecho (#54; remapeo de tiempo con curva sigue pendiente) |
-| 7   | Video   | Subtítulos y rótulos de texto sincronizados (importar/exportar SRT)                         | Medio–alto | M        | pendiente                                                |
+| 7   | Video   | Subtítulos y rótulos de texto sincronizados (importar/exportar SRT)                         | Medio–alto | M        | hecho (ADR 0021)                                         |
 | 8   | Video   | LUT de color (.cube) en el clip                                                             | Medio      | M        | pendiente                                                |
 | 9   | UI      | Variables y modos (temas claro/oscuro) además de estilos                                    | Medio–alto | M–L      | pendiente                                                |
 | 10  | Todos   | SVG exportado con máscaras de recorte y efectos                                             | Medio      | M        | pendiente                                                |

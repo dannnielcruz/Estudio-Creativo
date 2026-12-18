@@ -37,7 +37,7 @@ function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Lay
     ctx.globalAlpha = sl.opacity;
     ctx.globalCompositeOperation = sl.blendMode === "normal" ? "source-over" : (sl.blendMode as GlobalCompositeOperation);
     drawRevealText(ctx, sl, r.reveal);
-  } else renderLayers(ctx, { ...doc, layers: [sl] });
+  } else renderLayers(ctx, { ...doc, layers: [sl] }, { allLayers: doc.layers });
   ctx.restore();
 }
 

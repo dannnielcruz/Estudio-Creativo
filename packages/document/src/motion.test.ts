@@ -5,7 +5,7 @@ import {
   linePath, lzwEncode, mixColor, motionPath, moveKeyframes, newLayerAnim, newPathLayer, newShapeLayer, newTextLayer,
   numAt, parseDocument, pathSampler, removeComposition, resolveFrame, serializeDocument, setKeyframeEase, setParent,
   setPropValue, setMatte, toggleAnimated, toggleKeyframe, updateComposition, valueAt, crc32, isAnimated, type StudioDocument,
-  withComp,
+  withComp, textOnPathGlyphs,
 } from "./index";
 
 function setup() {
@@ -415,5 +415,17 @@ describe("mates de pista", () => {
     const { d, a, b } = setup();
     const x = setMatte(d, null, a.id, { layerId: b.id, mode: "alpha" });
     expect(exportLottie(x, comp(x)).warnings.some((w) => w.includes("mate"))).toBe(true);
+  });
+});
+
+describe("texto sobre trazado", () => {
+  it("coloca las letras a lo largo y omite las que no caben", () => {
+    const p = newPathLayer({ x: 10, y: 20, subpaths: linePath(100, 0) });
+    const r = textOnPathGlyphs("abc", [10, 10, 10], p, 0, "left")!;
+    expect(r.glyphs.map((g) => Math.round(g.x))).toEqual([15, 25, 35]);
+    expect(r.glyphs[0].y).toBeCloseTo(20);
+    expect(textOnPathGlyphs("abc", [10, 10, 10], p, 100, "left")!.glyphs).toHaveLength(0);
+    const c = textOnPathGlyphs("abc", [10, 10, 10], p, 50, "center")!;
+    expect(Math.round(c.glyphs[1].x)).toBe(60);
   });
 });

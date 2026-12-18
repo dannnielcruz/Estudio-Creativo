@@ -84,6 +84,10 @@ export interface TextLayer extends LayerBase {
   underline?: boolean;
   /** Giro libre en grados, alrededor del centro del texto. */
   rotation?: number;
+  /** Capa de trazado (`PathLayer`) sobre la que corre el texto. */
+  pathId?: string;
+  /** Dónde empieza (según `align`) sobre el trazado, 0–100 % de su longitud. */
+  pathOffset?: number;
 }
 
 export type ShapeType = "rect" | "ellipse" | "line";

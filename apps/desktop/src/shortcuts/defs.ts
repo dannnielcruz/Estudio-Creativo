@@ -62,6 +62,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- Vector (Illustrator) ----
   ...([["V", "Selección"], ["A", "Selección directa"], ["P", "Pluma"], ["U", "Formas"], ["T", "Texto"], ["O", "Mesa de trabajo"], ["H", "Mano"], ["Z", "Zoom"]] as const).map<Shortcut>(([k, l]) => ({ ws: "vector", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "vector", group: "Herramientas", label: "Constructor de formas (unir o borrar regiones; Alt = borrar)", keys: "shift+m" },
   { ws: "vector", group: "Dibujo", label: "Terminar el trazado de la pluma", keys: "enter" },
   { ws: "vector", group: "Dibujo", label: "Quitar el último punto / cancelar", keys: "backspace / esc" },
   { ws: "vector", group: "Dibujo", label: "Mover la vista", keys: "space" },

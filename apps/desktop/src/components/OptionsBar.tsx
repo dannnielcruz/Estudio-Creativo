@@ -65,8 +65,9 @@ export function OptionsBar() {
   );
 }
 
-import { addAsset, newAsset, updateLayer, type RasterLayer } from "@estudio/document";
-import { createCanvas, getBitmap, setBitmap } from "../render";
+import { addAsset, updateLayer, type RasterLayer } from "@estudio/document";
+import { createCanvas, getBitmap } from "../render";
+import { commitVersion } from "../raster";
 
 export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
   const st = useApp.getState();
@@ -76,6 +77,6 @@ export function clearSelection(commit: ReturnType<typeof useApp.getState>["commi
   const c = createCanvas(l.width, l.height); const ctx = c.getContext("2d")!;
   const cur = getBitmap((l as RasterLayer).assetId); if (cur) ctx.drawImage(cur, 0, 0, l.width, l.height);
   ctx.clearRect(sel.x - l.x, sel.y - l.y, sel.width, sel.height);
-  const a = newAsset(c.toDataURL("image/png"), c.width, c.height); setBitmap(a.id, c);
+  const a = commitVersion((l as RasterLayer).assetId, c, { x: sel.x - l.x, y: sel.y - l.y, width: sel.width, height: sel.height });
   commit("Borrar selección", (d) => updateLayer(addAsset(d, a), l.id, { assetId: a.id } as any));
 }

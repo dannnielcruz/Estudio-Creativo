@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addAsset, addLayer, newAsset, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument,
+  addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument,
   type RasterLayer,
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
 import { record } from "../perf";
+import { commitVersion, paintState } from "../raster";
 import {
-  createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument, setBitmap,
+  createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
 
 type Drag =
@@ -15,7 +16,26 @@ type Drag =
   | { kind: "marquee"; x0: number; y0: number }
   | { kind: "crop"; x0: number; y0: number }
   | { kind: "shape"; id: string; x0: number; y0: number }
-  | { kind: "paint"; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement; work: HTMLCanvasElement; last: { x: number; y: number } };
+  | { kind: "paint"; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number } };
+
+const union = (a: Rect | null, b: Rect): Rect => {
+  if (!a) return b;
+  const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), x1 = Math.max(a.x + a.width, b.x + b.width), y1 = Math.max(a.y + a.height, b.y + b.height);
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+};
+
+/** Lienzo de trazo reutilizable entre trazos (evita reservar ~92 MB por trazo). Se limpia solo la zona usada. */
+let strokePool: HTMLCanvasElement | null = null;
+const takeStrokeCanvas = (w: number, h: number) => {
+  if (strokePool && strokePool.width === w && strokePool.height === h) { const c = strokePool; strokePool = null; return c; }
+  if (strokePool) { strokePool.width = 0; strokePool.height = 0; strokePool = null; }
+  return createCanvas(w, h);
+};
+const giveStrokeCanvas = (c: HTMLCanvasElement, dirty: Rect | null) => {
+  if (dirty) c.getContext("2d")!.clearRect(dirty.x, dirty.y, dirty.width, dirty.height);
+  strokePool = c;
+};
+
 
 const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
 
@@ -33,20 +53,26 @@ export function CanvasView() {
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const raf = useRef(0);
 
-  const draw = useCallback(() => {
+  const pendingDirty = useRef<Rect | null>(null);
+  const fullRedraw = useRef(true);
+  const draw = useCallback((dirty?: Rect) => {
+    if (dirty) pendingDirty.current = union(pendingDirty.current, dirty); else fullRedraw.current = true;
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
       const st = useApp.getState();
       if (!canvas.current || !st.doc) return;
       const c = canvas.current;
-      if (c.width !== st.doc.width) c.width = st.doc.width;
-      if (c.height !== st.doc.height) c.height = st.doc.height;
-      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, transparent: false });
+      let full = fullRedraw.current;
+      if (c.width !== st.doc.width) { c.width = st.doc.width; full = true; }
+      if (c.height !== st.doc.height) { c.height = st.doc.height; full = true; }
+      const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
+      fullRedraw.current = false; pendingDirty.current = null;
+      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, transparent: false, clip });
     });
   }, []);
 
-  useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, draw]);
-  useEffect(() => onBitmapLoaded(draw), [draw]);
+  useEffect(() => { if (doc) void ensureAssets(doc).then(() => draw()); draw(); }, [doc, draw]);
+  useEffect(() => onBitmapLoaded(() => draw()), [draw]);
 
   // Ajustar a la ventana
   const fit = useCallback(() => {
@@ -139,21 +165,30 @@ export function CanvasView() {
     const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
     const step = Math.max(1, size * 0.12); const n = Math.max(1, Math.ceil(dist / step));
     for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase ? "#000" : st.fg);
+    // Zona tocada por este movimiento (segmento + radio del pincel), limitada a la capa.
+    const pad = Math.ceil(size / 2) + 2;
+    const W = d.work.width, H = d.work.height;
+    const x0 = Math.max(0, Math.floor(Math.min(d.last.x, lx) - pad)), y0 = Math.max(0, Math.floor(Math.min(d.last.y, ly) - pad));
+    const x1 = Math.min(W, Math.ceil(Math.max(d.last.x, lx) + pad)), y1 = Math.min(H, Math.ceil(Math.max(d.last.y, ly) + pad));
     d.last = { x: lx, y: ly };
-    const w = d.work.getContext("2d")!;
-    w.save(); w.globalCompositeOperation = "source-over"; w.globalAlpha = 1; w.clearRect(0, 0, d.work.width, d.work.height);
-    w.drawImage(d.base, 0, 0);
-    const sel = st.selection;
-    const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
-    if (sel) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
-    w.globalAlpha = o.brushOpacity / 100;
-    if (d.erase) {
-      // borrar: quitar del base, respetando selección
-      w.globalCompositeOperation = "destination-out"; w.drawImage(d.stroke, 0, 0);
-    } else w.drawImage(d.stroke, 0, 0);
-    w.restore();
-    live.current.set(d.layerId, d.work);
-    draw();
+    if (x1 > x0 && y1 > y0) {
+      const r = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+      d.dirty = union(d.dirty, r);
+      const w = d.work.getContext("2d")!;
+      const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
+      w.save(); w.globalCompositeOperation = "source-over"; w.globalAlpha = 1;
+      w.beginPath(); w.rect(r.x, r.y, r.width, r.height); w.clip();
+      w.clearRect(r.x, r.y, r.width, r.height);
+      if (d.base) w.drawImage(d.base, 0, 0, W, H);
+      const sel = st.selection;
+      if (sel) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
+      w.globalAlpha = o.brushOpacity / 100;
+      if (d.erase) w.globalCompositeOperation = "destination-out";
+      w.drawImage(d.stroke, 0, 0);
+      w.restore();
+      live.current.set(d.layerId, d.work);
+      draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
+    }
     record("stroke:move", performance.now() - t0);
   };
 
@@ -182,11 +217,12 @@ export function CanvasView() {
     else if (tool === "brush" || tool === "eraser") {
       const layer = ensureRaster(); if (!layer) return;
       const tDown = performance.now();
-      const base = createCanvas(layer.width, layer.height);
-      const cur = getBitmap(layer.assetId);
-      if (cur) base.getContext("2d")!.drawImage(cur, 0, 0, layer.width, layer.height);
+      const base = getBitmap(layer.assetId) ?? null; // versión anterior: inmutable, no se copia
+      const work = createCanvas(layer.width, layer.height);
+      if (base) work.getContext("2d")!.drawImage(base, 0, 0, layer.width, layer.height);
+      paintState.active = true;
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.id, erase: tool === "eraser",
-        stroke: createCanvas(layer.width, layer.height), base, work: createCanvas(layer.width, layer.height), last: { x: p.x - layer.x, y: p.y - layer.y } };
+        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.x, y: p.y - layer.y } };
       drag.current = d; paintTo(d, p.x - layer.x, p.y - layer.y);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "text") {
@@ -245,9 +281,14 @@ export function CanvasView() {
       const tUp = performance.now();
       const layer = st.doc!.layers.find((l) => l.id === d.layerId) as RasterLayer;
       live.current.delete(d.layerId);
-      const asset = newAsset(d.work.toDataURL("image/png"), d.work.width, d.work.height);
-      setBitmap(asset.id, d.work);
-      st.commit(d.erase ? "Borrador" : "Pincel", (doc0) => updateLayer(addAsset(doc0, asset), layer.id, { assetId: asset.id } as any));
+      paintState.active = false;
+      giveStrokeCanvas(d.stroke, d.dirty);
+      if (d.dirty) {
+        // Sin PNG completo: solo el parche de la zona tocada. El PNG se genera al guardar (materializeSources).
+        const asset = commitVersion(d.parentAsset, d.work, d.dirty);
+        st.commit(d.erase ? "Borrador" : "Pincel", (doc0) => updateLayer(addAsset(doc0, asset), layer.id, { assetId: asset.id } as any));
+      }
+      draw();
       record("stroke:up", performance.now() - tUp);
     } else if (d.kind === "crop") {
       const r = st.cropRect; if (!r || r.width < 4 || r.height < 4) st.setCropRect(null);

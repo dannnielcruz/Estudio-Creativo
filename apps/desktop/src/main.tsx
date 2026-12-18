@@ -8,6 +8,7 @@ import { useMotion } from "./motion/motionStore";
 import { useDevelop } from "./developStore";
 import { useUi } from "./uiStore";
 import * as uiActions from "./uiActions";
+import { getBitmap } from "./render";
 import "./styles.css";
 import "./ui.css";
 import "./cloud.css";
@@ -15,4 +16,4 @@ import "./cloud.css";
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 
 // Solo en desarrollo: facilita pruebas automáticas desde el navegador.
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__studio = { useApp, useVector, useDevelop, useMotion, useUi, uiActions };
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__studio = { useApp, useVector, useDevelop, useMotion, useUi, uiActions, getBitmap };

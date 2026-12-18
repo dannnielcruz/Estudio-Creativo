@@ -1,0 +1,140 @@
+{
+  "label": "optimizado",
+  "when": "2026-12-18T00:46:57.686Z",
+  "size": "6000x4000",
+  "layers": 20,
+  "strokes": 100,
+  "setupMs": 1342,
+  "strokeWallMs": {
+    "n": 100,
+    "mean": 687.6,
+    "p50": 613.2,
+    "p95": 770.7,
+    "max": 4005.5
+  },
+  "strokeMoveSumMs": {
+    "n": 100,
+    "mean": 3.9,
+    "p50": 2.7,
+    "p95": 8.4,
+    "max": 9.4
+  },
+  "strokeDownMs": {
+    "n": 100,
+    "mean": 58.5,
+    "p50": 58.5,
+    "p95": 63.3,
+    "max": 88.9
+  },
+  "strokeUpMs": {
+    "n": 100,
+    "mean": 2.7,
+    "p50": 2.7,
+    "p95": 3.8,
+    "max": 4.7
+  },
+  "strokeMoveMs": {
+    "n": 1500,
+    "mean": 1.7,
+    "p50": 0.2,
+    "p95": 18.2,
+    "max": 88.6
+  },
+  "zoomPanMs": {
+    "n": 4,
+    "mean": 1527.3,
+    "p50": 1159.3,
+    "p95": 3120.2,
+    "max": 3120.2
+  },
+  "spaceSwitchMs": {
+    "n": 8,
+    "mean": 553.3,
+    "p50": 515.3,
+    "p95": 1398,
+    "max": 1398
+  },
+  "autosave": {
+    "saves": 7,
+    "serializeMs": {
+      "n": 7,
+      "mean": 24.7,
+      "p50": 25.7,
+      "p95": 28.8,
+      "max": 28.8
+    },
+    "writeMs": {
+      "n": 7,
+      "mean": 104,
+      "p50": 100,
+      "p95": 199.7,
+      "max": 199.7
+    },
+    "thumbMs": {
+      "n": 7,
+      "mean": 259.7,
+      "p50": 275,
+      "p95": 359.3,
+      "max": 359.3
+    },
+    "settleMs": 1552
+  },
+  "memory": [
+    {
+      "label": "inicio",
+      "rssMB": 814,
+      "jsHeapMB": 17,
+      "bitmaps": 0,
+      "bitmapMB": 0
+    },
+    {
+      "label": "tras crear 20 capas",
+      "rssMB": 1645,
+      "jsHeapMB": 20,
+      "bitmaps": 1,
+      "bitmapMB": 92
+    },
+    {
+      "label": "tras 25 trazos",
+      "rssMB": 2990,
+      "jsHeapMB": 22,
+      "bitmaps": 12,
+      "bitmapMB": 1099
+    },
+    {
+      "label": "tras 50 trazos",
+      "rssMB": 3143,
+      "jsHeapMB": 32,
+      "bitmaps": 12,
+      "bitmapMB": 1099
+    },
+    {
+      "label": "tras 75 trazos",
+      "rssMB": 3092,
+      "jsHeapMB": 40,
+      "bitmaps": 12,
+      "bitmapMB": 1099
+    },
+    {
+      "label": "tras 100 trazos",
+      "rssMB": 3182,
+      "jsHeapMB": 49,
+      "bitmaps": 12,
+      "bitmapMB": 1099
+    },
+    {
+      "label": "final (tras autoguardado)",
+      "rssMB": 3168,
+      "jsHeapMB": 58,
+      "bitmaps": 12,
+      "bitmapMB": 1099
+    }
+  ],
+  "final": {
+    "dirty": false,
+    "assets": 101,
+    "histEntries": 100,
+    "serializedMB": 8.9
+  },
+  "errors": []
+}

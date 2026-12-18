@@ -6,21 +6,23 @@ import { writeFileSync, appendFileSync } from "node:fs";
 const env = process.env;
 const conf = {};
 const out = { updater: "false", windows_signing: "false" };
-const repo = env.GITHUB_REPOSITORY || "dannnielcruz/estudio-creativo";
+// El actualizador consulta un repositorio PÚBLICO solo de releases (RELEASES_REPO = "dueño/nombre"),
+// así el repositorio del código puede seguir privado. La app no lleva ningún token.
+const releasesRepo = env.RELEASES_REPO || "";
+if (env.RELEASES_REPO && !/^[\w.-]+\/[\w.-]+$/.test(releasesRepo)) throw new Error("RELEASES_REPO debe tener la forma dueño/nombre");
+const [relOwner = "", relName = ""] = releasesRepo.split("/");
 
-if (env.TAURI_UPDATER_PUBKEY) {
+if (env.TAURI_UPDATER_PUBKEY && env.TAURI_SIGNING_PRIVATE_KEY && releasesRepo) {
   conf.plugins = {
-    updater: { pubkey: env.TAURI_UPDATER_PUBKEY, endpoints: [`https://github.com/${repo}/releases/latest/download/latest.json`] },
+    updater: { pubkey: env.TAURI_UPDATER_PUBKEY, endpoints: [`https://github.com/${releasesRepo}/releases/latest/download/latest.json`] },
   };
   conf.bundle = { ...conf.bundle, createUpdaterArtifacts: true };
-  out.updater = env.TAURI_SIGNING_PRIVATE_KEY ? "true" : "false";
-  if (!env.TAURI_SIGNING_PRIVATE_KEY)
-    console.warn("Hay clave pública del actualizador pero falta TAURI_SIGNING_PRIVATE_KEY: se omite el actualizador.");
+  out.updater = "true";
+} else if (env.TAURI_UPDATER_PUBKEY || env.TAURI_SIGNING_PRIVATE_KEY || releasesRepo) {
+  console.warn("Actualizador omitido: hacen falta TAURI_UPDATER_PUBKEY, TAURI_SIGNING_PRIVATE_KEY y la variable RELEASES_REPO.");
 }
-if (out.updater === "false") {
-  delete conf.plugins;
-  if (conf.bundle) delete conf.bundle.createUpdaterArtifacts;
-}
+out.release_owner = relOwner;
+out.release_repo = relName;
 
 // Mac: con identidad real sustituye la firma ad-hoc ("-") del tauri.conf.json.
 if (env.APPLE_SIGNING_IDENTITY && env.APPLE_CERTIFICATE)

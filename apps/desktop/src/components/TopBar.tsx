@@ -68,6 +68,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               <Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
                 { label: "Abrir desde la nube…", onClick: () => setDialog("open"), testid: "cloud-open-item" },
                 { label: "Guardar en la nube…", onClick: () => setDialog("save"), testid: "cloud-save-item" },
+                { label: "Importar desde la nube…", onClick: () => setDialog("import"), testid: "cloud-import-item" },
                 { label: "Guardar como…", onClick: () => void fileActions.saveAs(), testid: "save-as-item" },
               ]} />
             )}

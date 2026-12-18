@@ -14,11 +14,12 @@ export function ConflictDialog() {
   }, [conflict]);
   if (!conflict) return null;
   const missing = conflict.kind === "missing";
-  const name = splitPath(conflict.path).name;
+  const name = conflict.remote?.name ?? splitPath(conflict.path).name;
+  const where = conflict.remote ? "en la nube" : "en el disco";
   return (
     <div className="modal-scrim">
       <div className="modal conflict-dialog" role="alertdialog" aria-modal="true" aria-labelledby="conflict-title" data-testid="conflict-dialog" tabIndex={-1} ref={boxRef}>
-        <header className="modal-head"><h2 id="conflict-title">{missing ? "El archivo ya no existe" : "El archivo cambió en el disco"}</h2></header>
+        <header className="modal-head"><h2 id="conflict-title">{missing ? "El archivo ya no existe" : `El archivo cambió ${where}`}</h2></header>
         <p>
           <b>{name}</b> {missing
             ? "se movió o se borró desde que lo abriste. Tus cambios siguen en la app y no se perdió nada."

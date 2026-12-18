@@ -22,7 +22,8 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Exportar** MP4 (H.264 + AAC/Opus) con WebCodecs; si el sistema no codifica H.264 cae a WebM. Sin dependencias nativas, igual en Mac y Windows.
 
 ## App de escritorio
-- **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)). Sin OAuth todavía.
+- **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)).
+- **Nube con cuentas (OAuth)**: conecta Google Drive, OneDrive y Dropbox desde el navegador del sistema (PKCE, tokens en el llavero, toda la red por Rust, CSP intacta) para abrir, guardar e importar; iCloud se queda con su carpeta. Falta registrar las apps: lista exacta en [docs/nube-cuentas.md](docs/nube-cuentas.md).
 - **Seguro**: CSP estricta y archivos solo por selección del usuario ([docs/desktop/seguridad.md](docs/desktop/seguridad.md)).
 - Doble clic en `.estudio` (Mac y Windows), **instancia única** y **menú nativo** (Archivo, Edición, Ventana, Ayuda).
 - **Firma, notarización y actualizaciones**: pipeline listo en `release.yml`; qué cuentas y secretos crear: [docs/desktop/firma-y-actualizaciones.md](docs/desktop/firma-y-actualizaciones.md). Qué se ve sin firma: [docs/desktop/instalar-sin-firma.md](docs/desktop/instalar-sin-firma.md).
@@ -61,7 +62,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
-Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, UI/Web con auto-layout, conexión directa (OAuth) con Drive/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
+Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, UI/Web con auto-layout, máscaras y ajustes en Foto, selecciones libres.
 Nota: la compilación de Tauri se valida en Linux (cargo test/clippy en CI) y en Mac/Windows con el workflow de instaladores.
 
 ## UI / Web (funcional)
@@ -77,7 +78,7 @@ Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en
 
 ## Calidad y pruebas (Fase 3)
 - **Regla de equipo:** ningún PR se fusiona sin CI verde (lint, formato, typecheck, pruebas, build y E2E) y sin una prueba E2E del flujo que toca.
-- E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), nube por carpeta con conflictos (`e2e/nube.spec.ts`, simula el backend de Rust), exportar PNG/JPG, abrir un archivo v1, Video+Motion y el formato de proyecto (`e2e/proyecto.spec.ts`: paquete zip, reabrir en equipo limpio, JSON heredado, versión más nueva en solo lectura, archivos dañados, reconexión de medios en lote). Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
+- E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), nube por carpeta con conflictos (`e2e/nube.spec.ts`, simula el backend de Rust) y por cuentas (`e2e/nube-cuentas.spec.ts`), exportar PNG/JPG, abrir un archivo v1, Video+Motion y el formato de proyecto (`e2e/proyecto.spec.ts`: paquete zip, reabrir en equipo limpio, JSON heredado, versión más nueva en solo lectura, archivos dañados, reconexión de medios en lote). Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
 - En local sin descargar navegadores: `PW_CHROMIUM=/ruta/a/chrome pnpm e2e`.
 - Lint con ESLint aislado en `tools/lint` (typescript-eslint aún no soporta TS 7). Prettier solo cubre carpetas ya formateadas (ver `.prettierignore`); el código de `apps/` y `packages/` se formatea por carpetas en PRs aparte para no chocar con ramas abiertas.
 - **Rendimiento:** `pnpm perf` corre la prueba de estrés (foto 6000×4000, 20 capas, 100 trazos); números antes/después y presupuestos en [docs/rendimiento.md](docs/rendimiento.md). Ejecútala al tocar pincel, render o guardado.

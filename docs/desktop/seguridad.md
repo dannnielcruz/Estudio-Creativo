@@ -17,7 +17,7 @@ Definida en `apps/desktop/src-tauri/tauri.conf.json` → `app.security.csp`:
 | `object-src`, `base-uri`, `form-action`, `frame-ancestors` | `'none'`                                       | Sin plugins, sin `<base>`, sin formularios ni incrustaciones.                                                |
 
 En desarrollo (`devCsp`) se permite el servidor de Vite (`ws://127.0.0.1:1420`) y scripts en línea para el refresco en caliente; **no** afecta al instalador.
-Cuando lleguen las conexiones a nube (fase posterior) habrá que añadir los dominios exactos a `connect-src`, no comodines.
+Las cuentas de nube (OAuth) **no** añaden dominios: toda la red sale de Rust (`accounts.rs`, `remote.rs`, `oauth.rs`) y la interfaz solo usa comandos propios; ver [nube-cuentas.md](../nube-cuentas.md).
 
 ## Permisos de archivos
 
@@ -27,6 +27,8 @@ La capacidad `capabilities/default.json` ya **no** define alcance (antes era cas
 2. Archivos `.estudio` que el sistema entrega al abrir (doble clic, "Abrir con…", segunda instancia): Rust valida extensión y existencia y los añade al alcance (`src-tauri/src/opener.rs`, con pruebas).
 
 Los comandos propios de nube/archivo (`project_*`, `cloud_*`) amplían lo que la interfaz puede hacer solo dentro de carpetas de nube detectadas, con las mismas rutas del alcance de `fs` o con rutas dentro de una carpeta de nube; ver [nube-por-carpeta.md](../nube-por-carpeta.md).
+
+Los comandos `accounts_*`, `account_*` y `remote_*` solo operan sobre cuentas conectadas; los tokens viven en el llavero del sistema y nunca llegan a la interfaz.
 
 Permisos concedidos: `dialog:allow-open/save`, `fs:allow-read-file`, `fs:allow-write-file`. No hay lectura de directorios, borrado, renombrado ni `exists`.
 

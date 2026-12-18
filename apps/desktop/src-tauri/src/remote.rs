@@ -448,7 +448,12 @@ async fn g_upload(c: &Ctx, parent: Option<&str>, name: &str, id: Option<&str>, e
         Some(t) => (Method::PATCH, format!("{}/upload/drive/v3/files/{}?uploadType=resumable&supportsAllDrives=true&fields=id,version", c.ep.content, pct(t)), json!({})),
         None => (Method::POST, format!("{}/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,version", c.ep.content), json!({"name": name, "parents": [parent]})),
     };
-    let init = ok(send(c.req(method, url).header("X-Upload-Content-Type", "application/octet-stream").header("X-Upload-Content-Length", bytes.len().to_string()).json(&body)).await?).await?;
+    let init = send(c.req(method, url).header("X-Upload-Content-Type", "application/octet-stream").header("X-Upload-Content-Length", bytes.len().to_string()).json(&body)).await?;
+    if target.is_some() && matches!(init.status(), StatusCode::FORBIDDEN | StatusCode::NOT_FOUND) {
+        // Con el permiso mínimo `drive.file`, Google solo deja modificar los archivos que creó esta app.
+        return msg("Google Drive solo permite que la app modifique los archivos que ella misma creó. Usa «Guardar en la nube» para guardar una copia en esa carpeta.");
+    }
+    let init = ok(init).await?;
     let loc = init.headers().get(header::LOCATION).and_then(|h| h.to_str().ok()).map(str::to_string).ok_or_else(|| RemoteError::Msg("Drive no abrió la subida.".into()))?;
     let v = put_chunks(c, &loc, bytes, false).await?;
     Ok(Outcome::Ok { id: s(&v, "id").unwrap_or_default(), rev: s(&v, "version").unwrap_or_default() })

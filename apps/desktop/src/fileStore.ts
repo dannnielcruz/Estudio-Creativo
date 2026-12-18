@@ -7,14 +7,28 @@ import {
   desktopFiles, joinPath, projectRead, projectStat, projectWrite, sameStat, splitPath,
   type Expect, type Stat,
 } from "./fileio";
+import { remoteRead, remoteStat, remoteWrite, type RemoteEntry, type RemoteExpect, type Account } from "./remoteio";
+import { importIntoApp } from "./importFile";
 
 /**
  * Dónde está guardado el proyecto abierto cuando vive en el disco (o en una carpeta de nube) de la
  * app de escritorio, y qué hacer si ese archivo cambió por fuera. Es estado de interfaz: no entra
  * en el documento ni en el historial. En el navegador `ref` nunca se llena y Guardar descarga el archivo.
  */
-export interface FileRef { path: string; sig: Stat }
-export interface Conflict { kind: "changed" | "missing"; path: string }
+export interface RemoteRef {
+  account: string;
+  accountName: string;
+  provider: string;
+  /** Id del archivo en la nube (vacío si todavía no existe) y de su carpeta (`null` = raíz). */
+  id: string;
+  parent: string | null;
+  name: string;
+  /** Última revisión conocida: si cambia en la nube, el archivo cambió por fuera. */
+  rev: string;
+}
+/** `path` es la ruta local o, para archivos de una cuenta de nube, un texto para mostrar (`remote` tiene los datos reales). */
+export interface FileRef { path: string; sig: Stat; remote?: RemoteRef }
+export interface Conflict { kind: "changed" | "missing"; path: string; remote?: RemoteRef }
 
 interface FileState {
   ref: FileRef | null;
@@ -22,7 +36,7 @@ interface FileState {
   /** El archivo abierto cambió o desapareció en el disco desde que se abrió/guardó. */
   disk: "changed" | "missing" | null;
   /** Diálogo de carpetas de nube. */
-  dialog: "open" | "save" | null;
+  dialog: "open" | "save" | "import" | null;
   setDialog(d: FileState["dialog"]): void;
 }
 
@@ -64,11 +78,45 @@ async function writeTo(path: string, expect: Expect, opts: { copy?: boolean } = 
   } catch (e) { toast((e as Error).message || "No se pudo guardar el archivo.", "error"); return false; }
 }
 
+
+const PROVIDER_LABEL: Record<string, string> = { gdrive: "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox" };
+const remoteLabel = (r: Pick<RemoteRef, "provider" | "name">) => `${PROVIDER_LABEL[r.provider] ?? r.provider} · ${r.name}`;
+const stripExt = (n: string) => n.replace(/\.estudio$/i, "");
+
+type RemoteTarget = Omit<RemoteRef, "rev" | "id"> & { id?: string };
+
+/** Guarda el proyecto en una cuenta de nube. `true` si quedó guardado; `false` si hubo conflicto o error (ya avisado). */
+async function writeRemote(t: RemoteTarget, expect: RemoteExpect, opts: { copy?: boolean } = {}): Promise<boolean> {
+  const st = useApp.getState(); const cur = st.doc; if (!cur) return false;
+  const d = opts.copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
+  try {
+    const built = await buildProjectFile(d);
+    const bytes = new Uint8Array(await built.blob.arrayBuffer());
+    const out = await remoteWrite(t.account, { parent: t.parent, name: t.name, id: t.id }, expect, bytes);
+    if (out.status === "conflict") {
+      set({ conflict: { kind: out.current ? "changed" : "missing", path: remoteLabel(t), remote: { ...t, id: t.id ?? "", rev: out.current ?? "" } } });
+      return false;
+    }
+    if (!opts.copy) {
+      const remote: RemoteRef = { ...t, id: out.id, rev: out.rev };
+      set({ ref: { path: remoteLabel(t), sig: { mtime: 0, size: bytes.length }, remote }, conflict: null, disk: null });
+      await useApp.getState().flush();
+    }
+    const left = built.skippedMedia.length;
+    toast(left ? `Proyecto guardado en ${PROVIDER_LABEL[t.provider]}; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible)`
+      : opts.copy ? `Copia guardada en ${PROVIDER_LABEL[t.provider]}` : `Proyecto guardado en ${PROVIDER_LABEL[t.provider]}`, left ? "error" : "info");
+    return true;
+  } catch (e) { toast((e as Error).message || "No se pudo guardar en la nube.", "error"); return false; }
+}
+
+const targetOf = (r: RemoteRef): RemoteTarget => ({ account: r.account, accountName: r.accountName, provider: r.provider, id: r.id || undefined, parent: r.parent, name: r.name });
+
 export const fileActions = {
   /** Guardar: en su sitio si ya tiene archivo; si no, pregunta dónde (Guardar como). */
   async save() {
     const { ref } = useFile.getState(); const app = useApp.getState();
     if (!app.doc) return;
+    if (desktopFiles() && ref?.remote && !app.readOnly) { await writeRemote(targetOf(ref.remote), { kind: "same", rev: ref.remote.rev }); return; }
     if (desktopFiles() && ref && !app.readOnly) { await writeTo(ref.path, { kind: "same", sig: ref.sig }); return; }
     await fileActions.saveAs();
   },
@@ -102,6 +150,43 @@ export const fileActions = {
     return writeTo(path, replace ? { kind: "force" } : { kind: "absent" }, { copy: !!useApp.getState().readOnly });
   },
 
+  /** Guardar dentro de una carpeta de una cuenta de nube. `existingId`: la persona confirmó reemplazar ese archivo. */
+  async saveToRemote(account: Account, parent: string | null, name: string, existingId?: string): Promise<boolean> {
+    const t: RemoteTarget = { account: account.id, accountName: account.name, provider: account.provider, parent, name, id: existingId };
+    return writeRemote(t, existingId ? { kind: "force" } : { kind: "absent" }, { copy: !!useApp.getState().readOnly });
+  },
+
+  /** Abre un proyecto de una cuenta de nube y recuerda dónde está. */
+  async openRemote(account: Account, entry: Pick<RemoteEntry, "id" | "name">, parent: string | null): Promise<boolean> {
+    try {
+      const meta = await remoteStat(account.id, entry.id); // antes de bajar: si cambia entre medio, al guardar se detecta
+      if (!meta) throw new Error("El archivo ya no existe en la nube.");
+      const bytes = await remoteRead(account.id, entry.id);
+      await useApp.getState().openProjectBytes(bytes);
+      const remote: RemoteRef = { account: account.id, accountName: account.name, provider: account.provider, id: entry.id, parent, name: entry.name, rev: meta.rev };
+      set({ ref: { path: remoteLabel(remote), sig: { mtime: 0, size: meta.size }, remote }, conflict: null, disk: null, dialog: null });
+      return true;
+    } catch (e) { toast((e as Error).message || "No se pudo abrir el archivo de la nube.", "error"); return false; }
+  },
+
+  /** Baja un archivo de una cuenta de nube y lo importa al proyecto abierto (capa, medio, SVG…). */
+  async importRemote(account: Account, entry: Pick<RemoteEntry, "id" | "name">): Promise<boolean> {
+    try {
+      const bytes = await remoteRead(account.id, entry.id);
+      const file = new File([bytes as BlobPart], entry.name);
+      await importIntoApp(file);
+      set({ dialog: null });
+      return true;
+    } catch (e) { toast((e as Error).message || "No se pudo importar el archivo.", "error"); return false; }
+  },
+
+  /** Vuelve a abrir el archivo actual desde su ubicación (disco o nube). */
+  async reload() {
+    const { ref } = useFile.getState(); if (!ref) return;
+    if (ref.remote) await fileActions.openRemote({ id: ref.remote.account, name: ref.remote.accountName, provider: ref.remote.provider as Account["provider"] }, { id: ref.remote.id, name: ref.remote.name }, ref.remote.parent);
+    else await fileActions.openPath(ref.path);
+  },
+
   /** Abre un proyecto por ruta (carpeta de nube, doble clic del sistema o Abrir) y recuerda su ubicación. */
   async openPath(path: string): Promise<boolean> {
     try {
@@ -119,6 +204,12 @@ export const fileActions = {
     const { ref } = useFile.getState();
     if (!ref || useApp.getState().readOnly) return;
     try {
+      if (ref.remote) {
+        const m = await remoteStat(ref.remote.account, ref.remote.id);
+        const disk = m === null ? "missing" : m.rev === ref.remote.rev ? null : "changed";
+        if (useFile.getState().ref === ref) set({ disk });
+        return;
+      }
       const now = await projectStat(ref.path);
       const disk = now === null ? "missing" : sameStat(now, ref.sig) ? null : "changed";
       if (useFile.getState().ref === ref) set({ disk });
@@ -131,6 +222,13 @@ export const fileActions = {
     const c = useFile.getState().conflict; if (!c) return;
     if (choice === "cancel") { set({ conflict: null }); return; }
     set({ conflict: null });
+    if (c.remote) {
+      const t = targetOf(c.remote);
+      if (choice === "overwrite") await writeRemote(c.kind === "missing" ? { ...t, id: undefined } : t, { kind: "force" });
+      else if (choice === "reload") await fileActions.reload();
+      else await writeRemote({ ...t, id: undefined, name: `${stripExt(c.remote.name)} (copia en conflicto).estudio` }, { kind: "absent" });
+      return;
+    }
     if (choice === "overwrite") await writeTo(c.path, { kind: "force" });
     else if (choice === "reload") await fileActions.openPath(c.path);
     else {

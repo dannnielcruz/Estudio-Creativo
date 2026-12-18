@@ -1,6 +1,6 @@
 # Nube por carpeta (iCloud Drive, OneDrive, Dropbox, Google Drive)
 
-Fase 5. La app abre y guarda proyectos `.estudio` en las carpetas que **ya sincronizan** los clientes de escritorio de cada servicio. No hay OAuth, ni cuentas, ni red en la app: el cliente de cada proveedor sube y baja los archivos; la app solo los lee y escribe con cuidado. OAuth directo con cada proveedor queda para una fase posterior (la CSP sigue sin permitir dominios externos).
+Fase 5. La app abre y guarda proyectos `.estudio` en las carpetas que **ya sincronizan** los clientes de escritorio de cada servicio. No hay OAuth, ni cuentas, ni red en la app: el cliente de cada proveedor sube y baja los archivos; la app solo los lee y escribe con cuidado. La conexión directa con cuentas (OAuth) es una función aparte: ver [nube-cuentas.md](nube-cuentas.md). La CSP sigue sin permitir dominios externos.
 
 Solo existe en la app de escritorio. En el navegador, Guardar sigue descargando el archivo y no hay menú de nube.
 

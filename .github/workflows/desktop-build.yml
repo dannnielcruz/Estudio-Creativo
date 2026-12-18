@@ -29,6 +29,12 @@ jobs:
         with: { workspaces: "apps/desktop/src-tauri -> target" }
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri:build ${{ matrix.args }}
+        env:
+          # Identificadores públicos de las cuentas de nube (variables del repositorio; vacíos = sin ese servicio).
+          ESTUDIO_GOOGLE_CLIENT_ID: ${{ vars.ESTUDIO_GOOGLE_CLIENT_ID }}
+          ESTUDIO_GOOGLE_CLIENT_SECRET: ${{ vars.ESTUDIO_GOOGLE_CLIENT_SECRET }}
+          ESTUDIO_MICROSOFT_CLIENT_ID: ${{ vars.ESTUDIO_MICROSOFT_CLIENT_ID }}
+          ESTUDIO_DROPBOX_CLIENT_ID: ${{ vars.ESTUDIO_DROPBOX_CLIENT_ID }}
       - name: Prueba de instalación en limpio (Windows)
         if: runner.os == 'Windows'
         run: pwsh scripts/smoke/windows.ps1

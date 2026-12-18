@@ -13,9 +13,30 @@ export interface MockFolder {
   path: string;
 }
 
-export async function installTauriMock(page: Page, folders: MockFolder[], seedDirs: string[] = []) {
+export interface MockProvider {
+  provider: string;
+  label: string;
+  configured: boolean;
+}
+export interface MockAccount {
+  id: string;
+  provider: string;
+  name: string;
+}
+export interface MockRemote {
+  providers?: MockProvider[];
+  accounts?: MockAccount[];
+}
+export const PROVIDERS: MockProvider[] = [
+  { provider: "gdrive", label: "Google Drive", configured: true },
+  { provider: "onedrive", label: "OneDrive", configured: true },
+  { provider: "dropbox", label: "Dropbox", configured: false },
+];
+export const ANA: MockAccount = { id: "gdrive:ana", provider: "gdrive", name: "ana@example.com" };
+
+export async function installTauriMock(page: Page, folders: MockFolder[], seedDirs: string[] = [], remote: MockRemote = {}) {
   await page.addInitScript(
-    ({ folders, seedDirs }) => {
+    ({ folders, seedDirs, remote }) => {
       const w = window as any;
       let clock = 1_700_000_000_000_000; // µs; cada escritura avanza el reloj
       const files = new Map<string, { bytes: Uint8Array; mtime: number }>();
@@ -65,9 +86,140 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             out.push({ name: nameOf(p), path: p, is_dir: false, stat: { mtime: f.mtime, size: f.bytes.length }, placeholder: false });
         return out.sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name));
       };
+      // ---- Cuentas de nube (simula src-tauri/src/accounts.rs y remote.rs) ----
+      const providers = remote.providers ?? [];
+      const accounts: any[] = [...(remote.accounts ?? [])];
+      const nodes = new Map<string, Map<string, any>>(); // cuenta → id → {id,name,parent,is_dir,bytes,rev}
+      let revN = 100;
+      let loginWait: { resolve(a: any): void; reject(e: string): void; provider: string } | null = null;
+      let early: string | null = null;
+      const finish = (name: string) => {
+        const p = loginWait!.provider;
+        const a = { id: `${p}:nuevo`, provider: p, name };
+        accounts.push(a);
+        loginWait!.resolve(a);
+        loginWait = null;
+      };
+      const expired = new Set<string>();
+      const tree = (acc: string) => {
+        if (!nodes.has(acc)) nodes.set(acc, new Map());
+        return nodes.get(acc)!;
+      };
+      const addNode = (acc: string, n: any) => {
+        tree(acc).set(n.id, { parent: null, is_dir: false, bytes: new Uint8Array(), rev: String(++revN), ...n });
+      };
+      w.__remote = {
+        calls: [] as string[],
+        writes: [] as any[],
+        seed: (acc: string, list: any[]) => list.forEach((n) => addNode(acc, { ...n, bytes: new Uint8Array(n.bytes ?? []) })),
+        // Termina el inicio de sesión en curso (o el siguiente, si la interfaz aún no llegó a pedirlo).
+        complete: (name = "nuevo@example.com") => {
+          if (!loginWait) {
+            early = name;
+            return;
+          }
+          finish(name);
+        },
+        expire: (acc: string) => expired.add(acc),
+        renew: (acc: string) => expired.delete(acc),
+        touch: (acc: string, id: string) => {
+          tree(acc).get(id).rev = String(++revN);
+        },
+        drop: (acc: string, id: string) => tree(acc).delete(id),
+        find: (acc: string, name: string) => [...tree(acc).values()].find((n) => n.name === name) ?? null,
+        bytes: (acc: string, id: string) => Array.from(tree(acc).get(id)?.bytes ?? []),
+        names: (acc: string) => [...tree(acc).values()].map((n) => n.name),
+      };
+      const reauth = () => {
+        throw "REAUTH:La sesión de esta cuenta caducó. Vuelve a conectarla.";
+      };
+      const remoteCmd = async (cmd: string, args: any, h: Record<string, string>) => {
+        w.__remote.calls.push(cmd);
+        switch (cmd) {
+          case "accounts_providers":
+            return providers;
+          case "accounts_list":
+            return accounts.map((a) => ({ ...a }));
+          case "account_connect": {
+            const p = providers.find((x: any) => x.provider === args.provider);
+            if (!p?.configured)
+              throw `${p?.label ?? args.provider} todavía no está configurado en esta versión de la app (falta registrar la aplicación y su identificador de cliente).`;
+            return new Promise((resolve, reject) => {
+              loginWait = { resolve, reject, provider: args.provider };
+              if (early) {
+                const n = early;
+                early = null;
+                setTimeout(() => finish(n), 50);
+              }
+            });
+          }
+          case "account_cancel_connect":
+            loginWait?.reject("Se canceló el inicio de sesión.");
+            loginWait = null;
+            return null;
+          case "account_disconnect": {
+            const i = accounts.findIndex((a) => a.id === args.account);
+            if (i >= 0) accounts.splice(i, 1);
+            return null;
+          }
+        }
+        const acc = args?.account ?? h["x-account"];
+        if (!accounts.some((a) => a.id === acc)) throw "Esa cuenta ya no está conectada.";
+        if (expired.has(acc)) reauth();
+        const t = tree(acc);
+        switch (cmd) {
+          case "remote_list":
+            return [...t.values()]
+              .filter((n) => (n.parent ?? null) === (args.parent ?? null) && (n.is_dir || !args.projectsOnly || /\.estudio$/i.test(n.name)))
+              .map((n) => ({
+                id: n.id,
+                name: n.name,
+                is_dir: n.is_dir,
+                size: n.is_dir ? null : n.bytes.length,
+                modified: "2026-12-01T10:00:00Z",
+                rev: n.rev,
+              }))
+              .sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name));
+          case "remote_stat": {
+            const n = t.get(args.id);
+            return n ? { id: n.id, name: n.name, size: n.bytes.length, rev: n.rev } : null;
+          }
+          case "remote_read": {
+            const n = t.get(args.id);
+            if (!n) throw "El archivo ya no existe en la nube.";
+            return n.bytes.slice().buffer;
+          }
+          case "remote_write": {
+            const name = decodeURIComponent(h["x-name"]);
+            const parent = h["x-parent"] ? decodeURIComponent(h["x-parent"]) : null;
+            let id = h["x-id"] ? decodeURIComponent(h["x-id"]) : null;
+            const exp = h["x-expect"];
+            const byName = [...t.values()].find((n) => !n.is_dir && n.name === name && (n.parent ?? null) === parent);
+            if (exp === "absent" && byName) return { status: "conflict", current: byName.rev };
+            if (exp === "same") {
+              const cur = id ? t.get(id) : null;
+              if (!cur) return { status: "conflict", current: null };
+              if (cur.rev !== decodeURIComponent(h["x-rev"])) return { status: "conflict", current: cur.rev };
+            }
+            if (exp === "force" && !id && byName) id = byName.id;
+            const bytes = new Uint8Array(args);
+            w.__remote.writes.push({ acc, name, parent, id, exp, size: bytes.length });
+            if (id && t.has(id)) {
+              Object.assign(t.get(id), { bytes, rev: String(++revN), name });
+            } else {
+              id = `n${++revN}`;
+              addNode(acc, { id, name, parent, bytes });
+            }
+            return { status: "ok", id, rev: t.get(id!)!.rev };
+          }
+        }
+        throw `comando no simulado: ${cmd}`;
+      };
+
       const insideRoot = (p: string) => folders.some((f: MockFolder) => p === f.path || p.startsWith(f.path + "/"));
       const invoke = async (cmd: string, args: any, opts?: { headers?: Record<string, string> }) => {
         w.__fs.calls.push(cmd);
+        if (/^(accounts_|account_|remote_)/.test(cmd)) return remoteCmd(cmd, args, opts?.headers ?? {});
         switch (cmd) {
           case "cloud_folders":
             return folders;
@@ -128,7 +280,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       };
       w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
     },
-    { folders, seedDirs },
+    { folders, seedDirs, remote },
   );
 }
 

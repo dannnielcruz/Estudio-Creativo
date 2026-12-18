@@ -1,5 +1,5 @@
 import {
-  adjustmentsKey, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD,
+  adjustmentsKey, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs,
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop } from "./develop";
@@ -109,8 +109,33 @@ export function textMetrics(l: TextLayer) {
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
+// Capas del documento que se está dibujando: el texto sobre trazado busca ahí su trazado.
+let lookupLayers: Layer[] = [];
+let renderDepth = 0;
+function pathOf(l: TextLayer): PathLayer | null {
+  if (!l.pathId) return null;
+  const p = lookupLayers.find((x) => x.id === l.pathId);
+  return p && p.kind === "path" ? p : null;
+}
+function pathGlyphs(l: TextLayer) {
+  const p = pathOf(l);
+  if (!p) return null;
+  measureCtx.font = fontString(l);
+  const sp = l.letterSpacing ?? 0;
+  const adv = [...l.text.replace(/\n/g, " ")].map((ch) => measureCtx.measureText(ch).width + sp);
+  return textOnPathGlyphs(l.text, adv, p, l.pathOffset ?? 0, l.align);
+}
+
 export function layerBounds(l: Layer): Rect {
   if (l.kind === "path") return layerBox(l);
+  if (l.kind === "text" && l.pathId) {
+    const g = pathGlyphs(l);
+    if (g && g.glyphs.length) {
+      const xs = g.glyphs.map((q) => q.x), ys = g.glyphs.map((q) => q.y);
+      const x0 = Math.min(...xs) - l.fontSize * 0.5, y0 = Math.min(...ys) - l.fontSize, x1 = Math.max(...xs) + l.fontSize * 0.5, y1 = Math.max(...ys) + l.fontSize * 0.3;
+      return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    }
+  }
   if (l.kind === "text") { const m = textMetrics(l); return { x: l.x, y: l.y, width: m.width, height: m.height }; }
   if (l.kind === "shape") {
     const w = l.width, h = l.height;
@@ -122,7 +147,20 @@ export function layerBounds(l: Layer): Rect {
 /** Centro del texto sin girar: alrededor de él gira `rotation`. */
 export function textCenter(l: TextLayer) { const m = textMetrics(l); return { x: l.x + m.width / 2, y: l.y + m.height / 2 }; }
 
+function drawTextOnPath(ctx: CanvasRenderingContext2D, l: TextLayer): boolean {
+  const g = pathGlyphs(l);
+  if (!g) return false;
+  ctx.save();
+  ctx.font = fontString(l); ctx.fillStyle = l.color; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
+  for (const q of g.glyphs) {
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((q.angle * Math.PI) / 180); ctx.fillText(q.ch, 0, 0); ctx.restore();
+  }
+  ctx.restore();
+  return true;
+}
+
 function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
+  if (l.pathId && drawTextOnPath(ctx, l)) return;
   const m = textMetrics(l);
   ctx.save();
   if (l.rotation) { const c = textCenter(l); ctx.translate(c.x, c.y); ctx.rotate((l.rotation * Math.PI) / 180); ctx.translate(-c.x, -c.y); }
@@ -202,6 +240,8 @@ function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean):
 }
 
 export interface RenderOptions {
+  /** todas las capas del documento (cuando `doc.layers` es solo una parte, p. ej. Motion) */
+  allLayers?: Layer[];
   /** bitmaps temporales por id de capa (pintura en curso) */
   live?: Map<string, HTMLCanvasElement>;
   /** repintar solo esta zona (coordenadas de documento): la pintura de trazos no recompone todo el lienzo */
@@ -225,6 +265,12 @@ export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocumen
 
 /** Dibuja solo las capas (sin fondo ni recorte); permite vistas con zoom y varias mesas. */
 export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
+  if (opts.allLayers) lookupLayers = opts.allLayers; else if (!renderDepth) lookupLayers = doc.layers;
+  renderDepth++;
+  try { renderLayersInner(ctx, doc, opts); } finally { renderDepth--; }
+}
+
+function renderLayersInner(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions) {
   ctx.save();
   const layers = doc.layers;
   for (let i = 0; i < layers.length; i++) {

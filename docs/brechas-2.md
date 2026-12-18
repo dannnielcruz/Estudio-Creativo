@@ -5,7 +5,7 @@ Auditoría rápida (2026-12-18) de los demás espacios contra la visión (Illust
 | #   | Espacio | Hueco                                                                                       | Impacto    | Esfuerzo | Estado                                                   |
 | --- | ------- | ------------------------------------------------------------------------------------------- | ---------- | -------- | -------------------------------------------------------- |
 | 1   | Vector  | Máscara de recorte y estilos de capa (sombra, brillo, trazo) en objetos vectoriales         | Alto       | S        | **Hecho** (bloque 19; el SVG exportado no los incluye)   |
-| 2   | Vector  | Texto sobre trazado                                                                         | Medio–alto | M        | pendiente                                                |
+| 2   | Vector  | Texto sobre trazado                                                                         | Medio–alto | M        | hecho (ADR 0019)                                         |
 | 3   | Vector  | Patrones de relleno y pinceles de arte                                                      | Medio      | M–L      | pendiente                                                |
 | 4   | Motion  | Máscaras y mates de pista (track matte) por capa; la máscara de capa ya existe en el modelo | Alto       | M        | hecho (ADR 0018)                                         |
 | 5   | Motion  | Efectos animables (desenfoque, sombra) como propiedades con fotogramas clave                | Alto       | M–L      | pendiente                                                |

@@ -168,6 +168,8 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.lineHeight !== undefined ? { lineHeight: num(l, "lineHeight", path, 1.2, 0.5, 10) } : {}),
         ...(l.letterSpacing !== undefined ? { letterSpacing: num(l, "letterSpacing", path, 0, -200, 1000) } : {}),
         ...(l.underline === true ? { underline: true } : {}),
+        ...(typeof l.pathId === "string" && l.pathId ? { pathId: str(l, "pathId", path, "", 200) } : {}),
+        ...(l.pathOffset !== undefined ? { pathOffset: num(l, "pathOffset", path, 0, 0, 100) } : {}),
         ...(l.rotation !== undefined ? { rotation: num(l, "rotation", path, 0, -3600, 3600) } : {}) };
     case "shape":
       return { ...base, kind: "shape", shape: oneOf(l, "shape", path, ["rect", "ellipse", "line"] as const, "rect"),

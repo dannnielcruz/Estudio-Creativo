@@ -16,6 +16,7 @@ export * from "./develop";
 export * from "./video";
 export * from "./motion";
 export * from "./motion-export";
+export * from "./textpath";
 export * from "./ui";
 export * from "./content";
 export * from "./guides";

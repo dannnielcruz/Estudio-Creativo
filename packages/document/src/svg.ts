@@ -60,6 +60,15 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
       const r = l.radius > 0 ? ` rx="${fmt(Math.min(l.radius, w / 2, h / 2))}"` : "";
       return `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${r} fill="${esc(fill)}"${stroke}${common(l)}/>`;
     }
+    if (l.kind === "text" && l.pathId) {
+      const pl = doc.layers.find((x) => x.id === l.pathId);
+      if (pl && pl.kind === "path") {
+        const pid = `tp-${pl.id.replace(/[^A-Za-z0-9_-]/g, "")}`;
+        if (!defs.some((d) => d.includes(`id="${pid}"`))) defs.push(`<path id="${pid}" d="${pathToD(pl.subpaths)}"${pl.x || pl.y ? ` transform="translate(${fmt(pl.x)} ${fmt(pl.y)})"` : ""}/>`);
+        const anchor = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
+        return `<text font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${common(l)}><textPath href="#${pid}" startOffset="${fmt(l.pathOffset ?? 0)}%">${esc(l.text.replace(/\n/g, " "))}</textPath></text>`;
+      }
+    }
     if (l.kind === "text") {
       const lines = l.text.split("\n");
       const anchorAttr = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";

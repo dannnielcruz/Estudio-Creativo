@@ -146,6 +146,8 @@ export function LayersPanel() {
 export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const patchLayer = useApp((st) => st.patchLayer);
   const focusTextTick = useApp((st) => st.focusTextTick);
+  const allLayers = useApp((st) => st.doc?.layers);
+  const paths = (allLayers ?? []).filter((x) => x.kind === "path");
   const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (!focusTextTick) return;
@@ -166,6 +168,13 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
           <label className="opt">Espaciado<input type="number" step={1} min={-50} max={500} data-testid="text-ls" value={l.letterSpacing ?? 0} onChange={(e) => patchLayer(l.id, { letterSpacing: +e.target.value || 0 } as Partial<Layer>, "Espaciado de letras")} /></label>
         </div>
         <label className="opt">Giro (°)<input type="number" step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onChange={(e) => patchLayer(l.id, { rotation: +e.target.value || 0 } as Partial<Layer>, "Girar texto")} /></label>
+        <label className="opt">Texto sobre trazado
+          <select data-testid="text-path" aria-label="Texto sobre trazado" value={l.pathId ?? ""} onChange={(e) => patchLayer(l.id, { pathId: e.target.value || undefined, pathOffset: e.target.value ? l.pathOffset ?? 0 : undefined } as Partial<Layer>, "Texto sobre trazado")}>
+            <option value="">Ninguno</option>
+            {paths.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        {l.pathId && <label className="opt">Inicio en el trazado (%)<input type="number" step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onChange={(e) => patchLayer(l.id, { pathOffset: Math.min(100, Math.max(0, +e.target.value || 0)) } as Partial<Layer>, "Inicio del texto en el trazado")} /></label>}
         <div className="row"><button className={"chip" + (l.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!l.underline} onClick={() => patchLayer(l.id, { underline: !l.underline } as Partial<Layer>, "Subrayado")}><u>S</u></button>
           <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>

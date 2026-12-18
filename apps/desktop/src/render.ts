@@ -3,11 +3,14 @@ import {
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop } from "./develop";
+import { perfApi } from "./perf";
 
 /** Mapa assetId -> bitmap listo para dibujar. Los bitmaps de capas pintadas viven aquí. */
 const bitmaps = new Map<string, HTMLCanvasElement>();
 const loading = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
+
+perfApi.bitmapStats = () => { let bytes = 0; for (const c of bitmaps.values()) bytes += c.width * c.height * 4; return { count: bitmaps.size, bytes }; };
 
 export const onBitmapLoaded = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 

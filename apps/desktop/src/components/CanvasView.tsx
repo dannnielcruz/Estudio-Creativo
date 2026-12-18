@@ -4,6 +4,7 @@ import {
   type RasterLayer,
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
+import { record } from "../perf";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument, setBitmap,
 } from "../render";
@@ -130,6 +131,7 @@ export function CanvasView() {
   };
 
   const paintTo = (d: Extract<Drag, { kind: "paint" }>, lx: number, ly: number) => {
+    const t0 = performance.now();
     const st = useApp.getState(); const o = st.options;
     const size = d.erase ? o.eraserSize : o.brushSize;
     const hard = d.erase ? 80 : o.brushHardness;
@@ -152,6 +154,7 @@ export function CanvasView() {
     w.restore();
     live.current.set(d.layerId, d.work);
     draw();
+    record("stroke:move", performance.now() - t0);
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -178,12 +181,14 @@ export function CanvasView() {
     else if (tool === "crop") { drag.current = { kind: "crop", x0: p.x, y0: p.y }; st.setCropRect({ x: p.x, y: p.y, width: 0, height: 0 }); }
     else if (tool === "brush" || tool === "eraser") {
       const layer = ensureRaster(); if (!layer) return;
+      const tDown = performance.now();
       const base = createCanvas(layer.width, layer.height);
       const cur = getBitmap(layer.assetId);
       if (cur) base.getContext("2d")!.drawImage(cur, 0, 0, layer.width, layer.height);
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.id, erase: tool === "eraser",
         stroke: createCanvas(layer.width, layer.height), base, work: createCanvas(layer.width, layer.height), last: { x: p.x - layer.x, y: p.y - layer.y } };
       drag.current = d; paintTo(d, p.x - layer.x, p.y - layer.y);
+      record("stroke:down", performance.now() - tDown);
     } else if (tool === "text") {
       const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Escribe aquí", color: st.fg,
         fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic });
@@ -237,11 +242,13 @@ export function CanvasView() {
       if (lay && Math.abs(lay.width) < 3 && Math.abs(lay.height) < 3) st.patchLayer(d.id, { width: 240, height: lay.shape === "line" ? 0 : 160 } as any, "Forma", true);
       st.endPreview("Forma");
     } else if (d.kind === "paint") {
+      const tUp = performance.now();
       const layer = st.doc!.layers.find((l) => l.id === d.layerId) as RasterLayer;
       live.current.delete(d.layerId);
       const asset = newAsset(d.work.toDataURL("image/png"), d.work.width, d.work.height);
       setBitmap(asset.id, d.work);
       st.commit(d.erase ? "Borrador" : "Pincel", (doc0) => updateLayer(addAsset(doc0, asset), layer.id, { assetId: asset.id } as any));
+      record("stroke:up", performance.now() - tUp);
     } else if (d.kind === "crop") {
       const r = st.cropRect; if (!r || r.width < 4 || r.height < 4) st.setCropRect(null);
     }

@@ -1,3 +1,4 @@
+import { measure } from "./perf";
 import { parseDocument, serializeDocument, type StudioDocument } from "@estudio/document";
 
 const DB = "estudio-creativo";
@@ -18,10 +19,11 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 export async function saveProject(doc: StudioDocument): Promise<void> {
+  const text = measure("autosave:serialize", () => serializeDocument(doc));
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(serializeDocument(doc), doc.id);
+    tx.objectStore(STORE).put(text, doc.id);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

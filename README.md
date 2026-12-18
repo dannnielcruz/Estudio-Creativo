@@ -1,9 +1,9 @@
 # Estudio Creativo
 
 Estudio todo en uno (foto, vector, revelado, video, motion, UI/Web y marca) para Mac y Windows.
-Un solo proyecto compartido por todos los espacios; cambias de espacio con un clic y sin cerrar nada.
+Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio con un clic y sin cerrar nada.
 
-## Estado: Fase 2
+## Estado: Fase 2 + Contenido
 - Inicio amigable: tipo de creación, tamaños predefinidos (redes, web, app, impresión, video), proyectos recientes (se guardan solos).
 - Selector de espacios en la barra superior (color y distribución propios; el estado de cada espacio se conserva).
 - **Foto** (funcional): mover, selección rectangular, pincel, borrador, texto, formas, recorte, zoom y mano; capas con opacidad, modos de mezcla, visibilidad, bloqueo, reordenar (arrastrar); propiedades; historial con deshacer/rehacer; importar imágenes (también arrastrando).
@@ -11,6 +11,8 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Vector** (funcional): pluma Bézier, selección directa de nodos (mover, manijas, agregar/quitar, suave/esquina), formas (rectángulo con esquinas, elipse, polígono, estrella, línea), relleno y borde con grosor, guiones, remates, uniones y degradados (lineal/radial), operaciones booleanas (unir, restar, intersecar, excluir), agrupar, alinear/distribuir, mesas de trabajo múltiples, importar y exportar SVG.
 - **Revelado** (funcional, no destructivo con WebGL): exposición, contraste, luces altas, sombras, blancos, negros, temperatura, matiz, intensidad, saturación, claridad, nitidez, viñeta, curvas (RGB y por canal), mezclador de color por 8 tonos, histograma, antes/después (dividido o tecla `\`), preajustes (de fábrica y propios), copiar/pegar/sincronizar ajustes. El resultado se ve también en Foto y al exportar.
 - **Motion** (funcional): composiciones (fps y duración), línea de tiempo con fotogramas clave (posición, escala, rotación, opacidad, ancla, color, escritura y recorrido), suavizados con editor Bézier y vista de curvas, papel cebolla, emparentado de capas, movimiento sobre trazados vectoriales, animaciones prediseñadas (aparecer, deslizar, pop, rebote, máquina de escribir…), reproducción y exportación a MP4, WebM, GIF, PNG animado y Lottie. Anima las mismas capas de Foto y Vector. Atajos: Espacio reproducir, ←/→ fotograma, Inicio/Fin, Supr borra fotogramas.
+- **Contenido** (funcional): publicaciones para redes con galería de plantillas por plataforma (15 formatos), zonas seguras, un diseño en todos los tamaños, carruseles y exportación por lotes en `.zip`; íconos con cuadrículas, vista de píxeles y conjuntos para iOS, Android, macOS (`.icns`), Windows (`.ico`), web y hoja SVG. Ver [docs/contenido.md](docs/contenido.md).
+- **Kit de marca** (en Marca): colores con rol, tipografías y logotipos, reutilizados por Contenido, Foto y Vector.
 - Video y UI/Web: vistas previas que ya muestran el mismo documento.
 - Guardar/abrir `.estudio` (paquete zip versionado: imágenes y medios como archivos, validado al abrir; ver [Formato `.estudio`](docs/formato-estudio.md)) y exportar PNG/JPG. Tema claro/oscuro.
 
@@ -57,6 +59,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
 - [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
 - [ADR 0004 — Capas de pintura como versiones con parches](docs/adr/0004-versiones-de-pintura-con-parches.md).
+- [ADR 0006 — Contenido (redes e íconos) y kit de marca](docs/adr/0006-contenido-y-kit-de-marca.md): dónde vive cada función y por qué no hay un formato de dibujo nuevo.
 - [ADR 0005 — Sistema de diseño «Tinta y luz»](docs/adr/0005-sistema-de-diseno-tinta-y-luz.md) y su guía en [docs/diseno/tinta-y-luz.md](docs/diseno/tinta-y-luz.md) (tokens, movimiento, atajos, contraste AA en [docs/diseno/contraste.md](docs/diseno/contraste.md)).
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 

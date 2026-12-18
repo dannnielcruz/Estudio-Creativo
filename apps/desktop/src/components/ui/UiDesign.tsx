@@ -37,7 +37,7 @@ export function UiDesignPanel() {
       <div className="ui-selhead"><UiIcon name={n.componentId ? "component" : isInstance ? "instance" : isFrame ? "frame" : n.type === "text" ? "type" : n.type === "image" ? "image" : n.type === "ellipse" ? "ellipse" : "rect"} size={16} />
         <b>{c.ls.length > 1 ? `${c.ls.length} elementos` : n.name}</b>
         <span className="grow" />
-        <button className="icon-btn sm" title="Duplicar (Ctrl/⌘+D)" onClick={duplicateSelection}><UiIcon name="copy" size={15} /></button>
+        <button className="icon-btn sm" title="Duplicar (Ctrl/⌘+D)" onClick={() => duplicateSelection()}><UiIcon name="copy" size={15} /></button>
         <button className="icon-btn sm" title="Eliminar (Supr)" onClick={deleteSelection}><UiIcon name="trash" size={15} /></button>
       </div>
       {c.ls.length > 1 && <AlignSection />}

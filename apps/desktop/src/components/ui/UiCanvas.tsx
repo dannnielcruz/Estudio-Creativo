@@ -6,7 +6,7 @@ import {
 } from "@estudio/document";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
-import { commitUi, createNode, endPreviewUi, layoutPage, previewUi } from "../../uiActions";
+import { commitUi, createNode, duplicateSelection, endPreviewUi, getUi, layoutPage, previewUi } from "../../uiActions";
 import { boundsOfLayouts, findIn, frameAt, isInstanceChild, pathTo } from "../../uiGeometry";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -119,7 +119,11 @@ export function UiCanvas() {
     setSel(next);
     if (mode === "design" && next.includes(id) && !isInstanceChild(ui, id)) {
       const ids = next.filter((s) => !isInstanceChild(ui, s));
-      drag.current = { kind: "move", ids, start: p, ui0: ui, layouts0: layouts, moved: false };
+      if (e.altKey && ids.length) {
+        // Alt/Opción + arrastrar: duplica y mueve las copias (como en Figma).
+        duplicateSelection(0); const ui2 = getUi()!; const copies = useUi.getState().sel;
+        drag.current = { kind: "move", ids: copies, start: p, ui0: ui2, layouts0: layoutPage(ui2, pageId!), moved: false };
+      } else drag.current = { kind: "move", ids, start: p, ui0: ui, layouts0: layouts, moved: false };
     }
   };
 

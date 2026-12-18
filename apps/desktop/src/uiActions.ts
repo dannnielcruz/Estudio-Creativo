@@ -66,10 +66,10 @@ export function deleteSelection() {
   const ids = realIds(getUi()!, useUi.getState().sel); if (!ids.length) return;
   commitUi("Eliminar", (ui) => ids.reduce((u, id) => removeNode(u, id), ui)); useUi.getState().setSel([]);
 }
-export function duplicateSelection() {
+export function duplicateSelection(offset = 24) {
   const ids = realIds(getUi()!, useUi.getState().sel); if (!ids.length) return;
   const out: string[] = [];
-  commitUi("Duplicar", (ui) => ids.reduce((u, id) => { const r = duplicateNode(u, id); if (r.id) out.push(r.id); return r.ui; }, ui));
+  commitUi("Duplicar", (ui) => ids.reduce((u, id) => { const r = duplicateNode(u, id, { x: offset, y: offset }); if (r.id) out.push(r.id); return r.ui; }, ui));
   useUi.getState().setSel(out);
 }
 export function groupSelection() {

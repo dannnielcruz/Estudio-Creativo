@@ -39,3 +39,27 @@ test("Foto: formas desde el centro con Alt o Ctrl/⌘", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+test("Foto: Alt + arrastrar duplica la capa y mueve la copia", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  const c = (await page.locator("canvas").first().boundingBox())!;
+  const mid = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+  await page.evaluate(() => (window as any).__studio.useApp.getState().setTool("shape"));
+  await drag(page, mid, { x: mid.x + 120, y: mid.y + 80 });
+  const before = await layers(page);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().setTool("move"));
+  const inside = { x: mid.x + 60, y: mid.y + 40 };
+  await drag(page, inside, { x: inside.x + 90, y: inside.y }, "Alt");
+  const after = await layers(page);
+  expect(after.length).toBe(before.length + 1);
+  const orig = after[before.length - 1],
+    copy = after[before.length];
+  expect(orig.x).toBe(before[before.length - 1].x);
+  expect(copy.x).toBeGreaterThan(orig.x + 20);
+  expect(copy.y).toBe(orig.y);
+  // Sin Alt, arrastrar solo mueve (no duplica).
+  await drag(page, { x: inside.x + 90, y: inside.y }, { x: inside.x + 120, y: inside.y });
+  expect((await layers(page)).length).toBe(after.length);
+  expect(errors).toEqual([]);
+});

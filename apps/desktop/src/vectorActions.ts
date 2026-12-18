@@ -165,7 +165,7 @@ export function moveSelectionTo(x: number | null, y: number | null) {
   app.commit("Mover", (d) => translateLayers(d, v.sel, x === null ? 0 : x - box.x, y === null ? 0 : y - box.y));
 }
 
-export function duplicateSelection() {
+export function duplicateSelection(offset = 16) {
   const app = useApp.getState(), v = useVector.getState();
   if (!app.doc || !v.sel.length) return;
   const ids: string[] = [];
@@ -176,7 +176,7 @@ export function duplicateSelection() {
       const i = layers.findIndex((l) => l.id === id); if (i < 0) continue;
       const src = layers[i];
       const g = src.groupId ? (gmap.get(src.groupId) ?? (gmap.set(src.groupId, uid("group")), gmap.get(src.groupId)!)) : null;
-      const copy = { ...src, id: uid("layer"), x: src.x + 16, y: src.y + 16, name: `${src.name} copia`, groupId: g } as Layer;
+      const copy = { ...src, id: uid("layer"), x: src.x + offset, y: src.y + offset, name: `${src.name} copia`, groupId: g } as Layer;
       ids.push(copy.id); layers.push(copy);
     }
     return { ...d, layers, updatedAt: Date.now() };

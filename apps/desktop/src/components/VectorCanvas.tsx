@@ -246,7 +246,11 @@ export function VectorCanvas() {
         if (e.shiftKey) sel = group.every((id) => sel.includes(id)) ? sel.filter((id) => !group.includes(id)) : [...new Set([...sel, ...group])];
         else if (!sel.includes(hit)) sel = group;
         selectIds(sel);
-        if (sel.includes(hit)) drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false };
+        if (sel.includes(hit)) {
+          // Alt/Opción + arrastrar: duplica la selección en su sitio y mueve las copias (como en Illustrator).
+          if (e.altKey) { duplicateSelection(0); sel = useVector.getState().sel; drag.current = { kind: "move", ids: sel, start: p, startDoc: useApp.getState().doc!, moved: false }; }
+          else drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false };
+        }
       } else {
         if (!e.shiftKey) selectIds([]);
         drag.current = { kind: "marquee", start: p, add: e.shiftKey, base: e.shiftKey ? vs.sel : [] };

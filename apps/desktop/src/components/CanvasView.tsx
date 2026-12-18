@@ -284,9 +284,11 @@ export function CanvasView() {
     if (tool === "move") {
       let id = st.activeLayerId;
       if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; st.setActive(hit); } }
-      const l = st.doc!.layers.find((x) => x.id === id);
+      let l = st.doc!.layers.find((x) => x.id === id);
       if (!l) return;
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
+      // Alt/Opción + arrastrar: se duplica la capa y se mueve la copia (como en Photoshop).
+      if (e.altKey) { st.setActive(l.id); useApp.getState().duplicateActive(); const s2 = useApp.getState(); l = s2.doc!.layers.find((x) => x.id === s2.activeLayerId) ?? l; }
       drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false };
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);

@@ -1,4 +1,4 @@
-import { FILTERS } from "@estudio/document";
+import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
 import { Menu } from "../chrome/Menu";
 import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
@@ -10,6 +10,7 @@ import { invertSelection } from "../selectionOps";
 /** Menús de Foto (Capa, Filtro, Seleccionar, Imagen): flotan junto a las opciones de la herramienta. */
 export function PhotoMenus() {
   const doc = useApp((s) => s.doc);
+  const showRulers = useApp((s) => s.showRulers);
   const activeId = useApp((s) => s.activeLayerId);
   if (!doc) return null;
   return (
@@ -43,6 +44,8 @@ export function PhotoMenus() {
       <Menu testid="edit-menu" trigger={<>Editar</>} items={[
         { label: "Copiar (Ctrl+C)", onClick: () => copySelection(false), testid: "edit-copy" },
         { label: "Cortar (Ctrl+X)", onClick: () => copySelection(true), testid: "edit-cut" },
+        { label: showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", onClick: () => useApp.getState().setShowRulers(!showRulers), testid: "edit-rulers" },
+        { label: "Borrar todas las guías", onClick: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc.guides?.length },
         { label: "Pegar (Ctrl+V)", onClick: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
       ]} />
       <Menu testid="image-menu" trigger={<>Imagen</>} items={[

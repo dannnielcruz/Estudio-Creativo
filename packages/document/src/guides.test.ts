@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { addGuide, clearGuides, createDocument, moveGuide, removeGuide, snapRect, validateDocument, FILE_VERSION } from "./index";
+
+describe("guías", () => {
+  const base = createDocument({ width: 1000, height: 800 });
+  it("añade, mueve (acotado al lienzo) y quita", () => {
+    const a = addGuide(base, "x", 300.4);
+    expect(a.doc.guides).toEqual([{ id: a.id, axis: "x", pos: 300 }]);
+    expect(moveGuide(a.doc, a.id, 5000).guides![0].pos).toBe(1000);
+    const empty = removeGuide(a.doc, a.id);
+    expect(empty.guides).toBeUndefined();
+    expect(clearGuides(a.doc).guides).toBeUndefined();
+  });
+  it("el imán ajusta bordes y centro a guías y a los bordes del lienzo", () => {
+    const a = addGuide(base, "x", 400).doc;
+    const s = snapRect(a, { x: 396, y: 3, width: 100, height: 100 }, 6);
+    expect(s).toMatchObject({ dx: 4, dy: -3, x: 400, y: 0 });
+    expect(snapRect(a, { x: 200, y: 200, width: 100, height: 100 }, 6)).toMatchObject({ dx: 0, dy: 0, x: null, y: null });
+    expect(snapRect(a, { x: 450, y: 350, width: 100, height: 100 }, 6)).toMatchObject({ dx: 0, dy: 0, x: 500, y: 400 });
+  });
+  it("se valida al abrir: ignora guías inválidas", () => {
+    const a = addGuide(base, "y", 100).doc;
+    const raw = JSON.parse(JSON.stringify(a));
+    raw.guides.push({ id: "x", axis: "z", pos: 3 }, { id: "y", axis: "x", pos: "no" }, { axis: "x", pos: 9 });
+    const d = validateDocument(raw, FILE_VERSION);
+    expect(d.guides).toHaveLength(1);
+    expect(d.guides![0]).toMatchObject({ axis: "y", pos: 100 });
+  });
+});

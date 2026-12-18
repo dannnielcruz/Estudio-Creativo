@@ -298,6 +298,13 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     background: strOrNull(d, "background", "documento", null), layers, artboards, assets, timeline,
     createdAt: num(d, "createdAt", "documento", now, 0, 1e15), updatedAt: num(d, "updatedAt", "documento", now, 0, 1e15),
   };
+  if (d.guides !== undefined && d.guides !== null) {
+    const guides = arr(d.guides, "guides", 200).flatMap((g) => {
+      if (!isRec(g) || (g.axis !== "x" && g.axis !== "y") || typeof g.pos !== "number" || !Number.isFinite(g.pos) || typeof g.id !== "string" || !g.id || g.id.length > 200) return [];
+      return [{ id: g.id, axis: g.axis, pos: Math.min(Math.max(Math.round(g.pos), 0), g.axis === "x" ? width : height) } as const];
+    });
+    if (guides.length) doc.guides = guides.map((g) => ({ ...g }));
+  }
   for (const slice of SPACE_SLICES) {
     const s = d[slice.key];
     if (s === undefined || s === null) continue;

@@ -4,6 +4,8 @@ import {
   type RasterLayer,
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
+import { addGuide, moveGuide, removeGuide, snapRect } from "@estudio/document";
+import { Rulers, guideKey } from "./Rulers";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
@@ -16,6 +18,7 @@ import {
 } from "../render";
 
 type Drag =
+  | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
@@ -59,6 +62,7 @@ export function CanvasView() {
   const liveMask = useRef(new Map<string, HTMLCanvasElement>());
   const space = useRef(false);
   const [, force] = useState(0);
+  const snapLines = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const raf = useRef(0);
 
@@ -227,6 +231,21 @@ export function CanvasView() {
     }
     if (e.button !== 0) return;
     const p = toDoc(e); const st = useApp.getState(); const o = st.options;
+    const tgt = e.target as HTMLElement | SVGElement;
+    const rulerAxis = (tgt as HTMLElement).dataset?.ruler as "x" | "y" | undefined;
+    const guideId = (tgt as SVGElement).dataset?.guide;
+    if ((rulerAxis || guideId) && st.doc) {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      if (rulerAxis) {
+        const raw = rulerAxis === "x" ? p.x : p.y; const r = addGuide(st.doc, rulerAxis, raw);
+        if (!r.id) { st.toast("Máximo de guías alcanzado.", "error"); return; }
+        st.preview(() => r.doc); drag.current = { kind: "guide", id: r.id, axis: rulerAxis, raw };
+      } else {
+        const g = st.doc.guides?.find((x) => x.id === guideId); if (!g) return;
+        drag.current = { kind: "guide", id: g.id, axis: g.axis, raw: g.pos };
+      }
+      return;
+    }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
 
     if (tool === "zoom") {
@@ -308,9 +327,19 @@ export function CanvasView() {
     const p = toDoc(e); setCursor({ x: Math.round(p.x), y: Math.round(p.y) });
     const d = drag.current; if (!d) return;
     const st = useApp.getState();
-    if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
+    if (d.kind === "guide") {
+      d.raw = d.axis === "x" ? p.x : p.y;
+      const doc0 = st.doc!, ext = d.axis === "x" ? doc0.width : doc0.height;
+      st.preview((x) => moveGuide(x, d.id, d.raw < 0 || d.raw > ext ? (d.raw < 0 ? 0 : ext) : d.raw)); force((n) => n + 1);
+    } else if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
     else if (d.kind === "move") {
-      const nx = Math.round(d.ox + p.x - d.sx), ny = Math.round(d.oy + p.y - d.sy);
+      let nx = Math.round(d.ox + p.x - d.sx), ny = Math.round(d.oy + p.y - d.sy);
+      snapLines.current = { x: null, y: null };
+      const lay = st.doc!.layers.find((l) => l.id === d.id);
+      if (st.showRulers && lay) {
+        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom);
+        nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
+      }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
       st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
     } else if (d.kind === "marquee") {
@@ -352,7 +381,11 @@ export function CanvasView() {
   const onPointerUp = () => {
     const d = drag.current; drag.current = null; if (!d) return;
     const st = useApp.getState();
-    if (d.kind === "move") { if (d.moved) st.endPreview("Mover"); }
+    if (d.kind === "guide") {
+      const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
+      if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }
+      else st.endPreview("Guía");
+    } else if (d.kind === "move") { snapLines.current = { x: null, y: null }; force((n) => n + 1); if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "shape") {
       const lay = st.doc!.layers.find((l) => l.id === d.id) as any;
       if (lay && Math.abs(lay.width) < 3 && Math.abs(lay.height) < 3) st.patchLayer(d.id, { width: 240, height: lay.shape === "line" ? 0 : 160 } as any, "Forma", true);
@@ -418,6 +451,13 @@ export function CanvasView() {
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke"
             transform={activeLayer?.kind === "text" && activeLayer.rotation ? `rotate(${activeLayer.rotation} ${ab.x + ab.width / 2} ${ab.y + ab.height / 2})` : undefined} />}
+          {s.showRulers && doc.guides?.map((g) => g.axis === "x"
+            ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />
+                <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "col-resize" }} /></g>
+            : <g key={guideKey(g)}><line className="guide-line" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />
+                <line className="guide-hit" data-guide={g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "row-resize" }} /></g>)}
+          {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
+          {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}
           {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
           {drag.current?.kind === "lasso" && <polyline points={drag.current.pts.map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />}
           {crop && (
@@ -429,6 +469,7 @@ export function CanvasView() {
           )}
         </svg>
       </div>
+      {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar">
         <span>{doc.width} × {doc.height} px</span>
         <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>

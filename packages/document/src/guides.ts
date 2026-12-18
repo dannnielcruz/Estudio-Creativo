@@ -1,0 +1,60 @@
+import type { DocGuide, StudioDocument } from "./types";
+import { uid } from "./ids";
+
+export const MAX_GUIDES = 200;
+
+const clampPos = (doc: StudioDocument, axis: DocGuide["axis"], pos: number) =>
+  Math.round(Math.min(Math.max(pos, 0), axis === "x" ? doc.width : doc.height));
+
+/** Añade una guía vertical (`x`) u horizontal (`y`) a `pos` píxeles. Devuelve el documento y el id nuevo. */
+export function addGuide(doc: StudioDocument, axis: DocGuide["axis"], pos: number): { doc: StudioDocument; id: string } {
+  const list = doc.guides ?? [];
+  if (list.length >= MAX_GUIDES) return { doc, id: "" };
+  const g: DocGuide = { id: uid("guide"), axis, pos: clampPos(doc, axis, pos) };
+  return { doc: { ...doc, guides: [...list, g] }, id: g.id };
+}
+
+export function moveGuide(doc: StudioDocument, id: string, pos: number): StudioDocument {
+  const list = doc.guides ?? [];
+  const g = list.find((x) => x.id === id);
+  if (!g) return doc;
+  const p = clampPos(doc, g.axis, pos);
+  return p === g.pos ? doc : { ...doc, guides: list.map((x) => (x.id === id ? { ...x, pos: p } : x)) };
+}
+
+export function removeGuide(doc: StudioDocument, id: string): StudioDocument {
+  const list = doc.guides ?? [];
+  if (!list.some((g) => g.id === id)) return doc;
+  const next = list.filter((g) => g.id !== id);
+  const { guides: _drop, ...rest } = doc;
+  return next.length ? { ...doc, guides: next } : (rest as StudioDocument);
+}
+
+export function clearGuides(doc: StudioDocument): StudioDocument {
+  if (!doc.guides?.length) return doc;
+  const { guides: _drop, ...rest } = doc;
+  return rest as StudioDocument;
+}
+
+/**
+ * Imán: ajusta un rectángulo en movimiento para que sus bordes o su centro caigan sobre una guía,
+ * el borde del lienzo o su centro, si quedan a menos de `tol` píxeles. Devuelve el desplazamiento a sumar y las
+ * líneas activas (para dibujarlas).
+ */
+export function snapRect(
+  doc: StudioDocument, r: { x: number; y: number; width: number; height: number }, tol: number,
+): { dx: number; dy: number; x: number | null; y: number | null } {
+  const xs = [0, doc.width / 2, doc.width, ...(doc.guides ?? []).filter((g) => g.axis === "x").map((g) => g.pos)];
+  const ys = [0, doc.height / 2, doc.height, ...(doc.guides ?? []).filter((g) => g.axis === "y").map((g) => g.pos)];
+  const pick = (edges: number[], targets: number[]) => {
+    let best: { d: number; t: number } | null = null;
+    for (const e of edges) for (const t of targets) {
+      const d = t - e;
+      if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t };
+    }
+    return best;
+  };
+  const bx = pick([r.x, r.x + r.width / 2, r.x + r.width], xs);
+  const by = pick([r.y, r.y + r.height / 2, r.y + r.height], ys);
+  return { dx: bx?.d ?? 0, dy: by?.d ?? 0, x: bx?.t ?? null, y: by?.t ?? null };
+}

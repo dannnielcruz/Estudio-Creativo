@@ -1,6 +1,7 @@
 import polygonClipping from "polygon-clipping";
 import type { Subpath } from "./types";
 import { anchor, flattenSubpath, type Pt } from "./path";
+import { fitRing } from "./curvefit";
 
 export type BooleanOp = "union" | "subtract" | "intersect" | "exclude";
 type Ring = [number, number][];
@@ -54,10 +55,12 @@ export function simplifyRing(pts: Pt[], tol = 0.08): Pt[] {
   return keep.length >= 3 ? keep : pts;
 }
 
-export function regionToSubpaths(region: Multi): Subpath[] {
+/** Convierte el resultado del recorte a trazados. Con `curves` (por defecto) ajusta Bézier a los tramos curvos; si no, deja polilíneas. */
+export function regionToSubpaths(region: Multi, curves = true): Subpath[] {
   const out: Subpath[] = [];
   for (const poly of region) for (const ring of poly) {
     const pts = ring.slice(0, -1).map(([x, y]) => ({ x, y }));
+    if (curves) { const f = fitRing(pts); if (f.nodes.length >= 3) { out.push(f); continue; } }
     const s = simplifyRing(pts);
     if (s.length >= 3) out.push({ closed: true, nodes: s.map((p) => anchor(p.x, p.y)) });
   }

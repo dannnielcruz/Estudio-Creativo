@@ -160,3 +160,28 @@ test.describe("Foto: filtros y rasterizar", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("Foto: filtros adicionales", () => {
+  test("detectar bordes deja línea clara en el borde rojo/azul y negro lejos", async ({ page }) => {
+    const errors = await twoColors(page);
+    await filter(page, "edges");
+    await expect(page.getByTestId("filter-dialog")).toBeVisible();
+    await page.getByTestId("filter-ok").click();
+    const far = await px(page, 0.1, 0.5);
+    const edge = await px(page, 0.5, 0.5);
+    expect(far[0]).toBeLessThan(10);
+    expect(edge[0]).toBeGreaterThan(60);
+    await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+    expect(await px(page, 0.1, 0.5)).toEqual([255, 0, 0, 255]);
+    expect(errors).toEqual([]);
+  });
+
+  test("viñeta oscurece la esquina de la capa", async ({ page }) => {
+    const errors = await twoColors(page);
+    await filter(page, "vignette");
+    await page.getByTestId("filter-ok").click();
+    const corner = await px(page, 0.01, 0.01);
+    expect(corner[0]).toBeLessThan(120);
+    expect(errors).toEqual([]);
+  });
+});

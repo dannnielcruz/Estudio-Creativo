@@ -17,31 +17,31 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 ## Foto (Photoshop, Affinity, GIMP, Krita, Procreate, Pixelmator)
 
-| Función                                                                                                                  | Apps | Estado                                                                      | P   | Bloque |
-| ------------------------------------------------------------------------------------------------------------------------ | ---- | --------------------------------------------------------------------------- | --- | ------ |
-| Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes           | 7    | ✅                                                                          | A   |        |
-| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                           | 7    | ✅                                                                          | A   |        |
-| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                                   | 7    | ✅                                                                          | A   |        |
-| Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                        | 7    | ✅                                                                          | A   |        |
-| Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                                  | 5    | ✅                                                                          | A   |        |
-| Historial de deshacer con salto                                                                                          | 6    | ✅                                                                          | A   |        |
-| Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                               | 7    | ✅                                                                          | A   |        |
-| Filtros: relieve, bordes, remolino, ondulación, mosaico, viñeta, desenfoque radial, mediana/reducir ruido, mínimo/máximo | 7    | ❌                                                                          | A   | F1     |
-| Pincel de curación puntual y de curación, parche, ojos rojos                                                             | 6    | ❌                                                                          | A   | F2     |
-| Licuar (empujar, hinchar, contraer, remolino)                                                                            | 5    | ❌                                                                          | B   | F3     |
-| Deformar/malla, perspectiva, marioneta                                                                                   | 5    | 🟡 transformar solo escala+giro                                             | B   | F3     |
-| Relleno según contenido / quitar objeto                                                                                  | 4    | ⛔ requiere modelo generativo; cubierto por IA de imágenes con llave propia | B   |        |
-| Quitar fondo con un clic                                                                                                 | 5    | 🟡 vía IA de imágenes (llave propia); sin versión local                     | B   | F4     |
-| Selección de sujeto automática                                                                                           | 5    | ❌                                                                          | B   | F4     |
-| Pinceles: presets, forma, dispersión, estabilizador, sensibilidad a presión                                              | 5    | 🟡 solo dureza/opacidad                                                     | A   | F5     |
-| Simetría de pincel (espejo/radial)                                                                                       | 4    | ❌                                                                          | C   | F5     |
-| Grupos de capas con colapsar y modo de mezcla                                                                            | 7    | 🟡 groupId en Vector, no en Foto                                            | A   | F6     |
-| Canales (R/G/B/alfa) y selecciones guardadas                                                                             | 5    | ❌                                                                          | B   |        |
-| Trazados/plumas en Foto y convertirlos a selección                                                                       | 5    | 🟡 pluma existe en Vector                                                   | B   | F6     |
-| Animación por fotogramas (Krita/Photoshop/Procreate)                                                                     | 4    | ✅ cubierto por Motion con papel cebolla                                    | B   |        |
-| Acciones/macros y procesamiento por lotes                                                                                | 4    | ❌                                                                          | C   |        |
-| Lienzo infinito y rotación de vista                                                                                      | 3    | ❌                                                                          | C   |        |
-| 3D, vídeo en Photoshop, plugins de terceros                                                                              | 2    | ⛔ fuera de alcance                                                         | C   |        |
+| Función                                                                                                              | Apps | Estado                                                                      | P   | Bloque |
+| -------------------------------------------------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------- | --- | ------ |
+| Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes       | 7    | ✅                                                                          | A   |        |
+| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                       | 7    | ✅                                                                          | A   |        |
+| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                               | 7    | ✅                                                                          | A   |        |
+| Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                    | 7    | ✅                                                                          | A   |        |
+| Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                              | 5    | ✅                                                                          | A   |        |
+| Historial de deshacer con salto                                                                                      | 6    | ✅                                                                          | A   |        |
+| Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                           | 7    | ✅                                                                          | A   |        |
+| Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana (faltan mosaico y mín/máx) | 7    | ✅                                                                          | A   | F1     |
+| Pincel de curación puntual y de curación, parche, ojos rojos                                                         | 6    | ❌                                                                          | A   | F2     |
+| Licuar (empujar, hinchar, contraer, remolino)                                                                        | 5    | ❌                                                                          | B   | F3     |
+| Deformar/malla, perspectiva, marioneta                                                                               | 5    | 🟡 transformar solo escala+giro                                             | B   | F3     |
+| Relleno según contenido / quitar objeto                                                                              | 4    | ⛔ requiere modelo generativo; cubierto por IA de imágenes con llave propia | B   |        |
+| Quitar fondo con un clic                                                                                             | 5    | 🟡 vía IA de imágenes (llave propia); sin versión local                     | B   | F4     |
+| Selección de sujeto automática                                                                                       | 5    | ❌                                                                          | B   | F4     |
+| Pinceles: presets, forma, dispersión, estabilizador, sensibilidad a presión                                          | 5    | 🟡 solo dureza/opacidad                                                     | A   | F5     |
+| Simetría de pincel (espejo/radial)                                                                                   | 4    | ❌                                                                          | C   | F5     |
+| Grupos de capas con colapsar y modo de mezcla                                                                        | 7    | 🟡 groupId en Vector, no en Foto                                            | A   | F6     |
+| Canales (R/G/B/alfa) y selecciones guardadas                                                                         | 5    | ❌                                                                          | B   |        |
+| Trazados/plumas en Foto y convertirlos a selección                                                                   | 5    | 🟡 pluma existe en Vector                                                   | B   | F6     |
+| Animación por fotogramas (Krita/Photoshop/Procreate)                                                                 | 4    | ✅ cubierto por Motion con papel cebolla                                    | B   |        |
+| Acciones/macros y procesamiento por lotes                                                                            | 4    | ❌                                                                          | C   |        |
+| Lienzo infinito y rotación de vista                                                                                  | 3    | ❌                                                                          | C   |        |
+| 3D, vídeo en Photoshop, plugins de terceros                                                                          | 2    | ⛔ fuera de alcance                                                         | C   |        |
 
 ## Revelado (Lightroom, Capture One, Darktable)
 

@@ -1,6 +1,9 @@
+import { edges, emboss, median, radialBlur, swirl, vignetteFilter, wave } from "./filters2";
+
 /** Filtros de imagen puros sobre RGBA (Uint8ClampedArray). Operan en el lugar y devuelven el mismo arreglo. */
 
-export type FilterId = "blur" | "motionBlur" | "sharpen" | "noise" | "pixelate" | "invert" | "grayscale" | "posterize" | "threshold";
+export type FilterId = "blur" | "motionBlur" | "sharpen" | "noise" | "pixelate" | "invert" | "grayscale" | "posterize" | "threshold"
+  | "emboss" | "edges" | "swirl" | "wave" | "vignette" | "radialBlur" | "median";
 
 export interface FilterParam { key: string; label: string; min: number; max: number; step: number; def: number; unit?: string }
 export interface FilterInfo { id: FilterId; label: string; params: FilterParam[] }
@@ -21,6 +24,26 @@ export const FILTERS: FilterInfo[] = [
   { id: "grayscale", label: "Blanco y negro", params: [] },
   { id: "posterize", label: "Posterizar", params: [{ key: "levels", label: "Niveles", min: 2, max: 32, step: 1, def: 4 }] },
   { id: "threshold", label: "Umbral", params: [{ key: "level", label: "Nivel", min: 0, max: 255, step: 1, def: 128 }] },
+  { id: "emboss", label: "Relieve", params: [
+    { key: "angle", label: "Ángulo de luz", min: 0, max: 360, step: 45, def: 135, unit: "°" },
+    { key: "depth", label: "Profundidad", min: 1, max: 10, step: 1, def: 2 } ] },
+  { id: "edges", label: "Detectar bordes", params: [
+    { key: "strength", label: "Intensidad", min: 10, max: 400, step: 5, def: 100, unit: "%" },
+    { key: "invert", label: "Líneas oscuras sobre blanco", min: 0, max: 1, step: 1, def: 0 } ] },
+  { id: "swirl", label: "Remolino", params: [
+    { key: "angle", label: "Giro", min: -720, max: 720, step: 5, def: 180, unit: "°" },
+    { key: "radius", label: "Radio", min: 10, max: 150, step: 1, def: 100, unit: "%" } ] },
+  { id: "wave", label: "Ondulación", params: [
+    { key: "amplitude", label: "Amplitud", min: 1, max: 100, step: 1, def: 10, unit: " px" },
+    { key: "wavelength", label: "Longitud de onda", min: 4, max: 400, step: 1, def: 60, unit: " px" },
+    { key: "both", label: "Ambos ejes", min: 0, max: 1, step: 1, def: 0 } ] },
+  { id: "vignette", label: "Viñeta", params: [
+    { key: "amount", label: "Cantidad (− aclara)", min: -100, max: 100, step: 1, def: 60, unit: "%" },
+    { key: "size", label: "Zona clara", min: 0, max: 95, step: 1, def: 40, unit: "%" } ] },
+  { id: "radialBlur", label: "Desenfoque radial", params: [
+    { key: "amount", label: "Intensidad", min: 1, max: 100, step: 1, def: 30, unit: "%" },
+    { key: "spin", label: "Giro (si no, zoom)", min: 0, max: 1, step: 1, def: 0 } ] },
+  { id: "median", label: "Mediana (quitar ruido)", params: [{ key: "radius", label: "Radio", min: 1, max: 4, step: 1, def: 1, unit: " px" }] },
 ];
 
 export const filterInfo = (id: FilterId) => FILTERS.find((f) => f.id === id)!;
@@ -156,5 +179,12 @@ export function applyFilter(id: FilterId, d: Uint8ClampedArray, w: number, h: nu
     case "grayscale": return grayscale(d);
     case "posterize": return posterize(d, p.levels);
     case "threshold": return threshold(d, p.level);
+    case "emboss": return emboss(d, w, h, p.angle, p.depth);
+    case "edges": return edges(d, w, h, p.strength, p.invert >= 1);
+    case "swirl": return swirl(d, w, h, p.angle, p.radius);
+    case "wave": return wave(d, w, h, p.amplitude, p.wavelength, p.both >= 1);
+    case "vignette": return vignetteFilter(d, w, h, p.amount, p.size);
+    case "radialBlur": return radialBlur(d, w, h, p.amount, p.spin >= 1);
+    case "median": return median(d, w, h, p.radius);
   }
 }

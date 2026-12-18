@@ -1,9 +1,10 @@
+import { useState } from "react";
 import type { BooleanOp, VectorShape } from "@estudio/document";
 import { SHAPE_NAMES } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
 import { Icon } from "./Icon";
-import { booleanOp, exportSvgFile, groupSelection, ungroupSelection, importSvgFile } from "../vectorActions";
+import { booleanOp, cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection, exportSvgFile, groupSelection, ungroupSelection, importSvgFile } from "../vectorActions";
 import { pickFiles } from "../platform";
 
 const SHAPES: VectorShape[] = ["rect", "ellipse", "polygon", "star", "line"];
@@ -18,6 +19,7 @@ export function VectorOptions() {
   const tool = useApp((s) => s.wsUi.vector.tool);
   const v = useVector();
   const nSel = v.sel.length;
+  const [offset, setOffset] = useState(8);
   const slider = (label: string, key: "sides" | "points" | "innerRatio" | "radius", min: number, max: number, step = 1, fmt = (n: number) => String(n)) => (
     <label className="opt">{label}<input type="range" min={min} max={max} step={step} value={v.shapeOpts[key]} onChange={(e) => v.setShapeOpts({ [key]: +e.target.value })} /><b>{fmt(v.shapeOpts[key])}</b></label>
   );
@@ -41,6 +43,13 @@ export function VectorOptions() {
       <span className="vsep" />
       <div className="btn-row" aria-label="Combinar formas">
         {OPS.map((o) => <button key={o.op} className="btn sm" disabled={nSel < 2} title={o.tip} onClick={() => booleanOp(o.op)} data-op={o.op}><Icon name={o.icon} size={15} /> {o.label}</button>)}
+      </div>
+      <div className="btn-row" aria-label="Operaciones de trazado">
+        <button className="btn sm" disabled={!nSel} onClick={outlineStrokeSelection} title="Convierte el trazo en una forma rellena" data-act="outline-stroke">Contorno de trazo</button>
+        <button className="btn sm" disabled={!nSel} onClick={() => offsetSelection(offset)} title="Copia ensanchada (+) o encogida (−) de la forma" data-act="offset-path">Desplazar</button>
+        <input className="num-field" type="number" value={offset} step={1} onChange={(e) => setOffset(Number(e.target.value) || 0)} aria-label="Distancia de desplazamiento en px" data-testid="offset-dist" style={{ width: 56 }} />
+        <button className="btn sm" disabled={!nSel} onClick={() => simplifySelection(2)} title="Menos nodos, misma forma" data-act="simplify-path">Simplificar</button>
+        <button className="btn sm" onClick={cutSelectedNodes} title="Corta el trazado en los nodos seleccionados (Selección directa)" data-act="cut-nodes">Tijeras</button>
       </div>
       <div className="btn-row">
         <button className="btn sm" disabled={nSel < 2} onClick={groupSelection} title="Agrupar (Ctrl/⌘+G)" data-act="group"><Icon name="group" size={15} /> Agrupar</button>

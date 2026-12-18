@@ -1,6 +1,6 @@
 import {
-  alignLayers, booleanLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
-  removeNodes, rotationAbout, scaleAbout, shapeToPath, transformLayers, ungroupLayers, unionBox, boxOfLayer, uid,
+  alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
+  removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
   OP_NAMES,
 } from "@estudio/document";
@@ -240,3 +240,82 @@ export async function exportSvgFile(artboardId?: string) {
   } catch { app.toast("No se pudo exportar el SVG.", "error"); }
 }
 
+
+// ---------- Operaciones de trazado ----------
+
+type PathL = Extract<Layer, { kind: "path" }>;
+const selectedPaths = (): PathL[] => {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return [];
+  const doc = v.sel.reduce((acc, id) => shapeToPath(acc, id), app.doc);
+  return doc.layers.filter((l): l is PathL => l.kind === "path" && v.sel.includes(l.id));
+};
+/** Reemplaza subtrazados de una capa y reajusta su caja (x, y) como hacen los booleanos. */
+function withSubpaths(l: PathL, abs: Subpath[], patch: Partial<PathL> = {}): PathL {
+  const b = boundsOf(abs);
+  return { ...l, ...patch, x: b.x, y: b.y, subpaths: transformSubpaths(abs, [1, 0, 0, 1, -b.x, -b.y]) };
+}
+function replacePaths(label: string, fn: (l: PathL) => PathL | null) {
+  const app = useApp.getState(), v = useVector.getState();
+  const targets = selectedPaths();
+  if (!app.doc || !targets.length) return app.toast("Selecciona un trazado o una forma.", "info");
+  let changed = 0;
+  app.commit(label, (d0) => {
+    const d = v.sel.reduce((acc, id) => shapeToPath(acc, id), d0);
+    const layers = d.layers.map((l) => {
+      if (l.kind !== "path" || !v.sel.includes(l.id)) return l;
+      const r = fn(l);
+      if (r) changed++;
+      return r ?? l;
+    });
+    return { ...d, layers, updatedAt: Date.now() };
+  });
+  if (!changed) app.toast("No hay nada que cambiar en la selección.", "info");
+}
+
+/** Contorno de trazo: el trazo pasa a ser una forma rellena con el color del trazo. */
+export function outlineStrokeSelection() {
+  replacePaths("Contorno de trazo", (l) => {
+    if (!l.stroke || l.strokeWidth <= 0) return null;
+    const out = outlineStroke(l);
+    if (!out.length) return null;
+    const fill = typeof l.stroke === "string" || typeof l.stroke === "object" ? l.stroke : "#000000";
+    return withSubpaths(l, transformSubpaths(out, [1, 0, 0, 1, l.x, l.y]), { fill, stroke: null, strokeWidth: 0, fillRule: "evenodd", dash: [] });
+  });
+}
+/** Desplazar trazado: copia ensanchada o encogida de los trazados cerrados. */
+export function offsetSelection(distance: number) {
+  replacePaths(`Desplazar trazado ${distance > 0 ? "+" : ""}${distance} px`, (l) => {
+    const out = offsetSubpaths(l.subpaths, distance);
+    if (!out.length) return null;
+    return withSubpaths(l, transformSubpaths(out, [1, 0, 0, 1, l.x, l.y]), { fillRule: "evenodd" });
+  });
+}
+export function simplifySelection(tolerance: number) {
+  replacePaths("Simplificar trazado", (l) => {
+    const before = l.subpaths.reduce((n, s) => n + s.nodes.length, 0);
+    const subs = l.subpaths.map((s) => simplifySubpath(s, tolerance));
+    if (subs.reduce((n, s) => n + s.nodes.length, 0) >= before) return null;
+    return { ...l, subpaths: subs };
+  });
+}
+/** Tijeras: corta los trazados en los nodos seleccionados. */
+export function cutSelectedNodes() {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || !v.nodes.length) return app.toast("Selecciona uno o más nodos con la Selección directa.", "info");
+  app.commit("Cortar trazado", (d) => {
+    const layers: Layer[] = [];
+    for (const l of d.layers) {
+      const mine = v.nodes.filter((r) => r.layerId === l.id);
+      if (!mine.length || l.kind !== "path") { layers.push(l); continue; }
+      const subs: Subpath[] = [];
+      l.subpaths.forEach((sp, si) => {
+        const idx = mine.filter((r) => r.sub === si).map((r) => r.idx);
+        subs.push(...(idx.length ? cutAtNodes(sp, idx) : [sp]));
+      });
+      layers.push({ ...l, subpaths: subs, fill: subs.every((s) => s.closed) ? l.fill : null });
+    }
+    return { ...d, layers, updatedAt: Date.now() };
+  });
+  v.setNodes([]);
+}

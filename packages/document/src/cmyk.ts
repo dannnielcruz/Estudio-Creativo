@@ -52,18 +52,22 @@ export const cmykLabel = ({ c, m, y, k }: Cmyk) =>
 
 /**
  * TIFF CMYK sin compresión (baseline, little-endian, un solo bloque) a partir de píxeles RGBA.
- * Los píxeles transparentes se aplanan sobre blanco. El valor 255 es tinta completa. Conversión aproximada
+ * Los píxeles transparentes se aplanan sobre blanco. Con `opts.cmyk` se usan esos canales ya convertidos (p. ej. con un perfil ICC) y con `opts.icc` se incrusta el perfil (etiqueta 34675). El valor 255 es tinta completa. Conversión aproximada
  * (sin perfil ICC); el archivo declara `InkSet` CMYK para que Photoshop, Affinity o InDesign lo abran como CMYK.
  */
-export function encodeTiffCmyk(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number, dpi = 300): Uint8Array {
+export function encodeTiffCmyk(
+  rgba: Uint8ClampedArray | Uint8Array, width: number, height: number, dpi = 300,
+  opts: { cmyk?: Uint8Array; icc?: Uint8Array } = {},
+): Uint8Array {
   const dataLen = width * height * 4;
-  const entries = 13, ifdOff = 8, ifdLen = 2 + entries * 12 + 4;
-  const bpsOff = ifdOff + ifdLen, resOff = bpsOff + 8, dataOff = resOff + 16;
+  const icc = opts.icc && opts.icc.length ? opts.icc : null;
+  const entries = icc ? 14 : 13, ifdOff = 8, ifdLen = 2 + entries * 12 + 4;
+  const bpsOff = ifdOff + ifdLen, resOff = bpsOff + 8, iccOff = resOff + 16, dataOff = iccOff + (icc ? icc.length + (icc.length % 2) : 0);
   const out = new Uint8Array(dataOff + dataLen); const v = new DataView(out.buffer);
   out[0] = 0x49; out[1] = 0x49; v.setUint16(2, 42, true); v.setUint32(4, ifdOff, true);
   v.setUint16(ifdOff, entries, true);
   let p = ifdOff + 2;
-  const tag = (id: number, type: 3 | 4 | 5, count: number, value: number) => {
+  const tag = (id: number, type: 3 | 4 | 5 | 7, count: number, value: number) => {
     v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true);
     if (type === 3 && count === 1) v.setUint16(p + 8, value, true); else v.setUint32(p + 8, value, true);
     p += 12;
@@ -71,9 +75,12 @@ export function encodeTiffCmyk(rgba: Uint8ClampedArray | Uint8Array, width: numb
   tag(256, 4, 1, width); tag(257, 4, 1, height); tag(258, 3, 4, bpsOff); tag(259, 3, 1, 1); tag(262, 3, 1, 5);
   tag(273, 4, 1, dataOff); tag(277, 3, 1, 4); tag(278, 4, 1, height); tag(279, 4, 1, dataLen);
   tag(282, 5, 1, resOff); tag(283, 5, 1, resOff + 8); tag(296, 3, 1, 2); tag(332, 3, 1, 1);
+  if (icc) tag(34675, 7, icc.length, iccOff);
   v.setUint32(p, 0, true);
   for (let i = 0; i < 4; i++) v.setUint16(bpsOff + i * 2, 8, true);
   v.setUint32(resOff, dpi, true); v.setUint32(resOff + 4, 1, true); v.setUint32(resOff + 8, dpi, true); v.setUint32(resOff + 12, 1, true);
+  if (icc) out.set(icc, iccOff);
+  if (opts.cmyk) { out.set(opts.cmyk.subarray(0, dataLen), dataOff); return out; }
   let o = dataOff;
   for (let i = 0; i < rgba.length; i += 4) {
     const a = rgba[i + 3] / 255;

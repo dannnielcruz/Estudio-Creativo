@@ -5,6 +5,7 @@ import {
   OP_NAMES,
 } from "@estudio/document";
 import { useApp } from "./store";
+import { layerBounds } from "./render";
 import { useVector, type NodeRef } from "./vectorStore";
 import { saveFile } from "./platform";
 
@@ -16,8 +17,37 @@ export const selectIds = (ids: string[]) => {
 export const selectedLayers = (doc: StudioDocument | null, ids: string[]): Layer[] => (doc ? doc.layers.filter((l) => ids.includes(l.id)) : []);
 export const selectionBox = (doc: StudioDocument | null, ids: string[]): Box | null => {
   const ls = selectedLayers(doc, ids);
-  return ls.length ? unionBox(ls.map(boxOfLayer)) : null;
+  return ls.length ? unionBox(ls.map(boxOf)) : null;
 };
+/** Caja de una capa; el texto usa su medida real y, girado, la caja que envuelve su giro. */
+export const boxOf = (l: Layer): Box => {
+  if (l.kind !== "text") return boxOfLayer(l);
+  const b = layerBounds(l);
+  if (!l.rotation) return b;
+  const r = (l.rotation * Math.PI) / 180, c = Math.abs(Math.cos(r)), n = Math.abs(Math.sin(r));
+  const w = b.width * c + b.height * n, h = b.width * n + b.height * c;
+  return { x: b.x + b.width / 2 - w / 2, y: b.y + b.height / 2 - h / 2, width: w, height: h };
+};
+
+/** Como `transformLayers`, pero el texto gira, escala y se recoloca por su centro real. */
+export function transformAll(doc: StudioDocument, ids: string[], m: [number, number, number, number, number, number]): StudioDocument {
+  const out = transformLayers(doc, ids, m);
+  const [a, b, c, d, e, f] = m;
+  const sx = Math.hypot(a, b) || 1, flip = a * d - b * c < 0;
+  const set = new Set(ids);
+  return { ...out, layers: out.layers.map((l, i) => {
+    const o = doc.layers[i];
+    if (!set.has(o.id) || o.kind !== "text") return l;
+    const nb = layerBounds(o);
+    const cx = nb.x + nb.width / 2, cy = nb.y + nb.height / 2;
+    const ncx = a * cx + c * cy + e, ncy = b * cx + d * cy + f;
+    const fontSize = Math.max(1, o.fontSize * sx);
+    const w = nb.width * sx, h = nb.height * sx;
+    const ang = flip ? 0 : (Math.atan2(b, a) * 180) / Math.PI;
+    const rot = ((o.rotation ?? 0) + ang) % 360;
+    return { ...o, fontSize, letterSpacing: o.letterSpacing ? o.letterSpacing * sx : undefined, x: ncx - w / 2, y: ncy - h / 2, ...(rot ? { rotation: rot } : { rotation: undefined }) } as Layer;
+  }) };
+}
 
 export function translateLayers(doc: StudioDocument, ids: string[], dx: number, dy: number): StudioDocument {
   const set = new Set(ids);
@@ -112,21 +142,21 @@ export function rotateSelection(deg: number) {
   const app = useApp.getState(), v = useVector.getState();
   const box = selectionBox(app.doc, v.sel);
   if (!box) return;
-  app.commit("Girar", (d) => transformLayers(d, v.sel, rotationAbout(deg, box.x + box.width / 2, box.y + box.height / 2)));
+  app.commit("Girar", (d) => transformAll(d, v.sel, rotationAbout(deg, box.x + box.width / 2, box.y + box.height / 2)));
 }
 export function flipSelection(axis: "h" | "v") {
   const app = useApp.getState(), v = useVector.getState();
   const box = selectionBox(app.doc, v.sel);
   if (!box) return;
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  app.commit(axis === "h" ? "Voltear horizontal" : "Voltear vertical", (d) => transformLayers(d, v.sel, axis === "h" ? scaleAbout(-1, 1, cx, cy) : scaleAbout(1, -1, cx, cy)));
+  app.commit(axis === "h" ? "Voltear horizontal" : "Voltear vertical", (d) => transformAll(d, v.sel, axis === "h" ? scaleAbout(-1, 1, cx, cy) : scaleAbout(1, -1, cx, cy)));
 }
 export function resizeSelection(w: number | null, h: number | null) {
   const app = useApp.getState(), v = useVector.getState();
   const box = selectionBox(app.doc, v.sel);
   if (!box || box.width < 0.01 || box.height < 0.01) return;
   const sx = w && w > 0 ? w / box.width : 1, sy = h && h > 0 ? h / box.height : 1;
-  app.commit("Cambiar tamaño", (d) => transformLayers(d, v.sel, scaleAbout(sx, sy, box.x, box.y)));
+  app.commit("Cambiar tamaño", (d) => transformAll(d, v.sel, scaleAbout(sx, sy, box.x, box.y)));
 }
 export function moveSelectionTo(x: number | null, y: number | null) {
   const app = useApp.getState(), v = useVector.getState();

@@ -36,6 +36,6 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 5a — retoque: sello de clonar (S), dedo (R), esquivar/quemar (O); respetan la selección
 - [x] Bloque 5b — estilos de capa (sombra, brillo, trazo; `.estudio` v7, ADR 0009)
 - [x] Bloque 6a — texto: interlineado, espaciado, subrayado y giro (`.estudio` v8, ADR 0010)
-- [ ] Bloque 6b — Vector: texto y rotación libre de capas
+- [x] Bloque 6b — Vector: herramienta de texto y giro libre con asa (sin cambios de formato)
 - [ ] Bloque 7 — Vector/UI
 - [ ] Bloque 8 — IA

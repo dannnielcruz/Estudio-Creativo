@@ -8,6 +8,7 @@ import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
 import { maskValueOf } from "../maskOps";
+import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
@@ -22,6 +23,7 @@ type Drag =
   | { kind: "crop"; x0: number; y0: number }
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
+  | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
   | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number } };
 
 const union = (a: Rect | null, b: Rect): Rect => {
@@ -262,6 +264,19 @@ export function CanvasView() {
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy } };
       drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
+    } else if (tool === "clone" || tool === "smudge" || tool === "dodge") {
+      if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
+      if (tool === "clone" && e.altKey) { setCloneSource(p.x, p.y); st.toast("Origen del sello fijado.", "info"); return; }
+      const layer = ensureRaster(); if (!layer) return;
+      const base = getBitmap(layer.assetId) ?? null;
+      const rs = beginRetouch(tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
+      if (!rs) return;
+      paintState.active = true;
+      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "clone" ? "Sello de clonar" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
+      drag.current = d;
+      const rect = retouchTo(rs, rs.p0, true);
+      live.current.set(layer.id, rs.work);
+      if (rect) draw({ x: layer.x + rect.x, y: layer.y + rect.y, width: rect.width, height: rect.height });
     } else if (tool === "eyedropper") {
       if (canvas.current) eyedrop(canvas.current, p.x, p.y, e.altKey);
     } else if (tool === "bucket") {
@@ -319,6 +334,11 @@ export function CanvasView() {
       st.preview((doc0) => updateLayer(doc0, d.id, { width: Math.round(w) || 1, height: Math.round(h) || 1 } as any));
     } else if (d.kind === "paint") {
       paintTo(d, p.x - d.ox, p.y - d.oy);
+    } else if (d.kind === "retouch") {
+      const lay = st.doc!.layers.find((l) => l.id === d.layerId);
+      if (!lay) return;
+      const rect = retouchTo(d.s, { x: p.x - lay.x, y: p.y - lay.y }, false);
+      if (rect) draw({ x: lay.x + rect.x, y: lay.y + rect.y, width: rect.width, height: rect.height });
     } else if (d.kind === "gradient") {
       const p1 = { x: p.x - d.ox, y: p.y - d.oy };
       if (!d.moved && Math.hypot(p1.x - d.p0.x, p1.y - d.p0.y) < 3) return;
@@ -350,6 +370,13 @@ export function CanvasView() {
       }
       draw();
       record("stroke:up", performance.now() - tUp);
+    } else if (d.kind === "retouch") {
+      live.current.delete(d.layerId); paintState.active = false;
+      if (d.s.dirty) {
+        const asset = commitVersion(d.parentAsset, d.s.work, d.s.dirty);
+        st.commit(d.label, (doc0) => updateLayer(addAsset(doc0, asset), d.layerId, { assetId: asset.id } as any));
+      }
+      draw();
     } else if (d.kind === "lasso") {
       if (d.pts.length > 2) lassoSelect(d.base, d.pts, d.mode); else if (d.mode === "replace") setMask(null);
       force((n) => n + 1);

@@ -1,0 +1,68 @@
+import { maskAt, stampClone, stampDodgeBurn, stampSmudge, type Cover, type Region } from "@estudio/document";
+import { createCanvas } from "./render";
+import { useApp, type Rect } from "./store";
+
+/** Origen del sello de clonar, en coordenadas del documento. `offset` se fija con el primer trazo y se conserva (alineado). */
+export const cloneSource: { x: number; y: number; set: boolean; offset: { x: number; y: number } | null } = { x: 0, y: 0, set: false, offset: null };
+export function setCloneSource(x: number, y: number) { cloneSource.x = x; cloneSource.y = y; cloneSource.offset = null; cloneSource.set = true; }
+
+export type RetouchTool = "clone" | "smudge" | "dodge";
+export interface RetouchSession {
+  tool: RetouchTool; work: HTMLCanvasElement; img: ImageData; snap: Uint8ClampedArray | null;
+  ox: number; oy: number; last: { x: number; y: number }; dirty: Rect | null; offset: { x: number; y: number } | null; p0: { x: number; y: number };
+}
+
+/** Cobertura de la selección en coordenadas locales de la capa. */
+function coverOf(ox: number, oy: number): Cover | undefined {
+  const st = useApp.getState(); const sel = st.selection, sm = st.selMask;
+  if (!sel && !sm) return undefined;
+  if (sm) return (x, y) => maskAt(sm, x + ox, y + oy) / 255;
+  return (x, y) => { const px = x + ox, py = y + oy; return px >= sel!.x && py >= sel!.y && px < sel!.x + sel!.width && py < sel!.y + sel!.height ? 1 : 0; };
+}
+
+export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, width: number, height: number, ox: number, oy: number, p: { x: number; y: number }): RetouchSession | null {
+  const st = useApp.getState();
+  if (tool === "clone" && !cloneSource.set) { st.toast("Alt+clic para elegir el origen del sello.", "info"); return null; }
+  const work = createCanvas(width, height); const ctx = work.getContext("2d", { willReadFrequently: true })!;
+  if (base) ctx.drawImage(base, 0, 0, width, height);
+  const img = ctx.getImageData(0, 0, width, height);
+  const offset = tool === "clone" ? (cloneSource.offset ?? { x: cloneSource.x - p.x, y: cloneSource.y - p.y }) : null;
+  if (tool === "clone") cloneSource.offset = offset;
+  return { tool, work, img, snap: tool === "clone" ? new Uint8ClampedArray(img.data) : null, ox, oy, last: p, dirty: null, offset, p0: p };
+}
+
+/** Aplica sellos desde el último punto hasta `p` (coordenadas locales de la capa). Devuelve la zona tocada. */
+export function retouchTo(s: RetouchSession, p: { x: number; y: number }, first: boolean): Rect | null {
+  const st = useApp.getState(); const o = st.options;
+  const size = o.retouchSize, r = size / 2, strength = o.retouchStrength / 100;
+  const W = s.img.width, H = s.img.height;
+  const cover = coverOf(s.ox, s.oy);
+  const dx = p.x - s.last.x, dy = p.y - s.last.y; const dist = Math.hypot(dx, dy);
+  const step = Math.max(1, size * 0.15); const n = first ? 1 : Math.max(1, Math.ceil(dist / step));
+  const full: Region = { x: 0, y: 0, width: W, height: H, data: s.img.data };
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let i = 1; i <= n; i++) {
+    const cx = first ? p.x : s.last.x + (dx * i) / n, cy = first ? p.y : s.last.y + (dy * i) / n;
+    const px = first ? cx : s.last.x + (dx * (i - 1)) / n, py = first ? cy : s.last.y + (dy * (i - 1)) / n;
+    if (s.tool === "clone" && s.snap && s.offset) stampClone(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
+    else if (s.tool === "smudge") {
+      if (!first) {
+        const bx = Math.max(0, Math.floor(Math.min(cx, px) - r) - 2), by = Math.max(0, Math.floor(Math.min(cy, py) - r) - 2);
+        const bw = Math.min(W, Math.ceil(Math.max(cx, px) + r) + 2) - bx, bh = Math.min(H, Math.ceil(Math.max(cy, py) + r) + 2) - by;
+        if (bw > 0 && bh > 0) {
+          const before = new Uint8ClampedArray(bw * bh * 4);
+          for (let yy = 0; yy < bh; yy++) before.set(s.img.data.subarray(((by + yy) * W + bx) * 4, ((by + yy) * W + bx + bw) * 4), yy * bw * 4);
+          stampSmudge(full, { x: bx, y: by, width: bw, height: bh, data: before }, cx, cy, px, py, r, o.brushHardness, strength, cover);
+        }
+      }
+    } else if (s.tool === "dodge") stampDodgeBurn(full, cx, cy, r, o.brushHardness, strength, o.dodgeMode, cover);
+    x0 = Math.min(x0, Math.floor(cx - r) - 2); y0 = Math.min(y0, Math.floor(cy - r) - 2); x1 = Math.max(x1, Math.ceil(cx + r) + 2); y1 = Math.max(y1, Math.ceil(cy + r) + 2);
+  }
+  s.last = p;
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const rect = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  s.work.getContext("2d")!.putImageData(s.img, 0, 0, rect.x, rect.y, rect.width, rect.height);
+  s.dirty = s.dirty ? { x: Math.min(s.dirty.x, rect.x), y: Math.min(s.dirty.y, rect.y), width: Math.max(s.dirty.x + s.dirty.width, rect.x + rect.width) - Math.min(s.dirty.x, rect.x), height: Math.max(s.dirty.y + s.dirty.height, rect.y + rect.height) - Math.min(s.dirty.y, rect.y) } : rect;
+  return rect;
+}

@@ -24,6 +24,9 @@ export function OptionsBar() {
     eyedropper: "Clic toma el color de la imagen como color principal; Alt+clic, como color de fondo.",
     bucket: "Clic rellena la zona contigua de la capa activa con el color principal.",
     gradient: "Arrastra para trazar el degradado del color principal al de fondo.",
+    clone: "Alt+clic elige el origen; luego pinta para copiar esa zona.",
+    smudge: "Arrastra para difuminar y mezclar los colores.",
+    dodge: "Arrastra para aclarar (esquivar) u oscurecer (quemar) la capa.",
     crop: "Arrastra el área a conservar y pulsa Enter.",
   };
   return (
@@ -41,6 +44,14 @@ export function OptionsBar() {
       {tool === "bucket" && (<>
         <Slider label="Tolerancia" value={o.bucketTolerance} min={0} max={128} onChange={(v) => setOptions({ bucketTolerance: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+      </>)}
+      {(tool === "clone" || tool === "smudge" || tool === "dodge") && (<>
+        {tool === "dodge" && <div className="seg sm">
+          {(["dodge", "burn"] as const).map((m) => <button key={m} className={o.dodgeMode === m ? "on" : ""} onClick={() => setOptions({ dodgeMode: m })}>{m === "dodge" ? "Esquivar" : "Quemar"}</button>)}
+        </div>}
+        <Slider label="Tamaño" value={o.retouchSize} min={2} max={400} unit=" px" onChange={(v) => setOptions({ retouchSize: v })} />
+        <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
+        <Slider label="Fuerza" value={o.retouchStrength} min={1} max={100} unit="%" onChange={(v) => setOptions({ retouchStrength: v })} />
       </>)}
       {tool === "gradient" && (<>
         <div className="seg sm">

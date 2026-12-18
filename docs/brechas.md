@@ -33,7 +33,8 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 3 — máscaras de capa y recorte (`.estudio` v6)
 - [x] Bloque 4 — filtros (9) con vista previa, rasterizar capa
 - [ ] Bloque 4b — capas de ajuste (nuevo tipo de capa; hoy Revelado cubre los ajustes no destructivos por capa de pintura)
-- [ ] Bloque 5 — retoque y estilos
+- [x] Bloque 5a — retoque: sello de clonar (S), dedo (R), esquivar/quemar (O); respetan la selección
+- [ ] Bloque 5b — estilos de capa (sombra, trazo, brillo; `.estudio` v7)
 - [ ] Bloque 6 — texto
 - [ ] Bloque 7 — Vector/UI
 - [ ] Bloque 8 — IA

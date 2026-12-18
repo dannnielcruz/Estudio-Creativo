@@ -1,5 +1,5 @@
 import {
-  adjustmentsKey, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD,
+  adjustmentsKey, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD,
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop } from "./develop";
@@ -224,12 +224,15 @@ export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument,
       continue;
     }
     const masked = !!l.mask?.enabled;
-    if (!masked && !visibleClipped.length) { drawComposited(ctx, doc, l, opts); continue; }
+    const styled = hasFx(l);
+    if (!masked && !styled && !visibleClipped.length) { drawComposited(ctx, doc, l, opts); continue; }
     // Base con máscara o con capas recortadas: se dibuja aparte para conocer su forma.
     const base = tempCanvas(doc.width, doc.height);
     drawLayerContent(base.getContext("2d")!, l, opts);
     applyLayerMask(base.getContext("2d")!, doc, l, opts);
-    drawBitmapComposited(ctx, base, l);
+    const shown = styled ? composeFx(base, l) : base;
+    drawBitmapComposited(ctx, shown, l);
+    if (shown !== base) releaseTemp(shown);
     for (const c of visibleClipped) {
       const t = tempCanvas(doc.width, doc.height); const tc = t.getContext("2d")!;
       drawLayerContent(tc, c, opts);
@@ -243,10 +246,51 @@ export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument,
   ctx.restore();
 }
 
+/** Aplica los estilos de capa (sombra, brillo, trazo) a la forma ya enmascarada de `base` y devuelve un lienzo nuevo. */
+function composeFx(base: HTMLCanvasElement, l: Layer): HTMLCanvasElement {
+  const fx = l.fx!; const W = base.width, H = base.height;
+  const out = tempCanvas(W, H); const o = out.getContext("2d")!;
+  const tint = (src: HTMLCanvasElement, color: string, alpha: number) => {
+    const t = tempCanvas(W, H); const c = t.getContext("2d")!;
+    c.drawImage(src, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = color; c.fillRect(0, 0, W, H);
+    o.save(); o.globalAlpha = alpha; o.drawImage(t, 0, 0); o.restore(); releaseTemp(t);
+  };
+  // Sombra o brillo: la silueta desplazada y desenfocada por debajo del contenido.
+  const halo = (dx: number, dy: number, blur: number, color: string, alpha: number, passes: number) => {
+    const t = tempCanvas(W, H); const c = t.getContext("2d")!;
+    c.shadowColor = color; c.shadowBlur = blur; c.shadowOffsetX = dx + W; c.shadowOffsetY = dy;
+    c.drawImage(base, -W, 0);
+    o.save(); o.globalAlpha = alpha;
+    for (let i = 0; i < passes; i++) o.drawImage(t, 0, 0);
+    o.restore(); releaseTemp(t);
+  };
+  if (fx.shadow?.enabled) halo(fx.shadow.dx, fx.shadow.dy, fx.shadow.blur, fx.shadow.color, fx.shadow.opacity, 1);
+  if (fx.glow?.enabled) halo(0, 0, fx.glow.size, fx.glow.color, Math.min(1, fx.glow.opacity), 2);
+  const grow = (src: HTMLCanvasElement, r: number) => {
+    const t = tempCanvas(W, H); const c = t.getContext("2d")!;
+    const n = Math.max(8, Math.min(48, Math.ceil(r * 4)));
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; c.drawImage(src, Math.cos(a) * r, Math.sin(a) * r); }
+    c.drawImage(src, 0, 0);
+    return t;
+  };
+  const st = fx.stroke?.enabled && fx.stroke.width > 0 ? fx.stroke : null;
+  if (st && st.position === "outside") { const g = grow(base, st.width); tint(g, st.color, st.opacity); releaseTemp(g); }
+  o.drawImage(base, 0, 0);
+  if (st && st.position === "inside") {
+    // Borde interior: lo que queda al restar a la forma su versión contraída (el fuera crecido).
+    const inv = tempCanvas(W, H); const ic = inv.getContext("2d")!;
+    ic.fillStyle = "#000"; ic.fillRect(0, 0, W, H); ic.globalCompositeOperation = "destination-out"; ic.drawImage(base, 0, 0);
+    const g = grow(inv, st.width); const gc = g.getContext("2d")!;
+    gc.globalCompositeOperation = "destination-in"; gc.drawImage(base, 0, 0);
+    tint(g, st.color, st.opacity); releaseTemp(g); releaseTemp(inv);
+  }
+  return out;
+}
+
 const tempPool: HTMLCanvasElement[] = [];
 function tempCanvas(w: number, h: number): HTMLCanvasElement {
   const c = tempPool.pop();
-  if (c && c.width === Math.round(w) && c.height === Math.round(h)) { c.getContext("2d")!.clearRect(0, 0, c.width, c.height); return c; }
+  if (c && c.width === Math.round(w) && c.height === Math.round(h)) { const w = c.width; c.width = w; return c; } // reasignar el ancho limpia el lienzo y restablece el estado (mezcla, sombra, alfa)
   if (c) { c.width = 0; c.height = 0; }
   return createCanvas(w, h);
 }

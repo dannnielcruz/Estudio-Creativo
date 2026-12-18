@@ -1,4 +1,4 @@
-# Formato `.estudio` v6
+# Formato `.estudio` v7
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
@@ -28,7 +28,7 @@ proyecto.estudio
 
 ## Reglas de lectura
 
-- **Versión**: `version` entero ≥ 4 (la app abre v4, v5 y v6). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
+- **Versión**: `version` entero ≥ 4 (la app abre v4, v5, v6 y v7). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
 - **Seguridad**: rutas solo `assets|thumbs|media/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
 - **Completitud**: cada `doc.assets[id]` necesita su archivo; cada capa raster con `assetId` necesita su asset. Los medios pueden faltar (se reconectan en lote).
 - **Errores**: siempre `InvalidFileError` con mensaje para la persona usuaria; ninguna excepción cruda llega a la interfaz.
@@ -40,7 +40,8 @@ proyecto.estudio
 | v1     | `video` (fps, medios, pistas) y `motion` se pasan a `timeline`; campos de capa ausentes se rellenan                                                                                               |
 | v2     | `timeline {fps, media}` + `video.tracks` + `motion` se unifican en `timeline {fps, media, tracks, comps, activeComp}`                                                                             |
 | v4     | sin cambios de estructura; v5 añade los slices opcionales `brand` y `content` (Contenido y kit de marca). Se abre y, al guardar, queda en v5                                                      |
-| v5     | sin cambios de estructura; v6 añade, por capa, `mask` (máscara de capa, su imagen vive en `assets/`) y `clip` (recortar a la capa inferior), ambos opcionales. Se abre y, al guardar, queda en v6 |
+| v5     | sin cambios de estructura; v6 añade, por capa, `mask` (máscara de capa, su imagen vive en `assets/`) y `clip` (recortar a la capa inferior), ambos opcionales. Se abre y, al guardar, queda en v7 |
+| v6     | sin cambios de estructura; v7 añade, por capa, `fx` (estilos de capa: `shadow`, `glow`, `stroke`, cada uno con `enabled`), opcional. Se abre y, al guardar, queda en v7 |
 | v3     | mismo modelo, pero con las imágenes en base64 dentro del JSON → se extraen a `assets/`                                                                                                            |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
@@ -52,3 +53,15 @@ Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` 
 ```
 
 El **alfa** del PNG es la visibilidad (255 = visible). La caja `x, y, width, height` se mide desde el origen de la capa, así que la máscara se mueve y escala con ella; fuera de la caja la visibilidad es `outside` (0 oculta, 255 muestra). Una `mask` cuyo `assetId` no está en `assets` se rechaza como archivo dañado. `clip: true` recorta la capa a la forma de la capa base de debajo (la primera sin `clip`).
+
+## Estilos de capa (v7)
+
+`layer.fx` (opcional) guarda efectos no destructivos que se calculan al renderizar y exportar, sobre la forma ya enmascarada de la capa:
+
+| Efecto   | Campos |
+|----------|--------|
+| `shadow` | `enabled`, `color` (`#rrggbb`), `opacity` 0..1, `dx`, `dy`, `blur` |
+| `glow`   | `enabled`, `color`, `opacity`, `size` |
+| `stroke` | `enabled`, `color`, `opacity`, `width`, `position` (`outside` o `inside`) |
+
+Un color que no sea `#rrggbb` o un valor fuera de rango es archivo dañado.

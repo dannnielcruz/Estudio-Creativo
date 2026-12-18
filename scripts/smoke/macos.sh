@@ -37,7 +37,7 @@ echo "La app arrancó con un .estudio y sigue en ejecución"
 # Segunda instancia vía sistema de archivos (como un doble clic).
 open -a "$app" "$d/dos.estudio" || true
 sleep 6
-n=$(pgrep -fc "Estudio Creativo.app/Contents/MacOS/estudio-creativo" || true)
+n=$(pgrep -f "Estudio Creativo.app/Contents/MacOS/estudio-creativo" | wc -l | tr -d " ")
 echo "Procesos de la app: $n"
 [ "$n" -le 2 ] || { echo "Más de una instancia"; exit 1; }
 pkill -f "Estudio Creativo.app/Contents/MacOS" || true

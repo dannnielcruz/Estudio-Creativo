@@ -16,6 +16,9 @@ if (env.TAURI_UPDATER_PUBKEY) {
 }
 if (out.updater === "false") { delete conf.plugins; if (conf.bundle) delete conf.bundle.createUpdaterArtifacts; }
 
+// Mac: con identidad real sustituye la firma ad-hoc ("-") del tauri.conf.json.
+if (env.APPLE_SIGNING_IDENTITY && env.APPLE_CERTIFICATE) conf.bundle = { ...conf.bundle, macOS: { signingIdentity: env.APPLE_SIGNING_IDENTITY } };
+
 // Firma de Windows con Azure Trusted Signing (cuenta + perfil de certificado + app registrada).
 const az = ["AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID", "AZURE_SIGNING_ENDPOINT", "AZURE_SIGNING_ACCOUNT", "AZURE_SIGNING_PROFILE"];
 if (az.every((k) => env[k])) {

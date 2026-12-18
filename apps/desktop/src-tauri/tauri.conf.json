@@ -48,6 +48,9 @@
         "mimeType": "application/x-estudio-creativo"
       }
     ],
-    "publisher": "Estudio Creativo"
+    "publisher": "Estudio Creativo",
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

@@ -19,3 +19,8 @@ Los instaladores de CI están sin firmar de Apple/Microsoft. Esto es lo que ver�
 Tras instalar, doble clic en un `.estudio` abre la app (o la enfoca si ya está abierta). En Windows aparece en "Abrir con…" al instalar.
 
 > Esta guía describe el comportamiento documentado de cada sistema; las capturas de las pantallas reales no se pudieron tomar en CI (sin pantalla). El job de CI valida instalación, asociación, arranque con archivo e instancia única y registra el estado de firma.
+
+## Resultado medido en CI (instalación en limpio)
+- **macOS (ARM e Intel)**: el `.dmg` monta y la app se copia a Aplicaciones; `codesign` muestra firma **ad-hoc** válida (sellada, sin Team ID); `spctl` → **rejected**; sin ticket de notarización. La asociación `.estudio` está en `Info.plist`. Arranca con un `.estudio` como argumento y un segundo arranque no crea otra instancia.
+- **Windows**: el instalador NSIS se instala en silencio en `%LOCALAPPDATA%\Estudio Creativo`; instalador y `.exe` salen como **NotSigned**; registra `HKCU\Software\Classes\.estudio`; arranca con un `.estudio` y la segunda instancia no abre otra ventana.
+- No probado en CI: el doble clic del Finder/Explorador real (se prueba con argumentos y `open -a`), ni las pantallas de Gatekeeper/SmartScreen (la descripción de arriba es la documentada por cada sistema).

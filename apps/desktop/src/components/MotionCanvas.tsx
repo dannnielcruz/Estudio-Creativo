@@ -6,7 +6,7 @@ import { useApp } from "../store";
 import { ensureAssets, layerBounds, onBitmapLoaded, pickLayer } from "../render";
 import { renderMotionFrame, renderOnion } from "../motion/motionRender";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
-import { MI } from "../motion/MotionIcon";
+import { Icon } from "./Icon";
 
 type Drag =
   | { kind: "move"; id: string; p0: { x: number; y: number }; x0: number; y0: number; inv: Matrix | null }
@@ -173,10 +173,10 @@ export function MotionCanvas() {
         </div>
       </div>
       <div className="mo-zoom" role="group" aria-label="Zoom">
-        <button className="icon-btn sm" title="Alejar" onClick={() => useMotion.getState().setZoom(Math.max(0.05, +(zoom / 1.25).toFixed(3)))}><MI name="minus" size={14} /></button>
+        <button className="icon-btn sm" title="Alejar" onClick={() => useMotion.getState().setZoom(Math.max(0.05, +(zoom / 1.25).toFixed(3)))}><Icon name="minus" size={14} /></button>
         <span>{Math.round(zoom * 100)}%</span>
-        <button className="icon-btn sm" title="Acercar" onClick={() => useMotion.getState().setZoom(Math.min(8, +(zoom * 1.25).toFixed(3)))}><MI name="plus" size={14} /></button>
-        <button className="icon-btn sm" title="Ajustar a la ventana" onClick={() => useMotion.getState().setZoom("fit")}><MI name="fit" size={14} /></button>
+        <button className="icon-btn sm" title="Acercar" onClick={() => useMotion.getState().setZoom(Math.min(8, +(zoom * 1.25).toFixed(3)))}><Icon name="plus" size={14} /></button>
+        <button className="icon-btn sm" title="Ajustar a la ventana" onClick={() => useMotion.getState().setZoom("fit")}><Icon name="fit" size={14} /></button>
       </div>
     </div>
   );

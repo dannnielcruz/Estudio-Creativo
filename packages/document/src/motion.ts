@@ -166,12 +166,12 @@ export function newComposition(name = "Composición 1", fps = 30, duration = 5):
   return { id: uid("comp"), name, fps: clampNum(Math.round(fps), 1, 120), duration: clampNum(duration, 0.1, 600), anims: {} };
 }
 
-export function defaultMotion(): Motion {
-  const c = newComposition();
+export function defaultMotion(fps = 30): Motion {
+  const c = newComposition("Composición 1", fps);
   return { version: 1, activeId: c.id, comps: [c] };
 }
 
-export const getMotion = (doc: StudioDocument): Motion => doc.motion ?? defaultMotion();
+export const getMotion = (doc: StudioDocument): Motion => doc.motion ?? defaultMotion(doc.timeline?.fps || 30);
 
 export function activeComp(m: Motion): Composition {
   return m.comps.find((c) => c.id === m.activeId) ?? m.comps[0];

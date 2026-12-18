@@ -17,7 +17,7 @@ export function createDocument(opts: {
     layers: [],
     artboards: [{ id: uid("ab"), name: "Mesa 1", x: 0, y: 0, width, height }],
     assets: {},
-    timeline: { fps: 30, duration: 10, tracks: [] },
+    timeline: { fps: 30, media: {} },
     createdAt: now, updatedAt: now,
   };
   return base;

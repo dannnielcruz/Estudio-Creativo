@@ -1,12 +1,11 @@
 import { BLEND_MODES, type Layer, type StudioDocument } from "./types";
 import { pruneAssets } from "./document";
-import { normalizeVideo } from "./video";
-import { normalizeUi } from "./ui/normalize";
+import { SPACE_SLICES } from "./spaces";
+import type { MediaItem } from "./video";
 import { normalizeAdjustments, isNeutral } from "./develop";
-import { sanitizeMotion } from "./motion";
 
 export const FILE_FORMAT = "estudio";
-export const FILE_VERSION = 1;
+export const FILE_VERSION = 2;
 export const FILE_EXTENSION = "estudio";
 
 export interface StudioFile {
@@ -53,14 +52,25 @@ export function parseDocument(text: string): StudioDocument {
     }
     return layer as Layer;
   });
-  return {
+  const timeline = migrateTimeline(d);
+  const doc: StudioDocument = {
     id: d.id, name: d.name ?? "Sin título", width: d.width, height: d.height,
     background: d.background ?? null, layers,
     artboards: d.artboards ?? [], assets: d.assets ?? {},
-    timeline: d.timeline ?? { fps: 30, duration: 10, tracks: [] },
-    ...(d.video ? { video: normalizeVideo(d.video, d.timeline?.fps ?? 30) } : {}),
-    ...(d.motion ? { motion: sanitizeMotion(d.motion) } : {}),
-    ...(d.ui ? { ui: normalizeUi(d.ui) } : {}),
+    timeline,
     createdAt: d.createdAt ?? Date.now(), updatedAt: d.updatedAt ?? Date.now(),
   };
+  for (const slice of SPACE_SLICES) {
+    if (d[slice.key]) (doc as any)[slice.key] = slice.normalize(d[slice.key], doc);
+  }
+  return doc;
+}
+
+/** v1 guardaba fps y medios dentro de `video` y un `timeline` de relleno; v2 los tiene en `timeline`. */
+function migrateTimeline(d: any): { fps: number; media: Record<string, MediaItem> } {
+  const num = (n: unknown) => (typeof n === "number" && n >= 1 && n <= 240 ? n : null);
+  const fps = num(d.video?.fps) ?? num(d.timeline?.fps) ?? 30;
+  const m = d.timeline?.media ?? d.video?.media;
+  const media = m && typeof m === "object" && !Array.isArray(m) ? m : {};
+  return { fps, media };
 }

@@ -4,7 +4,7 @@ import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { hasMedia, relinkMedia, subscribeMedia } from "./mediaStore";
 import { addTitle, addToTimeline, deleteMedia, importFiles, setTransition, useVideo, type VideoPanel } from "./videoStore";
-import { VIcon } from "./VIcon";
+import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
 const TABS: { id: VideoPanel; label: string; icon: string }[] = [
@@ -16,7 +16,7 @@ export function LeftPanel() {
   return (
     <aside className="sidepanel vid-left">
       <div className="vid-tabs" role="tablist">
-        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={panel === t.id} className={panel === t.id ? "on" : ""} onClick={() => set({ panel: t.id })} data-testid={"tab-" + t.id}><VIcon name={t.icon} size={15} />{t.label}</button>)}
+        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={panel === t.id} className={panel === t.id ? "on" : ""} onClick={() => set({ panel: t.id })} data-testid={"tab-" + t.id}><Icon name={t.icon} size={15} />{t.label}</button>)}
       </div>
       <div className="vid-leftbody">
         {panel === "media" && <MediaBin />}
@@ -35,16 +35,16 @@ function MediaCard({ item }: { item: MediaItem }) {
       onDragStart={(e) => { e.dataTransfer.setData("application/x-estudio-media", item.id); e.dataTransfer.effectAllowed = "copy"; }}
       onDoubleClick={() => present && addToTimeline(item.id)} title={present ? "Arrástralo a la línea de tiempo o haz doble clic" : "Falta el archivo original"}>
       <div className="mc-thumb" style={item.thumb ? { backgroundImage: `url(${item.thumb})` } : undefined}>
-        {!item.thumb && <VIcon name={item.kind === "audio" ? "music" : "film"} size={26} />}
+        {!item.thumb && <Icon name={item.kind === "audio" ? "music" : "film"} size={26} />}
         <span className="mc-dur">{item.kind === "image" ? "Imagen" : formatDuration(item.duration)}</span>
-        {item.kind === "video" && !item.hasAudio && <span className="mc-mute" title="Sin audio"><VIcon name="mute" size={11} /></span>}
+        {item.kind === "video" && !item.hasAudio && <span className="mc-mute" title="Sin audio"><Icon name="mute" size={11} /></span>}
       </div>
       <div className="mc-name" title={item.name}>{item.name}</div>
       <div className="mc-actions">
         {present
-          ? <button className="vbtn sm" title="Añadir a la línea de tiempo en el cabezal" onClick={() => addToTimeline(item.id)}><VIcon name="plus" size={14} /></button>
+          ? <button className="vbtn sm" title="Añadir a la línea de tiempo en el cabezal" onClick={() => addToTimeline(item.id)}><Icon name="plus" size={14} /></button>
           : <button className="link" onClick={reconnect}>Reconectar</button>}
-        <button className="vbtn sm" title="Quitar del proyecto (y sus clips)" onClick={() => deleteMedia(item.id)}><VIcon name="trash" size={14} /></button>
+        <button className="vbtn sm" title="Quitar del proyecto (y sus clips)" onClick={() => deleteMedia(item.id)}><Icon name="trash" size={14} /></button>
       </div>
     </div>
   );
@@ -60,10 +60,10 @@ function MediaBin() {
     <div className={"media-bin" + (over ? " over" : "")}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
-      <button className="btn primary wide" onClick={pick} data-testid="import"><VIcon name="upload" size={16} /> Importar medios</button>
+      <button className="btn primary wide" onClick={pick} data-testid="import"><Icon name="upload" size={16} /> Importar medios</button>
       {importing > 0 && <div className="mc-importing">Importando {importing} archivo{importing > 1 ? "s" : ""}…</div>}
       {!items.length && !importing ? (
-        <div className="bin-empty"><VIcon name="film" size={30} /><b>Aún no hay medios</b><span>Importa videos, audios o imágenes, o arrástralos aquí. También puedes traerlos desde tu disco.</span></div>
+        <div className="bin-empty"><Icon name="film" size={30} /><b>Aún no hay medios</b><span>Importa videos, audios o imágenes, o arrástralos aquí. También puedes traerlos desde tu disco.</span></div>
       ) : (
         <div className="media-grid">{items.map((m) => <MediaCard key={m.id} item={m} />)}</div>
       )}
@@ -116,7 +116,7 @@ function TransitionsPanel() {
       <div className="tr-list">
         {TRANSITIONS.map((t) => (
           <button key={t.id} className={"tr-card" + (has?.type === t.id ? " on" : "")} disabled={!can} onClick={() => setTransition(f!.clip.id, t.id, dur.current)} data-testid={"tr-" + t.id}>
-            <VIcon name={t.id} size={22} /><span><b>{t.name}</b><em>{t.desc}</em></span>
+            <Icon name={t.id} size={22} /><span><b>{t.name}</b><em>{t.desc}</em></span>
           </button>
         ))}
       </div>

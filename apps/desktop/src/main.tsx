@@ -11,6 +11,7 @@ import * as uiActions from "./uiActions";
 import { getBitmap } from "./render";
 import "./styles.css";
 import "./ui.css";
+import "./cloud.css";
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 

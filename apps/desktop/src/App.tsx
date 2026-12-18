@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useRef } from "react";
-import { uid } from "@estudio/document";
-import { buildProjectFile } from "./project";
 import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
 import { Home } from "./components/Home";
@@ -17,12 +15,18 @@ import { exportBlob } from "./render";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
+import { fileActions, useFile } from "./fileStore";
+import { desktopFiles } from "./fileio";
+import { CloudDialog } from "./components/CloudDialog";
+import { ConflictDialog } from "./components/ConflictDialog";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
 
 export default function App() {
   const { screen, workspace, theme, doc, toasts, readOnly } = useApp();
+  const disk = useFile((s) => s.disk);
+  const ref = useFile((s) => s.ref);
   const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -32,24 +36,20 @@ export default function App() {
   useEffect(() => { useApp.setState({ toasts: [] }); }, [mode, tool]);
 
   const onOpen = useCallback(async () => {
-    const files = await pickFiles(".estudio,image/*");
+    let files: File[];
+    if (desktopFiles()) {
+      // Escritorio: el diálogo del sistema entrega la ruta, así Guardar puede escribir en el mismo archivo.
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg"] }] });
+      if (!p) return;
+      if (/\.estudio$/i.test(p)) { await fileActions.openPath(p); return; }
+      const { readFile } = await import("@tauri-apps/plugin-fs");
+      files = [new File([await readFile(p)], p.split(/[\\/]/).pop() || "imagen")];
+    } else files = await pickFiles(".estudio,image/*");
     if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
 
-  const onSave = useCallback(async () => {
-    const st = useApp.getState(); const cur = st.doc; if (!cur) return;
-    // Un proyecto de versión más nueva nunca se guarda encima: solo se permite una copia nueva.
-    const copy = !!st.readOnly;
-    const d = copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
-    try {
-      const built = await buildProjectFile(d);
-      if (await saveFile({ blob: built.blob, defaultName: `${d.name}.estudio`, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) {
-        if (!copy) await useApp.getState().flush();
-        const left = built.skippedMedia.length;
-        useApp.getState().toast(copy ? "Copia guardada (puede perder datos que esta versión no entiende)" : left ? `Proyecto guardado; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible): reconéctalo al abrir` : "Proyecto guardado", left ? "error" : "info");
-      }
-    } catch { useApp.getState().toast("No se pudo guardar el archivo.", "error"); }
-  }, []);
+  const onSave = useCallback(() => fileActions.save(), []);
 
   const onExport = useCallback(async (t: "png" | "jpg") => {
     const d = useApp.getState().doc; if (!d) return;
@@ -63,9 +63,10 @@ export default function App() {
   useEffect(() => {
     let off = () => {}; let cancelled = false;
     void initDesktop({
-      newProject: () => useApp.getState().goHome(), open: () => void onOpen(), save: () => void onSave(),
+      newProject: () => useApp.getState().goHome(), open: () => void onOpen(), save: () => void onSave(), saveAs: () => void fileActions.saveAs(),
+      cloudOpen: () => useFile.getState().setDialog("open"), cloudSave: () => useFile.getState().setDialog("save"),
       undo: () => useApp.getState().undo(), redo: () => useApp.getState().redo(),
-      openFile: (f) => useApp.getState().openFile(f), fail: (m) => useApp.getState().toast(m, "error"),
+      openPath: (p) => fileActions.openPath(p), fail: (m) => useApp.getState().toast(m, "error"),
     }).then((o) => { if (cancelled) o(); else off = o; });
     return () => { cancelled = true; off(); };
   }, [onOpen, onSave]);
@@ -76,7 +77,7 @@ export default function App() {
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
-      if (mod && k === "s" && !hasNativeMenu()) { e.preventDefault(); void onSave(); return; }
+      if (mod && k === "s" && !hasNativeMenu()) { e.preventDefault(); void (e.shiftKey ? fileActions.saveAs() : onSave()); return; }
       if (mod && k === "o" && !hasNativeMenu()) { e.preventDefault(); void onOpen(); return; }
       if (mod && k === "j") { e.preventDefault(); st.duplicateActive(); return; }
       if (mod && k === "a" && st.doc) { e.preventDefault(); st.setSelection({ x: 0, y: 0, width: st.doc.width, height: st.doc.height }); return; }
@@ -106,6 +107,14 @@ export default function App() {
     return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
   }, []);
 
+  // Al volver a la ventana se comprueba si el archivo abierto cambió en el disco (sincronizador, otro equipo).
+  useEffect(() => {
+    if (!desktopFiles()) return;
+    const check = () => { if (document.visibilityState === "visible") void fileActions.checkDisk(); };
+    window.addEventListener("focus", check); document.addEventListener("visibilitychange", check);
+    return () => { window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
+  }, []);
+
   useEffect(() => {
     const h = (e: BeforeUnloadEvent) => { void useApp.getState().flush(); void e; };
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
@@ -122,6 +131,16 @@ export default function App() {
           <button className="btn sm" onClick={() => void onSave()} data-testid="save-copy">Guardar copia</button>
         </div>
       )}
+      {disk && editor && (
+        <div className="readonly-banner" role="alert" data-testid="disk-banner">
+          <b>{disk === "missing" ? "El archivo ya no está" : "El archivo cambió en el disco"}</b>
+          <span>{disk === "missing"
+            ? "Se movió o se borró fuera de la app. Al guardar podrás volver a crearlo o guardar una copia."
+            : "Otra app, otro equipo o el sincronizador de tu nube lo modificó. Si lo recargas pierdes los cambios que no hayas guardado; si lo ignoras, al guardar te preguntaremos qué hacer."}</span>
+          {disk === "changed" && <button className="btn sm" onClick={() => void fileActions.openPath(ref!.path)} data-testid="disk-reload">Recargar</button>}
+          <button className="btn sm" onClick={() => fileActions.dismissDisk()} data-testid="disk-dismiss">Ignorar</button>
+        </div>
+      )}
       {editor && workspace === "foto" && <PhotoWorkspace />}
       {editor && workspace === "marca" && <BrandWorkspace />}
       {editor && workspace === "vector" && <VectorWorkspace />}
@@ -133,6 +152,8 @@ export default function App() {
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>
       )}
+      <CloudDialog />
+      <ConflictDialog />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

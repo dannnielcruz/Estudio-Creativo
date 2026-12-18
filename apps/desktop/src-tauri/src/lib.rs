@@ -1,3 +1,4 @@
+mod cloud;
 mod menu;
 mod opener;
 mod updater;
@@ -29,7 +30,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(opener::Pending::default())
-        .invoke_handler(tauri::generate_handler![opener::take_pending_opens])
+        .invoke_handler(tauri::generate_handler![
+            opener::take_pending_opens,
+            cloud::cloud_folders,
+            cloud::cloud_list,
+            cloud::cloud_scan,
+            cloud::project_stat,
+            cloud::project_read,
+            cloud::project_write
+        ])
         .menu(menu::build)
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();

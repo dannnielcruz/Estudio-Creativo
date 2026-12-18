@@ -1,10 +1,13 @@
 import { useApp } from "../store";
 import { WORKSPACES } from "../workspaces";
 import { Icon } from "./Icon";
+import { fileActions, useFile } from "../fileStore";
+import { desktopFiles } from "../fileio";
 import { SaveStatus } from "./SaveStatus";
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg"): void }) {
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
+  const setDialog = useFile((s) => s.setDialog);
   const inEditor = screen === "editor" && !!doc;
   return (
     <header className="topbar">
@@ -30,6 +33,16 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)"><Icon name="redo" /></button>
             <SaveStatus />
             <button className="btn" onClick={onSave}><Icon name="save" size={16} /> Guardar</button>
+            {desktopFiles() && (
+              <div className="menu">
+                <button className="btn" data-testid="cloud-menu"><Icon name="cloud" size={16} /> Nube</button>
+                <div className="menu-pop">
+                  <button onClick={() => setDialog("open")} data-testid="cloud-open-item">Abrir desde la nube…</button>
+                  <button onClick={() => setDialog("save")} data-testid="cloud-save-item">Guardar en la nube…</button>
+                  <button onClick={() => void fileActions.saveAs()} data-testid="save-as-item">Guardar como…</button>
+                </div>
+              </div>
+            )}
             <div className="menu">
               <button className="btn primary"><Icon name="download" size={16} /> Exportar</button>
               <div className="menu-pop">
@@ -40,6 +53,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
           </>
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
+        {!inEditor && desktopFiles() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
         <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema">
           <Icon name={theme === "dark" ? "sun" : "moon"} />
         </button>

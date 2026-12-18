@@ -38,5 +38,5 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 6a — texto: interlineado, espaciado, subrayado y giro (`.estudio` v8, ADR 0010)
 - [x] Bloque 6b — Vector: herramienta de texto y giro libre con asa (sin cambios de formato)
 - [x] Bloque 7a — Vector: booleanos con curvas reales (ajuste de Bézier por Schneider, `curvefit.ts`)
-- [ ] Bloque 7b — UI: auto-layout con ajuste de línea (wrap)
+- [x] Bloque 7b — UI: auto-layout con ajuste de línea (`wrap`, `.estudio` v9, ADR 0011)
 - [ ] Bloque 8 — IA

@@ -16,6 +16,28 @@ function build(layout: AutoLayout | null, kids: Partial<Parameters<typeof newUiN
 }
 const L = (ui: UiData, id: string) => layoutRoot(ui, id)!;
 
+describe("auto layout con ajuste de línea", () => {
+  const five = [{ w: 100, h: 40 }, { w: 100, h: 60 }, { w: 100, h: 40 }, { w: 100, h: 40 }, { w: 100, h: 40 }];
+  it("fila que no cabe pasa a otra línea con espacio entre líneas", () => {
+    const { ui, f, ids } = build(AL({ dir: "row", gap: 10, wrap: true, counterGap: 20, padL: 5, padT: 5 }), five, { w: 350, sizeH: "hug", h: 100 });
+    const l = L(ui, f); const p = ids.map((i) => findLayout(l, i)!);
+    expect(p.map((n) => [n.x, n.y])).toEqual([[5, 5], [115, 5], [225, 5], [5, 85], [115, 85]]); // 3 por línea; la 1.ª línea mide 60
+    expect(l.h).toBe(5 + 60 + 20 + 40);
+  });
+  it("sin wrap sigue en una sola línea y con un hijo no hace nada raro", () => {
+    const a = build(AL({ dir: "row", gap: 10 }), five, { w: 350 });
+    expect(findLayout(L(a.ui, a.f), a.ids[4])!.y).toBe(0);
+    const b = build(AL({ dir: "row", wrap: true }), [{ w: 500 }], { w: 350 });
+    expect(findLayout(L(b.ui, b.f), b.ids[0])!.w).toBe(350); // nunca más ancho que la línea
+  });
+  it("alineación principal centrada actúa por línea y exporta flex-wrap", () => {
+    const { ui, f, ids } = build(AL({ dir: "row", gap: 0, wrap: true, primary: "center" }), five, { w: 350, sizeH: "hug", h: 100 });
+    const l = L(ui, f);
+    expect(findLayout(l, ids[3])!.x).toBe(75); // 2 hijos en la 2.ª línea: (350-200)/2
+    expect(cssDecls(l, null).some(([k, v]) => k === "flex-wrap" && v === "wrap")).toBe(true);
+  });
+});
+
 describe("auto layout", () => {
   it("fila con gap y padding", () => {
     const { ui, f, ids } = build(AL({ dir: "row", gap: 10, padL: 20, padT: 5 }), [{}, {}]);

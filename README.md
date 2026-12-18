@@ -69,19 +69,19 @@ V mover · M selección · L lazo · W varita · B pincel · E borrador · G deg
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
-Curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, UI/Web con auto-layout, máscaras y ajustes en Foto. La lista priorizada de huecos y su orden de trabajo está en [docs/brechas.md](docs/brechas.md).
+Curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, máscaras y ajustes en Foto. La lista priorizada de huecos y su orden de trabajo está en [docs/brechas.md](docs/brechas.md).
 Nota: la compilación de Tauri se valida en Linux (cargo test/clippy en CI) y en Mac/Windows con el workflow de instaladores.
 
 ## UI / Web (funcional)
 Espacio tipo Figma sobre el mismo documento (`doc.ui`, modelo en `packages/document/src/ui`).
 - **Frames y dispositivos** (iPhone, Android, iPad, escritorio…), páginas, capas en árbol, mover/redimensionar, texto, formas, imágenes.
-- **Auto layout** (dirección, espacio, relleno, alineación, ajustar/llenar/fijo), **restricciones** y **cuadrículas** de diseño.
+- **Auto layout** (dirección, espacio, relleno, alineación, ajustar/llenar/fijo, ajuste de línea con espacio entre líneas), **restricciones** y **cuadrículas** de diseño.
 - **Componentes, instancias con sobrescrituras y variantes**; desvincular.
 - **Estilos** de color, texto y efecto; **paleta de Marca** vinculada (al cambiarla se actualiza todo el diseño).
 - **Prototipo**: conexiones arrastrando, transiciones, reproductor con vista previa.
 - **Inspección**: medidas, CSS por elemento y código HTML/CSS del frame. **Exportar** frames a PNG (1x–3x), JPG y SVG.
 - Atajos: V/F/R/O/T/H herramientas · Ctrl/⌘+G agrupar · Mayús+A auto layout · Ctrl/⌘+Alt+K componente · Ctrl/⌘+D duplicar · Ctrl/⌘+0 ajustar.
-Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en CSS.
+Límites: sin rotación libre, sombras internas solo en CSS.
 
 ## Calidad y pruebas (Fase 3)
 - **Regla de equipo:** ningún PR se fusiona sin CI verde (lint, formato, typecheck, pruebas, build y E2E) y sin una prueba E2E del flujo que toca.

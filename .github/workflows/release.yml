@@ -103,7 +103,8 @@ jobs:
           tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: "Instaladores de Mac y Windows. Si no están firmados, consulta docs/desktop/instalar-sin-firma.md."
-          releaseDraft: true
+          # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
+          releaseDraft: false
           prerelease: false
           includeUpdaterJson: ${{ steps.cfg.outputs.updater == 'true' }}
           args: >-

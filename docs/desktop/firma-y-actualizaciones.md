@@ -1,8 +1,8 @@
 # Firma, notarización y actualizaciones automáticas
 
-Todo el pipeline está implementado en `.github/workflows/release.yml` y `scripts/release-config.mjs`. **Cada bloque se activa solo si existe su secreto**; sin secretos el workflow publica instaladores sin firmar (borrador de release). No hay ninguna credencial en el repositorio.
+Todo el pipeline está implementado en `.github/workflows/release.yml` y `scripts/release-config.mjs`. **Cada bloque se activa solo si existe su secreto**; sin secretos el workflow publica instaladores sin firmar. No hay ninguna credencial en el repositorio.
 
-Para publicar: sube una etiqueta `vX.Y.Z` igual a `version` de `tauri.conf.json` (el workflow lo verifica) → crea un **borrador** de release con los instaladores. Tú lo revisas y lo publicas.
+Para publicar: sube una etiqueta `vX.Y.Z` igual a `version` de `tauri.conf.json` (el workflow lo verifica) → el workflow compila Mac (Apple Silicon e Intel) y Windows y **publica el release directamente** con los instaladores y `latest.json` (no queda borrador: el actualizador solo ve releases públicos).
 
 ## 1. Mac: firma + notarización
 
@@ -50,9 +50,9 @@ La app instalada no lleva credenciales, así que el endpoint debe ser público. 
 3. En el repo del código: Settings → Secrets and variables → Actions → _Variables_ → `RELEASES_REPO` = `dannnielcruz/estudio-creativo-releases` (es público, por eso es variable y no secreto).
 4. Llaves del actualizador (una sola vez, en tu equipo): `pnpm --filter @estudio/desktop tauri signer generate -w ~/.tauri/estudio.key`. Guarda la privada en un lugar seguro (si la pierdes, no podrás actualizar las apps instaladas). Secretos: `TAURI_UPDATER_PUBKEY` (contenido de `estudio.key.pub`), `TAURI_SIGNING_PRIVATE_KEY` (contenido de `estudio.key`) y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` si la protegiste.
 
-El workflow publica el borrador de release en el repo público; al publicarlo, la app consulta `https://github.com/<RELEASES_REPO>/releases/latest/download/latest.json`. Sin `RELEASES_REPO` (o sin las llaves) el actualizador se omite y el release queda como borrador en el repo privado. Alternativa sin GitHub: servir `latest.json` y los paquetes desde un CDN/bucket y cambiar el `endpoints` en `scripts/release-config.mjs`.
+El workflow publica el release en el repo público; la app consulta `https://github.com/<RELEASES_REPO>/releases/latest/download/latest.json`. Sin `RELEASES_REPO` (o sin las llaves) el actualizador se omite y el release se publica en el repo privado. Alternativa sin GitHub: servir `latest.json` y los paquetes desde un CDN/bucket y cambiar el `endpoints` en `scripts/release-config.mjs`.
 
-Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir busca en silencio; si hay versión nueva pregunta "Actualizar / Más tarde" y reinicia. Menú **Ayuda → Buscar actualizaciones…** lo hace a mano. Las compilaciones sin la característica Cargo `updater` (CI normal, desarrollo) solo muestran un aviso. Las actualizaciones verifican la firma con la llave pública incrustada.
+Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir busca en silencio; si hay versión nueva pregunta "Actualizar / Más tarde" y reinicia. Menú **Ayuda → Buscar actualizaciones…** lo hace a mano. Las compilaciones sin la característica Cargo `updater` (CI normal, desarrollo) solo muestran un aviso. Funciona igual en Mac y Windows (es el mismo código de Rust). Las actualizaciones verifican la firma con la llave pública incrustada. El guardado automático protege el proyecto abierto antes de reiniciar.
 
 ## Resumen: qué necesito de ti
 
@@ -65,3 +65,12 @@ Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir bus
 ## Versiones y etiquetas
 
 La etiqueta debe ser `v` + `version` de `tauri.conf.json`. Los instaladores de Windows son solo NSIS (`.exe`): el `.msi` de WiX exige prerelease numérico y no admite versiones como `0.1.0-beta`.
+
+## Publicar una versión nueva (flujo)
+
+1. En un PR, sube `version` en `apps/desktop/src-tauri/tauri.conf.json` (por ejemplo `0.1.1`; en pruebas `0.1.1-beta`). Debe ser **mayor** que la instalada: el actualizador solo ofrece versiones superiores.
+2. Fusiona el PR a `main` con CI verde.
+3. Lanza **Actions → Publicar versión** con el tag `v` + esa versión (o sube la etiqueta `vX.Y.Z`). El workflow comprueba que coincidan.
+4. Al terminar (≈ 25 min, unos US$2 de minutos de Actions) el release ya es público y `latest.json` apunta a los instaladores nuevos. Las apps instaladas lo detectan al abrir (a los 8 s) o con **Ayuda → Buscar actualizaciones…**, preguntan «Actualizar / Más tarde» y se reinician solas.
+
+Nota: los tres sistemas se suben en paralelo; durante unos minutos `latest.json` puede no incluir todavía alguna plataforma, y esa plataforma simplemente no ve la actualización hasta la siguiente comprobación.

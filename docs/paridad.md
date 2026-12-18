@@ -71,7 +71,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Contorno de trazo (outline stroke)                                                                                                    | 5    | ❌                                 | A   | V1     |
 | Simplificar trazado, suavizar, unir/cortar nodos                                                                                      | 5    | ❌                                 | A   | V1     |
 | Tijeras y cuchillo                                                                                                                    | 4    | ❌                                 | B   | V1     |
-| Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ❌                                 | A   | V2     |
+| Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ✅ herramienta Lápiz (N)           | A   | V2     |
 | Degradado cónico/angular y de forma libre                                                                                             | 4    | 🟡 lineal y radial                 | B   | V2     |
 | Patrones de relleno y pinceles de arte/de dispersión                                                                                  | 5    | ❌                                 | B   | V2     |
 | Mezcla de objetos (blend)                                                                                                             | 3    | ❌                                 | C   | V2     |

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addArtboard, addLayer, anchor, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
+  addArtboard, addLayer, anchor, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
   pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
   type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
 } from "@estudio/document";
@@ -21,6 +21,7 @@ type Drag =
   | { kind: "handle"; ref: NodeRef; which: "in" | "out"; startDoc: StudioDocument; smooth: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "pen"; index: number }
+  | { kind: "pencil"; pts: Pt[] }
   | { kind: "artboard-new"; start: Pt }
   | { kind: "artboard-move"; id: string; start: Pt; ox: number; oy: number; moved: boolean };
 
@@ -122,7 +123,7 @@ export function VectorCanvas() {
   }, []);
 
   // ---- pluma ----
-  const draftToLayer = (nodes: Anchor[], closed: boolean) => {
+  const draftToLayer = (nodes: Anchor[], closed: boolean, label = "Pluma") => {
     const st = useApp.getState(), vs = useVector.getState();
     if (nodes.length < 2) { vs.setDraft(null); return; }
     const box = boundsOf([{ closed, nodes }]);
@@ -134,7 +135,7 @@ export function VectorCanvas() {
       stroke: closed ? (vs.style.strokeWidth > 0 ? vs.style.stroke : null) : (vs.style.stroke ?? "#111111"),
       strokeWidth: closed ? vs.style.strokeWidth : sw, cap: "round", join: "round",
     });
-    st.commit("Pluma", (d) => addLayer(d, layer, st.activeLayerId));
+    st.commit(label, (d) => addLayer(d, layer, st.activeLayerId));
     vs.setDraft(null); selectIds([layer.id]);
   };
   const finishDraft = (closed = false) => { const d = useVector.getState().draft; if (d) draftToLayer(d, closed); };
@@ -163,7 +164,7 @@ export function VectorCanvas() {
         nudge(e.key === "ArrowLeft" ? -k : e.key === "ArrowRight" ? k : 0, e.key === "ArrowUp" ? -k : e.key === "ArrowDown" ? k : 0); return;
       }
       if (mod) return;
-      const map: Record<string, "move" | "direct" | "pen" | "shape" | "text" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", u: "shape", t: "text", o: "artboard", h: "hand", z: "zoom" };
+      const map: Record<string, "move" | "direct" | "pen" | "pencil" | "shape" | "text" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", n: "pencil", u: "shape", t: "text", o: "artboard", h: "hand", z: "zoom" };
       const next = map[e.key.toLowerCase()];
       if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
     };
@@ -296,6 +297,8 @@ export function VectorCanvas() {
       drag.current = { kind: "shape", id: layer.id, x0: p.x, y0: p.y }; return;
     }
 
+    if (tool === "pencil") { drag.current = { kind: "pencil", pts: [{ x: p.x, y: p.y }] }; vs.setDraft([anchor(p.x, p.y)]); return; }
+
     if (tool === "pen") {
       const draft = vs.draft ?? [];
       if (draft.length >= 2 && scrDist({ x: draft[0].x, y: draft[0].y }, p) <= 9) { draftToLayer(draft, true); return; }
@@ -373,6 +376,9 @@ export function VectorCanvas() {
       if (e.altKey && shape !== "line") { x0 = d.x0 - (x1 - d.x0); y0 = d.y0 - (y1 - d.y0); }
       const nl = newShapeFromDrag(shape, x0, y0, x1, y1, {}, vs.shapeOpts);
       st.preview((doc1) => ({ ...doc1, layers: doc1.layers.map((l) => (l.id === d.id ? { ...l, x: nl.x, y: nl.y, subpaths: nl.subpaths } : l)) }));
+    } else if (d.kind === "pencil") {
+      const last = d.pts[d.pts.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) * view.zoom >= 2) { d.pts.push({ x: p.x, y: p.y }); vs.setDraft(d.pts.map((q) => anchor(q.x, q.y))); }
     } else if (d.kind === "pen") {
       const draft = vs.draft; if (!draft) return;
       const a = draft[d.index];
@@ -395,6 +401,13 @@ export function VectorCanvas() {
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
     if (d.kind === "move") { if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "scale") st.endPreview("Cambiar tamaño");
+    else if (d.kind === "pencil") {
+      vs.setDraft(null);
+      if (d.pts.length < 2) return;
+      const sp = fitOpen(d.pts, Math.max(0.5, 2 / view.zoom));
+      const closed = e.altKey && sp.nodes.length >= 3;
+      draftToLayer(sp.nodes, closed, "Lápiz");
+    }
     else if (d.kind === "rotate") st.endPreview("Girar");
     else if (d.kind === "nodes") { if (d.moved) st.endPreview("Mover nodos"); }
     else if (d.kind === "handle") st.endPreview("Editar curva");

@@ -37,6 +37,7 @@ export function VectorOptions() {
         </>
       )}
       {tool === "pen" && <span className="hint small" style={{ marginLeft: 0 }}>Clic = esquina · Arrastrar = curva · Clic en el primer punto = cerrar · Enter = terminar</span>}
+      {tool === "pencil" && <span className="hint small" style={{ marginLeft: 0 }}>Dibuja a mano alzada: se convierte en una curva con pocos nodos. Con Alt cierra la forma.</span>}
       {tool === "direct" && <span className="hint small" style={{ marginLeft: 0 }}>Clic en un trazado y luego en sus nodos · Doble clic en la línea = agregar nodo · Doble clic en un nodo = suave/esquina · Supr = borrar nodo</span>}
       {tool === "move" && <span className="hint small" style={{ marginLeft: 0 }}>Clic o arrastra para seleccionar · Mayús = sumar · Esquinas = cambiar tamaño</span>}
       {tool === "artboard" && <span className="hint small" style={{ marginLeft: 0 }}>Arrastra para crear una mesa · Clic en una mesa para elegirla o moverla</span>}

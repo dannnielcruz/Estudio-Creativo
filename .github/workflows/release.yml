@@ -47,6 +47,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -77,8 +78,14 @@ jobs:
       - run: pnpm test
 
       - uses: tauri-apps/tauri-action@v0
+        env:
+          # Con RELEASES_REPO los instaladores y latest.json se publican en ese repo público
+          # (token con permiso de escritura solo sobre él); si no, en este mismo repo.
+          GITHUB_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
+          owner: ${{ steps.cfg.outputs.release_owner }}
+          repo: ${{ steps.cfg.outputs.release_repo }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: "Estudio Creativo ${{ github.ref_name }}"
           releaseBody: "Instaladores de Mac y Windows. Si no están firmados, consulta docs/desktop/instalar-sin-firma.md."

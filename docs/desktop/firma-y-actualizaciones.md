@@ -41,13 +41,16 @@ Opción implementada: **Azure Trusted Signing** (hoy llamado Artifact Signing; s
 
 El script genera `bundle.windows.signCommand` con `trusted-signing-cli`. Alternativa si Azure no te aplica: certificado de firma de código (OV/EV, ≈ US$200–500/año; las CA entregan la clave en token/HSM en la nube, así que hay que cambiar `signCommand` a la herramienta de esa CA). _(No probado aún: requiere tus cuentas.)_
 
-## 3. Actualizaciones automáticas
+## 3. Actualizaciones automáticas (con el código en un repo privado)
 
-Independiente de las firmas de Apple/Microsoft: usa su propia llave.
+La app instalada no lleva credenciales, así que el endpoint debe ser público. Para no exponer el código, los instaladores y `latest.json` se publican en un **repositorio público aparte, solo de releases** (sin código).
 
-1. Genera el par de llaves (una sola vez, en tu equipo): `pnpm --filter @estudio/desktop tauri signer generate -w ~/.tauri/estudio.key`. Guarda la privada en un lugar seguro (si la pierdes, ya no podrás actualizar las apps instaladas).
-2. Secretos: `TAURI_UPDATER_PUBKEY` (contenido de `estudio.key.pub`), `TAURI_SIGNING_PRIVATE_KEY` (contenido de `estudio.key`), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (si la protegiste).
-3. El release publica `latest.json` y los paquetes `.sig`; la app consulta `https://github.com/<repo>/releases/latest/download/latest.json`. **El repositorio debe ser público** (o cambiar el endpoint a un hosting propio), porque la app no lleva credenciales.
+1. Crea en GitHub un repo **público y vacío** (ej. `dannnielcruz/estudio-creativo-releases`, con un README).
+2. Crea un **fine-grained personal access token** (Settings → Developer settings) limitado **solo a ese repo**, permiso _Contents: Read and write_. Guárdalo como secreto `RELEASES_REPO_TOKEN` en el repo del código.
+3. En el repo del código: Settings → Secrets and variables → Actions → _Variables_ → `RELEASES_REPO` = `dannnielcruz/estudio-creativo-releases` (es público, por eso es variable y no secreto).
+4. Llaves del actualizador (una sola vez, en tu equipo): `pnpm --filter @estudio/desktop tauri signer generate -w ~/.tauri/estudio.key`. Guarda la privada en un lugar seguro (si la pierdes, no podrás actualizar las apps instaladas). Secretos: `TAURI_UPDATER_PUBKEY` (contenido de `estudio.key.pub`), `TAURI_SIGNING_PRIVATE_KEY` (contenido de `estudio.key`) y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` si la protegiste.
+
+El workflow publica el borrador de release en el repo público; al publicarlo, la app consulta `https://github.com/<RELEASES_REPO>/releases/latest/download/latest.json`. Sin `RELEASES_REPO` (o sin las llaves) el actualizador se omite y el release queda como borrador en el repo privado. Alternativa sin GitHub: servir `latest.json` y los paquetes desde un CDN/bucket y cambiar el `endpoints` en `scripts/release-config.mjs`.
 
 Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir busca en silencio; si hay versión nueva pregunta "Actualizar / Más tarde" y reinicia. Menú **Ayuda → Buscar actualizaciones…** lo hace a mano. Las compilaciones sin la característica Cargo `updater` (CI normal, desarrollo) solo muestran un aviso. Las actualizaciones verifican la firma con la llave pública incrustada.
 

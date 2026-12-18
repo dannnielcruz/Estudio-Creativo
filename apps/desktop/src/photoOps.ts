@@ -20,9 +20,9 @@ function activeRaster(): RasterLayer | null {
 }
 
 /** Hornea una transformación (voltear, girar, escalar) en los píxeles de la capa manteniendo su centro. */
-function bake(label: string, l: RasterLayer, scale: number, angleDeg: number, flipX: boolean, flipY: boolean) {
+function bake(label: string, l: RasterLayer, scale: number, angleDeg: number, flipX: boolean, flipY: boolean, scaleY = scale) {
   const src = getBitmap(l.assetId); if (!src) return;
-  const w = l.width * scale, h = l.height * scale;
+  const w = l.width * scale, h = l.height * scaleY;
   const a = (angleDeg * Math.PI) / 180;
   const cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
   const nw = Math.max(1, Math.ceil(w * cos + h * sin - 1e-6)), nh = Math.max(1, Math.ceil(w * sin + h * cos - 1e-6));
@@ -40,11 +40,12 @@ function bake(label: string, l: RasterLayer, scale: number, angleDeg: number, fl
 
 export const flipActive = (axis: "h" | "v") => { const l = activeRaster(); if (l) bake(axis === "h" ? "Voltear horizontal" : "Voltear vertical", l, 1, 0, axis === "h", axis === "v"); };
 export const rotateActive90 = (dir: 1 | -1) => { const l = activeRaster(); if (l) bake(dir === 1 ? "Girar 90° a la derecha" : "Girar 90° a la izquierda", l, 1, dir * 90, false, false); };
-export const transformActive = (scalePct: number, angle: number) => {
+/** Escala (ancho y alto por separado, en %) y giro desde el centro de la capa; los píxeles se remuestrean. */
+export const transformActive = (scalePct: number, angle: number, scaleHPct = scalePct) => {
   const l = activeRaster(); if (!l) return;
-  const s = Math.min(20, Math.max(0.01, scalePct / 100));
-  if (s === 1 && angle === 0) return;
-  bake("Transformar capa", l, s, angle, false, false);
+  const sx = Math.min(20, Math.max(0.01, scalePct / 100)), sy = Math.min(20, Math.max(0.01, scaleHPct / 100));
+  if (sx === 1 && sy === 1 && angle === 0) return;
+  bake("Transformar capa", l, sx, angle, false, false, sy);
 };
 
 export function applyImageSize(w: number, h: number) {

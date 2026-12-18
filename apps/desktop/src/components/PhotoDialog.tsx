@@ -14,6 +14,8 @@ export function PhotoDialog() {
   const doc = useApp((s) => s.doc);
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(100);
+  const [scaleH, setScaleH] = useState(100);
+  const [tfLock, setTfLock] = useState(true);
   const [angle, setAngle] = useState(0);
   const [px, setPx] = useState(8);
   const [colors, setColors] = useState(8);
@@ -24,7 +26,7 @@ export function PhotoDialog() {
   const [anchor, setAnchor] = useState<{ col: 0 | 1 | 2; row: 0 | 1 | 2 }>({ col: 1, row: 1 });
   useEffect(() => {
     if (!kind) return;
-    setScale(100); setAngle(0); setLock(true); setAnchor({ col: 1, row: 1 });
+    setScale(100); setScaleH(100); setTfLock(true); setAngle(0); setLock(true); setAnchor({ col: 1, row: 1 });
     if (doc) { setW(doc.width); setH(doc.height); }
     ref.current?.focus();
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
@@ -37,7 +39,7 @@ export function PhotoDialog() {
   const ok = () => {
     if (kind === "printPdf") { const st = useApp.getState(); const d = st.doc; if (st.workspace === "ui") st.toast("El PDF para imprenta es para imágenes de Foto.", "info"); else if (d) void exportPrintPdf(d, { bleedMm: Math.max(0, Math.min(MAX_BLEED_MM, bleed || 0)), marks }).catch(() => useApp.getState().toast("No se pudo exportar.", "error")); }
     else if (kind === "vectorize") vectorizeActive({ colors: Math.max(2, Math.min(24, Math.round(colors) || 8)), maxSide: Math.max(200, Math.min(2000, Math.round(detail) || 900)) });
-    else if (kind === "transform") transformActive(scale, angle);
+    else if (kind === "transform") transformActive(scale, angle, tfLock ? scale : scaleH);
     else if (kind === "selGrow" || kind === "selShrink" || kind === "selFeather") modifySelection(kind === "selGrow" ? "grow" : kind === "selShrink" ? "shrink" : "feather", Math.max(1, Math.min(500, Math.round(px) || 1)));
     else if (kind === "imageSize") applyImageSize(clampPx(w), clampPx(h));
     else applyCanvasSize(clampPx(w), clampPx(h), anchor);
@@ -56,9 +58,11 @@ export function PhotoDialog() {
           <p className="hint">El sangrado prolonga los bordes de la imagen hacia fuera para que el corte no deje filos blancos; la mayoría de las imprentas piden 3 mm. Las marcas se dibujan fuera del sangrado y marcan el tamaño final (TrimBox). Si tu diseño tiene contenido más allá del lienzo, amplía antes el lienzo.</p>
         </div>)}
         {kind === "transform" && (<div className="photo-fields">
-          <label className="opt">Escala (%)<input data-testid="tf-scale" type="number" min={1} max={2000} value={scale} onChange={(e) => setScale(+e.target.value)} /></label>
+          <label className="opt">Ancho (%)<input data-testid="tf-scale" type="number" min={1} max={2000} value={scale} onChange={(e) => { setScale(+e.target.value); if (tfLock) setScaleH(+e.target.value); }} /></label>
+          <label className="opt"><input data-testid="tf-lock" type="checkbox" checked={tfLock} onChange={(e) => { setTfLock(e.target.checked); if (e.target.checked) setScaleH(scale); }} /> Mantener proporción</label>
+          <label className="opt">Alto (%)<input data-testid="tf-scale-h" type="number" min={1} max={2000} value={tfLock ? scale : scaleH} disabled={tfLock} onChange={(e) => setScaleH(+e.target.value)} /></label>
           <label className="opt">Ángulo (°)<input data-testid="tf-angle" type="number" min={-360} max={360} value={angle} onChange={(e) => setAngle(+e.target.value)} /></label>
-          <p className="hint">Se aplica a la capa de pintura activa, desde su centro. Los píxeles se remuestrean.</p>
+          <p className="hint">Se aplica a la capa de pintura activa, desde su centro. Desmarca «Mantener proporción» para estirar. Para hacerlo con el ratón usa Imagen › Transformación libre (Ctrl/⌘ T). Los píxeles se remuestrean.</p>
         </div>)}
         {kind === "vectorize" && (<div className="photo-fields">
           <label className="opt">Colores<input data-testid="vec-colors" type="number" min={2} max={24} value={colors} onChange={(e) => setColors(+e.target.value)} /></label>

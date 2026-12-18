@@ -9,6 +9,7 @@ import { setDocColorMode } from "../colorMode";
 import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
+import { beginTransform } from "../transformOps";
 import type { MenuDef } from "./types";
 
 /** Menús de Foto (Capa, Filtro, Seleccionar, Editar, Imagen). Lee el estado al momento: se recalcula cuando cambia. */
@@ -64,7 +65,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Voltear capa vertical", run: () => flipActive("v"), testid: "img-flip-v" },
       { label: "Girar capa 90° a la derecha", run: () => rotateActive90(1), testid: "img-rot-cw" },
       { label: "Girar capa 90° a la izquierda", run: () => rotateActive90(-1), testid: "img-rot-ccw" },
-      { label: "Transformar capa…", run: () => usePhotoDialog.getState().open("transform"), testid: "img-transform", keys: "mod+t" },
+      { label: "Transformación libre", run: () => beginTransform(), testid: "img-free-transform", keys: "mod+t" },
+      { label: "Transformar capa (números)…", run: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
       { label: "Tamaño de imagen…", run: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size", keys: "mod+alt+i" },
       { label: "Escalar imagen ×2 (con nitidez)", run: () => upscaleImage(2), testid: "img-up2" },
       { label: "Escalar imagen ×4 (con nitidez)", run: () => upscaleImage(4), testid: "img-up4" },

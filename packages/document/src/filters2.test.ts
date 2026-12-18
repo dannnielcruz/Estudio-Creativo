@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FILTERS, applyFilter } from "./index";
-import { edges, emboss, median, radialBlur, swirl, vignetteFilter, wave } from "./filters2";
+import { edges, emboss, median, minMax, radialBlur, swirl, vignetteFilter, wave } from "./filters2";
 
 const img = (w: number, h: number, f: (x: number, y: number) => number[]) => {
   const a = new Uint8ClampedArray(w * h * 4);
@@ -12,7 +12,7 @@ const half = (w: number, h: number) => img(w, h, (x) => (x < w / 2 ? [0, 0, 0, 2
 
 describe("filtros adicionales", () => {
   it("están registrados y aplican con valores por defecto sin lanzar", () => {
-    for (const id of ["emboss", "edges", "swirl", "wave", "vignette", "radialBlur", "median"] as const) {
+    for (const id of ["emboss", "edges", "swirl", "wave", "vignette", "radialBlur", "median", "minmax"] as const) {
       expect(FILTERS.some((f) => f.id === id)).toBe(true);
       const d = half(16, 16);
       expect(applyFilter(id, d, 16, 16).length).toBe(16 * 16 * 4);
@@ -49,5 +49,15 @@ describe("filtros adicionales", () => {
     expect(Array.from(w)).not.toEqual(Array.from(before));
     const flat = img(30, 30, () => [10, 20, 30, 255]); radialBlur(flat, 30, 30, 80, false);
     expect(px(flat, 30, 10, 10)).toEqual([10, 20, 30, 255]);
+  });
+});
+
+describe("mínimo / máximo", () => {
+  it("máximo ensancha lo claro y mínimo lo estrecha", () => {
+    const wide = (id: boolean) => { const d = half(20, 20); minMax(d, 20, 20, 2, id); return d; };
+    expect(px(wide(true), 20, 9, 10)[0]).toBe(255); // antes: oscuro junto al borde
+    expect(px(wide(false), 20, 11, 10)[0]).toBe(0); // antes: claro junto al borde
+    expect(px(wide(true), 20, 3, 10)[0]).toBe(0); // lejos del borde no cambia
+    expect(px(wide(true), 20, 9, 10)[3]).toBe(255); // alfa intacto
   });
 });

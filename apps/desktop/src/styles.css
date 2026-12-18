@@ -301,3 +301,7 @@ label.opt { min-height:var(--hit-min); }
 .menu-pop button .menu-kbd { margin-left:auto; padding-left:var(--sp-4); background:transparent; box-shadow:none; color:var(--muted); font-size:var(--fs-sm); white-space:nowrap; }
 .mode-menus { margin:0 var(--gap-island) var(--gap-island); }
 .mode-menus .menu-pop { z-index:70; }
+.free-transform .ft-box { fill:none; stroke:var(--accent); stroke-width:1.5; }
+.free-transform .ft-handle { fill:#fff; stroke:var(--accent); stroke-width:1.5; }
+.transform-fields { display:flex; align-items:center; gap:var(--sp-3); flex-wrap:nowrap; }
+.transform-fields input[type=number] { width:68px; }

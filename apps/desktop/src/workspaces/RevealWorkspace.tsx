@@ -1,3 +1,5 @@
+import { useViewCommands, zoomAroundCenter } from "../viewBus";
+import { sideways, wheelDelta } from "../wheel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
 import { useApp } from "../store";
@@ -45,6 +47,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     const z = Math.min((el.clientWidth - 60) / W, (el.clientHeight - 128) / H, 4);
     setView({ zoom: z, panX: (el.clientWidth - W * z) / 2, panY: (el.clientHeight - 48 - H * z) / 2, fitted: true });
   }, [W, H, setView]);
+  useViewCommands((op) => { if (op === "fit") fit(); else if (vp.current) zoomAroundCenter(vp.current, op); });
   useEffect(() => { if (view.fitted) fit(); }, [layer.id, W, H, fit]);  
   useEffect(() => {
     const ro = new ResizeObserver(() => { if (useApp.getState().wsUi.revelado.view.fitted) fit(); });
@@ -81,11 +84,11 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const st = useApp.getState(); const v = st.wsUi.revelado.view; const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey || !e.shiftKey) {
+      if (e.ctrlKey || e.metaKey || !sideways(e)) {
         const z = Math.min(32, Math.max(0.05, v.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.003)))); const k = z / v.zoom;
         const cx = e.clientX - r.left, cy = e.clientY - r.top;
         st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
-      } else st.setView({ panX: v.panX - e.deltaY, panY: v.panY - e.deltaX, fitted: false });
+      } else { const [dx, dy] = wheelDelta(e); st.setView({ panX: v.panX - dx, panY: v.panY - dy, fitted: false }); }
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);

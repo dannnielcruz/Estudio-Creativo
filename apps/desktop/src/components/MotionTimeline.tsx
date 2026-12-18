@@ -1,3 +1,4 @@
+import { useSidewaysWheel } from "../wheel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
@@ -45,6 +46,7 @@ export function MotionTimeline() {
   const view = useMotion((s) => s.view); const mo = useMotion.getState;
   const comp = compOf(doc)!;
   const scrollRef = useRef<HTMLDivElement>(null);
+  useSidewaysWheel(scrollRef);
   const trackW = comp.duration * pps;
 
   // El cabezal se mantiene a la vista mientras se reproduce

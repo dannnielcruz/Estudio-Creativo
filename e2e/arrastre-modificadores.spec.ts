@@ -98,9 +98,54 @@ test("Vector: arrastrar una capa del panel la reordena; con Alt la duplica", asy
   const rows = page.getByTestId("vector-layers").locator("li");
   await rows.nth(0).dragTo(rows.nth(1));
   expect(await names()).toEqual([first[1], first[0]]);
-  await page.keyboard.down("Alt");
-  await rows.nth(0).dragTo(rows.nth(1));
-  await page.keyboard.up("Alt");
+  // Soltar con Alt: se envían los eventos de arrastre con el modificador (el navegador no siempre lo informa en un arrastre del sistema).
+  await rows.nth(0).dispatchEvent("dragstart");
+  await rows.nth(1).dispatchEvent("drop", { altKey: true });
   expect((await names()).length).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test("Alt + rueda desplaza hacia los lados en Foto", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  const c = (await page.locator("canvas").first().boundingBox())!;
+  const view = () =>
+    page.evaluate(() => {
+      const v = (window as any).__studio.useApp.getState().wsUi.foto.view;
+      return { x: v.panX, y: v.panY };
+    });
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  const v0 = await view();
+  await page.keyboard.down("Alt");
+  await page.mouse.wheel(0, 120);
+  await page.keyboard.up("Alt");
+  await expect.poll(async () => (await view()).x).toBeLessThan(v0.x - 50);
+  expect((await view()).y).toBe(v0.y);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(async () => (await view()).y).toBeLessThan(v0.y - 50);
+  expect(errors).toEqual([]);
+});
+
+test("Cada modo con lienzo tiene menú Vista con zoom que funciona", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  const zoom = () => page.evaluate(() => (window as any).__studio.useApp.getState().wsUi.foto.view.zoom);
+  const z0 = await zoom();
+  await page.getByTestId("view-menu").click();
+  await page.getByRole("menuitem", { name: "Acercar", exact: true }).click();
+  await expect.poll(zoom).toBeGreaterThan(z0 * 1.2);
+  await page.getByTestId("view-menu").click();
+  await page.getByRole("menuitem", { name: "Tamaño real (100 %)" }).click();
+  await expect.poll(zoom).toBe(1);
+  await page.getByTestId("view-menu").click();
+  await page.getByRole("menuitem", { name: "Ajustar a la pantalla" }).click();
+  await expect.poll(zoom).toBeCloseTo(z0, 1);
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  await page.keyboard.press(`${mod}+=`);
+  await expect.poll(zoom).toBeGreaterThan(z0 * 1.2);
+  for (const ws of ["Vector", "Revelado", "UI / Web", "Video"]) {
+    await page.locator("nav.switcher button.ws-tab", { hasText: ws }).click();
+    await expect(page.getByTestId("view-menu")).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });

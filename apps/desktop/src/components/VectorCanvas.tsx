@@ -1,3 +1,5 @@
+import { useViewCommands, zoomAroundCenter } from "../viewBus";
+import { wheelDelta } from "../wheel";
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -106,6 +108,7 @@ export function VectorCanvas() {
   const toScr = (p: Pt): Pt => ({ x: p.x * view.zoom + view.panX, y: p.y * view.zoom + view.panY });
   const scrDist = (a: Pt, b: Pt) => Math.hypot((a.x - b.x) * view.zoom, (a.y - b.y) * view.zoom);
 
+  useViewCommands((op) => { if (op === "fit") fit(); else if (viewport.current) zoomAroundCenter(viewport.current, op, 64); });
   const zoomAt = (factor: number, cx: number, cy: number) => {
     const st = useApp.getState(); const vw = st.wsUi[st.workspace].view;
     const z = Math.min(64, Math.max(0.02, vw.zoom * factor)); const k = z / vw.zoom;
@@ -117,7 +120,7 @@ export function VectorCanvas() {
       e.preventDefault();
       const st = useApp.getState(); const vw = st.wsUi[st.workspace].view; const r = vp.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
-      else st.setView({ panX: vw.panX - e.deltaX, panY: vw.panY - e.deltaY, fitted: false });
+      else { const [dx, dy] = wheelDelta(e); st.setView({ panX: vw.panX - dx, panY: vw.panY - dy, fitted: false }); }
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);

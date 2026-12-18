@@ -1,3 +1,4 @@
+import { sideways, wheelDelta } from "../wheel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
@@ -133,6 +134,7 @@ export function Timeline() {
   useEffect(() => {
     const el = scroller.current; if (!el) return;
     const wheel = (e: WheelEvent) => {
+      if (sideways(e) && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); el.scrollLeft += wheelDelta(e)[0]; return; }
       if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
       const r = el.getBoundingClientRect(); setZoom(pps * Math.exp(-e.deltaY * 0.01), e.clientX - r.left);
     };

@@ -1,6 +1,5 @@
 import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
-import { useChrome } from "../chrome/chromeStore";
 import { useVector } from "../vectorStore";
 import { useUi } from "../uiStore";
 import { useVideo, transport, splitAtPlayhead, duplicateSelected, deleteSelected, toggleMarker } from "../video/videoStore";
@@ -9,9 +8,8 @@ import { deleteKeyframes } from "@estudio/document";
 import * as V from "../vectorActions";
 import * as U from "../uiActions";
 import { appActions } from "../search/appActions";
-import { usePalette } from "../search/paletteStore";
-import { useShortcuts } from "../shortcuts/dialogStore";
 import { photoMenus } from "./photo";
+import { viewMenuFor } from "./view";
 import type { MenuDef, MenuItemDef } from "./types";
 
 const vecSel = () => useVector.getState().sel.length === 0;
@@ -97,9 +95,7 @@ function uiMenus(): MenuDef[] {
       it("Traer al frente", () => U.reorder("front"), "mod+shift+]"), it("Subir un nivel", () => U.reorder("forward"), "mod+]"),
       it("Bajar un nivel", () => U.reorder("backward"), "mod+["), it("Enviar al fondo", () => U.reorder("back"), "mod+shift+["),
     ] },
-    { id: "view", label: "Vista", icon: "fit", items: [
-      { label: "Ajustar a la pantalla", keys: "mod+0", run: () => useUi.getState().fit() }, { label: "Reproducir el prototipo", keys: "mod+enter", run: () => useUi.getState().setPlaying(true) },
-    ] },
+    { id: "proto", label: "Prototipo", icon: "play", items: [{ label: "Reproducir el prototipo", keys: "mod+enter", run: () => useUi.getState().setPlaying(true) }] },
     { id: "file", label: "Archivo", icon: "download", items: [
       { label: "Exportar marco como PNG", run: () => void U.exportSelectedFrame("png") }, { label: "Exportar marco como JPG", run: () => void U.exportSelectedFrame("jpg") }, { label: "Exportar marco como SVG", run: () => void U.exportSelectedFrame("svg") },
     ] },
@@ -108,24 +104,19 @@ function uiMenus(): MenuDef[] {
 
 /** Menús del modo activo (los que cambian al pasar de Foto a Video, etc.). */
 export function modeMenus(ws: WorkspaceId): MenuDef[] {
-  switch (ws) {
-    case "foto": return photoMenus();
-    case "vector": return vectorMenus();
-    case "video": return videoMenus();
-    case "motion": return motionMenus();
-    case "ui": return uiMenus();
-    case "revelado": return [exportMenu(["png", "jpg", "tiff", "pdf"])];
-    default: return [exportMenu(["png", "jpg"])];
-  }
-}
-
-/** Menú Ver, común a todos los modos (solo en el menú nativo; en la app son los botones de la barra superior). */
-export function viewMenu(): MenuDef {
-  const c = useChrome.getState();
-  return { id: "view-common", label: "Ver", icon: "fit", items: [
-    { label: c.panelCollapsed ? "Mostrar panel derecho" : "Ocultar panel derecho", keys: "mod+.", run: () => useChrome.getState().togglePanel() },
-    { label: "Modo enfoque", keys: "mod+\\", run: () => useChrome.getState().setFocus(true) }, "sep",
-    { label: "Buscar una función…", keys: "mod+f", run: () => usePalette.getState().show() },
-    { label: "Atajos de teclado", keys: "mod+/", run: () => useShortcuts.getState().show() },
-  ] };
+  const view = viewMenuFor(ws);
+  const own = ((): MenuDef[] => {
+    switch (ws) {
+      case "foto": return photoMenus();
+      case "vector": return vectorMenus();
+      case "video": return videoMenus();
+      case "motion": return motionMenus();
+      case "ui": return uiMenus();
+      case "revelado": return [exportMenu(["png", "jpg", "tiff", "pdf"])];
+      default: return [exportMenu(["png", "jpg"])];
+    }
+  })();
+  // Vista va antes de los menús de exportación/archivo, que cierran la barra.
+  const last = own[own.length - 1]; const closing = last && (last.id === "file" || last.id === "export");
+  return closing ? [...own.slice(0, -1), view, last] : [...own, view];
 }

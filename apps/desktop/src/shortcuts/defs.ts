@@ -6,6 +6,7 @@ import { usePhotoDialog } from "../photoOps";
 import { toggleClip } from "../maskOps";
 import { reorderSelection, selectIds } from "../vectorActions";
 import { useUi } from "../uiStore";
+import { viewCommand } from "../viewBus";
 import { useVideo } from "../video/videoStore";
 import { useShortcuts } from "./dialogStore";
 import { beginTransform } from "../transformOps";
@@ -42,6 +43,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Mover en línea recta (horizontal, vertical o diagonal de 45°) y crear formas con proporción 1:1", keys: "shift+drag" },
   { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Alt/Opción: crear formas desde el centro; arrastrar un objeto lo duplica (Foto, Vector y UI); en la marquesina de Foto, con el arrastre ya iniciado, la abre desde el centro", keys: "alt+drag" },
   { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Ctrl/⌘: crear formas desde el centro; soltar una capa con Ctrl/⌘ o Alt en el panel de capas la duplica (Foto, Vector y UI)", keys: "mod+drag" },
+  { ws: "global", group: "Vista", label: "Desplazar hacia los lados con la rueda (lienzos y líneas de tiempo)", keys: "alt+wheel / shift+wheel" },
   ...WORKSPACES.map<Shortcut>((w, i) => ({ ws: "global", group: "Cambiar de modo", label: `Ir a ${w.label}`, keys: `mod+alt+${i + 1}`, run: () => goTo(i) })),
 
   // ---- Foto (Photoshop) ----
@@ -59,6 +61,13 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Imagen", label: "Tamaño de lienzo", keys: "mod+alt+c", run: () => { if (app().doc) usePhotoDialog.getState().open("canvasSize"); } },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar la cuadrícula", keys: "mod+'", run: () => app().setGridSize(app().gridSize > 0 ? 0 : 50) },
+
+  ...(["foto", "vector", "revelado", "ui"] as const).flatMap<Shortcut>((ws) => [
+    { ws, group: "Vista", label: "Acercar", keys: "mod+=", run: () => viewCommand("in") },
+    { ws, group: "Vista", label: "Alejar", keys: "mod+-", run: () => viewCommand("out") },
+    ...(ws === "ui" ? [] : [{ ws, group: "Vista", label: "Ajustar a la pantalla", keys: "mod+0", run: () => viewCommand("fit") }]),
+    { ws, group: "Vista", label: "Tamaño real (100 %)", keys: "mod+1", run: () => viewCommand("actual") },
+  ]),
 
   // ---- Vector (Illustrator) ----
   ...([["V", "Selección"], ["A", "Selección directa"], ["P", "Pluma"], ["U", "Formas"], ["T", "Texto"], ["O", "Mesa de trabajo"], ["H", "Mano"], ["Z", "Zoom"]] as const).map<Shortcut>(([k, l]) => ({ ws: "vector", group: "Herramientas", label: l, keys: k.toLowerCase() })),

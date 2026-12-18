@@ -100,3 +100,11 @@ export function encodeTiffCmyk(
   }
   return out;
 }
+
+/** Modo de color del documento (ADR 0026): ausente = RGB. Devuelve el mismo objeto si no cambia nada. */
+export function setColorMode<T extends { colorMode?: "cmyk" }>(doc: T, mode: "rgb" | "cmyk"): T {
+  if (mode === "cmyk") return doc.colorMode === "cmyk" ? doc : { ...doc, colorMode: "cmyk" };
+  if (!doc.colorMode) return doc;
+  const { colorMode: _drop, ...rest } = doc;
+  return rest as T;
+}

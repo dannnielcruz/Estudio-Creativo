@@ -13,6 +13,7 @@ import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
 import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
+import { gamutHex } from "./colorMode";
 
 export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge";
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -200,7 +201,10 @@ export const useApp = create<AppState>((set, get) => {
       set({ wsUi: { ...wsUi, [workspace]: { ...wsUi[workspace], view: { ...wsUi[workspace].view, ...v } } } });
     },
     setOptions(o) { set({ options: { ...get().options, ...o } }); },
-    setColors(c) { set({ fg: c.fg ?? get().fg, bg: c.bg ?? get().bg }); },
+    setColors(c) {
+      const snap = get().doc?.colorMode === "cmyk" ? gamutHex : (x: string) => x;
+      set({ fg: snap(c.fg ?? get().fg), bg: snap(c.bg ?? get().bg) });
+    },
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
     setProofCmyk(v) { set({ proofCmyk: v }); },
     setGridSize(n) { set({ gridSize: Math.max(0, Math.round(n)) }); },

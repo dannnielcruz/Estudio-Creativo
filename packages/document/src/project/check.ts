@@ -315,6 +315,7 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     });
     if (guides.length) doc.guides = guides.map((g) => ({ ...g }));
   }
+  if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
   for (const slice of SPACE_SLICES) {
     const s = d[slice.key];
     if (s === undefined || s === null) continue;

@@ -4,9 +4,10 @@ import {
   type RasterLayer,
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
-import { addGuide, cmykLabel, moveGuide, proofImageData, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
+import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
 import { Rulers, guideKey } from "./Rulers";
-import { iccPixelCmyk, iccProofRgba, iccReady, useIcc } from "../icc";
+import { proofPixels } from "../colorMode";
+import { iccPixelCmyk, iccReady, useIcc } from "../icc";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
@@ -80,7 +81,7 @@ export function CanvasView() {
     const ctx = p.getContext("2d", { willReadFrequently: true })!;
     ctx.clearRect(0, 0, p.width, p.height); ctx.drawImage(c, 0, 0);
     const img = ctx.getImageData(0, 0, p.width, p.height);
-    if (iccReady()) iccProofRgba(img.data); else proofImageData(img.data);
+    proofPixels(img.data);
     ctx.putImageData(img, 0, 0);
   };
   const draw = useCallback((dirty?: Rect) => {
@@ -96,14 +97,14 @@ export function CanvasView() {
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
       renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip });
-      drawProof(st.proofCmyk);
+      drawProof(st.proofCmyk || st.doc.colorMode === "cmyk");
     });
   }, []);
 
   useEffect(() => { if (doc) void ensureAssets(doc).then(() => draw()); draw(); }, [doc, draw]);
   useEffect(() => onBitmapLoaded(() => draw()), [draw]);
   const iccOn = useIcc((x) => x.ready);
-  useEffect(() => { draw(); }, [s.proofCmyk, iccOn, draw]);
+  useEffect(() => { draw(); }, [s.proofCmyk, doc?.colorMode, iccOn, draw]);
 
   // Ajustar a la ventana
   const fit = useCallback(() => {
@@ -470,7 +471,7 @@ export function CanvasView() {
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
-        {s.proofCmyk && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
+        {(s.proofCmyk || doc.colorMode === "cmyk") && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
         {s.selMask && <SelectionShape mask={s.selMask} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke"
@@ -500,6 +501,7 @@ export function CanvasView() {
       {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar">
         <span>{doc.width} × {doc.height} px</span>
+        {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}
         <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>
         <span data-testid="cmyk-readout" title="Valor CMYK aproximado bajo el cursor (sin perfil ICC)">{cursor ? cmykAt(canvas.current, cursor.x, cursor.y) : ""}</span>
         <span className="grow" />

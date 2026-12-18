@@ -14,7 +14,8 @@ import { VideoWorkspace } from "./video/VideoWorkspace";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { ContentWorkspace } from "./content/ContentWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
-import { exportBitmap, exportBlob } from "./render";
+import { exportBitmap, exportBlob, createCanvas } from "./render";
+import { proofCanvas } from "./colorMode";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
 import { encodeTiffCmyk } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
@@ -83,7 +84,14 @@ export default function App() {
         if (await saveFile({ blob, defaultName: `${d.name}.tif`, filterName: "TIFF CMYK", extensions: ["tif"] })) useApp.getState().toast(icc ? `Exportado como TIFF CMYK con el perfil ${icc.name}` : "Exportado como TIFF CMYK (conversión aproximada: carga un perfil ICC en Editar para una conversión real)");
         return;
       }
-      const blob = await exportBlob(d, t === "png" ? "image/png" : "image/jpeg");
+      const type = t === "png" ? "image/png" : "image/jpeg";
+      let blob: Blob;
+      if (d.colorMode === "cmyk") {
+        // Documento CMYK: la imagen sale como se ve impresa (prueba de color), no con los colores de pantalla.
+        const flat = await exportBitmap(d); proofCanvas(flat);
+        const out = type === "image/jpeg" ? flatten(flat) : flat;
+        blob = await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("export"))), type, 0.92));
+      } else blob = await exportBlob(d, type);
       if (await saveFile({ blob, defaultName: `${d.name}.${t}`, filterName: t.toUpperCase(), extensions: [t] })) useApp.getState().toast(`Exportado como ${t.toUpperCase()}`);
     } catch { useApp.getState().toast("No se pudo exportar.", "error"); }
   }, []);
@@ -195,4 +203,11 @@ export default function App() {
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );
+}
+
+/** Aplana sobre blanco (JPG no tiene transparencia). */
+function flatten(c: HTMLCanvasElement): HTMLCanvasElement {
+  const f = createCanvas(c.width, c.height); const x = f.getContext("2d")!;
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, f.width, f.height); x.drawImage(c, 0, 0);
+  return f;
 }

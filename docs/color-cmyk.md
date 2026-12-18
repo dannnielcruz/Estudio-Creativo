@@ -11,6 +11,10 @@ Foto trabaja en sRGB. Para imprimir hay tres ayudas, todas en el menú **Editar*
 
 El sangrado es el margen que se imprime más allá del tamaño final para que, al cortar, no queden filos blancos; las marcas de corte indican por dónde cortar. En el PDF, el tamaño final queda en `TrimBox`, el sangrado en `BleedBox` y las marcas (negro de registro, fuera del sangrado) hacen la página más grande. Como el lienzo no tiene contenido más allá de sus bordes, el sangrado se genera **prolongando los píxeles del borde**: va bien con fondos lisos o degradados; si el borde tiene detalles importantes, amplía el lienzo y completa el fondo antes de exportar. TIFF no lleva sangrado ni marcas.
 
+## Modo de documento CMYK
+
+**Editar → Documento en modo CMYK** pone el proyecto a trabajar «como saldrá impreso»: la vista muestra siempre la prueba de color (con tu perfil si lo cargaste), el primer plano y el fondo se ajustan a colores imprimibles al elegirlos, y PNG/JPG salen tal como se ven. Se puede deshacer y vuelve a RGB desde el mismo menú. Los píxeles siguen guardándose en RGB (ver ADR 0026): no hay canales C/M/Y/K editables por separado.
+
 ## Con y sin perfil ICC
 
 - **Sin perfil**: aproximación propia (sustitución de gris, límite de tinta del 300 % y tintas algo más apagadas que la pantalla). Sirve para anticipar, no para entregar a imprenta.
@@ -28,4 +32,4 @@ La app no incluye perfiles propios por licencia: cada perfil tiene sus condicion
 
 ## Límites
 
-El PDF/X-4 se genera a mano y **no se ha validado con un preflight oficial** (Acrobat, callas, veraPDF): pídele a tu imprenta que lo compruebe antes de producir. Sin modo de documento CMYK (se trabaja en sRGB y se convierte al exportar) y sin otras intenciones de conversión; ver `docs/brechas.md`.
+El PDF/X-4 se genera a mano y **no se ha validado con un preflight oficial** (Acrobat, callas, veraPDF): pídele a tu imprenta que lo compruebe antes de producir. El modo de documento CMYK es una simulación sobre RGB (sin canales CMYK editables) y no hay otras intenciones de conversión; ver `docs/brechas.md`.

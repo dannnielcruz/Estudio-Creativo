@@ -207,6 +207,8 @@ export interface StudioDocument {
   content?: ContentData;
   /** Guías de alineación (reglas). Ausente si no hay. */
   guides?: DocGuide[];
+  /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
+  colorMode?: "cmyk";
   createdAt: number;
   updatedAt: number;
 }

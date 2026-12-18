@@ -1,6 +1,6 @@
 import { uid } from "./ids";
 import { clampNum, newKeyframe, removeKeyAt, snapTime, upsertKey, valueAtTrack, type Keyframe } from "./keyframes";
-import { sanitizeBlend, sanitizeChroma, sanitizeCrop, sanitizeMarkers, type ClipChroma, type ClipCrop, type TimelineMarker } from "./videofx";
+import { sanitizeAudioFx, sanitizeBlend, sanitizeChroma, sanitizeCrop, sanitizeMarkers, type ClipAudioFx, type ClipChroma, type ClipCrop, type TimelineMarker } from "./videofx";
 import type { BlendMode } from "./types";
 import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
@@ -84,6 +84,8 @@ export interface VClip {
   crop?: ClipCrop;
   /** Croma: quita un color y deja transparencia. */
   chroma?: ClipChroma;
+  /** Ecualizador y balance del audio del clip. */
+  audioFx?: ClipAudioFx;
   transition?: VTransition;
   title?: TitleStyle;
   /** Animación del clip. Ausente = valores fijos. */
@@ -654,7 +656,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), audioFx: sanitizeAudioFx(c.audioFx),
       })),
     }))
     : base.tracks;

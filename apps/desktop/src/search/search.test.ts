@@ -34,6 +34,7 @@ describe("buscador inteligente", () => {
     ["offset path", "vector.desplazar"],
     ["poner bandera en el video", "video.marcador"],
     ["dehaze", "revelado.local"],
+    ["subir los graves del audio", "video.ecualizador"],
     ["dibujar a mano alzada", "herramienta.vector.pencil"],
     ["pincel con estabilizador para lineas limpias", "foto.pinceles"],
     ["oscurecer solo el cielo", "revelado.ajustes-locales"],

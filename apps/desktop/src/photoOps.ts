@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { addAsset, resizeCanvas, resizeImage, updateLayer, type Anchor9, type RasterLayer } from "@estudio/document";
+import { addAsset, sharpen, resizeCanvas, resizeImage, updateLayer, type Anchor9, type RasterLayer } from "@estudio/document";
 import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap } from "./render";
@@ -52,4 +52,43 @@ export function applyImageSize(w: number, h: number) {
 export function applyCanvasSize(w: number, h: number, anchor: Anchor9) {
   useApp.getState().commit("Tamaño de lienzo", (d) => resizeCanvas(d, w, h, anchor));
   useApp.getState().setView({ fitted: true });
+}
+
+/**
+ * Escala toda la imagen ×2, ×3 o ×4 de verdad: el documento y las capas de pintura pasan a tener esa resolución
+ * (remuestreo de alta calidad por pasos y un toque de enfoque). No inventa detalle que la foto no tenga.
+ */
+export function upscaleImage(factor: 2 | 3 | 4) {
+  const st = useApp.getState(); const doc = st.doc; if (!doc) return;
+  const w = doc.width * factor, h = doc.height * factor;
+  if (w > 16384 || h > 16384) { st.toast("El resultado supera los 16384 px por lado.", "error"); return; }
+  const rasters = doc.layers.filter((l): l is RasterLayer => l.kind === "raster" && !!l.assetId);
+  let px = 0;
+  for (const l of rasters) { const b = getBitmap(l.assetId); if (b) px += b.width * b.height * factor * factor; }
+  if (px > 120_000_000) { st.toast("La imagen es demasiado grande para escalarla así.", "error"); return; }
+  const made = new Map<string, ReturnType<typeof commitFull>>();
+  for (const l of rasters) {
+    const src = getBitmap(l.assetId); if (!src) continue;
+    let cur: HTMLCanvasElement | ImageBitmap | HTMLImageElement = src; let cw = src.width, ch = src.height;
+    const steps = factor === 4 ? [2, 2] : [factor];
+    for (const k of steps) {
+      const next = createCanvas(cw * k, ch * k); const ctx = next.getContext("2d")!;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(cur as CanvasImageSource, 0, 0, cw * k, ch * k);
+      if (cur !== src) (cur as HTMLCanvasElement).width = 0;
+      cur = next; cw *= k; ch *= k;
+    }
+    const out = cur as HTMLCanvasElement; const octx = out.getContext("2d", { willReadFrequently: true })!;
+    const img = octx.getImageData(0, 0, cw, ch);
+    sharpen(img.data, cw, ch, 35, 1);
+    octx.putImageData(img, 0, 0);
+    made.set(l.id, commitFull(l.assetId, out));
+  }
+  st.commit(`Escalar ×${factor}`, (d) => {
+    let out = resizeImage(d, w, h);
+    for (const [id, asset] of made) out = updateLayer(addAsset(out, asset), id, { assetId: asset.id } as Partial<RasterLayer>);
+    return out;
+  });
+  st.setView({ fitted: true });
+  st.toast(`Imagen escalada ×${factor}: ${w}×${h} px.`, "info");
 }

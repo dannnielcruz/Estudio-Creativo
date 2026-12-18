@@ -27,3 +27,16 @@ describe("guías", () => {
     expect(d.guides![0]).toMatchObject({ axis: "y", pos: 100 });
   });
 });
+
+import { newAdjustLayer, addLayer } from "./index";
+describe("capa de ajuste", () => {
+  it("se crea sin imagen, cubre el lienzo y sobrevive a la validación", () => {
+    const base = createDocument({ width: 640, height: 480 });
+    const l = newAdjustLayer(base);
+    expect(l).toMatchObject({ kind: "raster", assetId: null, adjustsBelow: true, width: 640, height: 480 });
+    const d = addLayer(base, l, null);
+    const back = validateDocument(JSON.parse(JSON.stringify(d)), FILE_VERSION);
+    expect((back.layers[0] as any).adjustsBelow).toBe(true);
+    expect(FILE_VERSION).toBe(11);
+  });
+});

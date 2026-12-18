@@ -1,7 +1,7 @@
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
 import { Menu } from "../chrome/Menu";
-import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
+import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
 import { copySelection, pasteClip } from "../clipboardOps";
@@ -19,6 +19,7 @@ export function PhotoMenus() {
         const lay = doc.layers.find((x) => x.id === activeId);
         return (
           <Menu testid="layer-menu" trigger={<>Capa</>} items={[
+            { label: "Nueva capa de ajuste", onClick: () => addAdjustLayer(), testid: "layer-new-adjust" },
             { label: "Añadir máscara (mostrar todo)", onClick: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
             { label: "Añadir máscara (ocultar todo)", onClick: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
             { label: "Máscara desde la selección", onClick: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },

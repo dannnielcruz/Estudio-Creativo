@@ -1,4 +1,4 @@
-import { addAsset, updateLayer, type Layer, type LayerMask, type RasterLayer } from "@estudio/document";
+import { addAsset, addLayer, newAdjustLayer, updateLayer, type Layer, type LayerMask, type RasterLayer } from "@estudio/document";
 import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap } from "./render";
@@ -95,4 +95,12 @@ export function layerMaskAt(l: Layer, x: number, y: number): number {
   if (rx < 0 || ry < 0 || rx >= m.width || ry >= m.height) return m.outside;
   const bmp = getBitmap(m.assetId); if (!bmp) return m.outside === 255 ? 255 : 0;
   return bmp.getContext("2d")!.getImageData(Math.floor((rx / m.width) * bmp.width), Math.floor((ry / m.height) * bmp.height), 1, 1).data[3];
+}
+
+/** Capa de ajuste nueva sobre la capa activa (arriba del todo si no hay): lista para editar sus valores en el panel. */
+export function addAdjustLayer() {
+  const st = useApp.getState(); const doc = st.doc; if (!doc) return;
+  const layer = newAdjustLayer(doc);
+  st.commit("Nueva capa de ajuste", (d) => addLayer(d, layer, st.activeLayerId));
+  useApp.setState({ activeLayerId: layer.id });
 }

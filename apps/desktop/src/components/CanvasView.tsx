@@ -165,6 +165,7 @@ export function CanvasView() {
   const paintTarget = (): { layerId: string; ox: number; oy: number; width: number; height: number; assetId: string | null; mask: boolean } | null => {
     const st = useApp.getState();
     const l = st.doc!.layers.find((x) => x.id === st.activeLayerId);
+    if (l?.kind === "raster" && l.adjustsBelow && !(st.editTarget === "mask" && l.mask)) { st.toast("Una capa de ajuste solo se pinta en su máscara.", "error"); return null; }
     if (st.editTarget === "mask" && l?.mask) {
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
       const m = l.mask;

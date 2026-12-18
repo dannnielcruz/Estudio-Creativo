@@ -40,4 +40,4 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 7a — Vector: booleanos con curvas reales (ajuste de Bézier por Schneider, `curvefit.ts`)
 - [x] Bloque 7b — UI: auto-layout con ajuste de línea (`wrap`, `.estudio` v9, ADR 0011)
 - [x] Bloque 8a — vectorizar capa (trazado local: paleta, contornos, ajuste de Bézier; `trace.ts`)
-- [ ] Bloque 8b — escalar con calidad (hoy: «Tamaño de imagen» reescala sin inventar detalle; un escalador con IA necesitaría proveedor y llave)
+- [x] Bloque 8b — escalar imagen ×2/×4 con remuestreo de calidad y enfoque (local). Pendiente futuro: escalador con IA que invente detalle (requiere proveedor y llave)

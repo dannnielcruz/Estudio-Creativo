@@ -3,7 +3,7 @@ import { useApp } from "../store";
 import { Menu } from "../chrome/Menu";
 import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
-import { flipActive, rotateActive90, usePhotoDialog } from "../photoOps";
+import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
 import { invertSelection } from "../selectionOps";
 
 /** Menús de Foto (Capa, Filtro, Seleccionar, Imagen): flotan junto a las opciones de la herramienta. */
@@ -46,6 +46,8 @@ export function PhotoMenus() {
         { label: "Girar capa 90° a la izquierda", onClick: () => rotateActive90(-1), testid: "img-rot-ccw" },
         { label: "Transformar capa…", onClick: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
         { label: "Tamaño de imagen…", onClick: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size" },
+        { label: "Escalar imagen ×2 (con nitidez)", onClick: () => upscaleImage(2), testid: "img-up2" },
+        { label: "Escalar imagen ×4 (con nitidez)", onClick: () => upscaleImage(4), testid: "img-up4" },
         { label: "Tamaño de lienzo…", onClick: () => usePhotoDialog.getState().open("canvasSize"), testid: "img-canvas" },
       ]} />
     </div>

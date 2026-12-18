@@ -36,9 +36,9 @@ test.describe("flujos principales", () => {
     await page.evaluate(() => (window as any).__studio.useApp.getState().redo());
     expect((await app(page)).layers).toBe(1);
     // También con el botón de la barra superior
-    await page.getByTitle(/Deshacer/).click();
+    await page.getByRole("button", { name: /Deshacer/ }).click();
     expect((await app(page)).layers).toBe(0);
-    await page.getByTitle(/Rehacer/).click();
+    await page.getByRole("button", { name: /Rehacer/ }).click();
     expect((await app(page)).layers).toBe(1);
   });
 
@@ -77,7 +77,7 @@ test.describe("flujos principales", () => {
       ["PNG", "png"],
       ["JPG", "jpg"],
     ]) {
-      await page.getByRole("button", { name: "Exportar" }).hover();
+      await page.getByRole("button", { name: "Exportar" }).click();
       const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".menu-pop button", { hasText: label }).click()]);
       expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${ext}$`));
       expect((await (await import("node:fs/promises")).stat((await download.path())!)).size).toBeGreaterThan(100);

@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/inter";
 import "./tokens.css";
 import App from "./App";
 import { useApp } from "./store";
@@ -12,6 +13,7 @@ import { getBitmap } from "./render";
 import "./styles.css";
 import "./ui.css";
 import "./cloud.css";
+import "./chrome.css";
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 

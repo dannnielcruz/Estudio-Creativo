@@ -19,6 +19,9 @@ import { fileActions, useFile } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
 import { ConflictDialog } from "./components/ConflictDialog";
+import { ChromeLayer } from "./chrome/ChromeLayer";
+import { useChrome } from "./chrome/chromeStore";
+import { Icon } from "./components/Icon";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
@@ -28,6 +31,7 @@ export default function App() {
   const disk = useFile((s) => s.disk);
   const ref = useFile((s) => s.ref);
   const dropRef = useRef<HTMLDivElement>(null);
+  const { focus, panelCollapsed } = useChrome();
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   const tool = useApp((s) => s.wsUi[s.workspace].tool);
@@ -75,6 +79,9 @@ export default function App() {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+      if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
+      if (mod && e.key === "\\") { e.preventDefault(); useChrome.setState((c) => ({ focus: !c.focus })); return; }
+      if (e.key === "Escape" && useChrome.getState().focus) { useChrome.getState().setFocus(false); return; }
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
       if (mod && k === "s" && !hasNativeMenu()) { e.preventDefault(); void (e.shiftKey ? fileActions.saveAs() : onSave()); return; }
@@ -122,7 +129,7 @@ export default function App() {
 
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-workspace={mode}>
+    <div className="app" ref={dropRef} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">
@@ -152,6 +159,8 @@ export default function App() {
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>
       )}
+      <button className="btn focus-exit" onClick={() => useChrome.getState().setFocus(false)} tabIndex={focus ? 0 : -1} title="Salir del modo enfoque (Esc)"><Icon name="fit" size={16} /> Salir del enfoque</button>
+      <ChromeLayer />
       <CloudDialog />
       <ConflictDialog />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>

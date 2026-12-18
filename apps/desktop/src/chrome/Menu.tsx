@@ -1,0 +1,40 @@
+import { useEffect, useId, useRef, useState } from "react";
+
+export interface MenuItem { label: string; onClick(): void; testid?: string; disabled?: boolean }
+
+/** Menú por clic (no por hover): escala .96→1, Esc cierra, flechas navegan, clic fuera cierra. */
+export function Menu({ trigger, items, className = "btn", testid, primary }: { trigger: React.ReactNode; items: MenuItem[]; className?: string; testid?: string; primary?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const focusAt = (i: number) => { const els = wrap.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)"); if (els?.length) els[(i + els.length) % els.length].focus(); };
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away); return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  useEffect(() => { if (open) requestAnimationFrame(() => focusAt(0)); }, [open]);
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); setOpen(false); btn.current?.focus(); return; }
+    if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp") && e.target === btn.current) { e.preventDefault(); setOpen(true); return; }
+    if (!open) return;
+    const els = Array.from(wrap.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? []);
+    const i = els.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); focusAt(i + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); focusAt(i - 1); }
+    else if (e.key === "Home") { e.preventDefault(); focusAt(0); }
+    else if (e.key === "End") { e.preventDefault(); focusAt(-1); }
+    else if (e.key === "Tab") setOpen(false);
+  };
+  return (
+    <div className="menu" ref={wrap} onKeyDown={onKey} data-open={open}>
+      <button ref={btn} className={className + (primary ? " primary" : "")} aria-haspopup="menu" aria-expanded={open} aria-controls={id} data-testid={testid} onClick={() => setOpen(!open)}>{trigger}</button>
+      <div className="menu-pop" id={id} role="menu" data-open={open} hidden={!open}>
+        {items.map((it) => (
+          <button key={it.label} role="menuitem" tabIndex={-1} disabled={it.disabled} data-testid={it.testid} onClick={() => { setOpen(false); btn.current?.focus(); it.onClick(); }}>{it.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}

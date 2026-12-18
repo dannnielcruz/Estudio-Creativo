@@ -25,7 +25,7 @@ async function start(page: Page) {
 
 /** Nube → Guardar en la nube… → carpeta Proyectos → nombre → Guardar aquí. */
 async function saveToCloud(page: Page, name = "Cartel") {
-  await page.getByTestId("cloud-menu").hover();
+  await page.getByTestId("cloud-menu").click();
   await page.getByTestId("cloud-save-item").click();
   await expect(page.getByTestId("cloud-dialog")).toBeVisible();
   await page.getByTestId("cloud-dir").filter({ hasText: "Proyectos" }).click();
@@ -39,7 +39,7 @@ test.describe("nube por carpeta", () => {
   test("detecta las carpetas, guarda en la nube y el proyecto aparece en Inicio", async ({ page }) => {
     const errors = await start(page);
     await addRectLayer(page);
-    await page.getByTestId("cloud-menu").hover();
+    await page.getByTestId("cloud-menu").click();
     await page.getByTestId("cloud-save-item").click();
     const roots = page.getByTestId("cloud-root");
     await expect(roots).toHaveText([/iCloud Drive/, /Dropbox/]);
@@ -90,7 +90,7 @@ test.describe("nube por carpeta", () => {
   test("guardar sobre un nombre existente pide confirmar con «Reemplazar»", async ({ page }) => {
     await start(page);
     await saveToCloud(page);
-    await page.getByTestId("cloud-menu").hover();
+    await page.getByTestId("cloud-menu").click();
     await page.getByTestId("cloud-save-item").click();
     await page.getByTestId("cloud-dir").filter({ hasText: "Proyectos" }).click();
     await page.getByTestId("cloud-name").fill("Cartel");
@@ -174,7 +174,7 @@ test.describe("nube por carpeta", () => {
     await installTauriMock(page, []);
     await boot(page);
     await createFromHome(page, "Foto");
-    await page.getByTestId("cloud-menu").hover();
+    await page.getByTestId("cloud-menu").click();
     await page.getByTestId("cloud-open-item").click();
     await expect(page.getByTestId("cloud-none")).toContainText("No encontramos carpetas de nube");
     await page.keyboard.press("Escape");

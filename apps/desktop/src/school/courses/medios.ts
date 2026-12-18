@@ -65,6 +65,21 @@ export const video: Course = {
       ],
       recap: ["La línea de tiempo organiza clips por pista y tiempo.", "Los fundidos suavizan entradas y salidas.", "La duración se ajusta arrastrando los bordes."],
     },
+    {
+      id: "video-cortes", title: "Cortar y mover clips", minutes: 5, space: "video",
+      goal: "Dividir un clip en dos y reordenar las piezas, la base de todo montaje.",
+      theory: [{ title: "Montaje", body: [
+        "Cortar es dividir un clip en el cabezal para quitar lo que sobra o reordenar. Mover es arrastrar el bloque a otro momento de la línea de tiempo.",
+        "Los cortes limpios en el momento de una acción o una pausa se notan menos.",
+      ], tip: "Atajo: S corta el clip en el cabezal." }],
+      project: P("cortes"),
+      steps: [
+        { id: "title", say: "Añade un título a la línea de tiempo (pestaña Títulos).", hint: "«Títulos» → «Título grande».", done: (c) => clips(c.doc).length > clips(c.base).length },
+        { id: "split", say: "Mueve el cabezal al medio del clip y pulsa Cortar (S).", hint: "Clic en la regla de tiempo y botón «Cortar».", target: '[data-testid="split"]', done: (c) => clips(c.doc).length > clips(c.base).length },
+        { id: "move", say: "Arrastra una de las piezas para cambiar su posición.", hint: "Arrastra el bloque a la derecha.", done: (c) => clips(c.doc).some((k) => { const b = clips(c.base).find((x) => x.id === k.id); return !!b && k.start !== b.start; }) },
+      ],
+      recap: ["Cortar divide un clip en el cabezal.", "Arrastrar reordena el montaje."],
+    },
   ],
 };
 

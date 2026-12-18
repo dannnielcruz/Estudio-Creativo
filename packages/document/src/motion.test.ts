@@ -429,3 +429,21 @@ describe("texto sobre trazado", () => {
     expect(Math.round(c.glyphs[1].x)).toBe(60);
   });
 });
+
+describe("efectos animables", () => {
+  it("interpola el desenfoque y la sombra, y solo pisa la sombra si se anima", () => {
+    const { d, a } = setup();
+    let x = toggleAnimated(d, null, a.id, "blur", 0);
+    x = setPropValue(x, null, a.id, "blur", 0, 0);
+    x = setPropValue(toggleKeyframe(x, null, a.id, "blur", 2), null, a.id, "blur", 20, 2);
+    const at = (t: number) => resolveFrame(x, comp(x), t).get(a.id)!;
+    expect(at(0).blur).toBeCloseTo(0);
+    expect(at(2).blur).toBeCloseTo(20);
+    expect(at(1).blur).toBeGreaterThan(0);
+    expect(at(1).shadow).toBeNull();
+    const y = setPropValue(d, null, a.id, "shadowX", 30, 0);
+    expect(resolveFrame(y, comp(y), 0).get(a.id)!.shadow).toEqual({ dx: 30 });
+    const back = parseDocument(serializeDocument(x));
+    expect(comp(back).anims[a.id].tracks.blur).toHaveLength(2);
+  });
+});

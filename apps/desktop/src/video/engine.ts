@@ -1,6 +1,6 @@
 import {
-  audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
-  type FrameItem, type VClip, type VideoProject,
+  applyLut, audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
+  type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
 import { createCanvas } from "../render";
@@ -69,6 +69,18 @@ function developed(src: CanvasImageSource, sw: number, sh: number, adj: NonNulla
   return developInto(scratchOut, scratchIn, adj, { maxSize: 4096 });
 }
 
+let scratchLut: HTMLCanvasElement | null = null;
+
+/** Aplica la LUT de color al fotograma (en un lienzo de trabajo reducido). */
+function graded(src: CanvasImageSource, sw: number, sh: number, lut: LutItem, amount: number, maxW: number): HTMLCanvasElement {
+  const k = Math.min(1, maxW / Math.max(sw, sh)); const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  scratchLut ??= createCanvas(w, h);
+  if (scratchLut.width !== w || scratchLut.height !== h) { scratchLut.width = w; scratchLut.height = h; }
+  const c = scratchLut.getContext("2d", { willReadFrequently: true })!; c.clearRect(0, 0, w, h); c.drawImage(src, 0, 0, w, h);
+  const img = c.getImageData(0, 0, w, h); applyLut(img.data, lut, amount); c.putImageData(img, 0, 0);
+  return scratchLut;
+}
+
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
   const t = clip.title!; ctx.font = `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
   const lines = t.text.split("\n"); const lh = t.fontSize * 1.2;
@@ -105,6 +117,11 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
     else return;
     if (c.adjustments && !isNeutral(c.adjustments)) {
       const d = developed(source, sw, sh, c.adjustments, Math.max(W, H) * 1.25);
+      source = d; sw = d.width; sh = d.height;
+    }
+    const lut = c.lut ? project.luts?.[c.lut.id] : undefined;
+    if (lut && c.lut && c.lut.amount > 0) {
+      const d = graded(source, sw, sh, lut, c.lut.amount, Math.max(W, H) * 1.25);
       source = d; sw = d.width; sh = d.height;
     }
   }

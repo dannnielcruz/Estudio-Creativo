@@ -1,5 +1,6 @@
 import { uid } from "./ids";
 import { clampNum, newKeyframe, removeKeyAt, snapTime, upsertKey, valueAtTrack, type Keyframe } from "./keyframes";
+import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
 
 /**
@@ -73,6 +74,8 @@ export interface VClip {
   scale: number;
   rotation: number;
   adjustments?: Adjustments;
+  /** LUT de color del proyecto aplicada al clip. */
+  lut?: ClipLut;
   transition?: VTransition;
   title?: TitleStyle;
   /** Animación del clip. Ausente = valores fijos. */
@@ -94,6 +97,8 @@ export interface VTrack {
 export interface VideoProject {
   fps: number;
   media: Record<string, MediaItem>;
+  /** LUT 3D del proyecto (`.cube` importados). */
+  luts?: Record<string, LutItem>;
   /** Pistas de video de abajo hacia arriba (la última se dibuja encima), luego las de audio. */
   tracks: VTrack[];
 }
@@ -127,8 +132,8 @@ const viewCache = new WeakMap<VTrack[], VideoProject>();
 export function getVideo(doc: StudioDocument): VideoProject {
   const tl = doc.timeline;
   const hit = viewCache.get(tl.tracks);
-  if (hit && hit.fps === tl.fps && hit.media === tl.media) return hit;
-  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks };
+  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts) return hit;
+  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}) };
   viewCache.set(tl.tracks, view);
   return view;
 }
@@ -138,7 +143,8 @@ export function updateVideo(doc: StudioDocument, fn: (v: VideoProject) => VideoP
   const cur = getVideo(doc); const next = fn(cur);
   if (next === cur) return doc;
   viewCache.set(next.tracks, next);
-  return { ...doc, timeline: { ...doc.timeline, fps: next.fps, media: next.media, tracks: next.tracks }, updatedAt: Date.now() };
+  const { luts: _l, ...tl } = doc.timeline; void _l;
+  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}) }, updatedAt: Date.now() };
 }
 
 export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip> = {}): VClip {
@@ -262,6 +268,20 @@ export function removeTransition(v: VideoProject, clipId: string): VideoProject 
 
 export function addMedia(v: VideoProject, item: MediaItem): VideoProject {
   return { ...v, media: { ...v.media, [item.id]: item } };
+}
+
+/** Añade una LUT al proyecto (id nuevo). */
+export function addLut(v: VideoProject, lut: LutItem): { video: VideoProject; id: string } {
+  const id = uid("lut");
+  return { video: { ...v, luts: { ...v.luts, [id]: lut } }, id };
+}
+
+/** Pone o quita (`null`) la LUT de un clip. */
+export function setClipLut(v: VideoProject, clipId: string, lut: ClipLut | null): VideoProject {
+  return editClip(v, clipId, (c) => {
+    const { lut: _o, ...rest } = c; void _o;
+    return lut ? { ...rest, lut: { id: lut.id, amount: Math.min(1, Math.max(0, lut.amount)) } } : rest;
+  });
 }
 
 export function removeMedia(v: VideoProject, id: string): VideoProject {
@@ -624,7 +644,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), lut: sanitizeClipLut(c.lut),
       })),
     }))
     : base.tracks;

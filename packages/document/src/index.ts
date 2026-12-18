@@ -15,6 +15,7 @@ export * from "./svg";
 export * from "./develop";
 export * from "./video";
 export * from "./srt";
+export * from "./lut";
 export * from "./motion";
 export * from "./motion-export";
 export * from "./textpath";

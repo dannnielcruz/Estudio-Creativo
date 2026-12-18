@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  formatSrt, importSubtitles, parseSrt, subtitleCues,
+  addLut, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
   editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
@@ -177,6 +177,18 @@ export async function importSrt(file: File) {
 export function srtBlob(): Blob | null {
   const cues = subtitleCues(video());
   return cues.length ? new Blob([formatSrt(cues)], { type: "text/plain;charset=utf-8" }) : null;
+}
+
+/** Importa un `.cube` al proyecto y lo aplica al clip. */
+export async function importLut(clipId: string, file: File) {
+  let item;
+  try { item = parseCube(await file.text(), file.name.replace(/\.[^.]+$/, "")); }
+  catch (e) { app().toast((e as Error).message); return; }
+  edit("Importar LUT", (v) => { const r = addLut(v, item); return setClipLut(r.video, clipId, { id: r.id, amount: 1 }); });
+}
+export function applyClipLut(clipId: string, lut: { id: string; amount: number } | null, live = false) {
+  const fn = (d: any) => updateVideo(d, (v) => setClipLut(v, clipId, lut));
+  if (live) { app().preview(fn); player.refresh(); } else { app().commit("LUT de color", fn); setTimeout(() => player.refresh(), 0); }
 }
 
 export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }

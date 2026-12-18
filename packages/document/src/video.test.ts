@@ -517,3 +517,42 @@ describe("subtítulos SRT", () => {
     expect(normalizeTracks({ tracks: v.tracks }).filter((x) => x.subtitles)).toHaveLength(1);
   });
 });
+
+describe("LUT .cube", () => {
+  const cube = (f: (r: number, g: number, b: number) => number[], n = 2) => {
+    const rows = [`TITLE "T"`, `LUT_3D_SIZE ${n}`];
+    for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) rows.push(f(r / (n - 1), g / (n - 1), b / (n - 1)).join(" "));
+    return rows.join("\n");
+  };
+  it("lee, aplica trilinealmente y mezcla con la intensidad", async () => {
+    const { parseCube, applyLut } = await import("./index");
+    const inv = parseCube(cube((r, g, b) => [1 - r, 1 - g, 1 - b]));
+    expect(inv).toMatchObject({ name: "T", size: 2 });
+    const px = new Uint8ClampedArray([255, 0, 0, 255, 128, 128, 128, 255]);
+    applyLut(px, inv, 1);
+    expect(Array.from(px.slice(0, 4))).toEqual([0, 255, 255, 255]);
+    expect(Math.abs(px[4] - 127)).toBeLessThanOrEqual(1);
+    const half = new Uint8ClampedArray([255, 0, 0, 255]);
+    applyLut(half, inv, 0.5);
+    expect(Math.abs(half[0] - 127.5)).toBeLessThanOrEqual(1);
+  });
+  it("reduce LUT grandes a 33 y rechaza archivos malos", async () => {
+    const { parseCube } = await import("./index");
+    expect(parseCube(cube((r, g, b) => [r, g, b], 40)).size).toBe(33);
+    expect(() => parseCube("hola")).toThrow(/LUT_3D_SIZE/);
+    expect(() => parseCube("LUT_1D_SIZE 4\n0 0 0")).toThrow(/1D/);
+    expect(() => parseCube("LUT_3D_SIZE 2\n0 0 0")).toThrow(/incompleta/);
+  });
+  it("va al proyecto, se normaliza y se quita del clip", async () => {
+    const { parseCube, addLut, setClipLut, createVideoProject, newTitleClip, placeClip, normalizeTracks, sanitizeLut } = await import("./index");
+    let v = createVideoProject();
+    const c = newTitleClip(0);
+    v = placeClip(v, v.tracks[0].id, c);
+    const r = addLut(v, parseCube(cube((x, y, z) => [x, y, z])));
+    const w = setClipLut(r.video, c.id, { id: r.id, amount: 2 });
+    expect(w.tracks[0].clips[0].lut).toEqual({ id: r.id, amount: 1 });
+    expect(normalizeTracks({ tracks: w.tracks })[0].clips[0].lut).toEqual({ id: r.id, amount: 1 });
+    expect(setClipLut(w, c.id, null).tracks[0].clips[0].lut).toBeUndefined();
+    expect(sanitizeLut({ name: "x", size: 2, data: "AAAA" })).toBeNull();
+  });
+});

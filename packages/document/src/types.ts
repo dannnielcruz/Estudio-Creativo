@@ -1,4 +1,5 @@
 import type { MediaItem, VTrack } from "./video";
+import type { LutItem } from "./lut";
 import type { Composition } from "./motion";
 
 import type { UiData } from "./ui/types";
@@ -179,6 +180,8 @@ export interface Timeline {
   tracks: VTrack[];
   comps: Composition[];
   activeComp: string;
+  /** LUT 3D de color del proyecto (Video), por id. */
+  luts?: Record<string, LutItem>;
 }
 
 

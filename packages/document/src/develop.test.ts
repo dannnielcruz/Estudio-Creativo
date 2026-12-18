@@ -153,7 +153,7 @@ describe("preajustes, histograma y documento", () => {
     const adj = setAdjustment(defaultAdjustments(), "exposure", 1.5);
     doc = setLayerAdjustments(doc, layer.id, adj);
     expect((doc.layers[0] as RasterLayer).adjustments?.exposure).toBe(1.5);
-    const back = parseDocument(serializeDocument({ ...doc, assets: { asset_1: { id: "asset_1", mime: "image/png", src: "data:", width: 1, height: 1 } } }));
+    const back = parseDocument(serializeDocument({ ...doc, assets: { asset_1: { id: "asset_1", mime: "image/png", src: "data:image/png;base64,AA==", width: 1, height: 1 } } }));
     expect((back.layers[0] as RasterLayer).adjustments).toEqual(adj);
     const reset = setLayerAdjustments(doc, layer.id, defaultAdjustments());
     expect((reset.layers[0] as RasterLayer).adjustments).toBeUndefined();

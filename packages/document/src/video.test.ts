@@ -360,11 +360,13 @@ describe("modelo común: migración de formato", () => {
     expect(back.timeline.activeComp).toBe(d.timeline.activeComp);
   });
 
-  it("v3 dañado se repara: pistas basura y composiciones vacías", () => {
+  it("v3 con composiciones vacías se repara; pistas basura se rechazan con error claro", () => {
     const raw = JSON.parse(serializeDocument(createDocument()));
-    raw.document.timeline.tracks = [{ kind: "audio", clips: "no" }]; raw.document.timeline.comps = [];
+    raw.document.timeline.comps = [];
     const back = parseDocument(JSON.stringify(raw));
-    expect(back.timeline.tracks[0].clips).toEqual([]); expect(back.timeline.comps).toHaveLength(1);
+    expect(back.timeline.comps).toHaveLength(1);
+    raw.document.timeline.tracks = [{ kind: "audio", clips: "no" }];
+    expect(() => parseDocument(JSON.stringify(raw))).toThrow(/timeline\.tracks\[0\]\.clips/);
   });
 
   it("rechaza archivos de una versión más nueva sin tocarlos", () => {

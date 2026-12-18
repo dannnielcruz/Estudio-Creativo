@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { serializeDocument } from "@estudio/document";
+import { uid } from "@estudio/document";
+import { buildProjectFile } from "./project";
 import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
 import { Home } from "./components/Home";
@@ -20,7 +21,7 @@ const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
 
 export default function App() {
-  const { screen, workspace, theme, doc, toasts } = useApp();
+  const { screen, workspace, theme, doc, toasts, readOnly } = useApp();
   const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -35,10 +36,18 @@ export default function App() {
   }, []);
 
   const onSave = useCallback(async () => {
-    const d = useApp.getState().doc; if (!d) return;
-    const blob = new Blob([serializeDocument(d)], { type: "application/json" });
-    try { if (await saveFile({ blob, defaultName: `${d.name}.estudio`, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) { await useApp.getState().flush(); useApp.getState().toast("Proyecto guardado"); } }
-    catch { useApp.getState().toast("No se pudo guardar el archivo.", "error"); }
+    const st = useApp.getState(); const cur = st.doc; if (!cur) return;
+    // Un proyecto de versión más nueva nunca se guarda encima: solo se permite una copia nueva.
+    const copy = !!st.readOnly;
+    const d = copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
+    try {
+      const built = await buildProjectFile(d);
+      if (await saveFile({ blob: built.blob, defaultName: `${d.name}.estudio`, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) {
+        if (!copy) await useApp.getState().flush();
+        const left = built.skippedMedia.length;
+        useApp.getState().toast(copy ? "Copia guardada (puede perder datos que esta versión no entiende)" : left ? `Proyecto guardado; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible): reconéctalo al abrir` : "Proyecto guardado", left ? "error" : "info");
+      }
+    } catch { useApp.getState().toast("No se pudo guardar el archivo.", "error"); }
   }, []);
 
   const onExport = useCallback(async (t: "png" | "jpg") => {
@@ -95,6 +104,13 @@ export default function App() {
   return (
     <div className="app" ref={dropRef} data-workspace={mode}>
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
+      {doc && readOnly && screen === "editor" && (
+        <div className="readonly-banner" role="alert" data-testid="readonly-banner">
+          <b>Solo lectura</b>
+          <span>Este proyecto es de una versión más nueva de la app (formato {readOnly.fileVersion}). Puedes verlo, pero no se editará ni se guardará encima: actualiza la app para trabajar en él.</span>
+          <button className="btn sm" onClick={() => void onSave()} data-testid="save-copy">Guardar copia</button>
+        </div>
+      )}
       {editor && workspace === "foto" && <PhotoWorkspace />}
       {editor && workspace === "marca" && <BrandWorkspace />}
       {editor && workspace === "vector" && <VectorWorkspace />}

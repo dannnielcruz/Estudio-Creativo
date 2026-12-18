@@ -99,7 +99,7 @@ jobs:
           owner: ${{ steps.cfg.outputs.release_owner }}
           repo: ${{ steps.cfg.outputs.release_repo }}
           # El commit del código no existe en el repo de releases: la etiqueta se crea sobre su rama principal.
-          commitish: ${{ vars.RELEASES_REPO && 'main' || '' }}
+          releaseCommitish: ${{ vars.RELEASES_REPO && 'main' || '' }}
           tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: "Instaladores de Mac y Windows. Si no están firmados, consulta docs/desktop/instalar-sin-firma.md."

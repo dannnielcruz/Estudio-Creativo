@@ -64,3 +64,5 @@ Notas honestas:
 ## Presupuestos
 
 `pnpm perf --check` falla si se rebasan los límites de `perf/budget.json`. No corre en CI por defecto (depende de la máquina); ejecútalo antes de tocar el pincel, el render o el guardado.
+
+Ver [ADR 0004](adr/0004-versiones-de-pintura-con-parches.md) para la decisión de diseño detrás de las versiones con parches.

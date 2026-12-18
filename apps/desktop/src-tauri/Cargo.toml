@@ -1,6 +1,6 @@
 [package]
 name = "estudio-creativo"
-version = "0.1.0"
+version = "0.1.1"
 description = "Estudio Creativo: foto, vector, video, motion y diseño en una sola app"
 edition = "2021"
 

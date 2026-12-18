@@ -57,7 +57,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       <div className="topbar-right">
         {inEditor && doc && (
           <>
-            <input className="doc-name" aria-label="Nombre del proyecto"
+            <input className="doc-name" aria-label="Nombre del proyecto" style={{ width: `${Math.min(26, Math.max(9, doc.name.length + 2))}ch` }}
               onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>

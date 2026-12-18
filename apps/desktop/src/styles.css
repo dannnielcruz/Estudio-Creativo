@@ -38,7 +38,7 @@ textarea { width:100%; resize:vertical; line-height:var(--lh-normal); }
 .ws-tab.active { color:var(--accent-text); }
 .ws-tab.active svg { color:var(--accent-text); }
 .topbar-right { display:flex; align-items:center; gap:var(--sp-2); }
-.doc-name { background:transparent; border-color:transparent; font-weight:var(--fw-semibold); width:150px; text-align:right; }
+.doc-name { background:transparent; border-color:transparent; font-weight:var(--fw-semibold); max-width:220px; text-align:right; }
 .doc-name:hover,.doc-name:focus { background:var(--surface2); }
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:var(--h-md); min-width:var(--hit-min); padding:0 var(--sp-3); border-radius:var(--r-md); background:var(--surface2); font-weight:var(--fw-semibold); white-space:nowrap; }
 .btn:hover:not(:disabled) { background:var(--surface3); }
@@ -80,7 +80,7 @@ textarea { width:100%; resize:vertical; line-height:var(--lh-normal); }
 .collapse-head { display:flex; align-items:center; gap:var(--sp-2); min-height:var(--h-lg); padding:0 var(--sp-2) 0 var(--sp-1); border-radius:var(--r-md); }
 .collapse-head:hover { background:var(--surface2); } .collapse-head > span { color:var(--muted); font-size:var(--fs-sm); }
 .collapse-head svg { transition:rotate var(--t-select) var(--ease-out); } .collapse[data-open="true"] .collapse-head svg { rotate:90deg; }
-.collapse[data-open="true"] > .side-collapse { grid-template-rows:1fr; opacity:1; }
+.collapse[data-open="true"] > .side-collapse { grid-template-rows:1fr; opacity:1; visibility:visible; transition-delay:0s; }
 .collapse-body .side-collapse-in { padding:var(--sp-3) 0 var(--sp-1); }
 .size-zone { background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-xl); padding:var(--sp-5); box-shadow:var(--island-shadow); }
 .size-zone .block-head { margin-bottom:var(--sp-4); }
@@ -110,9 +110,11 @@ button.preset:hover { background:var(--surface3); }
 /* Espacios de trabajo */
 .ws { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; padding:0 var(--gap-island) var(--gap-island); }
 .ws-body { flex:1; min-height:0; display:flex; gap:var(--gap-island); }
-/* Opciones contextuales: píldora flotante sobre el lienzo, solo cuando la herramienta las necesita */
-.optionsbar { position:absolute; top:var(--gap-island); left:50%; translate:-50% 0; z-index:12; max-width:calc(100% - 2 * var(--gap-island) - 2 * var(--toolbar-w)); min-height:var(--optionsbar-h); display:flex; align-items:center; gap:var(--sp-4); padding:0 var(--sp-4); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-pill); box-shadow:var(--island-shadow),var(--shadow); overflow-x:auto; scrollbar-width:none; }
-.optionsbar.wrap { flex-wrap:wrap; border-radius:var(--r-xl); padding-top:var(--sp-1); padding-bottom:var(--sp-1); }
+/* Opciones: isla acoplada bajo la barra superior (acciones del espacio). En Foto son contextuales: píldora flotante sobre el lienzo,
+   solo cuando la herramienta activa tiene opciones. */
+.optionsbar { flex:none; min-height:var(--optionsbar-h); display:flex; align-items:center; gap:var(--sp-4); margin-bottom:var(--gap-island); padding:var(--sp-1) var(--sp-4); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-xl); box-shadow:var(--island-shadow); overflow-x:auto; scrollbar-width:none; }
+.optionsbar.wrap { flex-wrap:wrap; }
+.ws-photo .optionsbar { position:absolute; top:var(--gap-island); left:50%; translate:-50% 0; z-index:12; margin:0; max-width:calc(100% - 2 * var(--gap-island) - 2 * var(--toolbar-w)); background:var(--glass-strong); border-radius:var(--r-pill); box-shadow:var(--island-shadow),var(--shadow); }
 .optionsbar:not(:has(> :not(.hint))) { display:none; }
 .optionsbar .hint:only-child { display:none; }
 .optionsbar .hint { margin-left:auto; color:var(--muted); white-space:nowrap; font-size:var(--fs-sm); }

@@ -18,10 +18,10 @@
 .ui-tabs button:hover { color: var(--text); }
 .ui-tabs button.on { color: var(--accent-text); border-bottom-color: var(--accent); }
 .layers.pages { max-height: 120px; }
-.layers.pages li input { flex: 1; min-height: 22px; padding: 0 var(--sp-1); }
+.layers.pages li input { flex: 1; min-height: 28px; padding: 0 var(--sp-1); }
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
 .tree { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-1); max-height: 380px; overflow: auto; }
-.tree-row { display: flex; align-items: center; gap: 4px; height: 26px; padding-right: 4px; border-radius: var(--r-sm); cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+.tree-row { display: flex; align-items: center; gap: 4px; height: 28px; padding-right: 4px; border-radius: var(--r-sm); cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
 .tree-row:hover { background: var(--surface2); }
 .tree-row.on { background: var(--accent-soft); border-color: var(--accent); }
 .tree-row.comp .lname, .tree-row.comp svg { color: #a855f7; }
@@ -39,11 +39,11 @@
 .comp-item:hover { background: var(--surface3); }
 .comp-item em, .style-list em { font-style: normal; color: var(--muted); font-size: var(--fs-xs); }
 .comp-item .lname, .style-list .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.swatch-btn { width: 26px; height: 26px; border-radius: var(--r-xs); border: 1px solid var(--border-strong); flex: none; }
+.swatch-btn { width: 28px; height: 28px; border-radius: var(--r-xs); border: 1px solid var(--border-strong); flex: none; }
 .swatch-btn:hover { box-shadow: 0 0 0 3px var(--accent-ring); }
-.style-name { flex: 1; background: transparent; border-color: transparent; padding: 0 var(--sp-1); min-height: 24px; }
+.style-name { flex: 1; background: transparent; border-color: transparent; padding: 0 var(--sp-1); min-height: 28px; }
 .style-name:hover { background: var(--surface2); }
-.text-style { width: 28px; height: 26px; border-radius: var(--r-xs); background: var(--surface2); font-size: var(--fs-md); flex: none; }
+.text-style { width: 28px; height: 28px; border-radius: var(--r-xs); background: var(--surface2); font-size: var(--fs-md); flex: none; }
 .text-style:hover { background: var(--surface3); }
 .pal-strip { display: flex; height: 28px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--border); }
 .pal-strip i { flex: 1; }

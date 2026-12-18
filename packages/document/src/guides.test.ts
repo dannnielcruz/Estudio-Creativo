@@ -37,7 +37,7 @@ describe("capa de ajuste", () => {
     const d = addLayer(base, l, null);
     const back = validateDocument(JSON.parse(JSON.stringify(d)), FILE_VERSION);
     expect((back.layers[0] as any).adjustsBelow).toBe(true);
-    expect(FILE_VERSION).toBe(11);
+    expect(FILE_VERSION).toBe(12);
   });
 });
 
@@ -46,5 +46,18 @@ describe("imán a la cuadrícula", () => {
     const d = createDocument({ width: 1000, height: 800 });
     expect(snapRect(d, { x: 97, y: 203, width: 31, height: 31 }, 6, 50)).toMatchObject({ dx: 3, dy: -3 });
     expect(snapRect(d, { x: 60, y: 60, width: 20, height: 20 }, 6, 50)).toMatchObject({ dx: 0, dy: 0 });
+  });
+});
+
+describe("giro de capa de pintura", () => {
+  it("se conserva al abrir y se descarta si es múltiplo de 360", () => {
+    const base = createDocument({ width: 100, height: 100 });
+    const asset = { id: "a1", src: "data:image/png;base64,AAAA", width: 1, height: 1, mime: "image/png" } as any;
+    const mk = (rotation: number) => {
+      const l = { ...newAdjustLayer(base), adjustsBelow: undefined, assetId: "a1", rotation };
+      return JSON.parse(JSON.stringify({ ...addLayer({ ...base, assets: { a1: asset } }, l as any, null) }));
+    };
+    expect((validateDocument(mk(33), FILE_VERSION).layers[0] as any).rotation).toBe(33);
+    expect((validateDocument(mk(360), FILE_VERSION).layers[0] as any).rotation).toBeUndefined();
   });
 });

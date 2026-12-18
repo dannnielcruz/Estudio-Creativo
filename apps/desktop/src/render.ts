@@ -331,7 +331,11 @@ function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderO
   if (l.kind === "raster") {
     const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);
-    if (bmp) ctx.drawImage(developedBitmap(l, bmp, !!liveBmp), l.x, l.y, l.width, l.height);
+    if (bmp) {
+      const img = developedBitmap(l, bmp, !!liveBmp);
+      if (l.rotation) { ctx.save(); ctx.translate(l.x + l.width / 2, l.y + l.height / 2); ctx.rotate((l.rotation * Math.PI) / 180); ctx.drawImage(img, -l.width / 2, -l.height / 2, l.width, l.height); ctx.restore(); }
+      else ctx.drawImage(img, l.x, l.y, l.width, l.height);
+    }
   } else if (l.kind === "text") drawText(ctx, l);
   else if (l.kind === "path") drawPathLayer(ctx, l);
   else drawShape(ctx, l);
@@ -375,6 +379,14 @@ export function pickLayer(doc: StudioDocument, px: number, py: number, tol = 4):
     if (l.kind === "raster") {
       const bmp = getBitmap(l.assetId);
       if (!bmp) continue;
+      if (l.rotation) {
+        const cx = l.x + l.width / 2, cy = l.y + l.height / 2, a = (-l.rotation * Math.PI) / 180, dx = px - cx, dy = py - cy;
+        const rx = cx + dx * Math.cos(a) - dy * Math.sin(a), ry = cy + dx * Math.sin(a) + dy * Math.cos(a);
+        const gx = Math.floor((rx - l.x) * (bmp.width / l.width)), gy = Math.floor((ry - l.y) * (bmp.height / l.height));
+        if (gx < 0 || gy < 0 || gx >= bmp.width || gy >= bmp.height) continue;
+        if (bmp.getContext("2d")!.getImageData(gx, gy, 1, 1).data[3] > 12) return l.id;
+        continue;
+      }
       const lx = Math.floor((px - l.x) * (bmp.width / l.width)), ly = Math.floor((py - l.y) * (bmp.height / l.height));
       if (lx < 0 || ly < 0 || lx >= bmp.width || ly >= bmp.height) continue;
       if (bmp.getContext("2d")!.getImageData(lx, ly, 1, 1).data[3] > 12) return l.id;

@@ -62,6 +62,8 @@ export interface RasterLayer extends LayerBase {
   adjustments?: Adjustments;
   /** Capa de ajuste: sin imagen propia, aplica `adjustments` a todo lo que hay debajo (la máscara limita dónde). */
   adjustsBelow?: boolean;
+  /** Giro no destructivo en grados alrededor del centro; el bitmap original no se toca. Ausente = 0. */
+  rotation?: number;
 }
 
 export interface TextLayer extends LayerBase {

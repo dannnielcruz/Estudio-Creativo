@@ -48,3 +48,23 @@ describe("estilos de capa", () => {
     await expect(openProject(bad)).rejects.toBeInstanceOf(InvalidFileError);
   });
 });
+
+describe("SVG con estilos y recorte", () => {
+  it("exporta sombra, brillo y trazo como filtro y el recorte como clipPath", async () => {
+    const { exportSvg, createDocument, addLayer, newPathLayer, ellipsePath, rectPath } = await import("./index");
+    let d = createDocument({ width: 400, height: 300, background: null });
+    const base = newPathLayer({ x: 10, y: 10, subpaths: ellipsePath(100, 80), fill: "#ff0000", fx: { shadow: { enabled: true, color: "#000000", opacity: 0.5, dx: 4, dy: 4, blur: 8 }, glow: { enabled: true, color: "#ffd24a", opacity: 0.8, size: 10 }, stroke: { enabled: true, color: "#ffffff", opacity: 1, width: 3, position: "inside" } } });
+    const top = newPathLayer({ x: 0, y: 0, subpaths: rectPath(200, 50), fill: "#0000ff", clip: true });
+    d = addLayer(addLayer(d, base, null), top, null);
+    const svg = exportSvg(d);
+    expect(svg).toMatch(/<filter id="fx1"[^>]*userSpaceOnUse/);
+    expect(svg).toContain('stdDeviation="4"');
+    expect(svg).toContain('operator="erode"');
+    expect(svg).toMatch(/<clipPath id="cp\d+"><path/);
+    expect(svg).toMatch(/<g clip-path="url\(#cp\d+\)">/);
+    // Sin estilos ni recorte, el SVG no cambia de forma.
+    const plain = exportSvg(addLayer(createDocument({ width: 10, height: 10 }), newPathLayer({ subpaths: rectPath(5, 5) }), null));
+    expect(plain).not.toContain("<filter");
+    expect(plain).not.toContain("clipPath");
+  });
+});

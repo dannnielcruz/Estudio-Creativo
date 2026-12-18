@@ -13,7 +13,7 @@ Auditoría rápida (2026-12-18) de los demás espacios contra la visión (Illust
 | 7   | Video   | Subtítulos y rótulos de texto sincronizados (importar/exportar SRT)                         | Medio–alto | M        | hecho (ADR 0021)                                         |
 | 8   | Video   | LUT de color (.cube) en el clip                                                             | Medio      | M        | hecho (ADR 0022)                                         |
 | 9   | UI      | Variables y modos (temas claro/oscuro) además de estilos                                    | Medio–alto | M–L      | hecho (ADR 0023)                                         |
-| 10  | Todos   | SVG exportado con máscaras de recorte y efectos                                             | Medio      | M        | pendiente                                                |
+| 10  | Todos   | SVG exportado con máscaras de recorte y efectos                                             | Medio      | M        | hecho (ADR 0024)                                         |
 
 Un PR pequeño por bloque, con E2E del flujo y docs al día, como en `docs/brechas.md`.
 

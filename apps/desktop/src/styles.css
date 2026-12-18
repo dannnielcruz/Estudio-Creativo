@@ -287,3 +287,4 @@ label.opt { min-height:var(--hit-min); }
 .guide-line { stroke:#06b6d4; stroke-width:1; }
 .snap-line { stroke:#ec4899; stroke-width:1; }
 .guide-hit { stroke:transparent; pointer-events:stroke; }
+.proof { pointer-events:none; }

@@ -1,0 +1,38 @@
+# Brechas frente a la visión (auditoría 2026-12-18)
+
+Auditoría del código en `main` contra la visión: un estudio completo con la estructura de Photoshop/Illustrator/Lightroom/Premiere/After Effects/Figma, un proyecto compartido entre espacios, y todo lo necesario para contenido de marca.
+
+**Lo que ya está bien:** switch de espacios en un clic con el mismo documento, Revelado no destructivo (curvas, HSL), Vector (plumas, nodos, degradados, alinear), Video y Motion con exportación real, UI/Web, kit de marca, Contenido (redes e íconos), IA de imágenes, nube por carpeta y por cuenta, formato `.estudio` v5, sistema visual propio.
+
+**Dónde está el hueco más grande: el espacio Foto.** Hoy tiene capas (mezcla, opacidad, bloqueo, reordenar), pincel y borrador con dureza y opacidad, texto básico, formas, recortar y selección **solo rectangular**. Para quien viene de Photoshop eso se queda corto.
+
+Impacto = qué tanto frena a un profesional. Esfuerzo: S ≈ medio día, M ≈ 1–2 días, L ≈ varios días.
+
+| #   | Hueco                                                                                                                      | Impacto    | Esfuerzo | Bloque           |
+| --- | -------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- | ---------------- |
+| 1   | Foto: cuentagotas, bote de pintura y degradado, voltear/rotar, transformar (escala + ángulo), tamaño de imagen y de lienzo | Alto       | M        | **1**            |
+| 2   | Foto: selecciones reales (elipse, lazo, varita mágica, pluma, invertir, ampliar/contraer) como máscara por píxel           | Muy alto   | M–L      | 2                |
+| 3   | Foto: máscaras de capa y recorte de capa (clipping); requiere `.estudio` v6                                                | Muy alto   | M        | 3                |
+| 4   | Foto: filtros (desenfoque gaussiano/movimiento, nitidez, ruido, pixelar, relieve) y capas de ajuste                        | Alto       | M–L      | 4                |
+| 5   | Foto: clonar, difuminar, esquivar/quemar, pincel de curación; estilos de capa (sombra, trazo, brillo)                      | Alto       | L        | 5                |
+| 6   | Texto: interlineado, espaciado, texto en trazado, rotación libre; Vector: texto y rotación libre                           | Medio–alto | M        | 6                |
+| 7   | Vector: booleanos con curvas reales (hoy dan polilíneas)                                                                   | Medio      | L        | 7                |
+| 8   | UI/Web: auto-layout con envoltura (wrap)                                                                                   | Medio      | M        | 7                |
+| 9   | IA: escalar y vectorizar imágenes                                                                                          | Medio      | M        | 8                |
+| 10  | Reglas, guías y cuadrícula en Foto; objetos inteligentes; modo CMYK/perfiles de color                                      | Medio–bajo | L        | después          |
+| 11  | Lienzo de Foto: copiar/pegar entre capas y desde el portapapeles                                                           | Medio      | S        | bloque 1 si cabe |
+
+## Orden de trabajo
+
+Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2E en verde. Los bloques 1 y 2 no tocan el formato de archivo; el 3 sube `.estudio` a v6 con migración.
+
+## Estado
+
+- [x] Bloque 1 — Foto: cuentagotas, bote, degradado, voltear/girar, transformar, tamaño de imagen y lienzo
+- [ ] Bloque 2 — selecciones
+- [ ] Bloque 3 — máscaras
+- [ ] Bloque 4 — filtros y capas de ajuste
+- [ ] Bloque 5 — retoque y estilos
+- [ ] Bloque 6 — texto
+- [ ] Bloque 7 — Vector/UI
+- [ ] Bloque 8 — IA

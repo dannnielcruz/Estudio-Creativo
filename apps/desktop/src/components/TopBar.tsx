@@ -9,6 +9,7 @@ import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
 import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
+import { flipActive, rotateActive90, usePhotoDialog } from "../photoOps";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -63,6 +64,17 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
+            {workspace === "foto" && (
+              <Menu testid="image-menu" trigger={<>Imagen</>} items={[
+                { label: "Voltear capa horizontal", onClick: () => flipActive("h"), testid: "img-flip-h" },
+                { label: "Voltear capa vertical", onClick: () => flipActive("v"), testid: "img-flip-v" },
+                { label: "Girar capa 90° a la derecha", onClick: () => rotateActive90(1), testid: "img-rot-cw" },
+                { label: "Girar capa 90° a la izquierda", onClick: () => rotateActive90(-1), testid: "img-rot-ccw" },
+                { label: "Transformar capa…", onClick: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
+                { label: "Tamaño de imagen…", onClick: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size" },
+                { label: "Tamaño de lienzo…", onClick: () => usePhotoDialog.getState().open("canvasSize"), testid: "img-canvas" },
+              ]} />
+            )}
             <button className="btn" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
             <SaveStatus />
             <button className="btn" onClick={onSave}><Icon name="save" size={16} /> Guardar</button>

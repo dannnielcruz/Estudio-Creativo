@@ -255,3 +255,11 @@ kbd { padding:1px 6px; border-radius:5px; border:1px solid var(--border); backgr
 
 small { font-size:var(--fs-sm); }
 label.opt { min-height:var(--hit-min); }
+
+/* Foto: diálogos de transformación y tamaño */
+.photo-dialog { width: min(360px, 100%); }
+.photo-fields { display: flex; flex-direction: column; gap: var(--sp-3); }
+.photo-fields .opt input[type="number"] { width: 96px; }
+.anchor-grid { display: grid; grid-template-columns: repeat(3, 28px); gap: var(--sp-1); }
+.anchor-grid button { height: 28px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface); }
+.anchor-grid button.on { background: var(--accent); border-color: var(--accent); }

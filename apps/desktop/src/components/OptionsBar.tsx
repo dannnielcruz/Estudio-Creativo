@@ -18,6 +18,9 @@ export function OptionsBar() {
     text: "Haz clic en el lienzo para añadir texto.",
     zoom: "Clic para acercar, Alt+clic para alejar.",
     hand: "Arrastra para mover la vista. También: barra espaciadora.",
+    eyedropper: "Clic toma el color de la imagen como color principal; Alt+clic, como color de fondo.",
+    bucket: "Clic rellena la zona contigua de la capa activa con el color principal.",
+    gradient: "Arrastra para trazar el degradado del color principal al de fondo.",
     crop: "Arrastra el área a conservar y pulsa Enter.",
   };
   return (
@@ -30,6 +33,16 @@ export function OptionsBar() {
       </>)}
       {tool === "eraser" && (<>
         <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />
+        <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+      </>)}
+      {tool === "bucket" && (<>
+        <Slider label="Tolerancia" value={o.bucketTolerance} min={0} max={128} onChange={(v) => setOptions({ bucketTolerance: v })} />
+        <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+      </>)}
+      {tool === "gradient" && (<>
+        <div className="seg sm">
+          {(["linear", "radial"] as const).map((t) => <button key={t} className={o.gradientType === t ? "on" : ""} onClick={() => setOptions({ gradientType: t })}>{t === "linear" ? "Lineal" : "Radial"}</button>)}
+        </div>
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
       {tool === "text" && (<>

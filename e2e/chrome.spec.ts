@@ -17,17 +17,18 @@ test.describe("chrome Tinta y luz", () => {
     await boot(page);
     await createFromHome(page);
     const trigger = page.getByRole("button", { name: "Exportar" });
-    await expect(page.locator(".menu-pop[role=menu]")).toBeHidden();
+    const pop = page.locator(".menu", { has: trigger }).locator(".menu-pop[role=menu]");
+    await expect(pop).toBeHidden();
     await trigger.hover(); // el hover NO abre
-    await expect(page.locator(".menu-pop[role=menu]")).toBeHidden();
+    await expect(pop).toBeHidden();
     await trigger.click();
-    const items = page.getByRole("menuitem");
+    const items = pop.getByRole("menuitem");
     await expect(items).toHaveCount(2);
     await expect(items.first()).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(page.locator(".menu-pop[role=menu]")).toBeHidden();
+    await expect(pop).toBeHidden();
     await expect(trigger).toBeFocused();
   });
 

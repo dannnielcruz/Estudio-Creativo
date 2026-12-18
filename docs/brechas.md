@@ -44,3 +44,4 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 9 — Foto: copiar, cortar y pegar la selección (Ctrl+C/X/V y menú Editar); pega como capa nueva en su sitio o importa la imagen del sistema
 - [x] Bloque 10 — Foto: reglas, guías arrastrables (se guardan, `.estudio` v10, ADR 0012) e imán al mover. Pendiente: cuadrícula, objetos inteligentes, CMYK
 - [x] Bloque 11 — Foto: capas de ajuste no destructivas (Revelado sobre todo lo de abajo, con máscara y opacidad; `.estudio` v11, ADR 0013). Pendiente: capas de ajuste de color por tipo (niveles, tono/saturación como capas separadas), cuadrícula, objetos inteligentes, CMYK
+- [x] Bloque 12 — Foto: cuadrícula (10/50/100 px) con imán; confirmado que Contenido y Motion respetan las capas de ajuste (ADR 0013 al día). Sin cambios de formato

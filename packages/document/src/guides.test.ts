@@ -40,3 +40,11 @@ describe("capa de ajuste", () => {
     expect(FILE_VERSION).toBe(11);
   });
 });
+
+describe("imán a la cuadrícula", () => {
+  it("pega el borde al múltiplo más cercano dentro de la tolerancia", () => {
+    const d = createDocument({ width: 1000, height: 800 });
+    expect(snapRect(d, { x: 97, y: 203, width: 31, height: 31 }, 6, 50)).toMatchObject({ dx: 3, dy: -3 });
+    expect(snapRect(d, { x: 60, y: 60, width: 20, height: 20 }, 6, 50)).toMatchObject({ dx: 0, dy: 0 });
+  });
+});

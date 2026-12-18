@@ -39,16 +39,16 @@ export function clearGuides(doc: StudioDocument): StudioDocument {
 /**
  * Imán: ajusta un rectángulo en movimiento para que sus bordes o su centro caigan sobre una guía,
  * el borde del lienzo o su centro, si quedan a menos de `tol` píxeles. Devuelve el desplazamiento a sumar y las
- * líneas activas (para dibujarlas).
+ * líneas activas (para dibujarlas). Con `grid` > 0 también se pega a la cuadrícula (múltiplos de `grid`).
  */
 export function snapRect(
-  doc: StudioDocument, r: { x: number; y: number; width: number; height: number }, tol: number,
+  doc: StudioDocument, r: { x: number; y: number; width: number; height: number }, tol: number, grid = 0,
 ): { dx: number; dy: number; x: number | null; y: number | null } {
   const xs = [0, doc.width / 2, doc.width, ...(doc.guides ?? []).filter((g) => g.axis === "x").map((g) => g.pos)];
   const ys = [0, doc.height / 2, doc.height, ...(doc.guides ?? []).filter((g) => g.axis === "y").map((g) => g.pos)];
   const pick = (edges: number[], targets: number[]) => {
     let best: { d: number; t: number } | null = null;
-    for (const e of edges) for (const t of targets) {
+    for (const e of edges) for (const t of grid > 0 ? [...targets, Math.round(e / grid) * grid] : targets) {
       const d = t - e;
       if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t };
     }

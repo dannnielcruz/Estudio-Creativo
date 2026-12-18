@@ -73,5 +73,22 @@ test("Foto: reglas, guías arrastrables, imán al mover y guardado de guías", a
   await page.getByTestId("edit-menu").click();
   await page.getByTestId("edit-clear-guides").click();
   await expect.poll(async () => ((await app(page)).doc.guides ?? []).length).toBe(0);
+
+  // Cuadrícula: se muestra y hace de imán.
+  await expect(page.getByTestId("photo-grid")).toHaveCount(0);
+  await page.getByTestId("edit-menu").click();
+  await page.getByTestId("edit-grid").click();
+  await expect(page.getByTestId("photo-grid")).toBeVisible();
+  expect((await app(page)).gridSize).toBe(50);
+  const c = await to(155, 140);
+  const gx = (await to(155 + 4, 140)).x - c.x;
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + gx, c.y, { steps: 6 });
+  await page.mouse.up();
+  expect((await layerX()) % 50).toBe(0);
+  await page.getByTestId("edit-menu").click();
+  await page.getByTestId("edit-grid").click();
+  await expect(page.getByTestId("photo-grid")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

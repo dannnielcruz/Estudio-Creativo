@@ -49,6 +49,9 @@ interface AppState {
   selMask: Mask | null;
   /** Reglas, guías e imán de Foto (estado de sesión; las guías sí van en el documento). */
   showRulers: boolean;
+  /** Cuadrícula de Foto: 0 = oculta, si no el paso en px (también hace de imán). */
+  gridSize: number;
+  setGridSize(n: number): void;
   setShowRulers(v: boolean): void;
   /** Qué se edita con pincel, borrador y degradado en la capa activa: sus píxeles o su máscara. */
   editTarget: "layer" | "mask";
@@ -168,7 +171,7 @@ export const useApp = create<AppState>((set, get) => {
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, showRulers: false, editTarget: "layer", cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
@@ -196,6 +199,7 @@ export const useApp = create<AppState>((set, get) => {
     setOptions(o) { set({ options: { ...get().options, ...o } }); },
     setColors(c) { set({ fg: c.fg ?? get().fg, bg: c.bg ?? get().bg }); },
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
+    setGridSize(n) { set({ gridSize: Math.max(0, Math.round(n)) }); },
     setShowRulers(v) { set({ showRulers: v }); },
     setSelection(r) { set({ selection: r, selMask: null }); },
     setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },

@@ -1,5 +1,7 @@
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
+import { Icon } from "./Icon";
+import { usePalette } from "../search/paletteStore";
 import { Menu } from "../chrome/Menu";
 import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
@@ -11,7 +13,10 @@ import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 
-/** Menús de Foto (Capa, Filtro, Seleccionar, Imagen): flotan junto a las opciones de la herramienta. */
+/** Etiqueta de menú: ícono + nombre + flecha, para que se lea como menú desplegable. */
+const T = ({ icon, label }: { icon: string; label: string }) => <><Icon name={icon} size={15} />{label}<span className="menu-caret"><Icon name="chevron" size={12} /></span></>;
+
+/** Barra de menús de Foto (Capa, Filtro, Seleccionar, Editar, Imagen): fila fija sobre el lienzo, siempre visible. */
 export function PhotoMenus() {
   const doc = useApp((s) => s.doc);
   const showRulers = useApp((s) => s.showRulers);
@@ -22,11 +27,11 @@ export function PhotoMenus() {
   const activeId = useApp((s) => s.activeLayerId);
   if (!doc) return null;
   return (
-    <div className="photo-menus" role="toolbar" aria-label="Menús de Foto">
+    <nav className="photo-menus menubar" role="menubar" aria-label="Menús de Foto" data-testid="photo-menubar">
       {(() => {
         const lay = doc.layers.find((x) => x.id === activeId);
         return (
-          <Menu testid="layer-menu" trigger={<>Capa</>} items={[
+          <Menu testid="layer-menu" trigger={<T icon="list" label="Capa" />} items={[
             { label: "Convertir en objeto inteligente", onClick: convertToSmart, testid: "layer-smart", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.smart },
             { label: "Vincular a archivo… (escritorio)", onClick: () => void linkSmartToFile(), testid: "layer-smart-link", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.adjustsBelow },
             { label: "Actualizar vínculos", onClick: () => void syncLinks(true), testid: "layer-smart-sync", disabled: !doc.layers.some((x) => x.kind === "raster" && x.link) },
@@ -47,8 +52,8 @@ export function PhotoMenus() {
           ]} />
         );
       })()}
-      <Menu testid="filter-menu" trigger={<>Filtro</>} items={FILTERS.map((f) => ({ label: f.label + (f.params.length ? "…" : ""), onClick: () => useFilterDialog.getState().open(f.id), testid: "filter-" + f.id }))} />
-      <Menu testid="select-menu" trigger={<>Seleccionar</>} items={[
+      <Menu testid="filter-menu" trigger={<T icon="sparkle" label="Filtro" />} items={FILTERS.map((f) => ({ label: f.label + (f.params.length ? "…" : ""), onClick: () => useFilterDialog.getState().open(f.id), testid: "filter-" + f.id }))} />
+      <Menu testid="select-menu" trigger={<T icon="marquee" label="Seleccionar" />} items={[
         { label: "Todo", onClick: () => useApp.getState().setSelection({ x: 0, y: 0, width: doc.width, height: doc.height }), testid: "sel-all" },
         { label: "Deseleccionar", onClick: () => useApp.getState().setSelection(null), testid: "sel-none" },
         { label: "Invertir selección", onClick: () => invertSelection(), testid: "sel-invert" },
@@ -56,9 +61,10 @@ export function PhotoMenus() {
         { label: "Contraer…", onClick: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
         { label: "Suavizar bordes…", onClick: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
       ]} />
-      <Menu testid="edit-menu" trigger={<>Editar</>} items={[
+      <Menu testid="edit-menu" trigger={<T icon="pen" label="Editar" />} items={[
         { label: "Copiar (Ctrl+C)", onClick: () => copySelection(false), testid: "edit-copy" },
         { label: "Cortar (Ctrl+X)", onClick: () => copySelection(true), testid: "edit-cut" },
+        { label: "Pegar (Ctrl+V)", onClick: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
         { label: showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", onClick: () => useApp.getState().setShowRulers(!showRulers), testid: "edit-rulers" },
         { label: s_grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", onClick: () => useApp.getState().setGridSize(s_grid ? 0 : 50), testid: "edit-grid" },
         { label: "Cuadrícula de 10 px", onClick: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
@@ -68,9 +74,8 @@ export function PhotoMenus() {
         { label: iccName ? `Perfil CMYK: ${iccName} (cambiar…)` : "Cargar perfil CMYK (.icc)…", onClick: () => void loadIccFromPicker(), testid: "edit-icc-load" },
         { label: "Quitar perfil CMYK (volver a la aproximación)", onClick: () => useIcc.getState().clear(), testid: "edit-icc-clear", disabled: !iccName },
         { label: "Borrar todas las guías", onClick: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc.guides?.length },
-        { label: "Pegar (Ctrl+V)", onClick: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
       ]} />
-      <Menu testid="image-menu" trigger={<>Imagen</>} items={[
+      <Menu testid="image-menu" trigger={<T icon="image" label="Imagen" />} items={[
         { label: "Voltear capa horizontal", onClick: () => flipActive("h"), testid: "img-flip-h" },
         { label: "Voltear capa vertical", onClick: () => flipActive("v"), testid: "img-flip-v" },
         { label: "Girar capa 90° a la derecha", onClick: () => rotateActive90(1), testid: "img-rot-cw" },
@@ -81,6 +86,8 @@ export function PhotoMenus() {
         { label: "Escalar imagen ×4 (con nitidez)", onClick: () => upscaleImage(4), testid: "img-up4" },
         { label: "Tamaño de lienzo…", onClick: () => usePhotoDialog.getState().open("canvasSize"), testid: "img-canvas" },
       ]} />
-    </div>
+    <span className="grow" />
+      <button className="btn menubar-search" onClick={() => usePalette.getState().show()} title="Buscar cualquier función (Ctrl/⌘ K)"><Icon name="search" size={15} /> ¿Buscas algo? <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
+    </nav>
   );
 }

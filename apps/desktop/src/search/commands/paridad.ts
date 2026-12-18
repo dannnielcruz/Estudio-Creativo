@@ -2,6 +2,7 @@ import { defineCommands } from "../registry";
 import { goSpace } from "./general";
 import { cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { toggleMarker } from "../../video/videoStore";
+import { useApp } from "../../store";
 import type { Command } from "../types";
 
 const vec = { space: "vector" as const, needsDoc: true, group: "Capa" as const };
@@ -12,6 +13,7 @@ defineCommands(<Command[]>[
   { id: "vector.desplazar", title: "Desplazar trazado", hint: "Copia ensanchada o encogida de la forma", ...vec, keywords: "offset path contorno paralelo agrandar achicar forma inset outset borde", run: () => offsetSelection(8) },
   { id: "vector.simplificar", title: "Simplificar trazado", hint: "Menos nodos, misma forma", ...vec, keywords: "simplify reducir puntos nodos limpiar curva suavizar trazo", run: () => simplifySelection(2) },
   { id: "vector.tijeras", title: "Cortar trazado en los nodos", hint: "Tijeras (Selección directa)", ...vec, keywords: "scissors tijeras cortar path dividir abrir trazado nodo knife", run: cutSelectedNodes },
+  { id: "foto.pinceles", title: "Preajustes de pincel y estabilizador", hint: "Aerógrafo, lápiz, tinta, marcador", space: "foto", needsDoc: true, group: "Herramienta", keywords: "brush presets pinceles aerografo airbrush lapiz pencil tinta ink marcador marker estabilizador suavizado stabilizer smoothing lazy mouse presion pressure wacom tableta espaciado", run: () => { const s = useApp.getState(); if (s.workspace !== "foto") s.switchWorkspace("foto"); useApp.getState().setTool("brush"); } },
   { id: "video.marcador", title: "Poner o quitar marcador", hint: "En el cabezal de la línea de tiempo", ...vid, shortcut: "M", keywords: "marker marcador bandera senalar punto cabezal capitulo beat sincronizar musica", run: () => { goSpace("video"); toggleMarker(); } },
   { id: "video.mezcla", title: "Modo de mezcla del clip", hint: "Multiplicar, trama, superponer…", ...vid, keywords: "blend mode multiply screen overlay mezcla capas superponer multiplicar transparencia doble exposicion", run: () => goSpace("video") },
   { id: "video.recorte-bordes", title: "Recortar bordes del clip", hint: "Quita franjas por lado", ...vid, keywords: "crop clip recortar bordes barras negras letterbox encuadre", run: () => goSpace("video") },

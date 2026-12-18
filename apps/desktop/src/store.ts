@@ -20,6 +20,8 @@ export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
   brushSize: number; brushHardness: number; brushOpacity: number;
+  /** Separación entre sellos (% del tamaño), estabilizador (0..95) y presión de lápiz sobre el tamaño. */
+  brushSpacing: number; brushSmoothing: number; brushPressure: boolean;
   eraserSize: number;
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
@@ -178,7 +180,7 @@ export const useApp = create<AppState>((set, get) => {
     activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
-      brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, eraserSize: 40,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,

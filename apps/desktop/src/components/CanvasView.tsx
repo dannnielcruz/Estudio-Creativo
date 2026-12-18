@@ -6,6 +6,7 @@ import {
 import { useApp, type Rect } from "../store";
 import { addGuide, cmykLabel, moveGuide, proofImageData, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
 import { Rulers, guideKey } from "./Rulers";
+import { iccPixelCmyk, iccProofRgba, iccReady, useIcc } from "../icc";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
@@ -79,7 +80,8 @@ export function CanvasView() {
     const ctx = p.getContext("2d", { willReadFrequently: true })!;
     ctx.clearRect(0, 0, p.width, p.height); ctx.drawImage(c, 0, 0);
     const img = ctx.getImageData(0, 0, p.width, p.height);
-    proofImageData(img.data); ctx.putImageData(img, 0, 0);
+    if (iccReady()) iccProofRgba(img.data); else proofImageData(img.data);
+    ctx.putImageData(img, 0, 0);
   };
   const draw = useCallback((dirty?: Rect) => {
     if (dirty) pendingDirty.current = union(pendingDirty.current, dirty); else fullRedraw.current = true;
@@ -100,7 +102,8 @@ export function CanvasView() {
 
   useEffect(() => { if (doc) void ensureAssets(doc).then(() => draw()); draw(); }, [doc, draw]);
   useEffect(() => onBitmapLoaded(() => draw()), [draw]);
-  useEffect(() => { draw(); }, [s.proofCmyk, draw]);
+  const iccOn = useIcc((x) => x.ready);
+  useEffect(() => { draw(); }, [s.proofCmyk, iccOn, draw]);
 
   // Ajustar a la ventana
   const fit = useCallback(() => {
@@ -520,7 +523,7 @@ export function CanvasView() {
 function cmykAt(c: HTMLCanvasElement | null, x: number, y: number): string {
   if (!c || x < 0 || y < 0 || x >= c.width || y >= c.height) return "";
   const [r, g, b, a] = c.getContext("2d")!.getImageData(x, y, 1, 1).data;
-  return a < 8 ? "" : cmykLabel(rgbToCmyk(r, g, b));
+  return a < 8 ? "" : cmykLabel(iccReady() ? iccPixelCmyk(r, g, b) : rgbToCmyk(r, g, b));
 }
 
 function isTyping(e: KeyboardEvent) {

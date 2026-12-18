@@ -15,6 +15,7 @@ import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { ContentWorkspace } from "./content/ContentWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBitmap, exportBlob } from "./render";
+import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
 import { encodeTiffCmyk } from "@estudio/document";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
@@ -41,6 +42,7 @@ export default function App() {
   const { focus, panelCollapsed } = useChrome();
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => { void restoreIcc(); }, []);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
@@ -71,8 +73,10 @@ export default function App() {
       if (t === "tiff") {
         const flat = await exportBitmap(d);
         const px = flat.getContext("2d")!.getImageData(0, 0, flat.width, flat.height);
-        const blob = new Blob([encodeTiffCmyk(px.data, flat.width, flat.height) as BlobPart], { type: "image/tiff" });
-        if (await saveFile({ blob, defaultName: `${d.name}.tif`, filterName: "TIFF CMYK", extensions: ["tif"] })) useApp.getState().toast("Exportado como TIFF CMYK (conversión aproximada, sin perfil ICC)");
+        const icc = iccReady() ? useIcc.getState().profile : null;
+        const tiff = icc ? encodeTiffCmyk(px.data, flat.width, flat.height, 300, { cmyk: iccRgbaToCmyk(px.data), icc: icc.bytes }) : encodeTiffCmyk(px.data, flat.width, flat.height);
+        const blob = new Blob([tiff as BlobPart], { type: "image/tiff" });
+        if (await saveFile({ blob, defaultName: `${d.name}.tif`, filterName: "TIFF CMYK", extensions: ["tif"] })) useApp.getState().toast(icc ? `Exportado como TIFF CMYK con el perfil ${icc.name}` : "Exportado como TIFF CMYK (conversión aproximada: carga un perfil ICC en Editar para una conversión real)");
         return;
       }
       const blob = await exportBlob(d, t === "png" ? "image/png" : "image/jpeg");

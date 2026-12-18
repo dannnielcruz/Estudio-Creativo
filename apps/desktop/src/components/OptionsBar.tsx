@@ -25,6 +25,9 @@ export function OptionsBar() {
     bucket: "Clic rellena la zona contigua de la capa activa con el color principal.",
     gradient: "Arrastra para trazar el degradado del color principal al de fondo.",
     clone: "Alt+clic elige el origen; luego pinta para copiar esa zona.",
+    spot: "Pinta sobre una mancha o grano: se rellena con lo que la rodea.",
+    heal: "Alt+clic elige el origen; pinta: copia la textura pero conserva la luz y el color de destino.",
+    redeye: "Clic o arrastra sobre la pupila roja para neutralizarla.",
     smudge: "Arrastra para difuminar y mezclar los colores.",
     dodge: "Arrastra para aclarar (esquivar) u oscurecer (quemar) la capa.",
     crop: "Arrastra el área a conservar y pulsa Enter.",
@@ -45,7 +48,7 @@ export function OptionsBar() {
         <Slider label="Tolerancia" value={o.bucketTolerance} min={0} max={128} onChange={(v) => setOptions({ bucketTolerance: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
-      {(tool === "clone" || tool === "smudge" || tool === "dodge") && (<>
+      {(tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") && (<>
         {tool === "dodge" && <div className="seg sm">
           {(["dodge", "burn"] as const).map((m) => <button key={m} className={o.dodgeMode === m ? "on" : ""} onClick={() => setOptions({ dodgeMode: m })}>{m === "dodge" ? "Esquivar" : "Quemar"}</button>)}
         </div>}

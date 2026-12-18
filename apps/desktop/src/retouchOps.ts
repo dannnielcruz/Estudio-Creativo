@@ -1,4 +1,4 @@
-import { maskAt, stampClone, stampDodgeBurn, stampSmudge, type Cover, type Region } from "@estudio/document";
+import { gaussianBlur, maskAt, stampClone, stampDodgeBurn, stampHeal, stampRedEye, stampSmudge, stampSpot, type Cover, type Region } from "@estudio/document";
 import { createCanvas } from "./render";
 import { useApp, type Rect } from "./store";
 
@@ -6,9 +6,9 @@ import { useApp, type Rect } from "./store";
 export const cloneSource: { x: number; y: number; set: boolean; offset: { x: number; y: number } | null } = { x: 0, y: 0, set: false, offset: null };
 export function setCloneSource(x: number, y: number) { cloneSource.x = x; cloneSource.y = y; cloneSource.offset = null; cloneSource.set = true; }
 
-export type RetouchTool = "clone" | "smudge" | "dodge";
+export type RetouchTool = "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye";
 export interface RetouchSession {
-  tool: RetouchTool; work: HTMLCanvasElement; img: ImageData; snap: Uint8ClampedArray | null;
+  tool: RetouchTool; work: HTMLCanvasElement; img: ImageData; snap: Uint8ClampedArray | null; lp: Uint8ClampedArray | null;
   ox: number; oy: number; last: { x: number; y: number }; dirty: Rect | null; offset: { x: number; y: number } | null; p0: { x: number; y: number };
 }
 
@@ -22,13 +22,16 @@ function coverOf(ox: number, oy: number): Cover | undefined {
 
 export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, width: number, height: number, ox: number, oy: number, p: { x: number; y: number }): RetouchSession | null {
   const st = useApp.getState();
-  if (tool === "clone" && !cloneSource.set) { st.toast("Alt+clic para elegir el origen del sello.", "info"); return null; }
+  if ((tool === "clone" || tool === "heal") && !cloneSource.set) { st.toast("Alt+clic para elegir el origen del sello.", "info"); return null; }
   const work = createCanvas(width, height); const ctx = work.getContext("2d", { willReadFrequently: true })!;
   if (base) ctx.drawImage(base, 0, 0, width, height);
   const img = ctx.getImageData(0, 0, width, height);
-  const offset = tool === "clone" ? (cloneSource.offset ?? { x: cloneSource.x - p.x, y: cloneSource.y - p.y }) : null;
-  if (tool === "clone") cloneSource.offset = offset;
-  return { tool, work, img, snap: tool === "clone" ? new Uint8ClampedArray(img.data) : null, ox, oy, last: p, dirty: null, offset, p0: p };
+  const usesSource = tool === "clone" || tool === "heal";
+  const offset = usesSource ? (cloneSource.offset ?? { x: cloneSource.x - p.x, y: cloneSource.y - p.y }) : null;
+  if (usesSource) cloneSource.offset = offset;
+  const snap = usesSource ? new Uint8ClampedArray(img.data) : null;
+  const lp = tool === "heal" && snap ? gaussianBlur(new Uint8ClampedArray(snap), width, height, Math.max(2, Math.round(st.options.retouchSize / 4))) : null;
+  return { tool, work, img, snap, lp, ox, oy, last: p, dirty: null, offset, p0: p };
 }
 
 /** Aplica sellos desde el último punto hasta `p` (coordenadas locales de la capa). Devuelve la zona tocada. */
@@ -45,6 +48,9 @@ export function retouchTo(s: RetouchSession, p: { x: number; y: number }, first:
     const cx = first ? p.x : s.last.x + (dx * i) / n, cy = first ? p.y : s.last.y + (dy * i) / n;
     const px = first ? cx : s.last.x + (dx * (i - 1)) / n, py = first ? cy : s.last.y + (dy * (i - 1)) / n;
     if (s.tool === "clone" && s.snap && s.offset) stampClone(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
+    else if (s.tool === "heal" && s.snap && s.lp && s.offset) stampHeal(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, s.lp, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
+    else if (s.tool === "spot") stampSpot(full, cx, cy, r, o.brushHardness, 1, cover);
+    else if (s.tool === "redeye") stampRedEye(full, cx, cy, r, o.brushHardness, Math.max(strength, 0.8), cover);
     else if (s.tool === "smudge") {
       if (!first) {
         const bx = Math.max(0, Math.floor(Math.min(cx, px) - r) - 2), by = Math.max(0, Math.floor(Math.min(cy, py) - r) - 2);

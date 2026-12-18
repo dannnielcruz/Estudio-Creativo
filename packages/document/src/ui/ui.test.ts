@@ -331,3 +331,30 @@ describe("demo y serialización", () => {
     expect(baked.nodes[inicio.children[0]].sizeW).toBe("fixed");
   });
 });
+
+describe("modos de color", () => {
+  it("resuelve por modo activo, por frame y por instancia, y limpia al quitar un modo", async () => {
+    const { addMode, setActiveMode, setColorInMode, setNodeMode, removeMode, tokensCss } = await import("../index");
+    const { normalizeUi } = await import("./normalize");
+    let ui = createUiData();
+    const f = newUiNode("frame", { w: 100, h: 100 }), r = newUiNode("rect"), g = newUiNode("frame", { w: 100, h: 100 }), r2 = newUiNode("rect");
+    ui = addNode(addNode(addNode(addNode(ui, f, null), r, f.id), g, null), r2, g.id);
+    const s = addColorStyle(ui, "Texto base", "#ffffff"); ui = applyStyle(applyStyle(s.ui, r.id, "fill", s.id), r2.id, "fill", s.id);
+    const m = addMode(ui, "Oscuro"); ui = setColorInMode(m.ui, s.id, m.id, "#000000");
+    expect(resolveNode(ui, f.id)!.children[0].node.fill).toBe("#ffffff");
+    ui = setActiveMode(ui, m.id);
+    expect(resolveNode(ui, f.id)!.children[0].node.fill).toBe("#000000");
+    ui = setNodeMode(ui, g.id, ui.styles.modes[0].id);
+    expect(resolveNode(ui, g.id)!.children[0].node.fill).toBe("#ffffff");
+    expect(tokensCss(ui)).toContain("--texto-base: #ffffff;");
+    expect(tokensCss(ui)).toContain('[data-modo="oscuro"]');
+    const norm = normalizeUi(JSON.parse(JSON.stringify(ui)));
+    expect(norm.styles.modes).toHaveLength(2);
+    expect(norm.styles.colors[s.id].modes![m.id]).toBe("#000000");
+    const back = removeMode(ui, m.id);
+    expect(back.styles.activeMode).toBe(back.styles.modes[0].id);
+    expect(back.styles.colors[s.id].modes).toBeUndefined();
+    expect(removeMode(back, back.styles.modes[0].id)).toBe(back);
+    expect(normalizeUi({ pages: [], nodes: {}, styles: {} }).styles.modes).toHaveLength(1);
+  });
+});

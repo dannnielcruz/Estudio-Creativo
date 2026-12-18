@@ -110,6 +110,8 @@ export interface UiNode {
   interactions: Interaction[];
   /** Frame de inicio del prototipo. */
   flowStart?: boolean;
+  /** Fija el modo de variables de este nodo y de todo lo que contiene (anula el modo activo). */
+  mode?: string;
 }
 
 export interface UiPage { id: string; name: string; roots: string[] }
@@ -125,7 +127,16 @@ export interface UiComponent {
 }
 export interface UiComponentSet { id: string; name: string; props: Record<string, string[]> }
 
-export interface ColorStyle { id: string; name: string; value: Paint; source?: { kind: "marca"; index: number } }
+export interface ColorStyle {
+  id: string; name: string;
+  /** Valor en el primer modo (el predeterminado). */
+  value: Paint;
+  /** Valores de los demás modos (por id de modo); si falta, vale `value`. */
+  modes?: Record<string, Paint>;
+  source?: { kind: "marca"; index: number };
+}
+/** Modo de variables (por ejemplo Claro / Oscuro). El primero es el predeterminado. */
+export interface UiMode { id: string; name: string }
 export interface TextStyle {
   id: string; name: string; fontFamily: string; fontSize: number; fontWeight: FontWeight; lineHeight: number; letterSpacing: number;
 }
@@ -136,6 +147,10 @@ export interface UiStyles {
   colors: Record<string, ColorStyle>;
   texts: Record<string, TextStyle>;
   effects: Record<string, EffectStyle>;
+  /** Modos de los estilos de color (variables). Siempre hay al menos uno. */
+  modes: UiMode[];
+  /** Modo con el que se ve todo el diseño; un frame puede fijar el suyo con `UiNode.mode`. */
+  activeMode: string;
   /** Paleta de Marca de la que provienen los estilos vinculados. */
   brand: { base: string; harmony: Harmony } | null;
 }

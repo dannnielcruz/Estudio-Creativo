@@ -1,5 +1,6 @@
 import { newUiNode } from "./model";
-import type { UiData } from "./types";
+import { DEFAULT_MODE } from "./modes";
+import type { UiData, UiMode } from "./types";
 
 /** Completa campos ausentes (archivos viejos o de otra versión) y descarta referencias rotas. */
 export function normalizeUi(raw: any): UiData {
@@ -11,10 +12,24 @@ export function normalizeUi(raw: any): UiData {
     nodes[id] = { ...base, ...n, id, children: Array.isArray(n.children) ? n.children : [], overrides: n.overrides ?? {}, interactions: Array.isArray(n.interactions) ? n.interactions : [], effects: Array.isArray(n.effects) ? n.effects : [], grids: Array.isArray(n.grids) ? n.grids : [], styles: n.styles ?? {}, constraints: n.constraints ?? base.constraints };
   }
   for (const n of Object.values(nodes)) n.children = n.children.filter((c) => nodes[c]);
+  const modes: UiMode[] = [];
+  for (const m of Array.isArray(raw?.styles?.modes) ? raw.styles.modes : []) {
+    if (m && typeof m.id === "string" && m.id && !modes.some((x) => x.id === m.id)) modes.push({ id: m.id.slice(0, 100), name: typeof m.name === "string" && m.name ? m.name.slice(0, 40) : "Modo" });
+  }
+  if (!modes.length) modes.push({ ...DEFAULT_MODE });
+  const colors: UiData["styles"]["colors"] = {};
+  for (const [cid, c] of Object.entries<any>(raw?.styles?.colors ?? {})) {
+    if (!c || typeof c !== "object") continue;
+    const per: Record<string, any> = {};
+    for (const m of modes.slice(1)) if (c.modes && typeof c.modes === "object" && c.modes[m.id] !== undefined) per[m.id] = c.modes[m.id];
+    const { modes: _m, ...rest } = c; void _m;
+    colors[cid] = { ...rest, ...(Object.keys(per).length ? { modes: per } : {}) };
+  }
+  for (const n of Object.values(nodes)) if (n.mode !== undefined && !modes.some((m) => m.id === n.mode)) delete n.mode;
   return {
     version: 1,
     pages: pages.map((p: any) => ({ id: p.id, name: p.name ?? "Página", roots: (p.roots ?? []).filter((r: string) => nodes[r]) })),
     nodes, components: raw?.components ?? {}, componentSets: raw?.componentSets ?? {},
-    styles: { colors: raw?.styles?.colors ?? {}, texts: raw?.styles?.texts ?? {}, effects: raw?.styles?.effects ?? {}, brand: raw?.styles?.brand ?? null },
+    styles: { colors, modes, activeMode: modes.some((m) => m.id === raw?.styles?.activeMode) ? raw.styles.activeMode : modes[0].id, texts: raw?.styles?.texts ?? {}, effects: raw?.styles?.effects ?? {}, brand: raw?.styles?.brand ?? null },
   };
 }

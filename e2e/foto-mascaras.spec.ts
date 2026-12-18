@@ -13,15 +13,18 @@ const rectOf = () => {
 };
 const setTool = (page: Page, tool: string) => page.evaluate((t) => (window as any).__studio.useApp.getState().setTool(t), tool);
 const app = (page: Page) => page.evaluate(() => (window as any).__studio.useApp.getState());
-/** Color del lienzo principal (lo que se ve) en una fracción del documento. */
-const seen = (page: Page, fx: number, fy: number) =>
-  page.evaluate(
+/** Color del lienzo principal (lo que se ve) en una fracción del documento. Espera a que el dibujo (rAF) se asiente. */
+const seen = async (page: Page, fx: number, fy: number) => {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  await page.waitForTimeout(40);
+  return page.evaluate(
     ([fx, fy]) => {
       const c = document.querySelector("canvas")!;
       return Array.from(c.getContext("2d")!.getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data) as number[];
     },
     [fx, fy],
   );
+};
 const menu = async (page: Page, id: string) => {
   await page.getByTestId("layer-menu").click();
   await page.getByTestId(id).click();

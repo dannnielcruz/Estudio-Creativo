@@ -140,7 +140,7 @@ const turn = (a: Pt, b: Pt, c: Pt): number => {
 };
 
 /** Ajusta un anillo cerrado (sin repetir el primer punto) a nodos Bézier. Con pocos puntos o sin curvas devuelve la polilínea. */
-export function fitRing(ring: Pt[], tol = 0.4, cornerDeg = 32): Subpath {
+export function fitRing(ring: Pt[], tol = 0.4, cornerDeg = 32, jumpCuts = true): Subpath {
   const n = ring.length;
   const poly = (): Subpath => ({ closed: true, nodes: ring.map((p) => anchor(p.x, p.y)) });
   if (n < 8) return poly();
@@ -152,7 +152,7 @@ export function fitRing(ring: Pt[], tol = 0.4, cornerDeg = 32): Subpath {
     const corner = turn(at(i - 1), at(i), at(i + 1)) > cornerDeg;
     const a = edge(i - 1),
       b = edge(i);
-    const jump = Math.max(a, b) > 3 * Math.min(a, b) && Math.max(a, b) > tol * 6;
+    const jump = jumpCuts && Math.max(a, b) > 3 * Math.min(a, b) && Math.max(a, b) > tol * 6;
     if (corner || jump) cut.push({ i, corner });
   }
   if (!cut.length) cut.push({ i: 0, corner: false });

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "pnpm --filter @estudio/desktop dev",
     "build": "pnpm --filter @estudio/document build && pnpm --filter @estudio/desktop build",
-    "test": "pnpm --filter @estudio/document test",
+    "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r typecheck",
     "tauri:dev": "pnpm --filter @estudio/desktop tauri dev",
     "tauri:build": "pnpm --filter @estudio/desktop tauri build",

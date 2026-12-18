@@ -1,3 +1,4 @@
+mod ai;
 mod cloud;
 mod menu;
 mod opener;
@@ -37,7 +38,11 @@ pub fn run() {
             cloud::cloud_scan,
             cloud::project_stat,
             cloud::project_read,
-            cloud::project_write
+            cloud::project_write,
+            ai::ai_key_set,
+            ai::ai_key_has,
+            ai::ai_key_clear,
+            ai::ai_http
         ])
         .menu(menu::build)
         .on_menu_event(|app, event| {

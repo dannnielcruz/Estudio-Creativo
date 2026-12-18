@@ -66,6 +66,9 @@ importers:
       vite:
         specifier: ^8.4.4
         version: 8.4.4
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(vite@8.4.4)
 
   packages/document:
     dependencies:

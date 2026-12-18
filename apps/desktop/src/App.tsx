@@ -19,6 +19,8 @@ import { fileActions, useFile } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
 import { ConflictDialog } from "./components/ConflictDialog";
+import { AiDialog } from "./components/AiDialog";
+import { useAi } from "./ai/aiStore";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
 import { Icon } from "./components/Icon";
@@ -82,6 +84,7 @@ export default function App() {
       if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
       if (mod && e.key === "\\") { e.preventDefault(); useChrome.setState((c) => ({ focus: !c.focus })); return; }
       if (e.key === "Escape" && useChrome.getState().focus) { useChrome.getState().setFocus(false); return; }
+      if (mod && e.shiftKey && k === "i" && st.screen === "editor" && st.doc) { e.preventDefault(); useAi.getState().openDialog(); return; }
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
       if (mod && k === "s" && !hasNativeMenu()) { e.preventDefault(); void (e.shiftKey ? fileActions.saveAs() : onSave()); return; }
@@ -163,6 +166,7 @@ export default function App() {
       <ChromeLayer />
       <CloudDialog />
       <ConflictDialog />
+      <AiDialog />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

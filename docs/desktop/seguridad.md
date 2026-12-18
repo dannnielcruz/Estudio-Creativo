@@ -30,6 +30,10 @@ Los comandos propios de nube/archivo (`project_*`, `cloud_*`) amplían lo que la
 
 Permisos concedidos: `dialog:allow-open/save`, `fs:allow-read-file`, `fs:allow-write-file`. No hay lectura de directorios, borrado, renombrado ni `exists`.
 
+## Llaves de IA y red de proveedores
+
+Las llaves de OpenAI/Stability viven en el llavero del sistema (`keyring`). Los comandos `ai_key_set`, `ai_key_has` y `ai_key_clear` solo guardan, consultan y borran: **ninguno devuelve la llave**. `ai_http` hace la petición desde Rust con host fijo por proveedor y prefijos de ruta permitidos (`/v1/images/`, `/v2beta/stable-image/`), sin redirecciones y con tope de tamaño; por eso `connect-src` sigue sin red externa (lo comprueba `check-tauri-security.mjs`). Ver [ADR 0006](../adr/0006-imagenes-con-ia-proveedor-propio.md).
+
 ## Instancia única
 
 `tauri-plugin-single-instance`: abrir otro `.estudio` con la app ya abierta enfoca la ventana existente y le entrega el archivo.

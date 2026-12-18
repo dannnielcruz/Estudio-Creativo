@@ -13,9 +13,9 @@ export interface MockFolder {
   path: string;
 }
 
-export async function installTauriMock(page: Page, folders: MockFolder[], seedDirs: string[] = []) {
+export async function installTauriMock(page: Page, folders: MockFolder[], seedDirs: string[] = [], aiPng = "") {
   await page.addInitScript(
-    ({ folders, seedDirs }) => {
+    ({ folders, seedDirs, aiPng }) => {
       const w = window as any;
       let clock = 1_700_000_000_000_000; // µs; cada escritura avanza el reloj
       const files = new Map<string, { bytes: Uint8Array; mtime: number }>();
@@ -37,6 +37,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       };
       const saveQueue: (string | null)[] = [];
       const openQueue: (string | null)[] = [];
+      w.__aiMock = { keys: {} as Record<string, string>, requests: [] as any[] };
       w.__fs = {
         files,
         calls: [] as string[],
@@ -106,6 +107,18 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             put(path, new Uint8Array(args));
             return { status: "ok", stat: stat(path) };
           }
+          // IA: llavero y proxy del proveedor (la llave se queda "en Rust": la interfaz solo la guarda).
+          case "ai_key_set":
+            w.__aiMock.keys[args.provider] = args.key;
+            return null;
+          case "ai_key_has":
+            return args.provider in w.__aiMock.keys;
+          case "ai_key_clear":
+            delete w.__aiMock.keys[args.provider];
+            return null;
+          case "ai_http":
+            w.__aiMock.requests.push({ provider: args.provider, request: args.request });
+            return { status: 200, content_type: "application/json", body: btoa(JSON.stringify({ data: [{ b64_json: aiPng }] })) };
           case "take_pending_opens":
             return [];
           case "plugin:event|listen":
@@ -128,7 +141,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       };
       w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
     },
-    { folders, seedDirs },
+    { folders, seedDirs, aiPng },
   );
 }
 

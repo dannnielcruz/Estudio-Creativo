@@ -11,6 +11,7 @@ import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
 import { usePalette } from "../search/paletteStore";
+import { useSchool } from "../school/schoolStore";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -58,6 +59,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         ))}
       </nav>
       <div className="topbar-right">
+        <button className="btn" onClick={() => useSchool.getState().openCatalog()} title="Aprende con lecciones guiadas" data-testid="school-open"><Icon name="title" size={16} /> <span>Escuela</span></button>
         <button className="btn search-btn" onClick={() => usePalette.getState().show()} title="Buscar funciones (Ctrl/⌘ K)" data-testid="search-open"><Icon name="search" size={16} /> <span>Buscar</span> <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
         {inEditor && doc && (
           <>

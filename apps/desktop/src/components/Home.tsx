@@ -5,6 +5,7 @@ import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { deleteProject } from "../storage";
 import { Icon } from "./Icon";
 import { Collapse } from "../chrome/Collapse";
+import { useSchool } from "../school/schoolStore";
 import { fileActions, useFile } from "../fileStore";
 import { cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
 
@@ -156,6 +157,11 @@ export function Home({ onOpen }: { onOpen(): void }) {
           </div>
         </div>
       </Collapse>
+
+      <section className="panel-block">
+        <div className="block-head"><h2>Aprende en la Escuela</h2><p className="hint">Lecciones prácticas con un maestro dentro de la app.</p></div>
+        <div className="row"><button className="btn primary" onClick={() => useSchool.getState().openCatalog()} data-testid="home-school"><Icon name="title" size={16} /> Abrir la Escuela</button></div>
+      </section>
     </main>
   );
 }

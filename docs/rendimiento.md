@@ -31,3 +31,36 @@ Causas identificadas (todas confirmadas en el código):
 2. Cada movimiento limpia y redibuja la capa completa (base + trazo) y recompone todo el documento.
 3. Cada trazo crea 3 canvases de capa completa al empezar y codifica un PNG completo al terminar (`toDataURL`).
 4. El autoguardado serializa y escribe todo el documento tras cada cambio y la miniatura renderiza el documento a tamaño completo.
+
+## Después de optimizar — `perf/reference/optimizado.json`
+
+Misma máquina y mismo escenario (6000×4000, 20 capas, 100 trazos).
+
+| Métrica                                           | Antes                                   | Después                                                       |
+| ------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------- |
+| Trazo completo (reloj, p95)                       | 5 223 ms                                | **771 ms** (el resto es ida y vuelta del ratón de Playwright) |
+| Trabajo de la app por trazo (suma de movimientos) | 667 ms                                  | **3.9 ms**                                                    |
+| Inicio / cierre de trazo                          | 191 / 105 ms                            | **58 / 2.7 ms**                                               |
+| Memoria pico (RSS)                                | **10 863 MB** (crece ≈ 92 MB por trazo) | **3 182 MB** (plana desde el trazo 25)                        |
+| Bitmaps completos en memoria                      | 101 (9.2 GB)                            | 12 (1.1 GB, tope de caché)                                    |
+| Autoguardados durante la prueba                   | 101                                     | 7                                                             |
+| Autoguardado: miniatura                           | 229 ms                                  | ≈ 260 ms (ahora sin lienzo de 24 MP; ver nota)                |
+| Zoom + pan / cambio de espacio (media)            | 745 / 481 ms                            | 1 527 / 553 ms (ver nota)                                     |
+
+Notas honestas:
+
+- El primer autoguardado tras 25 trazos codifica de una vez las 9 capas de 6000×4000 a PNG; ese bloqueo puntual cae sobre el zoom/pan que se mide justo después. No empeora el uso normal (un trazo), pero sí es el siguiente cuello de botella: pendiente codificar en un Worker/por tramos.
+- La miniatura sigue costando ~260 ms porque reducir 20 capas de 24 MP es trabajo real; ya no reserva un lienzo de 96 MB, y ahora ocurre 7 veces en vez de 101.
+- Las 9 capas de pintura vacías siguen ocupando 92 MB cada una (lienzo completo). Almacenamiento por mosaicos para capas poco pintadas queda como siguiente paso.
+
+## Qué cambió (resumen técnico)
+
+- `raster.ts`: cada trazo es una versión inmutable = anterior + **parche** del rectángulo tocado. El canvas completo es una caché LRU con tope (1 GB) y las versiones expulsadas se reconstruyen aplicando parches. El PNG (`asset.src`) se genera solo al guardar (`materializeSources`), y solo para capas cambiadas.
+- Pincel: sin copias de capa completa por trazo; redibuja únicamente la zona tocada (también en el lienzo principal, vía `renderDocument({ clip })`); el lienzo del trazo se reutiliza.
+- Se liberan bitmaps y versiones que ningún estado del historial usa (`releaseUnused`).
+- Miniatura renderizada directamente a escala de miniatura.
+- Autoguardado: espera 3 s sin cambios (máximo 15 s), no guarda a mitad de un trazo, un guardado a la vez, y si falla se ve en la barra superior ("Reintentar") con reintentos de espera creciente.
+
+## Presupuestos
+
+`pnpm perf --check` falla si se rebasan los límites de `perf/budget.json`. No corre en CI por defecto (depende de la máquina); ejecútalo antes de tocar el pincel, el render o el guardado.

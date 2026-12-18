@@ -15,6 +15,7 @@ import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBlob } from "./render";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
+import { materializeSources } from "./raster";
 import { hasNativeMenu, initDesktop } from "./desktop";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
@@ -37,6 +38,7 @@ export default function App() {
 
   const onSave = useCallback(async () => {
     const d = useApp.getState().doc; if (!d) return;
+    await materializeSources(d);
     const blob = new Blob([serializeDocument(d)], { type: "application/json" });
     try { if (await saveFile({ blob, defaultName: `${d.name}.estudio`, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) { await useApp.getState().flush(); useApp.getState().toast("Proyecto guardado"); } }
     catch { useApp.getState().toast("No se pudo guardar el archivo.", "error"); }

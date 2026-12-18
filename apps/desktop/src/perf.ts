@@ -23,6 +23,9 @@ export const perfApi = {
   clear: () => { samples.length = 0; },
   /** Se completa con las estadísticas de bitmaps (render.ts). */
   bitmapStats: (() => ({ count: 0, bytes: 0 })) as () => { count: number; bytes: number },
+  /** Estadísticas de versiones de pintura (raster.ts). */
+  rasterStats: (() => ({ versions: 0, cached: 0, cachedBytes: 0, patchBytes: 0 })) as () => { versions: number; cached: number; cachedBytes: number; patchBytes: number },
+  setBudgetMB: ((_mb: number) => {}) as (mb: number) => void,
 };
 
 if (typeof window !== "undefined") (window as unknown as Record<string, unknown>).__perf = perfApi;

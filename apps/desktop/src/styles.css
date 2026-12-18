@@ -234,3 +234,8 @@ button.preset:hover { border-color:var(--brand); background:var(--surface); box-
 kbd { padding:1px 6px; border-radius:5px; border:1px solid var(--border); background:var(--surface2); font-family:inherit; font-size:11px; }
 .optionsbar.wrap { height:auto; min-height:42px; flex-wrap:wrap; padding:6px 14px; row-gap:6px; overflow:visible; } .optionsbar.wrap > * { flex:none; } .optionsbar.wrap > .grow { flex:1; }
 .optionsbar .seg { flex-wrap:nowrap; } .optionsbar .seg button { white-space:nowrap; }
+
+/* Estado del autoguardado (barra superior) */
+.save-status { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.save-status.error { color: #b42318; background: color-mix(in srgb, #ef4444 14%, transparent); padding: 3px 4px 3px 10px; border-radius: 8px; max-width: 360px; }
+.save-status.error span { overflow: hidden; text-overflow: ellipsis; }

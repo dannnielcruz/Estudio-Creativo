@@ -55,6 +55,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 ## Arquitectura y decisiones
 - [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
 - [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
+- [ADR 0003 — Capas de pintura como versiones con parches](docs/adr/0003-versiones-de-pintura-con-parches.md).
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
@@ -77,3 +78,5 @@ Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en
 - E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), exportar PNG/JPG, abrir un archivo v1, y Video+Motion. Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
 - En local sin descargar navegadores: `PW_CHROMIUM=/ruta/a/chrome pnpm e2e`.
 - Lint con ESLint aislado en `tools/lint` (typescript-eslint aún no soporta TS 7). Prettier solo cubre carpetas ya formateadas (ver `.prettierignore`); el código de `apps/` y `packages/` se formatea por carpetas en PRs aparte para no chocar con ramas abiertas.
+- **Rendimiento:** `pnpm perf` corre la prueba de estrés (foto 6000×4000, 20 capas, 100 trazos); números antes/después y presupuestos en [docs/rendimiento.md](docs/rendimiento.md). Ejecútala al tocar pincel, render o guardado.
+- **Autoguardado:** espera 3 s sin cambios (máx. 15 s), no guarda a mitad de un trazo y, si falla, la barra superior lo muestra con un botón Reintentar.

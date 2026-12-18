@@ -20,6 +20,7 @@ export * from "./ui";
 export * from "./content";
 export * from "./guides";
 export * from "./cmyk";
+export * from "./pdfx";
 export * from "./spaces";
 export * from "./keyframes";
 export * from "./project/check";

@@ -20,6 +20,13 @@ perfApi.bitmapStats = () => {
 setDecodedLookup((id) => bitmaps.get(id));
 setOnRestored(() => listeners.forEach((f) => f()));
 
+/** Vista previa de un resultado (filtros) en lugar del bitmap de una capa, sin tocar el documento. */
+const previews = new Map<string, HTMLCanvasElement>();
+export function setPreview(layerId: string, canvas: HTMLCanvasElement | null) {
+  if (canvas) previews.set(layerId, canvas); else previews.delete(layerId);
+  listeners.forEach((f) => f());
+}
+
 export const onBitmapLoaded = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 
 export function setBitmap(assetId: string, canvas: HTMLCanvasElement) { bitmaps.set(assetId, canvas); }
@@ -248,7 +255,7 @@ function releaseTemp(c: HTMLCanvasElement) { if (tempPool.length < 3) tempPool.p
 /** Dibuja el contenido de una capa tal cual (sin opacidad, mezcla ni máscara). */
 function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderOptions) {
   if (l.kind === "raster") {
-    const liveBmp = opts.live?.get(l.id);
+    const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);
     if (bmp) ctx.drawImage(developedBitmap(l, bmp, !!liveBmp), l.x, l.y, l.width, l.height);
   } else if (l.kind === "text") drawText(ctx, l);

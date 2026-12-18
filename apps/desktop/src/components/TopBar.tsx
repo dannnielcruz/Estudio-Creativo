@@ -9,9 +9,6 @@ import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
 import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
-import { invertSelection } from "../selectionOps";
-import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
-import { flipActive, rotateActive90, usePhotoDialog } from "../photoOps";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -66,42 +63,6 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
-            {workspace === "foto" && (() => {
-              const lay = doc.layers.find((x) => x.id === useApp.getState().activeLayerId);
-              return (
-                <Menu testid="layer-menu" trigger={<>Capa</>} items={[
-                  { label: "Añadir máscara (mostrar todo)", onClick: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
-                  { label: "Añadir máscara (ocultar todo)", onClick: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
-                  { label: "Máscara desde la selección", onClick: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },
-                  { label: lay?.mask?.enabled === false ? "Activar máscara" : "Desactivar máscara", onClick: toggleMask, testid: "mask-toggle", disabled: !lay?.mask },
-                  { label: "Invertir máscara", onClick: invertLayerMask, testid: "mask-invert", disabled: !lay?.mask },
-                  { label: "Aplicar máscara", onClick: applyLayerMask, testid: "mask-apply", disabled: !lay?.mask },
-                  { label: "Eliminar máscara", onClick: deleteMask, testid: "mask-delete", disabled: !lay?.mask },
-                  { label: lay?.clip ? "Liberar recorte" : "Recortar a la capa inferior", onClick: toggleClip, testid: "clip-toggle", disabled: !lay },
-                ]} />
-              );
-            })()}
-            {workspace === "foto" && (
-              <Menu testid="select-menu" trigger={<>Seleccionar</>} items={[
-                { label: "Todo", onClick: () => useApp.getState().setSelection({ x: 0, y: 0, width: doc.width, height: doc.height }), testid: "sel-all" },
-                { label: "Deseleccionar", onClick: () => useApp.getState().setSelection(null), testid: "sel-none" },
-                { label: "Invertir selección", onClick: () => invertSelection(), testid: "sel-invert" },
-                { label: "Ampliar…", onClick: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
-                { label: "Contraer…", onClick: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
-                { label: "Suavizar bordes…", onClick: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
-              ]} />
-            )}
-            {workspace === "foto" && (
-              <Menu testid="image-menu" trigger={<>Imagen</>} items={[
-                { label: "Voltear capa horizontal", onClick: () => flipActive("h"), testid: "img-flip-h" },
-                { label: "Voltear capa vertical", onClick: () => flipActive("v"), testid: "img-flip-v" },
-                { label: "Girar capa 90° a la derecha", onClick: () => rotateActive90(1), testid: "img-rot-cw" },
-                { label: "Girar capa 90° a la izquierda", onClick: () => rotateActive90(-1), testid: "img-rot-ccw" },
-                { label: "Transformar capa…", onClick: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
-                { label: "Tamaño de imagen…", onClick: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size" },
-                { label: "Tamaño de lienzo…", onClick: () => usePhotoDialog.getState().open("canvasSize"), testid: "img-canvas" },
-              ]} />
-            )}
             <button className="btn" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
             <SaveStatus />
             <button className="btn" onClick={onSave}><Icon name="save" size={16} /> Guardar</button>

@@ -23,6 +23,7 @@ import { CloudDialog } from "./components/CloudDialog";
 import { ConflictDialog } from "./components/ConflictDialog";
 import { AiDialog } from "./components/AiDialog";
 import { PhotoDialog } from "./components/PhotoDialog";
+import { FilterDialog } from "./components/FilterDialog";
 import { useAi } from "./ai/aiStore";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
@@ -164,6 +165,7 @@ export default function App() {
       <ConflictDialog />
       <AiDialog />
       <PhotoDialog />
+      <FilterDialog />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

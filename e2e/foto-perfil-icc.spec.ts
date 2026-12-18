@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { boot, createFromHome } from "./helpers";
 import { syntheticCmykIcc } from "./synthetic-icc";
 
@@ -73,5 +74,19 @@ test("Foto: un perfil ICC CMYK cargado se usa en la lectura, la prueba y el TIFF
   }
   expect(iccLen).toBe(icc.length);
   expect(Buffer.compare(buf.subarray(iccOff, iccOff + iccLen), icc)).toBe(0);
+
+  // El PDF con perfil es PDF/X-4: intención de salida con el mismo perfil incrustado.
+  await page.getByRole("button", { name: /Exportar/ }).click();
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-pdf").click()]);
+  const pdf = readFileSync((await dl2.path())!);
+  const txt = pdf.toString("latin1");
+  expect(txt).toContain("/S /GTS_PDFX");
+  expect(txt).toContain("<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>");
+  expect(txt).toContain("/ColorSpace [/ICCBased 7 0 R]");
+  expect(txt).toContain("Estudio prueba CMYK");
+  const at = txt.indexOf("7 0 obj");
+  const len = Number(/\/Length (\d+)/.exec(txt.slice(at, at + 200))![1]);
+  const st = txt.indexOf("stream\n", at) + 7;
+  expect(Buffer.compare(inflateSync(pdf.subarray(st, st + len)), icc)).toBe(0);
   expect(errors).toEqual([]);
 });

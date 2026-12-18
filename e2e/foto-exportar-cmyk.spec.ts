@@ -32,3 +32,18 @@ test("Foto: exportar TIFF CMYK genera un TIFF de cuatro canales con el tamaño d
   expect(buf.length).toBe(tags.get(273)! + dims.w * dims.h * 4);
   expect(errors).toEqual([]);
 });
+
+test("Foto: exportar PDF CMYK sin perfil es un PDF normal que no declara PDF/X", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  await page.getByRole("button", { name: /Exportar/ }).click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-pdf").click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.pdf$/);
+  const s = readFileSync((await dl.path())!).toString("latin1");
+  expect(s.startsWith("%PDF-1.6")).toBe(true);
+  expect(s).toContain("/ColorSpace /DeviceCMYK");
+  expect(s).not.toContain("GTS_PDFX");
+  expect(s).not.toContain("PDF/X");
+  expect(s.trimEnd().endsWith("%%EOF")).toBe(true);
+  expect(errors).toEqual([]);
+});

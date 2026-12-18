@@ -50,6 +50,17 @@ export function proofImageData(data: Uint8ClampedArray, tolerance = 24): number 
 export const cmykLabel = ({ c, m, y, k }: Cmyk) =>
   `C ${Math.round(c * 100)} M ${Math.round(m * 100)} Y ${Math.round(y * 100)} K ${Math.round(k * 100)}`;
 
+/** CMYK de 8 bits por canal con la aproximación propia (transparencia aplanada sobre blanco). */
+export function approxCmykBytes(rgba: Uint8ClampedArray | Uint8Array): Uint8Array {
+  const out = new Uint8Array((rgba.length / 4) * 4); let o = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3] / 255;
+    const c = rgbToCmyk(rgba[i] * a + 255 * (1 - a), rgba[i + 1] * a + 255 * (1 - a), rgba[i + 2] * a + 255 * (1 - a));
+    out[o++] = Math.round(c.c * 255); out[o++] = Math.round(c.m * 255); out[o++] = Math.round(c.y * 255); out[o++] = Math.round(c.k * 255);
+  }
+  return out;
+}
+
 /**
  * TIFF CMYK sin compresión (baseline, little-endian, un solo bloque) a partir de píxeles RGBA.
  * Los píxeles transparentes se aplanan sobre blanco. Con `opts.cmyk` se usan esos canales ya convertidos (p. ej. con un perfil ICC) y con `opts.icc` se incrusta el perfil (etiqueta 34675). El valor 255 es tinta completa. Conversión aproximada

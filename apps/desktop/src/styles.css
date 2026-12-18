@@ -271,15 +271,11 @@ label.opt { min-height:var(--hit-min); }
 .mask-chip.off { text-decoration:line-through; opacity:.7; }
 
 /* Foto: menús + opciones de herramienta en una sola fila flotante */
-.ws-photo .ws-body { position:relative; }
-.photo-menus { position:relative; z-index:20; flex:none; display:flex; align-items:center; gap:var(--sp-1); margin:0 0 var(--gap-island); padding:var(--sp-1) var(--sp-2); min-height:var(--optionsbar-h); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-pill); box-shadow:var(--island-shadow); }
-.photo-menus .grow { flex:1; }
-.photo-menus .menu > .btn { background:transparent; min-height:var(--h-md); padding:var(--sp-1) var(--sp-3); gap:var(--sp-2); color:var(--text); }
-.photo-menus .menu > .btn:hover:not(:disabled), .photo-menus .menu[data-open="true"] > .btn { background:var(--accent-soft); color:var(--accent-text); }
-.photo-menus .menu-caret { display:inline-flex; opacity:.6; }
-.photo-menus .menu-caret .ico { transform:rotate(90deg); }
-.photo-menus .menubar-search { background:transparent; color:var(--muted); }
-.photo-menus .menubar-search kbd { margin-left:var(--sp-1); }
+.ws-photo .photo-top { position:absolute; top:var(--gap-island); left:calc(var(--toolbar-w) + 2 * var(--gap-island)); right:calc(var(--sidepanel-w) + 2 * var(--gap-island)); z-index:12; display:flex; justify-content:center; align-items:flex-start; gap:var(--sp-2); pointer-events:none; }
+.ws-photo .photo-top > * { pointer-events:auto; }
+.ws-photo .photo-top .optionsbar { position:static; translate:none; max-width:none; min-width:0; flex:0 1 auto; }
+.photo-menus { flex:none; display:flex; align-items:center; gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); min-height:var(--optionsbar-h); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-pill); box-shadow:var(--island-shadow),var(--shadow); }
+.photo-menus .btn { min-height:var(--h-md); padding:var(--sp-1) var(--sp-3); }
 .photo-menus .menu-pop { left:0; right:auto; transform-origin:top left; min-width:260px; }
 
 .ruler { position:absolute; z-index:5; background:var(--glass-strong); color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; overflow:hidden; user-select:none; }

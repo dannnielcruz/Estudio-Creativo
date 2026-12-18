@@ -1,12 +1,12 @@
 import { useState } from "react";
 import {
   addArtboard, defaultGradient, isGradient, setPathStyle, updateArtboard, removeArtboard,
-  type Gradient, type Paint, type PathLayer,
+  updateLayer, type Gradient, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
-import { Section, TextControls } from "./Panels";
+import { FxSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
@@ -166,6 +166,24 @@ function NumField({ label, value, onCommit, disabled }: { label: string; value: 
         onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== value) onCommit(n); }}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
     </label>
+  );
+}
+
+/** Efectos de un objeto: sombra, brillo y trazo (estilos de capa) y máscara de recorte con el objeto de abajo. */
+export function VectorEffects() {
+  const doc = useApp((s) => s.doc); const sel = useVector((s) => s.sel);
+  const l = sel.length === 1 ? doc?.layers.find((x) => x.id === sel[0]) : undefined;
+  if (!doc || !l) return null;
+  const i = doc.layers.findIndex((x) => x.id === l.id);
+  const toggleClip = () => useApp.getState().commit(l.clip ? "Liberar máscara de recorte" : "Máscara de recorte", (d) => updateLayer(d, l.id, { clip: l.clip ? undefined : true }));
+  return (
+    <>
+      <Section title="Máscara de recorte" defaultOpen={false}>
+        <button className="btn sm" data-testid="vector-clip" disabled={i <= 0} onClick={toggleClip}>{l.clip ? "Liberar máscara de recorte" : "Recortar con el objeto de abajo"}</button>
+        <p className="hint">El objeto solo se ve dentro de la forma del que tiene debajo. Se exporta a PNG y JPG; el SVG no la incluye todavía.</p>
+      </Section>
+      <FxSection l={l} />
+    </>
   );
 }
 

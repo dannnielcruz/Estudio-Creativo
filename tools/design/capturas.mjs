@@ -26,7 +26,10 @@ async function seed(page, id) {
       const doc = D.createDocument({ width: 1600, height: 1000, name: "Campaña otoño" });
       await st.openDocument(doc, id === "ui" ? "ui" : id);
       const s = window.__studio.useApp.getState();
-      const add = (l) => s.commit("Capa", (d) => D.addLayer(d, l, null));
+      const add = (l) =>
+        s.commit("Añadir " + ({ shape: "forma", text: "texto", path: "trazado" }[l.kind] ?? "capa") + " «" + (l.name ?? "") + "»", (d) =>
+          D.addLayer(d, l, null),
+        );
       if (["foto", "motion", "marca", "video"].includes(id)) {
         add(D.newShapeLayer({ x: 140, y: 140, shape: "rect", width: 900, height: 620, fill: "#7a5cf0", radius: 48 }));
         add(D.newShapeLayer({ x: 760, y: 420, shape: "ellipse", width: 520, height: 520, fill: "#e0559f" }));

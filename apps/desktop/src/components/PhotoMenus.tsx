@@ -5,6 +5,7 @@ import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, t
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
 import { convertToSmart, releaseSmart, replaceSmartContent } from "../smartOps";
+import { setDocColorMode } from "../colorMode";
 import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
@@ -14,6 +15,7 @@ export function PhotoMenus() {
   const doc = useApp((s) => s.doc);
   const showRulers = useApp((s) => s.showRulers);
   const proof = useApp((s) => s.proofCmyk);
+  const cmykDoc = useApp((s) => s.doc?.colorMode === "cmyk");
   const iccName = useIcc((s) => s.profile?.name ?? null);
   const s_grid = useApp((s) => s.gridSize) > 0;
   const activeId = useApp((s) => s.activeLayerId);
@@ -57,6 +59,7 @@ export function PhotoMenus() {
         { label: s_grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", onClick: () => useApp.getState().setGridSize(s_grid ? 0 : 50), testid: "edit-grid" },
         { label: "Cuadrícula de 10 px", onClick: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
         { label: "Cuadrícula de 100 px", onClick: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
+        { label: cmykDoc ? "Documento en modo RGB" : "Documento en modo CMYK", onClick: () => setDocColorMode(cmykDoc ? "rgb" : "cmyk"), testid: "edit-colormode" },
         { label: proof ? "Ocultar prueba de color CMYK" : (iccName ? `Prueba de color CMYK (perfil ${iccName})` : "Prueba de color CMYK (vista aproximada)"), onClick: () => useApp.getState().setProofCmyk(!proof), testid: "edit-proof" },
         { label: iccName ? `Perfil CMYK: ${iccName} (cambiar…)` : "Cargar perfil CMYK (.icc)…", onClick: () => void loadIccFromPicker(), testid: "edit-icc-load" },
         { label: "Quitar perfil CMYK (volver a la aproximación)", onClick: () => useIcc.getState().clear(), testid: "edit-icc-clear", disabled: !iccName },

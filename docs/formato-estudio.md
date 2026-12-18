@@ -41,7 +41,7 @@ proyecto.estudio
 | v2     | `timeline {fps, media}` + `video.tracks` + `motion` se unifican en `timeline {fps, media, tracks, comps, activeComp}`                                                                             |
 | v4     | sin cambios de estructura; v5 añade los slices opcionales `brand` y `content` (Contenido y kit de marca). Se abre y, al guardar, queda en v5                                                      |
 | v5     | sin cambios de estructura; v6 añade, por capa, `mask` (máscara de capa, su imagen vive en `assets/`) y `clip` (recortar a la capa inferior), ambos opcionales. Se abre y, al guardar, queda en v7 |
-| v6     | sin cambios de estructura; v7 añade, por capa, `fx` (estilos de capa: `shadow`, `glow`, `stroke`, cada uno con `enabled`), opcional. Se abre y, al guardar, queda en v7 |
+| v6     | sin cambios de estructura; v7 añade, por capa, `fx` (estilos de capa: `shadow`, `glow`, `stroke`, cada uno con `enabled`), opcional. Se abre y, al guardar, queda en v7                           |
 | v3     | mismo modelo, pero con las imágenes en base64 dentro del JSON → se extraen a `assets/`                                                                                                            |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
@@ -58,10 +58,10 @@ El **alfa** del PNG es la visibilidad (255 = visible). La caja `x, y, width, hei
 
 `layer.fx` (opcional) guarda efectos no destructivos que se calculan al renderizar y exportar, sobre la forma ya enmascarada de la capa:
 
-| Efecto   | Campos |
-|----------|--------|
-| `shadow` | `enabled`, `color` (`#rrggbb`), `opacity` 0..1, `dx`, `dy`, `blur` |
-| `glow`   | `enabled`, `color`, `opacity`, `size` |
+| Efecto   | Campos                                                                    |
+| -------- | ------------------------------------------------------------------------- |
+| `shadow` | `enabled`, `color` (`#rrggbb`), `opacity` 0..1, `dx`, `dy`, `blur`        |
+| `glow`   | `enabled`, `color`, `opacity`, `size`                                     |
 | `stroke` | `enabled`, `color`, `opacity`, `width`, `position` (`outside` o `inside`) |
 
 Un color que no sea `#rrggbb` o un valor fuera de rango es archivo dañado.

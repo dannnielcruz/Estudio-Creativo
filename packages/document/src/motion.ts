@@ -15,7 +15,8 @@ import { boxOfLayer } from "./vector";
 /** Propiedades animables. Posición, ancla y trayecto son desplazamientos respecto a la capa original. */
 export type PropId =
   | "x" | "y" | "scaleX" | "scaleY" | "rotation" | "opacity" | "anchorX" | "anchorY"
-  | "color" | "reveal" | "pathT" | "blur" | "shadowOpacity" | "shadowX" | "shadowY" | "shadowBlur";
+  | "color" | "reveal" | "pathT" | "blur" | "shadowOpacity" | "shadowX" | "shadowY" | "shadowBlur"
+  | "wiggleX" | "wiggleY" | "wiggleRot" | "wiggleSpeed" | "trimStart" | "trimEnd";
 
 export interface LayerAnim {
   /** Valor fijo de cada propiedad sin fotogramas clave. */
@@ -66,12 +67,21 @@ export const PROPS: Record<PropId, PropInfo> = {
   shadowX: { id: "shadowX", label: "Sombra: desplazamiento X", group: "Efectos", def: 0, min: -500, max: 500, step: 1, unit: "px" },
   shadowY: { id: "shadowY", label: "Sombra: desplazamiento Y", group: "Efectos", def: 0, min: -500, max: 500, step: 1, unit: "px" },
   shadowBlur: { id: "shadowBlur", label: "Sombra: desenfoque", group: "Efectos", def: 0, min: 0, max: 200, step: 1, unit: "px" },
+  wiggleX: { id: "wiggleX", label: "Oscilación: X", group: "Oscilación", def: 0, min: 0, max: 1000, step: 1, unit: "px" },
+  wiggleY: { id: "wiggleY", label: "Oscilación: Y", group: "Oscilación", def: 0, min: 0, max: 1000, step: 1, unit: "px" },
+  wiggleRot: { id: "wiggleRot", label: "Oscilación: giro", group: "Oscilación", def: 0, min: 0, max: 180, step: 1, unit: "°" },
+  wiggleSpeed: { id: "wiggleSpeed", label: "Oscilación: velocidad", group: "Oscilación", def: 2, min: 0.1, max: 20, step: 0.1, unit: "Hz" },
+  trimStart: { id: "trimStart", label: "Recortar trazo: inicio", group: "Recortar trazo", def: 0, min: 0, max: 100, step: 1, unit: "%" },
+  trimEnd: { id: "trimEnd", label: "Recortar trazo: fin", group: "Recortar trazo", def: 100, min: 0, max: 100, step: 1, unit: "%" },
   pathT: { id: "pathT", label: "Recorrido", group: "Trayecto", def: 0, min: 0, max: 100, step: 1, unit: "%" },
 };
-export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
+export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
 
 /** Efectos animables: desenfoque y sombra paralela. */
 export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
+/** Oscilación aleatoria (wiggle) y recorte de trazo (trim paths). */
+export const WIGGLE_PROPS: PropId[] = ["wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed"];
+export const TRIM_PROPS: PropId[] = ["trimStart", "trimEnd"];
 const SHADOW_PROPS: PropId[] = ["shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
 
 /** ¿La propiedad está animada o tiene un valor fijo propio? (si no, no pisa lo que ya trae la capa) */
@@ -82,10 +92,23 @@ export function propsFor(layer: Layer, anim?: LayerAnim): PropId[] {
   const base: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY"];
   if (layer.kind !== "raster") base.push("color");
   if (layer.kind === "text") base.push("reveal");
-  base.push(...EFFECT_PROPS);
+  base.push(...EFFECT_PROPS, ...WIGGLE_PROPS);
+  if (layer.kind === "path") base.push(...TRIM_PROPS);
   if (anim?.pathLayerId) base.push("pathT");
   return base;
 }
+
+// ---------- Oscilación ----------
+
+const hash01 = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const seedOf = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973; return h; };
+/** Ruido suave determinista en -1..1 (mismo valor para el mismo instante: la vista previa y la exportación coinciden). */
+export function wiggleNoise(seed: number, x: number): number {
+  const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+  const a = hash01(seed * 17.31 + i) * 2 - 1, b = hash01(seed * 17.31 + i + 1) * 2 - 1;
+  return a + (b - a) * u;
+}
+export const wiggleSeed = seedOf;
 
 // ---------- Valores en el tiempo ----------
 
@@ -402,6 +425,8 @@ export interface Resolved {
   reveal: number;
   /** Desenfoque animado en px de documento (0 = ninguno) */
   blur: number;
+  /** Recorte de trazo (fracciones 0..1) si la capa lo define; null si no. */
+  trim: { start: number; end: number } | null;
   /** Valores animados de la sombra (solo los que la animación define); null si no hay ninguno */
   shadow: { opacity?: number; dx?: number; dy?: number; blur?: number } | null;
   visible: boolean;
@@ -444,6 +469,11 @@ function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAn
       if (a.autoOrient) rot += p.angle;
     }
   }
+  const wx = numAt(a, "wiggleX", t), wy = numAt(a, "wiggleY", t), wr = numAt(a, "wiggleRot", t);
+  if (wx || wy || wr) {
+    const seed = seedOf(l.id), x = t * (Number(valueAt(a, "wiggleSpeed", t)) || 2);
+    dx += wx * wiggleNoise(seed, x); dy += wy * wiggleNoise(seed + 1, x); rot += wr * wiggleNoise(seed + 2, x);
+  }
   const sx = numAt(a, "scaleX", t) / 100, sy = numAt(a, "scaleY", t) / 100;
   const r = (rot * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
   const local = mul(T(dx, dy), mul(T(anchor.x, anchor.y), mul([cs, sn, -sn, cs, 0, 0], mul([sx, 0, 0, sy, 0, 0], T(-anchor.x, -anchor.y)))));
@@ -463,6 +493,7 @@ function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAn
           ...(isSet(a, "shadowBlur") ? { blur: Math.max(0, numAt(a, "shadowBlur", t)) } : {}),
         }
       : null,
+    trim: isSet(a, "trimStart") || isSet(a, "trimEnd") ? { start: clampNum(numAt(a, "trimStart", t) / 100, 0, 1), end: clampNum(numAt(a, "trimEnd", t) / 100, 0, 1) } : null,
     visible: l.visible && t >= (a?.inT ?? 0) - 1e-9 && t <= out + 1e-9,
   };
 }
@@ -482,7 +513,7 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     visiting.delete(id);
     const res: Resolved = {
       matrix: parent ? mul(parent.matrix, r.local) : r.local,
-      opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, shadow: r.shadow, center: r.center, anchor: r.anchor,
+      opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, shadow: r.shadow, trim: r.trim, center: r.center, anchor: r.anchor,
       visible: r.visible,
     };
     out.set(id, res);

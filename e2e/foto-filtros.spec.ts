@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boot, createFromHome } from "./helpers";
+import { DOC, boot, createFromHome } from "./helpers";
 
 const rectOf = () => {
   const b = document.querySelector("canvas")!.getBoundingClientRect();
@@ -124,13 +124,13 @@ test.describe("Foto: filtros y rasterizar", () => {
   test("rasterizar texto lo convierte en capa de pintura y habilita los filtros", async ({ page }) => {
     const errors = await boot(page);
     await createFromHome(page, "Foto");
-    await page.evaluate(async () => {
-      const D: any = await import(/* @vite-ignore */ "/@fs/home/user/estudio-creativo/packages/document/src/index.ts");
+    await page.evaluate(async (DOC) => {
+      const D: any = await import(/* @vite-ignore */ DOC);
       const s = (window as any).__studio.useApp.getState();
       const l = D.newTextLayer({ x: 100, y: 100, text: "Hola", fontSize: 200, color: "#ff0000" });
       s.commit("Texto", (d: any) => D.addLayer(d, l, null));
       (window as any).__studio.useApp.setState({ activeLayerId: l.id });
-    });
+    }, DOC);
     await filter(page, "blur");
     expect(await app(page).then((s) => s.doc.layers[0].kind)).toBe("text"); // no se abre el diálogo: hay que rasterizar
     await expect(page.getByTestId("filter-dialog")).toBeHidden();

@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { deleteProject } from "../storage";
 import { Icon } from "./Icon";
+import { Collapse } from "../chrome/Collapse";
 import { fileActions, useFile } from "../fileStore";
 import { cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
 
@@ -44,61 +45,17 @@ export function Home({ onOpen }: { onOpen(): void }) {
     newProject({ name, width, height, background: ws === "foto" || ws === "marca" ? "#ffffff" : "#ffffff" }, ws);
   const g = PRESET_GROUPS.find((x) => x.id === group)!;
 
+  const hasRecents = localRecents.length > 0;
   return (
     <main className="home">
       <section className="hero">
-        <h1>¿Qué quieres crear hoy?</h1>
-        <p>Elige un espacio y empieza. Tu proyecto se puede abrir en cualquier espacio con un clic.</p>
+        <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
+        <p>Un solo proyecto, siete espacios. Cambia entre ellos con un clic sin cerrar nada.</p>
       </section>
 
-      <div className="section-label"><span className="step">1</span><h2>Elige un espacio de trabajo</h2><p>Cada uno abre el mismo proyecto con herramientas distintas.</p></div>
-      <section className="cards">
-        {WORKSPACES.map((w) => {
-          const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
-          return (
-            <button key={w.id} className="card" style={{ ["--ws" as string]: w.accent }}
-              title={w.tagline} onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
-              <span className="card-art"><span className="card-icon"><Icon name={w.icon} size={26} /></span></span>
-              {!w.ready && <em className="soon">Vista previa</em>}
-              <span className="card-body"><strong>{w.label}</strong><small>{w.createTitle}</small></span>
-            </button>
-          );
-        })}
-      </section>
-
-      <div className="section-label"><span className="step">2</span><h2>…o empieza con un tamaño rápido</h2><p>Medidas listas para cada plataforma.</p></div>
-      <section className="size-zone">
+      <section className="panel-block first">
         <div className="block-head">
-          <div className="seg">
-            {PRESET_GROUPS.map((p) => (
-              <button key={p.id} className={p.id === group ? "on" : ""} onClick={() => setGroup(p.id)}>{p.label}</button>
-            ))}
-          </div>
-        </div>
-        <div className="presets">
-          {g.presets.map((p) => (
-            <button key={p.id} className="preset" onClick={() => create(p.name, p.width, p.height)}>
-              <span className="preset-stage"><span className="preset-shape" style={shapeStyle(p.width, p.height)} /></span>
-              <strong>{p.name}</strong>
-              <small>{p.width} × {p.height}{p.note ? ` · ${p.note}` : ""}</small>
-            </button>
-          ))}
-          <div className="preset custom">
-            <span className="preset-stage"><span className="preset-shape" style={shapeStyle(custom.w, custom.h)} /></span>
-            <strong>Tamaño personalizado</strong>
-            <div className="row">
-              <input type="number" min={1} max={16384} value={custom.w} onChange={(e) => setCustom({ ...custom, w: +e.target.value })} aria-label="Ancho" />
-              <span>×</span>
-              <input type="number" min={1} max={16384} value={custom.h} onChange={(e) => setCustom({ ...custom, h: +e.target.value })} aria-label="Alto" />
-            </div>
-            <button className="btn primary" onClick={() => create("Sin título", custom.w, custom.h)}>Crear</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel-block">
-        <div className="block-head">
-          <h2>Proyectos recientes</h2>
+          <h2>Recientes</h2>
           <div className="row">
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
             <button className="btn" disabled={!desktopFiles()} onClick={() => setDialog("open")} data-testid="home-cloud"
@@ -127,8 +84,12 @@ export function Home({ onOpen }: { onOpen(): void }) {
             )}
           </div>
         )}
-        {localRecents.length === 0 ? (
-          <p className="empty">Aún no hay proyectos. Crea uno arriba o arrastra una imagen a esta ventana.</p>
+        {!hasRecents ? (
+          <div className="empty-state">
+            <span className="empty-art"><Icon name="image" size={22} /></span>
+            <div><strong>Aquí aparecerán tus proyectos</strong><p>Todavía no hay ninguno. También puedes arrastrar una imagen a esta ventana.</p></div>
+            <button className="btn primary" onClick={() => create("Proyecto de foto", 1080, 1080, "foto")}>Crear un proyecto</button>
+          </div>
         ) : (
           <div className="recents">
             {localRecents.map((r) => (
@@ -140,7 +101,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
                   <strong title={r.name}>{r.name}</strong>
                   <small>{r.width}×{r.height} · {new Date(r.updatedAt).toLocaleDateString("es")}</small>
                 </div>
-                <button className="icon-btn sm" title="Quitar" onClick={async () => { await deleteProject(r.id); setLocal(localRecents.filter((x) => x.id !== r.id)); }}>
+                <button className="icon-btn sm" title="Quitar" aria-label="Quitar de recientes" onClick={async () => { await deleteProject(r.id); setLocal(localRecents.filter((x) => x.id !== r.id)); }}>
                   <Icon name="trash" size={15} />
                 </button>
               </div>
@@ -148,6 +109,53 @@ export function Home({ onOpen }: { onOpen(): void }) {
           </div>
         )}
       </section>
+
+      <section className="panel-block">
+        <div className="block-head"><h2>Empieza algo nuevo</h2><p className="hint">Cada espacio abre el mismo proyecto con herramientas distintas.</p></div>
+        <div className="cards">
+          {WORKSPACES.map((w) => {
+            const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
+            return (
+              <button key={w.id} className="card" title={w.tagline}
+                onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
+                <span className="card-icon"><Icon name={w.icon} size={22} /></span>
+                <span className="card-body"><strong>{w.label}</strong><small>{w.createTitle}</small></span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <Collapse title="Tamaños rápidos" hint="Medidas listas para cada plataforma">
+        <div className="size-zone">
+          <div className="block-head">
+            <div className="seg">
+              {PRESET_GROUPS.map((p) => (
+                <button key={p.id} className={p.id === group ? "on" : ""} onClick={() => setGroup(p.id)}>{p.label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="presets">
+            {g.presets.map((p) => (
+              <button key={p.id} className="preset" onClick={() => create(p.name, p.width, p.height)}>
+                <span className="preset-stage"><span className="preset-shape" style={shapeStyle(p.width, p.height)} /></span>
+                <strong>{p.name}</strong>
+                <small>{p.width} × {p.height}{p.note ? ` · ${p.note}` : ""}</small>
+              </button>
+            ))}
+            <div className="preset custom">
+              <span className="preset-stage"><span className="preset-shape" style={shapeStyle(custom.w, custom.h)} /></span>
+              <strong>Tamaño personalizado</strong>
+              <div className="row">
+                <input type="number" min={1} max={16384} value={custom.w} onChange={(e) => setCustom({ ...custom, w: +e.target.value })} aria-label="Ancho" />
+                <span>×</span>
+                <input type="number" min={1} max={16384} value={custom.h} onChange={(e) => setCustom({ ...custom, h: +e.target.value })} aria-label="Alto" />
+              </div>
+              <button className="btn primary" onClick={() => create("Sin título", custom.w, custom.h)}>Crear</button>
+            </div>
+          </div>
+        </div>
+      </Collapse>
     </main>
   );
 }

@@ -44,7 +44,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       <button className="brand" onClick={goHome} title="Inicio">
         <span className="logo" /> <span className="brand-name">Estudio</span>
       </button>
-      <nav className="switcher" aria-label="Espacios de trabajo" ref={nav}>
+      <nav className={"switcher" + (inEditor ? " has-active" : "")} aria-label="Espacios de trabajo" ref={nav}>
         <span className="ws-pill" ref={pill} aria-hidden />
         {WORKSPACES.map((w) => (
           <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}

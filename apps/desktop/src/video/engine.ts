@@ -113,9 +113,9 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
   if (tr?.type === "wipe") { ctx.beginPath(); ctx.rect(0, 0, W * tr.progress, H); ctx.clip(); }
   const slide = tr?.type === "slide" ? (1 - tr.progress) * W : 0;
   ctx.globalAlpha = Math.min(1, it.alpha);
-  ctx.translate(W / 2 + c.x * k + slide, H / 2 + c.y * k);
-  ctx.rotate((c.rotation * Math.PI) / 180);
-  ctx.scale(c.scale * k, c.scale * k);
+  ctx.translate(W / 2 + it.xform.x * k + slide, H / 2 + it.xform.y * k);
+  ctx.rotate((it.xform.rotation * Math.PI) / 180);
+  ctx.scale(it.xform.scale * k, it.xform.scale * k);
   if (c.kind === "title") { drawTitle(ctx, c); }
   else if (source) {
     // Ajuste "contener" dentro del cuadro del proyecto (en unidades de proyecto)

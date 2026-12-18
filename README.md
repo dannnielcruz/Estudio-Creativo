@@ -18,7 +18,7 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Medios**: importa video, audio e imágenes (botón o arrastrando); miniaturas, duración y ondas de audio. Los archivos se guardan en este equipo (IndexedDB); si abres el proyecto en otro equipo, “Reconectar” vuelve a enlazarlos. El `.estudio` guarda la edición, no los archivos de video.
 - **Línea de tiempo** multipista (V1, V2… y A1, A2…): arrastrar clips entre pistas, recortar bordes, cuchilla/cortar (S), borrar y borrar cerrando el hueco, duplicar, imán a bordes y cabezal, zoom (Ctrl/⌘+rueda), pistas ocultas/silenciadas/bloqueadas.
 - **Reproductor**: Espacio, J K L (1×/2×/4×, también hacia atrás), flechas por fotograma, timecode.
-- **Clip**: opacidad, escala, posición, rotación, fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
+- **Clip**: opacidad, escala, posición y rotación (con cronómetro y fotogramas clave, el mismo motor de Motion), fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
 - **Exportar** MP4 (H.264 + AAC/Opus) con WebCodecs; si el sistema no codifica H.264 cae a WebM. Sin dependencias nativas, igual en Mac y Windows.
 
 ## Cómo ejecutar
@@ -28,6 +28,7 @@ Requisitos: Node 22+, pnpm 10+. Para la app de escritorio: Rust estable y los [r
 pnpm install
 pnpm dev            # versión web en http://127.0.0.1:1420
 pnpm test           # pruebas del modelo de documento
+NODE_PATH=<playwright> node e2e/video-motion.cjs   # E2E de Video y Motion (con `pnpm dev` activo)
 pnpm build          # build web (apps/desktop/dist)
 pnpm tauri:dev      # app de escritorio en desarrollo
 pnpm tauri:build    # instalador del sistema actual (.dmg / .msi / .exe)

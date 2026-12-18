@@ -1,9 +1,7 @@
 // Exportadores puros de Motion: Lottie JSON, GIF animado y PNG animado (APNG).
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
-import {
-  clampNum, numAt, parseHexColor, pathSampler,
-  type Composition, type Keyframe, type LayerAnim, type PropId,
-} from "./motion";
+import { numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
+import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
 import { gradientGeometry, isGradient, boxOfLayer } from "./vector";
 import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./types";

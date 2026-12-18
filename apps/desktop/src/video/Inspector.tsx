@@ -1,17 +1,37 @@
 import { useState } from "react";
 import {
   BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
-  setAdjustment, type Adjustments, type NumericAdjustment, type VClip,
+  setAdjustment, clipValue, isClipAnimated, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
-import { endPatch, patchClip, patchTitle, setFps, setTransition, useVideo } from "./videoStore";
+import { Icon } from "../components/Icon";
+import { endPatch, patchClip, patchTitle, setClipProp, setFps, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
 
-function ClipSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, scale = 1 }: { clip: VClip; k: "x" | "y" | "scale" | "rotation" | "opacity" | "volume" | "fadeIn" | "fadeOut"; label: string; min: number; max: number; step?: number; digits?: number; reset: number; scale?: number }) {
+/** Control animable: cronómetro activa la animación; el rombo agrega/quita un fotograma en el cabezal. */
+function AnimSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, scale = 1 }: { clip: VClip; k: ClipProp; label: string; min: number; max: number; step?: number; digits?: number; reset: number; scale?: number }) {
+  const time = useVideo((s) => s.time);
+  const anim = isClipAnimated(clip, k);
+  const keyHere = anim && (clip.keys![k] ?? []).some((f) => Math.abs(f.t - (time - clip.start)) < 0.5 / getVideo(useApp.getState().doc!).fps);
+  return (
+    <div className="anim-row">
+      <button className={"mo-watch" + (anim ? " on" : "")} title={anim ? "Quitar animación (conserva el valor actual)" : "Animar con fotogramas clave"} aria-pressed={anim}
+        data-testid={"anim-" + k} onClick={() => toggleClipAnim(clip.id, k, false)}><Icon name="stopwatch" size={14} /></button>
+      <div className="anim-slider">
+        <Slider id={k} label={label} value={clipValue(clip, k, time) * scale} min={min} max={max} step={step} digits={digits} reset={reset * scale}
+          onChange={(n) => setClipProp(clip.id, k, n / scale, true)} onDone={() => endPatch(label)} />
+      </div>
+      <button className={"mo-key" + (keyHere ? " on" : "")} disabled={!anim} title="Agregar o quitar fotograma clave aquí" data-testid={"key-" + k}
+        onClick={() => toggleClipAnim(clip.id, k, true)}>◆</button>
+    </div>
+  );
+}
+
+function ClipSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, scale = 1 }: { clip: VClip; k: "volume" | "fadeIn" | "fadeOut"; label: string; min: number; max: number; step?: number; digits?: number; reset: number; scale?: number }) {
   return <Slider id={k} label={label} value={clip[k] * scale} min={min} max={max} step={step} digits={digits} reset={reset * scale}
     onChange={(n) => patchClip(clip.id, { [k]: n / scale } as Partial<VClip>, true)} onDone={() => endPatch(label)} />;
 }
@@ -109,11 +129,11 @@ export function Inspector() {
       </Section>
       {visual && (
         <Section title="Transformar">
-          <ClipSlider clip={clip} k="opacity" label="Opacidad" min={0} max={100} reset={1} scale={100} />
-          <ClipSlider clip={clip} k="scale" label="Escala" min={10} max={400} reset={1} scale={100} />
-          <ClipSlider clip={clip} k="x" label="Posición X" min={-doc.width} max={doc.width} reset={0} />
-          <ClipSlider clip={clip} k="y" label="Posición Y" min={-doc.height} max={doc.height} reset={0} />
-          <ClipSlider clip={clip} k="rotation" label="Rotación" min={-180} max={180} reset={0} />
+          <AnimSlider clip={clip} k="opacity" label="Opacidad" min={0} max={100} reset={1} scale={100} />
+          <AnimSlider clip={clip} k="scale" label="Escala" min={10} max={400} reset={1} scale={100} />
+          <AnimSlider clip={clip} k="x" label="Posición X" min={-doc.width} max={doc.width} reset={0} />
+          <AnimSlider clip={clip} k="y" label="Posición Y" min={-doc.height} max={doc.height} reset={0} />
+          <AnimSlider clip={clip} k="rotation" label="Rotación" min={-180} max={180} reset={0} />
         </Section>
       )}
       <Section title="Fundidos">

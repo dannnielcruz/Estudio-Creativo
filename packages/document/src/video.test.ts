@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMedia, addTrack, applyTransition, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
+  addMedia, addTrack, applyTransition, clipValue, setClipValue, toggleClipAnimated, toggleClipKey, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
   fadeEnvelope, findClip, findFreeStart, formatTimecode, frameAt, getVideo, moveClip, newMediaClip, newTitleClip, parseDocument,
   placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
   trimClip, updateClip, updateVideo, type MediaItem, type VideoProject,
@@ -362,5 +362,80 @@ describe("modelo común: migración v1 → v2", () => {
     expect(getVideo(d)).toBe(getVideo(d));
     const d2 = { ...d, name: "otro" };
     expect(getVideo(d2)).toBe(getVideo(d));
+  });
+});
+
+describe("fotogramas clave de clips (motor compartido con Motion)", () => {
+  const mk = () => newTitleClip(2, 4); // 2s..6s
+  it("interpola opacidad en tiempo de proyecto y respeta el valor fijo sin animar", () => {
+    let c = mk();
+    expect(clipValue(c, "opacity", 3)).toBe(1);
+    c = toggleClipAnimated(c, "opacity", 2, 30);            // fotograma en 0 con valor 1
+    c = setClipValue(c, "opacity", 0, 6, 30);               // fotograma en el final
+    c = { ...c, keys: { opacity: c.keys!.opacity!.map((k) => ({ ...k, ease: [0, 0, 1, 1] as [number, number, number, number] })) } };
+    expect(clipValue(c, "opacity", 2)).toBeCloseTo(1);
+    expect(clipValue(c, "opacity", 4)).toBeCloseTo(0.5, 2);
+    expect(clipValue(c, "opacity", 6)).toBeCloseTo(0);
+  });
+  it("frameAt aplica la animación a alpha y xform", () => {
+    let v = createVideoProject(30);
+    const c = setClipValue(toggleClipAnimated(mk(), "x", 2, 30), "x", 100, 6, 30);
+    v = placeClip(v, v.tracks[0].id, c);
+    const it = frameAt(v, 4)[0];
+    expect(it.xform.x).toBeGreaterThan(0); expect(it.xform.x).toBeLessThan(100);
+    expect(it.alpha).toBeCloseTo(1);
+  });
+  it("quitar la animación conserva el valor actual", () => {
+    let c = setClipValue(toggleClipAnimated(mk(), "scale", 2, 30), "scale", 2, 6, 30);
+    c = toggleClipAnimated(c, "scale", 6, 30);
+    expect(c.keys).toBeUndefined(); expect(c.scale).toBeCloseTo(2);
+  });
+  it("toggleClipKey agrega y quita un fotograma", () => {
+    let c = toggleClipAnimated(mk(), "rotation", 2, 30);
+    c = toggleClipKey(c, "rotation", 4, 30); expect(c.keys!.rotation).toHaveLength(2);
+    c = toggleClipKey(c, "rotation", 4, 30); expect(c.keys!.rotation).toHaveLength(1);
+  });
+  it("cortar divide la animación sin saltos de valor", () => {
+    let v = createVideoProject(30);
+    let c = toggleClipAnimated(mk(), "x", 2, 30); c = setClipValue(c, "x", 100, 6, 30);
+    c = { ...c, keys: { x: c.keys!.x!.map((k) => ({ ...k, ease: [0, 0, 1, 1] as [number, number, number, number] })) } };
+    v = placeClip(v, v.tracks[0].id, c);
+    const before = clipValue(c, "x", 4);
+    const r = splitClip(v, c.id, 4);
+    const [a, b] = clipsOf(r.video, v.tracks[0].id);
+    expect(clipValue(a, "x", 3)).toBeCloseTo(clipValue(c, "x", 3), 1);
+    expect(clipValue(b, "x", 4)).toBeCloseTo(before, 1);
+    expect(clipValue(b, "x", 5)).toBeCloseTo(clipValue(c, "x", 5), 1);
+  });
+  it("recortar el inicio mantiene la animación en su sitio", () => {
+    let v = createVideoProject(30);
+    let c = toggleClipAnimated(mk(), "x", 2, 30); c = setClipValue(c, "x", 100, 6, 30);
+    c = { ...c, keys: { x: c.keys!.x!.map((k) => ({ ...k, ease: [0, 0, 1, 1] as [number, number, number, number] })) } };
+    v = { ...v, media: {} }; v = placeClip(v, v.tracks[0].id, c);
+    const t = trimClip(v, c.id, "start", 3);
+    const n = clipsOf(t, v.tracks[0].id)[0];
+    expect(n.start).toBe(3);
+    expect(clipValue(n, "x", 4)).toBeCloseTo(clipValue(c, "x", 4), 1);
+  });
+  it("ida y vuelta guarda los fotogramas y un archivo dañado se repara", () => {
+    let d = createDocument();
+    const c = setClipValue(toggleClipAnimated(mk(), "opacity", 2, 30), "opacity", 0.2, 5, 30);
+    d = updateVideo(d, (v) => placeClip(v, v.tracks[0].id, c));
+    const back = parseDocument(serializeDocument(d));
+    expect(back.video!.tracks[0].clips[0].keys!.opacity).toHaveLength(2);
+    const raw = JSON.parse(serializeDocument(d));
+    raw.document.video.tracks[0].clips[0].keys = { opacity: [{ t: "x", v: 1 }, { t: 1, v: 9 }], bogus: [] };
+    const fixed = parseDocument(JSON.stringify(raw)).video!.tracks[0].clips[0].keys!;
+    expect(fixed.opacity).toHaveLength(1); expect(fixed.opacity![0].v).toBe(1);
+  });
+});
+
+describe("proyecto de video vacío", () => {
+  it("getVideo devuelve las mismas pistas hasta la primera edición (sin ids que cambian)", () => {
+    const d = createDocument();
+    expect(getVideo(d)).toBe(getVideo(d));
+    const v = getVideo(d); const c = newTitleClip(0, 2);
+    const d2 = updateVideo(d, (p) => placeClip(p, v.tracks[0].id, c));
+    expect(d2.video!.tracks[0].clips).toHaveLength(1);
   });
 });

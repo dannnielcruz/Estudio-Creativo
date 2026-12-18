@@ -1,7 +1,7 @@
 import { uid } from "../ids";
 import { colorIn, effectiveMode } from "./modes";
 import { addNode, cloneSubtree, descendantsOf, getNode, newUiNode, pageOf, updateNode } from "./model";
-import type { Effect, UiComponent, UiData, UiNode, OverridableKey } from "./types";
+import type { ComponentProp, Effect, UiComponent, UiData, UiNode, OverridableKey } from "./types";
 
 // ---------- Resolución (instancias expandidas + estilos aplicados) ----------
 
@@ -52,6 +52,7 @@ function build(ui: UiData, srcId: string, ov: UiNode["overrides"], keyPrefix: st
     }
     // sobrescrituras propias + las que vienen de fuera dirigidas a este nodo
     const inner: UiNode["overrides"] = { ...merged.overrides };
+    for (const [k, v] of Object.entries(propOverrides(comp, merged.propValues))) inner[k] = { ...(inner[k] ?? {}), ...v };
     for (const [k, v] of Object.entries(ov)) if (k.startsWith(key + "/")) inner[k.slice(key.length + 1)] = { ...(inner[k.slice(key.length + 1)] ?? {}), ...v };
     const r = buildRoot(ui, comp, inner, rid, depth + 1, inInstance ?? rid, mode);
     if (!r) return null;
@@ -256,3 +257,54 @@ export function setInstanceVariant(ui: UiData, instId: string, props: Record<str
 }
 
 export const effectsEqual = (a: Effect[], b: Effect[]) => JSON.stringify(a) === JSON.stringify(b);
+
+// ---------- Propiedades de componente ----------
+
+/** Sobrescrituras que producen los valores de propiedad de una instancia (por nodo interno). */
+export function propOverrides(comp: UiComponent, values: UiNode["propValues"]): UiNode["overrides"] {
+  const out: UiNode["overrides"] = {};
+  if (!values || !comp.props) return out;
+  for (const p of comp.props) {
+    if (!(p.id in values)) continue;
+    const v = values[p.id];
+    const patch: Record<string, unknown> = p.kind === "bool" ? { visible: !!v } : p.kind === "text" ? { text: String(v) } : { instanceOf: String(v) };
+    out[p.target] = { ...(out[p.target] ?? {}), ...patch } as UiNode["overrides"][string];
+  }
+  return out;
+}
+
+/** Candidatos de intercambio para una propiedad swap: todos los componentes menos el que la contiene. */
+export const swapChoices = (ui: UiData, compId: string): UiComponent[] => Object.values(ui.components).filter((c) => c.id !== compId);
+
+/** Expone una propiedad del componente. El valor predeterminado sale del nodo interno. Devuelve null si el nodo no sirve para ese tipo. */
+export function addComponentProp(ui: UiData, compId: string, kind: ComponentProp["kind"], target: string, name?: string): { ui: UiData; id: string } | null {
+  const comp = ui.components[compId]; const n = ui.nodes[target]; if (!comp || !n) return null;
+  if (!descendantsOf(ui, comp.rootId).some((d) => d.id === target) && target !== comp.rootId) return null;
+  if (kind === "text" && n.type !== "text") return null;
+  if (kind === "swap" && n.type !== "instance") return null;
+  if (kind === "bool" && target === comp.rootId) return null;
+  const def: boolean | string = kind === "bool" ? n.visible : kind === "text" ? n.text : n.instanceOf ?? "";
+  const id = uid("prop");
+  const label = (name ?? "").trim() || (kind === "bool" ? `Mostrar ${n.name}` : kind === "text" ? n.name : `Intercambiar ${n.name}`);
+  const props = [...(comp.props ?? []), { id, name: label, kind, target, def }];
+  return { ui: { ...ui, components: { ...ui.components, [compId]: { ...comp, props } } }, id };
+}
+
+export function removeComponentProp(ui: UiData, compId: string, propId: string): UiData {
+  const comp = ui.components[compId]; if (!comp?.props) return ui;
+  let out: UiData = { ...ui, components: { ...ui.components, [compId]: { ...comp, props: comp.props.filter((p) => p.id !== propId) } } };
+  for (const i of instancesOf(ui, compId)) if (i.propValues && propId in i.propValues) { const { [propId]: _x, ...rest } = i.propValues; out = updateNode(out, i.id, { propValues: rest }); }
+  return out;
+}
+
+/** Fija el valor de una propiedad en una instancia; `undefined` la devuelve al valor del componente. */
+export function setInstanceProp(ui: UiData, instId: string, propId: string, value: boolean | string | undefined): UiData {
+  const inst = ui.nodes[instId]; const comp = inst?.instanceOf ? ui.components[inst.instanceOf] : undefined;
+  if (!inst || inst.type !== "instance" || !comp?.props?.some((p) => p.id === propId)) return ui;
+  const vals = { ...(inst.propValues ?? {}) };
+  if (value === undefined) delete vals[propId]; else vals[propId] = value;
+  return updateNode(ui, instId, { propValues: vals });
+}
+
+/** Valor efectivo de una propiedad en una instancia. */
+export const instanceProp = (inst: UiNode, p: ComponentProp): boolean | string => inst.propValues && p.id in inst.propValues ? inst.propValues[p.id] : p.def;

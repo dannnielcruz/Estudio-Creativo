@@ -58,7 +58,7 @@ describe("máscaras de capa y recorte", () => {
     expect(o.migratedFrom).toBe(5); expect(o.readOnly).toBeNull();
     const m = JSON.parse(new TextDecoder().decode(unzipSync((await writeProjectPackage(o.doc)).bytes)["manifest.json"]));
     expect(m.version).toBe(FILE_VERSION);
-    expect(FILE_VERSION).toBe(25);
+    expect(FILE_VERSION).toBe(26);
   });
 
   it("la máscara escala con la capa al cambiar el tamaño de imagen", () => {

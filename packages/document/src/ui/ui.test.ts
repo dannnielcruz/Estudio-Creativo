@@ -5,6 +5,7 @@ import {
   hotspots, instantiate, layoutRoot, makeComponent, moveNode, newUiNode, parseRid, patchByRid, reachableScreens, removeNode, removeStyle,
   renderFrameSvg, resizeNode, setInstanceVariant, setOverride, startPlay, stepPlay, syncBrandStyles, ungroup, updateNode, validatePrototype,
   addColorStyle, addInteraction, setFlowStart, addScreen, buildDemoUi, gridGuides, newGrid, resolveNode, flattenLayout, createDocument, serializeDocument, parseDocument,
+  addComponentProp, removeComponentProp, setInstanceProp, instanceProp,
   type UiData, type AutoLayout,
 } from "../index";
 
@@ -15,6 +16,8 @@ function build(layout: AutoLayout | null, kids: Partial<Parameters<typeof newUiN
   return { ui, f: f.id, ids };
 }
 const L = (ui: UiData, id: string) => layoutRoot(ui, id)!;
+
+import { normalizeUi } from "./normalize";
 
 describe("auto layout con ajuste de línea", () => {
   const five = [{ w: 100, h: 40 }, { w: 100, h: 60 }, { w: 100, h: 40 }, { w: 100, h: 40 }, { w: 100, h: 40 }];
@@ -356,5 +359,62 @@ describe("modos de color", () => {
     expect(back.styles.colors[s.id].modes).toBeUndefined();
     expect(removeMode(back, back.styles.modes[0].id)).toBe(back);
     expect(normalizeUi({ pages: [], nodes: {}, styles: {} }).styles.modes).toHaveLength(1);
+  });
+});
+
+describe("propiedades de componente", () => {
+  function setup() {
+    let ui = createUiData();
+    const btn = newUiNode("frame", { name: "Botón", w: 120, h: 40, sizeW: "hug", sizeH: "hug", layout: AL({ dir: "row" }) });
+    ui = addNode(ui, btn, null);
+    const label = newUiNode("text", { name: "Etiqueta", text: "Aceptar" }); ui = addNode(ui, label, btn.id);
+    const icon = newUiNode("rect", { name: "Ícono", w: 16, h: 16 }); ui = addNode(ui, icon, btn.id);
+    const mk = makeComponent(ui, btn.id)!; return { ui: mk.ui, comp: mk.id, label: label.id, icon: icon.id };
+  }
+  const texts = (ui: UiData, id: string) => flattenLayout(layoutRoot(ui, id)!).filter((x) => x.node.type === "text").map((x) => x.node.text);
+  it("texto y booleana controlan el nodo interno desde cada instancia", () => {
+    let { ui, comp, label, icon } = setup();
+    const t = addComponentProp(ui, comp, "text", label, "Texto")!; ui = t.ui;
+    const b = addComponentProp(ui, comp, "bool", icon, "Ícono")!; ui = b.ui;
+    expect(ui.components[comp].props![0]).toMatchObject({ kind: "text", def: "Aceptar" });
+    const i = instantiate(ui, comp, null)!; ui = i.ui; const j = instantiate(ui, comp, null)!; ui = j.ui;
+    ui = setInstanceProp(ui, i.id, t.id, "Enviar"); ui = setInstanceProp(ui, i.id, b.id, false);
+    expect(texts(ui, i.id)).toEqual(["Enviar"]); expect(texts(ui, j.id)).toEqual(["Aceptar"]);
+    const rects = (id: string) => flattenLayout(layoutRoot(ui, id)!).filter((x) => x.node.type === "rect").length;
+    expect(rects(i.id)).toBe(0); expect(rects(j.id)).toBe(1);
+    expect(instanceProp(ui.nodes[i.id], ui.components[comp].props![0])).toBe("Enviar");
+    ui = setInstanceProp(ui, i.id, t.id, undefined); expect(texts(ui, i.id)).toEqual(["Aceptar"]);
+  });
+  it("el valor de la instancia gana a una sobrescritura manual y el componente sigue mandando por defecto", () => {
+    let { ui, comp, label } = setup(); const t = addComponentProp(ui, comp, "text", label)!; ui = t.ui;
+    const i = instantiate(ui, comp, null)!; ui = setOverride(i.ui, i.id, label, { text: "Manual" });
+    expect(texts(ui, i.id)).toEqual(["Manual"]);
+    ui = setInstanceProp(ui, i.id, t.id, "Prop"); expect(texts(ui, i.id)).toEqual(["Prop"]);
+  });
+  it("intercambia el componente de una instancia interna", () => {
+    let { ui, comp } = setup();
+    const ic1 = newUiNode("frame", { name: "A" }); ui = addNode(ui, ic1, null); const a = newUiNode("text", { text: "AAA" }); ui = addNode(ui, a, ic1.id);
+    const ic2 = newUiNode("frame", { name: "B" }); ui = addNode(ui, ic2, null); const b = newUiNode("text", { text: "BBB" }); ui = addNode(ui, b, ic2.id);
+    const c1 = makeComponent(ui, ic1.id)!; ui = c1.ui; const c2 = makeComponent(ui, ic2.id)!; ui = c2.ui;
+    const card = newUiNode("frame", { name: "Tarjeta", w: 200, h: 100 }); ui = addNode(ui, card, null);
+    const slot = instantiate(ui, c1.id, card.id)!; ui = slot.ui;
+    const cc = makeComponent(ui, card.id)!; ui = cc.ui;
+    const sp = addComponentProp(ui, cc.id, "swap", slot.id, "Ícono")!; ui = sp.ui;
+    const inst = instantiate(ui, cc.id, null)!; ui = inst.ui;
+    expect(texts(ui, inst.id)).toEqual(["AAA"]);
+    ui = setInstanceProp(ui, inst.id, sp.id, c2.id); expect(texts(ui, inst.id)).toEqual(["BBB"]);
+    void comp;
+  });
+  it("rechaza tipos que no encajan, quitar la propiedad limpia las instancias y normalize descarta propiedades rotas", () => {
+    let { ui, comp, label, icon } = setup();
+    expect(addComponentProp(ui, comp, "text", icon)).toBeNull(); expect(addComponentProp(ui, comp, "swap", label)).toBeNull();
+    expect(addComponentProp(ui, comp, "bool", ui.components[comp].rootId)).toBeNull();
+    const t = addComponentProp(ui, comp, "text", label)!; ui = t.ui; const i = instantiate(ui, comp, null)!; ui = setInstanceProp(i.ui, i.id, t.id, "X");
+    const raw = JSON.parse(JSON.stringify(ui));
+    raw.components[comp].props.push({ id: "p", name: "x", kind: "bool", target: "no-existe", def: true });
+    expect(normalizeUi(raw).components[comp].props).toHaveLength(1);
+    ui = removeComponentProp(ui, comp, t.id);
+    expect(ui.components[comp].props).toEqual([]); expect(ui.nodes[i.id].propValues).toEqual({});
+    expect(texts(ui, i.id)).toEqual(["Aceptar"]);
   });
 });

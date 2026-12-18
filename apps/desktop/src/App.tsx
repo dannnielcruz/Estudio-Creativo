@@ -6,7 +6,8 @@ import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
 import { VectorWorkspace } from "./workspaces/VectorWorkspace";
 import { RevealWorkspace } from "./workspaces/RevealWorkspace";
 import { UiWorkspace } from "./workspaces/UiWorkspace";
-import { exportSelectedFrame, importImageInto } from "./uiActions";
+import { exportSelectedFrame } from "./uiActions";
+import { importIntoApp } from "./importFile";
 import { importSvgFile } from "./vectorActions";
 import { VideoWorkspace } from "./video/VideoWorkspace";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
@@ -32,7 +33,6 @@ const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "
 export default function App() {
   const { screen, workspace, theme, doc, toasts, readOnly } = useApp();
   const disk = useFile((s) => s.disk);
-  const ref = useFile((s) => s.ref);
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed } = useChrome();
 
@@ -107,12 +107,7 @@ export default function App() {
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); };
     const drop = async (e: DragEvent) => {
       if (!e.dataTransfer?.files.length) return; e.preventDefault();
-      const st = useApp.getState();
-      for (const f of Array.from(e.dataTransfer.files)) {
-        if (st.workspace === "ui" && st.doc?.ui && st.screen === "editor" && f.type.startsWith("image/") && !isSvg(f)) await importImageInto(f, null);
-        else if (isSvg(f) && (st.workspace === "vector" || !st.doc)) await importSvgFile(f);
-        else if (st.doc && st.screen === "editor" && f.type.startsWith("image/")) await st.importImage(f); else await st.openFile(f);
-      }
+      for (const f of Array.from(e.dataTransfer.files)) await importIntoApp(f);
     };
     window.addEventListener("dragover", over); window.addEventListener("drop", drop);
     return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
@@ -148,7 +143,7 @@ export default function App() {
           <span>{disk === "missing"
             ? "Se movió o se borró fuera de la app. Al guardar podrás volver a crearlo o guardar una copia."
             : "Otra app, otro equipo o el sincronizador de tu nube lo modificó. Si lo recargas pierdes los cambios que no hayas guardado; si lo ignoras, al guardar te preguntaremos qué hacer."}</span>
-          {disk === "changed" && <button className="btn sm" onClick={() => void fileActions.openPath(ref!.path)} data-testid="disk-reload">Recargar</button>}
+          {disk === "changed" && <button className="btn sm" onClick={() => void fileActions.reload()} data-testid="disk-reload">Recargar</button>}
           <button className="btn sm" onClick={() => fileActions.dismissDisk()} data-testid="disk-dismiss">Ignorar</button>
         </div>
       )}

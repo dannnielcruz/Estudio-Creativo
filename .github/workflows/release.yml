@@ -89,6 +89,11 @@ jobs:
           # Con RELEASES_REPO los instaladores y latest.json se publican en ese repo público
           # (token con permiso de escritura solo sobre él); si no, en este mismo repo.
           GITHUB_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+          # Identificadores públicos de las cuentas de nube (variables del repositorio; vacíos = sin ese servicio).
+          ESTUDIO_GOOGLE_CLIENT_ID: ${{ vars.ESTUDIO_GOOGLE_CLIENT_ID }}
+          ESTUDIO_GOOGLE_CLIENT_SECRET: ${{ vars.ESTUDIO_GOOGLE_CLIENT_SECRET }}
+          ESTUDIO_MICROSOFT_CLIENT_ID: ${{ vars.ESTUDIO_MICROSOFT_CLIENT_ID }}
+          ESTUDIO_DROPBOX_CLIENT_ID: ${{ vars.ESTUDIO_DROPBOX_CLIENT_ID }}
         with:
           projectPath: apps/desktop
           owner: ${{ steps.cfg.outputs.release_owner }}

@@ -34,3 +34,14 @@
 .cloud-card:hover { background:var(--surface2); border-color:var(--accent); }
 .cloud-card .nm { font-weight:var(--fw-semibold); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cloud-card small { grid-column:2; color:var(--muted); font-size:var(--fs-sm); }
+.cloud-group { margin:var(--sp-3) 0 var(--sp-1); padding:0 var(--sp-2); font-size:var(--fs-sm); font-weight:var(--fw-semibold); color:var(--muted); text-transform:none; }
+.cloud-group:first-child { margin-top:0; }
+.cloud-root small { display:block; color:var(--muted); font-size:var(--fs-sm); font-weight:var(--fw-regular, 400); }
+.cloud-connect { color:var(--text-2); border:1px dashed var(--border); }
+.cloud-connect:hover:not(:disabled) { border-color:var(--accent); color:var(--text); }
+.cloud-connect:disabled { opacity:.55; cursor:not-allowed; }
+.cloud-note { padding:var(--sp-2); color:var(--muted); font-size:var(--fs-sm); line-height:1.4; }
+.cloud-spacer { flex:1; }
+.cloud-hint { color:var(--muted); font-size:var(--fs-sm); }
+.cloud-dialog .hint-soft { color:var(--muted); font-size:var(--fs-sm); }
+.cloud-dialog .btn.sm { margin-left:var(--sp-2); }

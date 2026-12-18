@@ -1,11 +1,17 @@
+mod accounts;
 mod ai;
 mod cloud;
 mod menu;
+mod oauth;
 mod opener;
+mod remote;
+#[cfg(test)]
+mod testmock;
 mod updater;
 
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -39,6 +45,15 @@ pub fn run() {
             cloud::project_stat,
             cloud::project_read,
             cloud::project_write,
+            accounts::accounts_providers,
+            accounts::accounts_list,
+            accounts::account_connect,
+            accounts::account_cancel_connect,
+            accounts::account_disconnect,
+            accounts::remote_list,
+            accounts::remote_stat,
+            accounts::remote_read,
+            accounts::remote_write,
             ai::ai_key_set,
             ai::ai_key_has,
             ai::ai_key_clear,
@@ -55,6 +70,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            app.manage(accounts::init(app.handle())?);
             // Windows/Linux: el archivo llega como argumento al arrancar.
             let args: Vec<String> = std::env::args().skip(1).collect();
             let cwd = std::env::current_dir().ok();

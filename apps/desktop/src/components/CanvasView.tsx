@@ -4,7 +4,7 @@ import {
   type RasterLayer,
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
-import { addGuide, moveGuide, removeGuide, snapRect } from "@estudio/document";
+import { addGuide, cmykLabel, moveGuide, proofImageData, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
 import { Rulers, guideKey } from "./Rulers";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
@@ -68,6 +68,18 @@ export function CanvasView() {
 
   const pendingDirty = useRef<Rect | null>(null);
   const fullRedraw = useRef(true);
+  const proof = useRef<HTMLCanvasElement>(null);
+  /** Copia la vista por el simulador CMYK en una capa aparte (el lienzo real, el cuentagotas y la varita no se tocan). */
+  const drawProof = (on: boolean) => {
+    const p = proof.current, c = canvas.current;
+    if (!on || !p || !c) return;
+    if (p.width !== c.width) p.width = c.width;
+    if (p.height !== c.height) p.height = c.height;
+    const ctx = p.getContext("2d", { willReadFrequently: true })!;
+    ctx.clearRect(0, 0, p.width, p.height); ctx.drawImage(c, 0, 0);
+    const img = ctx.getImageData(0, 0, p.width, p.height);
+    proofImageData(img.data); ctx.putImageData(img, 0, 0);
+  };
   const draw = useCallback((dirty?: Rect) => {
     if (dirty) pendingDirty.current = union(pendingDirty.current, dirty); else fullRedraw.current = true;
     cancelAnimationFrame(raf.current);
@@ -81,11 +93,13 @@ export function CanvasView() {
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
       renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip });
+      drawProof(st.proofCmyk);
     });
   }, []);
 
   useEffect(() => { if (doc) void ensureAssets(doc).then(() => draw()); draw(); }, [doc, draw]);
   useEffect(() => onBitmapLoaded(() => draw()), [draw]);
+  useEffect(() => { draw(); }, [s.proofCmyk, draw]);
 
   // Ajustar a la ventana
   const fit = useCallback(() => {
@@ -450,6 +464,7 @@ export function CanvasView() {
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
+        {s.proofCmyk && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
         {s.selMask && <SelectionShape mask={s.selMask} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke"
@@ -480,6 +495,7 @@ export function CanvasView() {
       <div className="statusbar">
         <span>{doc.width} × {doc.height} px</span>
         <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>
+        <span data-testid="cmyk-readout" title="Valor CMYK aproximado bajo el cursor (sin perfil ICC)">{cursor ? cmykAt(canvas.current, cursor.x, cursor.y) : ""}</span>
         <span className="grow" />
         <button className="link" onClick={fit}>Ajustar</button>
         <button className="link" onClick={() => { const r = viewport.current!.getBoundingClientRect(); zoomAt(1 / view.zoom, r.width / 2, r.height / 2); }}>100%</button>
@@ -496,6 +512,12 @@ export function CanvasView() {
       {void force}
     </div>
   );
+}
+
+function cmykAt(c: HTMLCanvasElement | null, x: number, y: number): string {
+  if (!c || x < 0 || y < 0 || x >= c.width || y >= c.height) return "";
+  const [r, g, b, a] = c.getContext("2d")!.getImageData(x, y, 1, 1).data;
+  return a < 8 ? "" : cmykLabel(rgbToCmyk(r, g, b));
 }
 
 function isTyping(e: KeyboardEvent) {

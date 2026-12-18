@@ -51,6 +51,9 @@ interface AppState {
   showRulers: boolean;
   /** Cuadrícula de Foto: 0 = oculta, si no el paso en px (también hace de imán). */
   gridSize: number;
+  /** Vista de prueba CMYK (solo en pantalla; no cambia el documento ni la exportación). */
+  proofCmyk: boolean;
+  setProofCmyk(v: boolean): void;
   setGridSize(n: number): void;
   setShowRulers(v: boolean): void;
   /** Qué se edita con pincel, borrador y degradado en la capa activa: sus píxeles o su máscara. */
@@ -171,7 +174,7 @@ export const useApp = create<AppState>((set, get) => {
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, editTarget: "layer", cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
@@ -199,6 +202,7 @@ export const useApp = create<AppState>((set, get) => {
     setOptions(o) { set({ options: { ...get().options, ...o } }); },
     setColors(c) { set({ fg: c.fg ?? get().fg, bg: c.bg ?? get().bg }); },
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
+    setProofCmyk(v) { set({ proofCmyk: v }); },
     setGridSize(n) { set({ gridSize: Math.max(0, Math.round(n)) }); },
     setShowRulers(v) { set({ showRulers: v }); },
     setSelection(r) { set({ selection: r, selMask: null }); },

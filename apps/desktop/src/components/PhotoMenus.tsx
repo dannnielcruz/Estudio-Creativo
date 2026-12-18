@@ -11,6 +11,7 @@ import { invertSelection } from "../selectionOps";
 export function PhotoMenus() {
   const doc = useApp((s) => s.doc);
   const showRulers = useApp((s) => s.showRulers);
+  const proof = useApp((s) => s.proofCmyk);
   const s_grid = useApp((s) => s.gridSize) > 0;
   const activeId = useApp((s) => s.activeLayerId);
   if (!doc) return null;
@@ -50,6 +51,7 @@ export function PhotoMenus() {
         { label: s_grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", onClick: () => useApp.getState().setGridSize(s_grid ? 0 : 50), testid: "edit-grid" },
         { label: "Cuadrícula de 10 px", onClick: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
         { label: "Cuadrícula de 100 px", onClick: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
+        { label: proof ? "Ocultar prueba de color CMYK" : "Prueba de color CMYK (vista aproximada)", onClick: () => useApp.getState().setProofCmyk(!proof), testid: "edit-proof" },
         { label: "Borrar todas las guías", onClick: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc.guides?.length },
         { label: "Pegar (Ctrl+V)", onClick: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
       ]} />

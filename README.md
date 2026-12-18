@@ -21,6 +21,12 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Clip**: opacidad, escala, posición y rotación (con cronómetro y fotogramas clave, el mismo motor de Motion), fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
 - **Exportar** MP4 (H.264 + AAC/Opus) con WebCodecs; si el sistema no codifica H.264 cae a WebM. Sin dependencias nativas, igual en Mac y Windows.
 
+## App de escritorio
+- **Seguro**: CSP estricta y archivos solo por selección del usuario ([docs/desktop/seguridad.md](docs/desktop/seguridad.md)).
+- Doble clic en `.estudio` (Mac y Windows), **instancia única** y **menú nativo** (Archivo, Edición, Ventana, Ayuda).
+- **Firma, notarización y actualizaciones**: pipeline listo en `release.yml`; qué cuentas y secretos crear: [docs/desktop/firma-y-actualizaciones.md](docs/desktop/firma-y-actualizaciones.md). Qué se ve sin firma: [docs/desktop/instalar-sin-firma.md](docs/desktop/instalar-sin-firma.md).
+- CI: `CI` (web + Rust), `Instaladores de escritorio` (compila e **instala en limpio** en Mac/Windows y prueba arranque con archivo e instancia única), `Publicar versión` (etiqueta `vX.Y.Z`).
+
 ## Cómo ejecutar
 Requisitos: Node 22+, pnpm 10+. Para la app de escritorio: Rust estable y los [requisitos de Tauri](https://tauri.app/start/prerequisites/).
 
@@ -53,7 +59,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 
 ## Pendiente / siguientes fases
 Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, incrustar medios en el `.estudio`, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
-Nota: la compilación de Tauri (Rust) no se pudo verificar en el entorno de desarrollo Linux por falta de librerías GTK; debe validarse con el workflow en Mac/Windows.
+Nota: la compilación de Tauri se valida en Linux (cargo test/clippy en CI) y en Mac/Windows con el workflow de instaladores.
 
 ## UI / Web (funcional)
 Espacio tipo Figma sobre el mismo documento (`doc.ui`, modelo en `packages/document/src/ui`).

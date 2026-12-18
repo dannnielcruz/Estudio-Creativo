@@ -27,6 +27,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm tauri:build ${{ matrix.args }}
+      - name: Prueba de instalación en limpio (Windows)
+        if: runner.os == 'Windows'
+        run: pwsh scripts/smoke/windows.ps1
+      - name: Prueba de instalación en limpio (macOS)
+        if: runner.os == 'macOS'
+        run: bash scripts/smoke/macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: estudio-${{ matrix.os }}

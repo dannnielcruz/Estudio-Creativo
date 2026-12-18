@@ -1,18 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permisos de la ventana principal",
+  "description": "Permisos mínimos de la ventana principal. Sin alcance fijo de archivos: solo se pueden leer/escribir las rutas que el usuario elige en un diálogo del sistema o los .estudio que el sistema entrega al abrir (ver docs/desktop/seguridad.md).",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "dialog:allow-save",
     "dialog:allow-open",
     "fs:allow-write-file",
-    "fs:allow-read-file",
-    "fs:allow-read-text-file",
-    {
-      "identifier": "fs:scope",
-      "allow": [{ "path": "$HOME/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOWNLOAD/**" }, { "path": "$PICTURE/**" }, { "path": "$VIDEO/**" }]
-    }
+    "fs:allow-read-file"
   ]
 }

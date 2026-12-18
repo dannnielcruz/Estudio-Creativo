@@ -1,6 +1,6 @@
 import {
   addLayoutGrid, addVariant, alignNodes, applyStyle, defaultAutoLayout, DEVICES, DEVICE_KIND_LABEL, deviceById, detachInstance, hasOverride, instancesOf, overrideCount,
-  removeLayoutGrid, resetOverrides, setDevice, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow,
+  removeLayoutGrid, resetOverrides, setDevice, setNodeMode, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow,
   type Effect, type LNode, type Paint, type UiData, type UiNode, type Sizing,
 } from "@estudio/document";
 import { useApp } from "../../store";
@@ -43,6 +43,7 @@ export function UiDesignPanel() {
       {c.ls.length === 1 && <>
         {c.real && !top && c.parent && !c.parent.node.layout && <AlignSection />}
         {top && isFrame && <DeviceSection />}
+        {isFrame && <ModeSection />}
         <PositionSection />
         {isFrame && !isInstance && <AutoLayoutSection />}
         <ComponentSection />
@@ -108,6 +109,22 @@ function AlignSection() {
 }
 
 // ---------- Dispositivo ----------
+
+function ModeSection() {
+  const c = useCtx(); const n = c.cur!.node; const id = c.cur!.id;
+  const modes = useApp((st) => st.doc?.ui?.styles.modes);
+  if (!c.real || !modes || modes.length < 2) return null;
+  return (
+    <Section title="Modo de color">
+      <label className="opt">Modo de este frame
+        <select value={n.mode ?? ""} data-testid="frame-mode" onChange={(e) => commitUi("Modo del frame", (u) => setNodeMode(u, id, e.target.value || null))}>
+          <option value="">Heredar del diseño</option>
+          {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+      </label>
+    </Section>
+  );
+}
 
 function DeviceSection() {
   const c = useCtx(); const n = c.cur!.node; const id = c.cur!.id;

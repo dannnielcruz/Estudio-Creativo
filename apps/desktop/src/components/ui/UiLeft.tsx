@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  addColorStyle, addEffectStyle, addPage, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
+  addColorStyle, addEffectStyle, addMode, addPage, colorIn, removeMode, renameMode, setActiveMode, setColorInMode, tokensCss, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
   updateColorStyle, nodesUsingStyle, renameComponent, type Harmony, type LNode, type UiNode, type UiData,
 } from "@estudio/document";
 import { findIn } from "../../uiGeometry";
@@ -130,14 +130,27 @@ function StylesPanel() {
         <button className="btn sm primary" onClick={() => commitUi(ui.styles.brand ? "Actualizar paleta de Marca" : "Crear estilos de Marca", (u) => syncBrandStyles(u, base, harmony))} data-act="sync-brand">{ui.styles.brand ? "Actualizar estilos vinculados" : "Crear estilos de color"}</button>
         {ui.styles.brand && <span className="hint small">Vinculado a {ui.styles.brand.base.toUpperCase()} · {HARMONY_LABELS[ui.styles.brand.harmony]}</span>}
       </Section>
+      <Section title="Modos de color" defaultOpen={ui.styles.modes.length > 1} actions={<button className="icon-btn sm" title="Nuevo modo (por ejemplo Oscuro)" data-act="add-mode" onClick={() => commitUi("Nuevo modo", (u) => { const r = addMode(u, ui.styles.modes.length === 1 ? "Oscuro" : `Modo ${u.styles.modes.length + 1}`); return setActiveMode(r.ui, r.id); })}><UiIcon name="plus" size={15} /></button>}>
+        <p className="hint small">Cada estilo de color puede valer distinto en cada modo. El modo activo cambia todo el diseño; un frame puede fijar el suyo.</p>
+        <ul className="style-list" data-testid="modes">
+          {ui.styles.modes.map((m, i) => (
+            <li key={m.id}>
+              <button className={"chip" + (ui.styles.activeMode === m.id ? " on" : "")} aria-pressed={ui.styles.activeMode === m.id} data-testid="mode-chip" onClick={() => commitUi("Cambiar de modo", (u) => setActiveMode(u, m.id))}>{m.name}</button>
+              <input className="style-name" aria-label="Nombre del modo" defaultValue={m.name} onBlur={(e) => e.target.value !== m.name && commitUi("Renombrar modo", (u) => renameMode(u, m.id, e.target.value))} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+              {i > 0 && <button className="icon-btn sm" title="Quitar modo" onClick={() => commitUi("Quitar modo", (u) => removeMode(u, m.id))}><UiIcon name="x" size={12} /></button>}
+            </li>
+          ))}
+        </ul>
+        <button className="btn sm" data-testid="copy-tokens" disabled={colors.length === 0} onClick={() => { void navigator.clipboard?.writeText(tokensCss(ui)); useApp.getState().toast("Variables CSS copiadas."); }}>Copiar variables CSS</button>
+      </Section>
       <Section title="Estilos de color" actions={<button className="icon-btn sm" title="Nuevo estilo con el color de la selección" data-act="add-color-style" onClick={() => { const v = typeof curNode?.fill === "string" ? curNode.fill : "#6d5efc"; commitUi("Nuevo estilo de color", (u) => addColorStyle(u, `Color ${Object.keys(u.styles.colors).length + 1}`, v).ui); }}><UiIcon name="plus" size={15} /></button>}>
         {colors.length === 0 && <p className="hint small">Aún no hay estilos de color.</p>}
         <ul className="style-list" data-testid="color-styles">
           {colors.map((s) => (
             <li key={s.id}>
-              <button className="swatch-btn" style={{ background: typeof s.value === "string" ? s.value : "linear-gradient(135deg,#888,#ddd)" }} title="Aplicar como relleno (Alt = borde)" onClick={(e) => apply(e.altKey ? "stroke" : "fill", s.id)} />
+              <button className="swatch-btn" style={{ background: typeof colorIn(ui, s, ui.styles.activeMode) === "string" ? (colorIn(ui, s, ui.styles.activeMode) as string) : "linear-gradient(135deg,#888,#ddd)" }} title="Aplicar como relleno (Alt = borde)" onClick={(e) => apply(e.altKey ? "stroke" : "fill", s.id)} />
               <input className="style-name" defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && commitUi("Renombrar estilo", (u) => ({ ...u, styles: { ...u.styles, colors: { ...u.styles.colors, [s.id]: { ...s, name: e.target.value } } } }))} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-              {!s.source && typeof s.value === "string" && <ColorField value={s.value} onLive={(v) => commitUi("Editar estilo", (u) => updateColorStyle(u, s.id, { value: v }))} />}
+              {(!s.source || ui.styles.activeMode !== ui.styles.modes[0].id) && typeof colorIn(ui, s, ui.styles.activeMode) === "string" && <ColorField value={colorIn(ui, s, ui.styles.activeMode) as string} onLive={(v) => commitUi("Editar estilo", (u) => setColorInMode(u, s.id, u.styles.activeMode, v))} />}
               {s.source && <span className="tag" title="Vinculado a la paleta de Marca">Marca</span>}
               <em title="Elementos que lo usan">{nodesUsingStyle(ui, "fill", s.id).length + nodesUsingStyle(ui, "stroke", s.id).length}</em>
               <button className="icon-btn sm" title="Eliminar estilo" onClick={() => commitUi("Eliminar estilo", (u) => removeStyle(u, "colors", s.id))}><UiIcon name="x" size={12} /></button>

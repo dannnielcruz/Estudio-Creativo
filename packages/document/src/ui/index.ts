@@ -3,6 +3,7 @@ export * from "./model";
 export * from "./components";
 export * from "./layout";
 export * from "./styles";
+export * from "./modes";
 export * from "./prototype";
 export * from "./devices";
 export * from "./grids";

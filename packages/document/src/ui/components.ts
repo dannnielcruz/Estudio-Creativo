@@ -1,4 +1,5 @@
 import { uid } from "../ids";
+import { colorIn, effectiveMode } from "./modes";
 import { addNode, cloneSubtree, descendantsOf, getNode, newUiNode, pageOf, updateNode } from "./model";
 import type { Effect, UiComponent, UiData, UiNode, OverridableKey } from "./types";
 
@@ -17,31 +18,32 @@ export interface RNode {
 }
 
 /** Aplica estilos compartidos (color, texto, efecto) sobre un nodo. */
-export function applyStyles(ui: UiData, n: UiNode): UiNode {
+export function applyStyles(ui: UiData, n: UiNode, mode: string = ui.styles.activeMode): UiNode {
   const s = n.styles; if (!s.fill && !s.stroke && !s.text && !s.effect) return n;
   const out = { ...n };
-  if (s.fill && ui.styles.colors[s.fill]) out.fill = ui.styles.colors[s.fill].value;
-  if (s.stroke && ui.styles.colors[s.stroke]) out.stroke = ui.styles.colors[s.stroke].value;
+  if (s.fill && ui.styles.colors[s.fill]) out.fill = colorIn(ui, ui.styles.colors[s.fill], mode);
+  if (s.stroke && ui.styles.colors[s.stroke]) out.stroke = colorIn(ui, ui.styles.colors[s.stroke], mode);
   if (s.text && ui.styles.texts[s.text]) { const t = ui.styles.texts[s.text]; Object.assign(out, { fontFamily: t.fontFamily, fontSize: t.fontSize, fontWeight: t.fontWeight, lineHeight: t.lineHeight, letterSpacing: t.letterSpacing }); }
   if (s.effect && ui.styles.effects[s.effect]) out.effects = ui.styles.effects[s.effect].effects;
   return out;
 }
 
 /** Propiedades propias de la instancia (el resto de sus cambios son sobrescrituras del componente). */
-export const INSTANCE_OWN = new Set(["x", "y", "w", "h", "sizeW", "sizeH", "name", "visible", "locked", "opacity", "constraints", "interactions", "flowStart", "parentId", "children"]);
+export const INSTANCE_OWN = new Set(["x", "y", "w", "h", "sizeW", "sizeH", "name", "visible", "locked", "opacity", "constraints", "interactions", "flowStart", "parentId", "children", "mode"]);
 
 const MAX_DEPTH = 8;
 
 export function resolveNode(ui: UiData, id: string): RNode | null {
-  return build(ui, id, {}, "", "", 0, undefined);
+  return build(ui, id, {}, "", "", 0, undefined, undefined);
 }
 
-function build(ui: UiData, srcId: string, ov: UiNode["overrides"], keyPrefix: string, ridPrefix: string, depth: number, inInstance: string | undefined): RNode | null {
+function build(ui: UiData, srcId: string, ov: UiNode["overrides"], keyPrefix: string, ridPrefix: string, depth: number, inInstance: string | undefined, inherited: string | undefined): RNode | null {
   const base = ui.nodes[srcId]; if (!base) return null;
   const key = keyPrefix + srcId;
   const patch = ov[key];
   const merged: UiNode = patch ? { ...base, ...patch } as UiNode : base;
   const rid = ridPrefix + srcId;
+  const mode = effectiveMode(ui, inherited, merged.mode);
   if (merged.type === "instance") {
     const comp = merged.instanceOf ? ui.components[merged.instanceOf] : undefined;
     const root = comp && ui.nodes[comp.rootId];
@@ -51,7 +53,7 @@ function build(ui: UiData, srcId: string, ov: UiNode["overrides"], keyPrefix: st
     // sobrescrituras propias + las que vienen de fuera dirigidas a este nodo
     const inner: UiNode["overrides"] = { ...merged.overrides };
     for (const [k, v] of Object.entries(ov)) if (k.startsWith(key + "/")) inner[k.slice(key.length + 1)] = { ...(inner[k.slice(key.length + 1)] ?? {}), ...v };
-    const r = buildRoot(ui, comp, inner, rid, depth + 1, inInstance ?? rid);
+    const r = buildRoot(ui, comp, inner, rid, depth + 1, inInstance ?? rid, mode);
     if (!r) return null;
     const own: Partial<UiNode> = {
       x: merged.x, y: merged.y, w: merged.w, h: merged.h, sizeW: merged.sizeW, sizeH: merged.sizeH, name: merged.name,
@@ -62,18 +64,19 @@ function build(ui: UiData, srcId: string, ov: UiNode["overrides"], keyPrefix: st
     r.node = { ...r.node, ...own, id: rid, instanceOf: comp.id, componentId: undefined, type: "frame" };
     return r;
   }
-  const n = applyStyles(ui, merged);
+  const n = applyStyles(ui, merged, mode);
   const children: RNode[] = [];
-  for (const c of base.children) { const r = build(ui, c, ov, keyPrefix, ridPrefix, depth, inInstance); if (r) children.push(r); }
+  for (const c of base.children) { const r = build(ui, c, ov, keyPrefix, ridPrefix, depth, inInstance, mode); if (r) children.push(r); }
   return { id: rid, src: srcId, node: { ...n, id: rid }, children, inInstance };
 }
 
-function buildRoot(ui: UiData, comp: UiComponent, ov: UiNode["overrides"], rid: string, depth: number, inInstance: string): RNode | null {
+function buildRoot(ui: UiData, comp: UiComponent, ov: UiNode["overrides"], rid: string, depth: number, inInstance: string, mode: string): RNode | null {
   const root = ui.nodes[comp.rootId]; if (!root) return null;
   const patch = ov[root.id];
-  const merged = applyStyles(ui, patch ? { ...root, ...patch } as UiNode : root);
+  const m = effectiveMode(ui, mode, root.mode);
+  const merged = applyStyles(ui, patch ? { ...root, ...patch } as UiNode : root, m);
   const children: RNode[] = [];
-  for (const c of root.children) { const r = build(ui, c, ov, "", rid + "/", depth, inInstance); if (r) children.push(r); }
+  for (const c of root.children) { const r = build(ui, c, ov, "", rid + "/", depth, inInstance, m); if (r) children.push(r); }
   return { id: rid, src: root.id, node: { ...merged, id: rid }, children, inInstance };
 }
 

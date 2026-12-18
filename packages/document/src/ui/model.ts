@@ -30,7 +30,7 @@ export function createUiData(): UiData {
   const page: UiPage = { id: uid("page"), name: "Página 1", roots: [] };
   return {
     version: 1, pages: [page], nodes: {}, components: {}, componentSets: {},
-    styles: { colors: {}, texts: {}, effects: {}, brand: null },
+    styles: { colors: {}, texts: {}, effects: {}, modes: [{ id: "mode_base", name: "Claro" }], activeMode: "mode_base", brand: null },
   };
 }
 

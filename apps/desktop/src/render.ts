@@ -101,9 +101,10 @@ export function fontString(l: TextLayer): string {
 export function textMetrics(l: TextLayer) {
   measureCtx.font = fontString(l);
   const lines = l.text.split("\n");
-  const lh = l.fontSize * 1.2;
-  const widths = lines.map((t) => measureCtx.measureText(t).width);
-  return { lines, lh, widths, width: Math.max(1, ...widths), height: Math.max(lh, lines.length * lh) };
+  const lh = l.fontSize * (l.lineHeight ?? 1.2);
+  const sp = l.letterSpacing ?? 0;
+  const widths = lines.map((t) => measureCtx.measureText(t).width + sp * [...t].length);
+  return { lines, lh, sp, widths, width: Math.max(1, ...widths), height: Math.max(lh, lines.length * lh) };
 }
 
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -118,14 +119,28 @@ export function layerBounds(l: Layer): Rect {
   return { x: l.x, y: l.y, width: l.width, height: l.height };
 }
 
+/** Centro del texto sin girar: alrededor de él gira `rotation`. */
+export function textCenter(l: TextLayer) { const m = textMetrics(l); return { x: l.x + m.width / 2, y: l.y + m.height / 2 }; }
+
 function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
   const m = textMetrics(l);
+  ctx.save();
+  if (l.rotation) { const c = textCenter(l); ctx.translate(c.x, c.y); ctx.rotate((l.rotation * Math.PI) / 180); ctx.translate(-c.x, -c.y); }
   ctx.font = fontString(l); ctx.fillStyle = l.color; ctx.textBaseline = "top";
   ctx.textAlign = "left";
   m.lines.forEach((t, i) => {
     const off = l.align === "center" ? (m.width - m.widths[i]) / 2 : l.align === "right" ? m.width - m.widths[i] : 0;
-    ctx.fillText(t, l.x + off, l.y + i * m.lh);
+    const y = l.y + i * m.lh;
+    if (m.sp) {
+      // Sin `ctx.letterSpacing` (no existe en todos los motores): letra a letra.
+      let x = l.x + off;
+      for (const ch of t) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + m.sp; }
+    } else ctx.fillText(t, l.x + off, y);
+    if (l.underline && t) {
+      ctx.fillRect(l.x + off, y + l.fontSize * 1.02, m.widths[i] - m.sp, Math.max(1, l.fontSize / 15));
+    }
   });
+  ctx.restore();
 }
 
 function drawShape(ctx: CanvasRenderingContext2D, l: ShapeLayer) {
@@ -350,6 +365,11 @@ export function pickLayer(doc: StudioDocument, px: number, py: number, tol = 4):
       if (bmp.getContext("2d")!.getImageData(lx, ly, 1, 1).data[3] > 12) return l.id;
     } else {
       const b = layerBounds(l); const pad = l.kind === "shape" && l.shape === "line" ? Math.max(6, l.strokeWidth) : 0;
+      if (l.kind === "text" && l.rotation) {
+        // Lleva el punto al marco sin girar del texto.
+        const c = textCenter(l), a = (-l.rotation * Math.PI) / 180, dx = px - c.x, dy = py - c.y;
+        px = c.x + dx * Math.cos(a) - dy * Math.sin(a); py = c.y + dx * Math.sin(a) + dy * Math.cos(a);
+      }
       if (px >= b.x - pad && px <= b.x + b.width + pad && py >= b.y - pad && py <= b.y + b.height + pad) return l.id;
     }
   }

@@ -32,10 +32,11 @@ export async function saveFile(opts: {
 export interface PickedFile { name: string; file: File }
 
 /** Selector de archivos nativo del navegador (también funciona dentro de Tauri). */
-export function pickFiles(accept: string, multiple = false): Promise<File[]> {
+export function pickFiles(accept: string, multiple = false, directory = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
-    input.type = "file"; input.accept = accept; input.multiple = multiple;
+    input.type = "file"; input.multiple = multiple || directory;
+    if (directory) (input as HTMLInputElement & { webkitdirectory: boolean }).webkitdirectory = true; else input.accept = accept;
     input.style.display = "none";
     input.onchange = () => { resolve(Array.from(input.files ?? [])); input.remove(); };
     input.oncancel = () => { resolve([]); input.remove(); };

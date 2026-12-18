@@ -12,10 +12,10 @@ Un solo proyecto compartido por todos los espacios; cambias de espacio con un cl
 - **Revelado** (funcional, no destructivo con WebGL): exposición, contraste, luces altas, sombras, blancos, negros, temperatura, matiz, intensidad, saturación, claridad, nitidez, viñeta, curvas (RGB y por canal), mezclador de color por 8 tonos, histograma, antes/después (dividido o tecla `\`), preajustes (de fábrica y propios), copiar/pegar/sincronizar ajustes. El resultado se ve también en Foto y al exportar.
 - **Motion** (funcional): composiciones (fps y duración), línea de tiempo con fotogramas clave (posición, escala, rotación, opacidad, ancla, color, escritura y recorrido), suavizados con editor Bézier y vista de curvas, papel cebolla, emparentado de capas, movimiento sobre trazados vectoriales, animaciones prediseñadas (aparecer, deslizar, pop, rebote, máquina de escribir…), reproducción y exportación a MP4, WebM, GIF, PNG animado y Lottie. Anima las mismas capas de Foto y Vector. Atajos: Espacio reproducir, ←/→ fotograma, Inicio/Fin, Supr borra fotogramas.
 - Video y UI/Web: vistas previas que ya muestran el mismo documento.
-- Guardar/abrir `.estudio` (JSON con imágenes embebidas) y exportar PNG/JPG. Tema claro/oscuro.
+- Guardar/abrir `.estudio` (paquete zip versionado: imágenes y medios como archivos, validado al abrir; ver [Formato `.estudio`](docs/formato-estudio.md)) y exportar PNG/JPG. Tema claro/oscuro.
 
 ## Video (funcional)
-- **Medios**: importa video, audio e imágenes (botón o arrastrando); miniaturas, duración y ondas de audio. Los archivos se guardan en este equipo (IndexedDB); si abres el proyecto en otro equipo, “Reconectar” vuelve a enlazarlos. El `.estudio` guarda la edición, no los archivos de video.
+- **Medios**: importa video, audio e imágenes (botón o arrastrando); miniaturas, duración y ondas de audio. Al guardar, los medios viajan **dentro** del `.estudio` (hasta 1 GB en total; si no caben, se avisa). Dentro de la sesión viven en IndexedDB. Si un medio falta (paquete guardado sin él o archivo movido), aparece “Reconectar en lote”: eliges los archivos o su carpeta y se emparejan por nombre y tamaño.
 - **Línea de tiempo** multipista (V1, V2… y A1, A2…): arrastrar clips entre pistas, recortar bordes, cuchilla/cortar (S), borrar y borrar cerrando el hueco, duplicar, imán a bordes y cabezal, zoom (Ctrl/⌘+rueda), pistas ocultas/silenciadas/bloqueadas.
 - **Reproductor**: Espacio, J K L (1×/2×/4×, también hacia atrás), flechas por fotograma, timecode.
 - **Clip**: opacidad, escala, posición y rotación (con cronómetro y fotogramas clave, el mismo motor de Motion), fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
@@ -49,7 +49,7 @@ V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/�
 V mover · M selección · B pincel · E borrador · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
-- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, serialización `.estudio` (v3, migra v1 y v2), registro de espacios (`spaces.ts`). Probado con Vitest.
+- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, paquete `.estudio` v4 en `project/` (escritura, lectura, validación estricta, migración desde JSON v1–v3, reconexión de medios), registro de espacios (`spaces.ts`). Probado con Vitest.
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
 
 ## Arquitectura y decisiones
@@ -59,7 +59,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
-Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, incrustar medios en el `.estudio`, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
+Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, UI/Web con auto-layout, conexiones a Drive/iCloud/OneDrive/Dropbox, máscaras y ajustes en Foto, selecciones libres.
 Nota: la compilación de Tauri se valida en Linux (cargo test/clippy en CI) y en Mac/Windows con el workflow de instaladores.
 
 ## UI / Web (funcional)
@@ -75,7 +75,7 @@ Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en
 
 ## Calidad y pruebas (Fase 3)
 - **Regla de equipo:** ningún PR se fusiona sin CI verde (lint, formato, typecheck, pruebas, build y E2E) y sin una prueba E2E del flujo que toca.
-- E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), exportar PNG/JPG, abrir un archivo v1, y Video+Motion. Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
+- E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), exportar PNG/JPG, abrir un archivo v1, Video+Motion y el formato de proyecto (`e2e/proyecto.spec.ts`: paquete zip, reabrir en equipo limpio, JSON heredado, versión más nueva en solo lectura, archivos dañados, reconexión de medios en lote). Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
 - En local sin descargar navegadores: `PW_CHROMIUM=/ruta/a/chrome pnpm e2e`.
 - Lint con ESLint aislado en `tools/lint` (typescript-eslint aún no soporta TS 7). Prettier solo cubre carpetas ya formateadas (ver `.prettierignore`); el código de `apps/` y `packages/` se formatea por carpetas en PRs aparte para no chocar con ramas abiertas.
 - **Rendimiento:** `pnpm perf` corre la prueba de estrés (foto 6000×4000, 20 capas, 100 trazos); números antes/después y presupuestos en [docs/rendimiento.md](docs/rendimiento.md). Ejecútala al tocar pincel, render o guardado.

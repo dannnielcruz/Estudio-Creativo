@@ -19,7 +19,7 @@ Reglas:
 
 - Un slice **referencia** entidades comunes por id (capas, assets, medios, paletas de Marca); nunca las copia. Motion anima capas de `layers`; UI vincula estilos a las paletas de Marca; Video lee `timeline.media`.
 - Un slice contiene solo datos serializables y funciones puras sobre `StudioDocument -> StudioDocument` (en `packages/document`, con pruebas). Sin referencias a DOM, Canvas ni stores.
-- `timeline` sustituyó al placeholder `{fps,duration,tracks}` y a los campos `doc.video`/`doc.motion`. Formato `.estudio` v3; v1 y v2 se migran automáticamente al abrir (`migrateTimeline` en `serialize.ts`, con pruebas).
+- `timeline` sustituyó al placeholder `{fps,duration,tracks}` y a los campos `doc.video`/`doc.motion`. Formato `.estudio`: v1–v3 eran un JSON; desde v4 es un paquete zip (ver [ADR 0003](0003-formato-de-proyecto-paquete.md)). v1–v3 se migran automáticamente al abrir (`readTimeline` en `project/check.ts`, con pruebas).
 - Honestidad de alcance: clips (Video) y animación por capa (Motion) comparten contenedor, reloj, medios y motor de fotogramas clave, pero siguen siendo dos formas de dato distintas (un clip ocupa un tramo de pista; una capa se anima dentro de una composición). Unificar eso en un solo tipo no aporta hoy; se reevaluará cuando un espacio necesite mezclar ambos.
 
 ### 1b. Motor de fotogramas clave único

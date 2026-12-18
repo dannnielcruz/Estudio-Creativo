@@ -2,8 +2,8 @@ import { useRef } from "react";
 import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem, type VTransitionType } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
-import { hasMedia, relinkMedia, subscribeMedia } from "./mediaStore";
-import { addTitle, addToTimeline, deleteMedia, importFiles, setTransition, useVideo, type VideoPanel } from "./videoStore";
+import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore";
+import { addTitle, addToTimeline, deleteMedia, importFiles, player, setTransition, useVideo, type VideoPanel } from "./videoStore";
 import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
@@ -55,19 +55,36 @@ function MediaBin() {
   const [, tick] = useState(0); useEffect(() => subscribeMedia(() => tick((n) => n + 1)), []);
   const items = Object.values(getVideo(doc).media);
   const [over, setOver] = useState(false);
+  const absent = items.filter((m) => !hasMedia(m.id));
+  const relinkBatch = async (dir: boolean) => {
+    const files = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true, dir);
+    if (!files.length) return;
+    const r = await relinkMany(absent, files); player.refresh();
+    useApp.getState().toast(r.unmatched.length ? `Reconectados ${r.linked}; faltan ${r.unmatched.length} (${r.unmatched.slice(0, 2).map((m) => m.name).join(", ")}${r.unmatched.length > 2 ? "…" : ""})` : `Reconectados ${r.linked} medios`, r.unmatched.length ? "error" : "info");
+  };
   const pick = async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); };
   return (
     <div className={"media-bin" + (over ? " over" : "")}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
       <button className="btn primary wide" onClick={pick} data-testid="import"><Icon name="upload" size={16} /> Importar medios</button>
+      {absent.length > 0 && (
+        <div className="relink-banner" role="status" data-testid="relink-banner">
+          <b>Faltan {absent.length} archivo{absent.length > 1 ? "s" : ""} de medios</b>
+          <span>Elige los archivos (o su carpeta) y se reconectan todos de una vez, por nombre.</span>
+          <div className="relink-actions">
+            <button className="btn sm" onClick={() => relinkBatch(false)} data-testid="relink-files">Elegir archivos</button>
+            <button className="btn sm" onClick={() => relinkBatch(true)} data-testid="relink-folder">Elegir carpeta</button>
+          </div>
+        </div>
+      )}
       {importing > 0 && <div className="mc-importing">Importando {importing} archivo{importing > 1 ? "s" : ""}…</div>}
       {!items.length && !importing ? (
         <div className="bin-empty"><Icon name="film" size={30} /><b>Aún no hay medios</b><span>Importa videos, audios o imágenes, o arrástralos aquí. También puedes traerlos desde tu disco.</span></div>
       ) : (
         <div className="media-grid">{items.map((m) => <MediaCard key={m.id} item={m} />)}</div>
       )}
-      <p className="vid-note">Los archivos se guardan en este equipo. Si abres el proyecto en otro, reconecta los medios que falten.</p>
+      <p className="vid-note">Al guardar el proyecto, los medios viajan dentro del archivo .estudio (hasta 1 GB). Si algo falta, reconéctalo en lote.</p>
     </div>
   );
 }

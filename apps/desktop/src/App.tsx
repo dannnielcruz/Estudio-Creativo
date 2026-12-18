@@ -22,13 +22,14 @@ import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
 import { ConflictDialog } from "./components/ConflictDialog";
 import { AiDialog } from "./components/AiDialog";
+import { PhotoDialog } from "./components/PhotoDialog";
 import { useAi } from "./ai/aiStore";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
 import { Icon } from "./components/Icon";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
-const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
+const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand", g: "gradient", k: "bucket", i: "eyedropper" };
 
 export default function App() {
   const { screen, workspace, theme, doc, toasts, readOnly } = useApp();
@@ -37,10 +38,8 @@ export default function App() {
   const { focus, panelCollapsed } = useChrome();
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  const tool = useApp((s) => s.wsUi[s.workspace].tool);
   const mode = screen === "editor" && doc ? workspace : "home";
-  // Los avisos pertenecen a la vista y acción activas: al cambiar de espacio, pantalla o herramienta se descartan.
-  useEffect(() => { useApp.setState({ toasts: [] }); }, [mode, tool]);
+  // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
   const onOpen = useCallback(async () => {
     let files: File[];
@@ -164,6 +163,7 @@ export default function App() {
       <CloudDialog />
       <ConflictDialog />
       <AiDialog />
+      <PhotoDialog />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

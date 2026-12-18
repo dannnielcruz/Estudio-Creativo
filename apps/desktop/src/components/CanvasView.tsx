@@ -6,6 +6,7 @@ import {
 import { useApp, type Rect } from "../store";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
+import { bucketFill, eyedrop, paintGradient } from "../photoTools";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
@@ -15,6 +16,7 @@ type Drag =
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
   | { kind: "marquee"; x0: number; y0: number }
   | { kind: "crop"; x0: number; y0: number }
+  | { kind: "gradient"; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "paint"; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number } };
 
@@ -225,6 +227,16 @@ export function CanvasView() {
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.x, y: p.y - layer.y } };
       drag.current = d; paintTo(d, p.x - layer.x, p.y - layer.y);
       record("stroke:down", performance.now() - tDown);
+    } else if (tool === "eyedropper") {
+      if (canvas.current) eyedrop(canvas.current, p.x, p.y, e.altKey);
+    } else if (tool === "bucket") {
+      const layer = ensureRaster(); if (layer) bucketFill(layer, p.x, p.y);
+    } else if (tool === "gradient") {
+      const layer = ensureRaster(); if (!layer) return;
+      const base = getBitmap(layer.assetId) ?? null;
+      const work = createCanvas(layer.width, layer.height);
+      paintState.active = true;
+      drag.current = { kind: "gradient", layerId: layer.id, base, work, parentAsset: layer.assetId, p0: { x: p.x - layer.x, y: p.y - layer.y }, moved: false };
     } else if (tool === "text") {
       const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Escribe aquí", color: st.fg,
         fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic });
@@ -266,6 +278,14 @@ export function CanvasView() {
     } else if (d.kind === "paint") {
       const l = st.doc!.layers.find((x) => x.id === d.layerId)!;
       paintTo(d, p.x - l.x, p.y - l.y);
+    } else if (d.kind === "gradient") {
+      const l = st.doc!.layers.find((x) => x.id === d.layerId) as RasterLayer;
+      const p1 = { x: p.x - l.x, y: p.y - l.y };
+      if (!d.moved && Math.hypot(p1.x - d.p0.x, p1.y - d.p0.y) < 3) return;
+      d.moved = true;
+      paintGradient(d.work, d.base, l, d.p0, p1);
+      live.current.set(d.layerId, d.work);
+      draw({ x: l.x, y: l.y, width: l.width, height: l.height });
     }
   };
 
@@ -290,6 +310,13 @@ export function CanvasView() {
       }
       draw();
       record("stroke:up", performance.now() - tUp);
+    } else if (d.kind === "gradient") {
+      live.current.delete(d.layerId); paintState.active = false;
+      if (d.moved) {
+        const asset = commitVersion(d.parentAsset, d.work, { x: 0, y: 0, width: d.work.width, height: d.work.height });
+        st.commit("Degradado", (doc0) => updateLayer(addAsset(doc0, asset), d.layerId, { assetId: asset.id } as any));
+      }
+      draw();
     } else if (d.kind === "crop") {
       const r = st.cropRect; if (!r || r.width < 4 || r.height < 4) st.setCropRect(null);
     }

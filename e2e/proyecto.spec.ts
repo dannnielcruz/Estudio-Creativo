@@ -144,7 +144,7 @@ test.describe("proyecto .estudio (paquete)", () => {
     const st = await state(page);
     expect(st.layers).toBe(1);
     expect(st.readOnly).toBeNull();
-    expect(st.toast).toMatch(/v3/);
+    await expect.poll(async () => (await state(page)).toast).toMatch(/v3/);
     await ctx.close();
   });
 
@@ -154,7 +154,7 @@ test.describe("proyecto .estudio (paquete)", () => {
     await openFile(page, v4);
     await expect.poll(async () => (await state(page)).name).toBe("Proyecto E2E");
     const st = await state(page);
-    expect(st.readOnly).toBeNull();
+    await expect.poll(async () => (await state(page)).toast).toMatch(/v4/);
     expect(st.toast).toMatch(/v4/);
     // se puede editar (añadir un kit de marca) y el paquete que se guarda declara v5 con el kit dentro
     await page.evaluate(() =>

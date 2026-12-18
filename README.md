@@ -6,7 +6,7 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 ## Estado: Fase 2 + Contenido
 - Inicio amigable: tipo de creación, tamaños predefinidos (redes, web, app, impresión, video), proyectos recientes (se guardan solos).
 - Selector de espacios en la barra superior (color y distribución propios; el estado de cada espacio se conserva).
-- **Foto** (funcional): mover, selección rectangular, pincel, borrador, texto, formas, recorte, zoom y mano; capas con opacidad, modos de mezcla, visibilidad, bloqueo, reordenar (arrastrar); propiedades; historial con deshacer/rehacer; importar imágenes (también arrastrando).
+- **Foto** (funcional): mover, selección rectangular, pincel, borrador, degradado, bote de pintura, cuentagotas, texto, formas, recorte, zoom y mano; menú **Imagen** (voltear y girar capa, transformar con escala y ángulo, tamaño de imagen y de lienzo con anclaje); capas con opacidad, modos de mezcla, visibilidad, bloqueo, reordenar (arrastrar); propiedades; historial con deshacer/rehacer; importar imágenes (también arrastrando).
 - **Marca y paletas** (funcional): armonías de color a partir de un color base.
 - **Vector** (funcional): pluma Bézier, selección directa de nodos (mover, manijas, agregar/quitar, suave/esquina), formas (rectángulo con esquinas, elipse, polígono, estrella, línea), relleno y borde con grosor, guiones, remates, uniones y degradados (lineal/radial), operaciones booleanas (unir, restar, intersecar, excluir), agrupar, alinear/distribuir, mesas de trabajo múltiples, importar y exportar SVG.
 - **Revelado** (funcional, no destructivo con WebGL): exposición, contraste, luces altas, sombras, blancos, negros, temperatura, matiz, intensidad, saturación, claridad, nitidez, viñeta, curvas (RGB y por canal), mezclador de color por 8 tonos, histograma, antes/después (dividido o tecla `\`), preajustes (de fábrica y propios), copiar/pegar/sincronizar ajustes. El resultado se ve también en Foto y al exportar.
@@ -53,7 +53,7 @@ Instaladores para Mac y Windows: workflow **Instaladores de escritorio** (Action
 V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/⌘+G agrupar (⇧ desagrupar) · Ctrl/⌘+J duplicar · flechas mover · Supr borrar.
 
 ## Atajos (Foto)
-V mover · M selección · B pincel · E borrador · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
+V mover · M selección · B pincel · E borrador · G degradado · K bote · I cuentagotas (Alt+clic = color de fondo) · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
 - `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, paquete `.estudio` v4 en `project/` (escritura, lectura, validación estricta, migración desde JSON v1–v3, reconexión de medios), registro de espacios (`spaces.ts`). Probado con Vitest.
@@ -69,7 +69,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
-Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, UI/Web con auto-layout, máscaras y ajustes en Foto, selecciones libres.
+Rotación libre con el ratón y texto en Vector, curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, UI/Web con auto-layout, máscaras y ajustes en Foto, selecciones libres. La lista priorizada de huecos y su orden de trabajo está en [docs/brechas.md](docs/brechas.md).
 Nota: la compilación de Tauri se valida en Linux (cargo test/clippy en CI) y en Mac/Windows con el workflow de instaladores.
 
 ## UI / Web (funcional)

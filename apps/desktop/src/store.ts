@@ -14,7 +14,7 @@ import { readProjectBytes } from "./project";
 import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard";
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -22,6 +22,7 @@ export interface ToolOptions {
   eraserSize: number;
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
+  bucketTolerance: number; gradientType: "linear" | "radial";
   autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
 }
 
@@ -161,17 +162,18 @@ export const useApp = create<AppState>((set, get) => {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
+      bucketTolerance: 32, gradientType: "linear",
       autoSelect: true, cropRatio: "free",
     },
     wsUi: freshWsUi(), histLabels: [], histIndex: 0,
     recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null,
 
     setTheme(t) { try { localStorage.setItem("estudio.theme", t); } catch { /* noop */ } set({ theme: t }); },
-    goHome() { void get().flush(); set({ screen: "home", recents: getRecents() }); },
-    switchWorkspace(id) { set({ workspace: id, screen: get().doc ? "editor" : "home", cropRect: null }); },
+    goHome() { void get().flush(); set({ screen: "home", recents: getRecents(), toasts: [] }); },
+    switchWorkspace(id) { set({ workspace: id, screen: get().doc ? "editor" : "home", cropRect: null, toasts: [] }); },
     setTool(t) {
       const { workspace, wsUi } = get();
-      set({ wsUi: { ...wsUi, [workspace]: { ...wsUi[workspace], tool: t } }, cropRect: t === "crop" ? get().cropRect : null });
+      set({ wsUi: { ...wsUi, [workspace]: { ...wsUi[workspace], tool: t } }, cropRect: t === "crop" ? get().cropRect : null, toasts: [] });
     },
     setView(v) {
       const { workspace, wsUi } = get();
@@ -194,7 +196,7 @@ export const useApp = create<AppState>((set, get) => {
       pinDocument(doc);
       history = new History(doc, "Nuevo proyecto");
       const wsUi = freshWsUi();
-      set({ doc, dirty: true, screen: "editor", workspace: ws ?? get().workspace, activeLayerId: null,
+      set({ toasts: [], doc, dirty: true, screen: "editor", workspace: ws ?? get().workspace, activeLayerId: null,
         selection: null, cropRect: null, wsUi });
       syncHist(); scheduleSave();
     },
@@ -203,7 +205,7 @@ export const useApp = create<AppState>((set, get) => {
       pinDocument(doc);
       history = new History(doc, "Abrir proyecto");
       clearTimeout(saveTimer);
-      set({ doc, dirty: false, readOnly, screen: "editor", workspace: ws ?? get().workspace,
+      set({ toasts: [], doc, dirty: false, readOnly, screen: "editor", workspace: ws ?? get().workspace,
         activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo

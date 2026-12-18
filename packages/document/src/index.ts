@@ -1,5 +1,6 @@
 export * from "./types";
 export * from "./document";
+export * from "./photo";
 export * from "./history";
 export * from "./serialize";
 export * from "./presets";

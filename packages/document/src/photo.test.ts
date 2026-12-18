@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { addLayer, createDocument, floodFill, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage } from "./index";
+
+describe("tamaño de imagen y de lienzo", () => {
+  it("escala todo el contenido en proporción", () => {
+    let d = createDocument({ width: 200, height: 100 });
+    d = addLayer(d, newShapeLayer({ x: 20, y: 10, shape: "rect", width: 40, height: 20 }));
+    d = addLayer(d, newTextLayer({ x: 10, y: 10, text: "Hola", fontSize: 20 }));
+    const r = resizeImage(d, 400, 200);
+    expect([r.width, r.height]).toEqual([400, 200]);
+    const s = r.layers[0] as any;
+    expect([s.x, s.y, s.width, s.height]).toEqual([40, 20, 80, 40]);
+    expect((r.layers[1] as any).fontSize).toBe(40);
+    expect(r.artboards[0].width).toBe(400);
+    expect(d.width).toBe(200); // inmutable
+  });
+  it("amplía el lienzo con anclaje sin escalar", () => {
+    let d = createDocument({ width: 100, height: 100 });
+    d = addLayer(d, newRasterLayer(d, "A"));
+    const c = resizeCanvas(d, 200, 150, { col: 1, row: 1 });
+    expect([c.layers[0].x, c.layers[0].y]).toEqual([50, 25]);
+    const tl = resizeCanvas(d, 200, 150, { col: 0, row: 0 });
+    expect([tl.layers[0].x, tl.layers[0].y]).toEqual([0, 0]);
+    const br = resizeCanvas(d, 150, 150, { col: 2, row: 2 });
+    expect([br.layers[0].x, br.layers[0].y]).toEqual([50, 50]);
+  });
+});
+
+describe("relleno por inundación", () => {
+  const img = (w: number, h: number, f: (x: number, y: number) => number[]) => {
+    const a = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.set(f(x, y), (y * w + x) * 4);
+    return a;
+  };
+  it("rellena solo la región contigua", () => {
+    // Dos mitades separadas por una columna negra.
+    const a = img(9, 5, (x) => (x === 4 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+    const f = floodFill(a, 9, 5, 1, 1, 0);
+    expect(f.bounds).toEqual({ x: 0, y: 0, width: 4, height: 5 });
+    expect(f.mask.reduce((s, v) => s + v, 0)).toBe(20);
+    expect(f.mask[4]).toBe(0);
+  });
+  it("la tolerancia une colores cercanos", () => {
+    const a = img(4, 1, (x) => [x * 10, 0, 0, 255]);
+    expect(floodFill(a, 4, 1, 0, 0, 0).mask.reduce((s, v) => s + v, 0)).toBe(1);
+    expect(floodFill(a, 4, 1, 0, 0, 12).mask.reduce((s, v) => s + v, 0)).toBe(2);
+    expect(floodFill(a, 4, 1, 0, 0, 40).mask.reduce((s, v) => s + v, 0)).toBe(4);
+  });
+  it("respeta el límite de la selección", () => {
+    const a = img(10, 10, () => [9, 9, 9, 255]);
+    const f = floodFill(a, 10, 10, 4, 3, 0, { x: 2, y: 2, width: 4, height: 3 });
+    expect(f.bounds).toEqual({ x: 2, y: 2, width: 4, height: 3 });
+    expect(floodFill(a, 10, 10, 0, 0, 0, { x: 2, y: 2, width: 4, height: 3 }).bounds).toBeNull();
+  });
+});

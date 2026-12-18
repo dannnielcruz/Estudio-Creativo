@@ -1,5 +1,5 @@
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
-import { wheelDelta } from "../wheel";
+import { wheelDelta, zoomFactor } from "../wheel";
 import { dragBox, fromCenter, snap45 } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -149,7 +149,7 @@ export function CanvasView() {
       const st = useApp.getState(); const v = st.wsUi[st.workspace].view;
       const r = vp.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
-        const f = Math.exp(-e.deltaY * 0.01);
+        const f = zoomFactor(e);
         const z = Math.min(32, Math.max(0.02, v.zoom * f)); const k = z / v.zoom;
         const cx = e.clientX - r.left, cy = e.clientY - r.top;
         st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
@@ -537,7 +537,7 @@ export function CanvasView() {
         <FreeTransform zoom={view.zoom} toDoc={toDoc} />
       </div>
       {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
-      <div className="statusbar">
+      <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.width} × {doc.height} px</span>
         {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}
         <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>

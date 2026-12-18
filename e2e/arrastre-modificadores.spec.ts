@@ -149,3 +149,29 @@ test("Cada modo con lienzo tiene menú Vista con zoom que funciona", async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+for (const ws of ["Foto", "Vector"]) {
+  test(`${ws}: los botones − y + de la barra inferior y Ctrl/⌘ + rueda hacen zoom progresivo`, async ({ page }) => {
+    const errors = await boot(page);
+    await createFromHome(page, ws);
+    const zoom = () =>
+      page.evaluate(() => {
+        const s = (window as any).__studio.useApp.getState();
+        return s.wsUi[s.workspace].view.zoom as number;
+      });
+    const z0 = await zoom();
+    await page.locator(".statusbar button", { hasText: "+" }).click();
+    await expect.poll(zoom).toBeCloseTo(z0 * 1.25, 2);
+    await page.locator(".statusbar button", { hasText: "−" }).click();
+    await expect.poll(zoom).toBeCloseTo(z0, 2);
+    // Una muesca de la rueda con Ctrl/⌘ cambia el zoom ~13 % (antes pasaba de 16 % a 42 %).
+    const c = (await page.locator("canvas").first().boundingBox())!;
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await page.keyboard.down(process.platform === "darwin" ? "Meta" : "Control");
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up(process.platform === "darwin" ? "Meta" : "Control");
+    await expect.poll(zoom).toBeGreaterThan(z0 * 1.1);
+    expect(await zoom()).toBeLessThan(z0 * 1.2);
+    expect(errors).toEqual([]);
+  });
+}

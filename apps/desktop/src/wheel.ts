@@ -20,3 +20,14 @@ export function useSidewaysWheel(ref: RefObject<HTMLElement | null>) {
     el.addEventListener("wheel", h, { passive: false }); return () => el.removeEventListener("wheel", h);
   });
 }
+
+/**
+ * Factor de zoom de un evento de rueda, proporcional al giro y acotado por evento:
+ * una muesca de ratón (~100 px) acerca ~13 % (como un paso de zoom) y el trackpad es fino y continuo.
+ */
+export function zoomFactor(e: { deltaY: number; deltaMode?: number }): number {
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+  const notch = Math.abs(dy) >= 50; // ratón con muescas
+  const k = notch ? 0.0012 : 0.01; const lim = notch ? 120 : 30;
+  return Math.exp(-Math.max(-lim, Math.min(lim, dy)) * k);
+}

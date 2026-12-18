@@ -1,5 +1,5 @@
 import { useViewCommands } from "../../viewBus";
-import { wheelDelta } from "../../wheel";
+import { wheelDelta, zoomFactor } from "../../wheel";
 import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -79,7 +79,7 @@ export function UiCanvas() {
       e.preventDefault(); const s = useUi.getState();
       if (e.ctrlKey || e.metaKey) {
         const r = el.getBoundingClientRect(); const cx = e.clientX - r.left, cy = e.clientY - r.top;
-        const z = Math.min(8, Math.max(0.05, s.zoom * Math.exp(-e.deltaY * 0.01)));
+        const z = Math.min(8, Math.max(0.05, s.zoom * zoomFactor(e)));
         s.setView({ zoom: z, panX: cx - ((cx - s.panX) / s.zoom) * z, panY: cy - ((cy - s.panY) / s.zoom) * z });
       } else { const [dx, dy] = wheelDelta(e); s.setView({ panX: s.panX - dx, panY: s.panY - dy }); }
     };

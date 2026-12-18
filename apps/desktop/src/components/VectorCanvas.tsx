@@ -1,5 +1,5 @@
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
-import { wheelDelta } from "../wheel";
+import { wheelDelta, zoomFactor } from "../wheel";
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -119,7 +119,7 @@ export function VectorCanvas() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const st = useApp.getState(); const vw = st.wsUi[st.workspace].view; const r = vp.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      if (e.ctrlKey || e.metaKey) zoomAt(zoomFactor(e), e.clientX - r.left, e.clientY - r.top);
       else { const [dx, dy] = wheelDelta(e); st.setView({ panX: vw.panX - dx, panY: vw.panY - dy, fitted: false }); }
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
@@ -544,7 +544,7 @@ export function VectorCanvas() {
         {marquee && (() => { const a = toScr(marquee); return <rect x={a.x} y={a.y} width={marquee.width * view.zoom} height={marquee.height * view.zoom} className="marquee" />; })()}
         {ghost && (() => { const a = toScr(ghost); return <rect x={a.x} y={a.y} width={ghost.width * view.zoom} height={ghost.height * view.zoom} className="marquee" />; })()}
       </svg>
-      <div className="statusbar">
+      <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.artboards.length} mesa{doc.artboards.length === 1 ? "" : "s"}</span>
         <span>{cursorPt ? `${cursorPt.x}, ${cursorPt.y}` : ""}</span>
         <span>{v.sel.length ? `${v.sel.length} seleccionado${v.sel.length === 1 ? "" : "s"}` : ""}</span>

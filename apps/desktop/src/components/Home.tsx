@@ -1,9 +1,30 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { deleteProject } from "../storage";
 import { Icon } from "./Icon";
+import { fileActions, useFile } from "../fileStore";
+import { cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
+
+interface CloudProject extends Entry { provider: CloudFolder["label"] }
+
+/** Proyectos más recientes de las carpetas de nube detectadas (solo escritorio). */
+function useCloudRecents() {
+  const [state, setState] = useState<{ folders: CloudFolder[]; items: CloudProject[] } | null>(null);
+  useEffect(() => {
+    if (!desktopFiles()) return;
+    let live = true;
+    (async () => {
+      const folders = await cloudFolders();
+      const lists = await Promise.all(folders.map((f) => cloudScan(f.path).then((es) => es.map((e) => ({ ...e, provider: f.label }))).catch(() => [])));
+      const items = lists.flat().sort((a, b) => (b.stat?.mtime ?? 0) - (a.stat?.mtime ?? 0)).slice(0, 8);
+      if (live) setState({ folders, items });
+    })().catch(() => live && setState({ folders: [], items: [] }));
+    return () => { live = false; };
+  }, []);
+  return state;
+}
 
 /** Caja proporcional dentro de un área fija de 56 px de alto: formatos apaisados y verticales se leen igual de bien. */
 const shapeStyle = (w: number, h: number): React.CSSProperties => {
@@ -16,6 +37,8 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const [group, setGroup] = useState(PRESET_GROUPS[0].id);
   const [custom, setCustom] = useState({ w: 1920, h: 1080 });
   const [localRecents, setLocal] = useState(recents);
+  const cloud = useCloudRecents();
+  const setDialog = useFile((s) => s.setDialog);
 
   const create = (name: string, width: number, height: number, ws: WorkspaceId = "foto") =>
     newProject({ name, width, height, background: ws === "foto" || ws === "marca" ? "#ffffff" : "#ffffff" }, ws);
@@ -78,9 +101,32 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <h2>Proyectos recientes</h2>
           <div className="row">
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
-            <button className="btn" disabled title="Próximamente"><Icon name="cloud" size={16} /> Drive · iCloud · OneDrive · Dropbox</button>
+            <button className="btn" disabled={!desktopFiles()} onClick={() => setDialog("open")} data-testid="home-cloud"
+              title={desktopFiles() ? "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive" : "Disponible en la app de escritorio"}>
+              <Icon name="cloud" size={16} /> Abrir desde la nube
+            </button>
           </div>
         </div>
+        {cloud && (
+          <div className="cloud-recents" data-testid="cloud-recents">
+            <h3>En tu nube</h3>
+            {cloud.folders.length === 0 ? (
+              <p className="empty">No encontramos carpetas de iCloud Drive, OneDrive, Dropbox ni Google Drive en este equipo. Si las usas, instala su app de escritorio e inicia sesión.</p>
+            ) : cloud.items.length === 0 ? (
+              <p className="empty">Carpetas conectadas: {cloud.folders.map((f) => f.label).join(", ")}. Aún no hay proyectos .estudio en ellas: usa Nube → Guardar en la nube.</p>
+            ) : (
+              <div className="cloud-cards">
+                {cloud.items.map((p) => (
+                  <button key={p.path} className="cloud-card" data-testid="cloud-recent" data-name={p.name} onClick={() => void fileActions.openPath(p.path)}>
+                    <Icon name="cloud" size={18} />
+                    <span className="nm" title={p.name}>{p.name.replace(/\.estudio$/i, "")}</span>
+                    <small>{p.provider} · {p.stat ? new Date(p.stat.mtime / 1000).toLocaleDateString("es") : ""}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {localRecents.length === 0 ? (
           <p className="empty">Aún no hay proyectos. Crea uno arriba o arrastra una imagen a esta ventana.</p>
         ) : (

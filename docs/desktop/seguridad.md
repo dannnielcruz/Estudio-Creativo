@@ -26,6 +26,8 @@ La capacidad `capabilities/default.json` ya **no** define alcance (antes era cas
 1. Rutas que el usuario elige en un diálogo nativo de guardar/abrir (el plugin de diálogo las añade al alcance al elegirlas).
 2. Archivos `.estudio` que el sistema entrega al abrir (doble clic, "Abrir con…", segunda instancia): Rust valida extensión y existencia y los añade al alcance (`src-tauri/src/opener.rs`, con pruebas).
 
+Los comandos propios de nube/archivo (`project_*`, `cloud_*`) amplían lo que la interfaz puede hacer solo dentro de carpetas de nube detectadas, con las mismas rutas del alcance de `fs` o con rutas dentro de una carpeta de nube; ver [nube-por-carpeta.md](../nube-por-carpeta.md).
+
 Permisos concedidos: `dialog:allow-open/save`, `fs:allow-read-file`, `fs:allow-write-file`. No hay lectura de directorios, borrado, renombrado ni `exists`.
 
 ## Instancia única

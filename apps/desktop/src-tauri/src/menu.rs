@@ -6,6 +6,9 @@ use tauri::{AppHandle, Emitter, Wry};
 pub const ID_NEW: &str = "file-new";
 pub const ID_OPEN: &str = "file-open";
 pub const ID_SAVE: &str = "file-save";
+pub const ID_SAVE_AS: &str = "file-save-as";
+pub const ID_CLOUD_OPEN: &str = "file-cloud-open";
+pub const ID_CLOUD_SAVE: &str = "file-cloud-save";
 pub const ID_UNDO: &str = "edit-undo";
 pub const ID_REDO: &str = "edit-redo";
 pub const ID_UPDATES: &str = "help-updates";
@@ -13,7 +16,10 @@ pub const ID_UPDATES: &str = "help-updates";
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let nuevo = MenuItemBuilder::with_id(ID_NEW, "Nuevo proyecto").accelerator("CmdOrCtrl+N").build(app)?;
     let abrir = MenuItemBuilder::with_id(ID_OPEN, "Abrir…").accelerator("CmdOrCtrl+O").build(app)?;
-    let guardar = MenuItemBuilder::with_id(ID_SAVE, "Guardar…").accelerator("CmdOrCtrl+S").build(app)?;
+    let guardar = MenuItemBuilder::with_id(ID_SAVE, "Guardar").accelerator("CmdOrCtrl+S").build(app)?;
+    let guardar_como = MenuItemBuilder::with_id(ID_SAVE_AS, "Guardar como…").accelerator("CmdOrCtrl+Shift+S").build(app)?;
+    let nube_abrir = MenuItemBuilder::with_id(ID_CLOUD_OPEN, "Abrir desde la nube…").build(app)?;
+    let nube_guardar = MenuItemBuilder::with_id(ID_CLOUD_SAVE, "Guardar en la nube…").build(app)?;
     // Deshacer/rehacer sin acelerador nativo: la app los atiende con su teclado para no
     // interferir con el deshacer del texto en campos de entrada.
     let deshacer = MenuItemBuilder::with_id(ID_UNDO, "Deshacer").build(app)?;
@@ -21,7 +27,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let updates = MenuItemBuilder::with_id(ID_UPDATES, "Buscar actualizaciones…").build(app)?;
 
     let archivo = {
-        let b = SubmenuBuilder::new(app, "Archivo").item(&nuevo).item(&abrir).item(&guardar);
+        let b = SubmenuBuilder::new(app, "Archivo").item(&nuevo).item(&abrir).item(&nube_abrir).separator().item(&guardar).item(&guardar_como).item(&nube_guardar);
         #[cfg(not(target_os = "macos"))]
         let b = b.separator().item(&PredefinedMenuItem::quit(app, Some("Salir"))?);
         b.build()?

@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./document";
 export * from "./photo";
 export * from "./selection";
+export * from "./filters";
 export * from "./history";
 export * from "./serialize";
 export * from "./presets";

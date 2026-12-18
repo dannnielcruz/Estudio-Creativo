@@ -1,0 +1,52 @@
+import { FILTERS } from "@estudio/document";
+import { useApp } from "../store";
+import { Menu } from "../chrome/Menu";
+import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
+import { rasterizeActive, useFilterDialog } from "../filterOps";
+import { flipActive, rotateActive90, usePhotoDialog } from "../photoOps";
+import { invertSelection } from "../selectionOps";
+
+/** Menús de Foto (Capa, Filtro, Seleccionar, Imagen): flotan junto a las opciones de la herramienta. */
+export function PhotoMenus() {
+  const doc = useApp((s) => s.doc);
+  const activeId = useApp((s) => s.activeLayerId);
+  if (!doc) return null;
+  return (
+    <div className="photo-menus" role="toolbar" aria-label="Menús de Foto">
+      {(() => {
+        const lay = doc.layers.find((x) => x.id === activeId);
+        return (
+          <Menu testid="layer-menu" trigger={<>Capa</>} items={[
+            { label: "Añadir máscara (mostrar todo)", onClick: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
+            { label: "Añadir máscara (ocultar todo)", onClick: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
+            { label: "Máscara desde la selección", onClick: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },
+            { label: lay?.mask?.enabled === false ? "Activar máscara" : "Desactivar máscara", onClick: toggleMask, testid: "mask-toggle", disabled: !lay?.mask },
+            { label: "Invertir máscara", onClick: invertLayerMask, testid: "mask-invert", disabled: !lay?.mask },
+            { label: "Aplicar máscara", onClick: applyLayerMask, testid: "mask-apply", disabled: !lay?.mask },
+            { label: "Eliminar máscara", onClick: deleteMask, testid: "mask-delete", disabled: !lay?.mask },
+            { label: lay?.clip ? "Liberar recorte" : "Recortar a la capa inferior", onClick: toggleClip, testid: "clip-toggle", disabled: !lay },
+            { label: "Rasterizar capa (texto, forma, trazado)", onClick: rasterizeActive, testid: "layer-rasterize", disabled: !lay || lay.kind === "raster" },
+          ]} />
+        );
+      })()}
+      <Menu testid="filter-menu" trigger={<>Filtro</>} items={FILTERS.map((f) => ({ label: f.label + (f.params.length ? "…" : ""), onClick: () => useFilterDialog.getState().open(f.id), testid: "filter-" + f.id }))} />
+      <Menu testid="select-menu" trigger={<>Seleccionar</>} items={[
+        { label: "Todo", onClick: () => useApp.getState().setSelection({ x: 0, y: 0, width: doc.width, height: doc.height }), testid: "sel-all" },
+        { label: "Deseleccionar", onClick: () => useApp.getState().setSelection(null), testid: "sel-none" },
+        { label: "Invertir selección", onClick: () => invertSelection(), testid: "sel-invert" },
+        { label: "Ampliar…", onClick: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
+        { label: "Contraer…", onClick: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
+        { label: "Suavizar bordes…", onClick: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
+      ]} />
+      <Menu testid="image-menu" trigger={<>Imagen</>} items={[
+        { label: "Voltear capa horizontal", onClick: () => flipActive("h"), testid: "img-flip-h" },
+        { label: "Voltear capa vertical", onClick: () => flipActive("v"), testid: "img-flip-v" },
+        { label: "Girar capa 90° a la derecha", onClick: () => rotateActive90(1), testid: "img-rot-cw" },
+        { label: "Girar capa 90° a la izquierda", onClick: () => rotateActive90(-1), testid: "img-rot-ccw" },
+        { label: "Transformar capa…", onClick: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
+        { label: "Tamaño de imagen…", onClick: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size" },
+        { label: "Tamaño de lienzo…", onClick: () => usePhotoDialog.getState().open("canvasSize"), testid: "img-canvas" },
+      ]} />
+    </div>
+  );
+}

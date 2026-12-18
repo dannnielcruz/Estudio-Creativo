@@ -1,4 +1,4 @@
-# ADR 0003 — Capas de pintura como versiones con parches
+# ADR 0004 — Capas de pintura como versiones con parches
 
 **Contexto.** Cada trazo creaba un canvas completo y un PNG completo (≈92 MB a 6000×4000) que nunca se liberaban: 10.9 GB tras 100 trazos.
 

@@ -56,7 +56,7 @@ V mover · M selección · B pincel · E borrador · T texto · U formas · C re
 ## Arquitectura y decisiones
 - [ADR 0001 — Integración de espacios al documento compartido](docs/adr/0001-integracion-de-espacios.md): qué vive en el documento y qué en los stores, historial único, reglas para un espacio nuevo y flujo de ramas.
 - [ADR 0002 — Exportación de video con mediabunny](docs/adr/0002-exportacion-de-video-con-mediabunny.md).
-- [ADR 0003 — Capas de pintura como versiones con parches](docs/adr/0003-versiones-de-pintura-con-parches.md).
+- [ADR 0004 — Capas de pintura como versiones con parches](docs/adr/0004-versiones-de-pintura-con-parches.md).
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases

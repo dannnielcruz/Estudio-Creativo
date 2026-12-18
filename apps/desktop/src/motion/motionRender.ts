@@ -21,6 +21,11 @@ function drawRevealText(ctx: CanvasRenderingContext2D, l: TextLayer, reveal: num
 export function styledLayer(l: Layer, r: Resolved): Layer {
   const c = r.color;
   let out: Layer = r.opacity === 1 ? l : { ...l, opacity: l.opacity * r.opacity };
+  if (r.shadow) {
+    const base = l.fx?.shadow ?? { enabled: true, color: "#000000", opacity: 0, dx: 0, dy: 0, blur: 0 };
+    const sh = { ...base, enabled: true, ...(r.shadow.opacity !== undefined ? { opacity: r.shadow.opacity } : {}), ...(r.shadow.dx !== undefined ? { dx: r.shadow.dx } : {}), ...(r.shadow.dy !== undefined ? { dy: r.shadow.dy } : {}), ...(r.shadow.blur !== undefined ? { blur: r.shadow.blur } : {}) };
+    out = { ...out, fx: { ...out.fx, shadow: sh } };
+  }
   if (c) {
     if (out.kind === "text") out = { ...out, color: c };
     else if (out.kind === "shape") out = out.shape === "line" ? { ...out, stroke: c } : out.fill ? { ...out, fill: c } : { ...out, stroke: c };
@@ -38,6 +43,50 @@ function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Lay
     ctx.globalCompositeOperation = sl.blendMode === "normal" ? "source-over" : (sl.blendMode as GlobalCompositeOperation);
     drawRevealText(ctx, sl, r.reveal);
   } else renderLayers(ctx, { ...doc, layers: [sl] }, { allLayers: doc.layers });
+  ctx.restore();
+}
+
+/** Desenfoque gaussiano aproximado (3 pasadas de caja) sobre un lienzo, con alfa premultiplicado. */
+export function cpuBlur(c: HTMLCanvasElement, radius: number) {
+  const x = c.getContext("2d")!, w = c.width, h = c.height;
+  const img = x.getImageData(0, 0, w, h), d = img.data;
+  const buf = new Float32Array(w * h * 4);
+  for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; buf[i] = d[i] * a; buf[i + 1] = d[i + 1] * a; buf[i + 2] = d[i + 2] * a; buf[i + 3] = d[i + 3]; }
+  const r = Math.max(1, Math.round(radius / 1.7));
+  const tmp = new Float32Array(buf.length);
+  const pass = (src: Float32Array, dst: Float32Array, horizontal: boolean) => {
+    const len = horizontal ? w : h, lines = horizontal ? h : w, step = horizontal ? 4 : w * 4, lineStep = horizontal ? w * 4 : 4;
+    for (let ln = 0; ln < lines; ln++) {
+      const base = ln * lineStep;
+      for (let ch = 0; ch < 4; ch++) {
+        let sum = 0;
+        for (let k = -r; k <= r; k++) sum += src[base + Math.min(len - 1, Math.max(0, k)) * step + ch];
+        for (let i = 0; i < len; i++) {
+          dst[base + i * step + ch] = sum / (2 * r + 1);
+          sum += src[base + Math.min(len - 1, i + r + 1) * step + ch] - src[base + Math.max(0, i - r) * step + ch];
+        }
+      }
+    }
+  };
+  for (let n = 0; n < 3; n++) { pass(buf, tmp, true); pass(tmp, buf, false); }
+  for (let i = 0; i < d.length; i += 4) {
+    const a = buf[i + 3] / 255;
+    d[i + 3] = Math.round(buf[i + 3]);
+    d[i] = a > 0 ? Math.round(buf[i] / a) : 0; d[i + 1] = a > 0 ? Math.round(buf[i + 1] / a) : 0; d[i + 2] = a > 0 ? Math.round(buf[i + 2] / a) : 0;
+  }
+  x.putImageData(img, 0, 0);
+}
+
+/** Dibuja la capa; con desenfoque animado la pasa antes por un lienzo temporal. */
+function drawLayerFx(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved) {
+  if (r.blur <= 0.05) { drawResolved(ctx, doc, l, r); return; }
+  const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform();
+  const t = createCanvas(w, h), tx = t.getContext("2d")!;
+  tx.setTransform(tf); drawResolved(tx, doc, l, r);
+  const px = r.blur * Math.hypot(tf.a, tf.b);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (typeof (ctx as unknown as { filter?: unknown }).filter === "string") { ctx.filter = `blur(${px.toFixed(2)}px)`; ctx.drawImage(t, 0, 0); ctx.filter = "none"; }
+  else { cpuBlur(t, px); ctx.drawImage(t, 0, 0); }
   ctx.restore();
 }
 
@@ -60,7 +109,7 @@ function drawWithMatte(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: La
   const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform();
   const a = createCanvas(w, h), b = createCanvas(w, h);
   const ax = a.getContext("2d")!, bx = b.getContext("2d")!;
-  ax.setTransform(tf); drawResolved(ax, doc, l, r);
+  ax.setTransform(tf); drawLayerFx(ax, doc, l, r);
   if (src && sr && sr.visible && sr.opacity > 0) { bx.setTransform(tf); drawResolved(bx, doc, src, sr); }
   toMatteAlpha(b, mode);
   ax.setTransform(1, 0, 0, 1, 0, 0); ax.globalCompositeOperation = "destination-in"; ax.drawImage(b, 0, 0);
@@ -87,7 +136,7 @@ export function renderMotionFrame(ctx: CanvasRenderingContext2D, doc: StudioDocu
     const m = comp.anims[l.id]?.matte;
     const src = m ? doc.layers.find((x) => x.id === m.layerId) ?? null : null;
     if (m && src && !opts.only) drawWithMatte(ctx, doc, l, r, src, res.get(src.id), m.mode);
-    else drawResolved(ctx, doc, l, r);
+    else drawLayerFx(ctx, doc, l, r);
   }
   ctx.restore();
 }

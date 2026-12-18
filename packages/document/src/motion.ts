@@ -15,7 +15,7 @@ import { boxOfLayer } from "./vector";
 /** Propiedades animables. Posición, ancla y trayecto son desplazamientos respecto a la capa original. */
 export type PropId =
   | "x" | "y" | "scaleX" | "scaleY" | "rotation" | "opacity" | "anchorX" | "anchorY"
-  | "color" | "reveal" | "pathT";
+  | "color" | "reveal" | "pathT" | "blur" | "shadowOpacity" | "shadowX" | "shadowY" | "shadowBlur";
 
 export interface LayerAnim {
   /** Valor fijo de cada propiedad sin fotogramas clave. */
@@ -61,15 +61,28 @@ export const PROPS: Record<PropId, PropInfo> = {
   anchorY: { id: "anchorY", label: "Ancla Y", group: "Punto de ancla", def: 0, min: -20000, max: 20000, step: 1, unit: "px" },
   color: { id: "color", label: "Color", group: "Color", def: "", min: 0, max: 0, step: 1, unit: "" },
   reveal: { id: "reveal", label: "Escritura", group: "Escritura", def: 100, min: 0, max: 100, step: 1, unit: "%" },
+  blur: { id: "blur", label: "Desenfoque", group: "Efectos", def: 0, min: 0, max: 200, step: 1, unit: "px" },
+  shadowOpacity: { id: "shadowOpacity", label: "Sombra: opacidad", group: "Efectos", def: 0, min: 0, max: 100, step: 1, unit: "%" },
+  shadowX: { id: "shadowX", label: "Sombra: desplazamiento X", group: "Efectos", def: 0, min: -500, max: 500, step: 1, unit: "px" },
+  shadowY: { id: "shadowY", label: "Sombra: desplazamiento Y", group: "Efectos", def: 0, min: -500, max: 500, step: 1, unit: "px" },
+  shadowBlur: { id: "shadowBlur", label: "Sombra: desenfoque", group: "Efectos", def: 0, min: 0, max: 200, step: 1, unit: "px" },
   pathT: { id: "pathT", label: "Recorrido", group: "Trayecto", def: 0, min: 0, max: 100, step: 1, unit: "%" },
 };
-export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT"];
+export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
+
+/** Efectos animables: desenfoque y sombra paralela. */
+export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
+const SHADOW_PROPS: PropId[] = ["shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
+
+/** ¿La propiedad está animada o tiene un valor fijo propio? (si no, no pisa lo que ya trae la capa) */
+const isSet = (a: LayerAnim | undefined, p: PropId) => !!a?.tracks[p]?.length || a?.values[p] !== undefined;
 
 /** Propiedades aplicables a una capa concreta. */
 export function propsFor(layer: Layer, anim?: LayerAnim): PropId[] {
   const base: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY"];
   if (layer.kind !== "raster") base.push("color");
   if (layer.kind === "text") base.push("reveal");
+  base.push(...EFFECT_PROPS);
   if (anim?.pathLayerId) base.push("pathT");
   return base;
 }
@@ -387,6 +400,10 @@ export interface Resolved {
   color: string | null;
   /** Fracción de texto visible (0..1) */
   reveal: number;
+  /** Desenfoque animado en px de documento (0 = ninguno) */
+  blur: number;
+  /** Valores animados de la sombra (solo los que la animación define); null si no hay ninguno */
+  shadow: { opacity?: number; dx?: number; dy?: number; blur?: number } | null;
   visible: boolean;
   /** Centro de la capa y punto de ancla en coordenadas del documento (sin transformar) */
   center: { x: number; y: number };
@@ -437,6 +454,15 @@ function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAn
     opacity: clampNum(numAt(a, "opacity", t) / 100, 0, 1),
     color: typeof col === "string" && col ? col : null,
     reveal: clampNum(numAt(a, "reveal", t) / 100, 0, 1),
+    blur: Math.max(0, numAt(a, "blur", t)),
+    shadow: SHADOW_PROPS.some((p) => isSet(a, p))
+      ? {
+          ...(isSet(a, "shadowOpacity") ? { opacity: clampNum(numAt(a, "shadowOpacity", t) / 100, 0, 1) } : {}),
+          ...(isSet(a, "shadowX") ? { dx: numAt(a, "shadowX", t) } : {}),
+          ...(isSet(a, "shadowY") ? { dy: numAt(a, "shadowY", t) } : {}),
+          ...(isSet(a, "shadowBlur") ? { blur: Math.max(0, numAt(a, "shadowBlur", t)) } : {}),
+        }
+      : null,
     visible: l.visible && t >= (a?.inT ?? 0) - 1e-9 && t <= out + 1e-9,
   };
 }
@@ -456,7 +482,7 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     visiting.delete(id);
     const res: Resolved = {
       matrix: parent ? mul(parent.matrix, r.local) : r.local,
-      opacity: r.opacity, color: r.color, reveal: r.reveal, center: r.center, anchor: r.anchor,
+      opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, shadow: r.shadow, center: r.center, anchor: r.anchor,
       visible: r.visible,
     };
     out.set(id, res);

@@ -71,6 +71,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- Vector (Illustrator) ----
   ...([["V", "Selección"], ["A", "Selección directa"], ["P", "Pluma"], ["U", "Formas"], ["T", "Texto"], ["O", "Mesa de trabajo"], ["H", "Mano"], ["Z", "Zoom"]] as const).map<Shortcut>(([k, l]) => ({ ws: "vector", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "vector", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "vector", group: "Herramientas", label: "Constructor de formas (unir o borrar regiones; Alt = borrar)", keys: "shift+m" },
   { ws: "vector", group: "Dibujo", label: "Terminar el trazado de la pluma", keys: "enter" },
   { ws: "vector", group: "Dibujo", label: "Quitar el último punto / cancelar", keys: "backspace / esc" },
@@ -110,6 +111,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "video", group: "Archivo", label: "Exportar video", keys: "mod+e" },
 
   // ---- Motion (After Effects) ----
+  { ws: "motion", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "motion", group: "Reproducción", label: "Reproducir / pausar", keys: "space" },
   { ws: "motion", group: "Reproducción", label: "Fotograma anterior / siguiente", keys: "left / right" },
   { ws: "motion", group: "Reproducción", label: "10 fotogramas atrás / adelante", keys: "shift+left / shift+right" },
@@ -118,6 +120,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- UI / Web (Figma) ----
   ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "ui", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "ui", group: "Objetos", label: "Agrupar / desagrupar", keys: "mod+g / mod+shift+g" },
   { ws: "ui", group: "Objetos", label: "Duplicar", keys: "mod+d" },
   { ws: "ui", group: "Objetos", label: "Borrar", keys: "del" },

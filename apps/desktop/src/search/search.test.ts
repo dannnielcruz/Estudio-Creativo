@@ -41,6 +41,7 @@ describe("buscador inteligente", () => {
     ["subir los graves del audio", "video.ecualizador"],
     ["dibujar a mano alzada", "herramienta.vector.pencil"],
     ["shape builder unir intersecciones", "herramienta.vector.builder"],
+    ["medir distancia y angulo", "herramienta.foto.ruler"],
     ["dividir figuras superpuestas y borrar partes", "herramienta.vector.builder"],
     ["pincel con estabilizador para lineas limpias", "foto.pinceles"],
     ["oscurecer solo el cielo", "revelado.ajustes-locales"],

@@ -9,21 +9,22 @@ export function rulerStep(zoom: number): number {
 }
 
 /** Reglas superior e izquierda. Arrastrar desde una regla crea una guía (lo gestiona CanvasView por `data-ruler`). */
-export function Rulers({ zoom, panX, panY, width, height }: { zoom: number; panX: number; panY: number; width: number; height: number }) {
+export function Rulers({ zoom, panX, panY, width, height, free = false, frame = false }: { zoom: number; panX: number; panY: number; width: number; height: number; free?: boolean; frame?: boolean }) {
   const step = rulerStep(zoom);
   const marks = (pan: number, len: number, extent: number) => {
     const out: number[] = [];
-    const from = Math.max(0, Math.floor((-pan / zoom) / step) * step), to = Math.min(extent, (len - pan) / zoom);
+    const from = free ? Math.floor(-pan / zoom / step) * step : Math.max(0, Math.floor(-pan / zoom / step) * step);
+    const to = free ? (len - pan) / zoom : Math.min(extent, (len - pan) / zoom);
     for (let v = from; v <= to && out.length < 200; v += step) out.push(v);
     return out;
   };
-  const vw = typeof window === "undefined" ? 4000 : window.innerWidth, vh = typeof window === "undefined" ? 4000 : window.innerHeight;
+  const vw = frame ? width * zoom : typeof window === "undefined" ? 4000 : window.innerWidth, vh = frame ? height * zoom : typeof window === "undefined" ? 4000 : window.innerHeight;
   return (
     <>
-      <div className="ruler ruler-h" data-ruler="y" data-testid="ruler-h" aria-hidden>
+      <div className={"ruler ruler-h" + (frame ? " ruler-frame" : "")} data-ruler="y" data-testid="ruler-h" aria-hidden>
         {marks(panX, vw, width).map((v) => <span key={v} style={{ left: panX + v * zoom }}>{v}</span>)}
       </div>
-      <div className="ruler ruler-v" data-ruler="x" data-testid="ruler-v" aria-hidden>
+      <div className={"ruler ruler-v" + (frame ? " ruler-frame" : "")} data-ruler="x" data-testid="ruler-v" aria-hidden>
         {marks(panY, vh, height).map((v) => <span key={v} style={{ top: panY + v * zoom }}>{v}</span>)}
       </div>
     </>
@@ -31,3 +32,17 @@ export function Rulers({ zoom, panX, panY, width, height }: { zoom: number; panX
 }
 
 export const guideKey = (g: DocGuide) => `${g.axis}-${g.id}`;
+
+/** Guías dibujadas en coordenadas del documento (dentro de un grupo con la transformación de la vista). */
+export function GuideLines({ guides, zoom }: { guides: DocGuide[]; zoom: number }) {
+  const E = 50000;
+  return (
+    <>
+      {guides.map((g) => g.axis === "x"
+        ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-E} y2={E} vectorEffect="non-scaling-stroke" />
+            <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-E} y2={E} strokeWidth={8 / zoom} style={{ cursor: "col-resize" }} /></g>
+        : <g key={guideKey(g)}><line className="guide-line" y1={g.pos} y2={g.pos} x1={-E} x2={E} vectorEffect="non-scaling-stroke" />
+            <line className="guide-hit" data-guide={g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-E} x2={E} strokeWidth={8 / zoom} style={{ cursor: "row-resize" }} /></g>)}
+    </>
+  );
+}

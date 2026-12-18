@@ -11,6 +11,7 @@ export const VECTOR_TOOLS: { id: ToolId; icon: string; label: string; key: strin
   { id: "shape", icon: "shape", label: "Formas", key: "U" },
   { id: "text", icon: "text", label: "Texto", key: "T" },
   { id: "artboard", icon: "artboard", label: "Mesas de trabajo", key: "O" },
+  { id: "ruler", icon: "ruler", label: "Regla (medir distancia y ángulo)", key: "Mayús+I" },
   { id: "zoom", icon: "zoom", label: "Zoom", key: "Z" },
   { id: "hand", icon: "hand", label: "Mano", key: "H" },
 ];

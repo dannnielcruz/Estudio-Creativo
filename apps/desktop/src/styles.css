@@ -309,3 +309,11 @@ label.opt { min-height:var(--hit-min); }
 .builder-region.picked { fill-opacity:.5; }
 .builder-region.erase { fill:#e5484d; stroke:#e5484d; }
 .builder-trail { fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3; pointer-events:none; }
+.ruler-frame { z-index:2; }
+.ruler-h.ruler-frame { left:0; right:auto; top:-20px; width:100%; }
+.ruler-v.ruler-frame { top:0; bottom:auto; left:-20px; height:100%; }
+.mo-rulers { display:contents; }
+.ui-rulers { display:contents; }
+.measure-line { stroke:#06b6d4; stroke-width:1.5; stroke-dasharray:5 3; }
+.measure-dot { fill:#fff; stroke:#06b6d4; stroke-width:1.5; }
+.measure-label { fill:#fff; stroke:rgba(0,0,0,.65); stroke-width:3px; paint-order:stroke; font-weight:600; user-select:none; }

@@ -153,6 +153,7 @@ export default function App() {
       if ((e.key === "Delete" || e.key === "Backspace") && st.activeLayerId) { e.preventDefault(); st.deleteActive(); return; }
       if (k === "x") { st.swapColors(); return; }
       if (e.key === "[" || e.key === "]") { const key = st.wsUi.foto.tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
+      if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
       if (KEYS[k]) st.setTool(KEYS[k]);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);

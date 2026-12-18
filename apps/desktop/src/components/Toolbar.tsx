@@ -17,6 +17,7 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "gradient", icon: "gradient", label: "Degradado", key: "G" },
   { id: "bucket", icon: "bucket", label: "Bote de pintura", key: "K" },
   { id: "eyedropper", icon: "eyedropper", label: "Cuentagotas", key: "I" },
+  { id: "ruler", icon: "ruler", label: "Regla (medir distancia y ángulo)", key: "Mayús+I" },
   { id: "text", icon: "text", label: "Texto", key: "T" },
   { id: "shape", icon: "shape", label: "Formas", key: "U" },
   { id: "crop", icon: "crop", label: "Recortar", key: "C" },

@@ -1,4 +1,7 @@
 import { useSidewaysWheel } from "../wheel";
+import { Rulers, GuideLines } from "./Rulers";
+import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
+import { snapRect } from "@estudio/document";
 import { snap45 } from "../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,7 +17,8 @@ type Drag =
   | { kind: "move"; id: string; p0: { x: number; y: number }; x0: number; y0: number; inv: Matrix | null }
   | { kind: "scale"; id: string; ad: { x: number; y: number }; d0: number; sx0: number; sy0: number }
   | { kind: "rotate"; id: string; ad: { x: number; y: number }; a0: number; r0: number }
-  | { kind: "anchor"; id: string; inv: Matrix | null; dx: number; dy: number; cx: number; cy: number };
+  | { kind: "anchor"; id: string; inv: Matrix | null; dx: number; dy: number; cx: number; cy: number }
+  | GuideDrag;
 
 const linearInv = (m: Matrix | null): Matrix | null => (m ? [m[0], m[1], m[2], m[3], 0, 0] : null);
 
@@ -78,9 +82,17 @@ export function MotionCanvas() {
     drag.current = { kind: "move", id, p0: p, x0: numAt(a, "x", t), y0: numAt(a, "y", t), inv: invertMatrix(linearInv(parentMatrix(id)) ?? [1, 0, 0, 1, 0, 0]) };
   };
 
+  const showRulers = useApp((a) => a.showRulers);
+  /** Arrastre desde una regla o una guía existente. */
+  const onGuideDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const g = guideDragFromTarget(e.target, toDoc(e), false); if (!g) return;
+    e.stopPropagation(); svgRef.current?.setPointerCapture(e.pointerId); drag.current = g;
+  };
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const p = toDoc(e);
+    if (showRulers && ((e.target as SVGElement).dataset?.guide)) { onGuideDown(e); return; }
     let hit: string | null = null;
     for (let i = doc.layers.length - 1; i >= 0 && !hit; i--) {
       const l = doc.layers[i]; const r = res.get(l.id);
@@ -96,11 +108,13 @@ export function MotionCanvas() {
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; if (!d) return;
     const p = toDoc(e);
+    if (d.kind === "guide") { const raw = d.axis === "x" ? p.x : p.y; moveGuideDrag(d, p, raw < 0 || raw > (d.axis === "x" ? doc.width : doc.height)); return; }
     if (d.kind === "move") {
       const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
       const q = d.inv ? { x: d.inv[0] * dx + d.inv[2] * dy, y: d.inv[1] * dx + d.inv[3] * dy } : { x: dx, y: dy };
       let nx = d.x0 + q.x, ny = d.y0 + q.y;
       if (e.shiftKey) { const [sx, sy] = snap45(q.x, q.y); nx = d.x0 + sx; ny = d.y0 + sy; }
+      if (showRulers && !d.inv) { const sn = snapRect(doc, { x: nx, y: ny, width: 0, height: 0 }, 6 / zoom); nx += sn.dx; ny += sn.dy; }
       setProps(d.id, [["x", Math.round(nx)], ["y", Math.round(ny)]], "Mover", true);
     } else if (d.kind === "scale") {
       const f = Math.max(0.01, Math.hypot(p.x - d.ad.x, p.y - d.ad.y) / d.d0);
@@ -116,6 +130,7 @@ export function MotionCanvas() {
   };
   const onUp = (e: React.PointerEvent) => {
     const d = drag.current; drag.current = null;
+    if (d && d.kind === "guide") { (e.currentTarget as Element).releasePointerCapture?.(e.pointerId); endGuideDrag(d); return; }
     if (d) { (e.currentTarget as Element).releasePointerCapture?.(e.pointerId); useApp.getState().endPreview(d.kind === "move" ? "Mover" : d.kind === "scale" ? "Escalar" : d.kind === "rotate" ? "Girar" : "Punto de ancla"); }
   };
 
@@ -167,10 +182,12 @@ export function MotionCanvas() {
     <div className="mo-stage" ref={wrapRef}>
       <div className="mo-scroll">
         <div className={"mo-frame" + (doc.background ? "" : " checker")} style={{ width: w, height: h }}>
+          {showRulers && <div className="mo-rulers" onPointerDown={onGuideDown}><Rulers zoom={zoom} panX={0} panY={0} width={doc.width} height={doc.height} frame /></div>}
           <canvas ref={cvRef} style={{ width: w, height: h, background: doc.background ?? "transparent" }} />
           <svg ref={svgRef} className="mo-svg" width={w} height={h} viewBox={`0 0 ${doc.width} ${doc.height}`}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <rect x={0} y={0} width={doc.width} height={doc.height} fill="transparent" />
+            {showRulers && <GuideLines guides={doc.guides ?? []} zoom={zoom} />}
             {overlay}
           </svg>
         </div>

@@ -19,7 +19,7 @@ describe("ajustes locales de Revelado", () => {
   });
   it("el pincel pinta donde pasa y deja el resto en cero", () => {
     let doc = createDocument({ name: "t", width: 100, height: 100, background: "#fff" } as any);
-    const layer = { ...newRasterLayer(doc, "foto", "a1", 100, 100) } as RasterLayer; doc = addLayer(doc, layer, null);
+    const layer = { ...newRasterLayer(doc, "foto", "a1") } as RasterLayer; doc = addLayer(doc, layer, null);
     const l = newLocal("brush"); doc = addLocal(doc, layer.id, l);
     doc = addBrushStroke(doc, layer.id, l.id, { size: 0.2, pts: [[0.2, 0.5], [0.8, 0.5]] });
     const lo = (doc.layers.find((x) => x.id === layer.id) as RasterLayer).local![0];
@@ -34,7 +34,7 @@ describe("ajustes locales de Revelado", () => {
   });
   it("edita y quita; sanitizeLocals descarta basura y limita valores", () => {
     let doc = createDocument({ name: "t", width: 10, height: 10, background: "#fff" } as any);
-    const layer = newRasterLayer(doc, "foto", "a1", 10, 10); doc = addLayer(doc, layer, null);
+    const layer = newRasterLayer(doc, "foto", "a1"); doc = addLayer(doc, layer, null);
     const l = newLocal("radial"); doc = addLocal(doc, layer.id, l); doc = updateLocal(doc, layer.id, l.id, { invert: true });
     expect((doc.layers[doc.layers.length - 1] as RasterLayer).local![0].invert).toBe(true);
     doc = removeLocal(doc, layer.id, l.id); expect((doc.layers[doc.layers.length - 1] as RasterLayer).local).toBeUndefined();

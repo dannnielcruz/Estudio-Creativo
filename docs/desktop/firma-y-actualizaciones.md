@@ -61,3 +61,7 @@ Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir bus
 | Mac sin advertencias    | Apple Developer Program           | 6 `APPLE_*` |
 | Windows sin SmartScreen | Azure Trusted Signing (u otra CA) | 6 `AZURE_*` |
 | Actualizaciones         | Ninguna (llave propia)            | 3 `TAURI_*` |
+
+## Versiones y etiquetas
+
+La etiqueta debe ser `v` + `version` de `tauri.conf.json`. Los instaladores de Windows son solo NSIS (`.exe`): el `.msi` de WiX exige prerelease numérico y no admite versiones como `0.1.0-beta`.

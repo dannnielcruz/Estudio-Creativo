@@ -77,6 +77,7 @@ export const marca: Course = {
       project: P("carrusel", 1080, 1350),
       steps: [
         { id: "make", say: "Crea un carrusel desde el panel de Contenido.", hint: "Sección «Carrusel» → botón de crear carrusel.", target: '[data-testid="make-carousel"]', done: (c) => (c.doc.content?.carousels.length ?? 0) > (c.base.content?.carousels.length ?? 0) },
+        { id: "edit", say: "Edita el título de la portada: cambia su texto.", hint: "Haz clic en la primera lámina y edita el texto del título en el panel.", done: changed((n, w) => n.kind === "text" && w.kind === "text" && n.text !== w.text) },
         { id: "more", say: "Fíjate en que cada lámina es una mesa: exporta o edita su texto.", hint: "Haz clic en una lámina y edita el título.", manual: true, done: () => false },
       ],
       recap: ["Portada, contenido y cierre estructuran la historia.", "Un estilo único une las láminas."],

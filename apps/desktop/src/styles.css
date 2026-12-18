@@ -263,3 +263,5 @@ label.opt { min-height:var(--hit-min); }
 .anchor-grid { display: grid; grid-template-columns: repeat(3, 28px); gap: var(--sp-1); }
 .anchor-grid button { height: 28px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface); }
 .anchor-grid button.on { background: var(--accent); border-color: var(--accent); }
+
+.sel-mask { position:absolute; pointer-events:none; image-rendering:pixelated; }

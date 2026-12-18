@@ -9,6 +9,7 @@ import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
 import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
+import { invertSelection } from "../selectionOps";
 import { flipActive, rotateActive90, usePhotoDialog } from "../photoOps";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
@@ -64,6 +65,16 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
+            {workspace === "foto" && (
+              <Menu testid="select-menu" trigger={<>Seleccionar</>} items={[
+                { label: "Todo", onClick: () => useApp.getState().setSelection({ x: 0, y: 0, width: doc.width, height: doc.height }), testid: "sel-all" },
+                { label: "Deseleccionar", onClick: () => useApp.getState().setSelection(null), testid: "sel-none" },
+                { label: "Invertir selección", onClick: () => invertSelection(), testid: "sel-invert" },
+                { label: "Ampliar…", onClick: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
+                { label: "Contraer…", onClick: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
+                { label: "Suavizar bordes…", onClick: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
+              ]} />
+            )}
             {workspace === "foto" && (
               <Menu testid="image-menu" trigger={<>Imagen</>} items={[
                 { label: "Voltear capa horizontal", onClick: () => flipActive("h"), testid: "img-flip-h" },

@@ -3,7 +3,9 @@ import { Icon } from "./Icon";
 
 export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] = [
   { id: "move", icon: "move", label: "Mover", key: "V" },
-  { id: "marquee", icon: "marquee", label: "Selección", key: "M" },
+  { id: "marquee", icon: "marquee", label: "Selección rectangular o elíptica", key: "M" },
+  { id: "lasso", icon: "lasso", label: "Lazo", key: "L" },
+  { id: "wand", icon: "wand", label: "Varita mágica", key: "W" },
   { id: "brush", icon: "brush", label: "Pincel", key: "B" },
   { id: "eraser", icon: "eraser", label: "Borrador", key: "E" },
   { id: "gradient", icon: "gradient", label: "Degradado", key: "G" },

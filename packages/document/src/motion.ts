@@ -405,7 +405,7 @@ function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAn
   }
   const sx = numAt(a, "scaleX", t) / 100, sy = numAt(a, "scaleY", t) / 100;
   const r = (rot * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
-  let local = mul(T(dx, dy), mul(T(anchor.x, anchor.y), mul([cs, sn, -sn, cs, 0, 0], mul([sx, 0, 0, sy, 0, 0], T(-anchor.x, -anchor.y)))));
+  const local = mul(T(dx, dy), mul(T(anchor.x, anchor.y), mul([cs, sn, -sn, cs, 0, 0], mul([sx, 0, 0, sy, 0, 0], T(-anchor.x, -anchor.y)))));
   const out = a?.outT ?? comp.duration;
   const col = valueAt(a, "color", t);
   return {

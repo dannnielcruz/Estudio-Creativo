@@ -55,7 +55,7 @@ export function MotionTimeline() {
   }, [t, playing, pps]);
 
   // Al seleccionar una capa se despliegan sus propiedades
-  useEffect(() => { if (activeId && expanded[activeId] === undefined) mo().toggleExpanded(activeId, true); }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (activeId && expanded[activeId] === undefined) mo().toggleExpanded(activeId, true); }, [activeId]);  
 
   const select = (ref: KeyRef, add: boolean): KeyRef[] => {
     const cur = mo().selKeys; const has = cur.some((r) => sameRef(r, ref));

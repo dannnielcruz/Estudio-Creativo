@@ -44,7 +44,7 @@ export function UiCanvas() {
     const z = Math.max(0.05, Math.min(1, (size.w - 120) / b.w, (size.h - 120) / b.h));
     useUi.getState().setView({ zoom: z, panX: (size.w - b.w * z) / 2 - b.x * z, panY: (size.h - b.h * z) / 2 - b.y * z });
     // solo cuando se pide ajustar
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [fitTick, size.w > 0]);
 
   // ---- rueda: desplazar / zoom ----

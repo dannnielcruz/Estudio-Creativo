@@ -59,7 +59,7 @@ export function VideoWorkspace() {
     void hydrateMedia(v.media).then((missing) => { set({ missing }); player.refresh(); });
     set({ time: Math.min(useVideo.getState().time, projectDuration(v)) });
     return () => { player.pause(); };
-  }, [doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc.id]);  
 
   const v = getVideo(doc); const hasClips = v.tracks.some((t) => t.clips.length);
   return (

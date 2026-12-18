@@ -352,7 +352,7 @@ export class GifEncoder {
   }
   private nearest(r: number, g: number, b: number): number {
     const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-    let v = this.cache[key];
+    const v = this.cache[key];
     if (v >= 0) return v;
     const p = this.o.palette; let best = 0, bd = Infinity;
     const lim = this.transparentIndex >= 0 ? 255 : 256;

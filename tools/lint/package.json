@@ -1,0 +1,14 @@
+{
+  "name": "@estudio/lint",
+  "private": true,
+  "type": "module",
+  "description": "ESLint aislado: typescript-eslint aún no soporta TS 7, así que usa su propia copia de TS 6.",
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^17.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

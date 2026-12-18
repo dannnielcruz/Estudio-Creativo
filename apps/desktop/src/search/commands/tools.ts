@@ -1,0 +1,40 @@
+import { useApp, type ToolId } from "../../store";
+import { TOOLS } from "../../components/Toolbar";
+import { VECTOR_TOOLS } from "../../components/VectorToolbar";
+import { defineCommands } from "../registry";
+import type { Command } from "../types";
+
+/** Palabras extra por herramienta (nombres de Photoshop/Illustrator/Figma, usos habituales). */
+const WORDS: Partial<Record<ToolId, string>> = {
+  move: "mover move arrastrar seleccion reubicar posicion trasladar mover capa",
+  marquee: "rectangulo elipse marquee caja seleccionar area recuadro",
+  lasso: "lasso lazo seleccionar a mano alzada contorno libre recortar persona silueta",
+  wand: "magic wand varita seleccionar por color quitar fondo fondo uniforme recortar persona seleccion automatica",
+  brush: "pincel brush pintar dibujar brocha pintar a mano",
+  eraser: "borrador goma eraser borrar quitar pintura",
+  clone: "clone stamp sello clonar retocar reparar tapar imperfecciones manchas parche heal healing spot content aware duplicar zona quitar objeto",
+  smudge: "dedo smudge difuminar manchar mezclar untar liquify licuar deformar empujar pixeles warp",
+  dodge: "dodge burn esquivar quemar aclarar oscurecer zonas luces sombras",
+  gradient: "degradado gradient fundido transicion de color gradiente",
+  bucket: "bote de pintura paint bucket rellenar relleno fill color plano",
+  eyedropper: "cuentagotas pipeta eyedropper tomar color muestra copiar color",
+  text: "texto text escribir letras tipografia fuente titulo",
+  shape: "formas shape rectangulo circulo elipse linea estrella poligono figura geometrica",
+  crop: "recortar crop encuadrar cortar imagen reencuadrar",
+  zoom: "zoom lupa acercar alejar ampliar",
+  hand: "mano hand pan desplazar mover vista navegar",
+  pen: "pluma pen bezier curvas trazado path dibujar contornos nodos",
+  direct: "seleccion directa direct selection editar nodos puntos de ancla anchor",
+  artboard: "mesa de trabajo artboard frame pagina lienzo",
+};
+
+const mk = (space: "foto" | "vector", t: { id: ToolId; icon: string; label: string; key: string }): Command => ({
+  id: `herramienta.${space}.${t.id}`, title: t.label, hint: `Herramienta de ${space === "foto" ? "Foto" : "Vector"}`, group: "Herramienta", space, needsDoc: true, icon: t.icon, shortcut: t.key,
+  keywords: `herramienta tool ${WORDS[t.id] ?? ""}`,
+  run: () => { const s = useApp.getState(); if (s.workspace !== space) s.switchWorkspace(space); useApp.getState().setTool(t.id); },
+});
+
+defineCommands([
+  ...TOOLS.map((t) => mk("foto", t)),
+  ...VECTOR_TOOLS.filter((t) => !TOOLS.some((x) => x.id === t.id)).map((t) => mk("vector", t)),
+]);

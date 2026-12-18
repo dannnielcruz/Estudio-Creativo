@@ -75,6 +75,7 @@ const P: Record<string, string> = {
   reset: "M4 12a8 8 0 1 1 3 6.2 M4 20v-4h4",
   compare: "M12 4v16 M4 6h6v12H4z M14 6h6v12h-6z",
   histogram: "M4 20V12 M8 20V6 M12 20V10 M16 20V4 M20 20V14",
+  search: "M11 4a7 7 0 1 0 .01 0 M16 16l5 5",
   sparkle: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
   pause: "M8 5v14 M16 5v14",
   skipStart: "M6 5v14 M18 5l-9 7 9 7z",

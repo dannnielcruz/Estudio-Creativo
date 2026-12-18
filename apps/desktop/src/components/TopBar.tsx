@@ -10,6 +10,7 @@ import { useChrome } from "../chrome/chromeStore";
 import { reducedMotion } from "../chrome/flip";
 import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
+import { usePalette } from "../search/paletteStore";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -57,6 +58,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         ))}
       </nav>
       <div className="topbar-right">
+        <button className="btn search-btn" onClick={() => usePalette.getState().show()} title="Buscar funciones (Ctrl/⌘ K)" data-testid="search-open"><Icon name="search" size={16} /> <span>Buscar</span> <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
         {inEditor && doc && (
           <>
             <input className="doc-name" aria-label="Nombre del proyecto" style={{ width: `${Math.min(26, Math.max(9, doc.name.length + 2))}ch` }}

@@ -148,6 +148,37 @@ test.describe("proyecto .estudio (paquete)", () => {
     await ctx.close();
   });
 
+  test("un paquete v4 se abre, avisa de la migración y se guarda como v5 con el kit de marca", async ({ browser }) => {
+    const v4 = rezip(saved, tmpFile("v4.estudio"), (f) => editJson(f, "manifest.json", (m) => (m.version = 4)));
+    const { ctx, page } = await cleanPage(browser);
+    await openFile(page, v4);
+    await expect.poll(async () => (await state(page)).name).toBe("Proyecto E2E");
+    const st = await state(page);
+    expect(st.readOnly).toBeNull();
+    expect(st.toast).toMatch(/v4/);
+    // se puede editar (añadir un kit de marca) y el paquete que se guarda declara v5 con el kit dentro
+    await page.evaluate(() =>
+      (window as any).__studio.useApp.getState().commit("Kit de marca", (d: any) => ({
+        ...d,
+        brand: { name: "Café Aurora", colors: [], fonts: { heading: "Georgia, serif", body: "Georgia, serif" }, logos: [] },
+      })),
+    );
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Guardar" }).dispatchEvent("click")]);
+    const out = tmpFile("v4-a-v5.estudio");
+    await dl.saveAs(out);
+    const files = unzipSync(new Uint8Array(readFileSync(out)));
+    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBe(5);
+    expect(JSON.parse(Buffer.from(files["document.json"]).toString()).brand.name).toBe("Café Aurora");
+    // y se reabre en un equipo limpio sin avisos de migración
+    const { ctx: c2, page: p2 } = await cleanPage(browser);
+    await openFile(p2, out);
+    await expect.poll(async () => (await state(p2)).name).toBe("Proyecto E2E");
+    expect((await state(p2)).toast ?? "").not.toMatch(/v4/);
+    await expect.poll(() => p2.evaluate(() => (window as any).__studio.useApp.getState().doc.brand?.name)).toBe("Café Aurora");
+    await c2.close();
+    await ctx.close();
+  });
+
   test("una versión más nueva abre en solo lectura: sin cambios, sin autoguardado, solo copia", async ({ browser }) => {
     const newer = rezip(saved, tmpFile("nuevo.estudio"), (f) => {
       editJson(f, "manifest.json", (m) => (m.version = 9));

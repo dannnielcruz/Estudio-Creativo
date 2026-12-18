@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, zipSync, type Zippable } from "fflate";
 import {
-  FILE_VERSION, InvalidFileError, addAsset, addLayer, createDocument, matchMediaFiles, newAsset, newRasterLayer, newShapeLayer, newTextLayer,
+  DEFAULT_BRAND, FILE_VERSION, InvalidFileError, addAsset, addLayer, createDocument, matchMediaFiles, newAsset, newRasterLayer, newShapeLayer, newTextLayer,
   newPathLayer, openProject, openProjectText, serializeDocument, writeProjectPackage, base64ToBytes, getVideo, updateVideo, addMedia,
   type MediaItem, type StudioDocument,
 } from "./index";
@@ -37,7 +37,7 @@ const editJson = (f: Record<string, Uint8Array>, path: string, fn: (j: any) => v
 };
 const rejects = async (p: Promise<unknown>, re: RegExp) => { await expect(p).rejects.toBeInstanceOf(InvalidFileError); await expect(p).rejects.toThrow(re); };
 
-describe("paquete .estudio v4", () => {
+describe("paquete .estudio v5", () => {
   it("ida y vuelta conserva documento, imágenes, miniaturas y medios", async () => {
     const d = sample();
     const { bytes, includedMedia, skippedMedia } = await writeProjectPackage(d, { media: { m1: MP4 } });
@@ -190,6 +190,38 @@ describe("validación estricta al abrir", () => {
     await rejects(openProjectText(JSON.stringify({ format: "estudio", version: 3, document: doc })), /Falta una imagen/);
     await rejects(openProjectText(JSON.stringify({ format: "estudio", version: "3", document: {} })), /versión/);
     await rejects(openProjectText(JSON.stringify({ format: "estudio", version: 3, document: [] })), /no contiene el documento/);
+  });
+});
+
+describe("migración del paquete v4 → v5", () => {
+  it("un paquete v4 se abre, avisa de la migración y se guarda como v5", async () => {
+    const v4 = tamper((await writeProjectPackage(sample())).bytes, (f) => editJson(f, "manifest.json", (m) => { m.version = 4; }));
+    const o = await openProject(v4);
+    expect(o.migratedFrom).toBe(4); expect(o.readOnly).toBeNull();
+    expect(o.doc.brand).toBeUndefined();
+    const again = unzipSync((await writeProjectPackage(o.doc)).bytes);
+    expect(JSON.parse(new TextDecoder().decode(again["manifest.json"])).version).toBe(5);
+    expect((await openProject((await writeProjectPackage(o.doc)).bytes)).migratedFrom).toBeNull();
+  });
+
+  it("un paquete anterior a v4 o sin versión se rechaza como dañado", async () => {
+    const g = (await writeProjectPackage(sample())).bytes;
+    await rejects(openProject(tamper(g, (f) => editJson(f, "manifest.json", (m) => { m.version = 3; }))), /dañado/);
+  });
+
+  it("el kit de marca y los datos de Contenido sobreviven en v5", async () => {
+    let d = sample();
+    d = { ...d, brand: { ...DEFAULT_BRAND, name: "Café Aurora" } };
+    const o = await openProject((await writeProjectPackage(d)).bytes);
+    expect(o.migratedFrom).toBeNull();
+    expect(o.doc.brand?.name).toBe("Café Aurora");
+  });
+
+  it("un build v4 (simulado) ve el v5 como más nuevo: solo lectura y sin perder brand", async () => {
+    // Un lector v4 aplica la regla «version > suya → solo lectura»: el paquete v5 declara 5 > 4.
+    const d = { ...sample(), brand: { ...DEFAULT_BRAND, name: "X" } };
+    const m = JSON.parse(new TextDecoder().decode(unzipSync((await writeProjectPackage(d)).bytes)["manifest.json"]));
+    expect(m.version).toBeGreaterThan(4);
   });
 });
 

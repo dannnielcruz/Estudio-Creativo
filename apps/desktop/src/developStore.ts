@@ -17,6 +17,13 @@ interface DevelopState {
   band: number;
   presets: DevelopPreset[];
   clipboard: Adjustments | null;
+  /** Herramienta de ajuste local activa (se dibuja sobre la imagen). */
+  localTool: "linear" | "radial" | "brush" | null;
+  localSel: string | null;
+  brushSize: number;
+  setLocalTool(t: DevelopState["localTool"]): void;
+  setLocalSel(id: string | null): void;
+  setBrushSize(n: number): void;
   setCompare(c: DevelopState["compare"]): void;
   setSplit(n: number): void;
   setChannel(c: CurveChannel): void;
@@ -27,7 +34,8 @@ interface DevelopState {
 }
 
 export const useDevelop = create<DevelopState>((set, get) => ({
-  compare: "after", split: 50, channel: "rgb", band: 0, presets: load(), clipboard: null,
+  compare: "after", split: 50, channel: "rgb", band: 0, presets: load(), clipboard: null, localTool: null, localSel: null, brushSize: 0.06,
+  setLocalTool: (localTool) => set({ localTool }), setLocalSel: (localSel) => set({ localSel }), setBrushSize: (brushSize) => set({ brushSize }),
   setCompare: (compare) => set({ compare }), setSplit: (split) => set({ split }),
   setChannel: (channel) => set({ channel }), setBand: (band) => set({ band }), setClipboard: (clipboard) => set({ clipboard }),
   savePreset(name, a) {

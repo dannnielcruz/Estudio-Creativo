@@ -4,6 +4,7 @@ import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "..
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
+import { sanitizeLocals } from "../localadj";
 import { sanitizeMarkers } from "../videofx";
 import { MAX_LUTS, sanitizeLut, type LutItem } from "../lut";
 import { LIMITS } from "./limits";
@@ -158,6 +159,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         const adj = normalizeAdjustments(rec(l.adjustments, `${path}.adjustments`));
         if (!isNeutral(adj)) layer.adjustments = adj;
       }
+      if (assetId !== null) { const lo = sanitizeLocals(l.local); if (lo) layer.local = lo; }
       if (l.adjustsBelow === true && assetId === null) layer.adjustsBelow = true;
       if (l.smart === true && assetId !== null) layer.smart = true;
       if (layer.smart && isRec(l.link) && typeof l.link.path === "string" && l.link.path && l.link.path.length <= 4096) {

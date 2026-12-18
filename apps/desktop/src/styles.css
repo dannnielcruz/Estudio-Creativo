@@ -288,3 +288,8 @@ label.opt { min-height:var(--hit-min); }
 .snap-line { stroke:#ec4899; stroke-width:1; }
 .guide-hit { stroke:transparent; pointer-events:stroke; }
 .proof { pointer-events:none; }
+.rv-local-overlay { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; fill:none; stroke:#fff; stroke-width:1.5; filter:drop-shadow(0 0 1px rgba(0,0,0,.8)); }
+.rv-local-overlay circle { fill:#fff; stroke:none; }
+.local-item { display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:6px; cursor:pointer; }
+.local-item.on { background:var(--accent-soft, rgba(109,94,252,.18)); }
+.local-item .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

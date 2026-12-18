@@ -1,4 +1,4 @@
-import { BAND_HUES, BAND_WIDTH, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
+import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
 
 /**
  * Motor de revelado en WebGL. Procesa una imagen con los ajustes (misma matemática que
@@ -281,6 +281,28 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   tctx.drawImage(g.canvas, 0, 0);
   if (k < 1) { gl.deleteTexture(e.tex); g.cache.delete(source); }
+  return target;
+}
+
+/** Máscara de un ajuste local como lienzo (alfa = intensidad). */
+function maskCanvas(l: LocalAdjust, w: number, h: number): HTMLCanvasElement {
+  const m = localMask(l, w, h); const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d")!; const img = ctx.createImageData(w, h);
+  for (let i = 0; i < m.length; i++) img.data[i * 4 + 3] = m[i];
+  ctx.putImageData(img, 0, 0); return c;
+}
+
+/** Revela con los ajustes globales y después aplica cada ajuste local, limitado por su máscara. */
+export function developLayerInto(target: HTMLCanvasElement, src: HTMLCanvasElement, adj: Adjustments, local: LocalAdjust[] | undefined, opts: DevelopOptions = {}): HTMLCanvasElement {
+  developInto(target, src, adj, opts);
+  if (!hasLocalEffect(local)) return target;
+  const w = target.width, h = target.height, tctx = target.getContext("2d")!;
+  for (const l of local!) {
+    if (!l.enabled || isNeutral(l.adj) || (l.kind === "brush" && !l.strokes.length)) continue;
+    const dev = developInto(document.createElement("canvas"), target, l.adj, { fresh: true, maxSize: Math.max(w, h) });
+    const dctx = dev.getContext("2d")!; dctx.globalCompositeOperation = "destination-in"; dctx.drawImage(maskCanvas(l, w, h), 0, 0);
+    tctx.drawImage(dev, 0, 0);
+  }
   return target;
 }
 

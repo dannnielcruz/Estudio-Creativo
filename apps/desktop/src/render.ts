@@ -1,8 +1,8 @@
 import {
-  adjustmentsKey, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs,
+  adjustmentsKey, defaultAdjustments, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs,
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
-import { develop } from "./develop";
+import { develop, developLayerInto } from "./develop";
 import { perfApi, record } from "./perf";
 import { collect, getVersionBitmap, isVersion, setDecodedLookup, setOnRestored, setPinned } from "./raster";
 
@@ -228,12 +228,14 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
 // ---- Revelado: resultado en caché por (imagen, ajustes) ----
 const developed = new Map<string, HTMLCanvasElement>();
 function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean): HTMLCanvasElement {
-  if (!l.adjustments || isNeutral(l.adjustments)) return bmp;
-  if (live) return develop(bmp, l.adjustments, { fresh: true });
-  const key = `${l.assetId}|${adjustmentsKey(l.adjustments)}`;
+  const hasLocal = hasLocalEffect(l.local);
+  if ((!l.adjustments || isNeutral(l.adjustments)) && !hasLocal) return bmp;
+  const adj = l.adjustments ?? defaultAdjustments();
+  if (live) return developLayerInto(document.createElement("canvas"), bmp, adj, l.local, { fresh: true });
+  const key = `${l.assetId}|${adjustmentsKey(adj)}|${hasLocal ? JSON.stringify(l.local) : ""}`;
   let c = developed.get(key);
   if (c) { developed.delete(key); developed.set(key, c); return c; }
-  c = develop(bmp, l.adjustments);
+  c = developLayerInto(document.createElement("canvas"), bmp, adj, l.local);
   developed.set(key, c);
   while (developed.size > 8) developed.delete(developed.keys().next().value!);
   return c;

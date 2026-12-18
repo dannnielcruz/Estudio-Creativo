@@ -99,7 +99,7 @@ describe("composiciones", () => {
   it("crea, duplica, edita y elimina", () => {
     const { d } = setup();
     let x = addComposition(d, { name: "B", fps: 24, duration: 3 }).doc;
-    expect(getMotion(x).comps).toHaveLength(1 + 0 + 1 === 2 ? 2 : 2);
+    expect(getMotion(x).comps).toHaveLength(2);
     x = updateComposition(x, getMotion(x).activeId, { fps: 500, duration: -4 });
     expect(comp(x).fps).toBe(120);
     expect(comp(x).duration).toBeGreaterThan(0);
@@ -145,7 +145,7 @@ describe("transformación y emparentado", () => {
   });
   it("rechaza ciclos de emparentado", () => {
     const { d, a, b } = setup();
-    let x = setParent(d, null, b.id, a.id);
+    const x = setParent(d, null, b.id, a.id);
     const y = setParent(x, null, a.id, b.id);
     expect(comp(y).anims[a.id]?.parentId ?? null).toBeNull();
     expect(setParent(x, null, a.id, a.id)).toBe(x);

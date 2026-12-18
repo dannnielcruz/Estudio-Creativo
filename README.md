@@ -28,7 +28,8 @@ Requisitos: Node 22+, pnpm 10+. Para la app de escritorio: Rust estable y los [r
 pnpm install
 pnpm dev            # versión web en http://127.0.0.1:1420
 pnpm test           # pruebas del modelo de documento
-NODE_PATH=<playwright> node e2e/video-motion.cjs   # E2E de Video y Motion (con `pnpm dev` activo)
+pnpm e2e            # E2E con Playwright (levanta `pnpm dev` solo; primera vez: pnpm exec playwright install chromium)
+pnpm lint           # ESLint · pnpm format:check / pnpm format → Prettier
 pnpm build          # build web (apps/desktop/dist)
 pnpm tauri:dev      # app de escritorio en desarrollo
 pnpm tauri:build    # instalador del sistema actual (.dmg / .msi / .exe)
@@ -64,3 +65,9 @@ Espacio tipo Figma sobre el mismo documento (`doc.ui`, modelo en `packages/docum
 - **Inspección**: medidas, CSS por elemento y código HTML/CSS del frame. **Exportar** frames a PNG (1x–3x), JPG y SVG.
 - Atajos: V/F/R/O/T/H herramientas · Ctrl/⌘+G agrupar · Mayús+A auto layout · Ctrl/⌘+Alt+K componente · Ctrl/⌘+D duplicar · Ctrl/⌘+0 ajustar.
 Límites: sin rotación libre, sin wrap en auto layout, sombras internas solo en CSS.
+
+## Calidad y pruebas (Fase 3)
+- **Regla de equipo:** ningún PR se fusiona sin CI verde (lint, formato, typecheck, pruebas, build y E2E) y sin una prueba E2E del flujo que toca.
+- E2E (`e2e/*.spec.ts`, Playwright contra `pnpm dev`): crear proyecto, cambiar de espacio sin perder estado, deshacer/rehacer entre espacios, guardar y reabrir (autoguardado y archivo `.estudio`), exportar PNG/JPG, abrir un archivo v1, y Video+Motion. Para una prueba nueva usa `e2e/helpers.ts` y `window.__studio` (solo en DEV).
+- En local sin descargar navegadores: `PW_CHROMIUM=/ruta/a/chrome pnpm e2e`.
+- Lint con ESLint aislado en `tools/lint` (typescript-eslint aún no soporta TS 7). Prettier solo cubre carpetas ya formateadas (ver `.prettierignore`); el código de `apps/` y `packages/` se formatea por carpetas en PRs aparte para no chocar con ramas abiertas.

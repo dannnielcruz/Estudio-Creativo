@@ -184,7 +184,7 @@ describe("prototipo", () => {
   it("reproductor: navegar y volver", () => {
     let { ui, a, b, btn } = flow(); const back = newUiNode("rect", { w: 10, h: 10 }); ui = addNode(ui, back, b);
     ui = addInteraction(ui, back.id, { action: "back" }).ui;
-    let st = startPlay(ui)!; expect(st.current).toBe(a);
+    const st = startPlay(ui)!; expect(st.current).toBe(a);
     const s1 = stepPlay(ui, st, ui.nodes[btn].interactions[0])!; expect(s1.state).toEqual({ current: b, stack: [a] });
     const s2 = stepPlay(ui, s1.state, ui.nodes[back.id].interactions[0])!; expect(s2.state.current).toBe(a); expect(s2.direction).toBe("back");
     expect(stepPlay(ui, st, { ...ui.nodes[btn].interactions[0], action: "back" })).toBeNull();

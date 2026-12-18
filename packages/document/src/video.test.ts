@@ -74,7 +74,7 @@ describe("video: cortar, recortar, borrar", () => {
   it("divide un clip conservando el material", () => {
     const { v, v1 } = base();
     const c = newMediaClip(v.media.m1, 2, { fadeIn: 1, fadeOut: 1 });
-    let p = placeClip(v, v1, c);
+    const p = placeClip(v, v1, c);
     const r = splitClip(p, c.id, 6);
     expect(r.newId).not.toBeNull();
     const [a, b] = clipsOf(r.video, v1);
@@ -145,7 +145,7 @@ describe("video: cortar, recortar, borrar", () => {
 
   it("duplica un clip a continuación", () => {
     const { v, v1 } = base();
-    const a = newMediaClip(v.media.m1, 0, { duration: 3 }); let p = placeClip(v, v1, a);
+    const a = newMediaClip(v.media.m1, 0, { duration: 3 }); const p = placeClip(v, v1, a);
     const r = duplicateClip(p, a.id);
     expect(clipsOf(r.video, v1).map((x) => x.start)).toEqual([0, 3]);
   });

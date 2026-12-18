@@ -28,6 +28,8 @@ La capacidad `capabilities/default.json` ya **no** define alcance (antes era cas
 
 Los comandos propios de nube/archivo (`project_*`, `cloud_*`) amplían lo que la interfaz puede hacer solo dentro de carpetas de nube detectadas, con las mismas rutas del alcance de `fs` o con rutas dentro de una carpeta de nube; ver [nube-por-carpeta.md](../nube-por-carpeta.md).
 
+Los comandos `link_register`, `link_stat` y `link_read` (objetos inteligentes vinculados) solo leen imágenes que la persona eligió en el selector; esas rutas se recuerdan en `linked-files.json` (carpeta de datos de la app); ver [ADR 0027](../adr/0027-objetos-inteligentes-vinculados.md).
+
 Los comandos `accounts_*`, `account_*` y `remote_*` solo operan sobre cuentas conectadas; los tokens viven en el llavero del sistema y nunca llegan a la interfaz.
 
 Permisos concedidos: `dialog:allow-open/save`, `fs:allow-read-file`, `fs:allow-write-file`. No hay lectura de directorios, borrado, renombrado ni `exists`.

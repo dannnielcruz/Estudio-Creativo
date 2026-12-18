@@ -1,6 +1,7 @@
 mod accounts;
 mod ai;
 mod cloud;
+mod links;
 mod menu;
 mod oauth;
 mod opener;
@@ -45,6 +46,9 @@ pub fn run() {
             cloud::project_stat,
             cloud::project_read,
             cloud::project_write,
+            links::link_register,
+            links::link_stat,
+            links::link_read,
             accounts::accounts_providers,
             accounts::accounts_list,
             accounts::account_connect,

@@ -67,6 +67,14 @@ export interface RasterLayer extends LayerBase {
   rotation?: number;
   /** Objeto inteligente: la imagen es el original incrustado; no se edita en píxeles (sí transformar, ajustar, estilos y máscara). */
   smart?: boolean;
+  /** Objeto inteligente vinculado a un archivo externo (solo escritorio). La imagen incrustada es la última copia leída; `mtime`/`size` son la firma del archivo en ese momento. */
+  link?: SmartLink;
+}
+
+export interface SmartLink {
+  path: string;
+  mtime: number;
+  size: number;
 }
 
 export interface TextLayer extends LayerBase {

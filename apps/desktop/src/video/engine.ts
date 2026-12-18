@@ -1,5 +1,5 @@
 import {
-  audibleAt, clipEnd, frameAt, isNeutral, projectDuration,
+  audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
   type FrameItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
@@ -241,8 +241,9 @@ export class Player {
       keep.add(id);
       const e = this.pool.get(n.clip, p); if (!e) continue;
       const el = e.el;
-      if (el.paused || el.playbackRate !== this.rate) {
-        el.playbackRate = this.rate;
+      const prate = this.rate * clipSpeed(n.clip);
+      if (el.paused || el.playbackRate !== prate) {
+        el.playbackRate = prate;
         if (Math.abs(el.currentTime - n.src) > 0.05) el.currentTime = n.src;
         void el.play().catch(() => undefined);
       } else if (Math.abs(el.currentTime - n.src) > 0.3) el.currentTime = n.src;

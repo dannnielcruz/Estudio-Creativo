@@ -62,6 +62,8 @@ export interface VClip {
   in: number;
   /** 0..2 (1 = 100 %) */
   volume: number;
+  /** Velocidad de reproducción 0.25..4 (1 o ausente = normal). La duración en la línea de tiempo ya la incluye. */
+  speed?: number;
   fadeIn: number;
   fadeOut: number;
   opacity: number;
@@ -273,6 +275,35 @@ export function placeClip(v: VideoProject, trackId: string, clip: VClip): VideoP
   return normalizeAll(mapTrack(v, trackId, (t) => ({ ...t, clips: [...t.clips, { ...clip, start }] })));
 }
 
+export const MIN_SPEED = 0.25;
+export const MAX_SPEED = 4;
+/** Velocidad efectiva del clip (1 si no tiene). */
+export function clipSpeed(c: VClip): number {
+  return c.kind === "media" && c.speed && Number.isFinite(c.speed) ? clamp(c.speed, MIN_SPEED, MAX_SPEED) : 1;
+}
+
+/**
+ * Cambia la velocidad del clip conservando el tramo de medio que usa: más rápido = dura menos, más lento = dura más.
+ * Si el vecino o el final del medio no dejan crecer, el clip se recorta en ese límite.
+ */
+export function setClipSpeed(v: VideoProject, id: string, speed: number): VideoProject {
+  const f = findClip(v, id);
+  if (!f || f.track.locked || f.clip.kind !== "media") return v;
+  const { track, clip: c } = f;
+  const sp = round3(clamp(speed, MIN_SPEED, MAX_SPEED));
+  const old = clipSpeed(c);
+  if (Math.abs(sp - old) < 1e-6) return v;
+  const media = c.mediaId ? v.media[c.mediaId] : undefined;
+  const finite = !!media && media.kind !== "image";
+  let dur = round3(Math.max(MIN_CLIP, (c.duration * old) / sp));
+  let hi = Infinity; for (const o of track.clips) if (o.id !== id && o.start >= clipEnd(c) - EPS) hi = Math.min(hi, o.start);
+  if (finite) hi = Math.min(hi, c.start + (media!.duration - c.in) / sp);
+  dur = round3(Math.min(dur, Math.max(MIN_CLIP, hi - c.start)));
+  const next: VClip = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
+  if (Math.abs(sp - 1) < 1e-6) delete next.speed; else next.speed = sp;
+  return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
+}
+
 export function updateClip(v: VideoProject, id: string, patch: Partial<VClip>): VideoProject {
   const f = findClip(v, id); if (!f) return v;
   const next = { ...f.clip, ...patch };
@@ -311,7 +342,7 @@ export function splitClip(v: VideoProject, id: string, t: number): { video: Vide
   const left: VClip = { ...c, duration: round3(cut - c.start), fadeOut: 0 };
   const lk = cropKeys(c, 0, cut - c.start); if (lk) left.keys = lk; else delete left.keys;
   left.fadeIn = Math.min(left.fadeIn, left.duration);
-  const right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
+  const right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start) * clipSpeed(c)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
   right.fadeOut = Math.min(right.fadeOut, right.duration);
   const rk = cropKeys(c, cut - c.start, c.duration); if (rk) right.keys = rk; else delete right.keys;
   delete right.transition;
@@ -329,18 +360,17 @@ export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: 
   if (edge === "start") {
     let lo = 0; for (const o of others) if (o.start < c.start - EPS) lo = Math.max(lo, clipEnd(o));
     lo = Math.min(lo, c.start);
-    if (finite) lo = Math.max(lo, c.start - c.in);
-    else lo = Math.max(lo, c.start - c.in); // sin material antes del punto 0
+    lo = Math.max(lo, c.start - c.in / clipSpeed(c)); // sin material antes del punto 0
     const ns = round3(clamp(t, lo, clipEnd(c) - MIN_CLIP));
     const delta = ns - c.start; if (Math.abs(delta) < EPS) return v;
-    const next: VClip = { ...c, start: ns, in: round3(c.in + delta), duration: round3(c.duration - delta) };
+    const next: VClip = { ...c, start: ns, in: round3(c.in + delta * clipSpeed(c)), duration: round3(c.duration - delta) };
     delete next.transition;
     const nk = cropKeys(c, delta, c.duration); if (nk) next.keys = nk; else delete next.keys;
     next.fadeIn = Math.min(next.fadeIn, next.duration); next.fadeOut = Math.min(next.fadeOut, next.duration);
     return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
   }
   let hi = Infinity; for (const o of others) if (o.start >= clipEnd(c) - EPS) hi = Math.min(hi, o.start);
-  if (finite) hi = Math.min(hi, c.start + (media!.duration - c.in));
+  if (finite) hi = Math.min(hi, c.start + (media!.duration - c.in) / clipSpeed(c));
   const ne = round3(clamp(t, c.start + MIN_CLIP, Math.max(hi, c.start + MIN_CLIP)));
   const dur = round3(ne - c.start); if (Math.abs(dur - c.duration) < EPS) return v;
   const next = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
@@ -549,7 +579,7 @@ export function frameAt(v: VideoProject, t: number): FrameItem[] {
       const progress = transitionProgress(clip, t);
       let alpha = clipValue(clip, "opacity", t) * fadeEnvelope(clip, t);
       if (progress !== null && clip.transition!.type === "dissolve") alpha *= progress;
-      out.push({ track, clip, sourceTime: clip.in + (t - clip.start), alpha, xform: { x: clipValue(clip, "x", t), y: clipValue(clip, "y", t), scale: clipValue(clip, "scale", t), rotation: clipValue(clip, "rotation", t) }, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
+      out.push({ track, clip, sourceTime: clip.in + (t - clip.start) * clipSpeed(clip), alpha, xform: { x: clipValue(clip, "x", t), y: clipValue(clip, "y", t), scale: clipValue(clip, "scale", t), rotation: clipValue(clip, "rotation", t) }, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
     }
   }
   return out;
@@ -563,7 +593,7 @@ export function audibleAt(v: VideoProject, t: number): { track: VTrack; clip: VC
     for (const clip of track.clips) {
       if (clip.kind !== "media" || t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
       const m = v.media[clip.mediaId ?? ""]; if (!m || !m.hasAudio || m.kind === "image") continue;
-      out.push({ track, clip, sourceTime: clip.in + (t - clip.start), gain: audioGain(track, clip, t) });
+      out.push({ track, clip, sourceTime: clip.in + (t - clip.start) * clipSpeed(clip), gain: audioGain(track, clip, t) });
     }
   }
   return out;

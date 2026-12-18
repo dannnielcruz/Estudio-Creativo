@@ -3,7 +3,7 @@ import {
   addMedia, addTrack, applyTransition, clipValue, setClipValue, toggleClipAnimated, toggleClipKey, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
   fadeEnvelope, addComposition, getMotion, findClip, findFreeStart, formatTimecode, frameAt, getVideo, moveClip, newMediaClip, newTitleClip, parseDocument,
   placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
-  trimClip, updateClip, updateVideo, type MediaItem, type VideoProject,
+  trimClip, clipSpeed, setClipSpeed, updateClip, updateVideo, type MediaItem, type VideoProject,
 } from "./index";
 
 const vid = (id: string, duration = 10): MediaItem => ({ id, kind: "video", name: `${id}.mp4`, mime: "video/mp4", duration, width: 1920, height: 1080, hasAudio: true, size: 1 });
@@ -449,5 +449,52 @@ describe("fotogramas clave de clips (motor compartido con Motion)", () => {
     raw.document.timeline.tracks[0].clips[0].keys = { opacity: [{ t: "x", v: 1 }, { t: 1, v: 9 }], bogus: [] };
     const fixed = parseDocument(JSON.stringify(raw)).timeline.tracks[0].clips[0].keys!;
     expect(fixed.opacity).toHaveLength(1); expect(fixed.opacity![0].v).toBe(1);
+  });
+});
+
+describe("video: velocidad de clip", () => {
+  const put = () => {
+    const { v, v1 } = base();
+    const p = placeClip(v, v1, newMediaClip(v.media.m1, 0)); // 10 s de medio, in 0
+    return { p, id: clipsOf(p, v1)[0].id, v1 };
+  };
+
+  it("más rápido dura menos, más lento dura más, y 1× quita el campo", () => {
+    const { p, id } = put();
+    const fast = setClipSpeed(p, id, 2);
+    expect(findClip(fast, id)!.clip.duration).toBe(5);
+    expect(clipSpeed(findClip(fast, id)!.clip)).toBe(2);
+    const back = setClipSpeed(fast, id, 1);
+    expect(findClip(back, id)!.clip.duration).toBe(10);
+    expect(findClip(back, id)!.clip.speed).toBeUndefined();
+  });
+
+  it("lento se recorta al final del medio y se acota a 0.25–4", () => {
+    const { p, id } = put();
+    expect(clipSpeed(findClip(setClipSpeed(p, id, 99), id)!.clip)).toBe(4);
+    expect(clipSpeed(findClip(setClipSpeed(p, id, 0.01), id)!.clip)).toBe(0.25);
+    // a 0.5× el medio de 10 s dura 20 s: cabe porque usa los 10 s completos
+    expect(findClip(setClipSpeed(p, id, 0.5), id)!.clip.duration).toBe(20);
+  });
+
+  it("el tiempo de origen avanza al ritmo de la velocidad", () => {
+    const { p, id } = put();
+    const fast = setClipSpeed(p, id, 2);
+    expect(frameAt(fast, 1)[0].sourceTime).toBe(2);
+    expect(audibleAt(fast, 2)[0].sourceTime).toBe(4);
+  });
+
+  it("cortar y recortar respetan la velocidad", () => {
+    const { p, id, v1 } = put();
+    const fast = setClipSpeed(p, id, 2); // dura 5 s
+    const { video, newId } = splitClip(fast, id, 2);
+    expect(findClip(video, newId!)!.clip.in).toBe(4);
+    expect(findClip(video, newId!)!.clip.speed).toBe(2);
+    const trimmed = trimClip(fast, id, "start", 1);
+    expect(clipsOf(trimmed, v1)[0].in).toBe(2);
+  });
+
+  it("la velocidad no se aplica a títulos", () => {
+    expect(clipSpeed({ ...newTitleClip(0, 2, {}), speed: 3 })).toBe(1);
   });
 });

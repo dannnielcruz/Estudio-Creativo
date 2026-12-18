@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import {
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
-  editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
+  editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -163,6 +163,7 @@ export const trackActions = {
   patch: (id: string, p: Partial<{ muted: boolean; hidden: boolean; locked: boolean; name: string }>) => edit("Pista", (v) => updateTrack(v, id, p)),
 };
 
+export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }
 
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };

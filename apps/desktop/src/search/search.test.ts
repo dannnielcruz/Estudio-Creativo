@@ -27,6 +27,7 @@ describe("buscador inteligente", () => {
 
   const cases: [string, string][] = [
     ["quitar fondo", "ia.quitar-fondo"],
+    ["quiero aprender con un tutorial", "escuela.abrir"],
     ["quitar mancha de la piel", "herramienta.foto.spot"],
     ["ojo rojo", "herramienta.foto.redeye"],
     ["bajorrelieve", "filtro.emboss"],

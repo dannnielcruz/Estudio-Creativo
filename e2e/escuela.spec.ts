@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+import { boot, switchTo, DOC } from "./helpers";
+
+test.describe("escuela", () => {
+  test("catálogo → teoría → práctica: el maestro detecta pasos y guarda progreso", async ({ page }) => {
+    const errors = await boot(page);
+    await page.getByTestId("school-open").click();
+    await expect(page.getByTestId("school")).toBeVisible();
+    await page.getByTestId("lesson-espacios").click();
+    await expect(page.getByTestId("school-intro")).toContainText("Espacios de trabajo");
+    await page.getByTestId("school-start").click();
+    const say = page.getByTestId("teacher-say");
+    await expect(say).toContainText("Vector");
+    // La pista resalta el control con un pulso.
+    await page.getByTestId("teacher-hint-btn").click();
+    await expect(page.locator('[data-ws="vector"].school-pulse')).toBeVisible();
+    await switchTo(page, "Vector");
+    await expect(page.getByTestId("teacher-ok")).toBeVisible();
+    await expect(say).toContainText("Revelado");
+    await switchTo(page, "Revelado");
+    await expect(say).toContainText("Vuelve a Foto");
+    await switchTo(page, "Foto");
+    await expect(say).toContainText("Formas");
+    await page.evaluate(async (DOC) => {
+      const D: any = await import(/* @vite-ignore */ DOC);
+      const st = (window as any).__studio.useApp.getState();
+      st.commit("Forma", (d: any) => D.addLayer(d, D.newShapeLayer({ x: 50, y: 50, shape: "rect" }), null));
+    }, DOC);
+    await expect(page.getByTestId("teacher")).toContainText("¡Lección completa!");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("estudio.school")!).done)).toContain("espacios");
+    await page.screenshot({ path: "test-results/escuela-fin.png" });
+    await page.getByTestId("teacher-next-lesson").click();
+    await expect(page.getByTestId("teacher-say")).toContainText("Ctrl/⌘ K");
+    expect(errors).toEqual([]);
+  });
+
+  test("«Ya lo hice» avanza, «Atrás» regresa, minimizar y buscador", async ({ page }) => {
+    await boot(page);
+    await page.keyboard.press("Control+k");
+    await page.getByTestId("palette-input").fill("tutorial");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("school")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("school")).toBeHidden();
+    await page.getByTestId("home-school").click();
+    await page.getByTestId("lesson-foto-capas").click();
+    await page.getByTestId("school-start").click();
+    await page.getByTestId("teacher-skip").click();
+    await expect(page.getByTestId("teacher-say")).toContainText("Texto");
+    await page.getByRole("button", { name: "Atrás" }).click();
+    await expect(page.getByTestId("teacher-say")).toContainText("Formas");
+    await page.getByRole("button", { name: "Minimizar maestro" }).click();
+    await expect(page.getByTestId("teacher-pill")).toBeVisible();
+    await page.getByTestId("teacher-pill").click();
+    await expect(page.getByTestId("teacher")).toBeVisible();
+    await page.getByRole("button", { name: "Salir de la lección" }).click();
+    await expect(page.getByTestId("teacher")).toBeHidden();
+  });
+});

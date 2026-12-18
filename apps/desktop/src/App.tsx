@@ -35,6 +35,8 @@ import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
 import { Icon } from "./components/Icon";
 import { Palette } from "./search/Palette";
+import { School } from "./school/School";
+import { TeacherPanel } from "./school/TeacherPanel";
 import { usePalette } from "./search/paletteStore";
 import { setAppActions } from "./search/appActions";
 
@@ -216,6 +218,8 @@ export default function App() {
       <AiDialog />
       <PhotoDialog />
       <FilterDialog />
+      <School />
+      <TeacherPanel />
       <Palette />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>

@@ -1,0 +1,55 @@
+import type { StudioDocument } from "@estudio/document";
+import type { WorkspaceId } from "../workspaces";
+import type { useApp } from "../store";
+
+/** Lo que ve un paso para decidir si el alumno ya lo cumplió. */
+export interface StepCtx {
+  app: ReturnType<typeof useApp.getState>;
+  doc: StudioDocument;
+  /** Proyecto en el momento en que empezó el paso (para medir «se añadió…»). */
+  base: StudioDocument;
+  /** Herramienta activa del espacio actual. */
+  tool: string;
+}
+
+export interface Step {
+  id: string;
+  /** Instrucción corta, en imperativo. */
+  say: string;
+  /** Por qué se hace (una frase). */
+  why?: string;
+  /** Ayuda si se atora. */
+  hint: string;
+  /** Selector CSS del control a resaltar. */
+  target?: string;
+  /** Espacio donde debe hacerse; si el alumno está en otro, el maestro lo avisa. */
+  space?: WorkspaceId;
+  /** No se puede detectar: el alumno confirma con «Listo». */
+  manual?: boolean;
+  done(c: StepCtx): boolean;
+}
+
+export interface Theory { title: string; body: string[]; tip?: string }
+
+export interface Lesson {
+  id: string;
+  title: string;
+  minutes: number;
+  goal: string;
+  space: WorkspaceId;
+  theory: Theory[];
+  project: { name: string; width: number; height: number; background: string | null };
+  /** Prepara el archivo de práctica. */
+  setup?(doc: StudioDocument): Promise<StudioDocument> | StudioDocument;
+  steps: Step[];
+  recap: string[];
+}
+
+export interface Course {
+  id: string;
+  title: string;
+  space: WorkspaceId | "general";
+  level: "Principiante" | "Intermedio";
+  blurb: string;
+  lessons: Lesson[];
+}

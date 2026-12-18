@@ -30,6 +30,15 @@ export interface LayerBase {
   mask?: LayerMask;
   /** Recortar a la capa inferior: la capa solo se ve donde la capa base de debajo tiene contenido. */
   clip?: boolean;
+  /** Estilos de capa (sombra, brillo, trazo). Ausente = sin estilos. */
+  fx?: LayerFx;
+}
+
+/** Estilos de capa no destructivos; cada efecto se puede activar o apagar sin perder sus valores. */
+export interface LayerFx {
+  shadow?: { enabled: boolean; color: string; opacity: number; dx: number; dy: number; blur: number };
+  glow?: { enabled: boolean; color: string; opacity: number; size: number };
+  stroke?: { enabled: boolean; color: string; opacity: number; width: number; position: "outside" | "inside" };
 }
 
 /**

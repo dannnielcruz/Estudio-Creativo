@@ -1,4 +1,4 @@
-import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -118,6 +118,18 @@ function readMask(raw: unknown, path: string, assetIds: ReadonlySet<string>): La
   };
 }
 
+const color = (o: Rec, k: string, path: string, def: string): string => {
+  const v = o[k];
+  return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : v === undefined ? def : bad(`${path}.${k}`, "no es un color");
+};
+function readFx(raw: unknown, path: string): LayerFx | undefined {
+  const f = rec(raw, path); const out: LayerFx = {};
+  if (f.shadow !== undefined) { const o = rec(f.shadow, `${path}.shadow`); out.shadow = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#000000"), opacity: num(o, "opacity", path, 0.5, 0, 1), dx: num(o, "dx", path, 0, -2000, 2000), dy: num(o, "dy", path, 0, -2000, 2000), blur: num(o, "blur", path, 0, 0, 500) }; }
+  if (f.glow !== undefined) { const o = rec(f.glow, `${path}.glow`); out.glow = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#ffd24a"), opacity: num(o, "opacity", path, 0.8, 0, 1), size: num(o, "size", path, 16, 0, 500) }; }
+  if (f.stroke !== undefined) { const o = rec(f.stroke, `${path}.stroke`); out.stroke = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#ffffff"), opacity: num(o, "opacity", path, 1, 0, 1), width: num(o, "width", path, 4, 0, 200), position: o.position === "inside" ? "inside" : "outside" }; }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Layer {
   const path = `layers[${i}]`;
   const l = rec(raw, path);
@@ -131,6 +143,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
     ...(typeof l.groupId === "string" ? { groupId: l.groupId } : l.groupId === null ? { groupId: null } : {}),
     ...(l.mask !== undefined && l.mask !== null ? { mask: readMask(l.mask, `${path}.mask`, assetIds) } : {}),
     ...(l.clip === true ? { clip: true } : {}),
+    ...(l.fx !== undefined && l.fx !== null && readFx(l.fx, `${path}.fx`) ? { fx: readFx(l.fx, `${path}.fx`) } : {}),
   };
   switch (kind) {
     case "raster": {

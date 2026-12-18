@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, type Layer } from "@estudio/document";
+import { BLEND_MODES, withFx, type Layer, type LayerFx } from "@estudio/document";
 import { useApp } from "../store";
 import { Icon } from "./Icon";
 import { BrandDots } from "./BrandDots";
@@ -32,6 +32,47 @@ export function Section({ title, children, actions, defaultOpen = true }: { titl
       </div>
       <div className="side-collapse" id={id} inert={!open}><div className="side-collapse-in"><div className="side-body">{children}</div></div></div>
     </section>
+  );
+}
+
+/** Estilos de capa: sombra, brillo y trazo, no destructivos. */
+export function FxSection({ l }: { l: Layer }) {
+  const patchLayer = useApp((st) => st.patchLayer);
+  const fx = l.fx;
+  const set = <K extends keyof LayerFx>(key: K, patch: Partial<NonNullable<LayerFx[K]>> | null, label = "Estilo de capa", live = false) =>
+    patchLayer(l.id, { fx: withFx(l.fx, key, patch) } as Partial<Layer>, label, live);
+  const end = (label: string) => useApp.getState().endPreview(label);
+  const slider = (label: string, id: string, v: number, min: number, max: number, onChange: (n: number) => void, unit = "") => (
+    <label className="opt">{label}
+      <input type="range" data-testid={id} min={min} max={max} value={v} onChange={(e) => onChange(+e.target.value)} onPointerUp={() => end("Estilo de capa")} />
+      <span className="val">{v}{unit}</span>
+    </label>
+  );
+  const head = (key: keyof LayerFx, title: string) => (
+    <label className="opt fx-head"><input type="checkbox" data-testid={`fx-${key}`} checked={!!fx?.[key]?.enabled}
+      onChange={(e) => set(key, fx?.[key] ? { enabled: e.target.checked } : e.target.checked ? {} : null, `${title} ${e.target.checked ? "activado" : "apagado"}`)} /> {title}</label>
+  );
+  const color = (key: keyof LayerFx, v: string) => (
+    <input type="color" aria-label="Color" value={v} onChange={(e) => set(key, { color: e.target.value } as never, "Color del estilo", true)} onBlur={() => end("Color del estilo")} />
+  );
+  return (
+    <Section title="Estilos de capa" defaultOpen={false}>
+      <div className="fx-group">{head("shadow", "Sombra")}
+        {fx?.shadow?.enabled && <>{color("shadow", fx.shadow.color)}
+          {slider("Opacidad", "fx-shadow-opacity", Math.round(fx.shadow.opacity * 100), 0, 100, (n) => set("shadow", { opacity: n / 100 }, "Estilo de capa", true), "%")}
+          {slider("Distancia X", "fx-shadow-dx", fx.shadow.dx, -100, 100, (n) => set("shadow", { dx: n }, "Estilo de capa", true))}
+          {slider("Distancia Y", "fx-shadow-dy", fx.shadow.dy, -100, 100, (n) => set("shadow", { dy: n }, "Estilo de capa", true))}
+          {slider("Desenfoque", "fx-shadow-blur", fx.shadow.blur, 0, 100, (n) => set("shadow", { blur: n }, "Estilo de capa", true))}</>}</div>
+      <div className="fx-group">{head("glow", "Brillo exterior")}
+        {fx?.glow?.enabled && <>{color("glow", fx.glow.color)}
+          {slider("Tamaño", "fx-glow-size", fx.glow.size, 1, 100, (n) => set("glow", { size: n }, "Estilo de capa", true))}
+          {slider("Opacidad", "fx-glow-opacity", Math.round(fx.glow.opacity * 100), 0, 100, (n) => set("glow", { opacity: n / 100 }, "Estilo de capa", true), "%")}</>}</div>
+      <div className="fx-group">{head("stroke", "Trazo")}
+        {fx?.stroke?.enabled && <>{color("stroke", fx.stroke.color)}
+          {slider("Grosor", "fx-stroke-width", fx.stroke.width, 1, 60, (n) => set("stroke", { width: n }, "Estilo de capa", true))}
+          <div className="seg sm">{(["outside", "inside"] as const).map((p) => <button key={p} className={fx.stroke!.position === p ? "on" : ""} data-testid={`fx-stroke-${p}`} onClick={() => set("stroke", { position: p }, "Posición del trazo")}>{p === "outside" ? "Fuera" : "Dentro"}</button>)}</div></>}</div>
+      {fx && <button className="btn sm" data-testid="fx-clear" onClick={() => patchLayer(l.id, { fx: undefined } as Partial<Layer>, "Quitar estilos")}>Quitar estilos</button>}
+    </Section>
   );
 }
 
@@ -101,6 +142,7 @@ export function LayersPanel() {
 }
 
 export function PropertiesPanel() {
+  const workspace = useApp((st) => st.workspace);
   const { doc, activeLayerId, patchLayer, focusTextTick } = useApp();
   const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -114,7 +156,7 @@ export function PropertiesPanel() {
   const num = (label: string, key: string, v: number, min = -99999) => (
     <label className="opt">{label}<input type="number" min={min} value={Math.round(v)} onChange={(e) => patchLayer(l.id, { [key]: +e.target.value } as any, "Editar capa")} /></label>
   );
-  return (
+  return (<>
     <Section title="Propiedades">
       <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
       <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
@@ -137,7 +179,8 @@ export function PropertiesPanel() {
       {l.kind === "raster" && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
       {l.kind === "raster" && l.assetId && <button className="btn sm" onClick={() => useApp.getState().switchWorkspace("revelado")}>{l.adjustments ? "Editar en Revelado" : "Revelar esta foto"}</button>}
     </Section>
-  );
+    {workspace === "foto" && <FxSection l={l} />}
+  </>);
 }
 
 export function HistoryPanel() {

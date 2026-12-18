@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { defaultAdjustments, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
+import { addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { useDevelop } from "../developStore";
 import { createCanvas, ensureAssets, getBitmap, onBitmapLoaded } from "../render";
-import { developInto, histogramOf } from "../develop";
+import { developInto, developLayerInto, histogramOf } from "../develop";
 import { RevealSidebar } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
 import { pickFiles } from "../platform";
@@ -52,7 +52,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     return () => ro.disconnect();
   }, [fit]);
 
-  const key = adjustmentsKey(layer.adjustments ?? defaultAdjustments());
+  const key = adjustmentsKey(layer.adjustments ?? defaultAdjustments()) + "|" + (layer.local ? JSON.stringify(layer.local) : "");
   useEffect(() => {
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
@@ -60,7 +60,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
       const dpr = window.devicePixelRatio || 1;
       const want = Math.min(4096, Math.max(1024, Math.ceil(Math.max(W, H) * view.zoom * dpr)));
       const src = proxyFor(layer.assetId!, bmp, want);
-      developInto(a, src, layer.adjustments ?? defaultAdjustments(), { maxSize: 8192 });
+      developLayerInto(a, src, layer.adjustments ?? defaultAdjustments(), layer.local, { maxSize: 8192 });
       if (b.width !== src.width || b.height !== src.height) { b.width = src.width; b.height = src.height; }
       const bc = b.getContext("2d")!; bc.clearRect(0, 0, b.width, b.height); bc.drawImage(src, 0, 0);
       clearTimeout(histTimer.current);
@@ -92,16 +92,44 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
   }, []);
 
   const mode = held ? "before" : compare;
-  const empty = !layer.adjustments || isNeutral(layer.adjustments);
+  const empty = (!layer.adjustments || isNeutral(layer.adjustments)) && !hasLocalEffect(layer.local);
+  const localTool = useDevelop((s) => s.localTool); const localSel = useDevelop((s) => s.localSel);
+  const [draft, setDraft] = useState<{ pts: [number, number][] } | null>(null);
+  const norm = (e: { clientX: number; clientY: number }): [number, number] => { const r = after.current!.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  const finishLocal = (pts: [number, number][]) => {
+    const st = useDevelop.getState(); const tool = st.localTool; if (!tool || !pts.length) return;
+    const app = useApp.getState(); const [a, b] = [pts[0], pts[pts.length - 1]];
+    if (tool === "brush") {
+      const cur = (layer.local ?? []).find((l) => l.id === st.localSel && l.kind === "brush");
+      const stroke = { size: st.brushSize, pts };
+      if (cur) app.commit("Pincel local", (d) => addBrushStroke(d, layer.id, cur.id, stroke));
+      else { const l = newLocal("brush"); st.setLocalSel(l.id); app.commit("Pincel local", (d) => addBrushStroke(addLocal(d, layer.id, l), layer.id, l.id, stroke)); }
+      return;
+    }
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.01) return;
+    const l = tool === "linear" ? newLocal("linear", { x0: a[0], y0: a[1], x1: b[0], y1: b[1] }) : newLocal("radial", { x0: a[0], y0: a[1], x1: Math.abs(b[0] - a[0]) || 0.05, y1: Math.abs(b[1] - a[1]) || 0.05 });
+    st.setLocalSel(l.id); st.setLocalTool(null);
+    app.commit(tool === "linear" ? "Degradado local" : "Radial local", (d) => addLocal(d, layer.id, l));
+  };
+  const sel = (layer.local ?? []).find((l) => l.id === localSel);
   return (
-    <div className="viewport reveal-view" ref={vp}
-      onPointerDown={(e) => { if (e.button === 0 || e.button === 1) { (e.currentTarget as Element).setPointerCapture(e.pointerId); setDrag({ sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY }); } }}
-      onPointerMove={(e) => drag && setView({ panX: drag.px + e.clientX - drag.sx, panY: drag.py + e.clientY - drag.sy, fitted: false })}
-      onPointerUp={() => setDrag(null)} onDoubleClick={fit} style={{ cursor: drag ? "grabbing" : "grab" }}>
+    <div className="viewport reveal-view" ref={vp} data-local-tool={localTool ?? ""}
+      onPointerDown={(e) => { if (localTool && e.button === 0) { (e.currentTarget as Element).setPointerCapture(e.pointerId); setDraft({ pts: [norm(e)] }); return; } if (e.button === 0 || e.button === 1) { (e.currentTarget as Element).setPointerCapture(e.pointerId); setDrag({ sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY }); } }}
+      onPointerMove={(e) => { if (draft) { const p = norm(e); setDraft({ pts: localTool === "brush" ? [...draft.pts, p] : [draft.pts[0], p] }); return; } if (drag) setView({ panX: drag.px + e.clientX - drag.sx, panY: drag.py + e.clientY - drag.sy, fitted: false }); }}
+      onPointerUp={() => { if (draft) { finishLocal(draft.pts); setDraft(null); } setDrag(null); }} onDoubleClick={fit} style={{ cursor: localTool ? "crosshair" : drag ? "grabbing" : "grab" }}>
       <div className="stage reveal-stage" style={{ width: W, height: H, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={after} className="rv-after" style={{ width: W, height: H }} data-testid="reveal-after" />
         <canvas ref={before} className="rv-before" style={{ width: W, height: H, opacity: mode === "after" ? 0 : 1, clipPath: mode === "split" ? `inset(0 ${100 - split}% 0 0)` : undefined }} data-testid="reveal-before" />
+        {(draft || sel) && mode !== "before" && (
+          <svg className="rv-local-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" style={{ width: W, height: H }} data-testid="local-overlay">
+            {draft && localTool === "linear" && draft.pts.length > 1 && <line x1={draft.pts[0][0]} y1={draft.pts[0][1]} x2={draft.pts[1][0]} y2={draft.pts[1][1]} vectorEffect="non-scaling-stroke" />}
+            {draft && localTool === "radial" && draft.pts.length > 1 && <ellipse cx={draft.pts[0][0]} cy={draft.pts[0][1]} rx={Math.abs(draft.pts[1][0] - draft.pts[0][0])} ry={Math.abs(draft.pts[1][1] - draft.pts[0][1])} vectorEffect="non-scaling-stroke" />}
+            {draft && localTool === "brush" && <polyline points={draft.pts.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />}
+            {!draft && sel?.kind === "linear" && <><line x1={sel.x0} y1={sel.y0} x2={sel.x1} y2={sel.y1} vectorEffect="non-scaling-stroke" /><circle cx={sel.x0} cy={sel.y0} r={0.006} /><circle cx={sel.x1} cy={sel.y1} r={0.006} /></>}
+            {!draft && sel?.kind === "radial" && <ellipse cx={sel.x0} cy={sel.y0} rx={Math.abs(sel.x1)} ry={Math.abs(sel.y1)} vectorEffect="non-scaling-stroke" />}
+          </svg>
+        )}
         {mode === "split" && <div className="rv-split-line" style={{ left: `${split}%`, width: 2 / view.zoom }} />}
       </div>
       <div className="rv-badge">{mode === "before" ? "ANTES" : mode === "split" ? "ANTES | DESPUÉS" : empty ? "ORIGINAL" : "DESPUÉS"}</div>
@@ -123,13 +151,13 @@ function Thumb({ layer, active, onClick }: { layer: RasterLayer; active: boolean
   const [, bump] = useState(0);
   useEffect(() => onBitmapLoaded(() => bump((n) => n + 1)), []);
   const bmp = getBitmap(layer.assetId);
-  const key = adjustmentsKey(layer.adjustments ?? defaultAdjustments());
+  const key = adjustmentsKey(layer.adjustments ?? defaultAdjustments()) + (layer.local ? JSON.stringify(layer.local) : "");
   useEffect(() => {
     const c = ref.current; if (!c || !bmp) return;
     const k = Math.min(1, 160 / Math.max(bmp.width, bmp.height));
     const tmp = createCanvas(bmp.width * k, bmp.height * k); tmp.getContext("2d")!.drawImage(bmp, 0, 0, tmp.width, tmp.height);
     const out = createCanvas(tmp.width, tmp.height);
-    developInto(out, tmp, layer.adjustments ?? defaultAdjustments(), { maxSize: 400 });
+    developLayerInto(out, tmp, layer.adjustments ?? defaultAdjustments(), layer.local, { maxSize: 400 });
     c.width = out.width; c.height = out.height; c.getContext("2d")!.drawImage(out, 0, 0);
   }, [bmp, key]);  
   const edited = !!layer.adjustments && !isNeutral(layer.adjustments);

@@ -1,6 +1,7 @@
 import type { MediaItem, VTrack } from "./video";
 import type { LutItem } from "./lut";
 import type { Composition } from "./motion";
+import type { LocalAdjust } from "./localadj";
 
 import type { UiData } from "./ui/types";
 import type { BrandKit } from "./content/brand";
@@ -63,6 +64,8 @@ export interface RasterLayer extends LayerBase {
   adjustments?: Adjustments;
   /** Capa de ajuste: sin imagen propia, aplica `adjustments` a todo lo que hay debajo (la máscara limita dónde). */
   adjustsBelow?: boolean;
+  /** Ajustes locales de Revelado (degradado, radial, pincel). Ausente = ninguno. */
+  local?: LocalAdjust[];
   /** Giro no destructivo en grados alrededor del centro; el bitmap original no se toca. Ausente = 0. */
   rotation?: number;
   /** Objeto inteligente: la imagen es el original incrustado; no se edita en píxeles (sí transformar, ajustar, estilos y máscara). */

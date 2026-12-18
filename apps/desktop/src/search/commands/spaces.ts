@@ -17,6 +17,7 @@ const topics: { id: string; title: string; hint: string; space: Parameters<typeo
   { id: "motion.exportar", title: "Exportar animación (Lottie, GIF, APNG, MP4)", space: "motion", hint: "Formatos de animación", keywords: "export lottie gif apng mp4 webm animacion web" },
   { id: "ui.autolayout", title: "Auto layout", hint: "Capas que se acomodan solas", space: "ui", keywords: "auto layout figma flex flexbox espaciado alineacion automatica wrap restricciones constraints" },
   { id: "ui.componentes", title: "Componentes y variantes", hint: "Reutiliza elementos de diseño", space: "ui", keywords: "components instances variants simbolos reutilizar botones sistema de diseno design system overrides" },
+  { id: "ui.propiedades", title: "Propiedades de componente", hint: "Mostrar/ocultar, texto e intercambio por instancia", space: "ui", keywords: "component properties boolean text instance swap props exponer propiedad cambiar texto del boton ocultar icono intercambiar icono slot" },
   { id: "ui.prototipo", title: "Prototipo interactivo", hint: "Enlaza pantallas y reprodúcelo", space: "ui", keywords: "prototype interacciones flujos clic navegacion reproducir presentar" },
   { id: "ui.css", title: "Inspeccionar CSS", hint: "Código de los elementos", space: "ui", keywords: "css inspect codigo desarrollador handoff dev mode estilos copiar codigo" },
   { id: "ui.modos", title: "Modos de color (claro/oscuro) en UI", space: "ui", hint: "Variables con varios modos", keywords: "variables modes tema oscuro claro tokens" },

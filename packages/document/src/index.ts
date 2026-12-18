@@ -16,6 +16,7 @@ export * from "./videofx";
 export * from "./vector";
 export * from "./svg";
 export * from "./develop";
+export * from "./localadj";
 export * from "./video";
 export * from "./srt";
 export * from "./lut";

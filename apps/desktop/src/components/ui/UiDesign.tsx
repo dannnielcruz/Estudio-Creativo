@@ -1,4 +1,5 @@
 import {
+  addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
   addLayoutGrid, addVariant, alignNodes, applyStyle, defaultAutoLayout, DEVICES, DEVICE_KIND_LABEL, deviceById, detachInstance, hasOverride, instancesOf, overrideCount,
   removeLayoutGrid, resetOverrides, setDevice, setNodeMode, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow,
   type Effect, type LNode, type Paint, type UiData, type UiNode, type Sizing,
@@ -47,6 +48,7 @@ export function UiDesignPanel() {
         <PositionSection />
         {isFrame && !isInstance && <AutoLayoutSection />}
         <ComponentSection />
+        <ComponentPropsSection />
         <AppearanceSection />
         {n.type === "text" && <TextSection />}
         {n.type === "image" && <ImageSection />}
@@ -246,6 +248,42 @@ function ComponentSection() {
       {n.componentId && variantsOfSet(ui, comp.setId ?? "").length > 0 && <span className="hint small">Variantes: {variantsOfSet(ui, comp.setId!).map((v) => Object.values(v.variant ?? {}).join(", ")).join(" · ")}</span>}
       {instId && <span className="hint small">Edita textos y colores de la instancia seleccionando sus hijos (doble clic).</span>}
       {void hasOverride}
+    </Section>
+  );
+}
+
+/** Propiedades de componente: exponer desde un nodo interno, editar en la instancia, listar en el principal. */
+function ComponentPropsSection() {
+  const c = useCtx(); const cur = c.cur!; const ui = c.ui; const real = ui.nodes[cur.id];
+  if (!c.real || !real) return null;
+  const owner = [real, ...ancestorsOf(ui, real.id)].find((x) => x.componentId);
+  const ownerComp = owner?.componentId ? ui.components[owner.componentId] : undefined;
+  const inst = real.type === "instance" && real.instanceOf ? ui.components[real.instanceOf] : undefined;
+  const list = (inst ?? (owner && owner.id === real.id ? ownerComp : undefined))?.props ?? [];
+  const canExpose = !!ownerComp && real.type !== "instance" ? real.id !== owner!.id : !!ownerComp && real.id !== owner!.id;
+  if (!list.length && !canExpose) return null;
+  const expose = (kind: ComponentProp["kind"]) => commitUi("Exponer propiedad", (u) => addComponentProp(u, ownerComp!.id, kind, real.id)?.ui ?? u);
+  return (
+    <Section title="Propiedades del componente">
+      {inst && list.map((p) => {
+        const v = instanceProp(real, p); const set = (val: boolean | string | undefined) => commitUi("Cambiar propiedad", (u) => setInstanceProp(u, real.id, p.id, val));
+        return (
+          <label key={p.id} className="opt" data-prop={p.name}>{p.name}
+            {p.kind === "bool" && <input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} data-testid="prop-bool" />}
+            {p.kind === "text" && <input key={String(v)} defaultValue={String(v)} onBlur={(e) => e.target.value !== v && set(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} data-testid="prop-text" />}
+            {p.kind === "swap" && <select value={String(v)} onChange={(e) => set(e.target.value)} data-testid="prop-swap">{swapChoices(ui, inst.id).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>}
+          </label>
+        );
+      })}
+      {!inst && list.map((p) => (
+        <div key={p.id} className="comp-card"><b>{p.name}</b><span className="hint small">{p.kind === "bool" ? "Mostrar/ocultar" : p.kind === "text" ? "Texto" : "Intercambio"}</span>
+          <button className="icon-btn sm" title="Quitar propiedad" onClick={() => commitUi("Quitar propiedad", (u) => removeComponentProp(u, ownerComp!.id, p.id))}><UiIcon name="trash" size={13} /></button></div>
+      ))}
+      {canExpose && <div className="btn-row">
+        <button className="btn sm" onClick={() => expose("bool")} data-act="prop-bool" title="Mostrar u ocultar este elemento desde cada instancia">Exponer visibilidad</button>
+        {real.type === "text" && <button className="btn sm" onClick={() => expose("text")} data-act="prop-text" title="Cambiar este texto desde cada instancia">Exponer texto</button>}
+      </div>}
+      {canExpose && real.type === "instance" && <button className="btn sm" onClick={() => expose("swap")} data-act="prop-swap" title="Cambiar qué componente hay aquí desde cada instancia">Exponer intercambio</button>}
     </Section>
   );
 }

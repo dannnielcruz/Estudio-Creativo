@@ -29,7 +29,19 @@ export function normalizeUi(raw: any): UiData {
   return {
     version: 1,
     pages: pages.map((p: any) => ({ id: p.id, name: p.name ?? "Página", roots: (p.roots ?? []).filter((r: string) => nodes[r]) })),
-    nodes, components: raw?.components ?? {}, componentSets: raw?.componentSets ?? {},
+    nodes, components: normalizeComponents(raw?.components, nodes), componentSets: raw?.componentSets ?? {},
     styles: { colors, modes, activeMode: modes.some((m) => m.id === raw?.styles?.activeMode) ? raw.styles.activeMode : modes[0].id, texts: raw?.styles?.texts ?? {}, effects: raw?.styles?.effects ?? {}, brand: raw?.styles?.brand ?? null },
   };
+}
+
+function normalizeComponents(raw: any, nodes: UiData["nodes"]): UiData["components"] {
+  const out: UiData["components"] = {};
+  for (const [id, c] of Object.entries<any>(raw ?? {})) {
+    if (!c || typeof c !== "object") continue;
+    const props = Array.isArray(c.props)
+      ? c.props.filter((p: any) => p && typeof p.id === "string" && typeof p.name === "string" && ["bool", "text", "swap"].includes(p.kind) && nodes[p.target] && (typeof p.def === "boolean" || typeof p.def === "string"))
+      : undefined;
+    out[id] = props?.length ? { ...c, props } : (({ props: _p, ...rest }) => rest)(c);
+  }
+  return out;
 }

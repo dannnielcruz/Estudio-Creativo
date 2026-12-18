@@ -106,6 +106,8 @@ export interface UiNode {
   instanceOf?: string;
   /** Sobrescrituras por ruta de nodo origen ("a" o "a/b" para anidados). */
   overrides: Record<string, Partial<Pick<UiNode, OverridableKey>>>;
+  /** Valores de las propiedades de componente fijados en esta instancia (por id de propiedad). */
+  propValues?: Record<string, boolean | string>;
   // prototipo
   interactions: Interaction[];
   /** Frame de inicio del prototipo. */
@@ -124,6 +126,15 @@ export interface UiComponent {
   setId?: string;
   /** Valores de variante: { Estado: "Hover", Tamaño: "Grande" } */
   variant?: Record<string, string>;
+  /** Propiedades de componente (opcional). */
+  props?: ComponentProp[];
+}
+/** Propiedad expuesta de un componente: controla un nodo interno desde cada instancia (booleana = visible, texto = contenido, swap = componente de una instancia interna). */
+export interface ComponentProp {
+  id: string; name: string; kind: "bool" | "text" | "swap";
+  /** Nodo interno (id real dentro del componente) al que controla. */
+  target: string;
+  def: boolean | string;
 }
 export interface UiComponentSet { id: string; name: string; props: Record<string, string[]> }
 

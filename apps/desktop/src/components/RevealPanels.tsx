@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   BUILTIN_PRESETS, HSL_BANDS, RANGES, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
-  moveCurvePoint, removeCurvePoint, setAdjustment, setHsl, setLayerAdjustments,
+  moveCurvePoint, removeCurvePoint, setAdjustment, setHsl, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
   type Adjustments, type CurveChannel, type CurvePoint, type DevelopPreset, type Histogram, type NumericAdjustment, type RasterLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -161,6 +161,61 @@ export function PresetsPanel({ adj, set, layerId }: { adj: Adjustments; set: Ret
   );
 }
 
+// ---------- Ajustes locales ----------
+
+const LOCAL_KEYS: [NumericAdjustment, string, number?][] = [
+  ["exposure", "Exposición", 0.05], ["contrast", "Contraste"], ["highlights", "Luces altas"], ["shadows", "Sombras"],
+  ["temperature", "Temperatura"], ["saturation", "Saturación"], ["clarity", "Claridad"], ["sharpen", "Nitidez"], ["denoise", "Reducir ruido"],
+];
+const KIND_LABEL = { linear: "Degradado", radial: "Radial", brush: "Pincel" } as const;
+
+function LocalPanel({ layer }: { layer: RasterLayer | undefined }) {
+  const tool = useDevelop((s) => s.localTool); const setTool = useDevelop((s) => s.setLocalTool);
+  const selId = useDevelop((s) => s.localSel); const setSel = useDevelop((s) => s.setLocalSel);
+  const brushSize = useDevelop((s) => s.brushSize); const setBrushSize = useDevelop((s) => s.setBrushSize);
+  const list = layer?.local ?? [];
+  const sel = list.find((l) => l.id === selId);
+  const app = useApp.getState();
+  const patch = (l: LocalAdjust, p: Partial<LocalAdjust>, label: string, live = false) => {
+    if (!layer) return;
+    if (live) app.preview((d) => updateLocal(d, layer.id, l.id, p)); else app.commit(label, (d) => updateLocal(d, layer.id, l.id, p));
+  };
+  const tools: ["linear" | "radial" | "brush", string][] = [["linear", "Degradado"], ["radial", "Radial"], ["brush", "Pincel"]];
+  return (
+    <>
+      <div className="btn-row">
+        {tools.map(([k, label]) => (
+          <button key={k} className={"btn sm" + (tool === k ? " primary" : "")} data-local-tool-btn={k} disabled={!layer} onClick={() => setTool(tool === k ? null : k)}
+            title={k === "brush" ? "Pinta dónde aplicar los ajustes" : k === "linear" ? "Arrastra de la zona con efecto total hacia donde se apaga" : "Arrastra desde el centro hacia el borde"}>{label}</button>
+        ))}
+      </div>
+      {tool && <span className="hint small">{tool === "brush" ? "Pinta sobre la foto." : "Arrastra sobre la foto."}</span>}
+      {tool === "brush" && <Slider label="Tamaño del pincel" value={Math.round(brushSize * 100)} min={1} max={50} reset={6} onChange={(n) => setBrushSize(n / 100)} onDone={() => {}} />}
+      {list.map((l, i) => (
+        <div key={l.id} className={"local-item" + (l.id === selId ? " on" : "")} data-local={l.kind} onClick={() => setSel(l.id)}>
+          <input type="checkbox" checked={l.enabled} aria-label="Activo" onClick={(e) => e.stopPropagation()} onChange={(e) => patch(l, { enabled: e.target.checked }, "Activar ajuste local")} />
+          <span className="grow">{KIND_LABEL[l.kind]} {i + 1}</span>
+          <button className="icon-btn sm" title="Eliminar" aria-label="Eliminar ajuste local" onClick={(e) => { e.stopPropagation(); if (layer) { if (selId === l.id) setSel(null); app.commit("Quitar ajuste local", (d) => removeLocal(d, layer.id, l.id)); } }}><Icon name="trash" size={13} /></button>
+        </div>
+      ))}
+      {sel && layer && (
+        <div data-local-editor>
+          <div className="btn-row">
+            <label className="opt"><input type="checkbox" checked={sel.invert} onChange={(e) => patch(sel, { invert: e.target.checked }, "Invertir máscara local")} data-testid="local-invert" /> Invertir</label>
+          </div>
+          {sel.kind !== "linear" && <Slider label="Suavidad del borde" value={sel.feather} min={0} max={100} reset={50} onChange={(n) => patch(sel, { feather: n }, "", true)} onDone={() => app.endPreview("Suavidad local")} />}
+          {LOCAL_KEYS.map(([k, label, step]) => {
+            const [min, max] = RANGES[k];
+            return <Slider key={k} id={"local-" + k} label={label} value={sel.adj[k]} min={min} max={max} step={step} digits={step ? 2 : 0}
+              onChange={(n) => patch(sel, { adj: setAdjustment(sel.adj, k, n) }, "", true)} onDone={() => app.endPreview("Ajuste local: " + label)} />;
+          })}
+        </div>
+      )}
+      {!list.length && !tool && <span className="hint small">Aplica luz y color solo en una zona: degradado, elipse o pincel.</span>}
+    </>
+  );
+}
+
 // ---------- Panel completo ----------
 
 export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined; hist: Histogram | null }) {
@@ -185,6 +240,7 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
         <AdjSlider k="vibrance" label="Intensidad" {...sp} track="linear-gradient(90deg,#9ca3af,#f43f5e)" />
         <AdjSlider k="saturation" label="Saturación" {...sp} track="linear-gradient(90deg,#9ca3af,#a855f7,#f43f5e)" />
       </Section>
+      <Section title="Ajustes locales"><LocalPanel layer={layer} /></Section>
       <Section title="Curvas"><CurveEditor {...sp} /></Section>
       <Section title="Mezclador de color"><HslPanel {...sp} /></Section>
       <Section title="Detalle">

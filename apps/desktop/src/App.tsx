@@ -16,6 +16,7 @@ import { ContentWorkspace } from "./content/ContentWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBitmap, exportBlob, createCanvas } from "./render";
 import { proofCanvas } from "./colorMode";
+import { startLinkWatcher } from "./linkOps";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
 import { encodeTiffCmyk } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
@@ -46,7 +47,7 @@ export default function App() {
   const { focus, panelCollapsed } = useChrome();
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { void restoreIcc(); }, []);
+  useEffect(() => { void restoreIcc(); startLinkWatcher(); }, []);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 

@@ -259,6 +259,23 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             put(path, new Uint8Array(args));
             return { status: "ok", stat: stat(path) };
           }
+          // Objetos inteligentes vinculados (simula src-tauri/src/links.rs): solo rutas registradas con el selector.
+          case "link_register": {
+            if (!/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(args.path))
+              throw "Solo se pueden vincular imágenes (PNG, JPG, WebP, GIF, BMP, AVIF).";
+            if (!files.has(args.path)) throw "El archivo no existe.";
+            (w.__links ??= new Set()).add(args.path);
+            return stat(args.path);
+          }
+          case "link_stat":
+            if (!(w.__links ??= new Set()).has(args.path)) throw "Ese archivo no está vinculado. Vuelve a elegirlo con el selector.";
+            return stat(args.path);
+          case "link_read": {
+            if (!(w.__links ??= new Set()).has(args.path)) throw "Ese archivo no está vinculado. Vuelve a elegirlo con el selector.";
+            const f = files.get(args.path);
+            if (!f) throw "El archivo vinculado ya no existe.";
+            return f.bytes.slice().buffer;
+          }
           // IA: llavero y proxy del proveedor (la llave se queda "en Rust": la interfaz solo la guarda).
           case "ai_key_set":
             w.__aiMock.keys[args.provider] = args.key;

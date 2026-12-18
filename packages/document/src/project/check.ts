@@ -159,6 +159,9 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
       }
       if (l.adjustsBelow === true && assetId === null) layer.adjustsBelow = true;
       if (l.smart === true && assetId !== null) layer.smart = true;
+      if (layer.smart && isRec(l.link) && typeof l.link.path === "string" && l.link.path && l.link.path.length <= 4096) {
+        layer.link = { path: l.link.path, mtime: num(l.link, "mtime", `${path}.link`, 0, 0, 1e18), size: num(l.link, "size", `${path}.link`, 0, 0, 1e15) };
+      }
       if (l.rotation !== undefined && assetId !== null) { const r = num(l, "rotation", path, 0, -3600, 3600); if (r % 360 !== 0) layer.rotation = r; }
       return layer;
     }

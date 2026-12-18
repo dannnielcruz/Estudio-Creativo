@@ -50,6 +50,8 @@ proyecto.estudio
 | v13    | sin cambios de estructura; v14 añade `speed` (0.25–4, opcional) en clips de video: velocidad de reproducción. Ausente = 1×; la `duration` del clip ya la incluye. No requiere migración.                            |
 | v6     | sin cambios de estructura; v7 añade, por capa, `fx` (estilos de capa: `shadow`, `glow`, `stroke`, cada uno con `enabled`), opcional. Se abre y, al guardar, queda en v7                                             |
 | v3     | mismo modelo, pero con las imágenes en base64 dentro del JSON → se extraen a `assets/`                                                                                                                              |
+| v20    | sin cambios de estructura; v21 añade `colorMode: "cmyk"` (opcional, ausente = RGB) en el documento: modo de color de Foto (ADR 0026).                                                                               |
+| v21    | sin cambios de estructura; v22 añade `link {path, mtime, size}` (opcional) en objetos inteligentes: vínculo a un archivo externo, solo escritorio (ADR 0027).                                                       |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 

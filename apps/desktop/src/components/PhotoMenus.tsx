@@ -4,6 +4,7 @@ import { Menu } from "../chrome/Menu";
 import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
+import { linkSmartToFile, syncLinks, unlinkSmart } from "../linkOps";
 import { convertToSmart, releaseSmart, replaceSmartContent } from "../smartOps";
 import { setDocColorMode } from "../colorMode";
 import { loadIccFromPicker, useIcc } from "../icc";
@@ -27,6 +28,9 @@ export function PhotoMenus() {
         return (
           <Menu testid="layer-menu" trigger={<>Capa</>} items={[
             { label: "Convertir en objeto inteligente", onClick: convertToSmart, testid: "layer-smart", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.smart },
+            { label: "Vincular a archivo… (escritorio)", onClick: () => void linkSmartToFile(), testid: "layer-smart-link", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.adjustsBelow },
+            { label: "Actualizar vínculos", onClick: () => void syncLinks(true), testid: "layer-smart-sync", disabled: !doc.layers.some((x) => x.kind === "raster" && x.link) },
+            { label: "Desvincular (dejar incrustado)", onClick: unlinkSmart, testid: "layer-smart-unlink", disabled: !(lay?.kind === "raster" && lay.link) },
             { label: "Reemplazar contenido…", onClick: () => void replaceSmartContent(), testid: "layer-smart-replace", disabled: !(lay?.kind === "raster" && lay.smart) },
             { label: "Rasterizar objeto inteligente", onClick: releaseSmart, testid: "layer-smart-release", disabled: !(lay?.kind === "raster" && lay.smart) },
             { label: "Nueva capa de ajuste", onClick: () => addAdjustLayer(), testid: "layer-new-adjust" },

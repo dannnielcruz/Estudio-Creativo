@@ -16,4 +16,4 @@ Los ajustes de Revelado solo se aplicaban a una foto concreta. En Photoshop los 
 ## Consecuencias
 
 - Solo hay un tipo de ajuste (el conjunto completo de Revelado); niveles, tono/saturación o mapas de degradado como capas separadas quedan fuera.
-- Los exportadores de Motion y Contenido no aplican capas de ajuste todavía (las ignoran); Foto y la exportación de imagen sí.
+- Contenido y la exportación de imagen usan el mismo render que Foto, así que las aplican. Motion dibuja cada capa con su transformación animada: la capa de ajuste actúa sobre lo ya dibujado debajo (sin animar sus valores).

@@ -337,8 +337,8 @@ export function CanvasView() {
       let nx = Math.round(d.ox + p.x - d.sx), ny = Math.round(d.oy + p.y - d.sy);
       snapLines.current = { x: null, y: null };
       const lay = st.doc!.layers.find((l) => l.id === d.id);
-      if (st.showRulers && lay) {
-        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom);
+      if ((st.showRulers || st.gridSize > 0) && lay) {
+        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
         nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
@@ -452,6 +452,10 @@ export function CanvasView() {
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke"
             transform={activeLayer?.kind === "text" && activeLayer.rotation ? `rotate(${activeLayer.rotation} ${ab.x + ab.width / 2} ${ab.y + ab.height / 2})` : undefined} />}
+          {s.gridSize > 0 && s.gridSize * view.zoom >= 4 && (<>
+            <defs><pattern id="photo-grid" width={s.gridSize} height={s.gridSize} patternUnits="userSpaceOnUse"><path d={`M${s.gridSize} 0H0V${s.gridSize}`} fill="none" stroke="rgba(120,120,120,.45)" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern></defs>
+            <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />
+          </>)}
           {s.showRulers && doc.guides?.map((g) => g.axis === "x"
             ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />
                 <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "col-resize" }} /></g>

@@ -3,20 +3,48 @@ import {
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop } from "./develop";
-import { perfApi } from "./perf";
+import { perfApi, record } from "./perf";
+import { collect, getVersionBitmap, isVersion, setDecodedLookup, setOnRestored, setPinned } from "./raster";
 
 /** Mapa assetId -> bitmap listo para dibujar. Los bitmaps de capas pintadas viven aquí. */
 const bitmaps = new Map<string, HTMLCanvasElement>();
 const loading = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
-perfApi.bitmapStats = () => { let bytes = 0; for (const c of bitmaps.values()) bytes += c.width * c.height * 4; return { count: bitmaps.size, bytes }; };
+perfApi.bitmapStats = () => {
+  let bytes = 0;
+  for (const c of bitmaps.values()) bytes += c.width * c.height * 4;
+  const r = perfApi.rasterStats();
+  return { count: bitmaps.size + r.cached, bytes: bytes + r.cachedBytes };
+};
+setDecodedLookup((id) => bitmaps.get(id));
+setOnRestored(() => listeners.forEach((f) => f()));
 
 export const onBitmapLoaded = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 
 export function setBitmap(assetId: string, canvas: HTMLCanvasElement) { bitmaps.set(assetId, canvas); }
 export function getBitmap(assetId: string | null): HTMLCanvasElement | undefined {
-  return assetId ? bitmaps.get(assetId) : undefined;
+  if (!assetId) return undefined;
+  return bitmaps.get(assetId) ?? getVersionBitmap(assetId);
+}
+
+const layerAssetIds = (doc: StudioDocument) => doc.layers.flatMap((l) => (l.kind === "raster" && l.assetId ? [l.assetId] : []));
+
+/** Marca qué assets muestra el documento actual (no se expulsan de la caché). */
+export function pinDocument(doc: StudioDocument) { setPinned(layerAssetIds(doc)); }
+
+/** Libera bitmaps y versiones que ningún estado del historial usa. */
+export function releaseUnused(docs: StudioDocument[]) {
+  const t0 = performance.now();
+  const referenced = new Set<string>();
+  for (const d of docs) for (const id of layerAssetIds(d)) referenced.add(id);
+  const { neededDecoded } = collect(referenced);
+  let freed = 0;
+  for (const [id, c] of bitmaps) {
+    if (referenced.has(id) || neededDecoded.has(id)) continue;
+    c.width = 0; c.height = 0; bitmaps.delete(id); freed++;
+  }
+  record("raster:release", performance.now() - t0, { freed });
 }
 
 export function createCanvas(w: number, h: number): HTMLCanvasElement {
@@ -37,8 +65,9 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 /** Asegura que los assets del documento estén decodificados; devuelve promesa de completitud. */
 export function ensureAssets(doc: StudioDocument): Promise<void> {
   const jobs: Promise<void>[] = [];
-  for (const a of Object.values(doc.assets)) {
-    if (bitmaps.has(a.id)) continue;
+  for (const id of new Set(layerAssetIds(doc))) {
+    const a = doc.assets[id];
+    if (!a || !a.src || bitmaps.has(a.id) || isVersion(a.id)) continue;
     let p = loading.get(a.id);
     if (!p) {
       p = decodeAsset(a).then(() => { loading.delete(a.id); listeners.forEach((f) => f()); });
@@ -153,6 +182,8 @@ function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean):
 export interface RenderOptions {
   /** bitmaps temporales por id de capa (pintura en curso) */
   live?: Map<string, HTMLCanvasElement>;
+  /** repintar solo esta zona (coordenadas de documento): la pintura de trazos no recompone todo el lienzo */
+  clip?: Rect;
   /** no pintar el fondo (para vistas con tablero) */
   transparent?: boolean;
 }
@@ -160,6 +191,7 @@ export interface RenderOptions {
 export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
   ctx.save();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  if (opts.clip) { ctx.beginPath(); ctx.rect(opts.clip.x, opts.clip.y, opts.clip.width, opts.clip.height); ctx.clip(); }
   ctx.clearRect(0, 0, doc.width, doc.height);
   if (doc.background && !opts.transparent) { ctx.fillStyle = doc.background; ctx.fillRect(0, 0, doc.width, doc.height); }
   ctx.beginPath(); ctx.rect(0, 0, doc.width, doc.height); ctx.clip();
@@ -242,11 +274,14 @@ function toBlob(c: HTMLCanvasElement, type: string, q: number): Promise<Blob> {
 export function makeThumbnail(doc: StudioDocument, max = 240): string {
   const s = Math.min(1, max / Math.max(doc.width, doc.height));
   const w = Math.max(1, Math.round(doc.width * s)), h = Math.max(1, Math.round(doc.height * s));
-  const full = createCanvas(doc.width, doc.height);
-  renderDocument(full.getContext("2d")!, doc);
+  // Se renderiza directamente a escala de miniatura: nunca se crea un lienzo del tamaño del documento.
   const t = createCanvas(w, h);
   const tc = t.getContext("2d")!;
+  tc.imageSmoothingQuality = "medium";
+  tc.save(); tc.scale(w / doc.width, h / doc.height);
+  renderDocument(tc, doc);
+  tc.restore();
+  tc.globalCompositeOperation = "destination-over";
   tc.fillStyle = "#ffffff"; tc.fillRect(0, 0, w, h);
-  tc.drawImage(full, 0, 0, w, h);
   return t.toDataURL("image/jpeg", 0.7);
 }

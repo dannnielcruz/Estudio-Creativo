@@ -1,4 +1,5 @@
 import { openProject, writeProjectPackage, type OpenedProject, type StudioDocument } from "@estudio/document";
+import { materializeSources } from "./raster";
 import { hasMedia, hydrateMedia, mediaBlob } from "./video/mediaStore";
 
 /**
@@ -8,6 +9,7 @@ import { hasMedia, hydrateMedia, mediaBlob } from "./video/mediaStore";
 export interface BuiltProject { blob: Blob; includedMedia: number; skippedMedia: string[] }
 
 export async function buildProjectFile(doc: StudioDocument): Promise<BuiltProject> {
+  await materializeSources(doc); // capas de pintura: PNG perezoso
   const ids = Object.keys(doc.timeline.media);
   if (ids.length) await hydrateMedia(doc.timeline.media);
   const media: Record<string, Uint8Array> = {};

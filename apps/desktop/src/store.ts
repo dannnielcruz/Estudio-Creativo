@@ -6,7 +6,8 @@ import {
   type Layer, type StudioDocument, type BlendMode,
 } from "@estudio/document";
 import type { WorkspaceId } from "./workspaces";
-import { ensureAssets, createCanvas, loadImage, makeThumbnail, setBitmap } from "./render";
+import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
+import { materializeSources, paintState } from "./raster";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
@@ -49,6 +50,9 @@ interface AppState {
   recents: RecentItem[];
   toasts: Toast[];
   focusTextTick: number;
+  /** Estado del autoguardado local: se muestra en la barra superior. */
+  saveStatus: "saved" | "pending" | "saving" | "error";
+  saveError: string | null;
 
   setTheme(t: "light" | "dark"): void;
   goHome(): void;
@@ -92,6 +96,17 @@ interface AppState {
 let history: History<StudioDocument> | null = null;
 let toastId = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+let saving = false, saveAgain = false, firstDirtyAt = 0, retryAttempt = 0;
+/** Autoguardado: espera 3 s sin cambios, pero nunca más de 15 s desde el primer cambio sin guardar. */
+const SAVE_IDLE_MS = 3000, SAVE_MAX_WAIT_MS = 15000;
+
+const describeSaveError = (e: unknown) => {
+  const err = e as { name?: string; message?: string };
+  if (err?.name === "QuotaExceededError") return "No hay espacio de almacenamiento en este equipo.";
+  return err?.message ? `No se pudo guardar: ${err.message}` : "No se pudo guardar el proyecto.";
+};
 
 const defaultView = (): ViewState => ({ zoom: 1, panX: 0, panY: 0, fitted: true });
 const freshWsUi = (): Record<WorkspaceId, WorkspaceUi> => ({
@@ -113,13 +128,27 @@ export const useApp = create<AppState>((set, get) => {
   const syncHist = () => {
     if (!history) return set({ histLabels: [], histIndex: 0 });
     set({ histLabels: history.list.map((e) => e.label), histIndex: history.position });
+    scheduleRelease();
   };
   const scheduleSave = () => {
+    if (!firstDirtyAt) firstDirtyAt = Date.now();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { void get().flush(); }, 1500);
+    const wait = Math.max(0, Math.min(SAVE_IDLE_MS, firstDirtyAt + SAVE_MAX_WAIT_MS - Date.now()));
+    saveTimer = setTimeout(() => { void get().flush(); }, wait);
+    if (get().saveStatus !== "error" && get().saveStatus !== "saving") set({ saveStatus: "pending" });
+  };
+  /** Libera versiones y bitmaps que ya no usa ningún estado del historial. */
+  const scheduleRelease = () => {
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(() => {
+      const docs = history ? history.list.map((e) => e.state) : [];
+      const cur = get().doc; if (cur && !docs.includes(cur)) docs.push(cur);
+      releaseUnused(docs);
+    }, 1500);
   };
   const applyDoc = (doc: StudioDocument) => {
     const active = get().activeLayerId;
+    pinDocument(doc);
     set({ doc, dirty: true, activeLayerId: active && getLayer(doc, active) ? active : doc.layers.at(-1)?.id ?? null });
     scheduleSave();
   };
@@ -135,7 +164,7 @@ export const useApp = create<AppState>((set, get) => {
       autoSelect: true, cropRatio: "free",
     },
     wsUi: freshWsUi(), histLabels: [], histIndex: 0,
-    recents: getRecents(), toasts: [], focusTextTick: 0,
+    recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null,
 
     setTheme(t) { try { localStorage.setItem("estudio.theme", t); } catch { /* noop */ } set({ theme: t }); },
     goHome() { void get().flush(); set({ screen: "home", recents: getRecents() }); },
@@ -162,6 +191,7 @@ export const useApp = create<AppState>((set, get) => {
 
     newProject(o, ws) {
       const doc = createDocument(o);
+      pinDocument(doc);
       history = new History(doc, "Nuevo proyecto");
       const wsUi = freshWsUi();
       set({ doc, dirty: true, screen: "editor", workspace: ws ?? get().workspace, activeLayerId: null,
@@ -170,6 +200,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     async openDocument(doc, ws, readOnly = null) {
       await ensureAssets(doc);
+      pinDocument(doc);
       history = new History(doc, "Abrir proyecto");
       clearTimeout(saveTimer);
       set({ doc, dirty: false, readOnly, screen: "editor", workspace: ws ?? get().workspace,
@@ -287,15 +318,35 @@ export const useApp = create<AppState>((set, get) => {
     async flush() {
       const { doc, readOnly } = get();
       if (!doc || readOnly) return;
+      // No se guarda en medio de un trazo; se reintenta enseguida.
+      if (paintState.active) { clearTimeout(saveTimer); saveTimer = setTimeout(() => { void get().flush(); }, 800); return; }
+      if (saving) { saveAgain = true; return; }
+      saving = true; clearTimeout(saveTimer); clearTimeout(retryTimer); firstDirtyAt = 0;
+      set({ saveStatus: "saving" });
       try {
         const t0 = performance.now();
-        await saveProject(doc);
+        await materializeSources(doc); // solo codifica las capas de pintura que cambiaron
+        record("autosave:encode", performance.now() - t0);
         const t1 = performance.now();
+        await saveProject(doc);
+        const t2 = performance.now();
         const thumb = makeThumbnail(doc);
         upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb });
-        record("autosave:save", t1 - t0); record("autosave:thumb", performance.now() - t1);
-        set({ dirty: false, recents: getRecents() });
-      } catch { /* almacenamiento lleno: se avisará al guardar manualmente */ }
+        record("autosave:save", t2 - t1); record("autosave:thumb", performance.now() - t2);
+        retryAttempt = 0;
+        const unchanged = get().doc === doc;
+        set({ dirty: unchanged ? false : get().dirty, saveStatus: unchanged ? "saved" : "pending", saveError: null, recents: getRecents() });
+      } catch (e) {
+        // Fallo visible: la barra superior muestra el error y se reintenta con espera creciente.
+        retryAttempt++;
+        const first = retryAttempt === 1;
+        set({ saveStatus: "error", saveError: describeSaveError(e) });
+        if (first) get().toast("El autoguardado falló. Tu trabajo sigue abierto; reintentando.", "error");
+        retryTimer = setTimeout(() => { void get().flush(); }, Math.min(60_000, 5000 * 2 ** (retryAttempt - 1)));
+      } finally {
+        saving = false;
+        if (saveAgain) { saveAgain = false; scheduleSave(); }
+      }
     },
   };
 });

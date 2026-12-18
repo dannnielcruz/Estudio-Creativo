@@ -1,6 +1,7 @@
 import { useApp } from "../store";
 import { WORKSPACES } from "../workspaces";
 import { Icon } from "./Icon";
+import { SaveStatus } from "./SaveStatus";
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg"): void }) {
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
@@ -27,6 +28,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)"><Icon name="redo" /></button>
+            <SaveStatus />
             <button className="btn" onClick={onSave}><Icon name="save" size={16} /> Guardar</button>
             <div className="menu">
               <button className="btn primary"><Icon name="download" size={16} /> Exportar</button>

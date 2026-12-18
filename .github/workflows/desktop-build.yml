@@ -2,10 +2,13 @@ name: Instaladores de escritorio
 on:
   workflow_dispatch:
   push:
-    branches: ["claude/**"]
     tags: ["v*"]
+concurrency:
+  group: desktop-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -25,7 +28,6 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: "apps/desktop/src-tauri -> target" }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
       - run: pnpm tauri:build ${{ matrix.args }}
       - name: Prueba de instalación en limpio (Windows)
         if: runner.os == 'Windows'

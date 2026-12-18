@@ -53,3 +53,5 @@ Comandos `escuela.*`: abrir la escuela, continuar, y un comando por lección («
 - La detección lee el proyecto, no los clics: pasos de «mira el panel» usan **Ya lo hice**.
 - Las lecciones de teoría de color/composición son texto + ejercicio; sin diagramas animados todavía.
 - Sin voz ni video; los textos están solo en español.
+
+> Estado (2026-12-18): bloque 4 (Foto avanzado, atajos, video con medios de práctica, detección real en Vector/Revelado) está en la rama `claude/project-thread-olbnv4`, probado en local, **sin PR ni fusión** por pausa de Dani. Retomar: abrir PR desde esa rama.

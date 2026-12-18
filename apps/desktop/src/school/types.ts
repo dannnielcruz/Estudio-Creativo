@@ -29,7 +29,11 @@ export interface Step {
   done(c: StepCtx): boolean;
 }
 
-export interface Theory { title: string; body: string[]; tip?: string }
+export interface Theory {
+  title: string;
+  body: string[];
+  tip?: string;
+}
 
 export interface Lesson {
   id: string;
@@ -41,6 +45,8 @@ export interface Lesson {
   project: { name: string; width: number; height: number; background: string | null };
   /** Prepara el archivo de práctica. */
   setup?(doc: StudioDocument): Promise<StudioDocument> | StudioDocument;
+  /** Corre tras abrir el proyecto (p. ej. importar medios de práctica). */
+  after?(): Promise<void> | void;
   steps: Step[];
   recap: string[];
 }

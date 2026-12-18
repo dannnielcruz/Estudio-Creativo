@@ -307,15 +307,15 @@ export function CanvasView() {
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy } };
       drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
-    } else if (tool === "clone" || tool === "smudge" || tool === "dodge") {
+    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") {
       if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
-      if (tool === "clone" && e.altKey) { setCloneSource(p.x, p.y); st.toast("Origen del sello fijado.", "info"); return; }
+      if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); st.toast("Origen del sello fijado.", "info"); return; }
       const layer = ensureRaster(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
       const rs = beginRetouch(tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
       if (!rs) return;
       paintState.active = true;
-      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "clone" ? "Sello de clonar" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
+      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
       drag.current = d;
       const rect = retouchTo(rs, rs.p0, true);
       live.current.set(layer.id, rs.work);

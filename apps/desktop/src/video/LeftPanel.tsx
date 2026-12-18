@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem, type VTransitionType } from "@estudio/document";
 import { useApp } from "../store";
-import { pickFiles } from "../platform";
+import { pickFiles, saveFile } from "../platform";
 import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore";
-import { addTitle, addToTimeline, deleteMedia, importFiles, player, setTransition, useVideo, type VideoPanel } from "./videoStore";
+import { addTitle, addToTimeline, deleteMedia, importFiles, importSrt, player, setTransition, srtBlob, useVideo, type VideoPanel } from "./videoStore";
 import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
@@ -102,6 +102,14 @@ function TitlesPanel() {
   return (
     <div className="vid-presets">
       <p className="vid-help">Un título se coloca en el cabezal, en la pista de video libre más alta. Edita texto, tipografía y color en el panel derecho.</p>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "6px 0" }}>
+        <button className="btn sm" data-testid="srt-import" onClick={async () => { const f = (await pickFiles(".srt,.vtt,text/plain"))[0]; if (f) await importSrt(f); }}>Importar subtítulos (.srt)</button>
+        <button className="btn sm" data-testid="srt-export" onClick={async () => {
+          const b = srtBlob(); const st = useApp.getState();
+          if (!b) { st.toast("No hay subtítulos: importa un .srt para crear la pista."); return; }
+          await saveFile({ blob: b, defaultName: `${st.doc?.name || "subtitulos"}.srt`, filterName: "Subtítulos SRT", extensions: ["srt"] });
+        }}>Exportar .srt</button>
+      </div>
       <div className="preset-grid">
         {TITLE_PRESETS.map((p) => (
           <button key={p.name} className="preset-card" onClick={() => addTitle(p.style, p.over, p.text)} data-testid="title-preset">

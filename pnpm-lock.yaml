@@ -11,6 +11,9 @@ importers:
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       prettier:
         specifier: ^3.10.3
         version: 3.10.3

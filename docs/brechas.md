@@ -42,3 +42,4 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 8a — vectorizar capa (trazado local: paleta, contornos, ajuste de Bézier; `trace.ts`)
 - [x] Bloque 8b — escalar imagen ×2/×4 con remuestreo de calidad y enfoque (local). Pendiente futuro: escalador con IA que invente detalle (requiere proveedor y llave)
 - [x] Bloque 9 — Foto: copiar, cortar y pegar la selección (Ctrl+C/X/V y menú Editar); pega como capa nueva en su sitio o importa la imagen del sistema
+- [x] Bloque 10 — Foto: reglas, guías arrastrables (se guardan, `.estudio` v10, ADR 0012) e imán al mover. Pendiente: cuadrícula, objetos inteligentes, CMYK

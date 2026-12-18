@@ -172,6 +172,9 @@ export interface Timeline {
 }
 
 
+/** Guía de alineación: línea vertical (`x`) u horizontal (`y`) a `pos` píxeles. No se exporta ni se imprime. */
+export interface DocGuide { id: string; axis: "x" | "y"; pos: number }
+
 export interface StudioDocument {
   id: string;
   name: string;
@@ -189,6 +192,8 @@ export interface StudioDocument {
   brand?: BrandKit;
   /** Datos del espacio Contenido (carruseles, íconos): solo referencias a mesas. */
   content?: ContentData;
+  /** Guías de alineación (reglas). Ausente si no hay. */
+  guides?: DocGuide[];
   createdAt: number;
   updatedAt: number;
 }

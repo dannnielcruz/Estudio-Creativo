@@ -277,3 +277,13 @@ label.opt { min-height:var(--hit-min); }
 .photo-menus { flex:none; display:flex; align-items:center; gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); min-height:var(--optionsbar-h); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-pill); box-shadow:var(--island-shadow),var(--shadow); }
 .photo-menus .btn { min-height:var(--h-md); padding:var(--sp-1) var(--sp-3); }
 .photo-menus .menu-pop { left:0; right:auto; transform-origin:top left; min-width:260px; }
+
+.ruler { position:absolute; z-index:5; background:var(--glass-strong); color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; overflow:hidden; user-select:none; }
+.ruler-h { left:0; right:0; top:0; height:20px; cursor:row-resize; border-bottom:1px solid var(--border, rgba(128,128,128,.3)); }
+.ruler-v { left:0; top:0; bottom:0; width:20px; cursor:col-resize; border-right:1px solid var(--border, rgba(128,128,128,.3)); }
+.ruler span { position:absolute; pointer-events:none; white-space:nowrap; }
+.ruler-h span { top:4px; padding-left:3px; border-left:1px solid currentColor; line-height:12px; }
+.ruler-v span { left:2px; padding-top:2px; border-top:1px solid currentColor; line-height:12px; writing-mode:vertical-rl; transform:rotate(180deg); transform-origin:center; }
+.guide-line { stroke:#06b6d4; stroke-width:1; }
+.snap-line { stroke:#ec4899; stroke-width:1; }
+.guide-hit { stroke:transparent; pointer-events:stroke; }

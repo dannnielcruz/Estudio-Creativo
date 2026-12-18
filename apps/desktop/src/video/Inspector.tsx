@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  BLEND_MODES, DEFAULT_CHROMA, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
+  BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
   setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -122,6 +122,23 @@ function CompositeSection({ clip }: { clip: VClip }) {
   );
 }
 
+/** Ecualizador de tres bandas y balance del audio del clip. */
+function AudioFxControls({ clip }: { clip: VClip }) {
+  const fx = clip.audioFx ?? NEUTRAL_AUDIOFX;
+  const set = (patch: Partial<ClipAudioFx>, live: boolean) => {
+    const next = { ...fx, ...patch };
+    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan ? next : undefined }, live, "Ecualizador");
+  };
+  const rows: [keyof ClipAudioFx, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
+  return (
+    <>
+      {rows.map(([k, label, min, max]) => (
+        <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Ecualizador")} />
+      ))}
+    </>
+  );
+}
+
 function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
   return (
@@ -212,6 +229,7 @@ export function Inspector() {
       {sound && (
         <Section title="Audio">
           <ClipSlider clip={clip} k="volume" label="Volumen (%)" min={0} max={200} reset={1} scale={100} />
+          <AudioFxControls clip={clip} />
         </Section>
       )}
       {(dissolveFrom || (visual && clip.kind !== "title")) && (

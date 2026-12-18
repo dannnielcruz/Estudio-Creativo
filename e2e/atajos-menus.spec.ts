@@ -24,10 +24,12 @@ test("cada modo tiene sus menús y los atajos dependen del modo", async ({ page 
   // Ctrl+K y Ctrl+F abren el buscador; en Video Ctrl+K ya no corta clips.
   await page.keyboard.press(`${mod}+k`);
   await expect(page.getByRole("dialog").first()).toBeVisible();
+  await expect(page.getByRole("dialog").locator("input").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press(`${mod}+f`);
   await expect(page.getByRole("dialog").first()).toBeVisible();
+  await expect(page.getByRole("dialog").locator("input").first()).toBeFocused();
   await page.keyboard.press("Escape");
 
   // Lista de atajos: se abre con Ctrl+/, abre en el modo actual, se puede buscar y cierra con Esc.

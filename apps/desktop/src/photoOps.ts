@@ -4,7 +4,7 @@ import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap } from "./render";
 
-export type PhotoDialogKind = "transform" | "imageSize" | "canvasSize" | null;
+export type PhotoDialogKind = "transform" | "imageSize" | "canvasSize" | "selGrow" | "selShrink" | "selFeather" | null;
 export const usePhotoDialog = create<{ kind: PhotoDialogKind; open(k: PhotoDialogKind): void }>((set) => ({ kind: null, open: (kind) => set({ kind }) }));
 
 /** Capa de pintura activa y desbloqueada, o null (con aviso). */

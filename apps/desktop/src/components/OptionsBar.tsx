@@ -14,7 +14,9 @@ export function OptionsBar() {
   const brand = doc?.brand ? brandOf(doc) : null;
   const hints: Record<string, string> = {
     move: "Arrastra para mover la capa.",
-    marquee: "Arrastra para seleccionar un área. Supr borra el contenido seleccionado.",
+    marquee: "Arrastra para seleccionar. Mayús suma, Alt resta, Mayús+Alt interseca. Supr borra lo seleccionado.",
+    lasso: "Dibuja a mano alzada el contorno de la selección. Mayús suma, Alt resta.",
+    wand: "Clic selecciona la zona contigua de color parecido. Mayús suma, Alt resta.",
     text: "Haz clic en el lienzo para añadir texto.",
     zoom: "Clic para acercar, Alt+clic para alejar.",
     hand: "Arrastra para mover la vista. También: barra espaciadora.",
@@ -69,7 +71,11 @@ export function OptionsBar() {
           </select>
         </label>
       )}
+      {tool === "wand" && <Slider label="Tolerancia" value={o.wandTolerance} min={0} max={128} onChange={(v) => setOptions({ wandTolerance: v })} />}
       {tool === "marquee" && doc && (<>
+        <div className="seg sm">
+          {(["rect", "ellipse"] as const).map((t) => <button key={t} className={o.marqueeShape === t ? "on" : ""} onClick={() => setOptions({ marqueeShape: t })} data-testid={"marquee-" + t}>{t === "rect" ? "Rectángulo" : "Elipse"}</button>)}
+        </div>
         <button className="btn sm" onClick={() => setSelection({ x: 0, y: 0, width: doc.width, height: doc.height })}>Seleccionar todo</button>
         <button className="btn sm" disabled={!selection} onClick={() => setSelection(null)}>Deseleccionar</button>
         <button className="btn sm" disabled={!selection || !activeLayerId} onClick={() => clearSelection(commit, selection!, activeLayerId!)}>Borrar selección</button>
@@ -82,6 +88,7 @@ export function OptionsBar() {
 
 import { addAsset, updateLayer, type RasterLayer } from "@estudio/document";
 import { createCanvas, getBitmap } from "../render";
+import { maskCanvas } from "../selectionOps";
 import { commitVersion } from "../raster";
 
 export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
@@ -91,7 +98,12 @@ export function clearSelection(commit: ReturnType<typeof useApp.getState>["commi
   if (l.locked) return st.toast("La capa está bloqueada.", "error");
   const c = createCanvas(l.width, l.height); const ctx = c.getContext("2d")!;
   const cur = getBitmap((l as RasterLayer).assetId); if (cur) ctx.drawImage(cur, 0, 0, l.width, l.height);
-  ctx.clearRect(sel.x - l.x, sel.y - l.y, sel.width, sel.height);
+  if (st.selMask) {
+    // Con forma: se borra con la cobertura de la máscara (los bordes suaves borran a medias).
+    ctx.save(); ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(maskCanvas(st.selMask), st.selMask.x - l.x, st.selMask.y - l.y);
+    ctx.restore();
+  } else ctx.clearRect(sel.x - l.x, sel.y - l.y, sel.width, sel.height);
   const a = commitVersion((l as RasterLayer).assetId, c, { x: sel.x - l.x, y: sel.y - l.y, width: sel.width, height: sel.height });
   commit("Borrar selección", (d) => updateLayer(addAsset(d, a), l.id, { assetId: a.id } as any));
 }

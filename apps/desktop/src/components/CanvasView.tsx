@@ -7,6 +7,8 @@ import { useApp, type Rect } from "../store";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
+import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
+import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
@@ -14,7 +16,8 @@ import {
 type Drag =
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
-  | { kind: "marquee"; x0: number; y0: number }
+  | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
+  | { kind: "lasso"; pts: { x: number; y: number }[]; base: Mask | null; mode: MaskMode }
   | { kind: "crop"; x0: number; y0: number }
   | { kind: "gradient"; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
@@ -182,11 +185,17 @@ export function CanvasView() {
       w.beginPath(); w.rect(r.x, r.y, r.width, r.height); w.clip();
       w.clearRect(r.x, r.y, r.width, r.height);
       if (d.base) w.drawImage(d.base, 0, 0, W, H);
-      const sel = st.selection;
-      if (sel) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
+      const sel = st.selection, sm = st.selMask;
+      if (sel && !sm) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
       w.globalAlpha = o.brushOpacity / 100;
       if (d.erase) w.globalCompositeOperation = "destination-out";
-      w.drawImage(d.stroke, 0, 0);
+      if (sm) {
+        // Selección con forma: el trazo de esta zona se recorta con la máscara antes de componerse.
+        const tmp = createCanvas(r.width, r.height); const tctx = tmp.getContext("2d")!;
+        tctx.drawImage(d.stroke, r.x, r.y, r.width, r.height, 0, 0, r.width, r.height);
+        maskInto(tctx, sm, layer.x + r.x, layer.y + r.y);
+        w.drawImage(tmp, r.x, r.y); tmp.width = 0;
+      } else w.drawImage(d.stroke, 0, 0);
       w.restore();
       live.current.set(d.layerId, d.work);
       draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
@@ -214,8 +223,17 @@ export function CanvasView() {
       if (!l) return;
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
       drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false };
-    } else if (tool === "marquee") { drag.current = { kind: "marquee", x0: p.x, y0: p.y }; st.setSelection(null); }
-    else if (tool === "crop") { drag.current = { kind: "crop", x0: p.x, y0: p.y }; st.setCropRect({ x: p.x, y: p.y, width: 0, height: 0 }); }
+    } else if (tool === "marquee") {
+      const mode = modeFromEvent(e);
+      drag.current = { kind: "marquee", x0: p.x, y0: p.y, base: mode === "replace" ? null : currentMask(), mode };
+      if (mode === "replace") st.setSelection(null);
+    } else if (tool === "lasso") {
+      const mode = modeFromEvent(e);
+      drag.current = { kind: "lasso", pts: [{ x: p.x, y: p.y }], base: mode === "replace" ? null : currentMask(), mode };
+      if (mode === "replace") st.setSelection(null);
+    } else if (tool === "wand") {
+      if (canvas.current) wandSelect(canvas.current, p.x, p.y, modeFromEvent(e));
+    } else if (tool === "crop") { drag.current = { kind: "crop", x0: p.x, y0: p.y }; st.setCropRect({ x: p.x, y: p.y, width: 0, height: 0 }); }
     else if (tool === "brush" || tool === "eraser") {
       const layer = ensureRaster(); if (!layer) return;
       const tDown = performance.now();
@@ -263,8 +281,14 @@ export function CanvasView() {
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
       st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
     } else if (d.kind === "marquee") {
-      const r = clampRect(normalizeRect(d.x0, d.y0, p.x, p.y), st.doc!.width, st.doc!.height);
-      st.setSelection(r.width > 1 && r.height > 1 ? r : null);
+      const r = normalizeRect(d.x0, d.y0, p.x, p.y);
+      const shape = st.options.marqueeShape;
+      if (d.mode === "replace" && shape === "rect") {
+        const cr = clampRect(r, st.doc!.width, st.doc!.height);
+        st.setSelection(cr.width > 1 && cr.height > 1 ? cr : null);
+      } else if (r.width > 1 && r.height > 1) applyShape(d.base, marqueeMask(shape, r, st.doc!.width, st.doc!.height), d.mode);
+    } else if (d.kind === "lasso") {
+      d.pts.push({ x: p.x, y: p.y }); force((n) => n + 1);
     } else if (d.kind === "crop") {
       let r = normalizeRect(d.x0, d.y0, p.x, p.y);
       const ratio = RATIOS[st.options.cropRatio];
@@ -310,6 +334,9 @@ export function CanvasView() {
       }
       draw();
       record("stroke:up", performance.now() - tUp);
+    } else if (d.kind === "lasso") {
+      if (d.pts.length > 2) lassoSelect(d.base, d.pts, d.mode); else if (d.mode === "replace") setMask(null);
+      force((n) => n + 1);
     } else if (d.kind === "gradient") {
       live.current.delete(d.layerId); paintState.active = false;
       if (d.moved) {
@@ -343,9 +370,11 @@ export function CanvasView() {
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
+        {s.selMask && <SelectionShape mask={s.selMask} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke" />}
-          {sel && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {drag.current?.kind === "lasso" && <polyline points={drag.current.pts.map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />}
           {crop && (
             <g>
               <path fillRule="evenodd" className="crop-dim"
@@ -392,4 +421,25 @@ function withAlpha(hex: string, a: number): string {
   if (!m) return hex;
   const n = parseInt(m[1], 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/** Muestra una selección con forma: tinte suave en lo seleccionado y contorno punteado en el borde. */
+function SelectionShape({ mask }: { mask: Mask }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c || maskIsEmpty(mask)) return;
+    c.width = mask.width; c.height = mask.height;
+    const ctx = c.getContext("2d")!; const img = ctx.createImageData(mask.width, mask.height);
+    const { width: w, height: h, data } = mask;
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : data[y * w + x]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = data[y * w + x]; if (!v) continue;
+      const i = (y * w + x) * 4;
+      const edge = at(x - 1, y) < 128 || at(x + 1, y) < 128 || at(x, y - 1) < 128 || at(x, y + 1) < 128;
+      if (edge && v >= 128) { const dark = ((x >> 2) + (y >> 2)) % 2 === 0; img.data[i] = img.data[i + 1] = img.data[i + 2] = dark ? 0 : 255; img.data[i + 3] = 255; }
+      else { img.data[i] = 59; img.data[i + 1] = 130; img.data[i + 2] = 246; img.data[i + 3] = Math.round(v * 0.12); }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [mask]);
+  return <canvas ref={ref} className="sel-mask" data-testid="sel-mask" style={{ left: mask.x, top: mask.y, width: mask.width, height: mask.height }} />;
 }

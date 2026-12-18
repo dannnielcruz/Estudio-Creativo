@@ -29,7 +29,7 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 ## Estado
 
 - [x] Bloque 1 — Foto: cuentagotas, bote, degradado, voltear/girar, transformar, tamaño de imagen y lienzo
-- [ ] Bloque 2 — selecciones
+- [x] Bloque 2 — selecciones (elipse, lazo, varita, invertir, ampliar/contraer, pluma)
 - [ ] Bloque 3 — máscaras
 - [ ] Bloque 4 — filtros y capas de ajuste
 - [ ] Bloque 5 — retoque y estilos

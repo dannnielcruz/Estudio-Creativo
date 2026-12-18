@@ -2,7 +2,7 @@ import { create } from "zustand";
 import {
   History, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
-  uid, type OpenedProject,
+  uid, type Mask, type OpenedProject,
   type Layer, type StudioDocument, type BlendMode,
 } from "@estudio/document";
 import type { WorkspaceId } from "./workspaces";
@@ -14,7 +14,7 @@ import { readProjectBytes } from "./project";
 import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient";
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -22,6 +22,7 @@ export interface ToolOptions {
   eraserSize: number;
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
+  marqueeShape: "rect" | "ellipse"; wandTolerance: number;
   bucketTolerance: number; gradientType: "linear" | "radial";
   autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
 }
@@ -43,6 +44,8 @@ interface AppState {
   readOnly: { fileVersion: number; message: string } | null;
   activeLayerId: string | null;
   selection: Rect | null;
+  /** Forma de la selección cuando no es un rectángulo; `selection` guarda su caja. */
+  selMask: Mask | null;
   cropRect: Rect | null;
   fg: string; bg: string;
   options: ToolOptions;
@@ -64,6 +67,7 @@ interface AppState {
   setColors(c: Partial<{ fg: string; bg: string }>): void;
   swapColors(): void;
   setSelection(r: Rect | null): void;
+  setSelectionMask(m: Mask | null): void;
   setCropRect(r: Rect | null): void;
   setActive(id: string | null): void;
   toast(text: string, kind?: Toast["kind"]): void;
@@ -156,12 +160,13 @@ export const useApp = create<AppState>((set, get) => {
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
+      marqueeShape: "rect", wandTolerance: 32,
       bucketTolerance: 32, gradientType: "linear",
       autoSelect: true, cropRatio: "free",
     },
@@ -182,7 +187,8 @@ export const useApp = create<AppState>((set, get) => {
     setOptions(o) { set({ options: { ...get().options, ...o } }); },
     setColors(c) { set({ fg: c.fg ?? get().fg, bg: c.bg ?? get().bg }); },
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
-    setSelection(r) { set({ selection: r }); },
+    setSelection(r) { set({ selection: r, selMask: null }); },
+    setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },
     setCropRect(r) { set({ cropRect: r }); },
     setActive(id) { set({ activeLayerId: id }); },
     toast(text, kind = "info") {
@@ -197,7 +203,7 @@ export const useApp = create<AppState>((set, get) => {
       history = new History(doc, "Nuevo proyecto");
       const wsUi = freshWsUi();
       set({ toasts: [], doc, dirty: true, screen: "editor", workspace: ws ?? get().workspace, activeLayerId: null,
-        selection: null, cropRect: null, wsUi });
+        selection: null, selMask: null, cropRect: null, wsUi });
       syncHist(); scheduleSave();
     },
     async openDocument(doc, ws, readOnly = null) {
@@ -206,7 +212,7 @@ export const useApp = create<AppState>((set, get) => {
       history = new History(doc, "Abrir proyecto");
       clearTimeout(saveTimer);
       set({ toasts: [], doc, dirty: false, readOnly, screen: "editor", workspace: ws ?? get().workspace,
-        activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, cropRect: null, wsUi: freshWsUi() });
+        activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, selMask: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
       upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });

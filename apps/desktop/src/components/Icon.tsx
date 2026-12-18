@@ -57,6 +57,7 @@ const P: Record<string, string> = {
   alignBottom: "M4 20h16 M8 4v12 M14 8v8",
   distributeH: "M4 4v16 M20 4v16 M10 8h4v8h-4z",
   distributeV: "M4 4h16 M4 20h16 M8 10h8v4H8z",
+  lasso: "M12 4C7 4 3 6.5 3 10s4 6 9 6c1 0 2-.1 3-.3 M12 4c5 0 9 2.5 9 6s-4 6-9 6 M15 15.7c0 2-1 3.3-3 4.3",
   eyedropper: "M15 4l5 5-3 3-5-5z M12 7L4 15v5h5l8-8 M6 18l-1 1",
   bucket: "M5 11l7-7 8 8-7 7z M5 11h15 M20 17a1.5 1.5 0 1 0 .01 0 M4 21h5",
   gradient: "M4 5h16v14H4z M4 9h16 M4 13h16 M4 17h16",

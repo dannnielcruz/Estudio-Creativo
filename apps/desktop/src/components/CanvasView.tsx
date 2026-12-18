@@ -15,6 +15,7 @@ import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
+import { pressureSize, smoothStep } from "../brushPresets";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
@@ -30,7 +31,7 @@ type Drag =
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number } };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -206,14 +207,17 @@ export function CanvasView() {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   };
 
-  const paintTo = (d: Extract<Drag, { kind: "paint" }>, lx: number, ly: number) => {
+  const paintTo = (d: Extract<Drag, { kind: "paint" }>, rx: number, ry: number, final = false) => {
     const t0 = performance.now();
     const st = useApp.getState(); const o = st.options;
-    const size = d.erase ? o.eraserSize : o.brushSize;
+    const first = d.last.x === rx && d.last.y === ry && !d.dirty;
+    const target = d.erase || final || first ? { x: rx, y: ry } : smoothStep(d.sm, { x: rx, y: ry }, o.brushSmoothing);
+    d.raw = { x: rx, y: ry }; d.sm = target; const lx = target.x, ly = target.y;
+    const size = d.erase ? o.eraserSize : pressureSize(o.brushSize, d.pressure, o.brushPressure);
     const hard = d.erase ? 80 : o.brushHardness;
     const sctx = d.stroke.getContext("2d")!;
     const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
-    const step = Math.max(1, size * 0.12); const n = Math.max(1, Math.ceil(dist / step));
+    const step = Math.max(1, size * (d.erase ? 12 : o.brushSpacing) / 100); const n = Math.max(1, Math.ceil(dist / step));
     for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
     // Zona tocada por este movimiento (segmento + radio del pincel), limitada a la capa.
     const pad = Math.ceil(size / 2) + 2;
@@ -304,7 +308,7 @@ export function CanvasView() {
       // En la máscara: pincel oscuro oculta, claro muestra; el borrador siempre oculta.
       const erase = tool === "eraser" || (layer.mask && maskValueOf(st.fg) < 128);
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase,
-        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy } };
+        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: e.pointerType === "pen" ? e.pressure : 1 };
       drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") {
@@ -386,6 +390,7 @@ export function CanvasView() {
       if (e.shiftKey && lay && (lay as any).shape !== "line") { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
       st.preview((doc0) => updateLayer(doc0, d.id, { width: Math.round(w) || 1, height: Math.round(h) || 1 } as any));
     } else if (d.kind === "paint") {
+      d.pressure = e.pointerType === "pen" ? e.pressure : 1;
       paintTo(d, p.x - d.ox, p.y - d.oy);
     } else if (d.kind === "retouch") {
       const lay = st.doc!.layers.find((l) => l.id === d.layerId);
@@ -416,6 +421,7 @@ export function CanvasView() {
       st.endPreview("Forma");
     } else if (d.kind === "paint") {
       const tUp = performance.now();
+      if (st.options.brushSmoothing > 0 && !d.erase) paintTo(d, d.raw.x, d.raw.y, true);
       const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
       live.current.delete(d.layerId); liveMask.current.delete(d.layerId);
       paintState.active = false;

@@ -1,5 +1,6 @@
 import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
+import { BRUSH_PRESETS } from "../brushPresets";
 
 const Slider = ({ label, value, min, max, onChange, unit = "" }: { label: string; value: number; min: number; max: number; unit?: string; onChange(v: number): void }) => (
   <label className="opt">{label}
@@ -36,9 +37,16 @@ export function OptionsBar() {
     <div className="optionsbar">
       {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
       {tool === "brush" && (<>
+        <label className="opt">Preajuste
+          <select value="" data-testid="brush-preset" onChange={(e) => { const p = BRUSH_PRESETS.find((x) => x.id === e.target.value); if (p) setOptions(p.opts); }}>
+            <option value="">Elegir…</option>{BRUSH_PRESETS.map((p) => <option key={p.id} value={p.id} title={p.hint}>{p.name}</option>)}
+          </select></label>
         <Slider label="Tamaño" value={o.brushSize} min={1} max={400} unit=" px" onChange={(v) => setOptions({ brushSize: v })} />
         <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+        <Slider label="Espaciado" value={o.brushSpacing} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushSpacing: v })} />
+        <Slider label="Estabilizador" value={o.brushSmoothing} min={0} max={95} unit="%" onChange={(v) => setOptions({ brushSmoothing: v })} />
+        <label className="opt"><input type="checkbox" checked={o.brushPressure} onChange={(e) => setOptions({ brushPressure: e.target.checked })} data-testid="brush-pressure" /> Presión del lápiz</label>
       </>)}
       {tool === "eraser" && (<>
         <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />

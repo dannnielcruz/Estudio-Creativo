@@ -1,5 +1,5 @@
-import { measure } from "./perf";
-import { parseDocument, serializeDocument, type StudioDocument } from "@estudio/document";
+import { record } from "./perf";
+import { openProject, openProjectText, writeProjectPackage, type StudioDocument } from "@estudio/document";
 
 const DB = "estudio-creativo";
 const STORE = "projects";
@@ -18,12 +18,18 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+/**
+ * Copia de seguridad local (autoguardado): el mismo paquete `.estudio`, sin los medios de video
+ * (esos viven en su propia base `estudio-media`). Las entradas antiguas (JSON de texto) se siguen leyendo.
+ */
 export async function saveProject(doc: StudioDocument): Promise<void> {
-  const text = measure("autosave:serialize", () => serializeDocument(doc));
+  const t0 = performance.now();
+  const packed = (await writeProjectPackage(doc)).bytes;
+  record("autosave:serialize", performance.now() - t0);
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(text, doc.id);
+    tx.objectStore(STORE).put(packed, doc.id);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -32,13 +38,14 @@ export async function saveProject(doc: StudioDocument): Promise<void> {
 
 export async function loadProject(id: string): Promise<StudioDocument | null> {
   const db = await openDb();
-  const text = await new Promise<string | undefined>((resolve, reject) => {
+  const stored = await new Promise<string | Uint8Array | undefined>((resolve, reject) => {
     const req = db.transaction(STORE).objectStore(STORE).get(id);
-    req.onsuccess = () => resolve(req.result as string | undefined);
+    req.onsuccess = () => resolve(req.result as string | Uint8Array | undefined);
     req.onerror = () => reject(req.error);
   });
   db.close();
-  return text ? parseDocument(text) : null;
+  if (!stored) return null;
+  return (typeof stored === "string" ? await openProjectText(stored) : await openProject(stored)).doc;
 }
 
 export async function deleteProject(id: string): Promise<void> {

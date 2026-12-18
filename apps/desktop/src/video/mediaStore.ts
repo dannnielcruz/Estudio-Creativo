@@ -1,5 +1,5 @@
 import { STILL_DURATION, type MediaItem, type MediaKind } from "@estudio/document";
-import { uid } from "@estudio/document";
+import { uid, matchMediaFiles } from "@estudio/document";
 
 /**
  * Archivos de medios del proyecto de video. Los videos pesan demasiado para ir dentro del documento,
@@ -73,6 +73,21 @@ export async function hydrateMedia(media: Record<string, MediaItem>): Promise<st
 /** Sustituye el archivo de un medio (p. ej. proyecto abierto en otro equipo). */
 export async function relinkMedia(item: MediaItem, file: File) {
   register(item.id, file); await persist(item.id, file); void ensurePeaks(item, true);
+}
+
+/** Reconexión en lote: empareja los medios faltantes con los archivos elegidos (varios o una carpeta). */
+export async function relinkMany(items: MediaItem[], files: File[]): Promise<{ linked: number; unmatched: MediaItem[] }> {
+  const { matched, unmatched } = matchMediaFiles(items, files);
+  for (const [id, file] of matched) await relinkMedia(items.find((i) => i.id === id)!, file);
+  return { linked: matched.size, unmatched: items.filter((i) => unmatched.includes(i.id)) };
+}
+
+/** Registra los medios que vinieron dentro de un paquete `.estudio`. */
+export async function adoptPackageMedia(media: Record<string, MediaItem>, files: { id: string; mime: string; bytes: Uint8Array }[]) {
+  for (const f of files) {
+    const item = media[f.id]; if (!item) continue;
+    await relinkMedia(item, new File([f.bytes as BlobPart], item.name, { type: f.mime }));
+  }
 }
 
 export function imageFor(id: string): HTMLImageElement | null {

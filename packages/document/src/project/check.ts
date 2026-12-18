@@ -1,0 +1,279 @@
+import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { SPACE_SLICES } from "../spaces";
+import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
+import { newComposition, sanitizeMotion } from "../motion";
+import { normalizeAdjustments, isNeutral } from "../develop";
+import { uid } from "../ids";
+import { LIMITS } from "./limits";
+
+/** Error de apertura con mensaje pensado para la persona usuaria. */
+export class InvalidFileError extends Error {
+  constructor(message: string, readonly code: "not-project" | "corrupt" | "too-large" | "missing-asset" | "unsupported" = "corrupt") {
+    super(message); this.name = "InvalidFileError";
+  }
+}
+
+/** El archivo viene de una versión más nueva de la app: se puede mostrar, pero no se debe guardar encima. */
+export class NewerVersionError extends InvalidFileError {
+  constructor(readonly fileVersion: number, readonly supported: number) {
+    super(`El proyecto fue creado con una versión más nueva de la app (formato ${fileVersion}; esta app entiende hasta ${supported}).`, "unsupported");
+    this.name = "NewerVersionError";
+  }
+}
+
+type Rec = Record<string, unknown>;
+const bad = (path: string, what: string): never => { throw new InvalidFileError(`El proyecto está dañado: ${path} ${what}.`); };
+
+export const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function rec(v: unknown, path: string): Rec { return isRec(v) ? v : bad(path, "no es un objeto"); }
+function arr(v: unknown, path: string, max: number): unknown[] {
+  if (!Array.isArray(v)) return bad(path, "no es una lista");
+  if (v.length > max) throw new InvalidFileError(`El proyecto supera el límite razonable (${path} tiene ${v.length} elementos, máximo ${max}).`, "too-large");
+  return v;
+}
+function str(o: Rec, k: string, path: string, def?: string, max: number = LIMITS.stringLength): string {
+  const v = o[k];
+  if (v === undefined && def !== undefined) return def;
+  if (typeof v !== "string") return bad(`${path}.${k}`, "no es texto");
+  if (v.length > max) return bad(`${path}.${k}`, "es demasiado largo");
+  return v;
+}
+function strOrNull(o: Rec, k: string, path: string, def: string | null): string | null {
+  const v = o[k];
+  if (v === undefined) return def;
+  if (v === null) return null;
+  return str(o, k, path);
+}
+function num(o: Rec, k: string, path: string, def?: number, min = -1e9, max = 1e9): number {
+  const v = o[k];
+  if (v === undefined && def !== undefined) return def;
+  if (typeof v !== "number" || !Number.isFinite(v)) return bad(`${path}.${k}`, "no es un número válido");
+  if (v < min || v > max) return bad(`${path}.${k}`, `está fuera de rango (${v})`);
+  return v;
+}
+function bool(o: Rec, k: string, path: string, def: boolean): boolean {
+  const v = o[k];
+  if (v === undefined) return def;
+  return typeof v === "boolean" ? v : bad(`${path}.${k}`, "no es sí/no");
+}
+function oneOf<T extends string>(o: Rec, k: string, path: string, allowed: readonly T[], def: T): T {
+  const v = o[k];
+  if (v === undefined) return def;
+  return typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : bad(`${path}.${k}`, `tiene un valor desconocido (${String(v)})`);
+}
+
+/** Recorre el JSON entero: profundidad, cantidad de valores, números infinitos y claves peligrosas. */
+export function assertSane(root: unknown): void {
+  let count = 0;
+  const walk = (v: unknown, depth: number) => {
+    if (++count > LIMITS.jsonValues) throw new InvalidFileError("El proyecto es demasiado grande para abrirse.", "too-large");
+    if (depth > LIMITS.jsonDepth) throw new InvalidFileError("El proyecto está dañado: estructura demasiado profunda.");
+    if (typeof v === "number") { if (!Number.isFinite(v)) throw new InvalidFileError("El proyecto está dañado: contiene números no válidos."); return; }
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    if (v && typeof v === "object") {
+      for (const k of Object.keys(v)) {
+        if (k === "__proto__") throw new InvalidFileError("El proyecto está dañado: contiene claves no permitidas.");
+        walk((v as Rec)[k], depth + 1);
+      }
+    }
+  };
+  walk(root, 0);
+}
+
+const IMAGE_MIME = /^image\/(png|jpeg|webp|gif|avif|bmp|svg\+xml)$/;
+export const isImageMime = (m: string) => IMAGE_MIME.test(m);
+
+const sizeOk = (w: number, h: number, side: number, area: number) => w >= 1 && h >= 1 && w <= side && h <= side && w * h <= area;
+
+function readAnchor(raw: unknown, path: string): Anchor {
+  const o = rec(raw, path);
+  return {
+    x: num(o, "x", path), y: num(o, "y", path),
+    inX: num(o, "inX", path, 0), inY: num(o, "inY", path, 0), outX: num(o, "outX", path, 0), outY: num(o, "outY", path, 0),
+  };
+}
+
+function readPaint(raw: unknown, path: string): Paint | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string") return raw.length <= 200 ? raw : bad(path, "no es un color válido");
+  const o = rec(raw, path);
+  const stops = arr(o.stops, `${path}.stops`, 64).map((s, i) => {
+    const so = rec(s, `${path}.stops[${i}]`);
+    return { offset: num(so, "offset", `${path}.stops[${i}]`, undefined, 0, 1), color: str(so, "color", `${path}.stops[${i}]`, undefined, 200) };
+  });
+  if (!stops.length) bad(path, "no tiene paradas de color");
+  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops };
+  return g;
+}
+
+function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Layer {
+  const path = `layers[${i}]`;
+  const l = rec(raw, path);
+  const kind = l.kind;
+  const base = {
+    id: str(l, "id", path, undefined, 200), name: str(l, "name", path, "Capa", 1000),
+    visible: bool(l, "visible", path, true), locked: bool(l, "locked", path, false),
+    opacity: Math.min(1, Math.max(0, num(l, "opacity", path, 1))),
+    blendMode: (typeof l.blendMode === "string" && (BLEND_MODES as string[]).includes(l.blendMode) ? l.blendMode : "normal") as BlendMode,
+    x: num(l, "x", path, 0), y: num(l, "y", path, 0),
+    ...(typeof l.groupId === "string" ? { groupId: l.groupId } : l.groupId === null ? { groupId: null } : {}),
+  };
+  switch (kind) {
+    case "raster": {
+      const assetId = strOrNull(l, "assetId", path, null);
+      if (assetId !== null && !assetIds.has(assetId))
+        throw new InvalidFileError(`Falta una imagen del proyecto (capa «${base.name}»). El archivo está incompleto o dañado.`, "missing-asset");
+      const width = num(l, "width", path, undefined, 1, LIMITS.imageSide), height = num(l, "height", path, undefined, 1, LIMITS.imageSide);
+      const layer: Layer = { ...base, kind: "raster", assetId, width, height };
+      if (l.adjustments !== undefined && l.adjustments !== null) {
+        const adj = normalizeAdjustments(rec(l.adjustments, `${path}.adjustments`));
+        if (!isNeutral(adj)) layer.adjustments = adj;
+      }
+      return layer;
+    }
+    case "text":
+      return { ...base, kind: "text", text: str(l, "text", path, "", LIMITS.textLength), fontFamily: str(l, "fontFamily", path, "Inter, system-ui, sans-serif", 500),
+        fontSize: num(l, "fontSize", path, 64, 1, 20000), bold: bool(l, "bold", path, false), italic: bool(l, "italic", path, false),
+        color: str(l, "color", path, "#111111", 200), align: oneOf(l, "align", path, ["left", "center", "right"] as const, "left") };
+    case "shape":
+      return { ...base, kind: "shape", shape: oneOf(l, "shape", path, ["rect", "ellipse", "line"] as const, "rect"),
+        width: num(l, "width", path, 0, -1e6, 1e6), height: num(l, "height", path, 0, -1e6, 1e6),
+        fill: strOrNull(l, "fill", path, null), stroke: strOrNull(l, "stroke", path, null),
+        strokeWidth: num(l, "strokeWidth", path, 0, 0, 1e5), radius: num(l, "radius", path, 0, 0, 1e6) };
+    case "path": {
+      let nodes = 0;
+      const subpaths: Subpath[] = (l.subpaths === undefined ? [] : arr(l.subpaths, `${path}.subpaths`, 100_000)).map((s, j) => {
+        const sp = rec(s, `${path}.subpaths[${j}]`);
+        const list = arr(sp.nodes, `${path}.subpaths[${j}].nodes`, LIMITS.subpathNodes);
+        nodes += list.length;
+        if (nodes > LIMITS.subpathNodes) throw new InvalidFileError("El proyecto supera el límite razonable de nodos vectoriales.", "too-large");
+        return { closed: bool(sp, "closed", `${path}.subpaths[${j}]`, false), nodes: list.map((n, k) => readAnchor(n, `${path}.subpaths[${j}].nodes[${k}]`)) };
+      });
+      const dash = (l.dash === undefined ? [] : arr(l.dash, `${path}.dash`, 64)).map((n, j) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : bad(`${path}.dash[${j}]`, "no es un número válido")));
+      return { ...base, kind: "path", subpaths, fill: readPaint(l.fill, `${path}.fill`), stroke: readPaint(l.stroke, `${path}.stroke`),
+        strokeWidth: num(l, "strokeWidth", path, 0, 0, 1e5), dash,
+        cap: oneOf(l, "cap", path, ["butt", "round", "square"] as const, "butt"), join: oneOf(l, "join", path, ["miter", "round", "bevel"] as const, "miter"),
+        miterLimit: num(l, "miterLimit", path, 4, 0, 1000), fillRule: oneOf(l, "fillRule", path, ["nonzero", "evenodd"] as const, "nonzero") };
+    }
+    default:
+      return bad(`${path}.kind`, `tiene un tipo de capa desconocido (${String(kind)})`);
+  }
+}
+
+/** Metadatos de un asset ya con su `src` (data URL) resuelto. */
+function readAsset(id: string, raw: unknown): Asset {
+  const path = `assets.${id}`;
+  const a = rec(raw, path);
+  const mime = str(a, "mime", path, undefined, 100);
+  if (!isImageMime(mime)) bad(`${path}.mime`, `no es una imagen compatible (${mime})`);
+  const src = str(a, "src", path, undefined, Number.MAX_SAFE_INTEGER);
+  if (!src.startsWith("data:image/")) bad(`${path}.src`, "no contiene una imagen");
+  const width = num(a, "width", path, undefined, 1, LIMITS.imageSide), height = num(a, "height", path, undefined, 1, LIMITS.imageSide);
+  if (!sizeOk(width, height, LIMITS.imageSide, LIMITS.imageArea)) throw new InvalidFileError(`La imagen «${id}» es demasiado grande (${width}×${height}).`, "too-large");
+  return { id, mime, src, width, height };
+}
+
+const MEDIA_KINDS: readonly MediaKind[] = ["video", "audio", "image"];
+function readMedia(raw: unknown): Record<string, MediaItem> {
+  if (raw === undefined || raw === null) return {};
+  const o = rec(raw, "timeline.media");
+  const ids = Object.keys(o);
+  if (ids.length > LIMITS.media) throw new InvalidFileError("El proyecto supera el límite razonable de medios.", "too-large");
+  const out: Record<string, MediaItem> = {};
+  for (const id of ids) {
+    const path = `timeline.media.${id}`; const m = rec(o[id], path);
+    const item: MediaItem = {
+      id, kind: oneOf(m, "kind", path, MEDIA_KINDS, "video"), name: str(m, "name", path, "Medio", 1000), mime: str(m, "mime", path, "application/octet-stream", 100),
+      duration: num(m, "duration", path, 0, 0, 1e7), width: num(m, "width", path, 0, 0, LIMITS.imageSide), height: num(m, "height", path, 0, 0, LIMITS.imageSide),
+      hasAudio: bool(m, "hasAudio", path, false), size: num(m, "size", path, 0, 0, Number.MAX_SAFE_INTEGER),
+    };
+    if (typeof m.thumb === "string" && m.thumb.startsWith("data:image/")) item.thumb = m.thumb;
+    out[id] = item;
+  }
+  return out;
+}
+
+/** Comprueba la forma de pistas y clips antes de normalizarlas (los normalizadores son permisivos). */
+function checkTracks(raw: unknown, path: string) {
+  if (raw === undefined || raw === null) return;
+  const tracks = arr(raw, path, LIMITS.tracks);
+  let clips = 0;
+  tracks.forEach((t, i) => {
+    const to = rec(t, `${path}[${i}]`);
+    if (to.id !== undefined) str(to, "id", `${path}[${i}]`, undefined, 200);
+    if (to.clips === undefined) return;
+    arr(to.clips, `${path}[${i}].clips`, LIMITS.clipsTotal).forEach((c, j) => {
+      clips++;
+      const p = `${path}[${i}].clips[${j}]`; const co = rec(c, p);
+      if (clips > LIMITS.clipsTotal) throw new InvalidFileError("El proyecto supera el límite razonable de clips.", "too-large");
+      for (const k of ["start", "duration", "in", "volume", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
+      if (co.id !== undefined) str(co, "id", p, undefined, 200);
+      if (co.mediaId !== undefined && co.mediaId !== null) str(co, "mediaId", p, undefined, 200);
+      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title"] as const, "media");
+    });
+  });
+}
+
+/** Migra a la línea de tiempo v3+ (reloj, medios, pistas y composiciones en `timeline`). */
+function readTimeline(d: Rec, version: number): Timeline {
+  const legacy = version < 3;
+  const video = isRec(d.video) ? d.video : undefined;
+  const tl = isRec(d.timeline) ? d.timeline : undefined;
+  const fpsOf = (n: unknown) => (typeof n === "number" && n >= 1 && n <= 240 ? n : null);
+  const fps = (legacy ? fpsOf(video?.fps) : null) ?? fpsOf(tl?.fps) ?? 30;
+  const media = readMedia(legacy ? (tl?.media ?? video?.media) : tl?.media);
+  const rawTracks = legacy ? video?.tracks : tl?.tracks;
+  checkTracks(rawTracks, "timeline.tracks");
+  const tracks: VTrack[] = normalizeTracks({ tracks: rawTracks }, fps, media);
+  const rawMotion = legacy ? d.motion : { comps: tl?.comps, activeId: tl?.activeComp };
+  if (isRec(rawMotion) && rawMotion.comps !== undefined) arr(rawMotion.comps, "timeline.comps", LIMITS.comps);
+  const motion = sanitizeMotion(rawMotion);
+  const comps = motion?.comps ?? [newComposition("Composición 1", fps)];
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id };
+}
+
+/**
+ * Valida y normaliza el cuerpo de un documento (cualquier versión conocida). `assets` debe traer ya `src`.
+ * Lanza `InvalidFileError` con un mensaje claro si algo no cuadra; nunca devuelve datos sin validar.
+ */
+export function validateDocument(raw: unknown, version: number): StudioDocument {
+  assertSane(raw);
+  const d = rec(raw, "documento");
+  const width = num(d, "width", "documento", undefined, 1, LIMITS.docSide), height = num(d, "height", "documento", undefined, 1, LIMITS.docSide);
+  if (!sizeOk(width, height, LIMITS.docSide, LIMITS.docArea)) throw new InvalidFileError(`El lienzo es demasiado grande (${width}×${height}).`, "too-large");
+
+  const rawAssets = d.assets === undefined ? {} : rec(d.assets, "assets");
+  const assetKeys = Object.keys(rawAssets);
+  if (assetKeys.length > LIMITS.assets) throw new InvalidFileError("El proyecto supera el límite razonable de imágenes.", "too-large");
+  const assets: Record<string, Asset> = {};
+  for (const id of assetKeys) assets[id] = readAsset(id, rawAssets[id]);
+
+  const assetIds = new Set(assetKeys);
+  const layers = arr(d.layers, "layers", LIMITS.layers).map((l, i) => readLayer(l, i, assetIds));
+  const seen = new Set<string>();
+  for (const l of layers) { if (seen.has(l.id)) bad("layers", `tiene dos capas con el mismo id (${l.id})`); seen.add(l.id); }
+
+  const artboards: Artboard[] = (d.artboards === undefined ? [] : arr(d.artboards, "artboards", LIMITS.artboards)).map((a, i) => {
+    const p = `artboards[${i}]`; const o = rec(a, p);
+    return { id: str(o, "id", p, undefined, 200), name: str(o, "name", p, "Mesa", 1000), x: num(o, "x", p, 0), y: num(o, "y", p, 0),
+      width: num(o, "width", p, undefined, 1, LIMITS.docSide), height: num(o, "height", p, undefined, 1, LIMITS.docSide) };
+  });
+
+  const timeline = readTimeline(d, version);
+  const now = Date.now();
+  const doc: StudioDocument = {
+    id: typeof d.id === "string" && d.id && d.id.length <= 200 ? d.id : uid("doc"),
+    name: str(d, "name", "documento", "Sin título", 500), width, height,
+    background: strOrNull(d, "background", "documento", null), layers, artboards, assets, timeline,
+    createdAt: num(d, "createdAt", "documento", now, 0, 1e15), updatedAt: num(d, "updatedAt", "documento", now, 0, 1e15),
+  };
+  for (const slice of SPACE_SLICES) {
+    const s = d[slice.key];
+    if (s === undefined || s === null) continue;
+    const so = rec(s, slice.key);
+    if (isRec(so.nodes) && Object.keys(so.nodes).length > LIMITS.uiNodes) throw new InvalidFileError("El diseño de interfaz supera el límite razonable de elementos.", "too-large");
+    (doc as unknown as Rec)[slice.key] = slice.normalize(so, doc);
+  }
+  return doc;
+}

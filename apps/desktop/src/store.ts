@@ -1,14 +1,16 @@
 import { create } from "zustand";
 import {
   History, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
-  newAsset, newRasterLayer, parseDocument, removeLayer, renameDocument, updateLayer,
-  serializeDocument,
+  newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
+  uid, type OpenedProject,
   type Layer, type StudioDocument, type BlendMode,
 } from "@estudio/document";
 import type { WorkspaceId } from "./workspaces";
 import { ensureAssets, createCanvas, loadImage, makeThumbnail, setBitmap } from "./render";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
+import { readProjectBytes } from "./project";
+import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 
 export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard";
@@ -35,6 +37,8 @@ interface AppState {
   theme: "light" | "dark";
   doc: StudioDocument | null;
   dirty: boolean;
+  /** Proyecto de una versión más nueva: se muestra, pero no se edita ni se guarda encima. */
+  readOnly: { fileVersion: number; message: string } | null;
   activeLayerId: string | null;
   selection: Rect | null;
   cropRect: Rect | null;
@@ -60,7 +64,9 @@ interface AppState {
   toast(text: string, kind?: Toast["kind"]): void;
 
   newProject(o: { name: string; width: number; height: number; background: string | null }, ws?: WorkspaceId): void;
-  openDocument(doc: StudioDocument, ws?: WorkspaceId): Promise<void>;
+  openDocument(doc: StudioDocument, ws?: WorkspaceId, readOnly?: AppState["readOnly"]): Promise<void>;
+  /** Abre bytes de un `.estudio` (paquete o JSON heredado). Lo usan el selector, el arrastre y el doble clic de Tauri. */
+  openProjectBytes(bytes: Uint8Array): Promise<void>;
   openRecent(id: string, ws?: WorkspaceId): Promise<void>;
   openFile(file: File): Promise<void>;
   importImage(file: File): Promise<void>;
@@ -119,7 +125,7 @@ export const useApp = create<AppState>((set, get) => {
   };
 
   return {
-    screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false,
+    screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
     activeLayerId: null, selection: null, cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
@@ -162,15 +168,27 @@ export const useApp = create<AppState>((set, get) => {
         selection: null, cropRect: null, wsUi });
       syncHist(); scheduleSave();
     },
-    async openDocument(doc, ws) {
+    async openDocument(doc, ws, readOnly = null) {
       await ensureAssets(doc);
       history = new History(doc, "Abrir proyecto");
-      set({ doc, dirty: false, screen: "editor", workspace: ws ?? get().workspace,
+      clearTimeout(saveTimer);
+      set({ doc, dirty: false, readOnly, screen: "editor", workspace: ws ?? get().workspace,
         activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
+      if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
       upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });
       await saveProject(doc).catch(() => undefined);
       set({ recents: getRecents() });
+    },
+    async openProjectBytes(bytes) {
+      const opened: OpenedProject = await readProjectBytes(bytes);
+      await adoptPackageMedia(opened.doc.timeline.media, opened.media);
+      await get().openDocument(opened.doc, "foto", opened.readOnly);
+      const notes: string[] = [];
+      if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");
+      else if (opened.migratedFrom !== null) notes.push(`Proyecto actualizado desde el formato v${opened.migratedFrom}. Al guardar se convierte al paquete nuevo.`);
+      if (opened.missingMedia.length) notes.push(`Faltan ${opened.missingMedia.length} archivos de medios: reconéctalos en Video.`);
+      if (notes.length) get().toast(notes.join(" "), opened.readOnly || opened.missingMedia.length ? "error" : "info");
     },
     async openRecent(id, ws) {
       try {
@@ -181,9 +199,8 @@ export const useApp = create<AppState>((set, get) => {
     },
     async openFile(file) {
       try {
-        if (/\.estudio$/i.test(file.name) || file.type === "application/json") {
-          const doc = parseDocument(await file.text());
-          await get().openDocument({ ...doc, id: doc.id }, "foto");
+        if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
+          await get().openProjectBytes(new Uint8Array(await file.arrayBuffer()));
         } else if (file.type.startsWith("image/")) {
           const src = await readFileAsDataURL(file);
           const img = await loadImage(src);
@@ -214,22 +231,22 @@ export const useApp = create<AppState>((set, get) => {
     rename(name) { get().commit("Renombrar proyecto", (d) => renameDocument(d, name)); },
 
     commit(label, fn) {
-      const { doc } = get();
-      if (!doc || !history) return;
+      const { doc, readOnly } = get();
+      if (!doc || !history || readOnly) return;
       const next = fn(doc);
       if (next === doc && history.current === doc) return;
       history.push(next, label);
       applyDoc(next); syncHist();
     },
-    preview(fn) { const { doc } = get(); if (doc) applyDoc(fn(doc)); },
+    preview(fn) { const { doc, readOnly } = get(); if (doc && !readOnly) applyDoc(fn(doc)); },
     endPreview(label) {
-      const { doc } = get();
-      if (!doc || !history) return;
+      const { doc, readOnly } = get();
+      if (!doc || !history || readOnly) return;
       history.push(doc, label); syncHist();
     },
-    undo() { if (history?.canUndo) { applyDoc(history.undo()); syncHist(); } },
-    redo() { if (history?.canRedo) { applyDoc(history.redo()); syncHist(); } },
-    jumpHistory(i) { if (history) { applyDoc(history.jump(i)); syncHist(); } },
+    undo() { if (!get().readOnly && history?.canUndo) { applyDoc(history.undo()); syncHist(); } },
+    redo() { if (!get().readOnly && history?.canRedo) { applyDoc(history.redo()); syncHist(); } },
+    jumpHistory(i) { if (history && !get().readOnly) { applyDoc(history.jump(i)); syncHist(); } },
 
     addPaintLayer() {
       const { doc, activeLayerId } = get();
@@ -268,8 +285,8 @@ export const useApp = create<AppState>((set, get) => {
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
 
     async flush() {
-      const { doc } = get();
-      if (!doc) return;
+      const { doc, readOnly } = get();
+      if (!doc || readOnly) return;
       try {
         const t0 = performance.now();
         await saveProject(doc);
@@ -283,4 +300,3 @@ export const useApp = create<AppState>((set, get) => {
   };
 });
 
-export { serializeDocument };

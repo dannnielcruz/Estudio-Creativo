@@ -4,6 +4,7 @@ import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "..
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
+import { MAX_LUTS, sanitizeLut, type LutItem } from "../lut";
 import { LIMITS } from "./limits";
 
 /** Error de apertura con mensaje pensado para la persona usuaria. */
@@ -265,7 +266,11 @@ function readTimeline(d: Rec, version: number): Timeline {
   if (isRec(rawMotion) && rawMotion.comps !== undefined) arr(rawMotion.comps, "timeline.comps", LIMITS.comps);
   const motion = sanitizeMotion(rawMotion);
   const comps = motion?.comps ?? [newComposition("Composición 1", fps)];
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id };
+  const luts: Record<string, LutItem> = {};
+  if (isRec(tl?.luts)) {
+    for (const [id, raw] of Object.entries(tl.luts).slice(0, MAX_LUTS)) { const l = sanitizeLut(raw); if (l) luts[id.slice(0, 100)] = l; }
+  }
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}) };
 }
 
 /**

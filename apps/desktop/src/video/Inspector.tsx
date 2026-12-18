@@ -4,10 +4,11 @@ import {
   setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
+import { pickFiles } from "../platform";
 import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { endPatch, patchClip, patchTitle, setClipProp, setFps, setSpeed, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { applyClipLut, endPatch, importLut, patchClip, patchTitle, setClipProp, setFps, setSpeed, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
@@ -41,6 +42,24 @@ const COLOR_KEYS: [NumericAdjustment, string, number?][] = [
   ["temperature", "Temperatura"], ["tint", "Tinte"], ["saturation", "Saturación"], ["vibrance", "Intensidad"], ["vignette", "Viñeta"],
 ];
 
+function LutControls({ clip }: { clip: VClip }) {
+  const luts = useApp((st) => (st.doc ? getVideo(st.doc).luts : undefined)) ?? {};
+  const entries = Object.entries(luts);
+  return (
+    <div className="vid-lut">
+      <label className="opt-line"><span>LUT de color</span>
+        <select aria-label="LUT de color" data-testid="lut-select" value={clip.lut?.id ?? ""} onChange={(e) => applyClipLut(clip.id, e.target.value ? { id: e.target.value, amount: clip.lut?.amount ?? 1 } : null)}>
+          <option value="">Ninguna</option>
+          {entries.map(([id, l]) => <option key={id} value={id}>{l.name}</option>)}
+        </select>
+      </label>
+      {clip.lut && <Slider id="lut-amount" label="Intensidad de la LUT" value={Math.round(clip.lut.amount * 100)} min={0} max={100} step={1} digits={0}
+        onChange={(n) => applyClipLut(clip.id, { id: clip.lut!.id, amount: n / 100 }, true)} onDone={() => endPatch("LUT de color")} />}
+      <button className="btn sm" data-testid="lut-import" onClick={async () => { const f = (await pickFiles(".cube,text/plain"))[0]; if (f) await importLut(clip.id, f); }}>Importar LUT (.cube)</button>
+    </div>
+  );
+}
+
 function ColorSection({ clip }: { clip: VClip }) {
   const adj = clip.adjustments ?? defaultAdjustments();
   const set = (next: Adjustments, live: boolean) => {
@@ -57,6 +76,7 @@ function ColorSection({ clip }: { clip: VClip }) {
         return <Slider key={k} id={k} label={label} value={adj[k]} min={min} max={max} step={step ?? 1} digits={step ? 2 : 0}
           onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => endPatch("Color")} />;
       })}
+      <LutControls clip={clip} />
       <button className="btn sm" disabled={!clip.adjustments} onClick={() => set(normalizeAdjustments(defaultAdjustments()), false)}>Restablecer color</button>
     </Section>
   );

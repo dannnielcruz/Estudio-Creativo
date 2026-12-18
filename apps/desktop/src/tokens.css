@@ -1,79 +1,102 @@
 /* ==========================================================================
-   Estudio · sistema de diseño (tokens)
-   Fuente única de verdad visual. Los espacios nuevos deben usar SOLO estas
-   variables (no colores, radios ni sombras sueltas).
+   Estudio · "Tinta y luz" · tokens de diseño
+   Fuente única de verdad visual. Los espacios usan SOLO estas variables.
+   Principios: la obra es lo único saturado; chrome neutro cálido translúcido en
+   islas flotantes; degradado violeta→rosa solo en logo, inicio, switch y acción
+   primaria; acento de espacio desaturado ~20% y limitado a pestaña, selección y foco.
    ========================================================================== */
 :root {
-  /* Tipografía */
-  --font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 18px; --fs-2xl: 24px; --fs-3xl: 32px;
+  /* Tipografía: interfaz nativa de cada sistema; Inter solo para lienzo/documento */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, "Helvetica Neue", sans-serif;
+  --font-doc: "Inter Variable", Inter, -apple-system, "Segoe UI Variable", system-ui, sans-serif;
+  --fs-xs: 12px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 18px; --fs-2xl: 24px; --fs-3xl: 32px;
   --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
   --lh-tight: 1.2; --lh-normal: 1.45;
-  --tracking-caps: .06em;
+  --tracking-caps: .04em;
 
-  /* Escala de espaciado (base 4) */
+  /* Espaciado (base 4) */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+  --gap-island: 12px;
 
-  /* Radios */
-  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-pill: 999px;
+  /* Radios: 10 / 14 / 18 (+ pastilla) */
+  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
   --radius: var(--r-md);
 
-  /* Alturas de control */
-  --h-sm: 28px; --h-md: 34px; --h-lg: 40px;
+  /* Áreas de acierto: mínimo 28px */
+  --hit-min: 28px; --h-sm: 28px; --h-md: 34px; --h-lg: 40px;
 
   /* Movimiento */
-  --ease: cubic-bezier(.2,.7,.2,1); --t-fast: .12s; --t-base: .18s;
+  --ease-out: cubic-bezier(.32,.72,0,1);
+  --ease: var(--ease-out);
+  --t-press: 90ms; --t-hover: 120ms; --t-select: 200ms; --t-panel: 260ms; --t-space: 280ms;
+  --t-fast: var(--t-hover); --t-base: var(--t-select);
+
+  /* Material translúcido */
+  --blur: blur(20px) saturate(160%);
 
   /* Layout */
-  --topbar-h: 56px; --optionsbar-h: 44px; --toolbar-w: 56px; --sidepanel-w: 304px;
+  --topbar-h: 52px; --toolbar-w: 52px; --sidepanel-w: 304px; --optionsbar-h: 44px;
 
-  /* Marca neutra (inicio) */
-  --brand: #6d5efc; --brand-strong: #5b4de0;
+  /* Marca: degradado violeta→rosa (logo, inicio, switch de espacio, acción primaria) */
+  --brand: #7a5cf0; --brand-strong: #5b3fd6; --brand-pink: #e0559f;
+  --brand-grad: linear-gradient(135deg, #7a5cf0 0%, #e0559f 100%);
+  --on-brand: #ffffff;
+
+  /* Acentos por espacio (desaturados ~20%) */
+  --ws-foto: #4e86e3; --ws-vector: #de9822; --ws-revelado: #24a899; --ws-video: #a865e7;
+  --ws-motion: #dc5899; --ws-ui: #32b562; --ws-marca: #e2772d;
+
+  --danger: #c2362b; --danger-soft: color-mix(in srgb, #c2362b 12%, transparent);
+  --focus-w: 3px;
 }
 
-/* Tema claro */
+/* Tema claro (neutro cálido) */
 :root[data-theme="light"] {
-  --bg: #f6f7fb;          /* fondo de la app */
-  --surface: #ffffff;     /* tarjetas y paneles */
-  --surface2: #f0f2f7;    /* campos, controles en reposo */
-  --surface3: #e6e9f1;    /* hover de campos */
-  --canvas: #e9ebf2;      /* área de trabajo */
-  --border: #e3e6ee;
-  --border-strong: #ccd1de;
-  --text: #191b24;
-  --text-2: #444a5c;
-  --muted: #6b7185;
-  --shadow-sm: 0 1px 2px rgba(22,26,45,.06);
-  --shadow: 0 2px 4px rgba(22,26,45,.04), 0 8px 24px rgba(22,26,45,.07);
-  --shadow-lg: 0 4px 10px rgba(22,26,45,.06), 0 18px 44px rgba(22,26,45,.14);
-  --stage-shadow: 0 2px 6px rgba(22,26,45,.10), 0 18px 50px rgba(22,26,45,.18);
+  --bg: #f3f1ee;
+  --surface: #fbfaf8;                       /* sólido: tarjetas, diálogos, cálculo de contraste */
+  --glass: rgba(252,250,247,.72);           /* islas flotantes */
+  --glass-strong: rgba(252,250,247,.88);    /* menús, tooltips, popovers */
+  --surface2: #ece9e5;                      /* campos y controles en reposo */
+  --surface3: #e2deda;                      /* hover */
+  --canvas: #e8e4df;
+  --border: rgba(54,44,34,.11);             /* hairline */
+  --border-strong: rgba(54,44,34,.22);
+  --text: #1d1b19; --text-2: #48443f; --muted: #6a645d;
+  --shadow-sm: 0 1px 2px rgba(40,30,20,.06);
+  --shadow: 0 1px 2px rgba(40,30,20,.05), 0 8px 24px rgba(40,30,20,.08);
+  --shadow-lg: 0 2px 6px rgba(40,30,20,.06), 0 20px 48px rgba(40,30,20,.16);
+  --island-shadow: 0 0 0 .5px rgba(54,44,34,.10), 0 1px 2px rgba(40,30,20,.05), 0 10px 30px rgba(40,30,20,.08);
+  --stage-shadow: 0 2px 6px rgba(40,30,20,.10), 0 18px 50px rgba(40,30,20,.18);
+  --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.10), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.08), transparent 70%);
 }
 /* Tema oscuro */
 :root[data-theme="dark"] {
-  --bg: #14151b; --surface: #1d1f28; --surface2: #262935; --surface3: #2f3342; --canvas: #101116;
-  --border: #2e3140; --border-strong: #41465a;
-  --text: #eceef5; --text-2: #c5c9d8; --muted: #9097ac;
+  --bg: #131211; --surface: #1f1d1b; --glass: rgba(34,32,30,.68); --glass-strong: rgba(38,36,33,.86);
+  --surface2: #2a2825; --surface3: #35322e; --canvas: #0e0d0c;
+  --border: rgba(255,244,230,.10); --border-strong: rgba(255,244,230,.22);
+  --danger: #f0867c; --danger-soft: color-mix(in srgb, #f0867c 16%, transparent);
+  --text: #f2eee9; --text-2: #cbc6be; --muted: #9d978e;
   --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
-  --shadow: 0 2px 4px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.35);
-  --shadow-lg: 0 4px 10px rgba(0,0,0,.3), 0 18px 44px rgba(0,0,0,.5);
+  --shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.35);
+  --shadow-lg: 0 2px 6px rgba(0,0,0,.3), 0 20px 48px rgba(0,0,0,.5);
+  --island-shadow: 0 0 0 .5px rgba(255,244,230,.10), 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.4);
   --stage-shadow: 0 2px 6px rgba(0,0,0,.4), 0 18px 50px rgba(0,0,0,.55);
+  --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.16), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.11), transparent 70%);
 }
 
-/* Acento por espacio de trabajo.
-   --accent        color vivo (indicadores, puntos, foco)
-   --accent-strong tono profundo: rellenos con texto blanco y texto sobre fondo claro
-   --accent-text   color de texto/íconos de acento según el tema
-   --accent-soft   fondo tenue; --accent-ring  anillo de foco */
-:root { --ws-foto:#3b82f6; --ws-vector:#f59e0b; --ws-revelado:#14b8a6; --ws-video:#a855f7; --ws-motion:#ec4899; --ws-ui:#22c55e; --ws-marca:#f97316; }
+/* Acento por espacio: SOLO pestaña activa, selección y foco.
+   --accent        color de selección/indicadores (desaturado)
+   --accent-strong tono profundo (texto sobre claro, rellenos con texto blanco)
+   --accent-text   texto/íconos de acento con contraste AA según tema */
 .app, :root { --accent: var(--brand); --accent-strong: var(--brand-strong); }
-[data-workspace="foto"]     { --accent:#3b82f6; --accent-strong:#1d4ed8; }
-[data-workspace="vector"]   { --accent:#f59e0b; --accent-strong:#b45309; }
-[data-workspace="revelado"] { --accent:#14b8a6; --accent-strong:#0f766e; }
-[data-workspace="video"]    { --accent:#a855f7; --accent-strong:#7e22ce; }
-[data-workspace="motion"]   { --accent:#ec4899; --accent-strong:#be185d; }
-[data-workspace="ui"]       { --accent:#22c55e; --accent-strong:#15803d; }
-[data-workspace="marca"]    { --accent:#f97316; --accent-strong:#c2410c; }
-[data-workspace="home"]     { --accent: var(--brand); --accent-strong: var(--brand-strong); }
+[data-workspace="foto"]     { --accent: var(--ws-foto);     --accent-strong: #266cdd; --accent-dark: #4e86e3; }
+[data-workspace="vector"]   { --accent: var(--ws-vector);   --accent-strong: #976817; --accent-dark: #de9822; }
+[data-workspace="revelado"] { --accent: var(--ws-revelado); --accent-strong: #1b7e73; --accent-dark: #24a899; }
+[data-workspace="video"]    { --accent: var(--ws-video);    --accent-strong: #9646e2; --accent-dark: #aa6ae7; }
+[data-workspace="motion"]   { --accent: var(--ws-motion);   --accent-strong: #d02c7d; --accent-dark: #dc5899; }
+[data-workspace="ui"]       { --accent: var(--ws-ui);       --accent-strong: #248146; --accent-dark: #32b562; }
+[data-workspace="marca"]    { --accent: var(--ws-marca);    --accent-strong: #b45819; --accent-dark: #e2772d; }
+[data-workspace="home"]     { --accent: var(--brand); --accent-strong: var(--brand-strong); --accent-dark: #a28df5; }
 :root[data-theme="light"] .app { --accent-text: var(--accent-strong); }
-:root[data-theme="dark"]  .app { --accent-text: var(--accent); }
-.app { --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent); --accent-ring: color-mix(in srgb, var(--accent) 38%, transparent); }
+:root[data-theme="dark"]  .app { --accent-text: var(--accent-dark, var(--accent)); }
+.app { --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); --accent-ring: color-mix(in srgb, var(--accent) 45%, transparent); }

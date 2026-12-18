@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useChrome } from "../chrome/chromeStore";
+import { useFlip } from "../chrome/flip";
 import { BLEND_MODES, type Layer } from "@estudio/document";
 import { useApp } from "../store";
 import { Icon } from "./Icon";
@@ -9,22 +11,33 @@ const BLEND_ES: Record<string, string> = {
   difference: "Diferencia", exclusion: "Exclusión", hue: "Tono", saturation: "Saturación", color: "Color", luminosity: "Luminosidad",
 };
 
-/** Sección plegable: las opciones avanzadas futuras pueden vivir en `<Section defaultOpen={false}>`. */
+/**
+ * Sección plegable con animación de altura/opacidad. Recuerda abierta/cerrada por espacio y título (chromeStore).
+ * Las opciones avanzadas futuras pueden vivir en `<Section defaultOpen={false}>`.
+ */
 export function Section({ title, children, actions, defaultOpen = true }: { title: string; children: React.ReactNode; actions?: React.ReactNode; defaultOpen?: boolean }) {
+  const ws = useApp((s) => s.workspace);
+  const key = `${ws}:${title}`;
+  const open = useChrome((s) => s.sections[key] ?? defaultOpen);
+  const setSection = useChrome((s) => s.setSection);
+  const id = useId();
   return (
-    <details className="side-section" open={defaultOpen}>
-      <summary>
-        <h3><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>{title}</h3>
-        {actions && <div className="side-actions" onClick={(e) => e.preventDefault()}>{actions}</div>}
-      </summary>
-      <div className="side-body">{children}</div>
-    </details>
+    <section className="side-section" data-open={open}>
+      <div className="side-head">
+        <button className="side-toggle" aria-expanded={open} aria-controls={id} onClick={() => setSection(key, !open)}>
+          <h3><Icon name="chevron" size={12} stroke={2.5} />{title}</h3>
+        </button>
+        {actions && <div className="side-actions">{actions}</div>}
+      </div>
+      <div className="side-collapse" id={id} inert={!open}><div className="side-collapse-in"><div className="side-body">{children}</div></div></div>
+    </section>
   );
 }
 
 export function LayersPanel() {
   const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, duplicateActive, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
+  const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
   if (!doc) return null;
   const active = doc.layers.find((l) => l.id === activeLayerId);
   const list = [...doc.layers].reverse();
@@ -58,10 +71,10 @@ export function LayersPanel() {
           </label>
         </div>
       )}
-      <ul className="layers">
+      <ul className="layers" ref={flip}>
         {list.length === 0 && <li className="empty">Sin capas. Usa el pincel, el texto o las formas, o importa una imagen.</li>}
         {list.map((l) => (
-          <li key={l.id} className={(l.id === activeLayerId ? "on " : "") + (dragId === l.id ? "dragging" : "")} draggable
+          <li key={l.id} data-flip={l.id} className={(l.id === activeLayerId ? "on " : "") + (dragId === l.id ? "dragging" : "")} draggable
             onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(l)} onClick={() => setActive(l.id)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />

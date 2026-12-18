@@ -1,23 +1,54 @@
+import { useLayoutEffect, useRef } from "react";
 import { useApp } from "../store";
 import { WORKSPACES } from "../workspaces";
 import { Icon } from "./Icon";
 import { fileActions, useFile } from "../fileStore";
 import { desktopFiles } from "../fileio";
 import { SaveStatus } from "./SaveStatus";
+import { Menu } from "../chrome/Menu";
+import { useChrome } from "../chrome/chromeStore";
+import { reducedMotion } from "../chrome/flip";
+
+/** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
+function useSwitcherPill(activeId: string | null) {
+  const nav = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  const prev = useRef<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const place = (animate: boolean) => {
+      const n = nav.current, p = pill.current; if (!n || !p) return;
+      const tab = activeId ? n.querySelector<HTMLElement>(`[data-ws="${activeId}"]`) : null;
+      if (!tab) { p.style.opacity = "0"; prev.current = null; return; }
+      const x = tab.offsetLeft, w = tab.offsetWidth;
+      p.style.width = w + "px"; p.style.transform = `translateX(${x}px)`; p.style.opacity = "1";
+      if (animate && prev.current && !reducedMotion() && (prev.current.x !== x || prev.current.w !== w)) {
+        p.animate([{ transform: `translateX(${prev.current.x}px) scaleX(${prev.current.w / w})` }, { transform: `translateX(${x}px) scaleX(1)` }], { duration: 280, easing: "cubic-bezier(.32,.72,0,1)" });
+      }
+      prev.current = { x, w };
+    };
+    place(true);
+    const re = () => place(false); window.addEventListener("resize", re);
+    return () => window.removeEventListener("resize", re);
+  }, [activeId]);
+  return { nav, pill };
+}
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg"): void }) {
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
   const setDialog = useFile((s) => s.setDialog);
+  const { panelCollapsed, togglePanel, setFocus } = useChrome();
   const inEditor = screen === "editor" && !!doc;
+  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null);
   return (
     <header className="topbar">
       <button className="brand" onClick={goHome} title="Inicio">
         <span className="logo" /> <span className="brand-name">Estudio</span>
       </button>
-      <nav className="switcher" aria-label="Espacios de trabajo">
+      <nav className="switcher" aria-label="Espacios de trabajo" ref={nav}>
+        <span className="ws-pill" ref={pill} aria-hidden />
         {WORKSPACES.map((w) => (
-          <button key={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
-            style={{ ["--ws" as string]: w.accent }} onClick={() => switchWorkspace(w.id)}
+          <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
+            style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={() => switchWorkspace(w.id)}
             title={w.tagline + (doc ? "" : " (crea o abre un proyecto primero)")}>
             <Icon name={w.icon} size={17} /> <span>{w.label}</span>
           </button>
@@ -29,32 +60,28 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <input className="doc-name" aria-label="Nombre del proyecto"
               onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
-            <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)"><Icon name="undo" /></button>
-            <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)"><Icon name="redo" /></button>
+            <button className="icon-btn" disabled={histIndex <= 0} onClick={undo} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
+            <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <SaveStatus />
             <button className="btn" onClick={onSave}><Icon name="save" size={16} /> Guardar</button>
             {desktopFiles() && (
-              <div className="menu">
-                <button className="btn" data-testid="cloud-menu"><Icon name="cloud" size={16} /> Nube</button>
-                <div className="menu-pop">
-                  <button onClick={() => setDialog("open")} data-testid="cloud-open-item">Abrir desde la nube…</button>
-                  <button onClick={() => setDialog("save")} data-testid="cloud-save-item">Guardar en la nube…</button>
-                  <button onClick={() => void fileActions.saveAs()} data-testid="save-as-item">Guardar como…</button>
-                </div>
-              </div>
+              <Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
+                { label: "Abrir desde la nube…", onClick: () => setDialog("open"), testid: "cloud-open-item" },
+                { label: "Guardar en la nube…", onClick: () => setDialog("save"), testid: "cloud-save-item" },
+                { label: "Guardar como…", onClick: () => void fileActions.saveAs(), testid: "save-as-item" },
+              ]} />
             )}
-            <div className="menu">
-              <button className="btn primary"><Icon name="download" size={16} /> Exportar</button>
-              <div className="menu-pop">
-                <button onClick={() => onExport("png")}>PNG (con transparencia)</button>
-                <button onClick={() => onExport("jpg")}>JPG (más ligero)</button>
-              </div>
-            </div>
+            <Menu primary trigger={<><Icon name="download" size={16} /> Exportar</>} items={[
+              { label: "PNG (con transparencia)", onClick: () => onExport("png") },
+              { label: "JPG (más ligero)", onClick: () => onExport("jpg") },
+            ]} />
+            <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
+            <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
         {!inEditor && desktopFiles() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
-        <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema">
+        <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema" aria-label="Cambiar tema">
           <Icon name={theme === "dark" ? "sun" : "moon"} />
         </button>
       </div>

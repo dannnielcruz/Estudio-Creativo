@@ -95,14 +95,19 @@ const P: Record<string, string> = {
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   dissolve: "M4 5h9v14H4z M11 5h9v14h-9z",
   wipe: "M4 5h16v14H4z M12 5v14 M4 9h8 M4 14h8",
+  sidebar: "M4 5h16v14H4z M15 5v14",
   slide: "M4 5h10v14H4z M14 5h6v14h-6z M16 12h2",
 };
 
-export function Icon({ name, size = 20, stroke = 1.8 }: { name: string; size?: number; stroke?: number }) {
+/**
+ * Sistema de íconos único: trazo 1.75, extremos redondos. Los trazos cerrados llevan la clase `c`:
+ * en estado activo (`.on`, `.active`, `[aria-pressed=true]`) se rellenan con un tono suave (ver chrome.css).
+ */
+export function Icon({ name, size = 20, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    <svg className="ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {(P[name] ?? "").split(" M").map((d, i) => <path key={i} d={(i ? "M" : "") + d} />)}
+      {(P[name] ?? "").split(" M").map((d, i) => { const path = (i ? "M" : "") + d; return <path key={i} d={path} className={/z\s*$/i.test(path) ? "c" : undefined} />; })}
     </svg>
   );
 }

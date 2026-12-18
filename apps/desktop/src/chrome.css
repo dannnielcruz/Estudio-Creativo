@@ -1,0 +1,94 @@
+/* ==========================================================================
+   Estudio · "Tinta y luz" · capa de interacción y primitivas del chrome
+   Reglas globales de estado (hover / press / foco) para TODO control clicable,
+   tooltips, burbuja de slider, secciones, panel colapsable y modo enfoque.
+   Regla de oro: en el chrome solo se animan `transform`/`scale` y `opacity`
+   (más color/sombra); nunca se anima el <canvas> por CSS.
+   ========================================================================== */
+
+/* ---- Foco: anillo de 3px, siempre visible con teclado ---- */
+:focus-visible { outline:var(--focus-w) solid color-mix(in srgb, var(--accent-text) 55%, transparent); outline-offset:1px; }
+input:focus-visible,select:focus-visible,textarea:focus-visible { outline:0; border-color:var(--accent-text); box-shadow:0 0 0 var(--focus-w) var(--accent-ring); }
+input[type=range]:focus-visible { box-shadow:none; outline:var(--focus-w) solid var(--accent-ring); border-radius:var(--r-sm); }
+
+/* ---- Estados de TODO lo clicable ---- */
+:where(button,[role=button],[role=tab],[role=menuitem],summary,select,label.swatch,.layers li,.history li,.tree-row,.media-card,.clip,.cloud-entry,.chipbtn,[data-clickable]) {
+  cursor:pointer; --press:.97;
+  transition:background-color var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out),border-color var(--t-hover) var(--ease-out),
+    box-shadow var(--t-select) var(--ease-out),scale var(--t-press) var(--ease-out),opacity var(--t-hover) var(--ease-out),filter var(--t-hover) var(--ease-out);
+}
+:where(button:disabled,select:disabled) { cursor:default; }
+:where(button,[role=button],[role=tab],[role=menuitem],select,.layers li,.history li,.tree-row,.media-card,.cloud-entry,.chipbtn,[data-clickable]):active:not(:disabled) { scale:var(--press); }
+/* Superficies grandes: el press se nota igual pero más contenido */
+:where(.card,.preset,.thumb,.recent,.cloud-card,.media-card,.preset-card,.tr-card,.chipcolor,.clip,.palette-card) { --press:.985; }
+/* Ícono: escala 1.04 al hover */
+:where(button,[role=button],[role=tab],[role=menuitem],summary) > svg,
+:where(button,[role=button],[role=tab],[role=menuitem]) > .ico { transition:scale var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out); }
+:where(button,[role=button],[role=tab],[role=menuitem]):hover:not(:disabled) > svg { scale:1.04; }
+:where(button,[role=button],[role=tab],[role=menuitem]):active:not(:disabled) > svg { scale:.97; }
+/* Activo con relleno suave en los trazos cerrados del ícono */
+.ico .c { transition:fill-opacity var(--t-select) var(--ease-out); fill:currentColor; fill-opacity:0; }
+:is(.on,.active,.lit,[aria-pressed=true],[aria-selected=true]) .ico .c { fill-opacity:.2; }
+/* Inputs, rangos y casillas */
+input[type=range]::-webkit-slider-thumb { transition:scale var(--t-hover) var(--ease-out),box-shadow var(--t-select) var(--ease-out); }
+input[type=range]:hover::-webkit-slider-thumb { scale:1.15; }
+input[type=range]:active::-webkit-slider-thumb { scale:1.35; box-shadow:0 0 0 6px var(--accent-soft); }
+input[type=range]::-moz-range-thumb { transition:transform var(--t-hover) var(--ease-out); }
+input[type=range]:active::-moz-range-thumb { transform:scale(1.35); }
+input[type=checkbox]:active,input[type=color]:active { scale:.94; }
+input[type=checkbox],input[type=color] { transition:scale var(--t-press) var(--ease-out),background-color var(--t-hover) var(--ease-out); }
+input[type=color]:hover { background:var(--surface2); }
+input[type=number]:active,input[type=text]:active,textarea:active { background:var(--surface); }
+select:active { background-color:var(--surface3); }
+
+/* ---- Tooltips propios con el atajo en pastilla ---- */
+.tip { position:fixed; z-index:200; transform:translate(-50%,0) scale(.96); transform-origin:top center; display:flex; align-items:center; gap:6px; padding:5px 9px; border-radius:var(--r-md); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow),var(--shadow); font-size:var(--fs-sm); font-weight:var(--fw-medium); color:var(--text); pointer-events:none; opacity:0; white-space:nowrap; transition:opacity var(--t-hover) var(--ease-out),transform var(--t-select) var(--ease-out); }
+.tip.above { transform:translate(-50%,-100%) scale(.96); transform-origin:bottom center; }
+.tip.show { opacity:1; transform:translate(-50%,0) scale(1); } .tip.above.show { transform:translate(-50%,-100%) scale(1); }
+.tip kbd,kbd { font-family:inherit; font-size:var(--fs-sm); line-height:1; padding:3px 6px; border-radius:var(--r-xs); background:var(--surface2); color:var(--text-2); box-shadow:inset 0 -1px 0 var(--border-strong); }
+.range-bubble { position:fixed; z-index:200; transform:translate(-50%,-100%) scale(.9); padding:3px 8px; border-radius:var(--r-pill); background:var(--text); color:var(--bg); font-size:var(--fs-sm); font-weight:var(--fw-semibold); font-variant-numeric:tabular-nums; pointer-events:none; opacity:0; transition:opacity var(--t-hover) var(--ease-out),transform var(--t-select) var(--ease-out); }
+.range-bubble.show { opacity:1; transform:translate(-50%,-100%) scale(1); }
+
+/* ---- Secciones plegables: altura + opacidad ---- */
+.side-section { padding:0 0 var(--sp-1); }
+.side-section + .side-section { border-top:1px solid var(--border); }
+.side-head { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); padding:0 var(--sp-3) 0 var(--sp-2); min-height:36px; }
+.side-toggle { flex:1; display:flex; align-items:center; min-height:var(--hit-min); padding:0 var(--sp-2); border-radius:var(--r-md); text-align:left; }
+.side-toggle:hover { background:var(--surface2); }
+.side-section h3 { margin:0; display:flex; align-items:center; gap:6px; font-size:var(--fs-sm); font-weight:var(--fw-semibold); text-transform:none; letter-spacing:0; color:var(--text-2); }
+.side-section h3 svg { transition:rotate var(--t-select) var(--ease-out); rotate:0deg; }
+.side-section[data-open="true"] h3 svg { rotate:90deg; }
+.side-toggle:hover h3 { color:var(--text); }
+.side-collapse { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows var(--t-panel) var(--ease-out),opacity var(--t-select) var(--ease-out); }
+.side-section[data-open="true"] > .side-collapse { grid-template-rows:1fr; opacity:1; }
+.side-collapse-in { overflow:hidden; min-height:0; }
+.side-body { padding:var(--sp-1) var(--sp-4) var(--sp-4); display:flex; flex-direction:column; gap:var(--sp-3); }
+
+/* ---- Islas: panel derecho colapsable + modo enfoque ---- */
+.sidepanel,.toolbar { transition:opacity var(--t-panel) var(--ease-out),transform var(--t-panel) var(--ease-out),display var(--t-panel) allow-discrete; }
+.app[data-panel="collapsed"] .sidepanel:not(.narrow):not(.ui-left):not(.vid-left):not(.motion-left),
+.app[data-focus="true"] :is(.sidepanel,.toolbar,.optionsbar,.ui-right) { opacity:0; transform:translateX(16px); pointer-events:none; display:none; }
+.app[data-focus="true"] :is(.toolbar,.sidepanel.narrow,.ui-left,.vid-left) { transform:translateX(-16px); }
+.topbar { transition:opacity var(--t-panel) var(--ease-out),transform var(--t-panel) var(--ease-out),display var(--t-panel) allow-discrete; }
+.app[data-focus="true"] .topbar { opacity:0; transform:translateY(-12px); pointer-events:none; display:none; }
+.focus-exit { position:fixed; top:var(--gap-island); right:var(--gap-island); z-index:60; opacity:0; transform:translateY(-6px); pointer-events:none; transition:opacity var(--t-panel) var(--ease-out),transform var(--t-panel) var(--ease-out); }
+.app[data-focus="true"] .focus-exit { opacity:1; transform:none; pointer-events:auto; }
+@starting-style { .app .sidepanel,.app .toolbar { opacity:0; transform:translateX(16px); } }
+
+/* ---- Entrada de cada espacio: fundido + escala .995 (solo el chrome; el lienzo no se anima) ---- */
+.app .ws :is(.sidepanel,.toolbar,.optionsbar,.statusbar,.ui-right) { animation:ws-in var(--t-space) var(--ease-out) both; }
+@keyframes ws-in { from { opacity:0; scale:.995; } }
+
+/* ---- Movimiento reducido: sin escalas ni desplazamientos, solo fundidos de 120ms ---- */
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:120ms !important; animation-iteration-count:1 !important; transition-duration:120ms !important; scroll-behavior:auto !important; }
+  :where(button,[role=button],[role=tab],[role=menuitem],select,.layers li,.history li,.tree-row,.media-card,.cloud-entry,.chipbtn,[data-clickable]):active:not(:disabled) { scale:1; }
+  :where(button,[role=button],[role=tab],[role=menuitem]):hover:not(:disabled) > svg,:where(button,[role=button],[role=tab]):active:not(:disabled) > svg { scale:1; }
+  input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb { scale:1; }
+  .tip,.tip.above,.tip.show,.tip.above.show,.range-bubble,.range-bubble.show { transform:translate(-50%,0); }
+  .tip.above,.tip.above.show,.range-bubble,.range-bubble.show { transform:translate(-50%,-100%); }
+  .menu-pop[data-open="true"],.card:hover,.chipcolor:hover { animation-name:none; transform:none; }
+  .app[data-focus="true"] :is(.sidepanel,.toolbar,.optionsbar,.ui-right,.topbar),.sidepanel,.toolbar,.focus-exit { transform:none; }
+  @keyframes ws-in { from { opacity:0; } }
+  @starting-style { .app .sidepanel,.app .toolbar { transform:none; } }
+}

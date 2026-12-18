@@ -7,8 +7,9 @@ import { HistoryPanel, LayersPanel, PropertiesPanel } from "../components/Panels
 export function PhotoWorkspace() {
   return (
     <div className="ws ws-photo">
-      <div className="photo-top"><PhotoMenus /><OptionsBar /></div>
+      <PhotoMenus />
       <div className="ws-body">
+        <OptionsBar />
         <Toolbar />
         <CanvasView />
         <aside className="sidepanel">

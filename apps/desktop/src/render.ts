@@ -417,6 +417,14 @@ export function hitPath(l: PathLayer, px: number, py: number, tol = 4): boolean 
   return hit && (!!l.stroke || !l.fill || tol > 0);
 }
 
+/** Documento ya compuesto en un lienzo (con transparencia). */
+export async function exportBitmap(doc: StudioDocument): Promise<HTMLCanvasElement> {
+  await ensureAssets(doc);
+  const c = createCanvas(doc.width, doc.height);
+  renderDocument(c.getContext("2d")!, doc);
+  return c;
+}
+
 export async function exportBlob(doc: StudioDocument, type: "image/png" | "image/jpeg", quality = 0.92): Promise<Blob> {
   await ensureAssets(doc);
   const c = createCanvas(doc.width, doc.height);

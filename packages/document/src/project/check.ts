@@ -240,7 +240,7 @@ function checkTracks(raw: unknown, path: string) {
       clips++;
       const p = `${path}[${i}].clips[${j}]`; const co = rec(c, p);
       if (clips > LIMITS.clipsTotal) throw new InvalidFileError("El proyecto supera el límite razonable de clips.", "too-large");
-      for (const k of ["start", "duration", "in", "volume", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
+      for (const k of ["start", "duration", "in", "volume", "speed", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
       if (co.id !== undefined) str(co, "id", p, undefined, 200);
       if (co.mediaId !== undefined && co.mediaId !== null) str(co, "mediaId", p, undefined, 200);
       if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title"] as const, "media");

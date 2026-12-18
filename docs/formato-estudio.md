@@ -1,4 +1,4 @@
-# Formato `.estudio` v13
+# Formato `.estudio` v14
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
@@ -28,7 +28,7 @@ proyecto.estudio
 
 ## Reglas de lectura
 
-- **Versión**: `version` entero ≥ 4 (la app abre de v4 a v13). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
+- **Versión**: `version` entero ≥ 4 (la app abre de v4 a v14). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
 - **Seguridad**: rutas solo `assets|thumbs|media/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
 - **Completitud**: cada `doc.assets[id]` necesita su archivo; cada capa raster con `assetId` necesita su asset. Los medios pueden faltar (se reconectan en lote).
 - **Errores**: siempre `InvalidFileError` con mensaje para la persona usuaria; ninguna excepción cruda llega a la interfaz.
@@ -47,6 +47,7 @@ proyecto.estudio
 | v10    | sin cambios de estructura; v11 añade `adjustsBelow` en capas de pintura sin imagen (`assetId: null`): capa de ajuste que aplica sus `adjustments` a todo lo de abajo. Opcional. Se abre y, al guardar, queda en v13 |
 | v11    | sin cambios de estructura; v12 añade `rotation` (grados) en capas de pintura con imagen: giro no destructivo alrededor del centro. Opcional. Se abre y, al guardar, queda en v12                                    |
 | v12    | sin cambios de estructura; v13 añade `smart` en capas de pintura con imagen: objeto inteligente (original incrustado, sin edición de píxeles). Opcional. Se abre y, al guardar, queda en v13                        |
+| v13    | sin cambios de estructura; v14 añade `speed` (0.25–4, opcional) en clips de video: velocidad de reproducción. Ausente = 1×; la `duration` del clip ya la incluye. No requiere migración.                            |
 | v6     | sin cambios de estructura; v7 añade, por capa, `fx` (estilos de capa: `shadow`, `glow`, `stroke`, cada uno con `enabled`), opcional. Se abre y, al guardar, queda en v7                                             |
 | v3     | mismo modelo, pero con las imágenes en base64 dentro del JSON → se extraen a `assets/`                                                                                                                              |
 

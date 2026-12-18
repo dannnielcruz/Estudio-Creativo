@@ -2,7 +2,7 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { audioGain, clipEnd, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { audioGain, clipEnd, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
 import { decodeBlob, loadImageFor, mediaBlob } from "./mediaStore";
@@ -41,7 +41,8 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     const step = 0.04; g.gain.setValueAtTime(audioGain(t, c, c.start + 1e-4), Math.max(0, c.start));
     for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(audioGain(t, c, x), x);
     g.gain.linearRampToValueAtTime(0, clipEnd(c));
-    src.start(c.start, c.in, c.duration);
+    const sp = clipSpeed(c); src.playbackRate.value = sp;
+    src.start(c.start, c.in, c.duration * sp);
   }
   return ctx.startRendering();
 }

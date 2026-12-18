@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
   BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
-  setAdjustment, clipValue, isClipAnimated, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
+  setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { endPatch, patchClip, patchTitle, setClipProp, setFps, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { endPatch, patchClip, patchTitle, setClipProp, setFps, setSpeed, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
@@ -134,6 +134,14 @@ export function Inspector() {
           <AnimSlider clip={clip} k="x" label="Posición X" min={-doc.width} max={doc.width} reset={0} />
           <AnimSlider clip={clip} k="y" label="Posición Y" min={-doc.height} max={doc.height} reset={0} />
           <AnimSlider clip={clip} k="rotation" label="Rotación" min={-180} max={180} reset={0} />
+        </Section>
+      )}
+      {m && m.kind !== "image" && (
+        <Section title="Velocidad">
+          <div className="seg sm" data-testid="speed-presets">
+            {[0.25, 0.5, 1, 2, 4].map((n) => <button key={n} className={Math.abs(clipSpeed(clip) - n) < 0.01 ? "on" : ""} data-testid={"speed-" + n} onClick={() => setSpeed(clip.id, n)}>{n}×</button>)}
+          </div>
+          <p className="vid-help">Cámara lenta o rápida. Al cambiarla, el clip dura más o menos en la línea de tiempo; el sonido cambia de velocidad sin cambiar de tono.</p>
         </Section>
       )}
       <Section title="Fundidos">

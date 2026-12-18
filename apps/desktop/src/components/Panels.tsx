@@ -166,7 +166,13 @@ export function PropertiesPanel() {
           <label className="opt">Color<input type="color" value={l.color} onChange={(e) => patchLayer(l.id, { color: e.target.value }, "Color de texto", true)} onBlur={() => useApp.getState().endPreview("Color de texto")} /></label></div>
         <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />
         <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
-        <div className="row"><button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
+        <div className="grid2">
+          <label className="opt">Interlineado<input type="number" step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onChange={(e) => patchLayer(l.id, { lineHeight: Math.min(10, Math.max(0.5, +e.target.value || 1.2)) } as Partial<Layer>, "Interlineado")} /></label>
+          <label className="opt">Espaciado<input type="number" step={1} min={-50} max={500} data-testid="text-ls" value={l.letterSpacing ?? 0} onChange={(e) => patchLayer(l.id, { letterSpacing: +e.target.value || 0 } as Partial<Layer>, "Espaciado de letras")} /></label>
+        </div>
+        <label className="opt">Giro (°)<input type="number" step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onChange={(e) => patchLayer(l.id, { rotation: +e.target.value || 0 } as Partial<Layer>, "Girar texto")} /></label>
+        <div className="row"><button className={"chip" + (l.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!l.underline} onClick={() => patchLayer(l.id, { underline: !l.underline } as Partial<Layer>, "Subrayado")}><u>S</u></button>
+          <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
       </>)}
       {l.kind === "shape" && (<>

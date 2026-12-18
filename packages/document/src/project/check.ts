@@ -161,7 +161,11 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
     case "text":
       return { ...base, kind: "text", text: str(l, "text", path, "", LIMITS.textLength), fontFamily: str(l, "fontFamily", path, "Inter, system-ui, sans-serif", 500),
         fontSize: num(l, "fontSize", path, 64, 1, 20000), bold: bool(l, "bold", path, false), italic: bool(l, "italic", path, false),
-        color: str(l, "color", path, "#111111", 200), align: oneOf(l, "align", path, ["left", "center", "right"] as const, "left") };
+        color: str(l, "color", path, "#111111", 200), align: oneOf(l, "align", path, ["left", "center", "right"] as const, "left"),
+        ...(l.lineHeight !== undefined ? { lineHeight: num(l, "lineHeight", path, 1.2, 0.5, 10) } : {}),
+        ...(l.letterSpacing !== undefined ? { letterSpacing: num(l, "letterSpacing", path, 0, -200, 1000) } : {}),
+        ...(l.underline === true ? { underline: true } : {}),
+        ...(l.rotation !== undefined ? { rotation: num(l, "rotation", path, 0, -3600, 3600) } : {}) };
     case "shape":
       return { ...base, kind: "shape", shape: oneOf(l, "shape", path, ["rect", "ellipse", "line"] as const, "rect"),
         width: num(l, "width", path, 0, -1e6, 1e6), height: num(l, "height", path, 0, -1e6, 1e6),

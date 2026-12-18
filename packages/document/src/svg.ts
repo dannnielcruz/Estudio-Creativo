@@ -65,8 +65,9 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
       const anchorAttr = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
       const w = Math.max(...lines.map((t) => t.length)) * l.fontSize * 0.55;
       const x = l.x + (l.align === "center" ? w / 2 : l.align === "right" ? w : 0);
-      const tsp = lines.map((t, i) => `<tspan x="${fmt(x)}" dy="${i ? fmt(l.fontSize * 1.2) : 0}">${esc(t)}</tspan>`).join("");
-      return `<text x="${fmt(x)}" y="${fmt(l.y + l.fontSize)}" font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchorAttr}${common(l)}>${tsp}</text>`;
+      const lh = l.fontSize * (l.lineHeight ?? 1.2);
+      const tsp = lines.map((t, i) => `<tspan x="${fmt(x)}" dy="${i ? fmt(lh) : 0}">${esc(t)}</tspan>`).join("");
+      return `<text x="${fmt(x)}" y="${fmt(l.y + l.fontSize)}" font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchorAttr}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${l.underline ? ` text-decoration="underline"` : ""}${l.rotation ? ` transform="rotate(${fmt(l.rotation)} ${fmt(l.x + w / 2)} ${fmt(l.y + (lines.length * lh) / 2)})"` : ""}${common(l)}>${tsp}</text>`;
     }
     const asset = l.assetId ? doc.assets[l.assetId] : undefined;
     if (!asset) return "";

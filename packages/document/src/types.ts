@@ -71,6 +71,13 @@ export interface TextLayer extends LayerBase {
   italic: boolean;
   color: string;
   align: "left" | "center" | "right";
+  /** Interlineado como múltiplo del tamaño (1.2 por defecto). */
+  lineHeight?: number;
+  /** Espaciado entre letras en px (0 por defecto). */
+  letterSpacing?: number;
+  underline?: boolean;
+  /** Giro libre en grados, alrededor del centro del texto. */
+  rotation?: number;
 }
 
 export type ShapeType = "rect" | "ellipse" | "line";

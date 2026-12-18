@@ -1,7 +1,7 @@
 import { unzipSync, zipSync, type Zippable } from "fflate";
 import type { StudioDocument } from "../types";
 import { pruneAssets } from "../document";
-import { FILE_FORMAT, FILE_VERSION } from "../serialize";
+import { FILE_FORMAT, FILE_VERSION, MIN_PACKAGE_VERSION } from "../serialize";
 import { InvalidFileError, NewerVersionError, assertSane, isImageMime, isRec, validateDocument } from "./check";
 import { bytesToDataUrl, dataUrlToBytes, sha256Hex } from "./base64";
 import { LIMITS } from "./limits";
@@ -125,7 +125,7 @@ function sniffOk(mime: string, b: Uint8Array): boolean {
 function readManifest(raw: unknown): Manifest {
   if (!isRec(raw) || raw.format !== FILE_FORMAT) throw new InvalidFileError("Este archivo no es un proyecto de Estudio Creativo.", "not-project");
   const v = raw.version;
-  if (typeof v !== "number" || !Number.isInteger(v) || v < FILE_VERSION) corrupt("El paquete está dañado: su manifiesto no indica una versión válida.");
+  if (typeof v !== "number" || !Number.isInteger(v) || v < MIN_PACKAGE_VERSION) corrupt("El paquete está dañado: su manifiesto no indica una versión válida.");
   const version = v as number;
   if (typeof raw.document !== "string" || !/^[A-Za-z0-9._-]{1,100}\.json$/.test(raw.document)) corrupt("El paquete está dañado: el manifiesto no apunta al documento.");
   if (!Array.isArray(raw.files) || raw.files.length > LIMITS.zipEntries) corrupt("El paquete está dañado: la lista de archivos no es válida.");
@@ -235,7 +235,8 @@ export async function readProjectPackage(bytes: Uint8Array): Promise<OpenedProje
   const missingMedia = Object.keys(doc.timeline.media).filter((id) => !have.has(id));
 
   return {
-    doc, media: out, missingMedia, warnings, migratedFrom: null,
+    doc, media: out, missingMedia, warnings,
+    migratedFrom: !newer && manifest.version < FILE_VERSION ? manifest.version : null,
     readOnly: newer ? { fileVersion: manifest.version, message: new NewerVersionError(manifest.version, FILE_VERSION).message } : null,
   };
 }

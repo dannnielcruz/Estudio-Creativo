@@ -49,3 +49,36 @@ export function proofImageData(data: Uint8ClampedArray, tolerance = 24): number 
 /** Texto corto «C 12 M 80 Y 0 K 3» (porcentajes). */
 export const cmykLabel = ({ c, m, y, k }: Cmyk) =>
   `C ${Math.round(c * 100)} M ${Math.round(m * 100)} Y ${Math.round(y * 100)} K ${Math.round(k * 100)}`;
+
+/**
+ * TIFF CMYK sin compresión (baseline, little-endian, un solo bloque) a partir de píxeles RGBA.
+ * Los píxeles transparentes se aplanan sobre blanco. El valor 255 es tinta completa. Conversión aproximada
+ * (sin perfil ICC); el archivo declara `InkSet` CMYK para que Photoshop, Affinity o InDesign lo abran como CMYK.
+ */
+export function encodeTiffCmyk(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number, dpi = 300): Uint8Array {
+  const dataLen = width * height * 4;
+  const entries = 13, ifdOff = 8, ifdLen = 2 + entries * 12 + 4;
+  const bpsOff = ifdOff + ifdLen, resOff = bpsOff + 8, dataOff = resOff + 16;
+  const out = new Uint8Array(dataOff + dataLen); const v = new DataView(out.buffer);
+  out[0] = 0x49; out[1] = 0x49; v.setUint16(2, 42, true); v.setUint32(4, ifdOff, true);
+  v.setUint16(ifdOff, entries, true);
+  let p = ifdOff + 2;
+  const tag = (id: number, type: 3 | 4 | 5, count: number, value: number) => {
+    v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true);
+    if (type === 3 && count === 1) v.setUint16(p + 8, value, true); else v.setUint32(p + 8, value, true);
+    p += 12;
+  };
+  tag(256, 4, 1, width); tag(257, 4, 1, height); tag(258, 3, 4, bpsOff); tag(259, 3, 1, 1); tag(262, 3, 1, 5);
+  tag(273, 4, 1, dataOff); tag(277, 3, 1, 4); tag(278, 4, 1, height); tag(279, 4, 1, dataLen);
+  tag(282, 5, 1, resOff); tag(283, 5, 1, resOff + 8); tag(296, 3, 1, 2); tag(332, 3, 1, 1);
+  v.setUint32(p, 0, true);
+  for (let i = 0; i < 4; i++) v.setUint16(bpsOff + i * 2, 8, true);
+  v.setUint32(resOff, dpi, true); v.setUint32(resOff + 4, 1, true); v.setUint32(resOff + 8, dpi, true); v.setUint32(resOff + 12, 1, true);
+  let o = dataOff;
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3] / 255;
+    const c = rgbToCmyk(rgba[i] * a + 255 * (1 - a), rgba[i + 1] * a + 255 * (1 - a), rgba[i + 2] * a + 255 * (1 - a));
+    out[o++] = Math.round(c.c * 255); out[o++] = Math.round(c.m * 255); out[o++] = Math.round(c.y * 255); out[o++] = Math.round(c.k * 255);
+  }
+  return out;
+}

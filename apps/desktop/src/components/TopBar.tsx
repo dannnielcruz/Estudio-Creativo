@@ -34,7 +34,7 @@ function useSwitcherPill(activeId: string | null) {
   return { nav, pill };
 }
 
-export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg"): void }) {
+export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg" | "tiff"): void }) {
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
   const setDialog = useFile((s) => s.setDialog);
   const { panelCollapsed, togglePanel, setFocus } = useChrome();
@@ -77,6 +77,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <Menu primary trigger={<><Icon name="download" size={16} /> Exportar</>} items={[
               { label: "PNG (con transparencia)", onClick: () => onExport("png") },
               { label: "JPG (más ligero)", onClick: () => onExport("jpg") },
+              { label: "TIFF CMYK (imprenta, aproximado)", onClick: () => onExport("tiff"), testid: "export-tiff" },
             ]} />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>

@@ -14,7 +14,8 @@ import { VideoWorkspace } from "./video/VideoWorkspace";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { ContentWorkspace } from "./content/ContentWorkspace";
 import { MotionWorkspace } from "./workspaces/MotionWorkspace";
-import { exportBlob } from "./render";
+import { exportBitmap, exportBlob } from "./render";
+import { encodeTiffCmyk } from "@estudio/document";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
@@ -59,10 +60,21 @@ export default function App() {
 
   const onSave = useCallback(() => fileActions.save(), []);
 
-  const onExport = useCallback(async (t: "png" | "jpg") => {
+  const onExport = useCallback(async (t: "png" | "jpg" | "tiff") => {
     const d = useApp.getState().doc; if (!d) return;
-    if (useApp.getState().workspace === "ui" && d.ui) { await exportSelectedFrame(t); return; }
+    if (useApp.getState().workspace === "ui" && d.ui) {
+      if (t === "tiff") useApp.getState().toast("TIFF CMYK es para imágenes de Foto; en UI exporta PNG, JPG o SVG.", "info");
+      else await exportSelectedFrame(t);
+      return;
+    }
     try {
+      if (t === "tiff") {
+        const flat = await exportBitmap(d);
+        const px = flat.getContext("2d")!.getImageData(0, 0, flat.width, flat.height);
+        const blob = new Blob([encodeTiffCmyk(px.data, flat.width, flat.height) as BlobPart], { type: "image/tiff" });
+        if (await saveFile({ blob, defaultName: `${d.name}.tif`, filterName: "TIFF CMYK", extensions: ["tif"] })) useApp.getState().toast("Exportado como TIFF CMYK (conversión aproximada, sin perfil ICC)");
+        return;
+      }
       const blob = await exportBlob(d, t === "png" ? "image/png" : "image/jpeg");
       if (await saveFile({ blob, defaultName: `${d.name}.${t}`, filterName: t.toUpperCase(), extensions: [t] })) useApp.getState().toast(`Exportado como ${t.toUpperCase()}`);
     } catch { useApp.getState().toast("No se pudo exportar.", "error"); }

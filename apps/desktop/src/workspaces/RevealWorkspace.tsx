@@ -45,7 +45,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     const z = Math.min((el.clientWidth - 60) / W, (el.clientHeight - 128) / H, 4);
     setView({ zoom: z, panX: (el.clientWidth - W * z) / 2, panY: (el.clientHeight - 48 - H * z) / 2, fitted: true });
   }, [W, H, setView]);
-  useEffect(() => { if (view.fitted) fit(); }, [layer.id, W, H, fit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (view.fitted) fit(); }, [layer.id, W, H, fit]);  
   useEffect(() => {
     const ro = new ResizeObserver(() => { if (useApp.getState().wsUi.revelado.view.fitted) fit(); });
     if (vp.current) ro.observe(vp.current);
@@ -66,7 +66,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
       clearTimeout(histTimer.current);
       histTimer.current = window.setTimeout(() => onHist(histogramOf(a, 200)), 60);
     });
-  }, [key, bmp, layer.assetId, Math.round(view.zoom * 20), W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, bmp, layer.assetId, Math.round(view.zoom * 20), W, H]);  
 
   // Antes/después temporal con la tecla \
   useEffect(() => {
@@ -131,7 +131,7 @@ function Thumb({ layer, active, onClick }: { layer: RasterLayer; active: boolean
     const out = createCanvas(tmp.width, tmp.height);
     developInto(out, tmp, layer.adjustments ?? defaultAdjustments(), { maxSize: 400 });
     c.width = out.width; c.height = out.height; c.getContext("2d")!.drawImage(out, 0, 0);
-  }, [bmp, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bmp, key]);  
   const edited = !!layer.adjustments && !isNeutral(layer.adjustments);
   return (
     <button className={"film-thumb" + (active ? " on" : "")} onClick={onClick} title={layer.name} data-layer={layer.id}>
@@ -150,7 +150,7 @@ export function RevealWorkspace() {
   const layer = images.find((l) => l.id === activeId) ?? images.at(-1);
 
   useEffect(() => { if (doc) void ensureAssets(doc); }, [doc]);
-  useEffect(() => { if (layer && layer.id !== activeId) useApp.setState({ activeLayerId: layer.id }); }, [layer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (layer && layer.id !== activeId) useApp.setState({ activeLayerId: layer.id }); }, [layer?.id]);  
 
   const app = useApp.getState();
   const reset = () => { if (layer) app.commit("Restablecer revelado", (d) => setLayerAdjustments(d, layer.id, undefined)); };

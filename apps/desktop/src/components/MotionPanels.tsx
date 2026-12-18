@@ -20,7 +20,7 @@ export function NumField({ value, onCommit, step = 1, min, max, width = 64, suff
   const fmt = (v: number) => String(+v.toFixed(decimals));
   const [text, setText] = useState(fmt(value));
   const editing = useRef(false);
-  useEffect(() => { if (!editing.current) setText(fmt(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editing.current) setText(fmt(value)); }, [value]);  
   const commit = () => {
     editing.current = false;
     const n = parseFloat(text.replace(",", "."));

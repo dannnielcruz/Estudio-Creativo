@@ -9,6 +9,16 @@
     "test": "pnpm --filter @estudio/document test",
     "typecheck": "pnpm -r typecheck",
     "tauri:dev": "pnpm --filter @estudio/desktop tauri dev",
-    "tauri:build": "pnpm --filter @estudio/desktop tauri build"
-  }
+    "tauri:build": "pnpm --filter @estudio/desktop tauri build",
+    "lint": "tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "e2e": "playwright test --trace off",
+    "test:all": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "^3.10.3"
+  },
+  "type": "module"
 }

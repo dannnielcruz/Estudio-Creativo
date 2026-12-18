@@ -7,7 +7,7 @@ export function useLive(label: string) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); const dirty = useRef(false);
   const end = () => { clearTimeout(timer.current); if (dirty.current) { dirty.current = false; endPreviewUi(label); } };
   const live = (fn: () => void) => { dirty.current = true; fn(); clearTimeout(timer.current); timer.current = setTimeout(end, 700); };
-  useEffect(() => () => end(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => end(), []);  
   return { live, end };
 }
 

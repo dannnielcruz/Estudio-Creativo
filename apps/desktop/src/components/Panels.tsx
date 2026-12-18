@@ -195,7 +195,8 @@ export function PropertiesPanel() {
       </>)}
       {l.kind === "raster" && l.adjustsBelow && <p className="hint">Capa de ajuste: afecta a todas las capas de abajo. Pinta su máscara para limitar dónde.</p>}
       {l.kind === "raster" && l.assetId && <label className="opt">Giro (°)<input type="number" step={1} min={-360} max={360} data-testid="raster-rot" value={l.rotation ?? 0} onChange={(e) => patchLayer(l.id, { rotation: +e.target.value || undefined } as Partial<Layer>, "Girar capa")} /></label>}
-      {l.kind === "raster" && !l.adjustsBelow && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
+      {l.kind === "raster" && l.smart && <p className="hint" data-testid="smart-hint">Objeto inteligente: conserva la imagen original; transforma, ajusta y aplica estilos sin perder calidad.</p>}
+      {l.kind === "raster" && !l.adjustsBelow && !l.smart && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
       {l.kind === "raster" && l.assetId && <button className="btn sm" onClick={() => useApp.getState().switchWorkspace("revelado")}>{l.adjustments ? "Editar en Revelado" : "Revelar esta foto"}</button>}
     </Section>
     {workspace === "foto" && <AdjustSection l={l} />}

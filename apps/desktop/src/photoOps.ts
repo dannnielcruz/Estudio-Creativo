@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { addAsset, sharpen, resizeCanvas, resizeImage, updateLayer, type Anchor9, type RasterLayer } from "@estudio/document";
 import { useApp } from "./store";
+import { blockSmart } from "./smartOps";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap } from "./render";
 
@@ -13,6 +14,7 @@ function activeRaster(): RasterLayer | null {
   const l = st.doc?.layers.find((x) => x.id === st.activeLayerId);
   if (!l || l.kind !== "raster") { st.toast("Selecciona una capa de pintura.", "error"); return null; }
   if (l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
+  if (blockSmart(l)) return null;
   if (!l.assetId) { st.toast("La capa está vacía.", "info"); return null; }
   return l;
 }

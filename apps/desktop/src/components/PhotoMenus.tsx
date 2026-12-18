@@ -4,6 +4,7 @@ import { Menu } from "../chrome/Menu";
 import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
+import { convertToSmart, releaseSmart, replaceSmartContent } from "../smartOps";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 
@@ -21,6 +22,9 @@ export function PhotoMenus() {
         const lay = doc.layers.find((x) => x.id === activeId);
         return (
           <Menu testid="layer-menu" trigger={<>Capa</>} items={[
+            { label: "Convertir en objeto inteligente", onClick: convertToSmart, testid: "layer-smart", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.smart },
+            { label: "Reemplazar contenido…", onClick: () => void replaceSmartContent(), testid: "layer-smart-replace", disabled: !(lay?.kind === "raster" && lay.smart) },
+            { label: "Rasterizar objeto inteligente", onClick: releaseSmart, testid: "layer-smart-release", disabled: !(lay?.kind === "raster" && lay.smart) },
             { label: "Nueva capa de ajuste", onClick: () => addAdjustLayer(), testid: "layer-new-adjust" },
             { label: "Añadir máscara (mostrar todo)", onClick: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
             { label: "Añadir máscara (ocultar todo)", onClick: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },

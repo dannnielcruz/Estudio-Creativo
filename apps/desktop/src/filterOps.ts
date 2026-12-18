@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { addAsset, applyFilter, updateLayer, type FilterId, type Layer, type RasterLayer } from "@estudio/document";
 import { useApp } from "./store";
+import { blockSmart } from "./smartOps";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap, layerBounds, renderLayers, setPreview } from "./render";
 import { maskInto } from "./selectionOps";
@@ -14,6 +15,7 @@ export function filterTarget(): RasterLayer | null {
   if (!l) { st.toast("Selecciona una capa.", "info"); return null; }
   if (l.kind !== "raster") { st.toast("Los filtros trabajan sobre píxeles: usa Capa › Rasterizar capa.", "info"); return null; }
   if (l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
+  if (blockSmart(l)) return null;
   if (!l.assetId) { st.toast("La capa está vacía.", "info"); return null; }
   return l;
 }

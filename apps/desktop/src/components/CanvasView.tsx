@@ -9,6 +9,7 @@ import { Rulers, guideKey } from "./Rulers";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
+import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
@@ -172,6 +173,7 @@ export function CanvasView() {
     if (l && l.kind !== "raster") { st.toast("Esta capa no es de pintura. Se creó una capa nueva.", "info"); l = undefined; }
     if (l && l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
     if (l?.kind === "raster" && l.rotation) { st.toast("La capa está girada: aplica el giro (Capa → Rasterizar capa) para pintar.", "info"); return null; }
+    if (blockSmart(l)) return null;
     if (!l || l.kind !== "raster") { const id = st.addPaintLayer(); l = useApp.getState().doc!.layers.find((x) => x.id === id); }
     return (l as RasterLayer) ?? null;
   };
@@ -181,6 +183,7 @@ export function CanvasView() {
     const st = useApp.getState();
     const l = st.doc!.layers.find((x) => x.id === st.activeLayerId);
     if (l?.kind === "raster" && l.rotation) { st.toast("La capa está girada: aplica el giro (Capa → Rasterizar capa) para pintar.", "info"); return null; }
+    if (blockSmart(l) && !(st.editTarget === "mask" && l?.mask)) return null;
     if (l?.kind === "raster" && l.adjustsBelow && !(st.editTarget === "mask" && l.mask)) { st.toast("Una capa de ajuste solo se pinta en su máscara.", "error"); return null; }
     if (st.editTarget === "mask" && l?.mask) {
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }

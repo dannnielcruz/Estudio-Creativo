@@ -57,3 +57,55 @@ test.describe("escuela", () => {
     await expect(page.getByTestId("teacher")).toBeHidden();
   });
 });
+
+test.describe("escuela: cursos de medios", () => {
+  const start = async (page: any, id: string) => {
+    await page.getByTestId("school-open").click();
+    await page.getByTestId(`lesson-${id}`).click();
+    await page.getByTestId("school-start").click();
+  };
+
+  test("Vectorizar detecta las capas de trazado nuevas", async ({ page }) => {
+    const errors = await boot(page);
+    await start(page, "vectorizar-logo");
+    await expect(page.getByTestId("teacher-say")).toContainText("Vectorizar capa");
+    await page.waitForTimeout(500);
+    await page.evaluate(async () => {
+      const m: any = await import(/* @vite-ignore */ "/src/traceOps.ts");
+      (window as any).__n = m.vectorizeActive({ colors: 4 });
+    });
+    await expect(page.getByTestId("teacher-say")).toContainText("Vector", { timeout: 5000 });
+    await switchTo(page, "Vector");
+    await expect(page.getByTestId("teacher-say")).toContainText("color");
+    expect(errors).toEqual([]);
+  });
+
+  test("Motion detecta fotogramas clave", async ({ page }) => {
+    await boot(page);
+    await start(page, "motion-keyframes");
+    await expect(page.getByTestId("teacher-say")).toContainText("cronómetro");
+    const key = (t: number) =>
+      page.evaluate(
+        async ([DOC, t]) => {
+          const D: any = await import(/* @vite-ignore */ DOC as string);
+          const st = (window as any).__studio.useApp.getState();
+          const id = st.doc.layers[0].id;
+          st.commit("Fotograma", (d: any) => D.toggleKeyframe(d, null, id, "x", t));
+        },
+        [DOC, t] as const,
+      );
+    await key(0);
+    await expect(page.getByTestId("teacher-say")).toContainText("otro momento");
+    await key(2);
+    await expect(page.getByTestId("teacher-say")).toContainText("suavizado");
+  });
+
+  test("Video detecta títulos añadidos", async ({ page }) => {
+    await boot(page);
+    await start(page, "video-titulos");
+    await expect(page.getByTestId("teacher-say")).toContainText("Títulos");
+    await page.getByRole("tab", { name: "Títulos" }).click();
+    await page.getByText("Título grande").first().click();
+    await expect(page.getByTestId("teacher-say")).toContainText("segundo título", { timeout: 5000 });
+  });
+});

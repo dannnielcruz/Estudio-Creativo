@@ -34,6 +34,7 @@ describe("buscador inteligente", () => {
     ["offset path", "vector.desplazar"],
     ["poner bandera en el video", "video.marcador"],
     ["dehaze", "revelado.local"],
+    ["pincel con estabilizador para lineas limpias", "foto.pinceles"],
     ["oscurecer solo el cielo", "revelado.ajustes-locales"],
     ["cambiar el texto del boton en cada instancia", "tema.ui.propiedades"],
     ["hacer transparente el fondo", "ia.quitar-fondo"],

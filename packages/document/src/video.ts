@@ -1,5 +1,7 @@
 import { uid } from "./ids";
 import { clampNum, newKeyframe, removeKeyAt, snapTime, upsertKey, valueAtTrack, type Keyframe } from "./keyframes";
+import { sanitizeBlend, sanitizeChroma, sanitizeCrop, sanitizeMarkers, type ClipChroma, type ClipCrop, type TimelineMarker } from "./videofx";
+import type { BlendMode } from "./types";
 import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
 
@@ -76,6 +78,12 @@ export interface VClip {
   adjustments?: Adjustments;
   /** LUT de color del proyecto aplicada al clip. */
   lut?: ClipLut;
+  /** Modo de mezcla sobre las pistas de abajo (ausente = normal). */
+  blend?: BlendMode;
+  /** Recorte de los lados del fotograma (fracciones). */
+  crop?: ClipCrop;
+  /** Croma: quita un color y deja transparencia. */
+  chroma?: ClipChroma;
   transition?: VTransition;
   title?: TitleStyle;
   /** Animación del clip. Ausente = valores fijos. */
@@ -99,6 +107,8 @@ export interface VideoProject {
   media: Record<string, MediaItem>;
   /** LUT 3D del proyecto (`.cube` importados). */
   luts?: Record<string, LutItem>;
+  /** Marcadores de la línea de tiempo. */
+  markers?: TimelineMarker[];
   /** Pistas de video de abajo hacia arriba (la última se dibuja encima), luego las de audio. */
   tracks: VTrack[];
 }
@@ -132,8 +142,8 @@ const viewCache = new WeakMap<VTrack[], VideoProject>();
 export function getVideo(doc: StudioDocument): VideoProject {
   const tl = doc.timeline;
   const hit = viewCache.get(tl.tracks);
-  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts) return hit;
-  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}) };
+  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts && hit.markers === tl.markers) return hit;
+  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}), ...(tl.markers ? { markers: tl.markers } : {}) };
   viewCache.set(tl.tracks, view);
   return view;
 }
@@ -143,8 +153,8 @@ export function updateVideo(doc: StudioDocument, fn: (v: VideoProject) => VideoP
   const cur = getVideo(doc); const next = fn(cur);
   if (next === cur) return doc;
   viewCache.set(next.tracks, next);
-  const { luts: _l, ...tl } = doc.timeline; void _l;
-  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}) }, updatedAt: Date.now() };
+  const { luts: _l, markers: _m, ...tl } = doc.timeline; void _l; void _m;
+  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}), ...(next.markers?.length ? { markers: next.markers } : {}) }, updatedAt: Date.now() };
 }
 
 export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip> = {}): VClip {
@@ -644,7 +654,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), lut: sanitizeClipLut(c.lut),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma),
       })),
     }))
     : base.tracks;

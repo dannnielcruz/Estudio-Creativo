@@ -12,6 +12,7 @@ export * from "./ids";
 export * from "./path";
 export * from "./boolean";
 export * from "./pathops";
+export * from "./videofx";
 export * from "./vector";
 export * from "./svg";
 export * from "./develop";

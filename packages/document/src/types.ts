@@ -194,6 +194,8 @@ export interface Timeline {
   activeComp: string;
   /** LUT 3D de color del proyecto (Video), por id. */
   luts?: Record<string, LutItem>;
+  /** Marcadores de la línea de tiempo (Video). */
+  markers?: import("./videofx").TimelineMarker[];
 }
 
 

@@ -1,6 +1,6 @@
 import {
-  applyLut, audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
-  type FrameItem, type LutItem, type VClip, type VideoProject,
+  applyChroma, applyLut, audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
+  type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
 import { createCanvas } from "../render";
@@ -81,6 +81,18 @@ function graded(src: CanvasImageSource, sw: number, sh: number, lut: LutItem, am
   return scratchLut;
 }
 
+let scratchKey: HTMLCanvasElement | null = null;
+
+/** Quita el color clave del fotograma (en un lienzo de trabajo reducido). */
+function keyed(src: CanvasImageSource, sw: number, sh: number, chroma: ClipChroma, maxW: number): HTMLCanvasElement {
+  const k = Math.min(1, maxW / Math.max(sw, sh)); const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  scratchKey ??= createCanvas(w, h);
+  if (scratchKey.width !== w || scratchKey.height !== h) { scratchKey.width = w; scratchKey.height = h; }
+  const c = scratchKey.getContext("2d", { willReadFrequently: true })!; c.clearRect(0, 0, w, h); c.drawImage(src, 0, 0, w, h);
+  const img = c.getImageData(0, 0, w, h); applyChroma(img.data, chroma); c.putImageData(img, 0, 0);
+  return scratchKey;
+}
+
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
   const t = clip.title!; ctx.font = `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
   const lines = t.text.split("\n"); const lh = t.fontSize * 1.2;
@@ -125,7 +137,9 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
       source = d; sw = d.width; sh = d.height;
     }
   }
+  if (c.kind === "media" && source && c.chroma) { const d = keyed(source, sw, sh, c.chroma, Math.max(W, H) * 1.25); source = d; sw = d.width; sh = d.height; }
   ctx.save();
+  if (c.blend) ctx.globalCompositeOperation = c.blend as GlobalCompositeOperation;
   const tr = it.transition;
   if (tr?.type === "wipe") { ctx.beginPath(); ctx.rect(0, 0, W * tr.progress, H); ctx.clip(); }
   const slide = tr?.type === "slide" ? (1 - tr.progress) * W : 0;
@@ -136,8 +150,10 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
   if (c.kind === "title") { drawTitle(ctx, c); }
   else if (source) {
     // Ajuste "contener" dentro del cuadro del proyecto (en unidades de proyecto)
-    const pw = W / k, ph = H / k; const fit = Math.min(pw / sw, ph / sh);
-    ctx.drawImage(source, (-sw * fit) / 2, (-sh * fit) / 2, sw * fit, sh * fit);
+    const cr = c.crop ?? { l: 0, t: 0, r: 0, b: 0 };
+    const cw = sw * (1 - cr.l - cr.r), ch = sh * (1 - cr.t - cr.b);
+    const pw = W / k, ph = H / k; const fit = Math.min(pw / cw, ph / ch);
+    ctx.drawImage(source, cr.l * sw, cr.t * sh, cw, ch, (-cw * fit) / 2, (-ch * fit) / 2, cw * fit, ch * fit);
   }
   ctx.restore();
 }

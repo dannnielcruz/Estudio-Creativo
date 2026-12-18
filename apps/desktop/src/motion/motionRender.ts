@@ -1,5 +1,5 @@
 import {
-  resolveFrame, type Composition, type Layer, type Resolved, type StudioDocument, type TextLayer,
+  resolveFrame, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { createCanvas, fontString, layerBounds, renderLayers, textMetrics } from "../render";
 
@@ -29,6 +29,44 @@ export function styledLayer(l: Layer, r: Resolved): Layer {
   return out;
 }
 
+function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved) {
+  ctx.save();
+  ctx.transform(...r.matrix);
+  const sl = styledLayer(l, r);
+  if (sl.kind === "text" && r.reveal < 1) {
+    ctx.globalAlpha = sl.opacity;
+    ctx.globalCompositeOperation = sl.blendMode === "normal" ? "source-over" : (sl.blendMode as GlobalCompositeOperation);
+    drawRevealText(ctx, sl, r.reveal);
+  } else renderLayers(ctx, { ...doc, layers: [sl] });
+  ctx.restore();
+}
+
+/** Convierte el lienzo en una máscara de alfa según el modo (la luminosidad pondera por alfa). */
+function toMatteAlpha(c: HTMLCanvasElement, mode: MatteMode) {
+  const x = c.getContext("2d")!;
+  const img = x.getImageData(0, 0, c.width, c.height); const d = img.data;
+  const luma = mode === "luma" || mode === "lumaInv", inv = mode === "alphaInv" || mode === "lumaInv";
+  for (let i = 0; i < d.length; i += 4) {
+    let a = d[i + 3] / 255;
+    if (luma) a *= (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    if (inv) a = 1 - a;
+    d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = Math.round(a * 255);
+  }
+  x.putImageData(img, 0, 0);
+}
+
+/** Dibuja `l` recortada por su mate de pista: capa y fuente en lienzos temporales con la misma transformación. */
+function drawWithMatte(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, src: Layer | null, sr: Resolved | undefined, mode: MatteMode) {
+  const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform();
+  const a = createCanvas(w, h), b = createCanvas(w, h);
+  const ax = a.getContext("2d")!, bx = b.getContext("2d")!;
+  ax.setTransform(tf); drawResolved(ax, doc, l, r);
+  if (src && sr && sr.visible && sr.opacity > 0) { bx.setTransform(tf); drawResolved(bx, doc, src, sr); }
+  toMatteAlpha(b, mode);
+  ax.setTransform(1, 0, 0, 1, 0, 0); ax.globalCompositeOperation = "destination-in"; ax.drawImage(b, 0, 0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.drawImage(a, 0, 0); ctx.restore();
+}
+
 export interface FrameOptions { transparent?: boolean; only?: string | null }
 
 /** Dibuja la composición en el instante `t` (coordenadas de documento; el contexto puede venir escalado). */
@@ -39,19 +77,17 @@ export function renderMotionFrame(ctx: CanvasRenderingContext2D, doc: StudioDocu
   if (doc.background && !opts.transparent) { ctx.fillStyle = doc.background; ctx.fillRect(0, 0, doc.width, doc.height); }
   ctx.beginPath(); ctx.rect(0, 0, doc.width, doc.height); ctx.clip();
   const res = resolveFrame(doc, comp, t, layerBounds);
+  const hidden = new Set<string>();
+  for (const l of doc.layers) { const m = comp.anims[l.id]?.matte; if (m && doc.layers.some((x) => x.id === m.layerId)) hidden.add(m.layerId); }
   for (const l of doc.layers) {
     if (opts.only && l.id !== opts.only) continue;
+    if (hidden.has(l.id) && !opts.only) continue;
     const r = res.get(l.id);
     if (!r || !r.visible || r.opacity <= 0) continue;
-    ctx.save();
-    ctx.transform(...r.matrix);
-    const sl = styledLayer(l, r);
-    if (sl.kind === "text" && r.reveal < 1) {
-      ctx.globalAlpha = sl.opacity;
-      ctx.globalCompositeOperation = sl.blendMode === "normal" ? "source-over" : (sl.blendMode as GlobalCompositeOperation);
-      drawRevealText(ctx, sl, r.reveal);
-    } else renderLayers(ctx, { ...doc, layers: [sl] });
-    ctx.restore();
+    const m = comp.anims[l.id]?.matte;
+    const src = m ? doc.layers.find((x) => x.id === m.layerId) ?? null : null;
+    if (m && src && !opts.only) drawWithMatte(ctx, doc, l, r, src, res.get(src.id), m.mode);
+    else drawResolved(ctx, doc, l, r);
   }
   ctx.restore();
 }

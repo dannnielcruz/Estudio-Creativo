@@ -7,7 +7,7 @@ Auditoría rápida (2026-12-18) de los demás espacios contra la visión (Illust
 | 1   | Vector  | Máscara de recorte y estilos de capa (sombra, brillo, trazo) en objetos vectoriales         | Alto       | S        | **Hecho** (bloque 19; el SVG exportado no los incluye)   |
 | 2   | Vector  | Texto sobre trazado                                                                         | Medio–alto | M        | pendiente                                                |
 | 3   | Vector  | Patrones de relleno y pinceles de arte                                                      | Medio      | M–L      | pendiente                                                |
-| 4   | Motion  | Máscaras y mates de pista (track matte) por capa; la máscara de capa ya existe en el modelo | Alto       | M        | pendiente                                                |
+| 4   | Motion  | Máscaras y mates de pista (track matte) por capa; la máscara de capa ya existe en el modelo | Alto       | M        | hecho (ADR 0018)                                         |
 | 5   | Motion  | Efectos animables (desenfoque, sombra) como propiedades con fotogramas clave                | Alto       | M–L      | pendiente                                                |
 | 6   | Video   | Velocidad del clip (cámara lenta/rápida) y remapeo de tiempo                                | Alto       | M        | hecho (#54; remapeo de tiempo con curva sigue pendiente) |
 | 7   | Video   | Subtítulos y rótulos de texto sincronizados (importar/exportar SRT)                         | Medio–alto | M        | pendiente                                                |

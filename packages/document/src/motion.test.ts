@@ -4,7 +4,7 @@ import {
   createDocument, deleteKeyframes, duplicateComposition, encodeApng, exportLottie, GifEncoder, getMotion, activeComp,
   linePath, lzwEncode, mixColor, motionPath, moveKeyframes, newLayerAnim, newPathLayer, newShapeLayer, newTextLayer,
   numAt, parseDocument, pathSampler, removeComposition, resolveFrame, serializeDocument, setKeyframeEase, setParent,
-  setPropValue, toggleAnimated, toggleKeyframe, updateComposition, valueAt, crc32, isAnimated, type StudioDocument,
+  setPropValue, setMatte, toggleAnimated, toggleKeyframe, updateComposition, valueAt, crc32, isAnimated, type StudioDocument,
   withComp,
 } from "./index";
 
@@ -398,4 +398,22 @@ describe("APNG", () => {
   });
   it("crc32 conocido", () => { expect(crc32(Uint8Array.from([..."123456789"].map((c) => c.charCodeAt(0))))).toBe(0xcbf43926); });
   it("rechaza PNG inválidos", () => { expect(() => encodeApng([new Uint8Array(10)], 30)).toThrow(); });
+});
+
+describe("mates de pista", () => {
+  it("asigna, evita ciclos y se conserva al guardar", () => {
+    const { d, a, b } = setup();
+    let x = setMatte(d, null, a.id, { layerId: b.id, mode: "luma" });
+    expect(comp(x).anims[a.id].matte).toEqual({ layerId: b.id, mode: "luma" });
+    expect(setMatte(x, null, b.id, { layerId: a.id, mode: "alpha" })).toBe(x);
+    expect(setMatte(x, null, a.id, { layerId: a.id, mode: "alpha" })).toBe(x);
+    const back = parseDocument(serializeDocument(x));
+    expect(comp(back).anims[a.id].matte).toEqual({ layerId: b.id, mode: "luma" });
+    expect(comp(setMatte(x, null, a.id, null)).anims[a.id].matte).toBeUndefined();
+  });
+  it("Lottie avisa que no exporta mates", () => {
+    const { d, a, b } = setup();
+    const x = setMatte(d, null, a.id, { layerId: b.id, mode: "alpha" });
+    expect(exportLottie(x, comp(x)).warnings.some((w) => w.includes("mate"))).toBe(true);
+  });
 });

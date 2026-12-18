@@ -124,6 +124,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       const tl = l as TextLayer; const w = box.width;
       origin = { x: tl.align === "center" ? tl.x + w / 2 : tl.align === "right" ? tl.x + w : tl.x, y: tl.y + tl.fontSize * 0.86 };
     }
+    if (a?.matte) warn(`“${l.name}”: el mate de pista no se exporta a Lottie (la capa se verá sin recorte).`);
     const hasPath = !!(a?.pathLayerId && doc.layers.find((x) => x.id === a.pathLayerId)?.kind === "path");
     const sampler = hasPath ? pathSampler(doc.layers.find((x) => x.id === a!.pathLayerId) as PathLayer) : null;
     const pathOn = !!sampler;

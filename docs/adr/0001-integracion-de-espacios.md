@@ -19,6 +19,12 @@ Reglas:
 - Un slice contiene solo datos serializables y funciones puras sobre `StudioDocument -> StudioDocument` (en `packages/document`, con pruebas). Sin referencias a DOM, Canvas ni stores.
 - `timeline` ya no es un marcador: sustituyó al placeholder `{fps,duration,tracks}`. Archivos v1 se migran automáticamente al abrir (ver `migrateTimeline` en `serialize.ts`).
 
+### 1b. Motor de fotogramas clave único
+`packages/document/src/keyframes.ts` es el único motor de animación (Keyframe, suavizados Bézier, interpolación de números y colores, alta/baja de fotogramas). Motion lo usa para capas y Video para propiedades de clips (opacidad, escala, posición, rotación; `VClip.keys`). Un espacio nuevo que necesite animar valores usa este motor; no escribe otro.
+
+### 1c. Por qué `doc.ui` queda como estructura propia
+UI/Web describe un grafo **espacial** (frames, páginas, componentes, prototipo), no uno temporal. Forzarlo dentro de pistas/clips no aportaría un modelo común, solo indirección. Comparte con el resto lo que sí es común: `assets`, paletas de Marca y (si se anima un prototipo) el motor de fotogramas clave.
+
 ### 2. Qué vive en stores de interfaz (`apps/desktop`, zustand)
 Todo lo efímero o específico de este equipo: herramienta activa, selección, zoom/pan, cabezal y reproducción, paneles abiertos, caches de bitmaps/miniaturas, `blob:` URLs de medios (IndexedDB), progreso de exportación. Si al reabrir el proyecto no debería restaurarse tal cual, no va en el documento.
 

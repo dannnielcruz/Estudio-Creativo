@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import {
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
-  placeClip, projectDuration, removeMedia, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
-  type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
+  editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
+  type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Player } from "./engine";
@@ -122,6 +122,17 @@ export function duplicateSelected() {
 export function patchClip(id: string, patch: Partial<VClip>, live = false, label = "Editar clip") {
   const fn = (d: any) => updateVideo(d, (v) => updateClip(v, id, patch));
   if (live) { app().preview(fn); player.refresh(); } else { app().commit(label, fn); setTimeout(() => player.refresh(), 0); }
+}
+/** Cambia una propiedad animable del clip en el cabezal (crea/actualiza fotograma si está animada). */
+export function setClipProp(id: string, prop: ClipProp, value: number, live = false, label = "Editar clip") {
+  const fps = video().fps; const t = player.time;
+  const fn = (d: any) => updateVideo(d, (v) => editClip(v, id, (c) => setClipValue(c, prop, value, t, fps)));
+  if (live) { app().preview(fn); player.refresh(); } else { app().commit(label, fn); setTimeout(() => player.refresh(), 0); }
+}
+export function toggleClipAnim(id: string, prop: ClipProp, key: boolean) {
+  const fps = video().fps; const t = player.time;
+  app().commit(key ? "Fotograma clave" : "Animar propiedad", (d: any) => updateVideo(d, (v) => editClip(v, id, (c) => (key ? toggleClipKey(c, prop, t, fps) : toggleClipAnimated(c, prop, t, fps)))));
+  setTimeout(() => player.refresh(), 0);
 }
 export const endPatch = (label: string) => { app().endPreview(label); setTimeout(() => player.refresh(), 0); };
 

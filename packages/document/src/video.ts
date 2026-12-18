@@ -1,4 +1,5 @@
 import { uid } from "./ids";
+import { clampNum, newKeyframe, removeKeyAt, snapTime, upsertKey, valueAtTrack, type Keyframe } from "./keyframes";
 import type { Adjustments, StudioDocument, VideoData } from "./types";
 
 /**
@@ -43,6 +44,12 @@ export interface TitleStyle {
   background: string | null;
 }
 
+/** Propiedades de un clip que admiten fotogramas clave (mismo motor que Motion). */
+export type ClipProp = "opacity" | "scale" | "x" | "y" | "rotation";
+export const CLIP_PROPS: ClipProp[] = ["opacity", "scale", "x", "y", "rotation"];
+/** Fotogramas clave por propiedad; `t` es el tiempo local del clip (0 = su inicio). */
+export type ClipKeys = Partial<Record<ClipProp, Keyframe[]>>;
+
 export interface VClip {
   id: string;
   kind: "media" | "title";
@@ -66,6 +73,8 @@ export interface VClip {
   adjustments?: Adjustments;
   transition?: VTransition;
   title?: TitleStyle;
+  /** Animación del clip. Ausente = valores fijos. */
+  keys?: ClipKeys;
 }
 
 export interface VTrack {
@@ -104,6 +113,7 @@ export function createVideoProject(fps = 30, media: Record<string, MediaItem> = 
 }
 
 const viewCache = new WeakMap<VTrack[], VideoProject>();
+const emptyCache = new WeakMap<object, VideoProject>();
 
 /**
  * Vista de Video: reloj y medios compartidos (`doc.timeline`) + pistas (`doc.video`).
@@ -112,7 +122,12 @@ const viewCache = new WeakMap<VTrack[], VideoProject>();
 export function getVideo(doc: StudioDocument): VideoProject {
   const tl = doc.timeline;
   const tracks = doc.video?.tracks;
-  if (!tracks) return createVideoProject(tl?.fps || 30, tl?.media);
+  if (!tracks) {
+    // Proyecto aún vacío: la misma vista (mismos ids de pista) mientras el reloj no cambie.
+    let d = tl ? emptyCache.get(tl) : undefined;
+    if (!d) { d = createVideoProject(tl?.fps || 30, tl?.media); if (tl) emptyCache.set(tl, d); }
+    return d;
+  }
   const hit = viewCache.get(tracks);
   if (hit && hit.fps === tl.fps && hit.media === tl.media) return hit;
   const view: VideoProject = { fps: tl.fps, media: tl.media, tracks };
@@ -302,9 +317,11 @@ export function splitClip(v: VideoProject, id: string, t: number): { video: Vide
   if (t <= c.start + MIN_CLIP / 2 || t >= clipEnd(c) - MIN_CLIP / 2) return { video: v, newId: null };
   const cut = round3(t);
   const left: VClip = { ...c, duration: round3(cut - c.start), fadeOut: 0 };
+  const lk = cropKeys(c, 0, cut - c.start); if (lk) left.keys = lk; else delete left.keys;
   left.fadeIn = Math.min(left.fadeIn, left.duration);
   const right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
   right.fadeOut = Math.min(right.fadeOut, right.duration);
+  const rk = cropKeys(c, cut - c.start, c.duration); if (rk) right.keys = rk; else delete right.keys;
   delete right.transition;
   const clips = f.track.clips.flatMap((x) => (x.id === id ? [left, right] : [x]));
   return { video: normalizeAll(mapTrack(v, f.track.id, (tr) => ({ ...tr, clips }))), newId: right.id };
@@ -326,6 +343,7 @@ export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: 
     const delta = ns - c.start; if (Math.abs(delta) < EPS) return v;
     const next: VClip = { ...c, start: ns, in: round3(c.in + delta), duration: round3(c.duration - delta) };
     delete next.transition;
+    const nk = cropKeys(c, delta, c.duration); if (nk) next.keys = nk; else delete next.keys;
     next.fadeIn = Math.min(next.fadeIn, next.duration); next.fadeOut = Math.min(next.fadeOut, next.duration);
     return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
   }
@@ -443,9 +461,90 @@ export interface FrameItem {
   clip: VClip;
   /** tiempo dentro del medio fuente (s) */
   sourceTime: number;
-  /** opacidad final (clip × fundidos × disolvencia) */
+  /** opacidad final (clip × fundidos × disolvencia × animación) */
   alpha: number;
+  /** transformación del clip en este instante (con fotogramas clave aplicados) */
+  xform: { x: number; y: number; scale: number; rotation: number };
   transition: { type: VTransitionType; progress: number } | null;
+}
+
+// ---------- Fotogramas clave de clips ----------
+
+const CLIP_RANGE: Record<ClipProp, [number, number]> = { opacity: [0, 1], scale: [0.01, 8], x: [-20000, 20000], y: [-20000, 20000], rotation: [-3600, 3600] };
+
+/** Valor de la propiedad en el instante `t` del proyecto (animada o fija). */
+export function clipValue(clip: VClip, prop: ClipProp, t: number): number {
+  const tr = clip.keys?.[prop];
+  return tr && tr.length ? Number(valueAtTrack(tr, t - clip.start)) : clip[prop];
+}
+export const isClipAnimated = (clip: VClip, prop: ClipProp) => !!clip.keys?.[prop]?.length;
+
+function withKeys(clip: VClip, prop: ClipProp, tr: Keyframe[] | null): VClip {
+  const { [prop]: _d, ...rest } = clip.keys ?? {};
+  const keys: ClipKeys = tr && tr.length ? { ...rest, [prop]: tr } : rest;
+  const { keys: _k, ...base } = clip;
+  return Object.keys(keys).length ? { ...base, keys } : base;
+}
+
+/** Cambia un valor: si está animada crea/actualiza el fotograma en `t`; si no, cambia el valor fijo. */
+export function setClipValue(c: VClip, prop: ClipProp, value: number, t: number, fps: number): VClip {
+  const [lo, hi] = CLIP_RANGE[prop]; const val = clampNum(value, lo, hi);
+  const tr = c.keys?.[prop];
+  if (tr && tr.length) return withKeys(c, prop, upsertKey(tr, snapTime(clampNum(t - c.start, 0, c.duration), fps), val, fps));
+  return { ...c, [prop]: val };
+}
+
+/** Aplica `fn` a un clip (ignora pistas bloqueadas). */
+export function editClip(v: VideoProject, id: string, fn: (c: VClip) => VClip): VideoProject {
+  const f = findClip(v, id);
+  if (!f || f.track.locked) return v;
+  return mapTrack(v, f.track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? fn(x) : x)) }));
+}
+
+/** Cronómetro: activa la animación (fotograma con el valor actual) o la desactiva (conserva el valor de `t`). */
+export function toggleClipAnimated(c: VClip, prop: ClipProp, t: number, fps: number): VClip {
+  const tr = c.keys?.[prop];
+  if (tr && tr.length) return { ...withKeys(c, prop, null), [prop]: clipValue(c, prop, t) };
+  return withKeys(c, prop, [newKeyframe(snapTime(clampNum(t - c.start, 0, c.duration), fps), c[prop])]);
+}
+
+/** Agrega o quita el fotograma del instante `t` con el valor actual. */
+export function toggleClipKey(c: VClip, prop: ClipProp, t: number, fps: number): VClip {
+  const tr = c.keys?.[prop] ?? []; const local = snapTime(clampNum(t - c.start, 0, c.duration), fps);
+  const [left, hit] = removeKeyAt(tr, local, fps);
+  if (hit) return left.length ? withKeys(c, prop, left) : { ...withKeys(c, prop, null), [prop]: Number(hit.v) };
+  return withKeys(c, prop, upsertKey(tr, local, tr.length ? Number(valueAtTrack(tr, local)) : c[prop], fps));
+}
+
+/** Recorta la animación a la ventana local [from, to] y la re-basa a 0, conservando el valor en los bordes. */
+function cropKeys(c: VClip, from: number, to: number): ClipKeys | undefined {
+  if (!c.keys) return undefined;
+  const out: ClipKeys = {};
+  for (const p of CLIP_PROPS) {
+    const tr = c.keys[p]; if (!tr?.length) continue;
+    const at = (x: number) => Number(valueAtTrack(tr, x));
+    const inner = tr.filter((k) => k.t > from + EPS && k.t <= to + EPS).map((k) => ({ ...k, t: round3(k.t - from) }));
+    const ease = (tr.filter((k) => k.t <= from + EPS).pop() ?? tr[0]).ease;
+    const lead: Keyframe = { id: uid("kf"), t: 0, v: at(from), ease };
+    const tail: Keyframe[] = to - from > EPS && to < tr[tr.length - 1].t - EPS && !tr.some((k) => Math.abs(k.t - to) < EPS) ? [{ id: uid("kf"), t: round3(to - from), v: at(to), ease }] : [];
+    out[p] = [lead, ...inner, ...tail];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Valida los fotogramas de un clip leído de un archivo. */
+function sanitizeKeys(raw: any): ClipKeys | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: ClipKeys = {};
+  for (const p of CLIP_PROPS) {
+    const arr = raw[p]; if (!Array.isArray(arr)) continue;
+    const [lo, hi] = CLIP_RANGE[p];
+    const ks: Keyframe[] = arr.filter((k: any) => k && Number.isFinite(k.t) && Number.isFinite(Number(k.v)))
+      .map((k: any): Keyframe => ({ id: typeof k.id === "string" ? k.id : uid("kf"), t: Math.max(0, k.t), v: clampNum(Number(k.v), lo, hi), ease: k.ease === "hold" || (Array.isArray(k.ease) && k.ease.length === 4 && k.ease.every(Number.isFinite)) ? k.ease : [0.42, 0, 0.58, 1] }))
+      .sort((a: Keyframe, b: Keyframe) => a.t - b.t);
+    if (ks.length) out[p] = ks;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** Capas visibles en `t`, de abajo hacia arriba (lo último se dibuja encima). */
@@ -456,9 +555,9 @@ export function frameAt(v: VideoProject, t: number): FrameItem[] {
     for (const clip of sorted(track.clips)) {
       if (t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
       const progress = transitionProgress(clip, t);
-      let alpha = clip.opacity * fadeEnvelope(clip, t);
+      let alpha = clipValue(clip, "opacity", t) * fadeEnvelope(clip, t);
       if (progress !== null && clip.transition!.type === "dissolve") alpha *= progress;
-      out.push({ track, clip, sourceTime: clip.in + (t - clip.start), alpha, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
+      out.push({ track, clip, sourceTime: clip.in + (t - clip.start), alpha, xform: { x: clipValue(clip, "x", t), y: clipValue(clip, "y", t), scale: clipValue(clip, "scale", t), rotation: clipValue(clip, "rotation", t) }, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
     }
   }
   return out;
@@ -501,7 +600,7 @@ export function normalizeVideo(raw: any, fps = 30, media: Record<string, MediaIt
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked,
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys),
       })),
     }))
     : base.tracks;

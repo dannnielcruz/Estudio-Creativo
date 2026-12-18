@@ -46,6 +46,8 @@ interface AppState {
   selection: Rect | null;
   /** Forma de la selección cuando no es un rectángulo; `selection` guarda su caja. */
   selMask: Mask | null;
+  /** Qué se edita con pincel, borrador y degradado en la capa activa: sus píxeles o su máscara. */
+  editTarget: "layer" | "mask";
   cropRect: Rect | null;
   fg: string; bg: string;
   options: ToolOptions;
@@ -154,13 +156,15 @@ export const useApp = create<AppState>((set, get) => {
   const applyDoc = (doc: StudioDocument) => {
     const active = get().activeLayerId;
     pinDocument(doc);
-    set({ doc, dirty: true, activeLayerId: active && getLayer(doc, active) ? active : doc.layers.at(-1)?.id ?? null });
+    const nextActive = active && getLayer(doc, active) ? active : doc.layers.at(-1)?.id ?? null;
+    const hasMask = !!(nextActive && getLayer(doc, nextActive)?.mask);
+    set({ doc, dirty: true, activeLayerId: nextActive, ...(hasMask ? {} : { editTarget: "layer" as const }) });
     scheduleSave();
   };
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, eraserSize: 40,
@@ -190,7 +194,7 @@ export const useApp = create<AppState>((set, get) => {
     setSelection(r) { set({ selection: r, selMask: null }); },
     setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },
     setCropRect(r) { set({ cropRect: r }); },
-    setActive(id) { set({ activeLayerId: id }); },
+    setActive(id) { set({ activeLayerId: id, editTarget: id === get().activeLayerId ? get().editTarget : "layer" }); },
     toast(text, kind = "info") {
       const id = ++toastId;
       set({ toasts: [...get().toasts, { id, text, kind }] });

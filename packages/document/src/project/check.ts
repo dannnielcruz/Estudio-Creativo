@@ -1,4 +1,4 @@
-import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -107,6 +107,17 @@ function readPaint(raw: unknown, path: string): Paint | null {
   return g;
 }
 
+function readMask(raw: unknown, path: string, assetIds: ReadonlySet<string>): LayerMask {
+  const m = rec(raw, path);
+  const assetId = str(m, "assetId", path, undefined, 200);
+  if (!assetIds.has(assetId)) throw new InvalidFileError("Falta la imagen de una máscara de capa. El archivo está incompleto o dañado.", "missing-asset");
+  return {
+    assetId, x: num(m, "x", path, 0, -1e6, 1e6), y: num(m, "y", path, 0, -1e6, 1e6),
+    width: num(m, "width", path, undefined, 1, LIMITS.imageSide * 4), height: num(m, "height", path, undefined, 1, LIMITS.imageSide * 4),
+    outside: m.outside === 255 ? 255 : 0, enabled: bool(m, "enabled", path, true),
+  };
+}
+
 function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Layer {
   const path = `layers[${i}]`;
   const l = rec(raw, path);
@@ -118,6 +129,8 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
     blendMode: (typeof l.blendMode === "string" && (BLEND_MODES as string[]).includes(l.blendMode) ? l.blendMode : "normal") as BlendMode,
     x: num(l, "x", path, 0), y: num(l, "y", path, 0),
     ...(typeof l.groupId === "string" ? { groupId: l.groupId } : l.groupId === null ? { groupId: null } : {}),
+    ...(l.mask !== undefined && l.mask !== null ? { mask: readMask(l.mask, `${path}.mask`, assetIds) } : {}),
+    ...(l.clip === true ? { clip: true } : {}),
   };
   switch (kind) {
     case "raster": {

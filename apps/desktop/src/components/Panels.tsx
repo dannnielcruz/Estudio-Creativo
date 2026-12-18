@@ -36,6 +36,7 @@ export function Section({ title, children, actions, defaultOpen = true }: { titl
 }
 
 export function LayersPanel() {
+  const editTarget = useApp((st) => st.editTarget);
   const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, duplicateActive, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
@@ -83,6 +84,12 @@ export function LayersPanel() {
             <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>
             <span className="lname">{l.name}</span>
             {l.kind === "raster" && l.adjustments && <span className="tag" title="Tiene ajustes de Revelado">Revelado</span>}
+            {l.clip && <span className="tag" title="Recortada a la capa inferior">Recorte</span>}
+            {l.mask && (
+              <button className={"tag mask-chip" + (l.id === activeLayerId && editTarget === "mask" ? " on" : "") + (l.mask.enabled ? "" : " off")} data-testid="mask-chip"
+                title={l.mask.enabled ? "Máscara: clic para pintar en ella" : "Máscara desactivada"} aria-pressed={l.id === activeLayerId && editTarget === "mask"}
+                onClick={(e) => { e.stopPropagation(); setActive(l.id); useApp.setState({ editTarget: l.id === activeLayerId && editTarget === "mask" ? "layer" : "mask" }); }}>Máscara</button>
+            )}
             <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear capa"); }}>
               <Icon name="lock" size={14} />
             </button>

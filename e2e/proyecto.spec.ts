@@ -148,7 +148,7 @@ test.describe("proyecto .estudio (paquete)", () => {
     await ctx.close();
   });
 
-  test("un paquete v4 se abre, avisa de la migración y se guarda como v5 con el kit de marca", async ({ browser }) => {
+  test("un paquete v4 se abre, avisa de la migración y se guarda en la versión actual con el kit de marca", async ({ browser }) => {
     const v4 = rezip(saved, tmpFile("v4.estudio"), (f) => editJson(f, "manifest.json", (m) => (m.version = 4)));
     const { ctx, page } = await cleanPage(browser);
     await openFile(page, v4);
@@ -156,7 +156,7 @@ test.describe("proyecto .estudio (paquete)", () => {
     const st = await state(page);
     expect(st.readOnly).toBeNull();
     await expect.poll(async () => (await state(page)).toast).toMatch(/v4/);
-    // se puede editar (añadir un kit de marca) y el paquete que se guarda declara v5 con el kit dentro
+    // se puede editar (añadir un kit de marca) y el paquete que se guarda declara la versión actual con el kit dentro
     await page.evaluate(() =>
       (window as any).__studio.useApp.getState().commit("Kit de marca", (d: any) => ({
         ...d,
@@ -164,10 +164,10 @@ test.describe("proyecto .estudio (paquete)", () => {
       })),
     );
     const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Guardar" }).dispatchEvent("click")]);
-    const out = tmpFile("v4-a-v5.estudio");
+    const out = tmpFile("v4-a-v6.estudio");
     await dl.saveAs(out);
     const files = unzipSync(new Uint8Array(readFileSync(out)));
-    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBe(5);
+    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBe(6);
     expect(JSON.parse(Buffer.from(files["document.json"]).toString()).brand.name).toBe("Café Aurora");
     // y se reabre en un equipo limpio sin avisos de migración
     const { ctx: c2, page: p2 } = await cleanPage(browser);

@@ -26,6 +26,22 @@ export interface LayerBase {
   y: number;
   /** Capas con el mismo groupId se seleccionan y mueven juntas (Vector). */
   groupId?: string | null;
+  /** Máscara de capa: el canal alfa del asset decide qué parte de la capa se ve. Ausente = sin máscara. */
+  mask?: LayerMask;
+  /** Recortar a la capa inferior: la capa solo se ve donde la capa base de debajo tiene contenido. */
+  clip?: boolean;
+}
+
+/**
+ * Máscara de capa. Vive en una imagen (`assetId`, el alfa es la visibilidad: 255 = visible) cuya caja
+ * (`x, y, width, height`) se mide desde el origen de la capa, así que se mueve y escala con ella.
+ * Fuera de esa caja la visibilidad es `outside`.
+ */
+export interface LayerMask {
+  assetId: string;
+  x: number; y: number; width: number; height: number;
+  outside: 0 | 255;
+  enabled: boolean;
 }
 
 export interface RasterLayer extends LayerBase {

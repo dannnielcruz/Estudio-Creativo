@@ -30,7 +30,7 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 
 - [x] Bloque 1 — Foto: cuentagotas, bote, degradado, voltear/girar, transformar, tamaño de imagen y lienzo
 - [x] Bloque 2 — selecciones (elipse, lazo, varita, invertir, ampliar/contraer, pluma)
-- [ ] Bloque 3 — máscaras
+- [x] Bloque 3 — máscaras de capa y recorte (`.estudio` v6)
 - [ ] Bloque 4 — filtros y capas de ajuste
 - [ ] Bloque 5 — retoque y estilos
 - [ ] Bloque 6 — texto

@@ -7,6 +7,7 @@ import { useApp, type Rect } from "../store";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, paintGradient } from "../photoTools";
+import { maskValueOf } from "../maskOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
@@ -19,9 +20,9 @@ type Drag =
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
   | { kind: "lasso"; pts: { x: number; y: number }[]; base: Mask | null; mode: MaskMode }
   | { kind: "crop"; x0: number; y0: number }
-  | { kind: "gradient"; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
+  | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
-  | { kind: "paint"; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number } };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number } };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -53,6 +54,7 @@ export function CanvasView() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const live = useRef(new Map<string, HTMLCanvasElement>());
+  const liveMask = useRef(new Map<string, HTMLCanvasElement>());
   const space = useRef(false);
   const [, force] = useState(0);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -72,7 +74,7 @@ export function CanvasView() {
       if (c.height !== st.doc.height) { c.height = st.doc.height; full = true; }
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
-      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, transparent: false, clip });
+      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip });
     });
   }, []);
 
@@ -153,6 +155,19 @@ export function CanvasView() {
     return (l as RasterLayer) ?? null;
   };
 
+  /** Qué se pinta: los píxeles de la capa de pintura o, si se edita la máscara, la imagen de la máscara. */
+  const paintTarget = (): { layerId: string; ox: number; oy: number; width: number; height: number; assetId: string | null; mask: boolean } | null => {
+    const st = useApp.getState();
+    const l = st.doc!.layers.find((x) => x.id === st.activeLayerId);
+    if (st.editTarget === "mask" && l?.mask) {
+      if (l.locked) { st.toast("La capa está bloqueada.", "error"); return null; }
+      const m = l.mask;
+      return { layerId: l.id, ox: l.x + m.x, oy: l.y + m.y, width: Math.max(1, Math.round(m.width)), height: Math.max(1, Math.round(m.height)), assetId: m.assetId, mask: true };
+    }
+    const r = ensureRaster(); if (!r) return null;
+    return { layerId: r.id, ox: r.x, oy: r.y, width: r.width, height: r.height, assetId: r.assetId, mask: false };
+  };
+
   const stamp = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, hard: number, color: string) => {
     const r = size / 2;
     if (hard >= 99) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); return; }
@@ -169,7 +184,7 @@ export function CanvasView() {
     const sctx = d.stroke.getContext("2d")!;
     const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
     const step = Math.max(1, size * 0.12); const n = Math.max(1, Math.ceil(dist / step));
-    for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase ? "#000" : st.fg);
+    for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
     // Zona tocada por este movimiento (segmento + radio del pincel), limitada a la capa.
     const pad = Math.ceil(size / 2) + 2;
     const W = d.work.width, H = d.work.height;
@@ -180,7 +195,7 @@ export function CanvasView() {
       const r = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
       d.dirty = union(d.dirty, r);
       const w = d.work.getContext("2d")!;
-      const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
+      const layer = { x: d.ox, y: d.oy };
       w.save(); w.globalCompositeOperation = "source-over"; w.globalAlpha = 1;
       w.beginPath(); w.rect(r.x, r.y, r.width, r.height); w.clip();
       w.clearRect(r.x, r.y, r.width, r.height);
@@ -197,7 +212,7 @@ export function CanvasView() {
         w.drawImage(tmp, r.x, r.y); tmp.width = 0;
       } else w.drawImage(d.stroke, 0, 0);
       w.restore();
-      live.current.set(d.layerId, d.work);
+      (d.mask ? liveMask : live).current.set(d.layerId, d.work);
       draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
     }
     record("stroke:move", performance.now() - t0);
@@ -235,26 +250,29 @@ export function CanvasView() {
       if (canvas.current) wandSelect(canvas.current, p.x, p.y, modeFromEvent(e));
     } else if (tool === "crop") { drag.current = { kind: "crop", x0: p.x, y0: p.y }; st.setCropRect({ x: p.x, y: p.y, width: 0, height: 0 }); }
     else if (tool === "brush" || tool === "eraser") {
-      const layer = ensureRaster(); if (!layer) return;
+      const layer = paintTarget(); if (!layer) return;
       const tDown = performance.now();
       const base = getBitmap(layer.assetId) ?? null; // versión anterior: inmutable, no se copia
       const work = createCanvas(layer.width, layer.height);
       if (base) work.getContext("2d")!.drawImage(base, 0, 0, layer.width, layer.height);
       paintState.active = true;
-      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.id, erase: tool === "eraser",
-        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.x, y: p.y - layer.y } };
-      drag.current = d; paintTo(d, p.x - layer.x, p.y - layer.y);
+      // En la máscara: pincel oscuro oculta, claro muestra; el borrador siempre oculta.
+      const erase = tool === "eraser" || (layer.mask && maskValueOf(st.fg) < 128);
+      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase,
+        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy } };
+      drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "eyedropper") {
       if (canvas.current) eyedrop(canvas.current, p.x, p.y, e.altKey);
     } else if (tool === "bucket") {
+      if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel o el degradado.", "info"); return; }
       const layer = ensureRaster(); if (layer) bucketFill(layer, p.x, p.y);
     } else if (tool === "gradient") {
-      const layer = ensureRaster(); if (!layer) return;
+      const layer = paintTarget(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
       const work = createCanvas(layer.width, layer.height);
       paintState.active = true;
-      drag.current = { kind: "gradient", layerId: layer.id, base, work, parentAsset: layer.assetId, p0: { x: p.x - layer.x, y: p.y - layer.y }, moved: false };
+      drag.current = { kind: "gradient", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, base, work, parentAsset: layer.assetId, p0: { x: p.x - layer.ox, y: p.y - layer.oy }, moved: false };
     } else if (tool === "text") {
       const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Escribe aquí", color: st.fg,
         fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic });
@@ -300,16 +318,14 @@ export function CanvasView() {
       if (e.shiftKey && lay && (lay as any).shape !== "line") { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
       st.preview((doc0) => updateLayer(doc0, d.id, { width: Math.round(w) || 1, height: Math.round(h) || 1 } as any));
     } else if (d.kind === "paint") {
-      const l = st.doc!.layers.find((x) => x.id === d.layerId)!;
-      paintTo(d, p.x - l.x, p.y - l.y);
+      paintTo(d, p.x - d.ox, p.y - d.oy);
     } else if (d.kind === "gradient") {
-      const l = st.doc!.layers.find((x) => x.id === d.layerId) as RasterLayer;
-      const p1 = { x: p.x - l.x, y: p.y - l.y };
+      const p1 = { x: p.x - d.ox, y: p.y - d.oy };
       if (!d.moved && Math.hypot(p1.x - d.p0.x, p1.y - d.p0.y) < 3) return;
       d.moved = true;
-      paintGradient(d.work, d.base, l, d.p0, p1);
-      live.current.set(d.layerId, d.work);
-      draw({ x: l.x, y: l.y, width: l.width, height: l.height });
+      paintGradient(d.work, d.base, { x: d.ox, y: d.oy }, d.p0, p1, d.mask);
+      (d.mask ? liveMask : live).current.set(d.layerId, d.work);
+      draw({ x: d.ox, y: d.oy, width: d.work.width, height: d.work.height });
     }
   };
 
@@ -323,14 +339,14 @@ export function CanvasView() {
       st.endPreview("Forma");
     } else if (d.kind === "paint") {
       const tUp = performance.now();
-      const layer = st.doc!.layers.find((l) => l.id === d.layerId) as RasterLayer;
-      live.current.delete(d.layerId);
+      const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
+      live.current.delete(d.layerId); liveMask.current.delete(d.layerId);
       paintState.active = false;
       giveStrokeCanvas(d.stroke, d.dirty);
       if (d.dirty) {
         // Sin PNG completo: solo el parche de la zona tocada. El PNG se genera al guardar (materializeSources).
         const asset = commitVersion(d.parentAsset, d.work, d.dirty);
-        st.commit(d.erase ? "Borrador" : "Pincel", (doc0) => updateLayer(addAsset(doc0, asset), layer.id, { assetId: asset.id } as any));
+        st.commit(d.mask ? "Pintar máscara" : d.erase ? "Borrador" : "Pincel", (doc0) => updateLayer(addAsset(doc0, asset), layer.id, (d.mask ? { mask: { ...layer.mask!, assetId: asset.id } } : { assetId: asset.id }) as any));
       }
       draw();
       record("stroke:up", performance.now() - tUp);
@@ -338,10 +354,11 @@ export function CanvasView() {
       if (d.pts.length > 2) lassoSelect(d.base, d.pts, d.mode); else if (d.mode === "replace") setMask(null);
       force((n) => n + 1);
     } else if (d.kind === "gradient") {
-      live.current.delete(d.layerId); paintState.active = false;
+      live.current.delete(d.layerId); liveMask.current.delete(d.layerId); paintState.active = false;
       if (d.moved) {
         const asset = commitVersion(d.parentAsset, d.work, { x: 0, y: 0, width: d.work.width, height: d.work.height });
-        st.commit("Degradado", (doc0) => updateLayer(addAsset(doc0, asset), d.layerId, { assetId: asset.id } as any));
+        const lay = st.doc!.layers.find((x) => x.id === d.layerId);
+        st.commit(d.mask ? "Degradado en máscara" : "Degradado", (doc0) => updateLayer(addAsset(doc0, asset), d.layerId, (d.mask && lay?.mask ? { mask: { ...lay.mask, assetId: asset.id } } : { assetId: asset.id }) as any));
       }
       draw();
     } else if (d.kind === "crop") {

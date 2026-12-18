@@ -37,7 +37,7 @@ const editJson = (f: Record<string, Uint8Array>, path: string, fn: (j: any) => v
 };
 const rejects = async (p: Promise<unknown>, re: RegExp) => { await expect(p).rejects.toBeInstanceOf(InvalidFileError); await expect(p).rejects.toThrow(re); };
 
-describe("paquete .estudio v5", () => {
+describe("paquete .estudio v6", () => {
   it("ida y vuelta conserva documento, imágenes, miniaturas y medios", async () => {
     const d = sample();
     const { bytes, includedMedia, skippedMedia } = await writeProjectPackage(d, { media: { m1: MP4 } });
@@ -193,14 +193,14 @@ describe("validación estricta al abrir", () => {
   });
 });
 
-describe("migración del paquete v4 → v5", () => {
-  it("un paquete v4 se abre, avisa de la migración y se guarda como v5", async () => {
+describe("migración del paquete v4 → v6", () => {
+  it("un paquete v4 se abre, avisa de la migración y se guarda como la versión actual", async () => {
     const v4 = tamper((await writeProjectPackage(sample())).bytes, (f) => editJson(f, "manifest.json", (m) => { m.version = 4; }));
     const o = await openProject(v4);
     expect(o.migratedFrom).toBe(4); expect(o.readOnly).toBeNull();
     expect(o.doc.brand).toBeUndefined();
     const again = unzipSync((await writeProjectPackage(o.doc)).bytes);
-    expect(JSON.parse(new TextDecoder().decode(again["manifest.json"])).version).toBe(5);
+    expect(JSON.parse(new TextDecoder().decode(again["manifest.json"])).version).toBe(FILE_VERSION);
     expect((await openProject((await writeProjectPackage(o.doc)).bytes)).migratedFrom).toBeNull();
   });
 
@@ -209,7 +209,7 @@ describe("migración del paquete v4 → v5", () => {
     await rejects(openProject(tamper(g, (f) => editJson(f, "manifest.json", (m) => { m.version = 3; }))), /dañado/);
   });
 
-  it("el kit de marca y los datos de Contenido sobreviven en v5", async () => {
+  it("el kit de marca y los datos de Contenido sobreviven en la versión actual", async () => {
     let d = sample();
     d = { ...d, brand: { ...DEFAULT_BRAND, name: "Café Aurora" } };
     const o = await openProject((await writeProjectPackage(d)).bytes);

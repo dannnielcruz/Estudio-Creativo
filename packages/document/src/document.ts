@@ -127,10 +127,18 @@ export function newAsset(src: string, width: number, height: number, mime = "ima
   return { id: uid("asset"), mime, src, width, height };
 }
 
+/** Assets que usa una capa: su imagen (si es de pintura) y su máscara. */
+export function layerAssetIds(l: Layer): string[] {
+  const ids: string[] = [];
+  if (l.kind === "raster" && l.assetId) ids.push(l.assetId);
+  if (l.mask) ids.push(l.mask.assetId);
+  return ids;
+}
+
 /** Removes assets no layer references (keep file size down). */
 export function pruneAssets(doc: StudioDocument): StudioDocument {
   const used = new Set<string>();
-  for (const l of doc.layers) if (l.kind === "raster" && l.assetId) used.add(l.assetId);
+  for (const l of doc.layers) for (const id of layerAssetIds(l)) used.add(id);
   for (const g of doc.brand?.logos ?? []) used.add(g.assetId);
   const assets: Record<string, Asset> = {};
   for (const [k, v] of Object.entries(doc.assets)) if (used.has(k)) assets[k] = v;

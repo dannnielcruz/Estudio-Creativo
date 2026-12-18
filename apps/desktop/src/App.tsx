@@ -1,3 +1,4 @@
+import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
 import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
@@ -92,6 +93,7 @@ export default function App() {
       if (mod && k === "o" && !hasNativeMenu()) { e.preventDefault(); void onOpen(); return; }
       if (mod && k === "j") { e.preventDefault(); st.duplicateActive(); return; }
       if (mod && k === "a" && st.doc) { e.preventDefault(); st.setSelection({ x: 0, y: 0, width: st.doc.width, height: st.doc.height }); return; }
+      if (mod && (k === "c" || k === "x") && st.screen === "editor" && st.workspace === "foto") { e.preventDefault(); copySelection(k === "x"); return; }
       if (mod && k === "d") { e.preventDefault(); st.setSelection(null); return; }
       if (mod || st.screen !== "editor" || st.workspace !== "foto") return;
       if ((e.key === "Delete" || e.key === "Backspace") && st.selection && st.activeLayerId) { e.preventDefault(); clearSelection(st.commit, st.selection, st.activeLayerId); return; }
@@ -102,6 +104,10 @@ export default function App() {
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, [onSave, onOpen]);
+
+  useEffect(() => {
+    window.addEventListener("paste", onPasteEvent); return () => window.removeEventListener("paste", onPasteEvent);
+  }, []);
 
   useEffect(() => {
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); };

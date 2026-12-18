@@ -4,6 +4,7 @@ import { Menu } from "../chrome/Menu";
 import { addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
+import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 
 /** Menús de Foto (Capa, Filtro, Seleccionar, Imagen): flotan junto a las opciones de la herramienta. */
@@ -38,6 +39,11 @@ export function PhotoMenus() {
         { label: "Ampliar…", onClick: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
         { label: "Contraer…", onClick: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
         { label: "Suavizar bordes…", onClick: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
+      ]} />
+      <Menu testid="edit-menu" trigger={<>Editar</>} items={[
+        { label: "Copiar (Ctrl+C)", onClick: () => copySelection(false), testid: "edit-copy" },
+        { label: "Cortar (Ctrl+X)", onClick: () => copySelection(true), testid: "edit-cut" },
+        { label: "Pegar (Ctrl+V)", onClick: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
       ]} />
       <Menu testid="image-menu" trigger={<>Imagen</>} items={[
         { label: "Voltear capa horizontal", onClick: () => flipActive("h"), testid: "img-flip-h" },

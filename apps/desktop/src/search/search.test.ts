@@ -1,0 +1,66 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { allCommands as AllCommands } from "./registry";
+import type { search as Search } from "./engine";
+
+// El registro importa el store de la app, que toca el DOM al cargarse: un doble mínimo basta (la búsqueda es pura).
+const mem = new Map<string, string>();
+vi.stubGlobal("document", { createElement: () => ({ getContext: () => null, style: {} }), documentElement: { dataset: {} }, addEventListener() {} });
+vi.stubGlobal("localStorage", { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) });
+vi.stubGlobal("window", { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: globalThis.localStorage });
+vi.stubGlobal("navigator", { platform: "test", userAgent: "test" });
+
+let allCommands: typeof AllCommands, search: typeof Search;
+beforeAll(async () => {
+  await import("./commands");
+  ({ allCommands } = await import("./registry"));
+  ({ search } = await import("./engine"));
+});
+
+const top = (q: string, n = 3) => search(q, allCommands(), { limit: n }).map((h) => h.cmd.id);
+
+describe("buscador inteligente", () => {
+  it("los ids son únicos y todo comando tiene título", () => {
+    const ids = allCommands().map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(allCommands().every((c) => c.title.trim().length > 0)).toBe(true);
+  });
+
+  const cases: [string, string][] = [
+    ["quitar fondo", "ia.quitar-fondo"],
+    ["hacer transparente el fondo", "ia.quitar-fondo"],
+    ["recortar persona", "ia.quitar-fondo"],
+    ["remove background", "ia.quitar-fondo"],
+    ["content aware", "ia.rellenar"],
+    ["liquify", "herramienta.foto.smudge"],
+    ["desenfocar", "filtro.blur"],
+    ["difuminar", "filtro.blur"],
+    ["blure", "filtro.blur"],
+    ["foto borrosa", "filtro.sharpen"],
+    ["blanco y negro", "filtro.grayscale"],
+    ["grayscale", "filtro.grayscale"],
+    ["pinzel", "herramienta.foto.brush"],
+    ["curvas bezier", "herramienta.vector.pen"],
+    ["modo oscuro", "vista.tema-oscuro"],
+    ["dark mode", "vista.tema-oscuro"],
+    ["post instagram", "nuevo.ig-post"],
+    ["premiere", "espacio.video"],
+    ["figma", "espacio.ui"],
+    ["lightroom", "espacio.revelado"],
+    ["after effects", "espacio.motion"],
+    ["illustrator", "espacio.vector"],
+    ["camara lenta", "tema.video.velocidad"],
+    ["exportar jpg", "exportar.jpg"],
+    ["espejo", "imagen.voltear-h"],
+    ["imprenta cmyk", "color.cmyk"],
+    ["capa de ajuste", "capa.ajuste"],
+    ["hacer mas grande la foto", "imagen.escalar2"],
+    ["borrar objeto de la foto", "ia.rellenar"],
+    ["foto muy oscura", "capa.ajuste"],
+  ];
+  for (const [q, id] of cases) {
+    it(`«${q}» → ${id}`, () => { expect(top(q, 3)).toContain(id); });
+  }
+
+  it("una consulta sin sentido no devuelve resultados", () => { expect(top("xqzvwk jjjj")).toEqual([]); });
+  it("sin acentos ni mayúsculas", () => { expect(top("DESENFOQUE gaussiano", 1)).toEqual(["filtro.blur"]); });
+});

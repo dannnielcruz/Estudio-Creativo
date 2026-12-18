@@ -1,0 +1,6 @@
+// Añadir un archivo de comandos: crear `commands/<tema>.ts` con `defineCommands([...])` e importarlo aquí.
+import "./general";
+import "./tools";
+import "./photo";
+import "./spaces";
+import "./presets";

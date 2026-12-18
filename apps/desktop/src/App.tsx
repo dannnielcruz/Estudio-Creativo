@@ -34,6 +34,9 @@ import { useAi } from "./ai/aiStore";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
 import { Icon } from "./components/Icon";
+import { Palette } from "./search/Palette";
+import { usePalette } from "./search/paletteStore";
+import { setAppActions } from "./search/appActions";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand", l: "lasso", w: "wand", g: "gradient", k: "bucket", i: "eyedropper", s: "clone", r: "smudge", o: "dodge" };
@@ -109,7 +112,19 @@ export default function App() {
   }, [onOpen, onSave]);
 
   useEffect(() => {
+    setAppActions({ open: () => void onOpen(), save: () => void onSave(), exportAs: (t) => void onExport(t) });
+    return () => setAppActions(null);
+  }, [onOpen, onSave, onExport]);
+
+  // Buscador: Ctrl/⌘ K funciona en cualquier pantalla, también con el foco en un campo de texto.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); usePalette.getState().toggle(); } };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (usePalette.getState().open) return;
       const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
@@ -201,6 +216,7 @@ export default function App() {
       <AiDialog />
       <PhotoDialog />
       <FilterDialog />
+      <Palette />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

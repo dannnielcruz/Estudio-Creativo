@@ -25,6 +25,7 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 
 ## Imagen con IA
 - Botón **IA** (o Ctrl/⌘+Shift+I) en cualquier espacio: **crear**, **rellenar** una selección, **expandir** el lienzo, **quitar fondo** y **variaciones**; el resultado entra como capa y se deshace. Usas tu propia llave (OpenAI recomendado, Stability AI alternativa) guardada en el llavero del sistema: [docs/ia-imagenes.md](docs/ia-imagenes.md).
+- **Buscador inteligente** (Ctrl/⌘+K o el botón «Buscar»): encuentra herramientas, filtros, ajustes, tamaños y capas aunque lo escribas con otras palabras, errores o nombres de otras apps («quitar fondo», «liquify», «premiere»), sin internet: [docs/buscador.md](docs/buscador.md).
 
 ## App de escritorio
 - **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)).

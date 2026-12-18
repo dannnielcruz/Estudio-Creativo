@@ -1,0 +1,68 @@
+import { useApp } from "../../store";
+import { WORKSPACES, type WorkspaceId } from "../../workspaces";
+import { PRESET_GROUPS } from "@estudio/document";
+import { fileActions, useFile } from "../../fileStore";
+import { useChrome } from "../../chrome/chromeStore";
+import { useAi } from "../../ai/aiStore";
+import { defineCommands, defineProvider } from "../registry";
+import { appActions } from "../appActions";
+import type { Command } from "../types";
+
+const app = () => useApp.getState();
+
+/** Descripciones y palabras que la gente usaría para llegar a cada espacio (incluye nombres de otras apps). */
+const SPACE_WORDS: Record<WorkspaceId, string> = {
+  foto: "photoshop editar foto retocar imagen capas mascaras pintar pincel filtros photo editor raster",
+  vector: "illustrator ilustrador logo logotipo ilustracion pluma bezier trazado nodos formas svg icono dibujar vectorial",
+  revelado: "lightroom revelar raw luz exposicion curvas balance blancos color grading preajustes presets fotografia",
+  video: "premiere final cut davinci editar video cortar clips linea de tiempo timeline transiciones subtitulos lut velocidad exportar mp4",
+  motion: "after effects animar animacion keyframes fotogramas lottie gif apng motion graphics movimiento titulos",
+  ui: "figma sketch diseno de apps web sitio interfaz prototipo componentes auto layout ux ui pantallas css wireframe",
+  contenido: "canva publicaciones redes sociales instagram tiktok stories carruseles iconos de app plantillas post",
+  marca: "paleta colores marca identidad brand kit tipografias logo guia de estilo swatches branding",
+};
+
+export function goSpace(id: WorkspaceId) {
+  const s = app();
+  if (s.screen === "editor" && s.doc) { s.switchWorkspace(id); return; }
+  const w = WORKSPACES.find((x) => x.id === id)!;
+  const p = PRESET_GROUPS.find((g) => g.id === w.presetGroup)?.presets.find((x) => x.id === w.presetId);
+  s.newProject({ name: "Sin título", width: p?.width ?? 1920, height: p?.height ?? 1080, background: "#ffffff" }, id);
+}
+
+defineCommands([
+  ...WORKSPACES.map<Command>((w) => ({
+    id: `espacio.${w.id}`, title: `Ir a ${w.label}`, hint: w.tagline, group: "Espacio", icon: w.icon, space: undefined,
+    keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`, run: () => goSpace(w.id),
+  })),
+  { id: "app.inicio", title: "Ir al inicio", hint: "Pantalla principal con proyectos recientes", group: "Archivo", icon: "home", keywords: "home principal portada nuevo proyecto recientes hub", run: () => app().goHome() },
+  { id: "archivo.abrir", title: "Abrir archivo…", hint: "Un proyecto .estudio o una imagen", group: "Archivo", shortcut: "Ctrl/⌘ O", keywords: "open importar cargar traer imagen foto proyecto", run: () => appActions().open() },
+  { id: "archivo.guardar", title: "Guardar", hint: "Guarda el proyecto", group: "Archivo", shortcut: "Ctrl/⌘ S", needsDoc: true, keywords: "save grabar conservar", run: () => appActions().save() },
+  { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
+  { id: "archivo.nube-abrir", title: "Abrir desde la nube…", hint: "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
+  { id: "archivo.nube-guardar", title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
+  { id: "archivo.nube-importar", title: "Importar desde la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud traer imagen", run: () => useFile.getState().setDialog("import") },
+  { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
+  { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
+  { id: "exportar.tiff", title: "Exportar como TIFF CMYK", group: "Archivo", needsDoc: true, keywords: "export imprenta impresion cmyk cuatricromia", run: () => appActions().exportAs("tiff") },
+  { id: "exportar.pdf", title: "Exportar PDF de imprenta", hint: "Con sangrado y marcas de corte", group: "Archivo", needsDoc: true, keywords: "export print imprimir imprenta sangrado bleed marcas de corte", run: () => appActions().exportAs("pdf") },
+  { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },
+  { id: "edicion.rehacer", title: "Rehacer", group: "Edición", shortcut: "Ctrl/⌘ Shift Z", needsDoc: true, keywords: "redo volver a aplicar", run: () => app().redo() },
+  { id: "ia.crear", title: "Crear imagen con IA", hint: "Genera una imagen a partir de una descripción", group: "IA", shortcut: "Ctrl/⌘ Shift I", needsDoc: true, icon: "sparkle", keywords: "generar imagen prompt dalle stability ai generativo text to image dibujar con ia", run: () => useAi.getState().openDialog() },
+  { id: "vista.tema-oscuro", title: "Modo oscuro", group: "Ajustes", keywords: "dark noche tema apariencia oscuro negro", when: () => app().theme !== "dark", run: () => app().setTheme("dark") },
+  { id: "vista.tema-claro", title: "Modo claro", group: "Ajustes", keywords: "light dia tema apariencia claro blanco", when: () => app().theme !== "light", run: () => app().setTheme("light") },
+  { id: "vista.enfoque", title: "Modo enfoque", hint: "Oculta barras y paneles para concentrarte", group: "Vista", shortcut: "Ctrl/⌘ \\", needsDoc: true, keywords: "focus zen pantalla completa sin distracciones ocultar interfaz minimal", run: () => useChrome.setState((c) => ({ focus: !c.focus })) },
+  { id: "vista.panel", title: "Mostrar u ocultar el panel derecho", group: "Vista", shortcut: "Ctrl/⌘ .", needsDoc: true, keywords: "panel lateral sidebar capas propiedades colapsar", run: () => useChrome.getState().togglePanel() },
+]);
+
+// Proyectos recientes y capas del proyecto abierto: cambian en cada búsqueda.
+defineProvider(() => app().recents.slice(0, 12).map<Command>((r) => ({
+  id: `reciente.${r.id}`, title: `Abrir «${r.name}»`, hint: `${r.width}×${r.height} px`, group: "Proyecto", keywords: "reciente proyecto abrir continuar", run: () => void app().openRecent(r.id),
+})));
+defineProvider(() => {
+  const s = app(); if (s.screen !== "editor" || !s.doc) return [];
+  return s.doc.layers.slice(0, 200).map<Command>((l) => ({
+    id: `capa.${l.id}`, title: `Capa: ${l.name}`, hint: l.kind, group: "Capas del proyecto", keywords: `${l.kind} layer capa`, space: "foto",
+    run: () => { if (s.workspace !== "foto" && s.workspace !== "vector") app().switchWorkspace("foto"); app().setActive(l.id); },
+  }));
+});

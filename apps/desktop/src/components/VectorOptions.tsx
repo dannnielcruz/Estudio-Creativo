@@ -33,7 +33,7 @@ export function VectorOptions() {
           {v.shape === "rect" && slider("Esquinas", "radius", 0, 120)}
           {v.shape === "polygon" && slider("Lados", "sides", 3, 16)}
           {v.shape === "star" && (<>{slider("Puntas", "points", 3, 16)}{slider("Profundidad", "innerRatio", 0.1, 0.9, 0.05, (n) => `${Math.round(n * 100)}%`)}</>)}
-          <span className="hint small">Arrastra · Mayús = proporcional · Alt = desde el centro</span>
+          <span className="hint small">Arrastra · Mayús = proporcional · Alt o Ctrl/⌘ = desde el centro</span>
         </>
       )}
       {tool === "pen" && <span className="hint small" style={{ marginLeft: 0 }}>Clic = esquina · Arrastrar = curva · Clic en el primer punto = cerrar · Enter = terminar</span>}

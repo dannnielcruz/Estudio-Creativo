@@ -12,7 +12,7 @@ Los instaladores de CI están sin firmar de Apple/Microsoft. Esto es lo que ver�
 
 ## Windows (SmartScreen)
 
-- Al ejecutar el `.exe`/`.msi`: pantalla azul **"Windows protegió tu PC"** con editor desconocido.
+- Al ejecutar el `.exe`: pantalla azul **"Windows protegió tu PC"** con editor desconocido.
 - Pulsar **Más información** → **Ejecutar de todos modos**.
 - Las firmas OV acumulan reputación con el tiempo; la firma con Trusted Signing la tiene desde el inicio.
 - Windows 11 con "Smart App Control" activo puede **bloquear** el instalador sin firma sin opción de omitirlo; en ese caso hace falta firma real.

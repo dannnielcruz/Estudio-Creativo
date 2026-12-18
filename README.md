@@ -40,7 +40,7 @@ pnpm e2e            # E2E con Playwright (levanta `pnpm dev` solo; primera vez: 
 pnpm lint           # ESLint · pnpm format:check / pnpm format → Prettier
 pnpm build          # build web (apps/desktop/dist)
 pnpm tauri:dev      # app de escritorio en desarrollo
-pnpm tauri:build    # instalador del sistema actual (.dmg / .msi / .exe)
+pnpm tauri:build    # instalador del sistema actual (.dmg / .exe)
 ```
 Instaladores para Mac y Windows: workflow **Instaladores de escritorio** (Actions → Run workflow, o al subir una etiqueta `v*`).
 

@@ -97,6 +97,7 @@ const P: Record<string, string> = {
   fit: "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
   wand: "M5 19L17 7 M15 5l4 4 M6 5v3 M4.5 6.5h3 M18 15v3 M16.5 16.5h3",
   title: "M5 6V4h14v2 M12 4v16 M9 20h6",
+  flag: "M6 21V4 M6 5h11l-2 4 2 4H6",
   scissors: "M6 6a2.5 2.5 0 1 0 .01 0 M6 18a2.5 2.5 0 1 0 .01 0 M8 7.5L20 18 M8 16.5L20 6",
   razor: "M5 19L19 5 M9 5l10 10 M4 15l5 5",
   magnet: "M6 4v8a6 6 0 0 0 12 0V4 M6 8h4 M14 8h4",

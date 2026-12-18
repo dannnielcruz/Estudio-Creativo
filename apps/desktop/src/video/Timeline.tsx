@@ -3,10 +3,11 @@ import {
   clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
   type VClip, type VTrack, type VideoProject,
 } from "@estudio/document";
+import type { TimelineMarker } from "@estudio/document";
 import { useApp } from "../store";
 import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore";
 import {
-  addToTimeline, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
+  addToTimeline, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
 
@@ -66,7 +67,7 @@ function ClipView({ clip, track, project, pps, selected, razor, onDown }: ClipPr
 }
 
 // ---------- Regla ----------
-function Ruler({ pps, width, fps, onScrub }: { pps: number; width: number; fps: number; onScrub(e: React.PointerEvent): void }) {
+function Ruler({ pps, width, fps, markers, onScrub }: { pps: number; width: number; fps: number; markers?: TimelineMarker[]; onScrub(e: React.PointerEvent): void }) {
   const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800];
   const step = steps.find((s) => s * pps >= 84) ?? 3600;
   const marks: number[] = []; for (let t = 0; t * pps < width; t += step) marks.push(t);
@@ -75,6 +76,7 @@ function Ruler({ pps, width, fps, onScrub }: { pps: number; width: number; fps: 
     <div className="tl-ruler" style={{ width, backgroundSize: `${minor}px 6px` }} onPointerDown={onScrub} data-testid="ruler">
       {marks.map((t) => <span key={t} style={{ left: t * pps }}>{formatDuration(t) + (step < 1 ? (t % 1 ? ".5" : "") : "")}</span>)}
       <i hidden>{fps}</i>
+      {(markers ?? []).map((m) => <button key={m.id} className="tl-marker" style={{ left: m.t * pps, color: m.color }} title={m.name || "Marcador"} data-testid="marker" onPointerDown={(e) => { e.stopPropagation(); transport.goto(m.t); }}><b>{m.name}</b></button>)}
     </div>
   );
 }
@@ -222,6 +224,7 @@ export function Timeline() {
           <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)"><Icon name="cursor" size={14} /> Seleccionar</button>
           <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" data-testid="razor"><Icon name="razor" size={14} /> Cuchilla</button>
         </div>
+        <button className="btn sm" onClick={toggleMarker} title="Poner o quitar un marcador en el cabezal (M)" data-testid="marker-add"><Icon name="flag" size={14} /> Marcador</button>
         <span className="vsep" />
         <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" data-testid="split"><Icon name="scissors" size={14} /> Cortar</button>
         <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" data-testid="delete"><Icon name="trash" size={14} /> Borrar</button>
@@ -239,7 +242,7 @@ export function Timeline() {
         <div className="tl-content" style={{ width: HEAD_W + contentW }}>
           <div className="tl-rulerrow" style={{ height: RULER_H }}>
             <div className="tl-corner" style={{ width: HEAD_W }}><span>{project.fps} fps</span></div>
-            <Ruler pps={pps} width={contentW} fps={project.fps} onScrub={scrub} />
+            <Ruler pps={pps} width={contentW} fps={project.fps} markers={project.markers} onScrub={scrub} />
           </div>
           {rows.map((t) => (
             <div key={t.id} className={"tl-row " + t.kind + (t.locked ? " locked" : "")} style={{ height: rowH(t) }} data-track={t.name}>

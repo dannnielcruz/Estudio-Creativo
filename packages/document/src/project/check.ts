@@ -4,6 +4,7 @@ import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "..
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
+import { sanitizeMarkers } from "../videofx";
 import { MAX_LUTS, sanitizeLut, type LutItem } from "../lut";
 import { LIMITS } from "./limits";
 
@@ -273,7 +274,8 @@ function readTimeline(d: Rec, version: number): Timeline {
   if (isRec(tl?.luts)) {
     for (const [id, raw] of Object.entries(tl.luts).slice(0, MAX_LUTS)) { const l = sanitizeLut(raw); if (l) luts[id.slice(0, 100)] = l; }
   }
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}) };
+  const markers = sanitizeMarkers(tl?.markers);
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}) };
 }
 
 /**

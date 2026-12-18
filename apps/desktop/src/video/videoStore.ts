@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  addLut, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
+  addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
   editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
@@ -190,6 +190,14 @@ export function applyClipLut(clipId: string, lut: { id: string; amount: number }
   const fn = (d: any) => updateVideo(d, (v) => setClipLut(v, clipId, lut));
   if (live) { app().preview(fn); player.refresh(); } else { app().commit("LUT de color", fn); setTimeout(() => player.refresh(), 0); }
 }
+
+/** Marcador en el cabezal: lo crea o, si ya hay uno ahí, lo quita. */
+export function toggleMarker() {
+  const t = player.time, v = video();
+  const here = (v.markers ?? []).find((m) => Math.abs(m.t - t) < 0.5 / v.fps + 0.02);
+  edit(here ? "Quitar marcador" : "Marcador", (p) => ({ ...p, markers: here ? removeMarker(p.markers, here.id) : addMarker(p.markers, t, `Marcador ${(p.markers?.length ?? 0) + 1}`) }));
+}
+export function renameMarker(id: string, name: string) { edit("Renombrar marcador", (p) => ({ ...p, markers: (p.markers ?? []).map((m) => (m.id === id ? { ...m, name } : m)) })); }
 
 export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
-  setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
+  BLEND_MODES, DEFAULT_CHROMA, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
+  setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
@@ -78,6 +78,46 @@ function ColorSection({ clip }: { clip: VClip }) {
       })}
       <LutControls clip={clip} />
       <button className="btn sm" disabled={!clip.adjustments} onClick={() => set(normalizeAdjustments(defaultAdjustments()), false)}>Restablecer color</button>
+    </Section>
+  );
+}
+
+const BLEND_LABELS: Record<string, string> = {
+  normal: "Normal", multiply: "Multiplicar", screen: "Trama", overlay: "Superponer", darken: "Oscurecer", lighten: "Aclarar", "color-dodge": "Sobreexponer color",
+  "color-burn": "Subexponer color", "hard-light": "Luz fuerte", "soft-light": "Luz suave", difference: "Diferencia", exclusion: "Exclusión", hue: "Tono",
+  saturation: "Saturación", color: "Color", luminosity: "Luminosidad",
+};
+
+/** Mezcla con las pistas de abajo, recorte de bordes y croma (pantalla verde). */
+function CompositeSection({ clip }: { clip: VClip }) {
+  const crop = clip.crop ?? { l: 0, t: 0, r: 0, b: 0 };
+  const sides: [keyof typeof crop, string][] = [["l", "Izquierda"], ["r", "Derecha"], ["t", "Arriba"], ["b", "Abajo"]];
+  const setCrop = (k: keyof typeof crop, pct: number, live: boolean) => {
+    const next = { ...crop, [k]: pct / 100 };
+    const empty = !next.l && !next.r && !next.t && !next.b;
+    patchClip(clip.id, { crop: empty ? undefined : next }, live, "Recortar clip");
+  };
+  const ch = clip.chroma;
+  const setChroma = (patch: Partial<ClipChroma> | null, live = false) => patchClip(clip.id, { chroma: patch ? { ...(ch ?? DEFAULT_CHROMA), ...patch } : undefined }, live, "Croma");
+  return (
+    <Section title="Mezcla, recorte y croma" defaultOpen={false}>
+      <label className="opt-line"><span>Mezcla</span>
+        <select value={clip.blend ?? "normal"} data-testid="clip-blend" onChange={(e) => patchClip(clip.id, { blend: e.target.value === "normal" ? undefined : (e.target.value as VClip["blend"]) }, false, "Mezcla del clip")}>
+          {BLEND_MODES.map((b) => <option key={b} value={b}>{BLEND_LABELS[b] ?? b}</option>)}
+        </select></label>
+      {sides.map(([k, label]) => (
+        <Slider key={k} id={"crop-" + k} label={"Recorte: " + label} value={Math.round(crop[k] * 100)} min={0} max={90} onChange={(n) => setCrop(k, n, true)} onDone={() => endPatch("Recortar clip")} />
+      ))}
+      <label className="opt-line"><span>Croma (pantalla verde)</span>
+        <input type="checkbox" checked={!!ch} data-testid="chroma-on" onChange={(e) => setChroma(e.target.checked ? {} : null)} /></label>
+      {ch && (
+        <>
+          <label className="opt-line"><span>Color a quitar</span>
+            <input type="color" value={ch.color} data-testid="chroma-color" onChange={(e) => setChroma({ color: e.target.value }, true)} onBlur={() => endPatch("Croma")} /></label>
+          <Slider id="chroma-tol" label="Tolerancia" value={Math.round(ch.tolerance * 100)} min={0} max={100} onChange={(n) => setChroma({ tolerance: n / 100 }, true)} onDone={() => endPatch("Croma")} />
+          <Slider id="chroma-soft" label="Suavizado" value={Math.round(ch.softness * 100)} min={0} max={100} onChange={(n) => setChroma({ softness: n / 100 }, true)} onDone={() => endPatch("Croma")} />
+        </>
+      )}
     </Section>
   );
 }
@@ -185,6 +225,7 @@ export function Inspector() {
           ) : <p className="empty">Ve a “Transiciones” para unir este clip con el anterior.</p>}
         </Section>
       )}
+      {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
       {m && (m.kind === "video" || m.kind === "image") && <ColorSection clip={clip} />}
     </>

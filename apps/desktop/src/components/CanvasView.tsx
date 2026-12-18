@@ -395,7 +395,11 @@ export function CanvasView() {
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
       st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
     } else if (d.kind === "marquee") {
-      const r = normalizeRect(d.x0, d.y0, p.x, p.y);
+      // Sin modificador al empezar: Mayús durante el arrastre = cuadrado/círculo; Alt/Opción o Ctrl/⌘ = desde el centro.
+      // (Con Mayús/Alt al empezar significan sumar/restar a la selección y no se reinterpretan.)
+      const free = d.mode === "replace";
+      const bx = dragBox({ x: d.x0, y: d.y0 }, p, free && e.shiftKey, free && fromCenter(e));
+      const r = normalizeRect(bx.x0, bx.y0, bx.x1, bx.y1);
       const shape = st.options.marqueeShape;
       if (d.mode === "replace" && shape === "rect") {
         const cr = clampRect(r, st.doc!.width, st.doc!.height);

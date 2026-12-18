@@ -16,6 +16,7 @@ import { MotionWorkspace } from "./workspaces/MotionWorkspace";
 import { exportBlob } from "./render";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
+import { hasNativeMenu, initDesktop } from "./desktop";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand" };
@@ -60,13 +61,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let off = () => {}; let cancelled = false;
+    void initDesktop({
+      newProject: () => useApp.getState().goHome(), open: () => void onOpen(), save: () => void onSave(),
+      undo: () => useApp.getState().undo(), redo: () => useApp.getState().redo(),
+      openFile: (f) => useApp.getState().openFile(f), fail: (m) => useApp.getState().toast(m, "error"),
+    }).then((o) => { if (cancelled) o(); else off = o; });
+    return () => { cancelled = true; off(); };
+  }, [onOpen, onSave]);
+
+  useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
-      if (mod && k === "s") { e.preventDefault(); void onSave(); return; }
-      if (mod && k === "o") { e.preventDefault(); void onOpen(); return; }
+      if (mod && k === "s" && !hasNativeMenu()) { e.preventDefault(); void onSave(); return; }
+      if (mod && k === "o" && !hasNativeMenu()) { e.preventDefault(); void onOpen(); return; }
       if (mod && k === "j") { e.preventDefault(); st.duplicateActive(); return; }
       if (mod && k === "a" && st.doc) { e.preventDefault(); st.setSelection({ x: 0, y: 0, width: st.doc.width, height: st.doc.height }); return; }
       if (mod && k === "d") { e.preventDefault(); st.setSelection(null); return; }

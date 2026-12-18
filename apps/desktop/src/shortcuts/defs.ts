@@ -8,6 +8,7 @@ import { reorderSelection, selectIds } from "../vectorActions";
 import { useUi } from "../uiStore";
 import { useVideo } from "../video/videoStore";
 import { useShortcuts } from "./dialogStore";
+import { beginTransform } from "../transformOps";
 
 export interface Shortcut {
   ws: "global" | WorkspaceId;
@@ -50,7 +51,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Selección", label: "Seleccionar todo", keys: "mod+a" },
   { ws: "foto", group: "Selección", label: "Deseleccionar", keys: "mod+d" },
   { ws: "foto", group: "Edición", label: "Copiar / cortar / pegar", keys: "mod+c / mod+x / mod+v" },
-  { ws: "foto", group: "Imagen", label: "Transformar capa", keys: "mod+t", run: () => { if (app().doc) usePhotoDialog.getState().open("transform"); } },
+  { ws: "foto", group: "Imagen", label: "Transformación libre", keys: "mod+t", run: () => { if (app().doc) beginTransform(); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de imagen", keys: "mod+alt+i", run: () => { if (app().doc) usePhotoDialog.getState().open("imageSize"); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de lienzo", keys: "mod+alt+c", run: () => { if (app().doc) usePhotoDialog.getState().open("canvasSize"); } },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },

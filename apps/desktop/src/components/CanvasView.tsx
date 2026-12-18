@@ -16,6 +16,8 @@ import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { pressureSize, smoothStep } from "../brushPresets";
+import { FreeTransform } from "./FreeTransform";
+import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
@@ -158,6 +160,23 @@ export function CanvasView() {
     const up = (e: KeyboardEvent) => { if (e.code === "Space") space.current = false; };
     window.addEventListener("keydown", down); window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, []);
+
+  // Transformación libre: Ctrl/⌘ T empieza, Enter aplica, Esc cancela; cambiar de capa o de espacio la cancela.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const st = useApp.getState();
+      if (st.workspace !== "foto" || st.screen !== "editor" || isTyping(e)) return;
+      const active = useTransform.getState().active;
+      if (!active) return;
+      if (e.key === "Enter") { e.preventDefault(); applyTransform(); } else if (e.key === "Escape") { e.preventDefault(); cancelTransform(); }
+    };
+    window.addEventListener("keydown", h);
+    const un = useApp.subscribe((s, prev) => {
+      const t = useTransform.getState();
+      if (t.active && (s.activeLayerId !== t.layerId || s.workspace !== "foto" || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelTransform();
+    });
+    return () => { window.removeEventListener("keydown", h); un(); };
   }, []);
 
   // Enter / Esc para recorte
@@ -503,6 +522,7 @@ export function CanvasView() {
             </g>
           )}
         </svg>
+        <FreeTransform zoom={view.zoom} toDoc={toDoc} />
       </div>
       {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar">

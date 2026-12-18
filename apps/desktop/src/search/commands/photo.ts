@@ -7,6 +7,7 @@ import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../../
 import { convertToSmart, releaseSmart, replaceSmartContent } from "../../smartOps";
 import { setDocColorMode } from "../../colorMode";
 import { loadIccFromPicker } from "../../icc";
+import { beginTransform } from "../../transformOps";
 import { copySelection, pasteClip } from "../../clipboardOps";
 import { invertSelection } from "../../selectionOps";
 import { defineCommands } from "../registry";
@@ -78,6 +79,7 @@ defineCommands(<Command[]>[
   { id: "imagen.voltear-v", title: "Voltear capa vertical", group: "Imagen", ...base, keywords: "flip mirror espejo arriba abajo de cabeza", run: () => flipActive("v") },
   { id: "imagen.girar-der", title: "Girar capa 90° a la derecha", group: "Imagen", ...base, keywords: "rotate rotar horario", run: () => rotateActive90(1) },
   { id: "imagen.girar-izq", title: "Girar capa 90° a la izquierda", group: "Imagen", ...base, keywords: "rotate rotar antihorario", run: () => rotateActive90(-1) },
+  { id: "imagen.transformacion-libre", title: "Transformación libre", hint: "Estira, escala y gira con el ratón", group: "Imagen", ...base, shortcut: "Ctrl/⌘ T", keywords: "free transform estirar imagen cambiar tamano capa agrandar achicar escalar deformar ancho alto proporcion girar rotar tiradores distorsionar redimensionar cambiar el tamano de la foto", run: beginTransform },
   { id: "imagen.transformar", title: "Transformar capa…", hint: "Escala y ángulo", group: "Imagen", ...base, keywords: "transform free transform escalar girar inclinar enderezar horizonte", run: pd("transform") },
   { id: "imagen.tamano", title: "Tamaño de imagen…", hint: "Cambia los píxeles de todo el documento", group: "Imagen", ...base, keywords: "image size resize redimensionar ancho alto reducir peso resolucion", run: pd("imageSize") },
   { id: "imagen.lienzo", title: "Tamaño de lienzo…", hint: "Agranda o recorta el área de trabajo", group: "Imagen", ...base, keywords: "canvas size ampliar lienzo espacio extra recortar lienzo", run: pd("canvasSize") },

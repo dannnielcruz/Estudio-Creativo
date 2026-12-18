@@ -3,6 +3,7 @@ export * from "./document";
 export * from "./photo";
 export * from "./selection";
 export * from "./filters";
+export * from "./retouch";
 export * from "./history";
 export * from "./serialize";
 export * from "./presets";

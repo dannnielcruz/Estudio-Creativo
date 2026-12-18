@@ -53,7 +53,7 @@ Instaladores para Mac y Windows: workflow **Instaladores de escritorio** (Action
 V selección · A selección directa · P pluma · U formas · O mesas · Ctrl/⌘+G agrupar (⇧ desagrupar) · Ctrl/⌘+J duplicar · flechas mover · Supr borrar.
 
 ## Atajos (Foto)
-V mover · M selección · L lazo · W varita · B pincel · E borrador · G degradado · K bote · I cuentagotas (Alt+clic = color de fondo) · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
+V mover · M selección · L lazo · W varita · B pincel · E borrador · G degradado · K bote · S sello de clonar (Alt+clic = origen) · R dedo · O esquivar/quemar · I cuentagotas (Alt+clic = color de fondo) · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
 - `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, paquete `.estudio` v6 en `project/` (escritura, lectura, validación estricta, migración desde JSON v1–v3, reconexión de medios), registro de espacios (`spaces.ts`). Probado con Vitest.

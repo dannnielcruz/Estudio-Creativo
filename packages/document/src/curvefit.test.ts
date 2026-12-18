@@ -47,3 +47,20 @@ describe("ajuste de curvas de los booleanos", () => {
     expect(sps.reduce((n, s) => n + s.nodes.length, 0)).toBeLessThanOrEqual(30);
   });
 });
+
+describe("fitOpen (lápiz libre)", () => {
+  it("una línea con ruido se reduce a pocos nodos y sigue la curva", async () => {
+    const { fitOpen } = await import("./curvefit");
+    const pts = Array.from({ length: 80 }, (_, i) => { const t = (i / 79) * Math.PI; return { x: 100 * Math.cos(t) + Math.sin(i * 7) * 0.3, y: 100 * Math.sin(t) + Math.cos(i * 5) * 0.3 }; });
+    const sp = fitOpen(pts, 1.5);
+    expect(sp.closed).toBe(false);
+    expect(sp.nodes.length).toBeGreaterThanOrEqual(2); expect(sp.nodes.length).toBeLessThan(10);
+    expect(Math.hypot(sp.nodes[0].x - pts[0].x, sp.nodes[0].y - pts[0].y)).toBeLessThan(1e-6);
+    const last = sp.nodes[sp.nodes.length - 1]; expect(Math.hypot(last.x - pts[79].x, last.y - pts[79].y)).toBeLessThan(1e-6);
+  });
+  it("con menos de 3 puntos no inventa curvas", async () => {
+    const { fitOpen } = await import("./curvefit");
+    expect(fitOpen([{ x: 0, y: 0 }, { x: 5, y: 5 }]).nodes).toHaveLength(2);
+    expect(fitOpen([{ x: 0, y: 0 }]).nodes).toHaveLength(1);
+  });
+});

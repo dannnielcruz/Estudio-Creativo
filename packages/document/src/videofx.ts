@@ -60,6 +60,18 @@ export function applyChroma(d: Uint8ClampedArray, chroma: ClipChroma) {
   return d;
 }
 
+// ---------- Audio (EQ y balance) ----------
+
+/** Ecualizador de tres bandas (dB, −12..12) y balance (−1 izquierda .. 1 derecha) de un clip. Ausente = sin efecto. */
+export interface ClipAudioFx { low: number; mid: number; high: number; pan: number }
+export const NEUTRAL_AUDIOFX: ClipAudioFx = { low: 0, mid: 0, high: 0, pan: 0 };
+export function sanitizeAudioFx(v: unknown): ClipAudioFx | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const fx = { low: clamp(num(o.low), -12, 12), mid: clamp(num(o.mid), -12, 12), high: clamp(num(o.high), -12, 12), pan: clamp(num(o.pan), -1, 1) };
+  return fx.low || fx.mid || fx.high || fx.pan ? fx : undefined;
+}
+
 // ---------- Marcadores ----------
 
 export interface TimelineMarker { id: string; t: number; name: string; color: string }

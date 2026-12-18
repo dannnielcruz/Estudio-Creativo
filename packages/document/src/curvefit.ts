@@ -196,3 +196,22 @@ export function fitRing(ring: Pt[], tol = 0.4, cornerDeg = 32, jumpCuts = true):
   nodes[0].inY = last.inY;
   return nodes.length >= 3 ? { closed: true, nodes } : poly();
 }
+
+/** Ajusta una línea libre (puntos de un trazo a mano) a nodos Bézier. `tol` en las mismas unidades que los puntos. Con 2 puntos devuelve un segmento recto. */
+export function fitOpen(raw: Pt[], tol = 1.5): Subpath {
+  const pts: Pt[] = [];
+  for (const p of raw) if (!pts.length || len(sub(p, pts[pts.length - 1])) > 1e-6) pts.push(p);
+  if (pts.length < 3) return { closed: false, nodes: pts.map((p) => anchor(p.x, p.y)) };
+  const k = Math.min(3, pts.length - 1);
+  const t1 = norm(sub(pts[k], pts[0])), t2 = norm(sub(pts[pts.length - 1 - k], pts[pts.length - 1]));
+  const beziers: Bez[] = [];
+  fitCubic(pts, t1, t2, tol, beziers);
+  const nodes: Anchor[] = [];
+  for (const b of beziers) {
+    if (!nodes.length) nodes.push(anchor(b[0].x, b[0].y));
+    const cur = nodes[nodes.length - 1];
+    cur.outX = b[1].x - b[0].x; cur.outY = b[1].y - b[0].y;
+    nodes.push(anchor(b[3].x, b[3].y, b[2].x - b[3].x, b[2].y - b[3].y));
+  }
+  return { closed: false, nodes };
+}

@@ -5,3 +5,4 @@ import "./photo";
 import "./spaces";
 import "./paridad";
 import "./presets";
+import "./escuela";

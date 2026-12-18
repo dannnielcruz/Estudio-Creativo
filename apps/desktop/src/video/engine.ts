@@ -3,11 +3,12 @@ import {
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
+import { buildFxChain, type FxChain } from "./audioFx";
 import { createCanvas } from "../render";
 import { imageFor, loadImageFor, mediaUrl } from "./mediaStore";
 
 /** Un elemento <video>/<audio> por clip, creado cuando hace falta y liberado cuando deja de usarse. */
-interface PoolEntry { el: HTMLVideoElement | HTMLAudioElement; url: string; used: number; gain?: GainNode }
+interface PoolEntry { el: HTMLVideoElement | HTMLAudioElement; url: string; used: number; gain?: GainNode; fx?: FxChain }
 
 export class MediaPool {
   private map = new Map<string, PoolEntry>();
@@ -23,7 +24,7 @@ export class MediaPool {
       el.preload = "auto"; (el as HTMLVideoElement).playsInline = true; el.src = url;
       e = { el, url, used: performance.now() };
       const ctx = this.audioCtx();
-      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); src.connect(e.gain).connect(ctx.destination); } catch { /* ya conectado */ } }
+      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); src.connect(e.gain).connect(e.fx.input); e.fx.output.connect(ctx.destination); } catch { /* ya conectado */ } }
       this.map.set(clip.id, e);
     }
     e.used = performance.now();
@@ -281,6 +282,7 @@ export class Player {
         void el.play().catch(() => undefined);
       } else if (Math.abs(el.currentTime - n.src) > 0.3) el.currentTime = n.src;
       const g = n.gain ?? 0;
+      if (e.fx && this.audio) e.fx.update(n.clip.audioFx, this.audio.currentTime);
       if (e.gain && this.audio) e.gain.gain.setTargetAtTime(g, this.audio.currentTime, 0.015); else el.volume = Math.min(1, g);
     }
     // Pre-carga lo que empieza en el próximo segundo

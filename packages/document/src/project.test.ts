@@ -264,3 +264,24 @@ describe("reconexión de medios en lote", () => {
     expect(matchMediaFiles(items, [files[3]]).unmatched).toEqual(["a", "b", "c"]);
   });
 });
+
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+describe("zip: fecha válida en cualquier zona horaria", () => {
+  it("guarda sin 'date not in range 1980-2099' al oeste de UTC (México, Honolulu)", async () => {
+    const prev = env.TZ;
+    try {
+      for (const tz of ["America/Mexico_City", "Pacific/Honolulu", "Asia/Tokyo", "UTC"]) {
+        env.TZ = tz;
+        const doc = createDocument({ name: "tz", width: 8, height: 8 });
+        const out = await writeProjectPackage(doc);
+        expect(out.bytes.length).toBeGreaterThan(0);
+        expect((await openProject(out.bytes) as any).doc.name).toBe("tz");
+      }
+    } finally { if (prev === undefined) delete env.TZ; else env.TZ = prev; }
+  });
+  it("la fecha antigua (1980-01-01 UTC) sí fallaba al oeste de UTC", () => {
+    const prev = env.TZ;
+    try { env.TZ = "America/Mexico_City"; expect(() => zipSync({ a: new Uint8Array(1) }, { mtime: 315532800000 })).toThrow(/date not in range/); }
+    finally { if (prev === undefined) delete env.TZ; else env.TZ = prev; }
+  });
+});

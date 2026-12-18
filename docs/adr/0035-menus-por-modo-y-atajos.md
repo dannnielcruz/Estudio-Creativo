@@ -1,4 +1,4 @@
-# ADR 0033 — Menús por modo y atajos de teclado por modo
+# ADR 0035 — Menús por modo y atajos de teclado por modo
 
 ## Contexto
 

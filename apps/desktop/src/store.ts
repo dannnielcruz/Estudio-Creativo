@@ -15,7 +15,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye";
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -111,6 +111,8 @@ interface AppState {
   patchLayer(id: string, patch: Partial<Layer>, label?: string, live?: boolean): void;
   setBlend(id: string, mode: BlendMode): void;
   flush(): Promise<void>;
+  /** Oculta el aviso de error de guardado; el reintento automático sigue y el aviso vuelve si falla de nuevo. */
+  dismissSaveError(): void;
 }
 
 let history: History<StudioDocument> | null = null;
@@ -347,6 +349,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
 
+    dismissSaveError() { set({ saveStatus: get().dirty ? "pending" : "saved", saveError: null }); },
     async flush() {
       const { doc, readOnly } = get();
       if (!doc || readOnly) return;

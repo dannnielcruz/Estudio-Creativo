@@ -5,11 +5,13 @@ export function SaveStatus() {
   const status = useApp((s) => s.saveStatus);
   const error = useApp((s) => s.saveError);
   const flush = useApp((s) => s.flush);
+  const dismiss = useApp((s) => s.dismissSaveError);
   if (status === "error") {
     return (
       <span className="save-status error" role="alert" title={error ?? undefined} data-testid="save-status">
         <span>{error ?? "No se pudo guardar."}</span>
         <button className="btn sm" onClick={() => void flush()}>Reintentar</button>
+        <button className="btn sm" onClick={dismiss} aria-label="Descartar aviso" title="Descartar (seguirá reintentando solo)" data-testid="save-dismiss">✕</button>
       </span>
     );
   }

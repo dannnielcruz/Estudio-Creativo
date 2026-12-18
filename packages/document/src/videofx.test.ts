@@ -44,3 +44,21 @@ describe("efectos de clip de video", () => {
     expect(sanitizeMarkers([{ t: -4, name: "x" }, 3, { id: "k", t: 1, color: "malo" }])!.length).toBe(2);
   });
 });
+
+describe("ecualizador y balance de clip", () => {
+  it("normaliza y limita; neutro no se guarda", async () => {
+    const { sanitizeAudioFx } = await import("./index");
+    expect(sanitizeAudioFx({ low: 0, mid: 0, high: 0, pan: 0 })).toBeUndefined();
+    expect(sanitizeAudioFx("x")).toBeUndefined();
+    expect(sanitizeAudioFx({ low: 40, mid: -40, high: 3, pan: 9 })).toEqual({ low: 12, mid: -12, high: 3, pan: 1 });
+    expect(sanitizeAudioFx({ low: NaN, high: 2 })).toEqual({ low: 0, mid: 0, high: 2, pan: 0 });
+  });
+  it("sobrevive a normalizeTracks y se descarta si es basura", async () => {
+    const { sanitizeAudioFx, normalizeTracks } = await import("./index");
+    const base = { id: "t1", kind: "video", clips: [{ id: "c1", kind: "media", mediaId: "m", start: 0, duration: 2 }] };
+    const ok = normalizeTracks({ tracks: [{ ...base, clips: [{ ...base.clips[0], audioFx: { low: 5, pan: -0.5 } }] }] })[0].clips[0];
+    expect(ok?.audioFx).toEqual(sanitizeAudioFx({ low: 5, pan: -0.5 }));
+    const bad = normalizeTracks({ tracks: [{ ...base, clips: [{ ...base.clips[0], audioFx: 7 }] }] })[0].clips[0];
+    expect(bad?.audioFx).toBeUndefined();
+  });
+});

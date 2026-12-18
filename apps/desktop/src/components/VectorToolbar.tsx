@@ -6,6 +6,7 @@ export const VECTOR_TOOLS: { id: ToolId; icon: string; label: string; key: strin
   { id: "move", icon: "select", label: "Selección", key: "V" },
   { id: "direct", icon: "direct", label: "Selección directa (editar nodos)", key: "A" },
   { id: "pen", icon: "penTool", label: "Pluma (curvas Bézier)", key: "P" },
+  { id: "pencil", icon: "pen", label: "Lápiz (dibujo libre)", key: "N" },
   { id: "shape", icon: "shape", label: "Formas", key: "U" },
   { id: "text", icon: "text", label: "Texto", key: "T" },
   { id: "artboard", icon: "artboard", label: "Mesas de trabajo", key: "O" },

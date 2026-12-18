@@ -4,6 +4,7 @@ import {
 } from "mediabunny";
 import { audioGain, clipEnd, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
+import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
 import { decodeBlob, loadImageFor, mediaBlob } from "./mediaStore";
 
@@ -37,7 +38,7 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     onProgress(++n / jobs.length);
     const buf = cache.get(id); if (!buf) continue;
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const g = ctx.createGain(); src.connect(g).connect(ctx.destination);
+    const g = ctx.createGain(); const fx = buildFxChain(ctx); fx.update(c.audioFx, 0); src.connect(g).connect(fx.input); fx.output.connect(ctx.destination);
     const step = 0.04; g.gain.setValueAtTime(audioGain(t, c, c.start + 1e-4), Math.max(0, c.start));
     for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(audioGain(t, c, x), x);
     g.gain.linearRampToValueAtTime(0, clipEnd(c));

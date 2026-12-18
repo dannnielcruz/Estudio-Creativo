@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../store";
 import { modifySelection } from "../selectionOps";
 import { vectorizeActive } from "../traceOps";
+import { exportPrintPdf, MAX_BLEED_MM } from "../printOps";
 import { applyCanvasSize, applyImageSize, transformActive, usePhotoDialog } from "../photoOps";
 
 const clampPx = (n: number) => Math.max(1, Math.min(16384, Math.round(n) || 1));
@@ -19,6 +20,7 @@ export function PhotoDialog() {
   const [detail, setDetail] = useState(900);
   const [w, setW] = useState(0), [h, setH] = useState(0);
   const [lock, setLock] = useState(true);
+  const [bleed, setBleed] = useState(3), [marks, setMarks] = useState(true);
   const [anchor, setAnchor] = useState<{ col: 0 | 1 | 2; row: 0 | 1 | 2 }>({ col: 1, row: 1 });
   useEffect(() => {
     if (!kind) return;
@@ -33,7 +35,8 @@ export function PhotoDialog() {
   const editW = (v: number) => { setW(v); if (lock && kind === "imageSize") setH(clampPx(v / ratio)); };
   const editH = (v: number) => { setH(v); if (lock && kind === "imageSize") setW(clampPx(v * ratio)); };
   const ok = () => {
-    if (kind === "vectorize") vectorizeActive({ colors: Math.max(2, Math.min(24, Math.round(colors) || 8)), maxSide: Math.max(200, Math.min(2000, Math.round(detail) || 900)) });
+    if (kind === "printPdf") { const st = useApp.getState(); const d = st.doc; if (st.workspace === "ui") st.toast("El PDF para imprenta es para imágenes de Foto.", "info"); else if (d) void exportPrintPdf(d, { bleedMm: Math.max(0, Math.min(MAX_BLEED_MM, bleed || 0)), marks }).catch(() => useApp.getState().toast("No se pudo exportar.", "error")); }
+    else if (kind === "vectorize") vectorizeActive({ colors: Math.max(2, Math.min(24, Math.round(colors) || 8)), maxSide: Math.max(200, Math.min(2000, Math.round(detail) || 900)) });
     else if (kind === "transform") transformActive(scale, angle);
     else if (kind === "selGrow" || kind === "selShrink" || kind === "selFeather") modifySelection(kind === "selGrow" ? "grow" : kind === "selShrink" ? "shrink" : "feather", Math.max(1, Math.min(500, Math.round(px) || 1)));
     else if (kind === "imageSize") applyImageSize(clampPx(w), clampPx(h));
@@ -41,12 +44,17 @@ export function PhotoDialog() {
     close();
   };
   const sel = kind === "selGrow" || kind === "selShrink" || kind === "selFeather";
-  const title = kind === "vectorize" ? "Vectorizar capa" : kind === "transform" ? "Transformar capa" : kind === "imageSize" ? "Tamaño de imagen" : kind === "canvasSize" ? "Tamaño de lienzo" : kind === "selGrow" ? "Ampliar selección" : kind === "selShrink" ? "Contraer selección" : "Suavizar bordes (pluma)";
+  const title = kind === "printPdf" ? "PDF para imprenta" : kind === "vectorize" ? "Vectorizar capa" : kind === "transform" ? "Transformar capa" : kind === "imageSize" ? "Tamaño de imagen" : kind === "canvasSize" ? "Tamaño de lienzo" : kind === "selGrow" ? "Ampliar selección" : kind === "selShrink" ? "Contraer selección" : "Suavizar bordes (pluma)";
   return (
     <div className="modal-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="modal photo-dialog" role="dialog" aria-modal="true" aria-labelledby="photo-dlg-title" data-testid="photo-dialog" tabIndex={-1} ref={ref}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ok(); } }}>
         <header className="modal-head"><h2 id="photo-dlg-title">{title}</h2></header>
+        {kind === "printPdf" && (<div className="photo-fields">
+          <label className="opt">Sangrado (mm)<input data-testid="pdf-bleed" type="number" min={0} max={MAX_BLEED_MM} step={0.5} value={bleed} onChange={(e) => setBleed(+e.target.value)} /></label>
+          <label className="opt"><input data-testid="pdf-marks" type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> Marcas de corte</label>
+          <p className="hint">El sangrado prolonga los bordes de la imagen hacia fuera para que el corte no deje filos blancos; la mayoría de las imprentas piden 3 mm. Las marcas se dibujan fuera del sangrado y marcan el tamaño final (TrimBox). Si tu diseño tiene contenido más allá del lienzo, amplía antes el lienzo.</p>
+        </div>)}
         {kind === "transform" && (<div className="photo-fields">
           <label className="opt">Escala (%)<input data-testid="tf-scale" type="number" min={1} max={2000} value={scale} onChange={(e) => setScale(+e.target.value)} /></label>
           <label className="opt">Ángulo (°)<input data-testid="tf-angle" type="number" min={-360} max={360} value={angle} onChange={(e) => setAngle(+e.target.value)} /></label>
@@ -61,7 +69,7 @@ export function PhotoDialog() {
           <label className="opt">Píxeles<input data-testid="sel-px" type="number" min={1} max={500} value={px} onChange={(e) => setPx(+e.target.value)} /></label>
           <p className="hint">{kind === "selFeather" ? "El borde de la selección se difumina en ese radio." : "Cambia el contorno de la selección actual."}</p>
         </div>)}
-        {!sel && kind !== "transform" && kind !== "vectorize" && (<div className="photo-fields">
+        {!sel && kind !== "transform" && kind !== "vectorize" && kind !== "printPdf" && (<div className="photo-fields">
           <label className="opt">Ancho (px)<input data-testid="size-w" type="number" min={1} max={16384} value={w} onChange={(e) => editW(+e.target.value)} /></label>
           <label className="opt">Alto (px)<input data-testid="size-h" type="number" min={1} max={16384} value={h} onChange={(e) => editH(+e.target.value)} /></label>
           {kind === "imageSize" && <label className="opt"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> Mantener proporción</label>}
@@ -76,7 +84,7 @@ export function PhotoDialog() {
           </>)}
         </div>)}
         <div className="modal-actions">
-          <button className="btn primary" onClick={ok} data-testid="photo-dialog-ok">Aplicar</button>
+          <button className="btn primary" onClick={ok} data-testid="photo-dialog-ok">{kind === "printPdf" ? "Exportar" : "Aplicar"}</button>
           <button className="btn" onClick={close}>Cancelar</button>
         </div>
       </div>

@@ -50,3 +50,37 @@ describe("PDF CMYK / PDF/X-4", () => {
     expect(pdfText("é").startsWith("<FEFF")).toBe(true);
   });
 });
+
+describe("sangrado y marcas de corte", () => {
+  it("extiende el borde hacia fuera", async () => {
+    const { extendBleed } = await import("./pdfx");
+    const px = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255]); // 2×1: rojo, verde
+    const r = extendBleed(px, 2, 1, 2);
+    expect([r.width, r.height]).toEqual([6, 5]);
+    const at = (x: number, y: number) => Array.from(r.data.slice((y * 6 + x) * 4, (y * 6 + x) * 4 + 3));
+    expect(at(0, 0)).toEqual([255, 0, 0]);
+    expect(at(1, 4)).toEqual([255, 0, 0]);
+    expect(at(5, 2)).toEqual([0, 255, 0]);
+    expect(extendBleed(px, 2, 1, 0).data).toBe(px);
+  });
+  it("el sangrado agranda la página y el TrimBox conserva el tamaño final", async () => {
+    // 4×4 px a 72 ppp con 1 px de sangrado: imagen 6×6 pt, final 4×4 pt; sin marcas S = 1.
+    const pdf = text(await encodePdfCmyk({ ...base, cmyk: new Uint8Array(6 * 6 * 4), width: 6, height: 6, dpi: 72, bleedPx: 1 }));
+    expect(pdf).toContain("/MediaBox [0 0 6 6]");
+    expect(pdf).toContain("/TrimBox [1 1 5 5]");
+    expect(pdf).toContain("/BleedBox [0 0 6 6]");
+    expect(pdf).toContain("6 0 0 6 0 0 cm /Im0 Do");
+    expect(pdf).not.toContain(" K 0.25 w");
+  });
+  it("las marcas de corte van fuera del sangrado y la página crece", async () => {
+    const pdf = text(await encodePdfCmyk({ ...base, cmyk: new Uint8Array(6 * 6 * 4), width: 6, height: 6, dpi: 72, bleedPx: 1, marks: true }));
+    // S = 1 + 3 + 14 + 2 = 20
+    expect(pdf).toContain("/MediaBox [0 0 44 44]");
+    expect(pdf).toContain("/TrimBox [20 20 24 24]");
+    expect(pdf).toContain("/BleedBox [19 19 25 25]");
+    expect(pdf).toContain("q 1 1 1 1 K 0.25 w");
+    expect((pdf.match(/ l S/g) ?? []).length).toBe(8);
+    const x = Number(/startxref\n(\d+)\n/.exec(pdf)![1]);
+    expect(pdf.slice(x, x + 4)).toBe("xref");
+  });
+});

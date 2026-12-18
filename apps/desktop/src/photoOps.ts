@@ -5,7 +5,7 @@ import { blockSmart } from "./smartOps";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap } from "./render";
 
-export type PhotoDialogKind = "transform" | "imageSize" | "canvasSize" | "selGrow" | "selShrink" | "selFeather" | "vectorize" | null;
+export type PhotoDialogKind = "transform" | "imageSize" | "canvasSize" | "selGrow" | "selShrink" | "selFeather" | "vectorize" | "printPdf" | null;
 export const usePhotoDialog = create<{ kind: PhotoDialogKind; open(k: PhotoDialogKind): void }>((set) => ({ kind: null, open: (kind) => set({ kind }) }));
 
 /** Capa de pintura activa y desbloqueada, o null (con aviso). */

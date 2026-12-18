@@ -13,6 +13,10 @@ else {
   for (const d of ["default-src", "object-src", "base-uri", "frame-ancestors"])
     if (!csp.includes(d)) errors.push(`Falta la directiva ${d}.`);
 }
+// La red de las llaves de IA la hace Rust (ai.rs): la ventana no debe poder llamar a proveedores directamente.
+const connect = /connect-src([^;]*)/.exec(csp ?? "")?.[1] ?? "";
+if (/https?:\/\/(?!ipc\.localhost\b)/.test(connect))
+  errors.push("connect-src no debe permitir hosts externos (las llamadas a proveedores de IA pasan por Rust).");
 for (const p of cap.permissions) {
   const id = typeof p === "string" ? p : p.identifier;
   if (id === "fs:scope" || /^fs:(allow|scope)-.*(home|recursive)/.test(id)) errors.push(`Permiso de archivos demasiado amplio: ${id}`);

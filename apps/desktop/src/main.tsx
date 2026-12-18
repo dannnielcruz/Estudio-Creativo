@@ -14,6 +14,7 @@ import "./styles.css";
 import "./ui.css";
 import "./cloud.css";
 import "./chrome.css";
+import "./ai.css";
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 

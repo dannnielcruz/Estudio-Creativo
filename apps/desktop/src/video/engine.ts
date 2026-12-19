@@ -1,6 +1,6 @@
 import { RemapAudio } from "./remapAudio";
 import {
-  applyChroma, applyLut, audibleAt, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
+  applyChroma, applyLut, audibleAt, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
@@ -155,6 +155,7 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
     const cr = c.crop ?? { l: 0, t: 0, r: 0, b: 0 };
     const cw = sw * (1 - cr.l - cr.r), ch = sh * (1 - cr.t - cr.b);
     const pw = W / k, ph = H / k; const fit = Math.min(pw / cw, ph / ch);
+    if (c.stabilize) { const s = stabCorrection(c.stabilize, it.sourceTime); ctx.translate(s.x * cw * fit, s.y * ch * fit); ctx.scale(s.zoom, s.zoom); }
     ctx.drawImage(source, cr.l * sw, cr.t * sh, cw, ch, (-cw * fit) / 2, (-ch * fit) / 2, cw * fit, ch * fit);
   }
   ctx.restore();

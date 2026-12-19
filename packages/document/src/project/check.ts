@@ -1,4 +1,4 @@
-import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -8,6 +8,7 @@ import { sanitizeLocals } from "../localadj";
 import { sanitizeMarkers } from "../videofx";
 import { MAX_LUTS, sanitizeLut, type LutItem } from "../lut";
 import { LIMITS } from "./limits";
+import { CATALOG_LABELS, type PhotoMeta } from "../catalog";
 
 /** Error de apertura con mensaje pensado para la persona usuaria. */
 export class InvalidFileError extends Error {
@@ -139,6 +140,25 @@ function readFx(raw: unknown, path: string): LayerFx | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+const BRUSH_SHAPES = ["circle", "square", "diamond", "star", "leaf", "arrow"] as const;
+function readBrush(b: Rec, path: string): PathBrush {
+  return {
+    shape: oneOf(b, "shape", path, BRUSH_SHAPES, "circle"), size: num(b, "size", path, 8, 0.1, 2000), spacing: num(b, "spacing", path, 100, 1, 1000),
+    scatter: num(b, "scatter", path, 0, 0, 2000), sizeJitter: num(b, "sizeJitter", path, 0, 0, 100), rotateJitter: num(b, "rotateJitter", path, 0, 0, 180),
+    follow: bool(b, "follow", path, true), taper: oneOf(b, "taper", path, ["none", "end", "both"] as const, "none"), seed: num(b, "seed", path, 1, 0, 1e9),
+  };
+}
+
+/** Metadatos de catálogo: solo valores conocidos y acotados. */
+function sanitizeMeta(m: Rec): PhotoMeta | undefined {
+  const out: PhotoMeta = {};
+  if (typeof m.rating === "number" && m.rating >= 1 && m.rating <= 5) out.rating = Math.round(m.rating);
+  if (m.flag === "pick" || m.flag === "reject") out.flag = m.flag;
+  if (typeof m.label === "string" && (CATALOG_LABELS as { id: string }[]).some((c) => c.id === m.label)) out.label = m.label as PhotoMeta["label"];
+  if (Array.isArray(m.tags)) { const t = m.tags.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 60).slice(0, 24); if (t.length) out.tags = t; }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Layer {
   const path = `layers[${i}]`;
   const l = rec(raw, path);
@@ -172,6 +192,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         layer.link = { path: l.link.path, mtime: num(l.link, "mtime", `${path}.link`, 0, 0, 1e18), size: num(l.link, "size", `${path}.link`, 0, 0, 1e15) };
       }
       if (l.rotation !== undefined && assetId !== null) { const r = num(l, "rotation", path, 0, -3600, 3600); if (r % 360 !== 0) layer.rotation = r; }
+      if (assetId !== null && isRec(l.meta)) { const m = sanitizeMeta(l.meta); if (m) layer.meta = m; }
       return layer;
     }
     case "text":
@@ -204,7 +225,9 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
       return { ...base, kind: "path", subpaths, fill: readPaint(l.fill, `${path}.fill`), stroke: readPaint(l.stroke, `${path}.stroke`),
         strokeWidth: num(l, "strokeWidth", path, 0, 0, 1e5), dash,
         cap: oneOf(l, "cap", path, ["butt", "round", "square"] as const, "butt"), join: oneOf(l, "join", path, ["miter", "round", "bevel"] as const, "miter"),
-        miterLimit: num(l, "miterLimit", path, 4, 0, 1000), fillRule: oneOf(l, "fillRule", path, ["nonzero", "evenodd"] as const, "nonzero") };
+        miterLimit: num(l, "miterLimit", path, 4, 0, 1000), fillRule: oneOf(l, "fillRule", path, ["nonzero", "evenodd"] as const, "nonzero"),
+        ...(isRec(l.brush) ? { brush: readBrush(l.brush, `${path}.brush`) } : {}),
+        ...(isRec(l.symbol) && typeof l.symbol.id === "string" && l.symbol.id && l.symbol.id.length <= 200 ? { symbol: { id: l.symbol.id, w: num(l.symbol, "w", `${path}.symbol`, 0, 0, 1e7), h: num(l.symbol, "h", `${path}.symbol`, 0, 0, 1e7) } } : {}) };
     }
     default:
       return bad(`${path}.kind`, `tiene un tipo de capa desconocido (${String(kind)})`);
@@ -352,6 +375,15 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
       return [{ id: c.id, name: typeof c.name === "string" && c.name ? c.name.slice(0, 200) : "Selección", assetId: c.assetId, x, y, width: w, height: h, docWidth: dw, docHeight: dh }];
     });
     if (ch.length) doc.channels = ch;
+  }
+  if (d.symbols !== undefined && d.symbols !== null) {
+    const list = arr(d.symbols, "symbols", 500).flatMap((sy, i) => {
+      if (!isRec(sy) || typeof sy.id !== "string" || !sy.id || sy.id.length > 200) return [];
+      const layers = arr(sy.layers ?? [], `symbols[${i}].layers`, 2000).map((l, j) => readLayer(l, j, new Set())).filter((l): l is PathLayer => l.kind === "path");
+      if (!layers.length) return [];
+      return [{ id: sy.id, name: typeof sy.name === "string" && sy.name ? sy.name.slice(0, 200) : "Símbolo", width: num(sy, "width", `symbols[${i}]`, 0, 0, 1e7), height: num(sy, "height", `symbols[${i}]`, 0, 0, 1e7), layers }];
+    });
+    if (list.length) doc.symbols = list;
   }
   if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
   for (const slice of SPACE_SLICES) {

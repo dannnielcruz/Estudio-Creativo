@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { fxChains } from "./audioFx";
 import {
   BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
-  setAdjustment, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
+  setAdjustment, shakeAmount, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { applyClipLut, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
@@ -155,6 +155,36 @@ function CompositeSection({ clip }: { clip: VClip }) {
           <Slider id="chroma-soft" label="Suavizado" value={Math.round(ch.softness * 100)} min={0} max={100} onChange={(n) => setChroma({ softness: n / 100 }, true)} onDone={() => endPatch("Croma")} />
         </>
       )}
+    </Section>
+  );
+}
+
+/** Estabilización: mide la sacudida de la cámara y la compensa; el recorrido queda guardado en el clip. */
+function StabilizeSection({ clip }: { clip: VClip }) {
+  const [busy, setBusy] = useState<number | null>(null);
+  const st = clip.stabilize;
+  const run = async () => { setBusy(0); try { await stabilizeClip(clip.id, setBusy); } finally { setBusy(null); } };
+  const shake = st ? shakeAmount(st.track, st.smooth) : null;
+  return (
+    <Section title="Estabilizar" defaultOpen={false}>
+      {busy !== null ? (
+        <>
+          <div className="vid-progress" data-testid="stab-progress" aria-label="Analizando"><div style={{ width: `${Math.round(busy * 100)}%` }} /><span>Analizando {Math.round(busy * 100)} %</span></div>
+          <button className="btn sm" onClick={cancelStabilize}>Cancelar análisis</button>
+        </>
+      ) : (
+        <button className="btn sm" data-testid="stab-run" onClick={run}>{st ? "Analizar de nuevo" : "Analizar y estabilizar"}</button>
+      )}
+      {st && (
+        <>
+          <Slider id="stab-smooth" label="Suavizado" value={st.smooth} min={0} max={100} onChange={(n) => patchClip(clip.id, { stabilize: { ...st, smooth: n } }, true)} onDone={() => endPatch("Suavizado de estabilización")} />
+          <label className="opt-line"><span>Ampliar para ocultar bordes</span>
+            <input type="checkbox" checked={st.crop} data-testid="stab-crop" onChange={(e) => patchClip(clip.id, { stabilize: { ...st, crop: e.target.checked } }, false, "Estabilización: bordes")} /></label>
+          {shake && <span className="hint small" data-testid="stab-shake">Temblor medido: {shake.before.toFixed(2)} % del cuadro → {shake.after.toFixed(2)} % tras estabilizar.</span>}
+          <button className="link" onClick={() => patchClip(clip.id, { stabilize: undefined }, false, "Quitar estabilización")}>Quitar estabilización</button>
+        </>
+      )}
+      <span className="hint small">Corrige el temblor de la cámara (desplazamiento). No corrige giro ni distorsión de obturador.</span>
     </Section>
   );
 }
@@ -312,6 +342,7 @@ export function Inspector() {
         </Section>
       )}
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
+      {m && m.kind === "video" && <StabilizeSection clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
       {m && (m.kind === "video" || m.kind === "image") && <ColorSection clip={clip} />}
     </>

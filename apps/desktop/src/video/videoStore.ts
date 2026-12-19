@@ -242,3 +242,26 @@ export function setSpeed(id: string, speed: number) { edit("Velocidad del clip",
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }
 
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };
+
+// ---------- Estabilización ----------
+export const stabState = { running: null as null | { clipId: string; abort: AbortController } };
+
+/** Analiza el clip y le pone estabilización (se puede deshacer). `onProgress` 0..1. */
+export async function stabilizeClip(clipId: string, onProgress: (v: number) => void): Promise<"ok" | "cancelled" | "error"> {
+  const f = findClip(video(), clipId); if (!f || f.clip.kind !== "media") return "error";
+  const m = video().media[f.clip.mediaId ?? ""]; if (!m || m.kind !== "video") { app().toast("Solo se pueden estabilizar clips de video.", "info"); return "error"; }
+  const abort = new AbortController(); stabState.running = { clipId, abort };
+  try {
+    const { analyzeClip, AnalysisCancelled } = await import("./stabilizeAnalyze");
+    const { DEFAULT_STAB_SMOOTH } = await import("@estudio/document");
+    try {
+      const track = await analyzeClip(f.clip, m, onProgress, abort.signal);
+      patchClip(clipId, { stabilize: { track, smooth: DEFAULT_STAB_SMOOTH, crop: true } }, false, "Estabilizar clip");
+      return "ok";
+    } catch (e) {
+      if (e instanceof AnalysisCancelled) return "cancelled";
+      app().toast((e as Error).message || "No se pudo analizar el clip.", "error"); return "error";
+    }
+  } finally { stabState.running = null; }
+}
+export const cancelStabilize = () => stabState.running?.abort.abort();

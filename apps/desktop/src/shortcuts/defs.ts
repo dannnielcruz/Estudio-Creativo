@@ -101,6 +101,8 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- Revelado (Lightroom) ----
   { ws: "revelado", group: "Comparar", label: "Mantener para ver el antes", keys: "\\" },
+  { ws: "revelado", group: "Catálogo", label: "Valorar con estrellas (0 quita)", keys: "1 / 2 / 3 / 4 / 5 / 0" },
+  { ws: "revelado", group: "Catálogo", label: "Marcar elegida / rechazada / quitar marca", keys: "p / x / u" },
 
   // ---- Video (Premiere / Final Cut) ----
   { ws: "video", group: "Reproducción", label: "Reproducir / pausar", keys: "space" },

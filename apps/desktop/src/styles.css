@@ -233,6 +233,12 @@ button.preset:hover { background:var(--surface3); }
 .filmstrip { flex:none; height:96px; display:flex; gap:8px; padding:8px 12px; overflow-x:auto; background:var(--surface); border-top:1px solid var(--border); align-items:stretch; }
 .film-thumb { position:relative; flex:none; width:104px; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px; border-radius:9px; border:2px solid transparent; background:var(--surface2); }
 .film-thumb.on { border-color:var(--accent); } .film-thumb canvas { max-width:92px; max-height:56px; border-radius:4px; } .film-thumb span { max-width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--muted); }
+.film-thumb.sel { border-color:var(--accent); background:var(--accent-soft); } .film-thumb.rej { opacity:.45; }
+.film-meta { position:absolute; left:6px; top:4px; display:flex; gap:3px; align-items:center; font-size:10px; font-weight:600; text-shadow:0 1px 2px rgba(0,0,0,.6); color:#fff; }
+.film-meta i { font-style:normal; } .film-meta .stars { color:#fbbf24; letter-spacing:-1px; } .film-meta .lbl { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.catalog { display:flex; flex-direction:column; gap:6px; } .cat-stars { display:flex; gap:2px; } .cat-star { font-size:20px; line-height:1; background:none; border:0; color:var(--muted); cursor:pointer; padding:0 2px; } .cat-star.on { color:#fbbf24; } .cat-star:disabled { opacity:.4; cursor:default; }
+.cat-labels { display:flex; gap:6px; } .cat-label { width:18px; height:18px; border-radius:50%; border:2px solid transparent; cursor:pointer; opacity:.75; } .cat-label.on { border-color:var(--text); opacity:1; }
+.cat-filter { display:flex; flex-direction:column; gap:4px; } .cat-groups { display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; }
 .film-dot { position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:var(--accent); }
 .film-add { flex:none; width:56px; border-radius:9px; border:2px dashed var(--border); color:var(--muted); display:grid; place-items:center; } .film-add:hover { border-color:var(--accent); color:var(--accent-text); }
 .reveal-side { width:320px; } .reveal-side.disabled .rs, .reveal-side.disabled .curve, .reveal-side.disabled .hsl { opacity:.45; pointer-events:none; }

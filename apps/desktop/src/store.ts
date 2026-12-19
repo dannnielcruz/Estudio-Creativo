@@ -9,6 +9,7 @@ import type { WorkspaceId } from "./workspaces";
 import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
 import { materializeSources, paintState } from "./raster";
 import { modesUsed } from "./recentModes";
+import { isRawFile } from "./rawExt";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
@@ -316,6 +317,8 @@ export const useApp = create<AppState>((set, get) => {
       try {
         if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
           await get().openProjectBytes(new Uint8Array(await file.arrayBuffer()));
+        } else if (isRawFile(file)) {
+          (await import("./rawImport")).useRaw.getState().ask(file);
         } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
           await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {
@@ -329,6 +332,7 @@ export const useApp = create<AppState>((set, get) => {
     async importImage(file) {
       const { doc } = get();
       if (!doc) return;
+      if (isRawFile(file)) { (await import("./rawImport")).useRaw.getState().ask(file); return; }
       try {
         const src = await readFileAsDataURL(file);
         const img = await loadImage(src);

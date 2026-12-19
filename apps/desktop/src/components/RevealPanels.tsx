@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   BUILTIN_PRESETS, HSL_BANDS, RANGES, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
-  moveCurvePoint, removeCurvePoint, setAdjustment, setHsl, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
+  moveCurvePoint, removeCurvePoint, suggestLens, setAdjustment, setHsl, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
   type Adjustments, type CurveChannel, type CurvePoint, type DevelopPreset, type Histogram, type NumericAdjustment, type RasterLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useDevelop } from "../developStore";
 import { HistoryPanel, Section } from "./Panels";
+import { CatalogPanel } from "./CatalogPanel";
 import { Icon } from "./Icon";
 
 /** Edita los ajustes de una capa. `live` = arrastre (sin historial); al soltar se llama a `done`. */
@@ -225,6 +226,7 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
   return (
     <aside className={"sidepanel reveal-side" + (layer ? "" : " disabled")}>
       <Section title="Histograma"><HistogramView hist={hist} /></Section>
+      <Section title="Catálogo"><CatalogPanel /></Section>
       <Section title="Preajustes"><PresetsPanel adj={adj} set={set} layerId={layer?.id} /></Section>
       <Section title="Luz">
         <AdjSlider k="exposure" label="Exposición" step={0.05} digits={2} {...sp} track="linear-gradient(90deg,#111,#888,#fff)" />
@@ -255,6 +257,17 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
         <AdjSlider k="toneShadowSat" label="Sombras: intensidad" {...sp} />
         <AdjSlider k="toneHighHue" label="Luces: tono" {...sp} track="linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)" />
         <AdjSlider k="toneHighSat" label="Luces: intensidad" {...sp} />
+      </Section>
+      <Section title="Lente" defaultOpen={false}>
+        <AdjSlider k="lensDistortion" label="Distorsión" {...sp} />
+        <AdjSlider k="lensCa" label="Aberración cromática" {...sp} />
+        <AdjSlider k="lensVignette" label="Viñeteo de la lente" {...sp} />
+        <div className="chips" data-testid="lens-presets">
+          {([["Gran angular", 18], ["Normal", 35], ["Tele", 100]] as const).map(([n, f]) => (
+            <button key={n} className="btn sm" disabled={!layer} data-lens-preset={f} title={`Punto de partida para ${n.toLowerCase()} (focal equivalente ${f} mm)`} onClick={() => set({ ...adj, ...suggestLens(f) }, false, "Corrección de lente")}>{n}</button>
+          ))}
+        </div>
+        <span className="hint small">Corrige la forma, el color en los bordes y la luz de las esquinas. Las sugerencias son un punto de partida, no un perfil de tu lente.</span>
       </Section>
       <Section title="Efectos">
         <AdjSlider k="grain" label="Grano" {...sp} />

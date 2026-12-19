@@ -11,6 +11,7 @@ import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 import { beginTransform } from "../transformOps";
 import { selectSubjectAuto } from "../warpOps";
+import { saveSelectionAsChannel, selectColorChannel } from "../channelOps";
 import { selectSubjectAi } from "../ai/subjectAi";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import type { MenuDef } from "./types";
@@ -50,6 +51,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Ampliar…", run: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
       { label: "Contraer…", run: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
       { label: "Suavizar bordes…", run: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
+      { label: "Guardar selección…", run: () => { saveSelectionAsChannel(); }, testid: "sel-save" },
+      { label: "Canal de luz como selección", run: () => selectColorChannel("lum"), testid: "sel-lum" },
       { label: "Seleccionar sujeto", run: () => { selectSubjectAuto(); }, testid: "sel-subject" },
       { label: "Seleccionar sujeto con IA", run: () => { void selectSubjectAi(); }, testid: "sel-subject-ai" },
       { label: "Refinar borde…", run: () => usePhotoDialog.getState().open("refineEdge"), testid: "sel-refine" },

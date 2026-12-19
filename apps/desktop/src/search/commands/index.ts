@@ -6,3 +6,4 @@ import "./spaces";
 import "./paridad";
 import "./presets";
 import "./escuela";
+import "./acciones";

@@ -17,32 +17,32 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 ## Foto (Photoshop, Affinity, GIMP, Krita, Procreate, Pixelmator)
 
-| Función                                                                                                            | Apps | Estado                                                                                  | P   | Bloque |
-| ------------------------------------------------------------------------------------------------------------------ | ---- | --------------------------------------------------------------------------------------- | --- | ------ |
-| Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes     | 7    | ✅                                                                                      | A   |        |
-| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅                                                                                      | A   |        |
-| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅                                                                                      | A   |        |
-| Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                                      | A   |        |
-| Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                                      | A   |        |
-| Historial de deshacer con salto                                                                                    | 6    | ✅                                                                                      | A   |        |
-| Importar PSD (capas, grupos, texto básico, opacidad, mezcla)                                                       | 6    | ✅ (no importa ajustes ni efectos de capa; no escribe PSD)                              | A   | F7     |
-| Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                         | 7    | ✅                                                                                      | A   |        |
-| Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (falta mosaico) | 7    | ✅ (mosaico pendiente)                                                                  | A   | F1     |
-| Pincel de curación puntual y de curación, parche, ojos rojos                                                       | 6    | 🟡 puntual, pincel y ojos rojos ✅; falta parche                                        | A   | F2     |
-| Licuar (empujar, hinchar, contraer, remolino)                                                                      | 5    | ✅ pinceles empujar, hinchar, pellizcar, remolino y restaurar (ADR 0046)                | B   | F3     |
-| Deformar/malla, perspectiva, marioneta                                                                             | 5    | 🟡 transformación libre ✅ (ADR 0036); sesgar/perspectiva ✅ (ADR 0046); falta malla    | B   | F3     |
-| Relleno según contenido / quitar objeto                                                                            | 4    | ⛔ requiere modelo generativo; cubierto por IA de imágenes con llave propia             | B   |        |
-| Quitar fondo con un clic                                                                                           | 5    | 🟡 vía IA de imágenes (llave propia); sin versión local                                 | B   | F4     |
-| Selección de sujeto automática                                                                                     | 5    | ✅ local sin IA o con tu IA conectada (respaldo local) + refinar borde (ADR 0046, 0047) | B   | F4     |
-| Pinceles: presets, forma, dispersión, estabilizador, sensibilidad a presión                                        | 5    | 🟡 preajustes, espaciado, estabilizador y presión; falta forma/dispersión               | A   | F5     |
-| Simetría de pincel (espejo/radial)                                                                                 | 4    | ❌                                                                                      | C   | F5     |
-| Grupos de capas con colapsar y modo de mezcla                                                                      | 7    | ✅ (ADR 0039, .estudio v29)                                                             | A   | F6     |
-| Canales (R/G/B/alfa) y selecciones guardadas                                                                       | 5    | ❌                                                                                      | B   |        |
-| Trazados/plumas en Foto y convertirlos a selección                                                                 | 5    | 🟡 pluma existe en Vector                                                               | B   | F6     |
-| Animación por fotogramas (Krita/Photoshop/Procreate)                                                               | 4    | ✅ cubierto por Motion con papel cebolla                                                | B   |        |
-| Acciones/macros y procesamiento por lotes                                                                          | 4    | ❌                                                                                      | C   |        |
-| Lienzo infinito y rotación de vista                                                                                | 3    | ❌                                                                                      | C   |        |
-| 3D, vídeo en Photoshop, plugins de terceros                                                                        | 2    | ⛔ fuera de alcance                                                                     | C   |        |
+| Función                                                                                                            | Apps | Estado                                                                                     | P   | Bloque   |
+| ------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------ | --- | -------- |
+| Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes     | 7    | ✅                                                                                         | A   |          |
+| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅                                                                                         | A   |          |
+| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅                                                                                         | A   |          |
+| Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                                         | A   |          |
+| Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                                         | A   |          |
+| Historial de deshacer con salto                                                                                    | 6    | ✅                                                                                         | A   |          |
+| Importar PSD (capas, grupos, texto básico, opacidad, mezcla)                                                       | 6    | ✅ (no importa ajustes ni efectos de capa; no escribe PSD)                                 | A   | F7       |
+| Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                         | 7    | ✅                                                                                         | A   |          |
+| Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (falta mosaico) | 7    | ✅ (mosaico pendiente)                                                                     | A   | F1       |
+| Pincel de curación puntual y de curación, parche, ojos rojos                                                       | 6    | 🟡 puntual, pincel y ojos rojos ✅; falta parche                                           | A   | F2       |
+| Licuar (empujar, hinchar, contraer, remolino)                                                                      | 5    | ✅ pinceles empujar, hinchar, pellizcar, remolino y restaurar (ADR 0046)                   | B   | F3       |
+| Deformar/malla, perspectiva, marioneta                                                                             | 5    | 🟡 transformación libre ✅ (ADR 0036); sesgar/perspectiva ✅ (ADR 0046); falta malla       | B   | F3       |
+| Relleno según contenido / quitar objeto                                                                            | 4    | ⛔ requiere modelo generativo; cubierto por IA de imágenes con llave propia                | B   |          |
+| Quitar fondo con un clic                                                                                           | 5    | 🟡 vía IA de imágenes (llave propia); sin versión local                                    | B   | F4       |
+| Selección de sujeto automática                                                                                     | 5    | ✅ local sin IA o con tu IA conectada (respaldo local) + refinar borde (ADR 0046, 0047)    | B   | F4       |
+| Pinceles: presets, forma, dispersión, estabilizador, sensibilidad a presión                                        | 5    | 🟡 preajustes, espaciado, estabilizador y presión; falta forma/dispersión                  | A   | F5       |
+| Simetría de pincel (espejo/radial)                                                                                 | 4    | ❌                                                                                         | C   | F5       |
+| Grupos de capas con colapsar y modo de mezcla                                                                      | 7    | ✅ (ADR 0039, .estudio v29)                                                                | A   | F6       |
+| Canales (R/G/B/alfa) y selecciones guardadas                                                                       | 5    | ✅ (selecciones guardadas con sumar/restar/intersectar; selección por canal R, G, B y luz) | B   | ADR 0048 |
+| Trazados/plumas en Foto y convertirlos a selección                                                                 | 5    | 🟡 pluma existe en Vector                                                                  | B   | F6       |
+| Animación por fotogramas (Krita/Photoshop/Procreate)                                                               | 4    | ✅ cubierto por Motion con papel cebolla                                                   | B   |          |
+| Acciones/macros y procesamiento por lotes                                                                          | 4    | 🟡 (graba y repite comandos del buscador; sin lotes sobre archivos)                        | C   | ADR 0048 |
+| Lienzo infinito y rotación de vista                                                                                | 3    | ❌                                                                                         | C   |          |
+| 3D, vídeo en Photoshop, plugins de terceros                                                                        | 2    | ⛔ fuera de alcance                                                                        | C   |          |
 
 ## Foto: lo que aún falta frente a Photoshop (priorizado, 2026-12-19)
 
@@ -174,17 +174,17 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Transversal
 
-| Función                                                              | Apps | Estado                                                      | P   | Bloque |
-| -------------------------------------------------------------------- | ---- | ----------------------------------------------------------- | --- | ------ |
-| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                                               | A   |        |
-| Atajos personalizables                                               | 5    | 🟡 teclas de herramienta (Foto, Vector, UI); falta el resto | B   | T1     |
-| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                          | A   |        |
-| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                          | A   |        |
-| Pestañas de varios documentos abiertos                               | 5    | ❌ (un proyecto activo por ventana)                         | B   | T1     |
-| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                                          | B   | T1     |
-| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ WebP/JPG/PNG con calidad y escala (falta AVIF)           | A   | F7     |
-| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                              | C   |        |
-| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                        | B   |        |
+| Función                                                              | Apps | Estado                                                      | P   | Bloque   |
+| -------------------------------------------------------------------- | ---- | ----------------------------------------------------------- | --- | -------- |
+| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                                               | A   |          |
+| Atajos personalizables                                               | 5    | 🟡 teclas de herramienta (Foto, Vector, UI); falta el resto | B   | T1       |
+| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                          | A   |          |
+| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                          | A   |          |
+| Pestañas de varios documentos abiertos                               | 5    | ✅ (cada proyecto con su historial)                         | B   | ADR 0048 |
+| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                                          | B   | T1       |
+| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ WebP/JPG/PNG con calidad y escala (falta AVIF)           | A   | F7       |
+| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                              | C   |          |
+| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                        | B   |          |
 
 ## Plan de bloques
 

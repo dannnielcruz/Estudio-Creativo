@@ -145,6 +145,7 @@ export function pruneAssets(doc: StudioDocument): StudioDocument {
   const used = new Set<string>();
   for (const l of doc.layers) for (const id of layerAssetIds(l)) used.add(id);
   for (const g of doc.brand?.logos ?? []) used.add(g.assetId);
+  for (const c of doc.channels ?? []) used.add(c.assetId);
   const assets: Record<string, Asset> = {};
   for (const [k, v] of Object.entries(doc.assets)) if (used.has(k)) assets[k] = v;
   return { ...doc, assets };

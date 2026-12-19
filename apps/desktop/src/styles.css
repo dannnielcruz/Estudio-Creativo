@@ -323,3 +323,17 @@ label.opt { min-height:var(--hit-min); }
 .layers li.layer-group.on { background:var(--accent-soft, rgba(109,94,252,.18)); }
 .layers li.in-group { margin-left:var(--sp-4); }
 .layers .lname-edit { flex:1; min-width:0; }
+
+/* Pestañas de documentos */
+.doc-tabs { flex:none; display:flex; gap:var(--sp-1); margin:0 var(--gap-island) var(--gap-island); padding:2px; overflow-x:auto; background:var(--glass); border-radius:var(--r-lg); box-shadow:var(--island-shadow); position:relative; z-index:29; }
+.doc-tab { display:flex; align-items:center; border-radius:var(--r-md); color:var(--text-dim); }
+.doc-tab[data-active="true"] { background:var(--accent-soft, var(--hover)); color:var(--text); }
+.doc-tab-name { max-width:200px; padding:4px 8px; background:none; border:0; color:inherit; font:inherit; font-size:13px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.doc-tab-x { display:grid; place-items:center; width:20px; height:20px; margin-right:4px; background:none; border:0; border-radius:var(--r-sm); color:inherit; cursor:pointer; }
+.doc-tab-x:hover { background:var(--hover); }
+
+/* Grabación de acciones */
+.rec-pill { position:fixed; left:50%; bottom:var(--sp-4); transform:translateX(-50%); z-index:200; display:flex; align-items:center; gap:var(--sp-2); padding:6px 8px 6px 12px; background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-xl); box-shadow:var(--island-shadow); font-size:13px; }
+.rec-dot { width:9px; height:9px; border-radius:50%; background:#e5484d; animation:rec-pulse 1.2s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { opacity:.35; } }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation:none; } }

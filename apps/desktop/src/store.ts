@@ -122,7 +122,19 @@ interface AppState {
   flush(): Promise<void>;
   /** Oculta el aviso de error de guardado; el reintento automático sigue y el aviso vuelve si falla de nuevo. */
   dismissSaveError(): void;
+  /** Cambia el contador de pestañas (se vuelve a leer `tabList()`). */
+  tabsTick: number;
+  /** Pasa a otro documento abierto; el actual queda en su pestaña con su historial. */
+  switchTab(id: string): Promise<void>;
+  /** Cierra una pestaña (el documento ya está guardado en el equipo). */
+  closeTab(id: string): Promise<void>;
 }
+
+/** Documentos abiertos en pestañas: el actual vive en el store; los demás esperan aquí con su historial. */
+interface ParkedDoc { doc: StudioDocument; hist: History<StudioDocument>; activeLayerId: string | null; wsUi: Record<WorkspaceId, WorkspaceUi>; readOnly: AppState["readOnly"]; workspace: WorkspaceId }
+const parked = new Map<string, ParkedDoc>();
+let tabIds: string[] = [];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let history: History<StudioDocument> | null = null;
 let toastId = 0;
@@ -174,8 +186,31 @@ export const useApp = create<AppState>((set, get) => {
     releaseTimer = setTimeout(() => {
       const docs = history ? history.list.map((e) => e.state) : [];
       const cur = get().doc; if (cur && !docs.includes(cur)) docs.push(cur);
+      for (const p of parked.values()) { for (const e of p.hist.list) docs.push(e.state); if (!docs.includes(p.doc)) docs.push(p.doc); }
       releaseUnused(docs);
     }, 1500);
+  };
+  /** Espera a que lo pendiente esté guardado (el documento que se aparca no debe perder cambios). */
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await get().flush();
+      while (saving) await sleep(40);
+      if (!get().dirty) break;
+    }
+  };
+  /** Deja el documento actual en su pestaña antes de abrir otro. */
+  const parkCurrent = () => {
+    const { doc, activeLayerId, wsUi, readOnly, workspace } = get();
+    if (!doc || !history) return;
+    if (!tabIds.includes(doc.id)) tabIds.push(doc.id);
+    parked.set(doc.id, { doc, hist: history, activeLayerId, wsUi, readOnly, workspace });
+  };
+  const adoptTab = (doc: StudioDocument) => {
+    const cur = get().doc;
+    if (cur && cur.id !== doc.id) parkCurrent();
+    parked.delete(doc.id); // si ya estaba en una pestaña, esta copia la reemplaza
+    if (!tabIds.includes(doc.id)) tabIds.push(doc.id);
+    set({ tabsTick: get().tabsTick + 1 });
   };
   const applyDoc = (doc: StudioDocument) => {
     const active = get().activeLayerId;
@@ -200,7 +235,7 @@ export const useApp = create<AppState>((set, get) => {
       autoSelect: true, cropRatio: "free",
     },
     wsUi: freshWsUi(), histLabels: [], histIndex: 0,
-    recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null,
+    recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null, tabsTick: 0,
 
     setTheme(t) { try { localStorage.setItem("estudio.theme", t); } catch { /* noop */ } set({ theme: t }); },
     goHome() { void get().flush(); set({ screen: "home", recents: getRecents(), toasts: [] }); },
@@ -236,6 +271,8 @@ export const useApp = create<AppState>((set, get) => {
 
     newProject(o, ws) {
       const doc = createDocument(o);
+      if (get().doc) void get().flush(); // el anterior queda guardado en su pestaña
+      adoptTab(doc);
       pinDocument(doc);
       history = new History(doc, "Nuevo proyecto");
       const wsUi = freshWsUi();
@@ -245,6 +282,8 @@ export const useApp = create<AppState>((set, get) => {
     },
     async openDocument(doc, ws, readOnly = null) {
       await ensureAssets(doc);
+      if (get().doc && get().doc!.id !== doc.id) await settle();
+      adoptTab(doc);
       pinDocument(doc);
       history = new History(doc, "Abrir proyecto");
       clearTimeout(saveTimer);
@@ -362,6 +401,33 @@ export const useApp = create<AppState>((set, get) => {
     },
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
 
+    async switchTab(id) {
+      const cur = get().doc;
+      if (cur?.id === id || !parked.has(id)) return;
+      await settle();
+      const p = parked.get(id); if (!p) return;
+      parkCurrent();
+      parked.delete(id);
+      await ensureAssets(p.doc);
+      pinDocument(p.doc);
+      history = p.hist;
+      clearTimeout(saveTimer);
+      set({ toasts: [], doc: p.doc, dirty: false, readOnly: p.readOnly, screen: "editor", workspace: p.workspace, activeLayerId: p.activeLayerId,
+        layerSel: p.activeLayerId ? [p.activeLayerId] : [], selection: null, selMask: null, cropRect: null, wsUi: p.wsUi, editTarget: "layer", saveStatus: "saved", tabsTick: get().tabsTick + 1 });
+      syncHist();
+    },
+    async closeTab(id) {
+      const cur = get().doc;
+      if (cur?.id === id) {
+        await settle();
+        const i = tabIds.indexOf(id);
+        const next = tabIds[i + 1] ?? tabIds[i - 1];
+        tabIds = tabIds.filter((t) => t !== id);
+        if (next && parked.has(next)) { await get().switchTab(next); parked.delete(id); }
+        else { history = null; clearTimeout(saveTimer); set({ doc: null, dirty: false, screen: "home", selection: null, selMask: null, activeLayerId: null, layerSel: [], recents: getRecents() }); syncHist(); }
+      } else { parked.delete(id); tabIds = tabIds.filter((t) => t !== id); }
+      set({ tabsTick: get().tabsTick + 1 });
+    },
     dismissSaveError() { set({ saveStatus: get().dirty ? "pending" : "saved", saveError: null }); },
     async flush() {
       const { doc, readOnly } = get();
@@ -407,4 +473,10 @@ export function selectedLayerIds(st: { doc: { layers: { id: string }[] } | null;
   const sel = st.layerSel.filter((id) => live.has(id));
   if (st.activeLayerId && live.has(st.activeLayerId) && !sel.includes(st.activeLayerId)) return [st.activeLayerId];
   return sel;
+}
+
+/** Pestañas abiertas (la actual con su nombre vivo). Se relee al cambiar `tabsTick` o el documento. */
+export function tabList(): { id: string; name: string }[] {
+  const cur = useApp.getState().doc;
+  return tabIds.filter((id) => id === cur?.id || parked.has(id)).map((id) => ({ id, name: id === cur?.id ? cur.name : parked.get(id)!.doc.name }));
 }

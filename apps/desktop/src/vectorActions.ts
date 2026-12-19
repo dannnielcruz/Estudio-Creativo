@@ -207,6 +207,21 @@ export function reorderSelection(dir: 1 | -1 | "top" | "bottom") {
   });
 }
 
+/** Arrastrar una capa del panel sobre otra: la lleva a esa posición, o la duplica allí con Ctrl/⌘ o Alt. */
+export function dropLayer(dragId: string, targetId: string, copy: boolean) {
+  const app = useApp.getState(); if (!app.doc || dragId === targetId) return;
+  let made: string | null = null;
+  app.commit(copy ? "Duplicar" : "Reordenar", (d) => {
+    const layers = d.layers.slice(); const from = layers.findIndex((l) => l.id === dragId); if (from < 0) return d;
+    let item = layers[from];
+    if (copy) { item = { ...item, id: uid("layer"), name: `${item.name} copia`, groupId: null } as Layer; made = item.id; } else layers.splice(from, 1);
+    const to = layers.findIndex((l) => l.id === targetId); if (to < 0) return d;
+    layers.splice(to, 0, item);
+    return { ...d, layers, updatedAt: Date.now() };
+  });
+  selectIds([made ?? dragId]);
+}
+
 // ---------- SVG ----------
 
 export async function importSvgFile(file: File) {

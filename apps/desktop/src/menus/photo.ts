@@ -16,7 +16,7 @@ import type { MenuDef } from "./types";
 export function photoMenus(): MenuDef[] {
   const s = useApp.getState(); const doc = s.doc; if (!doc) return [];
   const lay = doc.layers.find((x) => x.id === s.activeLayerId);
-  const cmykDoc = doc.colorMode === "cmyk"; const grid = s.gridSize > 0; const iccName = useIcc.getState().profile?.name ?? null;
+  const cmykDoc = doc.colorMode === "cmyk"; const iccName = useIcc.getState().profile?.name ?? null;
   return [
     { id: "layer", label: "Capa", icon: "list", items: [
       { label: "Convertir en objeto inteligente", run: convertToSmart, testid: "layer-smart", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.smart },
@@ -50,16 +50,10 @@ export function photoMenus(): MenuDef[] {
       { label: "Copiar (Ctrl+C)", run: () => copySelection(false), testid: "edit-copy" },
       { label: "Cortar (Ctrl+X)", run: () => copySelection(true), testid: "edit-cut" },
       { label: "Pegar (Ctrl+V)", run: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
-      { label: s.showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers), testid: "edit-rulers", keys: "mod+r" },
-      { label: grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", run: () => useApp.getState().setGridSize(grid ? 0 : 50), testid: "edit-grid" },
-      { label: "Cuadrícula de 10 px", run: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
-      { label: s.snapEdges ? "Desactivar imán al borde del lienzo" : "Activar imán al borde del lienzo", run: () => useApp.getState().setSnapEdges(!useApp.getState().snapEdges), testid: "edit-snap-edges" },
-      { label: "Cuadrícula de 100 px", run: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
       { label: cmykDoc ? "Documento en modo RGB" : "Documento en modo CMYK", run: () => setDocColorMode(cmykDoc ? "rgb" : "cmyk"), testid: "edit-colormode" },
       { label: s.proofCmyk ? "Ocultar prueba de color CMYK" : (iccName ? `Prueba de color CMYK (perfil ${iccName})` : "Prueba de color CMYK (vista aproximada)"), run: () => useApp.getState().setProofCmyk(!useApp.getState().proofCmyk), testid: "edit-proof" },
       { label: iccName ? `Perfil CMYK: ${iccName} (cambiar…)` : "Cargar perfil CMYK (.icc)…", run: () => void loadIccFromPicker(), testid: "edit-icc-load" },
       { label: "Quitar perfil CMYK (volver a la aproximación)", run: () => useIcc.getState().clear(), testid: "edit-icc-clear", disabled: !iccName },
-      { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc.guides?.length },
     ] },
     { id: "image", label: "Imagen", icon: "image", items: [
       { label: "Voltear capa horizontal", run: () => flipActive("h"), testid: "img-flip-h" },

@@ -1,3 +1,5 @@
+import { useViewCommands, zoomAroundCenter } from "../viewBus";
+import { wheelDelta, zoomFactor } from "../wheel";
 import { dragBox, fromCenter, snap45 } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -137,6 +139,7 @@ export function CanvasView() {
     return { x: (e.clientX - r.left - view.panX) / view.zoom, y: (e.clientY - r.top - view.panY) / view.zoom };
   };
 
+  useViewCommands((op) => { if (op === "fit") fit(); else if (viewport.current) zoomAroundCenter(viewport.current, op); });
   const zoomAt = (factor: number, cx: number, cy: number) => {
     const z = Math.min(32, Math.max(0.02, view.zoom * factor));
     const k = z / view.zoom;
@@ -150,11 +153,11 @@ export function CanvasView() {
       const st = useApp.getState(); const v = st.wsUi[st.workspace].view;
       const r = vp.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
-        const f = Math.exp(-e.deltaY * 0.01);
+        const f = zoomFactor(e);
         const z = Math.min(32, Math.max(0.02, v.zoom * f)); const k = z / v.zoom;
         const cx = e.clientX - r.left, cy = e.clientY - r.top;
         st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
-      } else st.setView({ panX: v.panX - e.deltaX, panY: v.panY - e.deltaY, fitted: false });
+      } else { const [dx, dy] = wheelDelta(e); st.setView({ panX: v.panX - dx, panY: v.panY - dy, fitted: false }); }
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
@@ -405,7 +408,11 @@ export function CanvasView() {
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
       st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
     } else if (d.kind === "marquee") {
-      const r = normalizeRect(d.x0, d.y0, p.x, p.y);
+      // Sin modificador al empezar: Mayús durante el arrastre = cuadrado/círculo; Alt/Opción o Ctrl/⌘ = desde el centro.
+      // (Con Mayús/Alt al empezar significan sumar/restar a la selección y no se reinterpretan.)
+      const free = d.mode === "replace";
+      const bx = dragBox({ x: d.x0, y: d.y0 }, p, free && e.shiftKey, free && fromCenter(e));
+      const r = normalizeRect(bx.x0, bx.y0, bx.x1, bx.y1);
       const shape = st.options.marqueeShape;
       if (d.mode === "replace" && shape === "rect") {
         const cr = clampRect(r, st.doc!.width, st.doc!.height);
@@ -546,7 +553,7 @@ export function CanvasView() {
       </div>
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
       {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
-      <div className="statusbar">
+      <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.width} × {doc.height} px</span>
         {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}
         <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>

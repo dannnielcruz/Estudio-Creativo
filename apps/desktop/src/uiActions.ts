@@ -90,6 +90,21 @@ export function toggleAutoLayout() {
 export function reorder(how: "front" | "back" | "forward" | "backward") {
   const ids = realIds(getUi()!, useUi.getState().sel); commitUi("Reordenar", (ui) => ids.reduce((u, id) => reorderNode(u, id, how), ui));
 }
+/** Arrastrar una fila del árbol de capas sobre otra del mismo nivel: la reordena, o la duplica con Ctrl/⌘ o Alt. */
+export function dropNode(dragId: string, targetId: string, copy: boolean): boolean {
+  const ui = getUi(); const d = ui?.nodes[dragId], t = ui?.nodes[targetId];
+  if (!ui || !d || !t || dragId === targetId) return false;
+  if ((d.parentId ?? null) !== (t.parentId ?? null)) { useApp.getState().toast("Suéltala sobre un elemento de su mismo nivel.", "info"); return false; }
+  let made: string | null = null;
+  commitUi(copy ? "Duplicar" : "Reordenar", (u) => {
+    let id = dragId;
+    if (copy) { const r = duplicateNode(u, dragId, { x: 0, y: 0 }); if (!r.id) return u; id = r.id; made = r.id; u = r.ui; }
+    const list = t.parentId ? u.nodes[t.parentId].children : (u.pages.find((pg) => pg.roots.includes(targetId))?.roots ?? []);
+    return reorderNode(u, id, list.indexOf(targetId));
+  });
+  useUi.getState().setSel([made ?? dragId]);
+  return true;
+}
 export function createComponentFromSelection() {
   const id = useUi.getState().sel[0]; if (!id || !getUi()?.nodes[id]) return;
   let made: string | null = null;

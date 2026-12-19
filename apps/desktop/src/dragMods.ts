@@ -17,3 +17,13 @@ export function dragBox(s: { x: number; y: number }, p: { x: number; y: number }
   if (shift) { const k = Math.max(Math.abs(dx), Math.abs(dy)); dx = Math.sign(dx || 1) * k; dy = Math.sign(dy || 1) * k; }
   return center ? { x0: s.x - dx, y0: s.y - dy, x1: s.x + dx, y1: s.y + dy } : { x0: s.x, y0: s.y, x1: s.x + dx, y1: s.y + dy };
 }
+
+// Durante un arrastre del sistema (HTML5) algunos navegadores no informan de Alt/Ctrl/⌘ al soltar: se recuerda el estado del teclado.
+const held = { alt: false, ctrl: false, meta: false };
+if (typeof window !== "undefined" && window.addEventListener) {
+  const sync = (e: KeyboardEvent) => { held.alt = e.altKey; held.ctrl = e.ctrlKey; held.meta = e.metaKey; };
+  window.addEventListener("keydown", sync, true); window.addEventListener("keyup", sync, true);
+  window.addEventListener("blur", () => { held.alt = held.ctrl = held.meta = false; });
+}
+/** ¿Se pidió copiar al soltar? (Ctrl/⌘ o Alt, en el evento o en el teclado). */
+export const copyOnDrop = (e: Mods) => e.altKey || e.ctrlKey || e.metaKey || held.alt || held.ctrl || held.meta;

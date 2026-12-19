@@ -33,7 +33,7 @@ test("Foto: reglas, guías arrastrables, imán al mover y guardado de guías", a
 
   // Mostrar reglas.
   await expect(page.getByTestId("ruler-v")).toHaveCount(0);
-  await page.getByTestId("edit-menu").click();
+  await page.getByTestId("view-menu").click();
   await page.getByTestId("edit-rulers").click();
   await expect(page.getByTestId("ruler-v")).toBeVisible();
   await expect(page.getByTestId("ruler-h")).toBeVisible();
@@ -70,13 +70,13 @@ test("Foto: reglas, guías arrastrables, imán al mover y guardado de guías", a
   await expect.poll(async () => ((await app(page)).doc.guides ?? []).length).toBe(1);
 
   // Borrar todas desde el menú.
-  await page.getByTestId("edit-menu").click();
+  await page.getByTestId("view-menu").click();
   await page.getByTestId("edit-clear-guides").click();
   await expect.poll(async () => ((await app(page)).doc.guides ?? []).length).toBe(0);
 
   // Cuadrícula: se muestra y hace de imán.
   await expect(page.getByTestId("photo-grid")).toHaveCount(0);
-  await page.getByTestId("edit-menu").click();
+  await page.getByTestId("view-menu").click();
   await page.getByTestId("edit-grid").click();
   await expect(page.getByTestId("photo-grid")).toBeVisible();
   expect((await app(page)).gridSize).toBe(50);
@@ -87,7 +87,7 @@ test("Foto: reglas, guías arrastrables, imán al mover y guardado de guías", a
   await page.mouse.move(c.x + gx, c.y, { steps: 6 });
   await page.mouse.up();
   expect((await layerX()) % 50).toBe(0);
-  await page.getByTestId("edit-menu").click();
+  await page.getByTestId("view-menu").click();
   await page.getByTestId("edit-grid").click();
   await expect(page.getByTestId("photo-grid")).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -127,6 +127,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       const tl = l as TextLayer; const w = box.width;
       origin = { x: tl.align === "center" ? tl.x + w / 2 : tl.align === "right" ? tl.x + w : tl.x, y: tl.y + tl.fontSize * 0.86 };
     }
+    if (l.repeater) warn(`“${l.name}”: el repetidor no se exporta a Lottie (sale una sola copia).`);
     if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: el desenfoque y la sombra animados no se exportan a Lottie.`);
     if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);
     if (a?.matte) warn(`“${l.name}”: el mate de pista no se exporta a Lottie (la capa se verá sin recorte).`);

@@ -5,7 +5,7 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, duplicateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx } from "@estudio/document";
+import { BLEND_MODES, defaultRepeater, duplicateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
 import { Icon } from "./Icon";
@@ -78,6 +78,34 @@ export function FxSection({ l }: { l: Layer }) {
           {slider("Grosor", "fx-stroke-width", fx.stroke.width, 1, 60, (n) => set("stroke", { width: n }, "Estilo de capa", true))}
           <div className="seg sm">{(["outside", "inside"] as const).map((p) => <button key={p} className={fx.stroke!.position === p ? "on" : ""} data-testid={`fx-stroke-${p}`} onClick={() => set("stroke", { position: p }, "Posición del trazo")}>{p === "outside" ? "Fuera" : "Dentro"}</button>)}</div></>}</div>
       {fx && <button className="btn sm" data-testid="fx-clear" onClick={() => patchLayer(l.id, { fx: undefined } as Partial<Layer>, "Quitar estilos")}>Quitar estilos</button>}
+    </Section>
+  );
+}
+
+/** Repetidor (ADR 0050): copias con desplazamiento, giro, escala y opacidad acumulados. */
+export function RepeaterSection({ l }: { l: Layer }) {
+  const patchLayer = useApp((st) => st.patchLayer);
+  const r = l.repeater;
+  const set = (patch: Partial<Repeater>, live = true) => patchLayer(l.id, { repeater: { ...(r ?? defaultRepeater()), ...patch } } as Partial<Layer>, "Repetidor", live);
+  const end = () => useApp.getState().endPreview("Repetidor");
+  const slider = (label: string, key: keyof Repeater, min: number, max: number, step: number, unit = "") => (
+    <label className="opt">{label}
+      <input type="range" data-testid={`rep-${key}`} min={min} max={max} step={step} value={r ? r[key] : 0} onChange={(e) => set({ [key]: +e.target.value })} onPointerUp={end} />
+      <span className="val">{r ? Math.round(r[key] * 100) / 100 : 0}{unit}</span>
+    </label>
+  );
+  return (
+    <Section title="Repetidor" defaultOpen={false}>
+      <label className="opt fx-head"><input type="checkbox" data-testid="rep-on" checked={!!r} onChange={(e) => patchLayer(l.id, { repeater: e.target.checked ? defaultRepeater() : undefined } as Partial<Layer>, e.target.checked ? "Repetidor activado" : "Repetidor apagado")} /> Repetir esta capa</label>
+      {r && <>
+        {slider("Copias", "copies", 2, 60, 1)}
+        {slider("Desplazar X", "dx", -300, 300, 1, " px")}
+        {slider("Desplazar Y", "dy", -300, 300, 1, " px")}
+        {slider("Giro por copia", "rotate", -180, 180, 1, "°")}
+        {slider("Escala por copia", "scale", 0.5, 1.5, 0.01, "×")}
+        {slider("Opacidad por copia", "opacity", 0, 1, 0.01, "×")}
+        <p className="hint">Cada copia suma estos cambios a la anterior, alrededor del centro de la capa.</p>
+      </>}
     </Section>
   );
 }

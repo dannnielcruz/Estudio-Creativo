@@ -17,6 +17,7 @@ export * from "./scopes";
 export * from "./vector";
 export * from "./paintsvg";
 export * from "./brush";
+export * from "./repeater";
 export * from "./shapebuilder";
 export * from "./svg";
 export * from "./develop";

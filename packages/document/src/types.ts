@@ -17,6 +17,20 @@ export const BLEND_MODES: BlendMode[] = [
   "difference", "exclusion", "hue", "saturation", "color", "luminosity",
 ];
 
+/** Repetidor (ADR 0050): dibuja la capa varias veces; cada copia suma un desplazamiento, giro, escala y opacidad. */
+export interface Repeater {
+  /** total de copias incluida la original, 2–100 */
+  copies: number;
+  dx: number;
+  dy: number;
+  /** grados que gira cada copia respecto a la anterior, alrededor del centro de la capa */
+  rotate: number;
+  /** factor de escala acumulado por copia (1 = igual) */
+  scale: number;
+  /** factor de opacidad acumulado por copia (1 = igual) */
+  opacity: number;
+}
+
 export interface LayerBase {
   id: string;
   name: string;
@@ -34,6 +48,8 @@ export interface LayerBase {
   clip?: boolean;
   /** Estilos de capa (sombra, brillo, trazo). Ausente = sin estilos. */
   fx?: LayerFx;
+  /** Repetidor; ausente = una sola copia. */
+  repeater?: Repeater;
 }
 
 /** Estilos de capa no destructivos; cada efecto se puede activar o apagar sin perder sus valores. */

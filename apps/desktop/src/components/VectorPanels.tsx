@@ -9,7 +9,7 @@ import {
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
-import { FxSection, Section, TextControls } from "./Panels";
+import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
@@ -241,6 +241,7 @@ export function VectorEffects() {
         <p className="hint">El objeto solo se ve dentro de la forma del que tiene debajo. Se exporta a PNG y JPG; el SVG no la incluye todavía.</p>
       </Section>
       <FxSection l={l} />
+      <RepeaterSection l={l} />
     </>
   );
 }

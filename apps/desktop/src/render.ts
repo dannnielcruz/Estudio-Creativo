@@ -1,6 +1,6 @@
 import {
-  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
-  type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
+  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
+  type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
 import { perfApi, record } from "./perf";
@@ -206,10 +206,38 @@ function pathFor(l: PathLayer) {
   return e;
 }
 
-function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | CanvasGradient {
+const tileCache = new Map<string, HTMLCanvasElement>();
+function patternTile(p: Pattern): HTMLCanvasElement {
+  const key = `${p.kind}|${p.fg}|${p.bg}|${p.size}`;
+  let t = tileCache.get(key);
+  if (!t) {
+    const s = Math.max(2, p.size), k = 2; // el doble de resolución para que no se vea borroso
+    t = document.createElement("canvas"); t.width = Math.round(s * k); t.height = Math.round(s * k);
+    const c = t.getContext("2d")!; c.scale(k, k);
+    if (p.bg) { c.fillStyle = p.bg; c.fillRect(0, 0, s, s); }
+    c.fillStyle = p.fg;
+    for (const sh of patternShapes(p.kind, s)) {
+      if (sh.t === "rect") c.fillRect(sh.x, sh.y, sh.w, sh.h);
+      else if (sh.t === "circle") { c.beginPath(); c.arc(sh.cx, sh.cy, sh.r, 0, Math.PI * 2); c.fill(); }
+      else c.fill(new Path2D(sh.d));
+    }
+    if (tileCache.size > 40) tileCache.clear();
+    tileCache.set(key, t);
+  }
+  return t;
+}
+
+function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | CanvasGradient | CanvasPattern {
+  if (typeof p !== "string" && p.type === "pattern") {
+    const pat = ctx.createPattern(patternTile(p), "repeat");
+    if (!pat) return paintFallbackColor(p);
+    pat.setTransform(new DOMMatrix().rotate(p.angle).scale(0.5));
+    return pat;
+  }
   if (!isGradient(p)) return p;
   const geo = gradientGeometry(p, box);
-  const g = "r" in geo ? ctx.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, geo.r) : ctx.createLinearGradient(geo.x1, geo.y1, geo.x2, geo.y2);
+  const g = "start" in geo ? ctx.createConicGradient(geo.start - Math.PI / 2, geo.cx, geo.cy)
+    : "r" in geo ? ctx.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, geo.r) : ctx.createLinearGradient(geo.x1, geo.y1, geo.x2, geo.y2);
   for (const s of p.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
   return g;
 }

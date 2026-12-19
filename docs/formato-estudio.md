@@ -1,4 +1,4 @@
-# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v30)
+# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v31)
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
@@ -66,6 +66,7 @@ proyecto.estudio
 | v27    | sin cambios de estructura; v28 añade `audioFx {low, mid, high, pan}` (opcional) en clips de video: ecualizador de tres bandas y balance (ADR 0033).                                                                                                                                 |
 | v28    | sin cambios de estructura; v29 añade `boxWidth` (opcional) en capas de texto (ADR 0038).                                                                                                                                                                                            |
 | v29    | sin cambios de estructura; v30 añade `groups` (opcional) en el documento: nombre, plegado, visibilidad, opacidad y mezcla de los grupos de capas de Foto; los miembros siguen siendo las capas con el mismo `groupId` (ADR 0039). Las guías ya no se recortan al tamaño del lienzo. |
+| v30    | sin cambios de estructura; v31 añade el relleno de **motivo** (`{type:"pattern", kind, fg, bg, size, angle}`) y el degradado `conic` en los rellenos y bordes de trazados y de la interfaz (ADR 0042). Un lector anterior los ignora (cae al color sólido).                         |
 | v3     | mismo modelo, pero con las imágenes en base64 dentro del JSON → se extraen a `assets/`                                                                                                                                                                                              |
 | v20    | sin cambios de estructura; v21 añade `colorMode: "cmyk"` (opcional, ausente = RGB) en el documento: modo de color de Foto (ADR 0026).                                                                                                                                               |
 | v21    | sin cambios de estructura; v22 añade `link {path, mtime, size}` (opcional) en objetos inteligentes: vínculo a un archivo externo, solo escritorio (ADR 0027).                                                                                                                       |

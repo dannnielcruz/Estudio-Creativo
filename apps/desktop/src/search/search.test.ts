@@ -43,6 +43,8 @@ describe("buscador inteligente", () => {
     ["meter varias capas en una carpeta", "foto.agrupar-capas"],
     ["foto con el horizonte torcido", "foto.enderezar"],
     ["bloquear guias", "vista.guias-bloquear-foto"],
+    ["relleno con lunares", "vector.motivos-relleno"],
+    ["gradiente de rueda de color", "vector.degradado-conico"],
     ["shape builder unir intersecciones", "herramienta.vector.builder"],
     ["medir distancia y angulo", "herramienta.foto.ruler"],
     ["dividir figuras superpuestas y borrar partes", "herramienta.vector.builder"],

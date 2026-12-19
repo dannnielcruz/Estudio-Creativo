@@ -123,12 +123,27 @@ export interface Subpath { closed: boolean; nodes: Anchor[] }
 
 export interface GradientStop { offset: number; color: string }
 export interface Gradient {
-  type: "linear" | "radial";
-  /** grados, 0 = de izquierda a derecha (solo lineal) */
+  type: "linear" | "radial" | "conic";
+  /** grados, 0 = de izquierda a derecha (lineal); en el cónico, dónde empieza el giro (0 = a la derecha, sentido horario) */
   angle: number;
   stops: GradientStop[];
 }
-export type Paint = string | Gradient;
+/** Motivos de relleno repetidos (ADR 0042). */
+export type PatternKind = "dots" | "stripes" | "grid" | "checker" | "zigzag" | "diamonds";
+export const PATTERN_KINDS: PatternKind[] = ["dots", "stripes", "grid", "checker", "zigzag", "diamonds"];
+export interface Pattern {
+  type: "pattern";
+  kind: PatternKind;
+  /** color del motivo */
+  fg: string;
+  /** color de fondo; null = transparente */
+  bg: string | null;
+  /** lado de la baldosa en px del documento */
+  size: number;
+  /** giro del motivo en grados */
+  angle: number;
+}
+export type Paint = string | Gradient | Pattern;
 
 export type LineCap = "butt" | "round" | "square";
 export type LineJoin = "miter" | "round" | "bevel";

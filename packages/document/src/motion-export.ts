@@ -3,7 +3,7 @@
 import { EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
 import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
-import { gradientGeometry, isGradient, boxOfLayer } from "./vector";
+import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor } from "./vector";
 import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./types";
 
 // =====================================================================
@@ -72,14 +72,16 @@ function lottiePaint(p: Paint | null, box: { x: number; y: number; width: number
     return { ty: "fl", ...base, c: colorProp(override, fps) };
   }
   if (!p) return null;
+  if (typeof p !== "string" && !isGradient(p)) { warn("Un motivo de relleno se exporta con su color sólido."); return { ty: "fl", c: staticProp(rgb01(paintFallbackColor(p))), o: staticProp(100), r: rule === "evenodd" ? 2 : 1, nm: "Relleno" }; }
   if (!isGradient(p)) return { ty: "fl", c: staticProp(rgb01(p)), o: staticProp(100), r: rule === "evenodd" ? 2 : 1, nm: "Relleno" };
+  if (p.type === "conic") { warn("El degradado cónico se exporta como radial."); }
   const geo = gradientGeometry(p, box) as any;
   const stops: number[] = [];
   p.stops.forEach((s) => { const c = rgb01(s.color); stops.push(r4(s.offset), c[0], c[1], c[2]); });
-  const s = "r" in geo ? [geo.cx + dx, geo.cy + dy] : [geo.x1 + dx, geo.y1 + dy];
-  const e = "r" in geo ? [geo.cx + geo.r + dx, geo.cy + dy] : [geo.x2 + dx, geo.y2 + dy];
+  const s = "r" in geo || "start" in geo ? [geo.cx + dx, geo.cy + dy] : [geo.x1 + dx, geo.y1 + dy];
+  const e = "r" in geo || "start" in geo ? [geo.cx + (geo.r ?? Math.max(box.width, box.height) / 2) + dx, geo.cy + dy] : [geo.x2 + dx, geo.y2 + dy];
   void warn;
-  return { ty: "gf", o: staticProp(100), r: rule === "evenodd" ? 2 : 1, t: "r" in geo ? 2 : 1, s: staticProp(s), e: staticProp(e), g: { p: p.stops.length, k: staticProp(stops) }, nm: "Degradado" };
+  return { ty: "gf", o: staticProp(100), r: rule === "evenodd" ? 2 : 1, t: "r" in geo || "start" in geo ? 2 : 1, s: staticProp(s), e: staticProp(e), g: { p: p.stops.length, k: staticProp(stops) }, nm: "Degradado" };
 }
 
 function colorProp(c: Chan & { colorTrack?: Keyframe[]; staticColor?: string }, fps: number) {
@@ -92,6 +94,7 @@ function lottieStroke(p: Paint | null, w: number, cap: string, join: string, das
   if (!p || w <= 0) return null;
   let col = "#000000";
   if (isGradient(p)) { col = p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000"; warn(`“${name}”: el borde con degradado se exporta con un color sólido.`); }
+  else if (typeof p !== "string") { col = paintFallbackColor(p); warn(`“${name}”: el borde con motivo se exporta con un color sólido.`); }
   else col = p;
   const st: any = { ty: "st", c: staticProp(rgb01(col)), o: staticProp(100), w: staticProp(w), lc: cap === "butt" ? 1 : cap === "round" ? 2 : 3, lj: join === "miter" ? 1 : join === "round" ? 2 : 3, ml: 4, nm: "Borde" };
   if (dash.length) st.d = dash.map((v, i) => ({ n: i % 2 ? "g" : "d", nm: "dash", v: staticProp(v) }));

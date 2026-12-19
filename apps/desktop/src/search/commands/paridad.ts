@@ -3,6 +3,8 @@ import { goSpace } from "./general";
 import { cutSelectedNodes, exportPdfFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { freezeAtPlayhead, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
+import { useContent } from "../../content/contentStore";
+import { exportHtml } from "../../uiActions";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
 import { toggleGuidesHidden, toggleGuidesLocked } from "../../guideStore";
 import type { Command } from "../types";
@@ -11,6 +13,10 @@ const vec = { space: "vector" as const, needsDoc: true, group: "Capa" as const }
 const vid = { space: "video" as const, needsDoc: true, group: "Espacio" as const };
 
 defineCommands(<Command[]>[
+  { id: "contenido.documento", title: "Documento de varias páginas", hint: "Páginas, maestras, estilos de párrafo y tablas", space: "contenido", needsDoc: true, group: "Espacio", keywords: "multipage multipagina paginas maestras master pages estilos de parrafo paragraph styles tablas table folleto revista libro indesign publisher pdf", run: () => { goSpace("contenido"); useContent.getState().set({ tab: "documento" }); } },
+  { id: "ui.exportar-html", title: "Exportar página HTML o sitio estático", hint: "HTML y CSS con versiones responsivas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export html css sitio web estatico site responsive breakpoints media queries grid pagina webflow framer", run: () => { goSpace("ui"); void exportHtml(null, "sitio"); } },
+  { id: "ui.biblioteca", title: "Bibliotecas compartidas de componentes", hint: "Publicar e importar componentes y estilos entre proyectos", space: "ui", needsDoc: true, group: "Espacio", keywords: "shared library biblioteca componentes estilos publicar importar compartir proyectos design system sistema de diseno", run: () => goSpace("ui") },
+  { id: "ui.smart-animate", title: "Animación inteligente (Smart Animate)", hint: "Transición de prototipo que mueve capas con el mismo nombre", space: "ui", needsDoc: true, group: "Espacio", keywords: "smart animate animacion inteligente transicion prototipo interpolar capas mismo nombre", run: () => goSpace("ui") },
   { id: "vector.exportar-pdf", title: "Exportar PDF vectorial", hint: "Curvas reales en una página", ...vec, group: "Archivo" as const, keywords: "export pdf vector imprimir illustrator curvas escalable ai", run: () => void exportPdfFile() },
   { id: "vector.contorno-trazo", title: "Contorno de trazo", hint: "Convierte el trazo en una forma rellena", ...vec, keywords: "outline stroke expand appearance expandir trazo convertir linea en forma", run: outlineStrokeSelection },
   { id: "vector.desplazar", title: "Desplazar trazado", hint: "Copia ensanchada o encogida de la forma", ...vec, keywords: "offset path contorno paralelo agrandar achicar forma inset outset borde", run: () => offsetSelection(8) },

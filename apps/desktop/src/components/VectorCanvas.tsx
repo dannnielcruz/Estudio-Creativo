@@ -4,6 +4,8 @@ import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { wheelDelta, zoomFactor } from "../wheel";
 import { isPenBarrel } from "../touch/penInput";
 import { useTouchNav } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
+import { photoGestures, vectorGestures } from "../touch/adapters";
 import { appViewAdapter } from "../touch/adapters";
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -68,6 +70,7 @@ export function VectorCanvas() {
   const tool = ui.tool, view = ui.view;
   const viewport = useRef<HTMLDivElement>(null);
   useTouchNav(viewport, appViewAdapter);
+  useTouchGestures(viewport, vectorGestures);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const space = useRef(false);

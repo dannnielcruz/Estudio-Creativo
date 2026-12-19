@@ -25,6 +25,8 @@ import { pressureSize, smoothStep } from "../brushPresets";
 import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
 import { useTouch } from "../touch/touchStore";
 import { useTouchNav } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
+import { photoGestures, vectorGestures } from "../touch/adapters";
 import { appViewAdapter } from "../touch/adapters";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
@@ -77,6 +79,7 @@ export function CanvasView() {
   const tool = ui.tool, view = ui.view;
   const viewport = useRef<HTMLDivElement>(null);
   useTouchNav(viewport, appViewAdapter);
+  useTouchGestures(viewport, photoGestures);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const live = useRef(new Map<string, HTMLCanvasElement>());

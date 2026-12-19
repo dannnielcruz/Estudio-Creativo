@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { deleteProject, type RecentItem } from "../storage";
 import { Icon } from "./Icon";
+import { useTouch } from "../touch/touchStore";
 import { Collapse } from "../chrome/Collapse";
 import { useSchool } from "../school/schoolStore";
 import { fileActions, useFile } from "../fileStore";
@@ -72,6 +73,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const [localRecents, setLocal] = useState(recents);
   const cloud = useCloudRecents();
   const setDialog = useFile((s) => s.setDialog);
+  const isTouch = useTouch((s) => s.isTouch);
 
   const create = (name: string, width: number, height: number, ws: WorkspaceId = "foto") =>
     newProject({ name, width, height, background: ws === "foto" || ws === "marca" ? "#ffffff" : "#ffffff" }, ws);
@@ -89,7 +91,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
       <section className="hero">
         <p className="greeting" data-testid="greeting"><Icon name={daypart === "noche" ? "moon" : "sun"} size={16} /> {GREETING[daypart]}</p>
         <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
-        <p>Un solo proyecto, ocho espacios. Cambia entre ellos con un clic sin cerrar nada.</p>
+        <p>Un solo proyecto, ocho espacios. Cambia entre ellos con {isTouch ? "un toque" : "un clic"} sin cerrar nada.</p>
       </section>
 
       <section className="panel-block first">

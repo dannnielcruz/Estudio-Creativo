@@ -19,8 +19,9 @@ export function openChannel(name: string = NAME): Channel {
       unlisten = await ev.listen<SyncMsg>(name, (e) => emit(e.payload));
       return { emit: (n: string, p: unknown) => ev.emit(n, p) };
     });
+    ready.catch(() => undefined);
     return {
-      post: (m) => { void ready!.then((r) => r.emit(name, m)); },
+      post: (m) => { void ready!.then((r) => r.emit(name, m)).catch(() => undefined); },
       listen: (fn) => { listeners.push(fn); },
       close: () => { unlisten?.(); },
     };

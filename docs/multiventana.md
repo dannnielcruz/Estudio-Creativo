@@ -12,7 +12,7 @@ Estudio Creativo puede abrir **el mismo proyecto en dos ventanas** (cada una en 
 
 ## Tableta gráfica (lápiz en otra pantalla)
 
-Menú **Ventana**:
+Menú **Ventanas y pantallas** (ícono de capas en la barra superior):
 
 - **Usar esta pantalla como tableta gráfica** / **Recibir lápiz de otra pantalla**: entre dos ventanas del mismo equipo (el lienzo recibe el lápiz de la otra). La superficie se mapea al lienzo visible, como una Wacom; presión, inclinación y botón lateral llegan a todas las herramientas.
 - **Recibir lápiz de una tablet por la red…** (en la Mac/PC) y **Usar esta tablet como tableta gráfica de otro equipo…** (en la tablet): la Mac muestra dirección y código de 6 dígitos; la tablet los escribe. Va por Wi‑Fi local; el HUD de la tablet muestra la latencia (mediana y p95; < 20 ms es buena para dibujar).

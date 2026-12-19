@@ -9,7 +9,6 @@ import { Icon } from "./Icon";
 import { Menu, type MenuItem } from "../chrome/Menu";
 import { modeMenus } from "../menus/modes";
 import { formatKeys } from "../shortcuts/keys";
-import { usePalette } from "../search/paletteStore";
 import { useShortcuts } from "../shortcuts/dialogStore";
 import type { WorkspaceId } from "../workspaces";
 
@@ -22,7 +21,6 @@ export function ModeMenus({ ws }: { ws: WorkspaceId }) {
   useApp((s) => s.doc); useApp((s) => s.activeLayerId); useApp((s) => s.showRulers); useApp((s) => s.gridSize); useApp((s) => s.snapEdges); useApp((s) => s.proofCmyk);
   useIcc((s) => s.profile); useVector((s) => s.sel); useUi((s) => s.sel); useVideo((s) => s.snap); useChrome((s) => s.panelCollapsed); useUi((s) => s.showGrids); useMotion((s) => s.selKeys);
   if (!useApp.getState().doc) return null;
-  const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
   return (
     <nav className="photo-menus menubar mode-menus" role="menubar" aria-label="Menús del modo" data-testid={ws === "foto" ? "photo-menubar" : "mode-menubar"}>
       {modeMenus(ws).map((m) => (
@@ -31,7 +29,6 @@ export function ModeMenus({ ws }: { ws: WorkspaceId }) {
       ))}
       <span className="grow" />
       <button className="btn menubar-search" onClick={() => useShortcuts.getState().show()} title="Lista de atajos de teclado (Ctrl/⌘ /)" data-testid="shortcuts-open"><Icon name="list" size={15} /> Atajos</button>
-      <button className="btn menubar-search" onClick={() => usePalette.getState().show()} title="Buscar cualquier función (Ctrl/⌘ K o F)"><Icon name="search" size={15} /> ¿Buscas algo? <kbd>{mac ? "⌘K" : "Ctrl K"}</kbd></button>
     </nav>
   );
 }

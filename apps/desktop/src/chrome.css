@@ -135,3 +135,68 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .optionsbar.transform-fields > *, .optionsbar.transform-fields .opt { flex: none; white-space: nowrap; }
 .ws-photo .optionsbar.transform-fields { border-radius: var(--r-xl); padding: var(--sp-2) var(--sp-4); }
 @media (max-width: 1280px) { .optionsbar.transform-fields > .hint { display: none; } }
+
+/* ======================================================================
+   Auditoría de interfaz (bloques A–E): pantallas chicas sin recortes.
+   Solo capa visual; usa los tokens de Tinta y luz.
+   ====================================================================== */
+
+/* A. Barra superior adaptable: el selector de modos nunca se recorta ni pierde pestañas. */
+.switcher { flex: 0 0 auto; max-width: 100%; }
+.topbar-right { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+.topbar-right > * { flex: none; }
+.topbar-right > .doc-name { flex: 0 1 auto; min-width: 72px; }
+@media (max-width: 1480px) {
+  .switcher .ws-tab:not(.active) > span { display: none; }
+  .topbar-right [data-testid="school-open"] > span,
+  .topbar-right .search-btn > span, .topbar-right .search-btn > kbd { display: none; }
+  .save-status:not(.error) { width: 9px; height: 9px; padding: 0; overflow: hidden; text-indent: -9999px; color: transparent; border-radius: 50%; background: var(--muted); opacity: .6; }
+  .save-status.pending { background: var(--warn, #d9922b); opacity: 1; }
+  .doc-name { max-width: 150px; }
+}
+@media (max-width: 1180px) {
+  .brand-name { display: none; }
+  .topbar { gap: var(--sp-2); }
+  .ws-tab { padding: 0 var(--sp-2); }
+  .doc-name { max-width: 110px; }
+  .topbar-right { gap: var(--sp-1); }
+}
+
+/* B. Barras de opciones y paneles: nada se corta; los textos largos pasan a otra línea. */
+.chip:not(:has(svg, .ico)) { width: auto; min-width: var(--hit-min); padding: 0 var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; }
+.font-select { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; max-width: 100%; }
+.font-select select { flex: 1 1 auto; min-width: 0; }
+.ws-photo .optionsbar { flex-wrap: wrap; justify-content: center; row-gap: var(--sp-1); overflow: visible; border-radius: var(--r-xl); }
+.ws-photo .optionsbar > * { flex: none; }
+.ws-photo .optionsbar .hint { white-space: normal; margin-left: 0; flex: 1 1 200px; text-align: center; }
+.sidepanel .row { flex-wrap: wrap; }
+.sidepanel .row > * { min-width: 0; }
+@media (max-width: 1480px) {
+  /* Instrucciones largas y atajos de las barras de Vector, Video, Motion y UI van a la ayuda (⌘/) */
+  .app:not([data-workspace="foto"]) .optionsbar > .hint:not(.small), .app[data-workspace="video"] .optionsbar > .hint, .app[data-workspace="motion"] .optionsbar > .hint { display: none; }
+}
+.vid-transport .tc { white-space: nowrap; }
+.vid-transport { grid-template-columns: auto 1fr auto; }
+.tl-toolbar { scrollbar-width: thin; }
+
+/* C. Menús opacos y transformación libre en una fila. */
+.menu-pop { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.menu-pop button { white-space: nowrap; }
+@media (max-width: 1480px) {
+  .optionsbar.transform-fields > b, .optionsbar.transform-fields .hint { display: none; }
+  .optionsbar.transform-fields input[type="number"] { width: 64px; }
+}
+
+/* D. Altura de cromo en pantallas bajas: islas más compactas para dar espacio al lienzo y a la línea de tiempo. */
+@media (max-height: 780px) {
+  :root { --gap-island: 8px; --topbar-h: 44px; --optionsbar-h: 36px; }
+  .photo-menus .menu > .btn { min-height: var(--h-sm); }
+}
+.grid2 .opt input[type="color"] { width: 34px; max-width: 34px; }
+.grid2 .opt { min-width: 0; }
+.doc-name { text-overflow: ellipsis; }
+@media (max-width: 1480px) {
+  .optionsbar.transform-fields { gap: var(--sp-2); padding-inline: var(--sp-3); }
+  .optionsbar.transform-fields input[type="number"] { width: 72px; }
+  .optionsbar.transform-fields .btn.sm { padding-inline: var(--sp-2); }
+}

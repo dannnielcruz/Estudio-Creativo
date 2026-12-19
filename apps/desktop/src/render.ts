@@ -1,4 +1,4 @@
-import { brushSubpaths,
+import { brushSubpaths, repeatCopy, repeatCount,
   adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
@@ -444,6 +444,17 @@ function releaseTemp(c: HTMLCanvasElement) { if (tempPool.length < 3) tempPool.p
 
 /** Dibuja el contenido de una capa tal cual (sin opacidad, mezcla ni máscara). */
 function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderOptions) {
+  if (l.repeater && repeatCount(l) > 1) {
+    const base = { ...l, repeater: undefined } as Layer;
+    // la última copia queda debajo y la original encima, como en Illustrator/After Effects
+    for (let i = repeatCount(l) - 1; i >= 0; i--) {
+      const { matrix: m, opacity } = repeatCopy(l, i);
+      ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); ctx.globalAlpha *= opacity;
+      drawLayerContent(ctx, base, opts);
+      ctx.restore();
+    }
+    return;
+  }
   if (l.kind === "raster") {
     const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);

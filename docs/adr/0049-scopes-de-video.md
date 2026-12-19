@@ -1,4 +1,4 @@
-# ADR 0048 — Video: scopes (forma de onda, histograma, vectorscopio)
+# ADR 0049 — Video: scopes (forma de onda, histograma, vectorscopio)
 
 **Estado:** aceptada (2026-12-19)
 

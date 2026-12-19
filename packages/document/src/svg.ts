@@ -5,6 +5,7 @@ import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath,
 import { newPathLayer, paintFallbackColor } from "./vector";
 import { paintDef } from "./paintsvg";
 import { brushSubpaths } from "./brush";
+import { repeatCopy, repeatCount } from "./repeater";
 import type { Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -38,6 +39,18 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
   };
 
   const renderCore = (l: Layer): string => {
+    if (l.repeater && repeatCount(l) > 1) {
+      const one = renderCoreOne({ ...l, repeater: undefined } as Layer);
+      let out = "";
+      for (let i = repeatCount(l) - 1; i >= 0; i--) {
+        const { matrix: m, opacity } = repeatCopy(l, i);
+        out += i === 0 ? one : `<g transform="matrix(${m.map(fmt).join(" ")})"${opacity < 1 ? ` opacity="${fmt(opacity)}"` : ""}>${one}</g>`;
+      }
+      return `<g>${out}</g>`;
+    }
+    return renderCoreOne(l);
+  };
+  const renderCoreOne = (l: Layer): string => {
     if (!l.visible) return "";
     const tr = l.x || l.y ? ` transform="translate(${fmt(l.x)} ${fmt(l.y)})"` : "";
     if (l.kind === "path") {

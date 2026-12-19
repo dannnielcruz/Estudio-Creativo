@@ -3,22 +3,23 @@ import { uid } from "./ids";
 
 export const MAX_GUIDES = 200;
 
-const clampPos = (doc: StudioDocument, axis: DocGuide["axis"], pos: number) =>
-  Math.round(Math.min(Math.max(pos, 0), axis === "x" ? doc.width : doc.height));
+/** Con `free` (lienzos infinitos como Vector o UI) la guía no se limita al tamaño del documento. */
+const clampPos = (doc: StudioDocument, axis: DocGuide["axis"], pos: number, free = false) =>
+  free ? Math.round(pos) : Math.round(Math.min(Math.max(pos, 0), axis === "x" ? doc.width : doc.height));
 
 /** Añade una guía vertical (`x`) u horizontal (`y`) a `pos` píxeles. Devuelve el documento y el id nuevo. */
-export function addGuide(doc: StudioDocument, axis: DocGuide["axis"], pos: number): { doc: StudioDocument; id: string } {
+export function addGuide(doc: StudioDocument, axis: DocGuide["axis"], pos: number, free = false): { doc: StudioDocument; id: string } {
   const list = doc.guides ?? [];
   if (list.length >= MAX_GUIDES) return { doc, id: "" };
-  const g: DocGuide = { id: uid("guide"), axis, pos: clampPos(doc, axis, pos) };
+  const g: DocGuide = { id: uid("guide"), axis, pos: clampPos(doc, axis, pos, free) };
   return { doc: { ...doc, guides: [...list, g] }, id: g.id };
 }
 
-export function moveGuide(doc: StudioDocument, id: string, pos: number): StudioDocument {
+export function moveGuide(doc: StudioDocument, id: string, pos: number, free = false): StudioDocument {
   const list = doc.guides ?? [];
   const g = list.find((x) => x.id === id);
   if (!g) return doc;
-  const p = clampPos(doc, g.axis, pos);
+  const p = clampPos(doc, g.axis, pos, free);
   return p === g.pos ? doc : { ...doc, guides: list.map((x) => (x.id === id ? { ...x, pos: p } : x)) };
 }
 

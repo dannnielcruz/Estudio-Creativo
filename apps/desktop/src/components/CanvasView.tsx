@@ -8,7 +8,10 @@ import {
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
 import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
-import { Rulers, guideKey } from "./Rulers";
+import { Rulers, GuideLines } from "./Rulers";
+import { snapDoc } from "../guideStore";
+import { MeasureOverlay } from "./MeasureOverlay";
+import { useMeasure } from "../measureStore";
 import { proofPixels } from "../colorMode";
 import { iccPixelCmyk, iccReady, useIcc } from "../icc";
 import { record } from "../perf";
@@ -28,6 +31,7 @@ import {
 
 type Drag =
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
+  | { kind: "measure" }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
@@ -349,6 +353,8 @@ export function CanvasView() {
       const rect = retouchTo(rs, rs.p0, true);
       live.current.set(layer.id, rs.work);
       if (rect) draw({ x: layer.x + rect.x, y: layer.y + rect.y, width: rect.width, height: rect.height });
+    } else if (tool === "ruler") {
+      useMeasure.getState().set({ a: { x: p.x, y: p.y }, b: { x: p.x, y: p.y } }); drag.current = { kind: "measure" };
     } else if (tool === "eyedropper") {
       if (canvas.current) eyedrop(canvas.current, p.x, p.y, e.altKey);
     } else if (tool === "bucket") {
@@ -380,6 +386,7 @@ export function CanvasView() {
     const p = toDoc(e); setCursor({ x: Math.round(p.x), y: Math.round(p.y) });
     const d = drag.current; if (!d) return;
     const st = useApp.getState();
+    if (d.kind === "measure") { const m = useMeasure.getState(); if (m.a) { let b = { x: p.x, y: p.y }; if (e.shiftKey) { const [sx, sy] = snap45(b.x - m.a.x, b.y - m.a.y); b = { x: m.a.x + sx, y: m.a.y + sy }; } m.set({ a: m.a, b }); } return; }
     if (d.kind === "guide") {
       d.raw = d.axis === "x" ? p.x : p.y;
       const doc0 = st.doc!, ext = d.axis === "x" ? doc0.width : doc0.height;
@@ -392,7 +399,7 @@ export function CanvasView() {
       snapLines.current = { x: null, y: null };
       const lay = st.doc!.layers.find((l) => l.id === d.id);
       if ((st.showRulers || st.gridSize > 0) && lay) {
-        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
+        const b = layerBounds(lay); const sn = snapRect(snapDoc(st.doc!), { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
         nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
@@ -441,6 +448,7 @@ export function CanvasView() {
   const onPointerUp = () => {
     const d = drag.current; drag.current = null; if (!d) return;
     const st = useApp.getState();
+    if (d.kind === "measure") return;
     if (d.kind === "guide") {
       const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
       if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }
@@ -517,11 +525,8 @@ export function CanvasView() {
             <defs><pattern id="photo-grid" width={s.gridSize} height={s.gridSize} patternUnits="userSpaceOnUse"><path d={`M${s.gridSize} 0H0V${s.gridSize}`} fill="none" stroke="rgba(120,120,120,.45)" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern></defs>
             <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />
           </>)}
-          {s.showRulers && doc.guides?.map((g) => g.axis === "x"
-            ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />
-                <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "col-resize" }} /></g>
-            : <g key={guideKey(g)}><line className="guide-line" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />
-                <line className="guide-hit" data-guide={g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "row-resize" }} /></g>)}
+          {tool === "ruler" && <MeasureOverlay zoom={view.zoom} />}
+          {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
           {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
           {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}
           {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}

@@ -55,3 +55,33 @@ export function gapBetween(a: SnapBox, b: SnapBox): { x: number; y: number } {
   const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), 0), gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h), 0);
   return { x: gx, y: gy };
 }
+
+export interface MeasureLine { x1: number; y1: number; x2: number; y2: number; value: number; axis: "x" | "y" }
+
+/**
+ * Líneas de medida entre una caja (la seleccionada) y otra (bajo el cursor) al mantener Alt, como en Figma.
+ * Si las cajas están separadas en un eje, una línea une los bordes más cercanos; si una contiene o cruza a la otra,
+ * se miden las distancias entre sus bordes de inicio y de fin.
+ */
+export function measureLines(a: SnapBox, b: SnapBox): MeasureLine[] {
+  const out: MeasureLine[] = [];
+  const mid = (a0: number, a1: number, b0: number, b1: number) => { const lo = Math.max(a0, b0), hi = Math.min(a1, b1); return hi > lo ? (lo + hi) / 2 : (a0 + a1) / 2; };
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const ay2 = a.y + a.h, ax2 = a.x + a.w, by2 = b.y + b.h, bx2 = b.x + b.w;
+  const yM = mid(a.y, ay2, b.y, by2), xM = mid(a.x, ax2, b.x, bx2);
+  // Eje horizontal
+  if (b.x >= ax2) out.push({ x1: ax2, y1: yM, x2: b.x, y2: yM, value: r(b.x - ax2), axis: "x" });
+  else if (bx2 <= a.x) out.push({ x1: bx2, y1: yM, x2: a.x, y2: yM, value: r(a.x - bx2), axis: "x" });
+  else {
+    if (Math.abs(b.x - a.x) > 0.05) out.push({ x1: Math.min(a.x, b.x), y1: yM, x2: Math.max(a.x, b.x), y2: yM, value: r(Math.abs(b.x - a.x)), axis: "x" });
+    if (Math.abs(bx2 - ax2) > 0.05) out.push({ x1: Math.min(ax2, bx2), y1: yM, x2: Math.max(ax2, bx2), y2: yM, value: r(Math.abs(bx2 - ax2)), axis: "x" });
+  }
+  // Eje vertical
+  if (b.y >= ay2) out.push({ x1: xM, y1: ay2, x2: xM, y2: b.y, value: r(b.y - ay2), axis: "y" });
+  else if (by2 <= a.y) out.push({ x1: xM, y1: by2, x2: xM, y2: a.y, value: r(a.y - by2), axis: "y" });
+  else {
+    if (Math.abs(b.y - a.y) > 0.05) out.push({ x1: xM, y1: Math.min(a.y, b.y), x2: xM, y2: Math.max(a.y, b.y), value: r(Math.abs(b.y - a.y)), axis: "y" });
+    if (Math.abs(by2 - ay2) > 0.05) out.push({ x1: xM, y1: Math.min(ay2, by2), x2: xM, y2: Math.max(ay2, by2), value: r(Math.abs(by2 - ay2)), axis: "y" });
+  }
+  return out;
+}

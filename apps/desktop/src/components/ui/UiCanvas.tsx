@@ -3,7 +3,7 @@ import { wheelDelta, zoomFactor } from "../../wheel";
 import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  addInteraction, hitTest, moveNode, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
+  addInteraction, hitTest, moveNode, measureLines, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
   type LNode, type UiData, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "../../store";
@@ -51,6 +51,13 @@ export function UiCanvas() {
   const drag = useRef<Drag | null>(null); const space = useRef(false);
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
+  const [altDown, setAltDown] = useState(false);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === "Alt") setAltDown(e.type === "keydown"); };
+    const off = () => setAltDown(false);
+    window.addEventListener("keydown", f); window.addEventListener("keyup", f); window.addEventListener("blur", off);
+    return () => { window.removeEventListener("keydown", f); window.removeEventListener("keyup", f); window.removeEventListener("blur", off); };
+  }, []);
   const [link, setLink] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
 
@@ -143,6 +150,7 @@ export function UiCanvas() {
 
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; const p = toDoc(e);
+    if (e.altKey !== altDown) setAltDown(e.altKey);
     if (!d) { const h = hitTest(layouts, p.x, p.y, { deep: mode === "inspect", skipLocked: false })?.id ?? null; if (h !== hover) useUi.getState().setHover(h); return; }
     if (d.kind === "guide") { const scr = { x: e.clientX - svgRef.current!.getBoundingClientRect().left, y: e.clientY - svgRef.current!.getBoundingClientRect().top }; moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); return; }
     if (d.kind === "pan") { useUi.getState().setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy }); return; }
@@ -342,6 +350,21 @@ export function UiCanvas() {
               onPointerDown={(e) => { e.stopPropagation(); (svgRef.current as Element).setPointerCapture?.(e.pointerId); drag.current = { kind: "connect", from: single.id, node: single.id }; }} />
           )}
           {link && single && <path d={`M${single.ax + single.w} ${single.ay + single.h / 2} L${link.x} ${link.y}`} stroke={accent} strokeWidth={2 * k} strokeDasharray={`${5 * k} ${4 * k}`} pointerEvents="none" />}
+          {altDown && !drag.current && single && hover && hover !== single.id && (() => {
+            const o = findIn(layouts, hover); if (!o) return null;
+            return measureLines({ x: single.ax, y: single.ay, w: single.w, h: single.h }, { x: o.ax, y: o.ay, w: o.w, h: o.h }).map((m, i) => {
+              const cx = (m.x1 + m.x2) / 2, cy = (m.y1 + m.y2) / 2, txt = String(m.value), tw = (txt.length * 6.5 + 8) * k;
+              return (
+                <g key={"m" + i} data-measure={m.axis} data-value={m.value} pointerEvents="none">
+                  <line x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} stroke="#ff3d71" strokeWidth={1 * k} />
+                  {m.axis === "x" ? <><line x1={m.x1} y1={m.y1 - 4 * k} x2={m.x1} y2={m.y1 + 4 * k} stroke="#ff3d71" strokeWidth={1 * k} /><line x1={m.x2} y1={m.y2 - 4 * k} x2={m.x2} y2={m.y2 + 4 * k} stroke="#ff3d71" strokeWidth={1 * k} /></>
+                    : <><line x1={m.x1 - 4 * k} y1={m.y1} x2={m.x1 + 4 * k} y2={m.y1} stroke="#ff3d71" strokeWidth={1 * k} /><line x1={m.x2 - 4 * k} y1={m.y2} x2={m.x2 + 4 * k} y2={m.y2} stroke="#ff3d71" strokeWidth={1 * k} /></>}
+                  <rect x={cx - tw / 2} y={cy - 8 * k - (m.axis === "x" ? 10 * k : 0)} width={tw} height={16 * k} rx={3 * k} fill="#ff3d71" />
+                  <text x={cx} y={cy + 4 * k - (m.axis === "x" ? 10 * k : 0)} fontSize={11 * k} fill="#fff" textAnchor="middle" fontFamily="system-ui, sans-serif">{txt}</text>
+                </g>
+              );
+            });
+          })()}
           {guides.map((g, i) => (
             <line key={"g" + i} data-guide={g.axis} pointerEvents="none" stroke="#ff3d71" strokeWidth={1 * k} x1={g.axis === "x" ? g.pos : g.a} x2={g.axis === "x" ? g.pos : g.b} y1={g.axis === "x" ? g.a : g.pos} y2={g.axis === "x" ? g.b : g.pos} />
           ))}

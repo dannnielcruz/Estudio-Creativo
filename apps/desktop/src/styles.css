@@ -176,7 +176,9 @@ button.preset:hover { background:var(--surface3); }
 .brand-main header .hint { max-width:640px; } .brand-main h2 { margin:0 0 var(--sp-1); font-size:var(--fs-2xl); letter-spacing:-.02em; }
 .brand-controls { display:flex; align-items:center; gap:var(--sp-4); flex-wrap:wrap; }
 .palette-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-xl); padding:var(--sp-3); box-shadow:var(--shadow-sm); }
-.palette { display:grid; grid-template-columns:repeat(5,1fr); gap:var(--sp-2); }
+.swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:var(--sp-2); }
+.brand-controls .hex { font-variant-numeric:tabular-nums; font-size:var(--fs-sm); }
+.chipcolor { border:1px solid color-mix(in srgb,var(--text) 14%,transparent); }
 .chipcolor { height:132px; border-radius:var(--r-lg); display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; gap:6px; padding:var(--sp-3); font-weight:var(--fw-bold); font-variant-numeric:tabular-nums; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06); transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast); }
 .chipcolor:hover { transform:translateY(-3px); box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),var(--shadow); }
 .brand-board { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-xl); overflow:hidden; box-shadow:var(--shadow-sm); }

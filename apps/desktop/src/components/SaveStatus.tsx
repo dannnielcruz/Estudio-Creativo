@@ -16,5 +16,5 @@ export function SaveStatus() {
     );
   }
   const label = status === "saving" ? "Guardando…" : status === "pending" ? "Cambios sin guardar" : "Guardado";
-  return <span className={"save-status " + status} aria-live="polite" data-testid="save-status">{label}</span>;
+  return <span className={"save-status " + status} title={label} aria-live="polite" data-testid="save-status">{label}</span>;
 }

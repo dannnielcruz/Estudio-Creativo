@@ -117,7 +117,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
           {WORKSPACES.map((w) => {
             const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
             return (
-              <button key={w.id} className="card" title={w.tagline}
+              <button key={w.id} className="card" data-ws={w.id} style={{ ["--ws" as string]: `var(--ws-${w.id})` }} title={w.tagline}
                 onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
                 <span className="card-icon"><Icon name={w.icon} size={22} /></span>
                 <span className="card-body"><strong>{w.label}</strong><small>{w.createTitle}</small></span>

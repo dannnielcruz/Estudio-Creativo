@@ -51,11 +51,11 @@ export function BrandWorkspace() {
             <p className="hint">Elige un color base y descubre combinaciones armónicas. Haz clic en un color para copiarlo y usarlo como color principal en Foto.</p>
           </header>
           <div className="brand-controls">
-            <label className="opt">Color base <input type="color" value={fg} onChange={(e) => setColors({ fg: e.target.value })} /></label>
+            <label className="opt">Color base <input type="color" value={fg} onChange={(e) => setColors({ fg: e.target.value })} /> <b className="hex">{fg.toUpperCase()}</b></label>
             <div className="seg">{Object.entries(HARMONIES).map(([k, v]) => <button key={k} className={k === harmony ? "on" : ""} onClick={() => setHarmony(k)}>{v.label}</button>)}</div>
           </div>
           <div className="palette-card">
-            <div className="palette">
+            <div className="swatches">
               {colors.map((c, i) => (
                 <button key={i} className="chipcolor" style={{ background: c, color: contrast(c) }} onClick={() => copy(c)} title="Copiar color">
                   <Icon name="copy" size={16} /><span>{c.toUpperCase()}</span>

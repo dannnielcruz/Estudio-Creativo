@@ -27,8 +27,8 @@ Objetivo de Dani: no una app de escritorio instalada en una tablet, sino una int
 ## Bloques
 
 1. **Estructura** (hecho): cajones laterales con pestañas y deslizamiento desde el borde, barra de herramientas compacta, topbar sin rótulos, interruptor «Interfaz de tablet» en Apariencia (`?tablet=1` para pruebas), objetivos táctiles. ADR 0054.
-2. **Selección y transformación**: menú contextual flotante al tocar, asas y nodos con área de toque ampliada (Foto, Vector, UI), doble toque = editar, pulsación larga = menú.
-3. **Líneas de tiempo**: Video y Motion con arrastre de clips y fotogramas clave con dedo y lápiz, asas grandes, pellizco horizontal, cabezal táctil; gestos de lienzo en Motion, Revelado y Video.
+2. **Selección y transformación** (hecho, ADR 0055): barra flotante de acciones de la selección (duplicar, agrupar, borrar) en Foto, Vector y UI; asas, nodos y manijas escalados 2,4×. Pendiente: doble toque = editar y pulsación larga = menú.
+3. **Líneas de tiempo** (hecho, ADR 0055): en Video y Motion un dedo desplaza la zona vacía, dos dedos hacen zoom horizontal, y clips, asas, fotogramas y regla son más grandes; Revelado usa los gestos de lienzo. Pendiente: gestos en el lienzo de Motion y la vista previa de Video.
 4. **Samsung DeX**: modo adaptable (hecho con el Bloque 1, ADR 0054). Automático: tablet con la pantalla; en cuanto llega un movimiento de ratón (DeX o ratón Bluetooth) pasa a la interfaz de escritorio, con menús, atajos y paneles fijos, **sin perder** S Pen, gestos de dedos ni controles de dedo/inclinación. Tras 90 s sin ratón, un toque o el lápiz devuelve la interfaz de tablet. Selector manual en Apariencia: Automática, Tablet, Escritorio.
 5. **Menús y Inicio**: barras de menús reducidas a un botón; pestañas de documentos compactas; Inicio con galería táctil.
 

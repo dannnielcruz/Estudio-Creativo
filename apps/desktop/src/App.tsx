@@ -56,6 +56,7 @@ import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { startNativeMenus } from "./menus/native";
 import { useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
+import { ContextBar } from "./touch/ContextBar";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 
@@ -230,6 +231,7 @@ export default function App() {
       {editor && <DocTabs />}
       <RecordingPill />
       {editor && <PanelHandles />}
+      {editor && <ContextBar />}
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">
           <b>Solo lectura</b>

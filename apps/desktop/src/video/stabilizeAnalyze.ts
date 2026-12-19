@@ -23,10 +23,12 @@ export async function analyzeClip(clip: VClip, media: MediaItem, onProgress: (v:
     const ctx = cv.getContext("2d", { willReadFrequently: true })!;
     const grab = async (t: number) => { await seekElement(el, Math.min(t, Math.max(0, (el.duration || t) - 0.001)), 4000); ctx.drawImage(el, 0, 0, w, h); return toGray(ctx.getImageData(0, 0, w, h).data, w, h); };
     const motions: { dx: number; dy: number }[] = [];
-    let prev = await grab(t0);
+    // se lee a mitad de cada fotograma: pedir justo su marca de tiempo puede caer en el anterior (los .webm guardan milisegundos enteros)
+    const mid = step / 2;
+    let prev = await grab(t0 + mid);
     for (let i = 1; i < n; i++) {
       if (signal?.aborted) throw new AnalysisCancelled();
-      const cur = await grab(t0 + i * step);
+      const cur = await grab(t0 + i * step + mid);
       const r = estimateShift(prev, cur, w, h, 6);
       motions.push({ dx: r.dx / w, dy: r.dy / h });
       prev = cur;

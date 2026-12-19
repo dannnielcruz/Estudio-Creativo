@@ -1,0 +1,50 @@
+import { clearGuides } from "@estudio/document";
+import type { WorkspaceId } from "../workspaces";
+import { useApp } from "../store";
+import { useUi } from "../uiStore";
+import { useVideo } from "../video/videoStore";
+import { useChrome } from "../chrome/chromeStore";
+import { viewCommand } from "../viewBus";
+import type { MenuDef, MenuItemDef } from "./types";
+
+const zoomItems = (): MenuItemDef[] => [
+  { label: "Acercar", keys: "mod+=", run: () => viewCommand("in") },
+  { label: "Alejar", keys: "mod+-", run: () => viewCommand("out") },
+  { label: "Ajustar a la pantalla", keys: "mod+0", run: () => viewCommand("fit") },
+  { label: "Tamaño real (100 %)", keys: "mod+1", run: () => viewCommand("actual") },
+];
+
+const screenItems = (): MenuItemDef[] => {
+  const c = useChrome.getState();
+  return [
+    { label: c.panelCollapsed ? "Mostrar panel derecho" : "Ocultar panel derecho", keys: "mod+.", run: () => useChrome.getState().togglePanel() },
+    { label: "Modo enfoque (pantalla limpia)", keys: "mod+\\", run: () => useChrome.getState().setFocus(true) },
+  ];
+};
+
+/** Menú Vista de cada modo: zoom, reglas, guías, cuadrícula y modos de pantalla. */
+export function viewMenuFor(ws: WorkspaceId): MenuDef {
+  const s = useApp.getState(); const doc = s.doc;
+  const items: MenuItemDef[] = [];
+  if (ws === "foto") {
+    const grid = s.gridSize > 0;
+    items.push(...zoomItems(), "sep",
+      { label: s.showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers), testid: "edit-rulers", keys: "mod+r" },
+      { label: grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", run: () => useApp.getState().setGridSize(grid ? 0 : 50), testid: "edit-grid", keys: "mod+'" },
+      { label: "Cuadrícula de 10 px", run: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
+      { label: "Cuadrícula de 100 px", run: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
+      { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc?.guides?.length }, "sep");
+  } else if (ws === "vector" || ws === "revelado") {
+    items.push(...zoomItems(), "sep");
+  } else if (ws === "ui") {
+    const grids = useUi.getState().showGrids;
+    items.push(...zoomItems(), "sep", { label: grids ? "Ocultar cuadrículas de layout" : "Mostrar cuadrículas de layout", run: () => useUi.getState().setShowGrids(!useUi.getState().showGrids) }, "sep");
+  } else if (ws === "video") {
+    const v = () => useVideo.getState();
+    items.push(
+      { label: "Acercar la línea de tiempo", keys: "=", run: () => v().set({ pps: Math.min(400, Math.round(v().pps * 1.25)) }) },
+      { label: "Alejar la línea de tiempo", keys: "-", run: () => v().set({ pps: Math.max(10, Math.round(v().pps / 1.25)) }) }, "sep");
+  }
+  items.push(...screenItems());
+  return { id: "view", label: "Vista", icon: "fit", items };
+}

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { copyOnDrop } from "../dragMods";
+import { useRef, useState } from "react";
 import {
   addArtboard, defaultGradient, isGradient, setPathStyle, updateArtboard, removeArtboard,
   updateLayer, type Gradient, type Paint, type PathLayer,
@@ -10,7 +11,7 @@ import { FxSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
-  alignSelection, distributeSelection, duplicateSelection, deleteSelection, exportSvgFile, flipSelection, moveSelectionTo, reorderSelection,
+  alignSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, flipSelection, moveSelectionTo, reorderSelection,
   resizeSelection, rotateSelection, selectIds, selectionBox, selectedLayers,
 } from "../vectorActions";
 
@@ -20,6 +21,7 @@ export function VectorLayers() {
   const doc = useApp((s) => s.doc); const patchLayer = useApp((s) => s.patchLayer);
   const sel = useVector((s) => s.sel);
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
+  const dragId = useRef<string | null>(null);
   if (!doc) return null;
   const list = [...doc.layers].reverse();
   const click = (e: React.MouseEvent, id: string) => {
@@ -39,7 +41,9 @@ export function VectorLayers() {
       <ul className="layers" data-testid="vector-layers" ref={flip}>
         {list.length === 0 && <li className="empty">Aún no hay objetos. Dibuja con la pluma (P) o con una forma (U), o importa un SVG.</li>}
         {list.map((l) => (
-          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)}>
+          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable
+            onDragStart={() => { dragId.current = l.id; }} onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { const from = dragId.current; dragId.current = null; if (from) dropLayer(from, l.id, copyOnDrop(e)); }}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>

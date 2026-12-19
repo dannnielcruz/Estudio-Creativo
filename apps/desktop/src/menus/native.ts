@@ -10,7 +10,7 @@ import { useChrome } from "../chrome/chromeStore";
 import { usePalette } from "../search/paletteStore";
 import { useShortcuts } from "../shortcuts/dialogStore";
 import { formatKeys } from "../shortcuts/keys";
-import { modeMenus, viewMenu } from "./modes";
+import { modeMenus } from "./modes";
 import type { MenuDef } from "./types";
 
 interface NativeEntry { id?: string; label?: string; enabled?: boolean; sep?: boolean }
@@ -36,7 +36,7 @@ export function startNativeMenus(): () => void {
   const actions = new Map<string, () => void>(); let last = ""; let timer: ReturnType<typeof setTimeout> | undefined; let off = () => {}; let dead = false;
   const sync = async () => {
     const s = useApp.getState();
-    const menus = s.screen === "editor" && s.doc ? [...modeMenus(s.workspace), viewMenu()] : [viewMenu()];
+    const menus = s.screen === "editor" && s.doc ? modeMenus(s.workspace) : [];
     const next = new Map<string, () => void>(); const groups = buildNative(menus, next);
     const sig = JSON.stringify(groups); if (sig === last) return; last = sig;
     actions.clear(); next.forEach((v, k) => actions.set(k, v));

@@ -4,6 +4,7 @@ import { useVector } from "../vectorStore";
 import { useUi } from "../uiStore";
 import { useVideo } from "../video/videoStore";
 import { useMotion } from "../motion/motionStore";
+import { useChrome } from "../chrome/chromeStore";
 import { Icon } from "./Icon";
 import { Menu, type MenuItem } from "../chrome/Menu";
 import { modeMenus } from "../menus/modes";
@@ -19,7 +20,7 @@ const T = ({ icon, label }: { icon: string; label: string }) => <><Icon name={ic
 export function ModeMenus({ ws }: { ws: WorkspaceId }) {
   // Se suscribe a lo que cambia el contenido o la disponibilidad de los menús.
   useApp((s) => s.doc); useApp((s) => s.activeLayerId); useApp((s) => s.showRulers); useApp((s) => s.gridSize); useApp((s) => s.proofCmyk);
-  useIcc((s) => s.profile); useVector((s) => s.sel); useUi((s) => s.sel); useVideo((s) => s.snap); useMotion((s) => s.selKeys);
+  useIcc((s) => s.profile); useVector((s) => s.sel); useUi((s) => s.sel); useVideo((s) => s.snap); useChrome((s) => s.panelCollapsed); useUi((s) => s.showGrids); useMotion((s) => s.selKeys);
   if (!useApp.getState().doc) return null;
   const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
   return (

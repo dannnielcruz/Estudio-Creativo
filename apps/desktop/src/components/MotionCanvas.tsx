@@ -1,3 +1,4 @@
+import { useSidewaysWheel } from "../wheel";
 import { snap45 } from "../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,6 +29,7 @@ export function MotionCanvas() {
   const comp = compOf(doc)!;
 
   const wrapRef = useRef<HTMLDivElement>(null);
+  useSidewaysWheel(wrapRef);
   const cvRef = useRef<HTMLCanvasElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);

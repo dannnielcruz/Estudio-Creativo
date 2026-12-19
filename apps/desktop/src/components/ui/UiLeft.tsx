@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { copyOnDrop } from "../../dragMods";
+import { useRef, useState } from "react";
 import {
   addColorStyle, addEffectStyle, addMode, addPage, colorIn, removeMode, renameMode, setActiveMode, setColorInMode, tokensCss, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
   updateColorStyle, nodesUsingStyle, renameComponent, type Harmony, type LNode, type UiNode, type UiData,
@@ -6,7 +7,7 @@ import {
 import { findIn } from "../../uiGeometry";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
-import { commitUi, createComponentFromSelection, getUi, layoutPage, patchSelection } from "../../uiActions";
+import { commitUi, createComponentFromSelection, dropNode, getUi, layoutPage, patchSelection } from "../../uiActions";
 import { HistoryPanel, Section } from "../Panels";
 import { UiIcon } from "./UiIcon";
 import { ColorField } from "./fields";
@@ -47,6 +48,7 @@ function LayersTree() {
   const doc = useApp((s) => s.doc)!; const ui = doc.ui!; const { pageId, sel } = useUi();
   const layouts = layoutPage(ui, pageId!);
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  const dragRid = useRef<string | null>(null);
   const toggle = (id: string) => setClosed((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const click = (e: React.MouseEvent, id: string) => { const s = useUi.getState().sel; useUi.getState().setSel(e.shiftKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]); };
   const flag = (id: string, key: "visible" | "locked", label: string) => commitUi(label, (u) => ({ ...u, nodes: { ...u.nodes, [id]: { ...u.nodes[id], [key]: !u.nodes[id][key] } } }));
@@ -59,6 +61,8 @@ function LayersTree() {
     return (
       <li key={rid} className="tree-item">
         <div className={"tree-row" + (sel.includes(rid) ? " on" : "") + (n.componentId || n.instanceOf ? " comp" : "") + (!n.visible ? " dim" : "")} style={{ paddingLeft: 6 + depth * 14 }} onClick={(e) => click(e, rid)}
+          draggable={!!real} onDragStart={() => { dragRid.current = rid; }} onDragOver={(e) => { if (real && dragRid.current) e.preventDefault(); }}
+          onDrop={(e) => { const from = dragRid.current; dragRid.current = null; if (real && from) dropNode(from, rid, copyOnDrop(e)); }}
           onMouseEnter={() => useUi.getState().setHover(rid)} onMouseLeave={() => useUi.getState().setHover(null)} data-layer={rid}>
           <button className={"tw" + (kids.length ? "" : " empty")} onClick={(e) => { e.stopPropagation(); toggle(rid); }}><span style={{ transform: closed.has(rid) ? "none" : "rotate(90deg)", display: "inline-flex" }}><UiIcon name="chevron" size={12} /></span></button>
           <UiIcon name={icon} size={14} /><span className="lname">{n.name}</span>

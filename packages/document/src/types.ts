@@ -88,7 +88,7 @@ export interface RasterLayer extends LayerBase {
   smart?: boolean;
   /** Objeto inteligente vinculado a un archivo externo (solo escritorio). La imagen incrustada es la última copia leída; `mtime`/`size` son la firma del archivo en ese momento. */
   link?: SmartLink;
-  /** Catálogo de fotos de Revelado: valoración, marca, etiqueta de color y palabras clave (ADR 0049). */
+  /** Catálogo de fotos de Revelado: valoración, marca, etiqueta de color y palabras clave (ADR 0051). */
   meta?: import("./catalog").PhotoMeta;
 }
 
@@ -200,7 +200,7 @@ export interface PathLayer extends LayerBase {
   fillRule: "nonzero" | "evenodd";
   /** pincel de arte o dispersión; si existe, sustituye al trazo normal */
   brush?: PathBrush;
-  /** Si existe, este trazado forma parte de una instancia del símbolo `id`; `w`/`h` = tamaño del maestro con el que se generó (ADR 0049). */
+  /** Si existe, este trazado forma parte de una instancia del símbolo `id`; `w`/`h` = tamaño del maestro con el que se generó (ADR 0051). */
   symbol?: { id: string; w: number; h: number };
 }
 
@@ -216,7 +216,7 @@ export interface Adjustments {
   clarity: number; sharpen: number; vignette: number;
   /** Neblina (−100 añade, +100 quita), textura, grano, reducción de ruido (0..100). */
   dehaze: number; texture: number; grain: number; denoise: number;
-  /** Corrección de lente (ADR 0049): distorsión (+ corrige barril, − cojín), viñeteo (aclara las esquinas) y aberración cromática lateral (rojo/azul). */
+  /** Corrección de lente (ADR 0051): distorsión (+ corrige barril, − cojín), viñeteo (aclara las esquinas) y aberración cromática lateral (rojo/azul). */
   lensDistortion: number; lensVignette: number; lensCa: number;
   /** Graduación de color: tono (0..360) y saturación (0..100) de sombras y de luces. */
   toneShadowHue: number; toneShadowSat: number; toneHighHue: number; toneHighSat: number;
@@ -309,7 +309,7 @@ export interface StudioDocument {
   groups?: LayerGroup[];
   /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */
   channels?: SavedChannel[];
-  /** Símbolos de Vector: dibujo maestro reutilizable; sus instancias son grupos de trazados marcados con `symbol` (ADR 0049). Ausente = ninguno. */
+  /** Símbolos de Vector: dibujo maestro reutilizable; sus instancias son grupos de trazados marcados con `symbol` (ADR 0051). Ausente = ninguno. */
   symbols?: import("./symbols").SymbolDef[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
   colorMode?: "cmyk";

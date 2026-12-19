@@ -3,7 +3,7 @@ import { boundsOf, transformSubpaths, type Box } from "./path";
 import type { Layer, PathLayer, StudioDocument } from "./types";
 
 /**
- * Símbolos de Vector (ADR 0049). Un símbolo guarda un dibujo maestro; cada instancia es un grupo de trazados
+ * Símbolos de Vector (ADR 0051). Un símbolo guarda un dibujo maestro; cada instancia es un grupo de trazados
  * normales (se dibujan, exportan e imprimen sin código especial) marcados con `symbol`. Al redefinir el símbolo
  * desde una instancia, todas las demás se vuelven a generar conservando su posición y su escala.
  * Una instancia solo se puede mover y escalar: si se gira o se deforma, hay que separarla antes de redefinir.

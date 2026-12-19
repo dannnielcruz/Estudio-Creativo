@@ -94,7 +94,7 @@ export interface VClip {
   crop?: ClipCrop;
   /** Croma: quita un color y deja transparencia. */
   chroma?: ClipChroma;
-  /** Estabilización: recorrido medido de la cámara y cuánto suavizarlo (ADR 0049). */
+  /** Estabilización: recorrido medido de la cámara y cuánto suavizarlo (ADR 0051). */
   stabilize?: import("./stabilize").ClipStabilize;
   /** Ecualizador y balance del audio del clip. */
   audioFx?: ClipAudioFx;

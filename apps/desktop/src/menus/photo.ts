@@ -10,6 +10,7 @@ import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 import { beginTransform } from "../transformOps";
+import { selectSubjectAuto } from "../warpOps";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import type { MenuDef } from "./types";
 
@@ -48,6 +49,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Ampliar…", run: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
       { label: "Contraer…", run: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
       { label: "Suavizar bordes…", run: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
+      { label: "Seleccionar sujeto", run: () => { selectSubjectAuto(); }, testid: "sel-subject" },
+      { label: "Refinar borde…", run: () => usePhotoDialog.getState().open("refineEdge"), testid: "sel-refine" },
     ] },
     { id: "edit", label: "Editar", icon: "pen", items: [
       { label: "Copiar (Ctrl+C)", run: () => copySelection(false), testid: "edit-copy" },
@@ -65,6 +68,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Girar capa 90° a la izquierda", run: () => rotateActive90(-1), testid: "img-rot-ccw" },
       { label: "Transformación libre", run: () => beginTransform(), testid: "img-free-transform", keys: "mod+t" },
       { label: "Transformar capa (números)…", run: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
+      { label: "Sesgar y perspectiva…", run: () => usePhotoDialog.getState().open("skew"), testid: "img-skew" },
+      { label: "Licuar…", run: () => usePhotoDialog.getState().open("liquify"), testid: "img-liquify" },
       { label: "Tamaño de imagen…", run: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size", keys: "mod+alt+i" },
       { label: "Escalar imagen ×2 (con nitidez)", run: () => upscaleImage(2), testid: "img-up2" },
       { label: "Escalar imagen ×4 (con nitidez)", run: () => upscaleImage(4), testid: "img-up4" },

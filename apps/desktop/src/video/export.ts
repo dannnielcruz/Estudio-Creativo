@@ -2,7 +2,7 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { audioGain, clipEnd, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { audioGain, clipEnd, clipRemapped, clipSourceTime, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
@@ -41,12 +41,25 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     }
     onProgress(++n / jobs.length);
     const buf = cache.get(id); if (!buf) continue;
-    const src = ctx.createBufferSource(); src.buffer = buf;
+    const src = ctx.createBufferSource();
     const g = ctx.createGain(); const fx = buildFxChain(ctx); fx.update(c.audioFx, 0); src.connect(g).connect(fx.input); fx.output.connect(ctx.destination);
     const step = 0.04; g.gain.setValueAtTime(audioGain(t, c, c.start + 1e-4), Math.max(0, c.start));
     for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(audioGain(t, c, x), x);
     g.gain.linearRampToValueAtTime(0, clipEnd(c));
-    const sp = clipSpeed(c); src.playbackRate.value = sp;
+    if (clipRemapped(c)) {
+      // Al revés o con curva: se vuelve a muestrear el audio según el tiempo del clip.
+      const n2 = Math.max(1, Math.ceil(c.duration * rate)); const out = ctx.createBuffer(Math.min(2, buf.numberOfChannels), n2, rate);
+      for (let ch = 0; ch < out.numberOfChannels; ch++) {
+        const from = buf.getChannelData(ch), to = out.getChannelData(ch);
+        for (let i = 0; i < n2; i++) {
+          const pos = clipSourceTime(c, c.start + i / rate) * buf.sampleRate; const k = Math.floor(pos); const f = pos - k;
+          const a = from[k] ?? 0, b = from[k + 1] ?? a; to[i] = a + (b - a) * f;
+        }
+      }
+      src.buffer = out; src.start(c.start, 0, c.duration);
+      continue;
+    }
+    src.buffer = buf; const sp = clipSpeed(c); src.playbackRate.value = sp;
     src.start(c.start, c.in, c.duration * sp);
   }
   return ctx.startRendering();

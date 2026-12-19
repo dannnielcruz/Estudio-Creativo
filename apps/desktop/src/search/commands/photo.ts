@@ -10,6 +10,7 @@ import { loadIccFromPicker } from "../../icc";
 import { beginTransform } from "../../transformOps";
 import { copySelection, pasteClip } from "../../clipboardOps";
 import { invertSelection } from "../../selectionOps";
+import { selectSubjectAuto } from "../../warpOps";
 import { defineCommands } from "../registry";
 import type { Command } from "../types";
 
@@ -66,6 +67,8 @@ defineCommands(<Command[]>[
   { id: "seleccion.invertir", title: "Invertir selección", group: "Selección", ...base, keywords: "inverse select seleccionar lo contrario fondo", run: () => invertSelection() },
   { id: "seleccion.ampliar", title: "Ampliar selección…", group: "Selección", ...base, keywords: "grow expand agrandar", run: pd("selGrow") },
   { id: "seleccion.contraer", title: "Contraer selección…", group: "Selección", ...base, keywords: "shrink contract achicar reducir", run: pd("selShrink") },
+  { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona objeto principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
+  { id: "seleccion.refinar", title: "Refinar borde de la selección…", hint: "Suavizar, pluma, contraste y desplazar", group: "Selección", ...base, keywords: "refine edge select and mask refinar borde pelo suavizar contraste desplazar mejorar seleccion", run: pd("refineEdge") },
   { id: "seleccion.suavizar", title: "Suavizar bordes de la selección…", group: "Selección", ...base, keywords: "feather difuminar borde pluma bordes suaves", run: pd("selFeather") },
   { id: "edicion.copiar", title: "Copiar", group: "Edición", ...base, shortcut: "Ctrl/⌘ C", keywords: "copy", run: () => copySelection(false) },
   { id: "edicion.cortar", title: "Cortar", group: "Edición", ...base, shortcut: "Ctrl/⌘ X", keywords: "cut", run: () => copySelection(true) },
@@ -82,6 +85,8 @@ defineCommands(<Command[]>[
   { id: "imagen.girar-izq", title: "Girar capa 90° a la izquierda", group: "Imagen", ...base, keywords: "rotate rotar antihorario", run: () => rotateActive90(-1) },
   { id: "imagen.transformacion-libre", title: "Transformación libre", hint: "Estira, escala y gira con el ratón", group: "Imagen", ...base, shortcut: "Ctrl/⌘ T", keywords: "free transform estirar imagen cambiar tamano capa agrandar achicar escalar deformar ancho alto proporcion girar rotar tiradores distorsionar redimensionar cambiar el tamano de la foto", run: beginTransform },
   { id: "imagen.transformar", title: "Transformar capa…", hint: "Escala y ángulo", group: "Imagen", ...base, keywords: "transform free transform escalar girar inclinar enderezar horizonte", run: pd("transform") },
+  { id: "imagen.sesgar", title: "Sesgar y perspectiva…", hint: "Inclina o corrige la perspectiva de la capa", group: "Imagen", ...base, keywords: "skew perspective perspectiva sesgar inclinar distorsionar keystone trapecio corregir fachada edificio documento", run: pd("skew") },
+  { id: "imagen.licuar", title: "Licuar…", hint: "Empuja, hincha, pellizca y gira los píxeles", group: "Imagen", ...base, keywords: "liquify licuar deformar empujar hinchar pellizcar remolino retocar cara cuerpo warp", run: pd("liquify") },
   { id: "imagen.tamano", title: "Tamaño de imagen…", hint: "Cambia los píxeles de todo el documento", group: "Imagen", ...base, keywords: "image size resize redimensionar ancho alto reducir peso resolucion", run: pd("imageSize") },
   { id: "imagen.lienzo", title: "Tamaño de lienzo…", hint: "Agranda o recorta el área de trabajo", group: "Imagen", ...base, keywords: "canvas size ampliar lienzo espacio extra recortar lienzo", run: pd("canvasSize") },
   { id: "imagen.escalar2", title: "Escalar imagen ×2 con nitidez", group: "Imagen", ...base, keywords: "upscale aumentar resolucion agrandar foto mas pixeles super resolution", run: () => upscaleImage(2) },

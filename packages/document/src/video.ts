@@ -48,10 +48,12 @@ export interface TitleStyle {
 }
 
 /** Propiedades de un clip que admiten fotogramas clave (mismo motor que Motion). */
-export type ClipProp = "opacity" | "scale" | "x" | "y" | "rotation";
-export const CLIP_PROPS: ClipProp[] = ["opacity", "scale", "x", "y", "rotation"];
+export type ClipProp = "opacity" | "scale" | "x" | "y" | "rotation" | "volume";
+export const CLIP_PROPS: ClipProp[] = ["opacity", "scale", "x", "y", "rotation", "volume"];
 /** Fotogramas clave por propiedad; `t` es el tiempo local del clip (0 = su inicio). */
 export type ClipKeys = Partial<Record<ClipProp, Keyframe[]>>;
+
+export type TimeCurve = [number, number][];
 
 export interface VClip {
   id: string;
@@ -67,6 +69,13 @@ export interface VClip {
   volume: number;
   /** Velocidad de reproducción 0.25..4 (1 o ausente = normal). La duración en la línea de tiempo ya la incluye. */
   speed?: number;
+  /** Reproduce el tramo al revés. */
+  reverse?: boolean;
+  /**
+   * Remapeo de tiempo: puntos [x, y] (0..1) entre los extremos fijos (0,0) y (1,1). `x` = avance en la línea de tiempo,
+   * `y` = avance en el tramo del medio. Una curva por debajo de la diagonal arranca lento (cámara lenta) y por encima, rápido.
+   */
+  curve?: TimeCurve;
   fadeIn: number;
   fadeOut: number;
   opacity: number;
@@ -341,6 +350,78 @@ export function clipSpeed(c: VClip): number {
   return c.kind === "media" && c.speed && Number.isFinite(c.speed) ? clamp(c.speed, MIN_SPEED, MAX_SPEED) : 1;
 }
 
+/** Curva de tiempo interpolada (cúbica monótona): avance en el medio (0..1) para un avance `x` en la línea de tiempo (0..1). */
+export function curveValue(points: TimeCurve | undefined, x: number): number {
+  x = clamp(x, 0, 1);
+  if (!points?.length) return x;
+  const p: TimeCurve = [[0, 0], ...points, [1, 1]];
+  const n = p.length;
+  const d: number[] = []; for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / Math.max(1e-9, p[i + 1][0] - p[i][0]));
+  const m: number[] = [d[0]];
+  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+  m.push(d[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(d[i]) < 1e-12) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  let i = 0; while (i < n - 2 && x > p[i + 1][0]) i++;
+  const h = p[i + 1][0] - p[i][0]; const t = (x - p[i][0]) / h; const t2 = t * t, t3 = t2 * t;
+  const y = (2 * t3 - 3 * t2 + 1) * p[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * p[i + 1][1] + (t3 - t2) * h * m[i + 1];
+  return clamp(y, 0, 1);
+}
+
+/** ¿El clip tiene remapeo de tiempo (al revés o con curva)? Su video se busca cuadro a cuadro. */
+export const clipRemapped = (c: VClip): boolean => c.kind === "media" && (!!c.reverse || !!c.curve?.length);
+
+/** Tiempo dentro del medio fuente que corresponde al instante `t` de la línea de tiempo, con velocidad, curva e inversión. */
+export function clipSourceTime(c: VClip, t: number): number {
+  const sp = clipSpeed(c);
+  if (!clipRemapped(c)) return c.in + (t - c.start) * sp;
+  const x = clamp((t - c.start) / Math.max(EPS, c.duration), 0, 1);
+  let g = curveValue(c.curve, x); if (c.reverse) g = 1 - g;
+  return c.in + g * c.duration * sp;
+}
+
+/** Campos (`in`, `speed`, `curve`) de la parte [la, lb] (fracciones 0..1 del clip) de un clip con remapeo. */
+function remapPart(c: VClip, la: number, lb: number): Pick<VClip, "in" | "speed" | "curve"> {
+  const span = c.duration * clipSpeed(c);
+  const ga = curveValue(c.curve, la), gb = curveValue(c.curve, lb);
+  const dg = gb - ga; const w = lb - la;
+  const base = c.reverse ? c.in + span * (1 - gb) : c.in + span * ga;
+  const out: Pick<VClip, "in" | "speed" | "curve"> = { in: round3(base), speed: undefined, curve: undefined };
+  if (dg < 1e-4 || w < 1e-6) return out; // tramo casi detenido: queda lineal
+  const sp = (span * dg) / (w * c.duration);
+  if (Math.abs(sp - 1) > 1e-6) out.speed = clamp(round3(sp), MIN_SPEED, MAX_SPEED);
+  if (c.curve?.length) out.curve = Array.from({ length: 7 }, (_, k): [number, number] => { const x = (k + 1) / 8; return [x, round3((curveValue(c.curve, la + x * w) - ga) / dg)]; });
+  return out;
+}
+
+function applyPart(c: VClip, part: Pick<VClip, "in" | "speed" | "curve">): VClip {
+  const { speed: _s, curve: _c, ...rest } = c;
+  return { ...rest, in: part.in, ...(part.speed !== undefined ? { speed: part.speed } : {}), ...(part.curve ? { curve: part.curve } : {}) };
+}
+
+/** Pone o quita la inversión del clip (el tramo del medio es el mismo). */
+export function setClipReverse(v: VideoProject, id: string, reverse: boolean): VideoProject {
+  return editClip(v, id, (c) => { if (c.kind !== "media" || !!c.reverse === reverse) return c; const { reverse: _r, ...rest } = c; return reverse ? { ...rest, reverse: true } : rest; });
+}
+
+/** Normaliza y valida una curva de tiempo: x creciente dentro de (0,1), y no decreciente dentro de 0..1, hasta 16 puntos. */
+export function sanitizeCurve(raw: any): TimeCurve | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const pts = raw.filter((p: any) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[0] > 0.001 && p[0] < 0.999)
+    .map((p: any): [number, number] => [round3(p[0]), clamp(p[1], 0, 1)]).sort((a, b) => a[0] - b[0]).slice(0, 16);
+  const out: TimeCurve = [];
+  for (const p of pts) { if (out.length && p[0] - out[out.length - 1][0] < 0.01) continue; out.push([p[0], Math.max(p[1], out.length ? out[out.length - 1][1] : 0)]); }
+  return out.length ? out : undefined;
+}
+
+/** Fija (o quita, con `null`) la curva de tiempo del clip. */
+export function setClipCurve(v: VideoProject, id: string, curve: TimeCurve | null): VideoProject {
+  return editClip(v, id, (c) => { if (c.kind !== "media") return c; const { curve: _c, ...rest } = c; const k = curve && sanitizeCurve(curve); return k ? { ...rest, curve: k } : rest; });
+}
+
 /**
  * Cambia la velocidad del clip conservando el tramo de medio que usa: más rápido = dura menos, más lento = dura más.
  * Si el vecino o el final del medio no dejan crecer, el clip se recorta en ese límite.
@@ -401,7 +482,12 @@ export function splitClip(v: VideoProject, id: string, t: number): { video: Vide
   const left: VClip = { ...c, duration: round3(cut - c.start), fadeOut: 0 };
   const lk = cropKeys(c, 0, cut - c.start); if (lk) left.keys = lk; else delete left.keys;
   left.fadeIn = Math.min(left.fadeIn, left.duration);
-  const right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start) * clipSpeed(c)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
+  let right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start) * clipSpeed(c)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
+  if (clipRemapped(c)) {
+    const fc = (cut - c.start) / c.duration;
+    const lp = applyPart(left, remapPart(c, 0, fc)); Object.assign(left, lp); if (!lp.curve) delete left.curve; if (lp.speed === undefined) delete left.speed;
+    right = { ...applyPart(right, remapPart(c, fc, 1)), duration: right.duration };
+  }
   right.fadeOut = Math.min(right.fadeOut, right.duration);
   const rk = cropKeys(c, cut - c.start, c.duration); if (rk) right.keys = rk; else delete right.keys;
   delete right.transition;
@@ -420,9 +506,11 @@ export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: 
     let lo = 0; for (const o of others) if (o.start < c.start - EPS) lo = Math.max(lo, clipEnd(o));
     lo = Math.min(lo, c.start);
     lo = Math.max(lo, c.start - c.in / clipSpeed(c)); // sin material antes del punto 0
+    if (clipRemapped(c)) lo = Math.max(lo, c.start); // con remapeo solo se acorta
     const ns = round3(clamp(t, lo, clipEnd(c) - MIN_CLIP));
     const delta = ns - c.start; if (Math.abs(delta) < EPS) return v;
-    const next: VClip = { ...c, start: ns, in: round3(c.in + delta * clipSpeed(c)), duration: round3(c.duration - delta) };
+    let next: VClip = { ...c, start: ns, in: round3(c.in + delta * clipSpeed(c)), duration: round3(c.duration - delta) };
+    if (clipRemapped(c)) next = { ...applyPart(next, remapPart(c, delta / c.duration, 1)), duration: next.duration };
     delete next.transition;
     const nk = cropKeys(c, delta, c.duration); if (nk) next.keys = nk; else delete next.keys;
     next.fadeIn = Math.min(next.fadeIn, next.duration); next.fadeOut = Math.min(next.fadeOut, next.duration);
@@ -430,9 +518,11 @@ export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: 
   }
   let hi = Infinity; for (const o of others) if (o.start >= clipEnd(c) - EPS) hi = Math.min(hi, o.start);
   if (finite) hi = Math.min(hi, c.start + (media!.duration - c.in) / clipSpeed(c));
+  if (clipRemapped(c)) hi = Math.min(hi, clipEnd(c)); // con remapeo solo se acorta
   const ne = round3(clamp(t, c.start + MIN_CLIP, Math.max(hi, c.start + MIN_CLIP)));
   const dur = round3(ne - c.start); if (Math.abs(dur - c.duration) < EPS) return v;
-  const next = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
+  let next: VClip = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
+  if (clipRemapped(c)) next = { ...applyPart(next, remapPart(c, 0, dur / c.duration)), duration: dur };
   return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
 }
 
@@ -529,7 +619,7 @@ export function transitionProgress(c: VClip, t: number): number | null {
 /** Ganancia de audio del clip en `t`: volumen × fundidos × cruce de transiciones (potencia constante). */
 export function audioGain(track: VTrack, c: VClip, t: number): number {
   if (track.muted) return 0;
-  let g = c.volume * fadeEnvelope(c, t);
+  let g = clipValue(c, "volume", t) * fadeEnvelope(c, t);
   const p = transitionProgress(c, t);
   if (p !== null) g *= Math.sin((p * Math.PI) / 2);
   const next = track.clips.find((x) => x.transition && x.id !== c.id && x.start > c.start - EPS && x.start < clipEnd(c) - EPS && t >= x.start && t < clipEnd(c) + EPS);
@@ -551,7 +641,7 @@ export interface FrameItem {
 
 // ---------- Fotogramas clave de clips ----------
 
-const CLIP_RANGE: Record<ClipProp, [number, number]> = { opacity: [0, 1], scale: [0.01, 8], x: [-20000, 20000], y: [-20000, 20000], rotation: [-3600, 3600] };
+const CLIP_RANGE: Record<ClipProp, [number, number]> = { opacity: [0, 1], scale: [0.01, 8], x: [-20000, 20000], y: [-20000, 20000], rotation: [-3600, 3600], volume: [0, 2] };
 
 /** Valor de la propiedad en el instante `t` del proyecto (animada o fija). */
 export function clipValue(clip: VClip, prop: ClipProp, t: number): number {
@@ -638,7 +728,7 @@ export function frameAt(v: VideoProject, t: number): FrameItem[] {
       const progress = transitionProgress(clip, t);
       let alpha = clipValue(clip, "opacity", t) * fadeEnvelope(clip, t);
       if (progress !== null && clip.transition!.type === "dissolve") alpha *= progress;
-      out.push({ track, clip, sourceTime: clip.in + (t - clip.start) * clipSpeed(clip), alpha, xform: { x: clipValue(clip, "x", t), y: clipValue(clip, "y", t), scale: clipValue(clip, "scale", t), rotation: clipValue(clip, "rotation", t) }, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
+      out.push({ track, clip, sourceTime: clipSourceTime(clip, t), alpha, xform: { x: clipValue(clip, "x", t), y: clipValue(clip, "y", t), scale: clipValue(clip, "scale", t), rotation: clipValue(clip, "rotation", t) }, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
     }
   }
   return out;
@@ -652,7 +742,7 @@ export function audibleAt(v: VideoProject, t: number): { track: VTrack; clip: VC
     for (const clip of track.clips) {
       if (clip.kind !== "media" || t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
       const m = v.media[clip.mediaId ?? ""]; if (!m || !m.hasAudio || m.kind === "image") continue;
-      out.push({ track, clip, sourceTime: clip.in + (t - clip.start) * clipSpeed(clip), gain: audioGain(track, clip, t) });
+      out.push({ track, clip, sourceTime: clipSourceTime(clip, t), gain: audioGain(track, clip, t) });
     }
   }
   return out;
@@ -681,7 +771,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), audioFx: sanitizeAudioFx(c.audioFx),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), audioFx: sanitizeAudioFx(c.audioFx),
       })),
     }))
     : base.tracks;

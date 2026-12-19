@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./tokens.css";
+import "./accent-themes.css";
 import App from "./App";
 import { useApp } from "./store";
 import { useVector } from "./vectorStore";

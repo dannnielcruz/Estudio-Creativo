@@ -1,3 +1,4 @@
+import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
 import { textMetrics } from "../render";
 import { copyOnDrop } from "../dragMods";
@@ -104,6 +105,7 @@ export function LayersPanel() {
     }
     // Al soltar sobre una capa de un grupo, la capa entra en el grupo; sobre una suelta, sale de él.
     commit("Reordenar capa", (d) => placeLayerBeside(d, dragId, target.id));
+    bounceRow(dragId);
     setDragId(null);
   };
   const dropOnGroup = (gid: string) => {

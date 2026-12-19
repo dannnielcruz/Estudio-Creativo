@@ -45,6 +45,9 @@
   /* Acentos por espacio (desaturados ~20%) */
   --ws-foto: #4e86e3; --ws-vector: #de9822; --ws-revelado: #24a899; --ws-video: #a865e7;
   --ws-motion: #dc5899; --ws-ui: #32b562; --ws-marca: #e2772d; --ws-contenido: #dc5a5f;
+  /* Relleno profundo por espacio (texto blanco encima, AA): tarjetas de Inicio */
+  --ws-strong-foto: #266cdd; --ws-strong-vector: #976817; --ws-strong-revelado: #1b7e73; --ws-strong-video: #9646e2;
+  --ws-strong-motion: #d02c7d; --ws-strong-ui: #248146; --ws-strong-marca: #b45819; --ws-strong-contenido: #c42b36;
 
   --danger: #c2362b; --on-danger: #ffffff; --danger-soft: color-mix(in srgb, #c2362b 12%, transparent);
   --focus-w: 3px;

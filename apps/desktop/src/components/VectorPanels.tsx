@@ -1,3 +1,4 @@
+import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
 import {
@@ -43,7 +44,7 @@ export function VectorLayers() {
         {list.map((l) => (
           <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable
             onDragStart={() => { dragId.current = l.id; }} onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { const from = dragId.current; dragId.current = null; if (from) dropLayer(from, l.id, copyOnDrop(e)); }}>
+            onDrop={(e) => { const from = dragId.current; dragId.current = null; if (from) { dropLayer(from, l.id, copyOnDrop(e)); bounceRow(from); } }}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>

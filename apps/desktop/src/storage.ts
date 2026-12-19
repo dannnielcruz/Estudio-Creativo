@@ -1,4 +1,5 @@
 import { record } from "./perf";
+import type { WorkspaceId } from "./workspaces";
 import { materializeSources } from "./raster";
 import { openProject, openProjectText, writeProjectPackage, type StudioDocument } from "@estudio/document";
 
@@ -8,6 +9,8 @@ const RECENTS_KEY = "estudio.recents.v1";
 
 export interface RecentItem {
   id: string; name: string; width: number; height: number; updatedAt: number; thumb?: string;
+  /** Modos que usa el proyecto (para el recorrido al pasar el cursor en Inicio). */
+  modes?: WorkspaceId[];
 }
 
 function openDb(): Promise<IDBDatabase> {

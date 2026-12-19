@@ -54,3 +54,14 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - Barras de opciones de Foto con salto de línea ordenado; los chips de texto crecen con su contenido; menús con fondo opaco; en pantallas de menos de 780 px de alto las islas son más compactas.
 - Marca: la clase `.palette` chocaba con el buscador; las muestras ahora usan `.swatches`.
 - Modos vivos: las tarjetas de Inicio se llenan con el degradado del modo (sube desde abajo, 340 ms), el ícono crece y gira ~10°. Los fondos usan los `--accent-strong` (≥ 4.5:1 con texto blanco; verificado). Un tinte tenue (`.app::after`, color registrado `--ws-tint`) cambia con el modo en 380 ms; en Inicio está apagado. Solo transform/opacity y una capa de fondo detrás de las islas: el lienzo no se repinta. Con `prefers-reduced-motion` el relleno es un fundido corto sin movimiento.
+
+### Más vida (G)
+
+- **Ola de color:** al cambiar de modo, el color del modo nuevo se expande desde la pestaña pulsada (`chrome/modeWave.ts`, 640 ms, transform/opacity).
+- **Saludo y fondo de Inicio** según la hora (`data-daypart` en `<html>`: mañana 6–13 h, tarde 13–20 h, noche). Solo cambia la aurora del fondo.
+- **Apariencia** (botón de paleta en la barra superior; `appearanceStore.ts`, localStorage `estudio.appearance.v1`, fuera del `.estudio`): tema de acento Clásico / Pastel / Neón (`accent-themes.css`, valores literales verificados por `tools/design/contrast.mjs`), tinte del modo (activado) y sonidos (apagados por defecto).
+- **Sonidos** sintetizados con Web Audio (`chrome/sound.ts`), sin archivos. Solo suenan si la persona los activa.
+- **Cursor:** anillo del pincel/borrador con el acento del modo (`brush-ring`) y marquesina de selección con halo de acento.
+- **Microinteracciones:** brillo al terminar de guardar, ícono de Exportar que late, rebote suave de la fila de una capa soltada (Foto y Vector).
+- **Recientes vivos:** cada reciente guarda `modes` (`recentModes.ts`; metadatos locales, no el .estudio) y al pasar el cursor recorre esos modos con su color.
+- Con `prefers-reduced-motion` no hay ola, rebote, latido ni giro.

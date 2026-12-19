@@ -1,6 +1,6 @@
 # Estudio en Android (tablet con S Pen)
 
-Pensado para la Galaxy Tab S9 Ultra (arm64). Decisiones en [ADR 0051](adr/0051-android-tablet-s-pen.md).
+Pensado para la Galaxy Tab S9 Ultra (arm64). Decisiones en [ADR 0053](adr/0053-android-tablet-s-pen.md).
 
 ## Qué hace en la tablet
 

@@ -36,7 +36,7 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 - **Buscador inteligente** (Ctrl/⌘+K o el botón «Buscar»): encuentra herramientas, filtros, ajustes, tamaños y capas aunque lo escribas con otras palabras, errores o nombres de otras apps («quitar fondo», «liquify», «premiere»), sin internet: [docs/buscador.md](docs/buscador.md).
 
 ## Tablet Android con S Pen
-- Mismo proyecto y espacios en la Galaxy Tab S9 Ultra: presión, inclinación y botón lateral del S Pen, rechazo de palma, gestos de dos dedos (mover, zoom, deshacer) y controles táctiles. Compilación y límites en [docs/android.md](docs/android.md) (ADR 0051).
+- Mismo proyecto y espacios en la Galaxy Tab S9 Ultra: presión, inclinación y botón lateral del S Pen, rechazo de palma, gestos de dos dedos (mover, zoom, deshacer) y controles táctiles. Compilación y límites en [docs/android.md](docs/android.md) (ADR 0053).
 
 ## App de escritorio
 - **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)).

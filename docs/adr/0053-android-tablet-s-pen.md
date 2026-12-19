@@ -1,4 +1,4 @@
-# ADR 0051 — App Android para tablet con S Pen
+# ADR 0053 — App Android para tablet con S Pen
 
 **Estado:** aceptada (2026-12-19)
 

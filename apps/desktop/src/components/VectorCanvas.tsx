@@ -2,6 +2,9 @@ import type { ToolId } from "../store";
 import { toolForKey } from "../shortcuts/toolKeys";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { wheelDelta, zoomFactor } from "../wheel";
+import { isPenBarrel } from "../touch/penInput";
+import { useTouchNav } from "../touch/touchNav";
+import { appViewAdapter } from "../touch/adapters";
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -64,6 +67,7 @@ export function VectorCanvas() {
   const ui = wsUi[workspace];
   const tool = ui.tool, view = ui.view;
   const viewport = useRef<HTMLDivElement>(null);
+  useTouchNav(viewport, appViewAdapter);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const space = useRef(false);
@@ -256,7 +260,7 @@ export function VectorCanvas() {
   const onPointerDown = (e: React.PointerEvent) => {
     const st = useApp.getState(); const vs = useVector.getState();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    if (e.button === 1 || (e.button === 0 && (space.current || tool === "hand"))) {
+    if (e.button === 1 || isPenBarrel(e) || (e.button === 0 && (space.current || tool === "hand"))) {
       drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY }; return;
     }
     if (e.button !== 0) return;

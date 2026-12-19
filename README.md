@@ -35,6 +35,9 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 - Botón **IA** (o Ctrl/⌘+Shift+I) en cualquier espacio: **crear**, **rellenar** una selección, **expandir** el lienzo, **quitar fondo** y **variaciones**; el resultado entra como capa y se deshace. Usas tu propia llave (OpenAI recomendado, Stability AI alternativa) guardada en el llavero del sistema: [docs/ia-imagenes.md](docs/ia-imagenes.md).
 - **Buscador inteligente** (Ctrl/⌘+K o el botón «Buscar»): encuentra herramientas, filtros, ajustes, tamaños y capas aunque lo escribas con otras palabras, errores o nombres de otras apps («quitar fondo», «liquify», «premiere»), sin internet: [docs/buscador.md](docs/buscador.md).
 
+## Tablet Android con S Pen
+- Mismo proyecto y espacios en la Galaxy Tab S9 Ultra: presión, inclinación y botón lateral del S Pen, rechazo de palma, gestos de dos dedos (mover, zoom, deshacer) y controles táctiles. Compilación y límites en [docs/android.md](docs/android.md) (ADR 0053).
+
 ## App de escritorio
 - **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)).
 - **Nube con cuentas (OAuth)**: conecta Google Drive, OneDrive y Dropbox desde el navegador del sistema (PKCE, tokens en el llavero, toda la red por Rust, CSP intacta) para abrir, guardar e importar; iCloud se queda con su carpeta. Cada servicio solo muestra su botón si su app está registrada; lista exacta de registros en [docs/nube-cuentas.md](docs/nube-cuentas.md).

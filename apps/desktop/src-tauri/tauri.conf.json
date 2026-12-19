@@ -55,6 +55,9 @@
     "publisher": "Estudio Creativo",
     "macOS": {
       "signingIdentity": "-"
+    },
+    "android": {
+      "minSdkVersion": 26
     }
   }
 }

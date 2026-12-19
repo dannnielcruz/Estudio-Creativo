@@ -39,6 +39,7 @@ describe("buscador inteligente", () => {
     ["free transform", "imagen.transformacion-libre"],
     ["erosionar lineas", "filtro.minmax"],
     ["subir los graves del audio", "video.ecualizador"],
+    ["parejar el volumen de la voz", "video.compresor"],
     ["dibujar a mano alzada", "herramienta.vector.pencil"],
     ["meter varias capas en una carpeta", "foto.agrupar-capas"],
     ["foto con el horizonte torcido", "foto.enderezar"],

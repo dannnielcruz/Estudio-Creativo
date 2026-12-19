@@ -62,14 +62,19 @@ export function applyChroma(d: Uint8ClampedArray, chroma: ClipChroma) {
 
 // ---------- Audio (EQ y balance) ----------
 
-/** Ecualizador de tres bandas (dB, −12..12) y balance (−1 izquierda .. 1 derecha) de un clip. Ausente = sin efecto. */
-export interface ClipAudioFx { low: number; mid: number; high: number; pan: number }
-export const NEUTRAL_AUDIOFX: ClipAudioFx = { low: 0, mid: 0, high: 0, pan: 0 };
+/** Ecualizador de tres bandas (dB, −12..12), compresor y balance (−1 izquierda .. 1 derecha) de un clip. Ausente = sin efecto. */
+export interface ClipAudioFx { low: number; mid: number; high: number; pan: number; /** Compresor 0..1: 0 apagado; más alto = más compresión y más ganancia de compensación. */ comp: number }
+export const NEUTRAL_AUDIOFX: ClipAudioFx = { low: 0, mid: 0, high: 0, pan: 0, comp: 0 };
+/** Parámetros del compresor (dinámica) para una cantidad 0..1; compartido por la vista previa y la exportación. */
+export function compressorParams(amount: number) {
+  const a = clamp(amount, 0, 1);
+  return { threshold: -6 - 30 * a, ratio: 1 + 11 * a, knee: 12, attack: 0.008, release: 0.22, makeupDb: 8 * a };
+}
 export function sanitizeAudioFx(v: unknown): ClipAudioFx | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as Record<string, unknown>;
-  const fx = { low: clamp(num(o.low), -12, 12), mid: clamp(num(o.mid), -12, 12), high: clamp(num(o.high), -12, 12), pan: clamp(num(o.pan), -1, 1) };
-  return fx.low || fx.mid || fx.high || fx.pan ? fx : undefined;
+  const fx = { low: clamp(num(o.low), -12, 12), mid: clamp(num(o.mid), -12, 12), high: clamp(num(o.high), -12, 12), pan: clamp(num(o.pan), -1, 1), comp: clamp(num(o.comp), 0, 1) };
+  return fx.low || fx.mid || fx.high || fx.pan || fx.comp ? fx : undefined;
 }
 
 // ---------- Marcadores ----------

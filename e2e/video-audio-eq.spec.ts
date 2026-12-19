@@ -38,6 +38,12 @@ test("Video: ecualizador y balance del clip se editan, deshacen y se guardan", a
   await page.locator('[data-slider="fx-pan"] input').press("ArrowRight");
   await expect.poll(async () => (await clip()).audioFx).toMatchObject({ low: 6 });
   expect((await clip()).audioFx.pan).toBeLessThan(0);
+  // Compresor y medidor
+  const comp = page.locator('[data-slider="fx-comp"] input');
+  await comp.fill("60");
+  await comp.press("ArrowRight");
+  await expect.poll(async () => (await clip()).audioFx.comp).toBeGreaterThan(0.5);
+  await expect(page.getByTestId("level-meter")).toBeVisible();
 
   // Guardar y reabrir conserva el ecualizador.
   const kept = await page.evaluate(async (DOC) => {
@@ -50,6 +56,7 @@ test("Video: ecualizador y balance del clip se editan, deshacen y se guardan", a
   // Dejar todo en cero quita el campo.
   await page.evaluate(() => {
     const s = (window as any).__studio.useApp.getState();
+    s.undo();
     s.undo();
     s.undo();
   });

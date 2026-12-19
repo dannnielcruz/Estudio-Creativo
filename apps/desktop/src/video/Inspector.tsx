@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fxChains } from "./audioFx";
 import {
   BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
   setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
@@ -122,19 +123,42 @@ function CompositeSection({ clip }: { clip: VClip }) {
   );
 }
 
-/** Ecualizador de tres bandas y balance del audio del clip. */
+/** Medidor de nivel de pico del clip (solo vive mientras suena). */
+function LevelMeter({ id }: { id: string }) {
+  const [lvl, setLvl] = useState(0);
+  useEffect(() => {
+    let raf = 0, hold = 0;
+    const tick = () => { const v = fxChains.get(id)?.level() ?? 0; hold = Math.max(v, hold * 0.92); setLvl(hold); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
+  const db = lvl > 0.001 ? Math.round(20 * Math.log10(lvl)) : -60;
+  return (
+    <div className="opt-line" data-testid="level-meter" title="Nivel de pico del clip">
+      <span>Nivel</span>
+      <div style={{ flex: 1, height: 8, background: "var(--bg-3, #2a2a33)", borderRadius: 4, overflow: "hidden" }}>
+        <div data-testid="level-bar" style={{ width: `${Math.round(Math.min(1, lvl) * 100)}%`, height: "100%", background: lvl > 0.9 ? "#ef4444" : lvl > 0.6 ? "#f59e0b" : "#22c55e" }} />
+      </div>
+      <b>{db <= -60 ? "−∞" : `${db} dB`}</b>
+    </div>
+  );
+}
+
+/** Ecualizador de tres bandas, compresor y balance del audio del clip. */
 function AudioFxControls({ clip }: { clip: VClip }) {
   const fx = clip.audioFx ?? NEUTRAL_AUDIOFX;
   const set = (patch: Partial<ClipAudioFx>, live: boolean) => {
     const next = { ...fx, ...patch };
-    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan ? next : undefined }, live, "Ecualizador");
+    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan || next.comp ? next : undefined }, live, "Audio del clip");
   };
   const rows: [keyof ClipAudioFx, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
   return (
     <>
       {rows.map(([k, label, min, max]) => (
-        <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Ecualizador")} />
+        <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Audio del clip")} />
       ))}
+      <Slider id="fx-comp" label="Compresor (%)" value={Math.round(fx.comp * 100)} min={0} max={100} onChange={(n) => set({ comp: n / 100 }, true)} onDone={() => endPatch("Audio del clip")} />
+      <LevelMeter id={clip.id} />
     </>
   );
 }

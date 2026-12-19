@@ -5,6 +5,9 @@ import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from
 import { snapRect } from "@estudio/document";
 import { snap45 } from "../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTouchNav, type NavAdapter } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
+import { openCtxAt } from "../touch/ctxMenu";
 import {
   applyMatrix, invertMatrix, motionPath, numAt, resolveFrame, type Layer, type Matrix, type Resolved,
 } from "@estudio/document";
@@ -49,6 +52,20 @@ export function MotionCanvas() {
 
   const fit = Math.max(0.02, Math.min((size.w - 56) / doc.width, (size.h - 56) / doc.height));
   const zoom = zoomSetting === "fit" ? fit : zoomSetting;
+  // Gestos táctiles: un dedo desplaza (con «mover la vista»), dos dedos hacen zoom y desplazan; el lienzo se desplaza con su barra.
+  const zoomNow = useRef(zoom); zoomNow.current = zoom;
+  const adapter = useMemo<NavAdapter>(() => ({
+    get: () => ({ zoom: zoomNow.current, panX: -(wrapRef.current?.scrollLeft ?? 0), panY: -(wrapRef.current?.scrollTop ?? 0) }),
+    set: (v) => {
+      const el = wrapRef.current; if (!el) return;
+      const z = Math.min(8, Math.max(0.05, v.zoom));
+      const apply = () => { el.scrollLeft = -v.panX; el.scrollTop = -v.panY; };
+      if (Math.abs(z - zoomNow.current) > 1e-6) { zoomNow.current = z; useMotion.getState().setZoom(+z.toFixed(4)); requestAnimationFrame(apply); } else apply();
+    },
+    onTap: (n) => { const s = useApp.getState(); if (n === 2) s.undo(); else if (n === 3) s.redo(); },
+  }), []);
+  useTouchNav(wrapRef, adapter);
+  useTouchGestures(wrapRef, useMemo(() => ({ through: () => true, onLong: (x: number, y: number) => openCtxAt(x, y), onDouble: () => useMotion.getState().setZoom("fit") }), []));
   const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
   const bs = Math.min(1, 2200 / Math.max(doc.width, doc.height), Math.max(0.15, zoom * dpr));
   const pw = Math.max(1, Math.round(doc.width * bs)), ph = Math.max(1, Math.round(doc.height * bs));

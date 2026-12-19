@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { computeScopes, formatTimecode, getVideo, projectDuration, type ScopeData } from "@estudio/document";
 import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
 import { Icon } from "../components/Icon";
+import { useTouchNav, type NavAdapter, type View } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
 
 export function Preview() {
   const doc = useApp((s) => s.doc)!;
@@ -10,13 +12,31 @@ export function Preview() {
   const v = getVideo(doc);
   const [scopesOn, setScopesOn] = useState(false);
   const empty = v.tracks.every((t) => t.clips.length === 0);
+  // Gestos de la vista previa: pellizco = zoom, dos dedos o un dedo = desplazar, doble toque = ajustar, 2/3 dedos = deshacer/rehacer.
+  const screen = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<View>({ zoom: 1, panX: 0, panY: 0 });
+  const [view, setView] = useState<View>(viewRef.current);
+  const adapter = useMemo<NavAdapter>(() => ({
+    get: () => viewRef.current,
+    set: (n) => {
+      const z = Math.min(8, Math.max(1, n.zoom));
+      const el = screen.current; const w = el?.clientWidth ?? 0, h = el?.clientHeight ?? 0;
+      // Sin zoom no hay desplazamiento; con zoom, la imagen no puede salirse del marco.
+      const v = z <= 1 ? { zoom: 1, panX: 0, panY: 0 } : { zoom: z, panX: Math.min(0, Math.max(w - w * z, n.panX)), panY: Math.min(0, Math.max(h - h * z, n.panY)) };
+      viewRef.current = v; setView(v);
+    },
+    onTap: (n) => { const s = useApp.getState(); if (n === 2) s.undo(); else if (n === 3) s.redo(); },
+  }), []);
+  useTouchNav(screen, adapter);
+  useTouchGestures(screen, useMemo(() => ({ onDouble: () => adapter.set({ zoom: 1, panX: 0, panY: 0 }) }), [adapter]));
   useEffect(() => { player.attach(ref.current); player.refresh(); return () => player.attach(null); }, []);
   // Cambios de documento (deshacer/rehacer u otros espacios) redibujan el cuadro actual.
   useEffect(() => { if (!player.playing) player.refresh(); }, [doc.timeline.tracks, doc.width, doc.height]);
   return (
     <div className="vid-preview">
       <button className={`vbtn vid-scopes-btn${scopesOn ? " on" : ""}`} data-testid="scopes-toggle" title="Instrumentos: forma de onda, histograma y vectorscopio" onClick={() => setScopesOn(!scopesOn)}>Scopes</button>
-      <div className="vid-screen" style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
+      <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
+        <div className="vid-zoom" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
         {empty && (
           <div className="vid-empty">
@@ -25,6 +45,7 @@ export function Preview() {
             <span>Importa clips en “Medios” o arrástralos a esta ventana.</span>
           </div>
         )}
+        </div>
       </div>
       {scopesOn && <Scopes source={ref} />}
     </div>

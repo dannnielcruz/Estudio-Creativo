@@ -17,6 +17,7 @@ import { modeWave } from "../chrome/modeWave";
 import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { TouchDock } from "../touch/TouchDock";
+import { MenuButton, MenuSheet } from "../touch/MenuSheet";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -101,7 +102,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         </div>
       )}
       <div className="topbar-right">
-        <button className="btn" onClick={() => useSchool.getState().openCatalog()} title="Aprende con lecciones guiadas" data-testid="school-open"><Icon name="title" size={16} /> <span>Escuela</span></button>
+        <button className="btn tb-file" onClick={() => useSchool.getState().openCatalog()} title="Aprende con lecciones guiadas" data-testid="school-open"><Icon name="title" size={16} /> <span>Escuela</span></button>
         <button className="btn search-btn" onClick={() => usePalette.getState().show()} title="Buscar funciones (Ctrl/⌘ K o F)" data-testid="search-open"><Icon name="search" size={16} /> <span>Buscar</span> <kbd>{/Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
         {inEditor && doc && (
           <>
@@ -110,25 +111,26 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               defaultValue={doc.name} key={doc.id + doc.name} />
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
-            <button className="btn" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
+            <button className="btn tb-file" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
             <SaveStatus />
-            <button className={"btn" + (glow ? " glow" : "")} onClick={doSave}><Icon name="save" size={16} /> Guardar</button>
+            <button className={"btn tb-file" + (glow ? " glow" : "")} onClick={doSave}><Icon name="save" size={16} /> Guardar</button>
             {desktopFiles() && (
-              <Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
+              <span className="tb-file tb-wrap"><Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
                 { label: "Abrir desde la nube…", onClick: () => setDialog("open"), testid: "cloud-open-item" },
                 { label: "Guardar en la nube…", onClick: () => setDialog("save"), testid: "cloud-save-item" },
                 { label: "Importar desde la nube…", onClick: () => setDialog("import"), testid: "cloud-import-item" },
                 { label: "Guardar como…", onClick: () => void fileActions.saveAs(), testid: "save-as-item" },
-              ]} />
+              ]} /></span>
             )}
-            <Menu primary trigger={<><span className={"beat-ico" + (beat ? " on" : "")}><Icon name="download" size={16} /></span> Exportar</>} items={[
+            <span className="tb-file tb-wrap"><Menu primary trigger={<><span className={"beat-ico" + (beat ? " on" : "")}><Icon name="download" size={16} /></span> Exportar</>} items={[
               { label: "PNG (con transparencia)", onClick: () => doExport("png") },
               { label: "JPG (más ligero)", onClick: () => doExport("jpg") },
               { label: "Para web: WebP, calidad y escala…", onClick: () => usePhotoDialog.getState().open("exportWeb"), testid: "export-web" },
               { label: "TIFF CMYK (imprenta)", onClick: () => doExport("tiff"), testid: "export-tiff" },
               { label: "PDF CMYK / PDF/X-4 (imprenta)", onClick: () => doExport("pdf"), testid: "export-pdf" },
               { label: "PDF con sangrado y marcas de corte…", onClick: () => usePhotoDialog.getState().open("printPdf"), testid: "export-pdf-print" },
-            ]} />
+            ]} /></span>
+            <MenuButton />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>
@@ -136,6 +138,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
         {!inEditor && desktopFiles() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
         {inEditor && <TouchDock />}
+        {inEditor && <MenuSheet onOpen={onOpen} onSave={doSave} onExport={doExport} />}
         <AppearanceMenu />
         <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema" aria-label="Cambiar tema">
           <Icon name={theme === "dark" ? "sun" : "moon"} />

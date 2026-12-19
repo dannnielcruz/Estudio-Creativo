@@ -155,3 +155,5 @@
 .vid-scopes figure:last-of-type canvas { width: 96px; image-rendering: auto; }
 .vid-scopes figcaption, .scope-stats { font-size: 11px; color: var(--muted); }
 .scope-stats { width: 100%; text-align: center; }
+.vid-zoom { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.app[data-input="touch"] .vid-screen { touch-action: none; }

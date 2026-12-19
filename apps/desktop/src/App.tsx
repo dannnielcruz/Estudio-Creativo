@@ -57,6 +57,7 @@ import { startNativeMenus } from "./menus/native";
 import { useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
 import { ContextBar } from "./touch/ContextBar";
+import { TouchContextMenu } from "./touch/ctxMenu";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 
@@ -232,6 +233,7 @@ export default function App() {
       <RecordingPill />
       {editor && <PanelHandles />}
       {editor && <ContextBar />}
+      <TouchContextMenu />
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">
           <b>Solo lectura</b>

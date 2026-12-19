@@ -2,6 +2,8 @@ import { useViewCommands } from "../../viewBus";
 import { wheelDelta, zoomFactor } from "../../wheel";
 import { isPenBarrel } from "../../touch/penInput";
 import { useTouchNav } from "../../touch/touchNav";
+import { useTouchGestures } from "../../touch/gestures";
+import { uiGestures } from "../../touch/adapters";
 import { uiViewAdapter } from "../../touch/adapters";
 import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -52,6 +54,7 @@ export function UiCanvas() {
   const { mode, tool, sel, pageId, zoom, panX, panY, fitTick, showGrids, editing, hover } = useUi();
   const ref = useRef<HTMLDivElement>(null); const svgRef = useRef<SVGSVGElement>(null);
   useTouchNav(ref, uiViewAdapter);
+  useTouchGestures(ref, uiGestures);
   const drag = useRef<Drag | null>(null); const space = useRef(false);
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);

@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { PalmGuard, kindOf } from "./penInput";
 import { useTouch } from "./touchStore";
+import { isSynthetic } from "./gestures";
 
 export interface View { zoom: number; panX: number; panY: number }
 export const MIN_ZOOM = 0.02, MAX_ZOOM = 32;
@@ -74,6 +75,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
     };
 
     const down = (e: PointerEvent) => {
+      if (isSynthetic()) return;
       const now = performance.now(); guard.note(e, now);
       if (kindOf(e) !== "touch") return;
       if (guard.blocks(e, now)) { stop(e); return; }
@@ -86,6 +88,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
       nav.down(e.pointerId, l.x, l.y, adapter.get(), now);
     };
     const move = (e: PointerEvent) => {
+      if (isSynthetic()) return;
       guard.note(e, performance.now());
       if (kindOf(e) !== "touch" || !nav.has(e.pointerId)) return;
       const l = local(e);
@@ -93,6 +96,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
       stop(e); const v = nav.move(e.pointerId, l.x, l.y); if (v) adapter.set(v);
     };
     const up = (e: PointerEvent) => {
+      if (isSynthetic()) return;
       if (kindOf(e) !== "touch" || !nav.has(e.pointerId)) return;
       if (e.pointerId === toolPtr) toolPtr = null; else stop(e);
       const r = nav.up(e.pointerId, adapter.get(), performance.now());

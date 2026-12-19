@@ -1,0 +1,105 @@
+import { useEffect, useRef } from "react";
+import { create } from "zustand";
+import { Icon } from "../components/Icon";
+import { useApp } from "../store";
+import { useVector } from "../vectorStore";
+import { useUi } from "../uiStore";
+import { copySelection } from "../clipboardOps";
+import { groupSelectedLayers } from "../groupOps";
+import * as vec from "../vectorActions";
+import * as ui from "../uiActions";
+import { duplicateSelected, deleteSelected, freezeAtPlayhead, splitAtPlayhead, toggleMarker } from "../video/videoStore";
+import type { WorkspaceId } from "../workspaces";
+
+export interface CtxItem { id: string; label: string; icon: string; run(): void; danger?: boolean; sep?: boolean }
+
+interface CtxState { open: { x: number; y: number; items: CtxItem[] } | null; show(x: number, y: number, items: CtxItem[]): void; hide(): void }
+/** Menú contextual táctil (pulsación larga). Solo interfaz; no forma parte del documento. */
+export const useCtx = create<CtxState>((set) => ({ open: null, show: (x, y, items) => items.length && set({ open: { x, y, items } }), hide: () => set({ open: null }) }));
+
+/** Acciones de la selección de cada espacio, las mismas que la barra de acciones más las de orden y copia. */
+export function ctxItemsFor(ws: WorkspaceId): CtxItem[] {
+  const a = useApp.getState();
+  if (ws === "foto" || ws === "revelado") {
+    if (!a.activeLayerId) return [];
+    return [
+      { id: "copy", label: "Copiar", icon: "copy", run: () => copySelection(false) },
+      { id: "dup", label: "Duplicar", icon: "copy", run: () => a.duplicateActive() },
+      { id: "group", label: "Agrupar", icon: "group", run: () => groupSelectedLayers() },
+      { id: "del", label: "Borrar", icon: "trash", run: () => useApp.getState().deleteActive(), danger: true },
+    ];
+  }
+  if (ws === "vector") {
+    if (!useVector.getState().sel.length) return [];
+    return [
+      { id: "dup", label: "Duplicar", icon: "copy", run: () => vec.duplicateSelection() },
+      { id: "group", label: "Agrupar", icon: "group", run: () => vec.groupSelection() },
+      { id: "ungroup", label: "Desagrupar", icon: "group", run: () => vec.ungroupSelection() },
+      { id: "front", label: "Traer al frente", icon: "chevron", run: () => vec.reorderSelection("top") },
+      { id: "back", label: "Enviar al fondo", icon: "chevron", run: () => vec.reorderSelection("bottom") },
+      { id: "del", label: "Borrar", icon: "trash", run: () => vec.deleteSelection(), danger: true },
+    ];
+  }
+  if (ws === "ui") {
+    if (!useUi.getState().sel.length) return [];
+    return [
+      { id: "dup", label: "Duplicar", icon: "copy", run: () => ui.duplicateSelection() },
+      { id: "group", label: "Agrupar", icon: "group", run: () => ui.groupSelection() },
+      { id: "ungroup", label: "Desagrupar", icon: "group", run: () => ui.ungroupSelection() },
+      { id: "front", label: "Traer al frente", icon: "chevron", run: () => ui.reorder("front") },
+      { id: "back", label: "Enviar al fondo", icon: "chevron", run: () => ui.reorder("back") },
+      { id: "del", label: "Borrar", icon: "trash", run: () => ui.deleteSelection(), danger: true },
+    ];
+  }
+  if (ws === "motion") {
+    if (!a.activeLayerId) return [];
+    return [
+      { id: "dup", label: "Duplicar capa", icon: "copy", run: () => a.duplicateActive() },
+      { id: "del", label: "Borrar capa", icon: "trash", run: () => useApp.getState().deleteActive(), danger: true },
+    ];
+  }
+  if (ws === "video") {
+    return [
+      { id: "split", label: "Cortar aquí", icon: "scissors", run: splitAtPlayhead },
+      { id: "dup", label: "Duplicar", icon: "copy", run: duplicateSelected },
+      { id: "freeze", label: "Congelar fotograma", icon: "film", run: () => void freezeAtPlayhead() },
+      { id: "marker", label: "Marcador", icon: "title", run: toggleMarker },
+      { id: "del", label: "Borrar", icon: "trash", run: () => deleteSelected(false), danger: true },
+      { id: "ripple", label: "Borrar y cerrar hueco", icon: "trash", run: () => deleteSelected(true), danger: true },
+    ];
+  }
+  return [];
+}
+
+/** Abre el menú contextual del espacio activo junto al punto tocado. */
+export function openCtxAt(x: number, y: number) {
+  const { screen, doc, workspace } = useApp.getState(); if (screen !== "editor" || !doc) return;
+  useCtx.getState().show(x, y, ctxItemsFor(workspace));
+}
+
+export function TouchContextMenu() {
+  const open = useCtx((s) => s.open);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) useCtx.getState().hide(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") useCtx.getState().hide(); };
+    // Un pequeño retraso evita que el mismo toque que abrió el menú lo cierre al soltar.
+    const t = window.setTimeout(() => document.addEventListener("pointerdown", away, true), 0);
+    document.addEventListener("keydown", esc);
+    return () => { window.clearTimeout(t); document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  if (!open) return null;
+  const W = 232, H = open.items.length * 52 + 12;
+  const left = Math.max(8, Math.min(open.x - W / 2, window.innerWidth - W - 8));
+  const top = Math.max(8, Math.min(open.y + 12, window.innerHeight - H - 8));
+  return (
+    <div ref={ref} className="touch-ctx" role="menu" aria-label="Acciones" data-testid="touch-ctx" style={{ left, top, width: W }} onContextMenu={(e) => e.preventDefault()}>
+      {open.items.map((it) => (
+        <button key={it.id} role="menuitem" className={"tc-item" + (it.danger ? " danger" : "")} data-testid={`ctx-${it.id}`} onClick={() => { useCtx.getState().hide(); it.run(); }}>
+          <Icon name={it.icon} size={20} /> <span>{it.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

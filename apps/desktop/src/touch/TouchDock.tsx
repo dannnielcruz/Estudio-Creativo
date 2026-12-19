@@ -1,24 +1,19 @@
-import { useApp } from "../store";
 import { useTouch } from "./touchStore";
 
-/** Barra flotante de tablet: deshacer/rehacer sin teclado, qué hace un dedo y sombreado por inclinación. Solo con pantalla táctil. */
+/** Controles de entrada de la tablet, dentro de la barra superior: qué hace un dedo y sombreado por inclinación. Con interfaz de tablet o con pantalla táctil (también en el escritorio de DeX). */
 export function TouchDock() {
-  const isTouch = useTouch((s) => s.isTouch);
+  const show = useTouch((s) => s.isTouch || s.touchCapable);
   const mode = useTouch((s) => s.fingerMode);
   const tilt = useTouch((s) => s.tiltShading);
-  const { undo, redo } = useApp();
-  if (!isTouch) return null;
+  if (!show) return null;
   return (
-    <div className="touch-dock" role="toolbar" aria-label="Herramientas táctiles" data-testid="touch-dock" onContextMenu={(e) => e.preventDefault()}>
-      <button className="td-btn" onClick={() => undo()} aria-label="Deshacer" title="Deshacer (toque con dos dedos)">↶</button>
-      <button className="td-btn" onClick={() => redo()} aria-label="Rehacer" title="Rehacer (toque con tres dedos)">↷</button>
-      <span className="td-sep" />
-      <button className="td-btn wide" aria-pressed={mode === "tool"} data-testid="finger-mode"
+    <div className="touch-dock" role="group" aria-label="Entrada táctil" data-testid="touch-dock" onContextMenu={(e) => e.preventDefault()}>
+      <button className="icon-btn td-btn" aria-pressed={mode === "tool"} data-testid="finger-mode" aria-label={mode === "pan" ? "Un dedo mueve la vista" : "Un dedo usa la herramienta"}
         onClick={() => useTouch.getState().setFingerMode(mode === "pan" ? "tool" : "pan")}
-        title="Con un dedo: mover la vista o usar la herramienta. Con dos dedos siempre se mueve y se hace zoom.">
-        {mode === "pan" ? "☝ Dedo: mover" : "☝ Dedo: herramienta"}
+        title={(mode === "pan" ? "Dedo: mover la vista" : "Dedo: usar la herramienta") + ". Con dos dedos siempre se mueve y se hace zoom; con dos toques deshaces y con tres rehaces."}>
+        {mode === "pan" ? "☝ Mover" : "☝ Herramienta"}
       </button>
-      <button className="td-btn" aria-pressed={tilt} data-testid="tilt-shading"
+      <button className="icon-btn td-btn" aria-pressed={tilt} data-testid="tilt-shading" aria-label="Sombreado por inclinación del lápiz"
         onClick={() => useTouch.getState().setTiltShading(!tilt)} title="Inclinación del lápiz: con el lápiz tumbado el trazo se ensancha">✎∠</button>
     </div>
   );

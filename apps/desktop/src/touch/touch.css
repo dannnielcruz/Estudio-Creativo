@@ -1,16 +1,65 @@
 /* Tablet y lápiz: objetivos grandes, sin hover, sin selección ni menú de pulsación larga. */
-.touch-dock { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:6px; padding:6px; border-radius:var(--r-xl); background:var(--glass-strong); box-shadow:var(--island-shadow); border:1px solid var(--border); }
-.touch-dock .td-btn { min-width:48px; height:48px; padding:0 12px; border-radius:var(--r-md); border:0; background:transparent; color:var(--text); font-size:20px; cursor:pointer; }
-.touch-dock .td-btn.wide { font-size:14px; }
-.touch-dock .td-btn[aria-pressed="true"] { background:var(--accent); color:var(--on-brand); }
-.touch-dock .td-sep { width:1px; height:28px; background:var(--border-strong); }
+.touch-dock { display:flex; align-items:center; gap:4px; }
+.touch-dock .td-btn { width:auto; padding:0 12px; font-size:14px; white-space:nowrap; }
+.touch-dock .td-btn[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent-text); box-shadow:inset 0 0 0 1px var(--accent-ring); }
 
 @media (pointer: coarse) {
-  html, body { overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
-  input, textarea, [contenteditable] { -webkit-user-select:text; user-select:text; }
   .btn, button, select, .ws-tab, .tool, .tool-btn, [role="menuitem"], [role="tab"] { min-height:40px; }
   .tool, .tool-btn { min-width:44px; }
   input[type="range"] { min-height:32px; }
   .viewport, .curve svg { touch-action:none; }
 }
 @media (pointer: coarse) { :root { --hit-min: 44px; --h-sm: 40px; --h-md: 44px; --h-lg: 48px; } }
+
+/* ===== Interfaz de tablet (data-input="touch"): barra lateral compacta, paneles como cajones, Inicio táctil ===== */
+.panel-handle { display:none; }
+.app[data-input="touch"] { --toolbar-w: 64px; --topbar-h: 60px; --optionsbar-h: 52px; --sidepanel-w: min(380px, 46vw); }
+.app[data-input="touch"] .panel-handle { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:28px; height:96px; z-index:55; border:0; color:var(--text); font-size:22px; background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); opacity:.85; }
+.app[data-input="touch"] .panel-handle.right { right:0; border-radius:var(--r-xl) 0 0 var(--r-xl); }
+.app[data-input="touch"] .panel-handle.left { left:0; border-radius:0 var(--r-xl) var(--r-xl) 0; }
+.app[data-input="touch"] .panel-handle[aria-expanded="true"] { opacity:0; pointer-events:none; }
+.app[data-input="touch"]:not(:has(.ws :is(.sidepanel.narrow,.vid-left,.motion-left))) .panel-handle.left { display:none; }
+.app[data-input="touch"]:not(:has(.ws .sidepanel:not(.narrow,.vid-left,.motion-left))) .panel-handle.right { display:none; }
+
+/* Los paneles salen del flujo: el lienzo ocupa todo el ancho y el panel se desliza encima. */
+.app[data-input="touch"] .ws-body .sidepanel { position:absolute; top:0; bottom:0; z-index:50; width:var(--sidepanel-w); max-width:none; display:flex; opacity:1; pointer-events:auto; transition:transform var(--t-panel) var(--ease-out), box-shadow var(--t-panel) var(--ease-out); box-shadow:var(--shadow-lg); -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+.app[data-input="touch"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left) { right:0; transform:translateX(calc(100% + 24px)); }
+.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left) { left:0; transform:translateX(calc(-100% - 24px)); }
+.app[data-input="touch"][data-drawer="right"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left),
+.app[data-input="touch"][data-drawer="left"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left) { transform:none; }
+/* El panel derecho colapsado de escritorio no aplica: los cajones tienen su propio estado. */
+.app[data-input="touch"][data-panel="collapsed"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left) { display:flex; opacity:1; pointer-events:auto; }
+.app[data-input="touch"][data-drawer="right"][data-panel="collapsed"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left) { transform:none; }
+.app[data-input="touch"] .ws-photo .optionsbar { left:50%; max-width:calc(100% - var(--toolbar-w) - 6 * var(--gap-island)); }
+
+/* Barra de herramientas compacta: columna con scroll, objetivos de 52 px. */
+.app[data-input="touch"] .toolbar { overflow-y:auto; scrollbar-width:none; padding:var(--sp-2) 0; gap:6px; overscroll-behavior:contain; }
+.app[data-input="touch"] .toolbar::-webkit-scrollbar { display:none; }
+.app[data-input="touch"] .tool { width:52px; height:52px; flex:none; border-radius:14px; }
+.app[data-input="touch"] .tool svg { width:24px; height:24px; }
+.app[data-input="touch"] .colors { flex:none; width:52px; height:84px; }
+.app[data-input="touch"] .swatch { width:36px; height:36px; }
+.app[data-input="touch"] .swatch.bg { top:22px; left:20px; }
+
+/* Barra superior: iconos grandes, textos solo donde no estorban, pestañas con desplazamiento. */
+.app[data-input="touch"] .topbar { gap:var(--sp-2); }
+.app[data-input="touch"] .topbar .btn span, .app[data-input="touch"] .topbar .btn .brand-name { display:none; }
+.app[data-input="touch"] .topbar .btn, .app[data-input="touch"] .icon-btn { min-width:48px; min-height:48px; justify-content:center; }
+.app[data-input="touch"] .switcher { overflow-x:auto; scrollbar-width:none; flex:1 1 auto; min-width:0; }
+.app[data-input="touch"] .ws-tab { min-height:48px; flex:none; }
+.app[data-input="touch"] .doc-name { max-width:14ch; min-height:44px; }
+
+/* Inicio y paneles: tarjetas y filas grandes para tocar. */
+.app[data-input="touch"] .cards, .app[data-input="touch"] .presets, .app[data-input="touch"] .recents { gap:var(--sp-4); }
+.app[data-input="touch"] .card, .app[data-input="touch"] .preset, .app[data-input="touch"] .recent { min-height:96px; }
+.app[data-input="touch"] .side-toggle { min-height:52px; }
+.app[data-input="touch"] .layer, .app[data-input="touch"] .layer-row { min-height:56px; }
+.app[data-input="touch"] .fab { bottom:64px; }
+.app[data-input="touch"] .ws-body { position:relative; }
+.app[data-input="touch"] .ws-body .sidepanel.ui-panel, .app[data-input="touch"] .ws-body .sidepanel.reveal-side { margin:0; }
+.app[data-input="touch"] .topbar .doc-name, .app[data-input="touch"] .topbar .savestatus, .app[data-input="touch"] .topbar [aria-label="Modo enfoque"] { display:none; }
+.app[data-input="touch"] .topbar-right { flex:none; }
+
+/* Sin selección de texto ni menú de pulsación larga solo con la interfaz de tablet (en DeX con ratón se puede seleccionar). */
+html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+.app[data-input="touch"] :is(input, textarea, [contenteditable]) { -webkit-user-select:text; user-select:text; }

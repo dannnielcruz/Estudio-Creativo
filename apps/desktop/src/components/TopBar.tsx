@@ -16,6 +16,7 @@ import { useSchool } from "../school/schoolStore";
 import { modeWave } from "../chrome/modeWave";
 import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
+import { TouchDock } from "../touch/TouchDock";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -134,6 +135,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
         {!inEditor && desktopFiles() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
+        {inEditor && <TouchDock />}
         <AppearanceMenu />
         <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema" aria-label="Cambiar tema">
           <Icon name={theme === "dark" ? "sun" : "moon"} />

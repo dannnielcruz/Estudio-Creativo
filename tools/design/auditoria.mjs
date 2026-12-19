@@ -44,53 +44,85 @@ async function seed(page, id) {
   );
 }
 
-
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
-const errs=[];
-for (const theme of ["light","dark"]) for (const [w,h] of [[1280,800],[1100,700]]) {
-  const tag=`${theme}-${w}`;
-  const mk = async () => {
-    const p = await browser.newPage({ viewport:{width:w,height:h}, deviceScaleFactor:1 });
-    p.on("pageerror",e=>errs.push(tag+" "+e.message));
-    await p.addInitScript((t)=>localStorage.setItem("estudio.theme",t),theme);
-    await p.goto(BASE); await p.waitForFunction(()=>!!window.__studio); return p; };
-  let p = await mk(); await p.waitForTimeout(500);
-  await p.screenshot({path:`${out}/inicio-${tag}.png`});
-  await p.close();
-  for (const [id,label] of SPACES) {
-    if (id==="revelado") continue;
-    p = await mk();
-    await seed(p,id);
-    if (id==="ui") await p.locator('[data-act="demo"]').click().catch(()=>{});
+const errs = [];
+for (const theme of ["light", "dark"])
+  for (const [w, h] of [
+    [1280, 800],
+    [1100, 700],
+  ]) {
+    const tag = `${theme}-${w}`;
+    const mk = async () => {
+      const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+      p.on("pageerror", (e) => errs.push(tag + " " + e.message));
+      await p.addInitScript((t) => localStorage.setItem("estudio.theme", t), theme);
+      await p.goto(BASE);
+      await p.waitForFunction(() => !!window.__studio);
+      return p;
+    };
+    let p = await mk();
     await p.waitForTimeout(500);
-    await p.screenshot({path:`${out}/${id}-${tag}.png`});
-    if (id==="foto") {
-      // texto
-      await p.keyboard.press("t"); await p.waitForTimeout(300);
-      await p.screenshot({path:`${out}/foto-texto-${tag}.png`});
-      // transformacion libre
-      await p.keyboard.press("Escape");
-      await p.keyboard.press("v");
-      await p.mouse.click(Math.round(w*0.4),Math.round(h*0.45)); 
-      await p.keyboard.press("Control+t"); await p.waitForTimeout(300);
-      await p.screenshot({path:`${out}/foto-transformar-${tag}.png`});
-      await p.keyboard.press("Escape");
-      // menus
-      const menus = await p.locator("header button, .menubar button, [role=menubar] button").all();
-      for (const [i,name] of ["Editar","Capa","Filtro","Vista"].entries()) {
-        const b = p.getByRole("button",{name:new RegExp("^"+name)}).first();
-        if (await b.count()) { await b.click().catch(()=>{}); await p.waitForTimeout(250);
-          await p.screenshot({path:`${out}/foto-menu-${name.toLowerCase()}-${tag}.png`}); await p.keyboard.press("Escape"); }
+    await p.screenshot({ path: `${out}/inicio-${tag}.png` });
+    await p.close();
+    for (const [id, label] of SPACES) {
+      if (id === "revelado") continue;
+      p = await mk();
+      await seed(p, id);
+      if (id === "ui")
+        await p
+          .locator('[data-act="demo"]')
+          .click()
+          .catch(() => {});
+      await p.waitForTimeout(500);
+      await p.screenshot({ path: `${out}/${id}-${tag}.png` });
+      if (id === "foto") {
+        // texto
+        await p.keyboard.press("t");
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `${out}/foto-texto-${tag}.png` });
+        // transformacion libre
+        await p.keyboard.press("Escape");
+        await p.keyboard.press("v");
+        await p.mouse.click(Math.round(w * 0.4), Math.round(h * 0.45));
+        await p.keyboard.press("Control+t");
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `${out}/foto-transformar-${tag}.png` });
+        await p.keyboard.press("Escape");
+        // menus
+        const menus = await p.locator("header button, .menubar button, [role=menubar] button").all();
+        for (const [i, name] of ["Editar", "Capa", "Filtro", "Vista"].entries()) {
+          const b = p.getByRole("button", { name: new RegExp("^" + name) }).first();
+          if (await b.count()) {
+            await b.click().catch(() => {});
+            await p.waitForTimeout(250);
+            await p.screenshot({ path: `${out}/foto-menu-${name.toLowerCase()}-${tag}.png` });
+            await p.keyboard.press("Escape");
+          }
+        }
       }
+      await p.close();
     }
+    // revelado
+    p = await mk();
+    await p.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 1200;
+      c.height = 800;
+      const g = c.getContext("2d");
+      const gr = g.createLinearGradient(0, 0, 1200, 800);
+      gr.addColorStop(0, "#f6b26b");
+      gr.addColorStop(0.5, "#c0627a");
+      gr.addColorStop(1, "#2f3a6b");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 1200, 800);
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      await window.__studio.useApp.getState().openFile(new File([blob], "atardecer.png", { type: "image/png" }));
+    });
+    await p.waitForTimeout(300);
+    await p.locator("nav.switcher button.ws-tab", { hasText: "Revelado" }).click();
+    await p.waitForTimeout(600);
+    await p.screenshot({ path: `${out}/revelado-${tag}.png` });
     await p.close();
   }
-  // revelado
-  p = await mk();
-  await p.evaluate(async()=>{const c=document.createElement("canvas");c.width=1200;c.height=800;const g=c.getContext("2d");const gr=g.createLinearGradient(0,0,1200,800);gr.addColorStop(0,"#f6b26b");gr.addColorStop(.5,"#c0627a");gr.addColorStop(1,"#2f3a6b");g.fillStyle=gr;g.fillRect(0,0,1200,800);const blob=await new Promise(r=>c.toBlob(r,"image/png"));await window.__studio.useApp.getState().openFile(new File([blob],"atardecer.png",{type:"image/png"}));});
-  await p.waitForTimeout(300);
-  await p.locator("nav.switcher button.ws-tab",{hasText:"Revelado"}).click(); await p.waitForTimeout(600);
-  await p.screenshot({path:`${out}/revelado-${tag}.png`}); await p.close();
-}
-console.log("errors:",errs);
+console.log("errors:", errs);
 await browser.close();

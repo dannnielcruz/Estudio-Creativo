@@ -23,7 +23,14 @@ for (const [w, h] of [
         });
         const sw = document.querySelector("nav.switcher") as HTMLElement;
         const swr = sw.getBoundingClientRect();
-        return { tabs, swScroll: sw.scrollWidth - sw.clientWidth, swRight: swr.right, topScroll: top.scrollWidth - top.clientWidth, vw: window.innerWidth, doc: document.documentElement.scrollWidth - window.innerWidth };
+        return {
+          tabs,
+          swScroll: sw.scrollWidth - sw.clientWidth,
+          swRight: swr.right,
+          topScroll: top.scrollWidth - top.clientWidth,
+          vw: window.innerWidth,
+          doc: document.documentElement.scrollWidth - window.innerWidth,
+        };
       });
       expect(r.tabs).toHaveLength(8);
       for (const t of r.tabs) {
@@ -46,4 +53,3 @@ test("Marca: la paleta se muestra como fila de muestras y no hereda el estilo de
   const ys = await sw.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(ys).size, "las muestras comparten fila").toBe(1);
 });
-

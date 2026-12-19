@@ -1,5 +1,5 @@
 /**
- * Estabilización de video (ADR 0051). Solo traslación: se mide cuánto se mueve la imagen entre fotogramas,
+ * Estabilización de video (ADR 0052). Solo traslación: se mide cuánto se mueve la imagen entre fotogramas,
  * se acumula el recorrido de la cámara, se suaviza y cada fotograma se desplaza lo que le falta para seguir
  * el recorrido suave. No corrige giro, perspectiva ni efecto de obturador rodante.
  */

@@ -1,4 +1,4 @@
-# ADR 0051 — RAW y corrección de lente, catálogo de fotos, estabilización de video y símbolos de Vector
+# ADR 0052 — RAW y corrección de lente, catálogo de fotos, estabilización de video y símbolos de Vector
 
 **Estado:** aceptada (2026-12-19). Sube el formato `.estudio` a v35, una sola vez para las cuatro funciones.
 

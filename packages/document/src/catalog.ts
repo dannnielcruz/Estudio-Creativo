@@ -2,7 +2,7 @@ import { updateLayer } from "./document";
 import { normalizeAdjustments, isNeutral, setLayerAdjustments, defaultAdjustments } from "./develop";
 import type { Adjustments, RasterLayer, StudioDocument } from "./types";
 
-/** Metadatos de catálogo de una foto (ADR 0051). Todo opcional: ausente = sin valorar, sin marca, sin etiqueta. */
+/** Metadatos de catálogo de una foto (ADR 0052). Todo opcional: ausente = sin valorar, sin marca, sin etiqueta. */
 export type CatalogFlag = "pick" | "reject";
 export type CatalogLabel = "red" | "yellow" | "green" | "blue" | "purple";
 export const CATALOG_LABELS: { id: CatalogLabel; label: string; color: string }[] = [

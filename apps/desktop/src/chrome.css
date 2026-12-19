@@ -200,3 +200,45 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
   .optionsbar.transform-fields input[type="number"] { width: 72px; }
   .optionsbar.transform-fields .btn.sm { padding-inline: var(--sp-2); }
 }
+
+/* ======================================================================
+   F. Vida en los modos: tarjetas de Inicio que se llenan con el color del modo,
+   pestañas con ícono vivo y tinte tenue del modo en toda la interfaz.
+   Solo transform/opacity (y un color registrado en una capa de fondo): nada repinta el lienzo.
+   ====================================================================== */
+@property --ws-tint { syntax: "<color>"; inherits: false; initial-value: transparent; }
+
+/* Tarjetas de Inicio: el degradado del modo sube desde abajo; el ícono crece y gira un poco. */
+.card[data-ws] { overflow: hidden; isolation: isolate; transition: transform var(--t-select) var(--ease-out), box-shadow var(--t-select) var(--ease-out), color 260ms var(--ease-out); }
+.card[data-ws]::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(0deg, var(--accent-strong-ws), color-mix(in srgb, var(--accent-strong-ws) 80%, var(--brand-pink)));
+  transform: translateY(101%); transition: transform 340ms var(--ease-out); will-change: transform; }
+.card[data-ws] .card-icon { transition: transform 340ms var(--ease-out), background-color 260ms var(--ease-out), color 260ms var(--ease-out); }
+.card[data-ws] strong, .card[data-ws] small { transition: color 260ms var(--ease-out); }
+.card[data-ws="foto"] { --accent-strong-ws: #266cdd; } .card[data-ws="vector"] { --accent-strong-ws: #976817; }
+.card[data-ws="revelado"] { --accent-strong-ws: #1b7e73; } .card[data-ws="video"] { --accent-strong-ws: #9646e2; }
+.card[data-ws="motion"] { --accent-strong-ws: #d02c7d; } .card[data-ws="ui"] { --accent-strong-ws: #248146; }
+.card[data-ws="marca"] { --accent-strong-ws: #b45819; } .card[data-ws="contenido"] { --accent-strong-ws: #c42b36; }
+.card[data-ws]:is(:hover, :focus-visible)::before { transform: translateY(0); }
+.card[data-ws]:is(:hover, :focus-visible) strong, .card[data-ws]:is(:hover, :focus-visible) small { color: #fff; }
+.card[data-ws]:is(:hover, :focus-visible) .card-icon { background: rgba(255,255,255,.22); color: #fff; transform: scale(1.18) rotate(-10deg); }
+
+/* Pestañas de modo: tinte suave del modo y ícono vivo al pasar el cursor. */
+.ws-tab > svg { transition: transform 260ms var(--ease-out), color 200ms var(--ease-out); }
+.ws-tab:not(.active):hover { background: color-mix(in srgb, var(--ws) 18%, transparent); }
+.ws-tab:not(.active):hover > svg { transform: scale(1.2) rotate(-10deg); }
+
+/* Tinte tenue del modo en toda la interfaz (detrás de las islas de vidrio, no sobre el lienzo). */
+.app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; --ws-tint: var(--accent); --tint-a: 15%; --tint-b: 6%;
+  background: radial-gradient(1300px 720px at 50% -12%, color-mix(in srgb, var(--ws-tint) var(--tint-a), transparent), transparent 72%),
+              linear-gradient(180deg, color-mix(in srgb, var(--ws-tint) var(--tint-b), transparent), color-mix(in srgb, var(--ws-tint) 2%, transparent));
+  transition: --ws-tint 380ms var(--ease-out), opacity 380ms var(--ease-out); }
+:root[data-theme="dark"] .app::after { --tint-a: 20%; --tint-b: 8%; }
+.app[data-workspace="home"]::after { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-ws]::before { transform: translateY(0); opacity: 0; transition: opacity 120ms; }
+  .card[data-ws]:is(:hover, :focus-visible)::before { opacity: 1; }
+  .card[data-ws]:is(:hover, :focus-visible) .card-icon, .ws-tab:not(.active):hover > svg { transform: none; }
+  .app::after { transition: none; }
+}

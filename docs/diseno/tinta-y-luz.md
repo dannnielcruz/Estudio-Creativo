@@ -47,3 +47,10 @@ Una sola barra superior de 52px (compacta en ventanas estrechas: solo la pestañ
 ## Para un espacio nuevo
 
 Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.icon-btn`/`.seg`/`.chip`, y solo tokens. Si añades un control clicable que no sea `button`/`select`/`label`, márcalo con `data-clickable` o la auditoría de `:active` lo reportará.
+
+## Auditoría de interfaz (2026-12) y "modos vivos"
+
+- Barra superior adaptable: por debajo de 1480 px solo la pestaña activa muestra su nombre; por debajo de 1180 px se oculta el nombre de marca. El selector de modos nunca se recorta (`e2e/pantalla-chica.spec.ts`, 1100×700 y 1280×800, ocho modos).
+- Barras de opciones de Foto con salto de línea ordenado; los chips de texto crecen con su contenido; menús con fondo opaco; en pantallas de menos de 780 px de alto las islas son más compactas.
+- Marca: la clase `.palette` chocaba con el buscador; las muestras ahora usan `.swatches`.
+- Modos vivos: las tarjetas de Inicio se llenan con el degradado del modo (sube desde abajo, 340 ms), el ícono crece y gira ~10°. Los fondos usan los `--accent-strong` (≥ 4.5:1 con texto blanco; verificado). Un tinte tenue (`.app::after`, color registrado `--ws-tint`) cambia con el modo en 380 ms; en Inicio está apagado. Solo transform/opacity y una capa de fondo detrás de las islas: el lienzo no se repinta. Con `prefers-reduced-motion` el relleno es un fundido corto sin movimiento.

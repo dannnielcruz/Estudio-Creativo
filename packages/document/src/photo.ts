@@ -144,3 +144,45 @@ export function eraseBackgroundDisc(data: Uint8ClampedArray, w: number, h: numbe
   }
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
+
+/**
+ * Endereza: gira el contenido `deg` grados (sentido horario en pantalla) alrededor de (cx, cy), sin tocar los píxeles
+ * (capas de pintura con `rotation`, trazados con su geometría). Texto y formas simples no se mueven: devuelve cuántas quedaron sin enderezar.
+ */
+export function straightenLayers(doc: StudioDocument, cx: number, cy: number, deg: number): { doc: StudioDocument; skipped: number } {
+  if (!deg) return { doc, skipped: 0 };
+  const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+  let skipped = 0;
+  const layers = doc.layers.map((l): Layer => {
+    if (l.kind === "raster") {
+      const mx = l.x + l.width / 2 - cx, my = l.y + l.height / 2 - cy;
+      const nx = cx + c * mx - s * my, ny = cy + s * mx + c * my;
+      const rot = (((l.rotation ?? 0) + deg) % 360 + 360) % 360;
+      return { ...l, x: nx - l.width / 2, y: ny - l.height / 2, rotation: rot === 0 ? undefined : rot > 180 ? rot - 360 : rot };
+    }
+    if (l.kind === "path") {
+      const m: [number, number, number, number, number, number] = [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
+      const abs = transformSubpathsLocal(l.subpaths, l.x, l.y, m);
+      return { ...l, x: abs.x, y: abs.y, subpaths: abs.subpaths };
+    }
+    skipped++;
+    return l;
+  });
+  return { doc: { ...doc, layers, updatedAt: Date.now() }, skipped };
+}
+
+function transformSubpathsLocal(subs: Subpath[], x: number, y: number, m: [number, number, number, number, number, number]) {
+  const ap = (px: number, py: number) => ({ x: m[0] * px + m[2] * py + m[4], y: m[1] * px + m[3] * py + m[5] });
+  const dv = (dx: number, dy: number) => ({ x: m[0] * dx + m[2] * dy, y: m[1] * dx + m[3] * dy });
+  const moved = subs.map((sp) => ({
+    ...sp,
+    nodes: sp.nodes.map((a) => {
+      const p = ap(a.x + x, a.y + y), i = dv(a.inX, a.inY), o = dv(a.outX, a.outY);
+      return { ...a, x: p.x, y: p.y, inX: i.x, inY: i.y, outX: o.x, outY: o.y };
+    }),
+  }));
+  let minX = Infinity, minY = Infinity;
+  for (const sp of moved) for (const n of sp.nodes) { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y); }
+  if (!Number.isFinite(minX)) return { x, y, subpaths: subs };
+  return { x: minX, y: minY, subpaths: moved.map((sp) => ({ ...sp, nodes: sp.nodes.map((n) => ({ ...n, x: n.x - minX, y: n.y - minY })) })) };
+}

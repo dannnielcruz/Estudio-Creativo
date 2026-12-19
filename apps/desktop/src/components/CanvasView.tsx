@@ -3,10 +3,10 @@ import { wheelDelta, zoomFactor } from "../wheel";
 import { dragBox, fromCenter, snap45 } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument,
+  addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument, straightenLayers, type StudioDocument,
   type RasterLayer,
 } from "@estudio/document";
-import { useApp, type Rect } from "../store";
+import { useApp, selectedLayerIds, type Rect } from "../store";
 import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
 import { Rulers, GuideLines } from "./Rulers";
 import { snapDoc } from "../guideStore";
@@ -36,7 +36,7 @@ type Drag =
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
   | { kind: "measure" }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
-  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
+  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean; extra?: { id: string; ox: number; oy: number }[] }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
   | { kind: "lasso"; pts: { x: number; y: number }[]; base: Mask | null; mode: MaskMode }
   | { kind: "crop"; x0: number; y0: number }
@@ -78,6 +78,14 @@ export function CanvasView() {
   const liveMask = useRef(new Map<string, HTMLCanvasElement>());
   const space = useRef(false);
   const [, force] = useState(0);
+  // Enderezar al recortar: el giro se previsualiza con la rotación no destructiva y se confirma al aplicar el recorte.
+  const [cropAngle, setCropAngleState] = useState(0);
+  const cropStart = useRef<StudioDocument | null>(null);
+  const cropNow = useApp((a) => a.cropRect);
+  useEffect(() => {
+    const start = cropStart.current;
+    if (!cropNow && start) { cropStart.current = null; setCropAngleState(0); useApp.getState().preview(() => start); }
+  }, [cropNow, tool]);
   const snapLines = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const raf = useRef(0);
@@ -313,13 +321,18 @@ export function CanvasView() {
     }
     if (tool === "move") {
       let id = st.activeLayerId;
-      if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; st.setActive(hit); } }
+      if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; if (!selectedLayerIds(st).includes(hit)) st.setActive(hit); else useApp.setState({ activeLayerId: hit }); } }
       let l = st.doc!.layers.find((x) => x.id === id);
       if (!l) return;
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
       // Alt/Opción + arrastrar: se duplica la capa y se mueve la copia (como en Photoshop).
       if (e.altKey) { st.setActive(l.id); useApp.getState().duplicateActive(); const s2 = useApp.getState(); l = s2.doc!.layers.find((x) => x.id === s2.activeLayerId) ?? l; }
-      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false };
+      // Varias capas elegidas, o capas de un grupo: se mueven juntas.
+      const st2 = useApp.getState(); const dd = st2.doc!;
+      const chosen = e.altKey ? [l.id] : selectedLayerIds(st2).includes(l.id) ? selectedLayerIds(st2) : [l.id];
+      const gids = new Set(chosen.map((cid) => dd.layers.find((x) => x.id === cid)?.groupId).filter(Boolean));
+      const extra = dd.layers.filter((x) => x.id !== l.id && !x.locked && (chosen.includes(x.id) || (!!x.groupId && gids.has(x.groupId)))).map((x) => ({ id: x.id, ox: x.x, oy: x.y }));
+      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false, ...(extra.length ? { extra } : {}) };
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);
       drag.current = { kind: "marquee", x0: p.x, y0: p.y, base: mode === "replace" ? null : currentMask(), mode };
@@ -413,7 +426,7 @@ export function CanvasView() {
         nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
-      st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
+      st.preview((doc0) => (d.extra ?? []).reduce((acc, ex) => updateLayer(acc, ex.id, { x: ex.ox + (nx - d.ox), y: ex.oy + (ny - d.oy) }), updateLayer(doc0, d.id, { x: nx, y: ny })));
     } else if (d.kind === "marquee") {
       // Sin modificador al empezar: Mayús durante el arrastre = cuadrado/círculo; Alt/Opción o Ctrl/⌘ = desde el centro.
       // (Con Mayús/Alt al empezar significan sumar/restar a la selección y no se reinterpretan.)
@@ -510,11 +523,27 @@ export function CanvasView() {
     }
   };
 
+  const previewAngle = (deg: number) => {
+    const st = useApp.getState(); const r = st.cropRect; if (!st.doc || !r) return;
+    if (!cropStart.current) cropStart.current = st.doc;
+    const a = Math.max(-45, Math.min(45, Number.isFinite(deg) ? deg : 0));
+    setCropAngleState(a);
+    const res = straightenLayers(cropStart.current, r.x + r.width / 2, r.y + r.height / 2, a);
+    st.preview(() => res.doc);
+    if (res.skipped && a) st.toast("El texto y las formas simples no se enderezan; conviértelos antes si lo necesitas.", "info");
+  };
+  const restoreCropAngle = () => {
+    const start = cropStart.current; cropStart.current = null; setCropAngleState(0);
+    if (start) useApp.getState().preview(() => start);
+  };
   const applyCrop = () => {
     const st = useApp.getState(); const r = st.cropRect; if (!r || !st.doc) return;
+    const start = cropStart.current; const angle = cropAngle;
     const cr = clampRect(r, st.doc.width, st.doc.height);
     if (cr.width < 2 || cr.height < 2) return;
-    st.commit("Recortar", (d) => cropDocument(d, cr));
+    if (start && angle) { const res = straightenLayers(start, r.x + r.width / 2, r.y + r.height / 2, angle); st.preview(() => res.doc); }
+    cropStart.current = null; setCropAngleState(0);
+    st.commit(angle ? "Recortar y enderezar" : "Recortar", (d) => cropDocument(d, cr));
     st.setCropRect(null); st.setView({ fitted: true }); st.setTool("move");
   };
   (window as any).__applyCrop = applyCrop;
@@ -572,6 +601,9 @@ export function CanvasView() {
       </div>
       {tool === "crop" && crop && crop.width > 3 && (
         <div className="crop-actions" onPointerDown={(e) => e.stopPropagation()}>
+          <label className="opt" title="Gira el contenido para enderezar el horizonte (−45° a 45°)">Enderezar
+            <input type="number" min={-45} max={45} step={0.5} value={cropAngle} data-testid="crop-angle" onChange={(e) => previewAngle(+e.target.value)} />°
+          </label>
           <button className="btn primary" onClick={applyCrop}>Aplicar recorte ↵</button>
           <button className="btn" onClick={() => s.setCropRect(null)}>Cancelar</button>
         </div>

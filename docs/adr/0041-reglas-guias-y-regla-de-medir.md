@@ -1,4 +1,4 @@
-# ADR 0038 — Reglas y guías en todos los espacios y herramienta Regla
+# ADR 0041 — Reglas y guías en todos los espacios y herramienta Regla
 
 **Estado:** aceptada (2026-12-18)
 

@@ -1,4 +1,4 @@
-import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -318,9 +318,22 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
   if (d.guides !== undefined && d.guides !== null) {
     const guides = arr(d.guides, "guides", 200).flatMap((g) => {
       if (!isRec(g) || (g.axis !== "x" && g.axis !== "y") || typeof g.pos !== "number" || !Number.isFinite(g.pos) || typeof g.id !== "string" || !g.id || g.id.length > 200) return [];
-      return [{ id: g.id, axis: g.axis, pos: Math.min(Math.max(Math.round(g.pos), 0), g.axis === "x" ? width : height) } as const];
+      return [{ id: g.id, axis: g.axis, pos: Math.min(Math.max(Math.round(g.pos), -100000), 100000) } as const];
     });
     if (guides.length) doc.guides = guides.map((g) => ({ ...g }));
+  }
+  if (d.groups !== undefined && d.groups !== null) {
+    const used = new Set(layers.map((l) => l.groupId).filter((g): g is string => typeof g === "string"));
+    const groups = arr(d.groups, "groups", 500).flatMap((g) => {
+      if (!isRec(g) || typeof g.id !== "string" || !g.id || g.id.length > 200 || !used.has(g.id)) return [];
+      const out: LayerGroup = { id: g.id, name: typeof g.name === "string" && g.name ? g.name.slice(0, 200) : "Grupo" };
+      if (g.collapsed === true) out.collapsed = true;
+      if (g.visible === false) out.visible = false;
+      if (typeof g.opacity === "number" && Number.isFinite(g.opacity) && g.opacity < 1) out.opacity = Math.min(Math.max(g.opacity, 0), 1);
+      if (typeof g.blendMode === "string" && g.blendMode !== "normal" && (BLEND_MODES as string[]).includes(g.blendMode)) out.blendMode = g.blendMode as BlendMode;
+      return [out];
+    });
+    if (groups.length) doc.groups = groups;
   }
   if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
   for (const slice of SPACE_SLICES) {

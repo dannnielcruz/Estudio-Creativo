@@ -40,6 +40,8 @@ describe("buscador inteligente", () => {
     ["erosionar lineas", "filtro.minmax"],
     ["subir los graves del audio", "video.ecualizador"],
     ["dibujar a mano alzada", "herramienta.vector.pencil"],
+    ["meter varias capas en una carpeta", "foto.agrupar-capas"],
+    ["foto con el horizonte torcido", "foto.enderezar"],
     ["bloquear guias", "vista.guias-bloquear-foto"],
     ["shape builder unir intersecciones", "herramienta.vector.builder"],
     ["medir distancia y angulo", "herramienta.foto.ruler"],

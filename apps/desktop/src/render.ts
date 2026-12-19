@@ -1,5 +1,5 @@
 import {
-  adjustmentsKey, defaultAdjustments, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
+  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
@@ -277,8 +277,31 @@ export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument,
 }
 
 function renderLayersInner(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions) {
-  ctx.save();
   const layers = doc.layers;
+  if (!doc.groups?.length) { renderRun(ctx, doc, layers, opts); return; }
+  // Grupos con visibilidad, opacidad o mezcla propias: sus capas contiguas se componen aparte y se dibujan como una sola.
+  let run: Layer[] = [];
+  const flush = () => { if (run.length) renderRun(ctx, doc, run, opts); run = []; };
+  for (let i = 0; i < layers.length;) {
+    const gid = layers[i].groupId;
+    const g = gid ? groupOf(doc, gid) : null;
+    if (!gid || !g || groupIsPlain(g)) { run.push(layers[i]); i++; continue; }
+    let j = i; while (j < layers.length && layers[j].groupId === gid) j++;
+    flush();
+    if (g.visible && g.opacity > 0) {
+      const t = tempCanvas(doc.width, doc.height);
+      renderRun(t.getContext("2d")!, doc, layers.slice(i, j), opts);
+      ctx.save(); ctx.globalAlpha = g.opacity; ctx.globalCompositeOperation = g.blendMode === "normal" ? "source-over" : (g.blendMode as GlobalCompositeOperation);
+      ctx.drawImage(t, 0, 0); ctx.restore();
+      releaseTemp(t);
+    }
+    i = j;
+  }
+  flush();
+}
+
+function renderRun(ctx: CanvasRenderingContext2D, doc: StudioDocument, layers: Layer[], opts: RenderOptions) {
+  ctx.save();
   for (let i = 0; i < layers.length; i++) {
     const l = layers[i];
     if (l.clip && i > 0) continue; // se dibuja junto con su capa base
@@ -428,6 +451,7 @@ export function pickLayer(doc: StudioDocument, px: number, py: number, tol = 4):
   for (let i = doc.layers.length - 1; i >= 0; i--) {
     const l = doc.layers[i];
     if (!l.visible || l.locked) continue;
+    if (l.groupId && doc.groups?.length && !groupOf(doc, l.groupId).visible) continue;
     if (l.kind === "path") { if (hitPath(l, px, py, tol)) return l.id; continue; }
     if (l.kind === "raster") {
       const bmp = getBitmap(l.assetId);

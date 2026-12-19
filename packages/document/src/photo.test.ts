@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLayer, createDocument, eraseBackgroundDisc, eraseMask, floodFill, similarMask, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage } from "./index";
+import { addLayer, createDocument, eraseBackgroundDisc, eraseMask, floodFill, similarMask, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage, straightenLayers } from "./index";
 
 describe("tamaño de imagen y de lienzo", () => {
   it("escala todo el contenido en proporción", () => {
@@ -74,5 +74,20 @@ describe("borradores", () => {
     expect(d[3 * 4 + 3]).toBe(0); // blanco dentro del disco
     expect(d[0 * 4 + 3]).toBe(255); // blanco fuera del disco
     expect(d[7 * 4 + 3]).toBe(255); // negro intacto
+  });
+});
+
+describe("enderezar", () => {
+  it("gira capas de pintura alrededor del centro del recorte sin tocar los píxeles", () => {
+    const base = createDocument({ name: "t", width: 400, height: 400 });
+    const mk = (x: number, y: number) => ({ ...newRasterLayer(base, "a", "asset", { width: 100, height: 100 }), x, y });
+    const doc = addLayer(base, mk(150, 150));
+    const r = straightenLayers(doc, 200, 200, 90);
+    const out = r.doc.layers[0] as any;
+    expect(out.rotation).toBe(90);
+    expect(out.x + 50).toBeCloseTo(200); expect(out.y + 50).toBeCloseTo(200);
+    const o2 = straightenLayers(addLayer(base, mk(300, 150)), 200, 200, 90).doc.layers[0] as any;
+    expect(o2.x + 50).toBeCloseTo(200); expect(o2.y + 50).toBeCloseTo(200 + 150);
+    expect(straightenLayers(doc, 0, 0, 0).doc).toBe(doc);
   });
 });

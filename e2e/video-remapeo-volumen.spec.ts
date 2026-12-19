@@ -6,7 +6,17 @@ test("Video: invertir, remapeo de tiempo con curva y envolvente de volumen", asy
   await page.evaluate(async (DOC) => {
     const D: any = await import(/* @vite-ignore */ DOC);
     await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 320, height: 180 }), "video");
-    const item = { id: "m1", kind: "video", name: "falso.mp4", mime: "video/mp4", duration: 10, width: 320, height: 180, hasAudio: true, size: 1 };
+    const item = {
+      id: "m1",
+      kind: "video",
+      name: "falso.mp4",
+      mime: "video/mp4",
+      duration: 10,
+      width: 320,
+      height: 180,
+      hasAudio: true,
+      size: 1,
+    };
     (window as any).__video.edit("Añadir", (v: any) => {
       const w = D.addMedia(v, item);
       return D.placeClip(w, w.tracks[0].id, D.newMediaClip(item, 0));

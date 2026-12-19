@@ -22,7 +22,22 @@ async function openScene(page: import("@playwright/test").Page) {
     const s = (window as any).__studio.useApp.getState();
     s.commit("Imagen", (d: any) => ({
       ...D.addAsset(d, asset),
-      layers: [{ id: "L1", kind: "raster", name: "Escena", visible: true, locked: false, opacity: 1, blendMode: "normal", x: 0, y: 0, width: 240, height: 160, assetId: asset.id }],
+      layers: [
+        {
+          id: "L1",
+          kind: "raster",
+          name: "Escena",
+          visible: true,
+          locked: false,
+          opacity: 1,
+          blendMode: "normal",
+          x: 0,
+          y: 0,
+          width: 240,
+          height: 160,
+          assetId: asset.id,
+        },
+      ],
     }));
     s.setActive("L1");
   }, DOC);
@@ -35,7 +50,9 @@ test("Foto: sesgar y perspectiva, seleccionar sujeto, refinar borde y licuar", a
   await expect.poll(async () => (await layer(page))?.width).toBe(240);
 
   // Sesgar: 45° horizontal ensancha la capa.
-  await page.evaluate(async () => { (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("skew"); });
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("skew");
+  });
   await expect(page.getByTestId("skew-preview")).toBeVisible();
   await page.getByTestId("skew-x").fill("45");
   await page.getByTestId("photo-dialog-ok").click();
@@ -44,8 +61,16 @@ test("Foto: sesgar y perspectiva, seleccionar sujeto, refinar borde y licuar", a
   await expect.poll(async () => (await layer(page)).width).toBe(240);
 
   // Seleccionar sujeto: el disco queda seleccionado y el fondo no.
-  await page.evaluate(async () => { (await import(/* @vite-ignore */ "/src/warpOps.ts")).selectSubjectAuto(); });
-  const sel = () => page.evaluate(() => { const m = (window as any).__studio.useApp.getState().selMask; return m ? { x: m.x, y: m.y, w: m.width, h: m.height, c: m.data[Math.floor(m.height / 2) * m.width + Math.floor(m.width / 2)] } : null; });
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/warpOps.ts")).selectSubjectAuto();
+  });
+  const sel = () =>
+    page.evaluate(() => {
+      const m = (window as any).__studio.useApp.getState().selMask;
+      return m
+        ? { x: m.x, y: m.y, w: m.width, h: m.height, c: m.data[Math.floor(m.height / 2) * m.width + Math.floor(m.width / 2)] }
+        : null;
+    });
   await expect.poll(sel).not.toBeNull();
   const s1 = (await sel())!;
   expect(s1.c).toBeGreaterThan(200);
@@ -53,12 +78,16 @@ test("Foto: sesgar y perspectiva, seleccionar sujeto, refinar borde y licuar", a
   expect(s1.w).toBeLessThan(120);
 
   // Refinar borde: desplazar 6 px amplía y cancelar lo deja como estaba.
-  await page.evaluate(async () => { (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("refineEdge"); });
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("refineEdge");
+  });
   await page.getByTestId("refine-shift").fill("6");
   await expect.poll(async () => (await sel())!.w).toBeGreaterThan(s1.w + 8);
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect.poll(async () => (await sel())!.w).toBe(s1.w);
-  await page.evaluate(async () => { (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("refineEdge"); });
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("refineEdge");
+  });
   await page.getByTestId("refine-feather").fill("8");
   await page.getByTestId("photo-dialog-ok").click();
   const soft = await page.evaluate(() => (window as any).__studio.useApp.getState().selMask.data.some((v: number) => v > 0 && v < 255));
@@ -67,7 +96,9 @@ test("Foto: sesgar y perspectiva, seleccionar sujeto, refinar borde y licuar", a
 
   // Licuar: arrastrar el pincel "Empujar" cambia los píxeles de la capa.
   const before = await layer(page);
-  await page.evaluate(async () => { (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("liquify"); });
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("liquify");
+  });
   const cv = page.getByTestId("liq-canvas");
   await expect(cv).toBeVisible();
   await page.getByTestId("liq-radius").fill("100");

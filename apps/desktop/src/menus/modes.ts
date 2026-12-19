@@ -7,6 +7,7 @@ import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore
 import { deleteKeyframes } from "@estudio/document";
 import * as V from "../vectorActions";
 import * as U from "../uiActions";
+import { usePhotoDialog } from "../photoOps";
 import { appActions } from "../search/appActions";
 import { photoMenus } from "./photo";
 import { viewMenuFor } from "./view";
@@ -15,7 +16,10 @@ import type { MenuDef, MenuItemDef } from "./types";
 const vecSel = () => useVector.getState().sel.length === 0;
 const exportMenu = (formats: ("png" | "jpg" | "tiff" | "pdf")[]): MenuDef => ({
   id: "export", label: "Exportar", icon: "download",
-  items: formats.map((f) => ({ label: { png: "PNG (con transparencia)", jpg: "JPG (más ligero)", tiff: "TIFF CMYK (imprenta)", pdf: "PDF CMYK / PDF/X-4 (imprenta)" }[f], run: () => appActions().exportAs(f) })),
+  items: [
+    ...formats.map((f) => ({ label: { png: "PNG (con transparencia)", jpg: "JPG (más ligero)", tiff: "TIFF CMYK (imprenta)", pdf: "PDF CMYK / PDF/X-4 (imprenta)" }[f], run: () => appActions().exportAs(f) })),
+    { label: "Para web: WebP, calidad y escala…", run: () => usePhotoDialog.getState().open("exportWeb") },
+  ],
 });
 
 function vectorMenus(): MenuDef[] {

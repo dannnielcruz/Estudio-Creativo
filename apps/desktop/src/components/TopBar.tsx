@@ -123,6 +123,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <Menu primary trigger={<><span className={"beat-ico" + (beat ? " on" : "")}><Icon name="download" size={16} /></span> Exportar</>} items={[
               { label: "PNG (con transparencia)", onClick: () => doExport("png") },
               { label: "JPG (más ligero)", onClick: () => doExport("jpg") },
+              { label: "Para web: WebP, calidad y escala…", onClick: () => usePhotoDialog.getState().open("exportWeb"), testid: "export-web" },
               { label: "TIFF CMYK (imprenta)", onClick: () => doExport("tiff"), testid: "export-tiff" },
               { label: "PDF CMYK / PDF/X-4 (imprenta)", onClick: () => doExport("pdf"), testid: "export-pdf" },
               { label: "PDF con sangrado y marcas de corte…", onClick: () => usePhotoDialog.getState().open("printPdf"), testid: "export-pdf-print" },

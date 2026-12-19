@@ -7,6 +7,7 @@ import { useApp } from "./store";
 import { useUi } from "./uiStore";
 import { loadImage } from "./render";
 import { readFileAsDataURL, saveFile } from "./platform";
+import { encodeCanvas } from "./encodeImage";
 
 // ---------- Texto real del navegador ----------
 
@@ -148,36 +149,36 @@ export const topFrameOf = (ui: UiData, rid: string | undefined): string | null =
   return ui.nodes[id] ? id : null;
 };
 
-function svgToBlob(svg: string, w: number, h: number, type: "image/png" | "image/jpeg", background: string | null): Promise<Blob> {
+function svgToBlob(svg: string, w: number, h: number, format: "png" | "jpg" | "webp", background: string | null, quality = 92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d")!;
       if (background) { g.fillStyle = background; g.fillRect(0, 0, w, h); }
       g.drawImage(img, 0, 0, w, h);
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo exportar"))), type, 0.92);
+      encodeCanvas(c, format, quality).then(resolve, reject);
     };
     img.onerror = () => reject(new Error("No se pudo dibujar el diseño"));
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
 }
 
-export async function exportFrame(frameId: string, format: "png" | "jpg" | "svg", scale = 1): Promise<boolean> {
+export async function exportFrame(frameId: string, format: "png" | "jpg" | "webp" | "svg", scale = 1, quality = 92): Promise<boolean> {
   const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return false;
   const r = renderFrameSvg(doc.ui, frameId, { assets: doc.assets, measurer, scale, background: format === "jpg" ? "#ffffff" : null }); if (!r) return false;
   const name = (doc.ui.nodes[frameId]?.name || "frame").replace(/[\\/:*?"<>|]+/g, "-") + (scale !== 1 ? `@${scale}x` : "");
   try {
     const blob = format === "svg" ? new Blob([r.svg], { type: "image/svg+xml" })
-      : await svgToBlob(r.svg, Math.round(r.width * scale), Math.round(r.height * scale), format === "png" ? "image/png" : "image/jpeg", format === "jpg" ? "#ffffff" : null);
+      : await svgToBlob(r.svg, Math.round(r.width * scale), Math.round(r.height * scale), format, format === "jpg" ? "#ffffff" : null, quality);
     const ok = await saveFile({ blob, defaultName: `${name}.${format}`, filterName: format.toUpperCase(), extensions: [format] });
     if (ok) st.toast(`Exportado ${name}.${format}`);
     return ok;
   } catch { st.toast("No se pudo exportar el frame.", "error"); return false; }
 }
 
-export async function exportSelectedFrame(format: "png" | "jpg" | "svg") {
+export async function exportSelectedFrame(format: "png" | "jpg" | "webp" | "svg", o: { scale?: number; quality?: number } = {}) {
   const ui = getUi(); if (!ui) return;
   const id = topFrameOf(ui, useUi.getState().sel[0]) ?? ui.pages.find((p) => p.id === useUi.getState().pageId)?.roots[0] ?? ui.pages[0].roots[0];
   if (!id) { useApp.getState().toast("Primero crea una pantalla para exportar.", "error"); return; }
-  await exportFrame(id, format, 1);
+  await exportFrame(id, format, o.scale ?? 1, o.quality ?? 92);
 }

@@ -72,6 +72,7 @@ describe("buscador inteligente", () => {
     ["illustrator", "espacio.vector"],
     ["camara lenta", "tema.video.velocidad"],
     ["exportar jpg", "exportar.jpg"],
+    ["exportar webp calidad", "exportar.web"],
     ["espejo", "imagen.voltear-h"],
     ["imprenta cmyk", "color.cmyk"],
     ["capa de ajuste", "capa.ajuste"],

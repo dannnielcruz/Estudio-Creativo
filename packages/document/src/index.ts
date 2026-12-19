@@ -14,6 +14,7 @@ export * from "./boolean";
 export * from "./pathops";
 export * from "./videofx";
 export * from "./vector";
+export * from "./paintsvg";
 export * from "./shapebuilder";
 export * from "./svg";
 export * from "./develop";

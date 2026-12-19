@@ -2,8 +2,8 @@ import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
 import {
-  addArtboard, defaultGradient, isGradient, setPathStyle, updateArtboard, removeArtboard,
-  updateLayer, type Gradient, type Paint, type PathLayer,
+  addArtboard, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  updateLayer, type Gradient, type Pattern, type PatternKind, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
@@ -71,8 +71,10 @@ const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "d
 function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
 }) {
-  const mode = paint === null ? "none" : isGradient(paint) ? "gradient" : "solid";
+  const pat = paint && typeof paint !== "string" && paint.type === "pattern" ? paint : null;
+  const mode = paint === null ? "none" : pat ? "pattern" : isGradient(paint) ? "gradient" : "solid";
   const g = isGradient(paint) ? paint : null;
+  const setP = (patch: Partial<Pattern>, live = true) => onChange({ ...(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color)), ...patch }, live);
   const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
   return (
     <div className="paint" data-paint={label}>
@@ -82,6 +84,7 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
           <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
           <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g?.stops[0].color ?? "#6d5efc", false)}>Sólido</button>
           {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
+          {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
         </div>
       </div>
       {mode === "solid" && (
@@ -90,14 +93,29 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
           <BrandDots current={paint as string} onPick={(c) => { onChange(c, false); }} />
         </>
       )}
+      {pat && (
+        <div className="grad" data-testid="pattern-editor">
+          <div className="grad-bar" style={{ background: pat.bg ?? "transparent", backgroundImage: `repeating-linear-gradient(${pat.angle + 45}deg, ${pat.fg} 0 3px, transparent 3px 8px)` }} />
+          <div className="row">
+            <select value={pat.kind} onChange={(e) => setP({ kind: e.target.value as PatternKind }, false)} aria-label="Tipo de motivo">
+              {PATTERN_KINDS.map((k) => <option key={k} value={k}>{PATTERN_LABELS[k]}</option>)}
+            </select>
+          </div>
+          <label className="opt">Color<input type="color" value={pat.fg} onChange={(e) => setP({ fg: e.target.value })} onBlur={onDone} aria-label="Color del motivo" /></label>
+          <label className="opt">Fondo<input type="color" value={pat.bg ?? "#ffffff"} onChange={(e) => setP({ bg: e.target.value })} onBlur={onDone} aria-label="Color de fondo del motivo" />
+            <button className="btn sm" onClick={() => setP({ bg: pat.bg ? null : "#ffffff" }, false)}>{pat.bg ? "Transparente" : "Con fondo"}</button></label>
+          <label className="opt grow">Tamaño<input type="range" min={4} max={160} value={pat.size} onChange={(e) => setP({ size: +e.target.value })} onPointerUp={onDone} aria-label="Tamaño del motivo" /><b>{pat.size}px</b></label>
+          <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={pat.angle} onChange={(e) => setP({ angle: +e.target.value })} onPointerUp={onDone} aria-label="Ángulo del motivo" /><b>{pat.angle}°</b></label>
+        </div>
+      )}
       {g && (
         <div className="grad">
           <div className="grad-bar" style={{ background: gradCss(g) }} />
           <div className="row">
             <select value={g.type} onChange={(e) => setG({ type: e.target.value as Gradient["type"] }, false)} aria-label="Tipo de degradado">
-              <option value="linear">Lineal</option><option value="radial">Radial</option>
+              <option value="linear">Lineal</option><option value="radial">Radial</option><option value="conic">Cónico</option>
             </select>
-            {g.type === "linear" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
+            {g.type !== "radial" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
           </div>
           {g.stops.map((s, i) => (
             <div className="row stop" key={i}>
@@ -113,8 +131,11 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   );
 }
 
+const PATTERN_LABELS: Record<PatternKind, string> = { dots: "Puntos", stripes: "Rayas", grid: "Cuadrícula", checker: "Ajedrez", zigzag: "Zigzag", diamonds: "Rombos" };
+
 function gradCss(g: Gradient): string {
   const stops = [...g.stops].sort((a, b) => a.offset - b.offset).map((s) => `${s.color} ${Math.round(s.offset * 100)}%`).join(", ");
+  if (g.type === "conic") return `conic-gradient(from ${g.angle}deg, ${stops})`;
   return g.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(${g.angle + 90}deg, ${stops})`;
 }
 

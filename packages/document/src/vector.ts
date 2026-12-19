@@ -2,7 +2,7 @@ import { uid } from "./ids";
 import { updateLayer, addLayer } from "./document";
 import { booleanRegions, regionToSubpaths, type BooleanOp } from "./boolean";
 import { boundsOf, cloneSubpaths, ellipsePath, linePath, polygonPath, rectPath, starPath, transformSubpaths, type Box, type Matrix } from "./path";
-import type { Artboard, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
+import type { Artboard, Gradient, Layer, Paint, PathLayer, Pattern, PatternKind, StudioDocument, Subpath } from "./types";
 
 export type VectorShape = "rect" | "ellipse" | "polygon" | "star" | "line";
 export const SHAPE_NAMES: Record<VectorShape, string> = { rect: "Rectángulo", ellipse: "Elipse", polygon: "Polígono", star: "Estrella", line: "Línea" };
@@ -228,15 +228,61 @@ export function setSubpaths(doc: StudioDocument, id: string, subpaths: Subpath[]
 
 // ---------- Rellenos / degradados ----------
 
-export const isGradient = (p: Paint | null | undefined): p is Gradient => !!p && typeof p === "object";
+export const isGradient = (p: Paint | null | undefined): p is Gradient => !!p && typeof p === "object" && p.type !== "pattern";
+export const isPattern = (p: Paint | null | undefined): p is Pattern => !!p && typeof p === "object" && p.type === "pattern";
+
+/** Color sólido que representa un relleno donde no se puede dibujar tal cual (Lottie, CSS...): el color, el del medio del degradado o el del motivo. */
+export function paintFallbackColor(p: Paint): string {
+  if (typeof p === "string") return p;
+  if (isPattern(p)) return p.fg;
+  return p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000";
+}
+
+export function defaultPattern(kind: PatternKind = "dots", fg = "#6d5efc"): Pattern {
+  return { type: "pattern", kind, fg, bg: "#ffffff", size: 24, angle: 0 };
+}
+
+/** Piezas de una baldosa de motivo (en px de la baldosa), compartidas por Canvas y SVG. */
+export type PatternShape = { t: "rect"; x: number; y: number; w: number; h: number } | { t: "circle"; cx: number; cy: number; r: number } | { t: "path"; d: string };
+export function patternShapes(kind: PatternKind, s: number): PatternShape[] {
+  const f = (n: number) => Math.round(n * 100) / 100;
+  switch (kind) {
+    case "dots": return [{ t: "circle", cx: s / 2, cy: s / 2, r: f(s * 0.2) }];
+    case "stripes": return [{ t: "rect", x: 0, y: 0, w: s / 2, h: s }];
+    case "grid": return [{ t: "rect", x: 0, y: 0, w: s, h: f(Math.max(1, s * 0.1)) }, { t: "rect", x: 0, y: 0, w: f(Math.max(1, s * 0.1)), h: s }];
+    case "checker": return [{ t: "rect", x: 0, y: 0, w: s / 2, h: s / 2 }, { t: "rect", x: s / 2, y: s / 2, w: s / 2, h: s / 2 }];
+    case "diamonds": return [{ t: "path", d: `M${s / 2} ${f(s * 0.1)}L${f(s * 0.9)} ${s / 2}L${s / 2} ${f(s * 0.9)}L${f(s * 0.1)} ${s / 2}Z` }];
+    case "zigzag": return [{ t: "path", d: `M0 ${f(s * 0.5)}L${f(s * 0.25)} ${f(s * 0.2)}L${s / 2} ${f(s * 0.5)}L${f(s * 0.75)} ${f(s * 0.2)}L${s} ${f(s * 0.5)}L${s} ${f(s * 0.7)}L${f(s * 0.75)} ${f(s * 0.4)}L${s / 2} ${f(s * 0.7)}L${f(s * 0.25)} ${f(s * 0.4)}L0 ${f(s * 0.7)}Z` }];
+  }
+}
+
+const hexRgb = (c: string): [number, number, number] | null => {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim()); if (!m) return null;
+  const h = m[1].length === 3 ? m[1].replace(/./g, (x) => x + x) : m[1];
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+};
+/** Color del degradado en la posición t (0..1), interpolando paradas hexadecimales; si no se pueden interpolar, la parada más cercana. */
+export function gradientColorAt(g: Gradient, t: number): string {
+  const st = [...g.stops].sort((a, b) => a.offset - b.offset);
+  if (t <= st[0].offset) return st[0].color;
+  if (t >= st[st.length - 1].offset) return st[st.length - 1].color;
+  for (let i = 1; i < st.length; i++) if (t <= st[i].offset) {
+    const a = st[i - 1], b = st[i], k = (t - a.offset) / (b.offset - a.offset || 1), ca = hexRgb(a.color), cb = hexRgb(b.color);
+    if (!ca || !cb) return k < 0.5 ? a.color : b.color;
+    const m = ca.map((v, j) => Math.round(v + (cb[j] - v) * k));
+    return `#${m.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  }
+  return st[st.length - 1].color;
+}
 
 export function defaultGradient(color = "#6d5efc", type: Gradient["type"] = "linear"): Gradient {
   return { type, angle: 90, stops: [{ offset: 0, color }, { offset: 1, color: "#ff6bb5" }] };
 }
 
 /** Puntos de un degradado dentro de una caja (para Canvas y SVG). */
-export function gradientGeometry(g: Gradient, box: Box): { x1: number; y1: number; x2: number; y2: number } | { cx: number; cy: number; r: number } {
+export function gradientGeometry(g: Gradient, box: Box): { x1: number; y1: number; x2: number; y2: number } | { cx: number; cy: number; r: number } | { cx: number; cy: number; start: number } {
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  if (g.type === "conic") return { cx, cy, start: (g.angle * Math.PI) / 180 };
   if (g.type === "radial") return { cx, cy, r: Math.max(1, Math.hypot(box.width, box.height) / 2) };
   const a = (g.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
   const half = (Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2 || 1;

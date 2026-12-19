@@ -1,4 +1,4 @@
-import { BLEND_MODES, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -101,12 +101,18 @@ function readPaint(raw: unknown, path: string): Paint | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw === "string") return raw.length <= 200 ? raw : bad(path, "no es un color válido");
   const o = rec(raw, path);
+  if (o.type === "pattern") {
+    return {
+      type: "pattern", kind: oneOf(o, "kind", path, PATTERN_KINDS, "dots"), fg: str(o, "fg", path, "#000000", 200),
+      bg: o.bg === null || o.bg === undefined ? null : str(o, "bg", path, "#ffffff", 200), size: num(o, "size", path, 24, 2, 2000), angle: num(o, "angle", path, 0, -1e5, 1e5),
+    };
+  }
   const stops = arr(o.stops, `${path}.stops`, 64).map((s, i) => {
     const so = rec(s, `${path}.stops[${i}]`);
     return { offset: num(so, "offset", `${path}.stops[${i}]`, undefined, 0, 1), color: str(so, "color", `${path}.stops[${i}]`, undefined, 200) };
   });
   if (!stops.length) bad(path, "no tiene paradas de color");
-  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops };
+  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial", "conic"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops };
   return g;
 }
 

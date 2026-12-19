@@ -1,5 +1,5 @@
 import { fmt } from "../path";
-import { isGradient } from "../vector";
+import { isGradient, paintFallbackColor } from "../vector";
 import type { Paint } from "../types";
 import type { LNode } from "./layout";
 import { flattenLayout } from "./layout";
@@ -13,8 +13,10 @@ const ALIGN = { start: "flex-start", center: "center", end: "flex-end" } as cons
 
 export function paintCss(p: Paint | null): string | null {
   if (!p) return null;
+  if (typeof p !== "string" && p.type === "pattern") return paintFallbackColor(p);
   if (!isGradient(p)) return p;
   const stops = p.stops.map((s) => `${s.color} ${fmt(s.offset * 100)}%`).join(", ");
+  if (p.type === "conic") return `conic-gradient(from ${fmt(p.angle)}deg, ${stops})`;
   return p.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(${fmt(p.angle + 90)}deg, ${stops})`;
 }
 

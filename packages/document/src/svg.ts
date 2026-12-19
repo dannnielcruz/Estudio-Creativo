@@ -2,7 +2,8 @@ import { uid } from "./ids";
 import { wrapText } from "./content/text";
 import { hasFx } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
-import { gradientGeometry, isGradient, newPathLayer } from "./vector";
+import { newPathLayer, paintFallbackColor } from "./vector";
+import { paintDef } from "./paintsvg";
 import type { Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -21,13 +22,10 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
 
   const paint = (p: Paint | null, layer: PathLayer): string => {
     if (!p) return "none";
-    if (!isGradient(p)) return p;
     const id = `g${++gid}`;
-    const box = boxOfSubpaths(layer.subpaths);
-    const geo = gradientGeometry(p, box);
-    const stops = p.stops.map((s) => `<stop offset="${fmt(s.offset)}" stop-color="${esc(s.color)}"/>`).join("");
-    if ("r" in geo) defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${fmt(geo.cx)}" cy="${fmt(geo.cy)}" r="${fmt(geo.r)}">${stops}</radialGradient>`);
-    else defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fmt(geo.x1)}" y1="${fmt(geo.y1)}" x2="${fmt(geo.x2)}" y2="${fmt(geo.y2)}">${stops}</linearGradient>`);
+    const def = paintDef(p, boxOfSubpaths(layer.subpaths), id);
+    if (!def) return typeof p === "string" ? p : paintFallbackColor(p);
+    defs.push(def);
     return `url(#${id})`;
   };
 

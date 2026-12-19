@@ -3,7 +3,14 @@ mod ai;
 mod cloud;
 mod fonts;
 mod links;
+#[cfg(desktop)]
 mod menu;
+/// En Android no hay barra de menús: el comando existe (la interfaz lo invoca) y no hace nada.
+#[cfg(mobile)]
+mod menu {
+    #[tauri::command]
+    pub fn set_mode_menus() {}
+}
 mod oauth;
 mod opener;
 mod remote;
@@ -17,6 +24,7 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
 
     // Instancia única: un segundo arranque (p. ej. doble clic en otro .estudio) entrega sus
@@ -33,6 +41,20 @@ pub fn run() {
     #[cfg(feature = "updater")]
     {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
+    // Barra de menús nativa: solo escritorio.
+    #[cfg(desktop)]
+    {
+        builder = builder.menu(menu::build).on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            if id == menu::ID_UPDATES {
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move { updater::check(handle, true).await });
+            } else {
+                menu::emit(app, id);
+            }
+        });
     }
 
     let app = builder
@@ -67,16 +89,6 @@ pub fn run() {
             ai::ai_key_clear,
             ai::ai_http
         ])
-        .menu(menu::build)
-        .on_menu_event(|app, event| {
-            let id = event.id().as_ref();
-            if id == menu::ID_UPDATES {
-                let handle = app.clone();
-                tauri::async_runtime::spawn(async move { updater::check(handle, true).await });
-            } else {
-                menu::emit(app, id);
-            }
-        })
         .setup(|app| {
             app.manage(accounts::init(app.handle())?);
             // Windows/Linux: el archivo llega como argumento al arrancar.
@@ -84,12 +96,15 @@ pub fn run() {
             let cwd = std::env::current_dir().ok();
             opener::deliver(app.handle(), opener::project_paths(&args, cwd.as_deref()));
 
-            // Búsqueda silenciosa de actualizaciones poco después de abrir.
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                tokio_sleep(8).await;
-                updater::check(handle, false).await;
-            });
+            // Búsqueda silenciosa de actualizaciones poco después de abrir (en Android actualiza la tienda o el APK).
+            #[cfg(desktop)]
+            {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio_sleep(8).await;
+                    updater::check(handle, false).await;
+                });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -110,6 +125,7 @@ pub fn run() {
     });
 }
 
+#[cfg(desktop)]
 async fn tokio_sleep(secs: u64) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_secs(secs))).await;
 }

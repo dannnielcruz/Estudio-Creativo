@@ -22,6 +22,10 @@ import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { pressureSize, smoothStep } from "../brushPresets";
+import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
+import { useTouch } from "../touch/touchStore";
+import { useTouchNav } from "../touch/touchNav";
+import { appViewAdapter } from "../touch/adapters";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
 import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
@@ -43,7 +47,7 @@ type Drag =
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -72,6 +76,7 @@ export function CanvasView() {
   const ui = wsUi[workspace];
   const tool = ui.tool, view = ui.view;
   const viewport = useRef<HTMLDivElement>(null);
+  useTouchNav(viewport, appViewAdapter);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const live = useRef(new Map<string, HTMLCanvasElement>());
@@ -252,7 +257,7 @@ export function CanvasView() {
     const first = d.last.x === rx && d.last.y === ry && !d.dirty;
     const target = d.erase || final || first ? { x: rx, y: ry } : smoothStep(d.sm, { x: rx, y: ry }, o.brushSmoothing);
     d.raw = { x: rx, y: ry }; d.sm = target; const lx = target.x, ly = target.y;
-    const size = d.erase ? o.eraserSize : pressureSize(o.brushSize, d.pressure, o.brushPressure);
+    const size = d.erase ? o.eraserSize : (() => { const b = pressureSize(o.brushSize, d.pressure, o.brushPressure); return useTouch.getState().tiltShading ? tiltSize(b, d.tilt) : b; })();
     const hard = d.erase ? 80 : o.brushHardness;
     const sctx = d.stroke.getContext("2d")!;
     const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
@@ -292,11 +297,11 @@ export function CanvasView() {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button === 1 || (e.button === 0 && (space.current || tool === "hand"))) {
+    if (e.button === 1 || isPenBarrel(e) || (e.button === 0 && (space.current || tool === "hand"))) {
       drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY };
       (e.target as Element).setPointerCapture(e.pointerId); return;
     }
-    if (e.button !== 0) return;
+    if (e.button !== 0 && !isPenEraser(e)) return;
     const p = toDoc(e); const st = useApp.getState(); const o = st.options;
     const tgt = e.target as HTMLElement | SVGElement;
     const rulerAxis = (tgt as HTMLElement).dataset?.ruler as "x" | "y" | undefined;
@@ -352,9 +357,9 @@ export function CanvasView() {
       if (base) work.getContext("2d")!.drawImage(base, 0, 0, layer.width, layer.height);
       paintState.active = true;
       // En la máscara: pincel oscuro oculta, claro muestra; el borrador siempre oculta.
-      const erase = tool === "eraser" || (layer.mask && maskValueOf(st.fg) < 128);
+      const erase = tool === "eraser" || isPenEraser(e) || (layer.mask && maskValueOf(st.fg) < 128);
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase,
-        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: e.pointerType === "pen" ? e.pressure : 1 };
+        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e) };
       drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "magicEraser") {
@@ -451,7 +456,7 @@ export function CanvasView() {
       const bx = dragBox({ x: d.x0, y: d.y0 }, p, e.shiftKey && !isLine, fromCenter(e));
       st.preview((doc0) => updateLayer(doc0, d.id, { x: Math.round(bx.x0), y: Math.round(bx.y0), width: Math.round(bx.x1 - bx.x0) || 1, height: Math.round(bx.y1 - bx.y0) || 1 } as any));
     } else if (d.kind === "paint") {
-      d.pressure = e.pointerType === "pen" ? e.pressure : 1;
+      d.pressure = penPressure(e); d.tilt = tiltAmount(e);
       paintTo(d, p.x - d.ox, p.y - d.oy);
     } else if (d.kind === "retouch") {
       const lay = st.doc!.layers.find((l) => l.id === d.layerId);

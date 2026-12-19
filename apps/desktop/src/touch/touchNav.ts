@@ -1,0 +1,112 @@
+import { useEffect, type RefObject } from "react";
+import { PalmGuard, kindOf } from "./penInput";
+import { useTouch } from "./touchStore";
+
+export interface View { zoom: number; panX: number; panY: number }
+export const MIN_ZOOM = 0.02, MAX_ZOOM = 32;
+
+interface Pt { x: number; y: number }
+export interface TapResult { tap: number }
+
+/**
+ * Gestos de dedos sobre el lienzo: 1 dedo desplaza, 2 dedos desplazan y pellizcan (zoom), y un toque breve
+ * con 2 o 3 dedos se avisa (deshacer / rehacer). Las coordenadas son relativas al lienzo.
+ */
+export class TouchNav {
+  private pts = new Map<number, Pt>();
+  private anchor: { c: Pt; dist: number; view: View } | null = null;
+  private maxN = 0; private t0 = 0; private travel = 0;
+  get count() { return this.pts.size; }
+  has(id: number) { return this.pts.has(id); }
+
+  private centroid(): Pt { let x = 0, y = 0; for (const p of this.pts.values()) { x += p.x; y += p.y; } return { x: x / this.pts.size, y: y / this.pts.size }; }
+  private spread(): number {
+    const a = [...this.pts.values()]; if (a.length < 2) return 0;
+    return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+  }
+  private reanchor(view: View) { this.anchor = { c: this.centroid(), dist: this.spread(), view: { ...view } }; }
+
+  down(id: number, x: number, y: number, view: View, now: number) {
+    if (this.pts.size === 0) { this.maxN = 0; this.travel = 0; this.t0 = now; }
+    this.pts.set(id, { x, y }); this.maxN = Math.max(this.maxN, this.pts.size);
+    this.reanchor(view);
+  }
+
+  /** Nueva vista, o null si el dedo no es de este gesto. */
+  move(id: number, x: number, y: number): View | null {
+    const p = this.pts.get(id); if (!p || !this.anchor) return null;
+    this.travel += Math.hypot(x - p.x, y - p.y); p.x = x; p.y = y;
+    const a = this.anchor; const c = this.centroid(); const d = this.spread();
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, a.dist > 0 && d > 0 ? a.view.zoom * (d / a.dist) : a.view.zoom));
+    const k = zoom / a.view.zoom;
+    return { zoom, panX: c.x - (a.c.x - a.view.panX) * k, panY: c.y - (a.c.y - a.view.panY) * k };
+  }
+
+  /** Quita un dedo; si era el último y fue un toque breve de 2 o 3 dedos, devuelve cuántos. */
+  up(id: number, view: View, now: number): TapResult | null {
+    if (!this.pts.delete(id)) return null;
+    if (this.pts.size > 0) { this.reanchor(view); return null; }
+    this.anchor = null;
+    const tap = this.maxN >= 2 && this.travel < 12 * this.maxN && now - this.t0 < 350;
+    return tap ? { tap: this.maxN } : null;
+  }
+  reset() { this.pts.clear(); this.anchor = null; }
+}
+
+export interface NavAdapter { get(): View; set(v: View): void; onTap?(fingers: number): void }
+
+/**
+ * Conecta los gestos táctiles a un lienzo (`ref`). Con "dedo = mover vista" un dedo solo desplaza; con "dedo = herramienta"
+ * pasa al lienzo como un ratón y los gestos empiezan al apoyar un segundo dedo. El lápiz nunca se toca: llega a la herramienta.
+ */
+export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdapter) {
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const nav = new TouchNav(); const guard = new PalmGuard();
+    let toolPtr: number | null = null; let lastTool = { x: 0, y: 0 };
+    const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
+    // El primer dedo ya había empezado a usar la herramienta: se suelta como un ratón antes de empezar el gesto.
+    const release = () => {
+      if (toolPtr === null) return;
+      el.dispatchEvent(new PointerEvent("pointerup", { pointerId: toolPtr, pointerType: "touch", bubbles: true, clientX: lastTool.x, clientY: lastTool.y, button: 0 }));
+      toolPtr = null;
+    };
+
+    const down = (e: PointerEvent) => {
+      const now = performance.now(); guard.note(e, now);
+      if (kindOf(e) !== "touch") return;
+      if (guard.blocks(e, now)) { stop(e); return; }
+      const l = local(e);
+      if (useTouch.getState().fingerMode === "tool" && nav.count === 0) {
+        toolPtr = e.pointerId; lastTool = { x: e.clientX, y: e.clientY };
+        nav.down(e.pointerId, l.x, l.y, adapter.get(), now); return; // pasa a la herramienta
+      }
+      release(); stop(e);
+      nav.down(e.pointerId, l.x, l.y, adapter.get(), now);
+    };
+    const move = (e: PointerEvent) => {
+      guard.note(e, performance.now());
+      if (kindOf(e) !== "touch" || !nav.has(e.pointerId)) return;
+      const l = local(e);
+      if (e.pointerId === toolPtr) { lastTool = { x: e.clientX, y: e.clientY }; nav.move(e.pointerId, l.x, l.y); return; }
+      stop(e); const v = nav.move(e.pointerId, l.x, l.y); if (v) adapter.set(v);
+    };
+    const up = (e: PointerEvent) => {
+      if (kindOf(e) !== "touch" || !nav.has(e.pointerId)) return;
+      if (e.pointerId === toolPtr) toolPtr = null; else stop(e);
+      const r = nav.up(e.pointerId, adapter.get(), performance.now());
+      if (r) adapter.onTap?.(r.tap);
+    };
+    // Pulsación larga con el dedo: sin menú contextual del sistema sobre el lienzo.
+    const ctx = (e: Event) => e.preventDefault();
+    el.addEventListener("pointerdown", down, true); el.addEventListener("pointermove", move, true);
+    el.addEventListener("pointerup", up, true); el.addEventListener("pointercancel", up, true);
+    el.addEventListener("contextmenu", ctx);
+    return () => {
+      el.removeEventListener("pointerdown", down, true); el.removeEventListener("pointermove", move, true);
+      el.removeEventListener("pointerup", up, true); el.removeEventListener("pointercancel", up, true);
+      el.removeEventListener("contextmenu", ctx); nav.reset();
+    };
+  }, [ref, ref.current, adapter]); // eslint-disable-line react-hooks/exhaustive-deps
+}

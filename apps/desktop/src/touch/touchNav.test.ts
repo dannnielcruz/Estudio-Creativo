@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { TouchNav } from "./touchNav";
+
+const v0 = { zoom: 1, panX: 0, panY: 0 };
+
+describe("TouchNav", () => {
+  it("un dedo desplaza la vista", () => {
+    const n = new TouchNav(); n.down(1, 100, 100, v0, 0);
+    expect(n.move(1, 130, 90)).toEqual({ zoom: 1, panX: 30, panY: -10 });
+  });
+  it("pellizco: el punto bajo los dedos se mantiene", () => {
+    const n = new TouchNav(); n.down(1, 100, 100, v0, 0); n.down(2, 200, 100, v0, 0);
+    const v = n.move(2, 300, 100)!; // separación 100 → 200: zoom ×2, centroide 150 → 200
+    expect(v.zoom).toBe(2);
+    // el punto del documento (150,100) estaba en pantalla 150; ahora el centroide es 200
+    expect(150 * v.zoom + v.panX).toBeCloseTo(200);
+  });
+  it("limita el zoom", () => {
+    const n = new TouchNav(); n.down(1, 0, 0, v0, 0); n.down(2, 10, 0, v0, 0);
+    expect(n.move(2, 10000, 0)!.zoom).toBe(32);
+  });
+  it("toque breve con dos y tres dedos", () => {
+    const n = new TouchNav(); n.down(1, 10, 10, v0, 0); n.down(2, 50, 10, v0, 10);
+    expect(n.up(1, v0, 100)).toBeNull(); expect(n.up(2, v0, 120)).toEqual({ tap: 2 });
+    n.down(1, 10, 10, v0, 1000); n.down(2, 50, 10, v0, 1000); n.down(3, 90, 10, v0, 1000);
+    n.up(1, v0, 1100); n.up(2, v0, 1100); expect(n.up(3, v0, 1120)).toEqual({ tap: 3 });
+  });
+  it("arrastrar o tardar no es un toque", () => {
+    const n = new TouchNav(); n.down(1, 0, 0, v0, 0); n.down(2, 40, 0, v0, 0); n.move(1, 100, 0);
+    n.up(1, v0, 100); expect(n.up(2, v0, 120)).toBeNull();
+    n.down(1, 0, 0, v0, 1000); n.down(2, 40, 0, v0, 1000); n.up(1, v0, 1600); expect(n.up(2, v0, 1700)).toBeNull();
+  });
+  it("un solo dedo tampoco es toque de gesto", () => {
+    const n = new TouchNav(); n.down(1, 0, 0, v0, 0); expect(n.up(1, v0, 50)).toBeNull();
+  });
+});

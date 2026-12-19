@@ -149,6 +149,26 @@ export type LineCap = "butt" | "round" | "square";
 export type LineJoin = "miter" | "round" | "bevel";
 
 /** Trazado vectorial. Las coordenadas de los nodos son locales; la capa se ubica con x, y. */
+/** Pincel de arte/dispersión (ADR 0045): el trazo se sustituye por copias de una forma a lo largo del trazado. */
+export type BrushShape = "circle" | "square" | "diamond" | "star" | "leaf" | "arrow";
+export interface PathBrush {
+  shape: BrushShape;
+  /** tamaño de cada copia en px */
+  size: number;
+  /** separación entre copias, % del tamaño (100 = se tocan) */
+  spacing: number;
+  /** desviación máxima perpendicular al trazado, px */
+  scatter: number;
+  /** variación aleatoria del tamaño, 0–100 % */
+  sizeJitter: number;
+  /** variación aleatoria del giro, 0–180° */
+  rotateJitter: number;
+  /** girar cada copia según la dirección del trazado */
+  follow: boolean;
+  taper: "none" | "end" | "both";
+  seed: number;
+}
+
 export interface PathLayer extends LayerBase {
   kind: "path";
   subpaths: Subpath[];
@@ -160,6 +180,8 @@ export interface PathLayer extends LayerBase {
   join: LineJoin;
   miterLimit: number;
   fillRule: "nonzero" | "evenodd";
+  /** pincel de arte o dispersión; si existe, sustituye al trazo normal */
+  brush?: PathBrush;
 }
 
 export type Layer = RasterLayer | TextLayer | ShapeLayer | PathLayer;

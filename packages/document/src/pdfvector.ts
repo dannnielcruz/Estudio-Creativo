@@ -70,6 +70,7 @@ interface VectorItem { subs: Subpath[]; fill: Paint | null; stroke: Paint | null
 /** Trazado equivalente de una capa vectorial (en coordenadas del documento), o null si no es vectorial pura. */
 export function vectorItem(l: Layer): VectorItem | null {
   if (l.mask || l.clip || (l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) return null;
+  if (l.kind === "path" && l.brush) return null; // el pincel de arte se rasteriza
   if (l.kind === "path") return { subs: l.subpaths.map((s) => ({ closed: s.closed, nodes: s.nodes.map((a) => ({ ...a, x: a.x + l.x, y: a.y + l.y })) })), fill: l.fill, stroke: l.stroke, strokeWidth: l.strokeWidth, dash: l.dash, cap: l.cap, join: l.join, miter: l.miterLimit, evenodd: l.fillRule === "evenodd" };
   if (l.kind === "shape") {
     const x = l.x + Math.min(0, l.width), y = l.y + Math.min(0, l.height), w = Math.abs(l.width), h = Math.abs(l.height);

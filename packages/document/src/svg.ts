@@ -4,6 +4,7 @@ import { hasFx } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
 import { newPathLayer, paintFallbackColor } from "./vector";
 import { paintDef } from "./paintsvg";
+import { brushSubpaths } from "./brush";
 import type { Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -42,6 +43,10 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     if (l.kind === "path") {
       let a = ` d="${pathToD(l.subpaths)}" fill="${esc(paint(l.fill, l))}"`;
       if (l.fillRule === "evenodd") a += ` fill-rule="evenodd"`;
+      if (l.brush && l.stroke) {
+        const bd = pathToD(brushSubpaths(l));
+        return `<g${tr}${common(l)}><path${a}/><path d="${bd}" fill="${esc(paint(l.stroke, l))}"/></g>`;
+      }
       if (l.stroke && l.strokeWidth > 0) {
         a += ` stroke="${esc(paint(l.stroke, l))}" stroke-width="${fmt(l.strokeWidth)}"`;
         if (l.cap !== "butt") a += ` stroke-linecap="${l.cap}"`;

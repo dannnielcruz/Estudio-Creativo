@@ -15,7 +15,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye";
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -23,6 +23,8 @@ export interface ToolOptions {
   /** Separación entre sellos (% del tamaño), estabilizador (0..95) y presión de lápiz sobre el tamaño. */
   brushSpacing: number; brushSmoothing: number; brushPressure: boolean;
   eraserSize: number;
+  /** Borrador mágico y de fondo: tolerancia de color (0..128) y, en el mágico, solo píxeles contiguos. */
+  magicTolerance: number; magicContiguous: boolean; bgTolerance: number;
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
   marqueeShape: "rect" | "ellipse"; wandTolerance: number;
@@ -54,10 +56,13 @@ interface AppState {
   showRulers: boolean;
   /** Cuadrícula de Foto: 0 = oculta, si no el paso en px (también hace de imán). */
   gridSize: number;
+  /** Imán al borde y al centro del lienzo al mover (Foto y Vector); se suelta tirando un poco más. */
+  snapEdges: boolean;
   /** Vista de prueba CMYK (solo en pantalla; no cambia el documento ni la exportación). */
   proofCmyk: boolean;
   setProofCmyk(v: boolean): void;
   setGridSize(n: number): void;
+  setSnapEdges(v: boolean): void;
   setShowRulers(v: boolean): void;
   /** Qué se edita con pincel, borrador y degradado en la capa activa: sus píxeles o su máscara. */
   editTarget: "layer" | "mask";
@@ -179,10 +184,10 @@ export const useApp = create<AppState>((set, get) => {
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, proofCmyk: false, editTarget: "layer", cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
-      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, eraserSize: 40,
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
@@ -212,6 +217,7 @@ export const useApp = create<AppState>((set, get) => {
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
     setProofCmyk(v) { set({ proofCmyk: v }); },
     setGridSize(n) { set({ gridSize: Math.max(0, Math.round(n)) }); },
+    setSnapEdges(v) { set({ snapEdges: v }); },
     setShowRulers(v) { set({ showRulers: v }); },
     setSelection(r) { set({ selection: r, selMask: null }); },
     setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },

@@ -18,7 +18,7 @@ const T = ({ icon, label }: { icon: string; label: string }) => <><Icon name={ic
 /** Barra de menús del modo activo (Capa, Filtro… en Foto; Objeto, Trazado… en Vector; Clip, Reproducción… en Video). Siempre visible. */
 export function ModeMenus({ ws }: { ws: WorkspaceId }) {
   // Se suscribe a lo que cambia el contenido o la disponibilidad de los menús.
-  useApp((s) => s.doc); useApp((s) => s.activeLayerId); useApp((s) => s.showRulers); useApp((s) => s.gridSize); useApp((s) => s.proofCmyk);
+  useApp((s) => s.doc); useApp((s) => s.activeLayerId); useApp((s) => s.showRulers); useApp((s) => s.gridSize); useApp((s) => s.snapEdges); useApp((s) => s.proofCmyk);
   useIcc((s) => s.profile); useVector((s) => s.sel); useUi((s) => s.sel); useVideo((s) => s.snap); useMotion((s) => s.selKeys);
   if (!useApp.getState().doc) return null;
   const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);

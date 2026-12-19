@@ -1,3 +1,4 @@
+import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
 import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
 import { useApp, type ToolId } from "./store";
@@ -18,7 +19,7 @@ import { exportBitmap, exportBlob, createCanvas } from "./render";
 import { proofCanvas } from "./colorMode";
 import { startLinkWatcher } from "./linkOps";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
-import { encodeTiffCmyk } from "@estudio/document";
+import { encodeTiffCmyk, updateLayer } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
@@ -111,7 +112,7 @@ export default function App() {
     void initDesktop({
       newProject: () => useApp.getState().goHome(), open: () => void onOpen(), save: () => void onSave(), saveAs: () => void fileActions.saveAs(),
       cloudOpen: () => useFile.getState().setDialog("open"), cloudSave: () => useFile.getState().setDialog("save"),
-      undo: () => useApp.getState().undo(), redo: () => useApp.getState().redo(),
+      undo: () => { if (!undoTransformStep()) useApp.getState().undo(); }, redo: () => { if (!redoTransformStep()) useApp.getState().redo(); },
       openPath: (p) => fileActions.openPath(p), fail: (m) => useApp.getState().toast(m, "error"),
     }).then((o) => { if (cancelled) o(); else off = o; });
     return () => { cancelled = true; off(); };
@@ -134,7 +135,13 @@ export default function App() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (usePalette.getState().open) return;
-      const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      const t = e.target as HTMLElement;
+      const mod0 = e.metaKey || e.ctrlKey;
+      // Con la Transformación libre abierta, ⌘Z/⇧⌘Z deshacen sus pasos (también desde los campos numéricos de su barra).
+      if (mod0 && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y") && useTransform.getState().active && !(t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"))) {
+        e.preventDefault(); (e.key.toLowerCase() === "y" || e.shiftKey) ? redoTransformStep() : undoTransformStep(); return;
+      }
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
       if (mod && e.key === "\\") { e.preventDefault(); useChrome.setState((c) => ({ focus: !c.focus })); return; }
@@ -153,6 +160,12 @@ export default function App() {
       if ((e.key === "Delete" || e.key === "Backspace") && st.activeLayerId) { e.preventDefault(); st.deleteActive(); return; }
       if (k === "x") { st.swapColors(); return; }
       if (e.key === "[" || e.key === "]") { const key = st.wsUi.foto.tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
+      // Cifras 1–9 y 0: opacidad de la capa activa al 10–90 % y 100 % (Foto, con Mover).
+      if (!mod && !e.altKey && !e.shiftKey && /^[0-9]$/.test(e.key) && st.screen === "editor" && st.wsUi.foto.tool === "move" && st.doc) {
+        const ids = st.activeLayerId ? [st.activeLayerId] : [];
+        if (ids.length) { const o = e.key === "0" ? 1 : +e.key / 10; st.commit("Opacidad", (d) => ids.reduce((acc, id) => updateLayer(acc, id, { opacity: o }), d)); return; }
+      }
+      if (k === "e" && e.shiftKey && st.workspace === "foto") { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(st.wsUi.foto.tool); st.setTool(g[(cur + 1) % g.length]); return; }
       if (KEYS[k]) st.setTool(KEYS[k]);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);

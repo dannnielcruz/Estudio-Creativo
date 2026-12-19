@@ -94,6 +94,8 @@ export interface TextLayer extends LayerBase {
   /** Espaciado entre letras en px (0 por defecto). */
   letterSpacing?: number;
   underline?: boolean;
+  /** Texto en cuadro: ancho en px al que se ajustan las líneas. Ausente = texto libre (sin cuadro). */
+  boxWidth?: number;
   /** Giro libre en grados, alrededor del centro del texto. */
   rotation?: number;
   /** Capa de trazado (`PathLayer`) sobre la que corre el texto. */

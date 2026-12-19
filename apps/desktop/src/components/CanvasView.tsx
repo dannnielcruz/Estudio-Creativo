@@ -11,13 +11,15 @@ import { proofPixels } from "../colorMode";
 import { iccPixelCmyk, iccReady, useIcc } from "../icc";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
-import { bucketFill, eyedrop, paintGradient } from "../photoTools";
+import { bucketFill, eyedrop, magicErase, paintGradient } from "../photoTools";
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { pressureSize, smoothStep } from "../brushPresets";
 import { FreeTransform } from "./FreeTransform";
+import { TextEditor } from "./TextEditor";
+import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
 import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
@@ -25,6 +27,7 @@ import {
 } from "../render";
 
 type Drag =
+  | { kind: "textbox"; x0: number; y0: number; moved: boolean }
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
@@ -100,13 +103,14 @@ export function CanvasView() {
       if (c.height !== st.doc.height) { c.height = st.doc.height; full = true; }
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
-      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip });
+      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: useTextEdit.getState().id });
       drawProof(st.proofCmyk || st.doc.colorMode === "cmyk");
     });
   }, []);
 
   useEffect(() => { if (doc) void ensureAssets(doc).then(() => draw()); draw(); }, [doc, draw]);
   useEffect(() => onBitmapLoaded(() => draw()), [draw]);
+  useEffect(() => useTextEdit.subscribe((t, p) => { if (t.id !== p.id) draw(); }), [draw]);
   const iccOn = useIcc((x) => x.ready);
   useEffect(() => { draw(); }, [s.proofCmyk, doc?.colorMode, iccOn, draw]);
 
@@ -333,15 +337,18 @@ export function CanvasView() {
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: e.pointerType === "pen" ? e.pressure : 1 };
       drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
-    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") {
+    } else if (tool === "magicEraser") {
+      if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel.", "info"); return; }
+      const layer = ensureRaster(); if (layer) magicErase(layer, p.x, p.y);
+    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser") {
       if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
       if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); st.toast("Origen del sello fijado.", "info"); return; }
       const layer = ensureRaster(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
-      const rs = beginRetouch(tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
+      const rs = beginRetouch(tool === "bgEraser" ? "bgerase" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
       if (!rs) return;
       paintState.active = true;
-      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
+      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "bgEraser" ? "Borrador de fondo" : tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
       drag.current = d;
       const rect = retouchTo(rs, rs.p0, true);
       live.current.set(layer.id, rs.work);
@@ -358,11 +365,11 @@ export function CanvasView() {
       paintState.active = true;
       drag.current = { kind: "gradient", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, base, work, parentAsset: layer.assetId, p0: { x: p.x - layer.ox, y: p.y - layer.oy }, moved: false };
     } else if (tool === "text") {
-      const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Escribe aquí", color: st.fg,
-        fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic });
-      st.commit("Texto", (d) => addLayer(d, l, st.activeLayerId));
-      useApp.setState({ activeLayerId: l.id, focusTextTick: st.focusTextTick + 1 });
-      st.setTool("move");
+      // Clic sobre un texto existente: se edita. Clic en vacío: texto libre; arrastrar: texto en cuadro.
+      const hit = pickLayer(st.doc!, p.x, p.y);
+      const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null;
+      if (hl?.kind === "text") { e.preventDefault(); editText(hl.id); return; }
+      drag.current = { kind: "textbox", x0: p.x, y0: p.y, moved: false };
     } else if (tool === "shape") {
       const l = newShapeLayer({ x: Math.round(p.x), y: Math.round(p.y), shape: o.shapeType, width: 1, height: 1,
         fill: o.shapeType === "line" ? null : o.shapeFill, stroke: o.shapeType === "line" ? o.shapeFill : o.shapeStrokeWidth > 0 ? o.shapeStroke : null,
@@ -382,14 +389,17 @@ export function CanvasView() {
       const doc0 = st.doc!, ext = d.axis === "x" ? doc0.width : doc0.height;
       st.preview((x) => moveGuide(x, d.id, d.raw < 0 || d.raw > ext ? (d.raw < 0 ? 0 : ext) : d.raw)); force((n) => n + 1);
     } else if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
-    else if (d.kind === "move") {
+    else if (d.kind === "textbox") {
+      if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
+      d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
+    } else if (d.kind === "move") {
       let mdx = p.x - d.sx, mdy = p.y - d.sy;
       if (e.shiftKey) [mdx, mdy] = snap45(mdx, mdy);
       let nx = Math.round(d.ox + mdx), ny = Math.round(d.oy + mdy);
       snapLines.current = { x: null, y: null };
       const lay = st.doc!.layers.find((l) => l.id === d.id);
-      if ((st.showRulers || st.gridSize > 0) && lay) {
-        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
+      if ((st.showRulers || st.gridSize > 0 || (st.snapEdges && Math.hypot(mdx, mdy) * view.zoom > 3)) && lay) {
+        const b = layerBounds(lay); const sn = snapRect(st.showRulers ? st.doc! : { ...st.doc!, guides: undefined }, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, (st.showRulers || st.gridSize > 0 ? 6 : 8) / view.zoom, st.gridSize);
         nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
@@ -438,6 +448,11 @@ export function CanvasView() {
       const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
       if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }
       else st.endPreview("Guía");
+    } else if (d.kind === "textbox") {
+      const o = st.options; const dr = useTextEdit.getState().draft; useTextEdit.setState({ draft: null });
+      const defaults = { color: st.fg, fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic };
+      if (d.moved && dr && Math.abs(dr.x1 - dr.x0) >= MIN_BOX) beginTextAt(Math.min(dr.x0, dr.x1), Math.min(dr.y0, dr.y1), defaults, Math.abs(dr.x1 - dr.x0));
+      else beginTextAt(d.x0, d.y0 - o.fontSize * 0.6, defaults);
     } else if (d.kind === "move") { snapLines.current = { x: null, y: null }; force((n) => n + 1); if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "shape") {
       const lay = st.doc!.layers.find((l) => l.id === d.id) as any;
@@ -497,7 +512,7 @@ export function CanvasView() {
   return (
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursor(null)}
-      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") useApp.setState({ focusTextTick: s.focusTextTick + 1 }); }}>
+      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") editText(activeLayer.id); }}>
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
@@ -529,6 +544,7 @@ export function CanvasView() {
         </svg>
         <FreeTransform zoom={view.zoom} toDoc={toDoc} />
       </div>
+      <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
       {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar">
         <span>{doc.width} × {doc.height} px</span>

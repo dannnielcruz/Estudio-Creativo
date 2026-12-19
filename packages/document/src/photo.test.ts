@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLayer, createDocument, floodFill, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage } from "./index";
+import { addLayer, createDocument, eraseBackgroundDisc, eraseMask, floodFill, similarMask, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage } from "./index";
 
 describe("tamaño de imagen y de lienzo", () => {
   it("escala todo el contenido en proporción", () => {
@@ -51,5 +51,28 @@ describe("relleno por inundación", () => {
     const f = floodFill(a, 10, 10, 4, 3, 0, { x: 2, y: 2, width: 4, height: 3 });
     expect(f.bounds).toEqual({ x: 2, y: 2, width: 4, height: 3 });
     expect(floodFill(a, 10, 10, 0, 0, 0, { x: 2, y: 2, width: 4, height: 3 }).bounds).toBeNull();
+  });
+});
+
+describe("borradores", () => {
+  const img = (w: number, h: number, f: (x: number, y: number) => number[]) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set(f(x, y), (y * w + x) * 4); return d; };
+  it("similarMask toma todos los píxeles parecidos, no solo los contiguos", () => {
+    const d = img(5, 1, (x) => (x === 2 ? [0, 0, 0, 255] : [255, 0, 0, 255]));
+    const g = similarMask(d, 5, 1, 0, 0, 10);
+    expect(Array.from(g.mask)).toEqual([1, 1, 0, 1, 1]);
+    expect(floodFill(d, 5, 1, 0, 0, 10).mask[3]).toBe(0);
+  });
+  it("eraseMask borra y suaviza el contorno", () => {
+    const d = img(5, 1, (x) => (x < 2 ? [255, 0, 0, 255] : [0, 0, 255, 255]));
+    const g = similarMask(d, 5, 1, 0, 0, 10);
+    eraseMask(d, 5, 1, g.mask, g.bounds!, true);
+    expect([d[3], d[7], d[11], d[15]]).toEqual([0, 0, 128, 255]);
+  });
+  it("eraseBackgroundDisc solo quita lo parecido al color de muestra dentro del disco", () => {
+    const d = img(10, 1, (x) => (x < 5 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
+    eraseBackgroundDisc(d, 10, 1, 5, 0.5, 4, [255, 255, 255, 255], 20, 1);
+    expect(d[3 * 4 + 3]).toBe(0); // blanco dentro del disco
+    expect(d[0 * 4 + 3]).toBe(255); // blanco fuera del disco
+    expect(d[7 * 4 + 3]).toBe(255); // negro intacto
   });
 });

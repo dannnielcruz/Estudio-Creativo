@@ -1,3 +1,5 @@
+import { FontSelect } from "./FontSelect";
+import { textMetrics } from "../render";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
@@ -166,6 +168,9 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   );
   return (<>
         <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
+        <label className="opt">Tipografía<FontSelect value={l.fontFamily} onChange={(f) => patchLayer(l.id, { fontFamily: f } as Partial<Layer>, "Tipografía")} testId="text-font" /></label>
+        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patchLayer(l.id, { boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<Layer>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
+          {l.boxWidth ? <label className="opt">Ancho<input type="number" min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onChange={(e) => patchLayer(l.id, { boxWidth: Math.max(24, +e.target.value || 24) } as Partial<Layer>, "Ancho del cuadro")} /></label> : null}</div>
         <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
           <label className="opt">Color<input type="color" value={l.color} onChange={(e) => patchLayer(l.id, { color: e.target.value }, "Color de texto", true)} onBlur={() => useApp.getState().endPreview("Color de texto")} /></label></div>
         <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />

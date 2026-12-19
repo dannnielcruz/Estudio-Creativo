@@ -13,6 +13,8 @@ const P: Record<string, string> = {
   marquee: "M5 5h4 M15 5h4 M5 19h4 M15 19h4 M5 5v4 M5 15v4 M19 5v4 M19 15v4",
   brush: "M18 4l2 2-9 9-3 1 1-3z M7 16c-2 0-3 1-3 4 3 0 4-1 4-3",
   eraser: "M4 16l9-9 6 6-6 6H8z M9 11l6 6 M13 19h7",
+  magicEraser: "M4 17l8-8 5 5-5 5H8z M8 13l5 5 M19 3v4 M17 5h4 M5 5v2 M4 6h2",
+  bgEraser: "M4 17l8-8 5 5-5 5H8z M8 13l5 5 M16 4h1 M19 4h1 M16 8h1 M19 8h1",
   text: "M5 6V4h14v2 M12 4v16 M9 20h6",
   shape: "M4 4h9v9H4z M13 11a5 5 0 1 0 .01 0",
   crop: "M7 3v14h14 M3 7h14v14",

@@ -1,4 +1,5 @@
 import { uid } from "./ids";
+import { wrapText } from "./content/text";
 import { hasFx } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
 import { gradientGeometry, isGradient, newPathLayer } from "./vector";
@@ -71,9 +72,9 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
       }
     }
     if (l.kind === "text") {
-      const lines = l.text.split("\n");
+      const lines = l.boxWidth ? wrapText(l.text, l.fontSize, l.boxWidth, l.bold).split("\n") : l.text.split("\n");
       const anchorAttr = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
-      const w = Math.max(...lines.map((t) => t.length)) * l.fontSize * 0.55;
+      const w = l.boxWidth ?? Math.max(...lines.map((t) => t.length)) * l.fontSize * 0.55;
       const x = l.x + (l.align === "center" ? w / 2 : l.align === "right" ? w : 0);
       const lh = l.fontSize * (l.lineHeight ?? 1.2);
       const tsp = lines.map((t, i) => `<tspan x="${fmt(x)}" dy="${i ? fmt(lh) : 0}">${esc(t)}</tspan>`).join("");

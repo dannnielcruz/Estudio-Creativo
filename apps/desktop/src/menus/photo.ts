@@ -53,6 +53,7 @@ export function photoMenus(): MenuDef[] {
       { label: s.showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers), testid: "edit-rulers", keys: "mod+r" },
       { label: grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", run: () => useApp.getState().setGridSize(grid ? 0 : 50), testid: "edit-grid" },
       { label: "Cuadrícula de 10 px", run: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
+      { label: s.snapEdges ? "Desactivar imán al borde del lienzo" : "Activar imán al borde del lienzo", run: () => useApp.getState().setSnapEdges(!useApp.getState().snapEdges), testid: "edit-snap-edges" },
       { label: "Cuadrícula de 100 px", run: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
       { label: cmykDoc ? "Documento en modo RGB" : "Documento en modo CMYK", run: () => setDocColorMode(cmykDoc ? "rgb" : "cmyk"), testid: "edit-colormode" },
       { label: s.proofCmyk ? "Ocultar prueba de color CMYK" : (iccName ? `Prueba de color CMYK (perfil ${iccName})` : "Prueba de color CMYK (vista aproximada)"), run: () => useApp.getState().setProofCmyk(!useApp.getState().proofCmyk), testid: "edit-proof" },

@@ -11,6 +11,8 @@ const WORDS: Partial<Record<ToolId, string>> = {
   lasso: "lasso lazo seleccionar a mano alzada contorno libre recortar persona silueta",
   wand: "magic wand varita seleccionar por color quitar fondo fondo uniforme recortar persona seleccion automatica",
   brush: "pincel brush pintar dibujar brocha pintar a mano",
+  bgEraser: "borrador de fondo background eraser quitar fondo recortar bordes pelo desaparecer color goma",
+  magicEraser: "borrador magico magic eraser quitar fondo un clic borrar color similar recortar cielo fondo uniforme transparente",
   eraser: "borrador goma eraser borrar quitar pintura",
   clone: "clone stamp sello clonar retocar reparar tapar imperfecciones manchas parche heal healing spot content aware duplicar zona quitar objeto",
   spot: "curacion puntual spot healing quitar mancha grano acne imperfeccion lunar polvo sensor retocar piel un clic borrar punto",

@@ -1,0 +1,114 @@
+import { expect, test } from "@playwright/test";
+import { DOC, boot } from "./helpers";
+
+/** Imagen de prueba: fondo gris liso con un disco rojo (el "sujeto") en una capa de pintura. */
+async function openScene(page: import("@playwright/test").Page) {
+  await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    const R: any = await import(/* @vite-ignore */ "/src/raster.ts");
+    const st = (window as any).__studio.useApp.getState();
+    await st.openDocument(D.createDocument({ width: 240, height: 160 }), "foto");
+    const c = document.createElement("canvas");
+    c.width = 240;
+    c.height = 160;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#c8c8cd";
+    g.fillRect(0, 0, 240, 160);
+    g.fillStyle = "#be1e28";
+    g.beginPath();
+    g.arc(120, 80, 45, 0, Math.PI * 2);
+    g.fill();
+    const asset = R.commitFull(null, c);
+    const s = (window as any).__studio.useApp.getState();
+    s.commit("Imagen", (d: any) => ({
+      ...D.addAsset(d, asset),
+      layers: [
+        {
+          id: "L1",
+          kind: "raster",
+          name: "Escena",
+          visible: true,
+          locked: false,
+          opacity: 1,
+          blendMode: "normal",
+          x: 0,
+          y: 0,
+          width: 240,
+          height: 160,
+          assetId: asset.id,
+        },
+      ],
+    }));
+    s.setActive("L1");
+  }, DOC);
+}
+const layer = (page: import("@playwright/test").Page) => page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers[0]);
+
+test("Foto: sesgar y perspectiva, seleccionar sujeto, refinar borde y licuar", async ({ page }) => {
+  const errors = await boot(page);
+  await openScene(page);
+  await expect.poll(async () => (await layer(page))?.width).toBe(240);
+
+  // Sesgar: 45° horizontal ensancha la capa.
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("skew");
+  });
+  await expect(page.getByTestId("skew-preview")).toBeVisible();
+  await page.getByTestId("skew-x").fill("45");
+  await page.getByTestId("photo-dialog-ok").click();
+  await expect.poll(async () => (await layer(page)).width).toBe(240 + 160);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+  await expect.poll(async () => (await layer(page)).width).toBe(240);
+
+  // Seleccionar sujeto: el disco queda seleccionado y el fondo no.
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/warpOps.ts")).selectSubjectAuto();
+  });
+  const sel = () =>
+    page.evaluate(() => {
+      const m = (window as any).__studio.useApp.getState().selMask;
+      return m
+        ? { x: m.x, y: m.y, w: m.width, h: m.height, c: m.data[Math.floor(m.height / 2) * m.width + Math.floor(m.width / 2)] }
+        : null;
+    });
+  await expect.poll(sel).not.toBeNull();
+  const s1 = (await sel())!;
+  expect(s1.c).toBeGreaterThan(200);
+  expect(s1.w).toBeGreaterThan(70);
+  expect(s1.w).toBeLessThan(120);
+
+  // Refinar borde: desplazar 6 px amplía y cancelar lo deja como estaba.
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("refineEdge");
+  });
+  await page.getByTestId("refine-shift").fill("6");
+  await expect.poll(async () => (await sel())!.w).toBeGreaterThan(s1.w + 8);
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect.poll(async () => (await sel())!.w).toBe(s1.w);
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("refineEdge");
+  });
+  await page.getByTestId("refine-feather").fill("8");
+  await page.getByTestId("photo-dialog-ok").click();
+  const soft = await page.evaluate(() => (window as any).__studio.useApp.getState().selMask.data.some((v: number) => v > 0 && v < 255));
+  expect(soft).toBe(true);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().setSelection(null));
+
+  // Licuar: arrastrar el pincel "Empujar" cambia los píxeles de la capa.
+  const before = await layer(page);
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("liquify");
+  });
+  const cv = page.getByTestId("liq-canvas");
+  await expect(cv).toBeVisible();
+  await page.getByTestId("liq-radius").fill("100");
+  const b = (await cv.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.5, { steps: 12 });
+  await page.mouse.up();
+  await page.getByTestId("photo-dialog-ok").click();
+  await expect.poll(async () => (await layer(page)).assetId).not.toBe(before.assetId);
+  expect((await layer(page)).width).toBe(240);
+  expect(errors).toEqual([]);
+});

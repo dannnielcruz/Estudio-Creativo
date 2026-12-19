@@ -5,11 +5,11 @@ import { blockSmart } from "./smartOps";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap } from "./render";
 
-export type PhotoDialogKind = "transform" | "imageSize" | "canvasSize" | "selGrow" | "selShrink" | "selFeather" | "vectorize" | "printPdf" | "exportWeb" | null;
+export type PhotoDialogKind = "transform" | "imageSize" | "canvasSize" | "selGrow" | "selShrink" | "selFeather" | "vectorize" | "printPdf" | "exportWeb" | "skew" | "liquify" | "refineEdge" | null;
 export const usePhotoDialog = create<{ kind: PhotoDialogKind; open(k: PhotoDialogKind): void }>((set) => ({ kind: null, open: (kind) => set({ kind }) }));
 
 /** Capa de pintura activa y desbloqueada, o null (con aviso). */
-function activeRaster(): RasterLayer | null {
+export function activeRaster(): RasterLayer | null {
   const st = useApp.getState();
   const l = st.doc?.layers.find((x) => x.id === st.activeLayerId);
   if (!l || l.kind !== "raster") { st.toast("Selecciona una capa de pintura.", "error"); return null; }

@@ -4,6 +4,7 @@ import { modifySelection } from "../selectionOps";
 import { vectorizeActive } from "../traceOps";
 import { exportPrintPdf, MAX_BLEED_MM } from "../printOps";
 import { exportForWeb, outputSize, type WebFormat } from "../exportWeb";
+import { LiquifyDialog, RefineEdgeDialog, SkewDialog } from "./WarpDialogs";
 import { applyCanvasSize, applyImageSize, transformActive, usePhotoDialog } from "../photoOps";
 
 const clampPx = (n: number) => Math.max(1, Math.min(16384, Math.round(n) || 1));
@@ -34,6 +35,9 @@ export function PhotoDialog() {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (kind === "skew") return <SkewDialog />;
+  if (kind === "liquify") return <LiquifyDialog />;
+  if (kind === "refineEdge") return <RefineEdgeDialog />;
   if (!kind || !doc) return null;
   const ratio = doc.width / doc.height;
   const editW = (v: number) => { setW(v); if (lock && kind === "imageSize") setH(clampPx(v / ratio)); };

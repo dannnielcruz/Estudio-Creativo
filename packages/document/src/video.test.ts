@@ -3,7 +3,7 @@ import {
   addMedia, addTrack, applyTransition, clipValue, setClipValue, toggleClipAnimated, toggleClipKey, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
   fadeEnvelope, addComposition, getMotion, findClip, findFreeStart, formatTimecode, frameAt, getVideo, moveClip, newMediaClip, newTitleClip, parseDocument,
   placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
-  trimClip, rippleInsert, freezeFrame, clipSpeed, setClipSpeed, updateClip, updateVideo, type MediaItem, type VideoProject,
+  trimClip, rippleInsert, clipSourceTime, clipRemapped, curveValue, setClipReverse, setClipCurve, sanitizeCurve, freezeFrame, clipSpeed, setClipSpeed, updateClip, updateVideo, type MediaItem, type VideoProject,
 } from "./index";
 
 const vid = (id: string, duration = 10): MediaItem => ({ id, kind: "video", name: `${id}.mp4`, mime: "video/mp4", duration, width: 1920, height: 1080, hasAudio: true, size: 1 });
@@ -585,5 +585,70 @@ describe("video: insertar con ondulación y congelar fotograma", () => {
     expect(c.map((x) => [x.start, x.duration, x.mediaId])).toEqual([[0, 6, "m1"], [6, 2, "fz"], [8, 4, "m1"]]);
     expect(w.media.fz).toBeTruthy();
     expect(projectDuration(w)).toBe(12);
+  });
+});
+
+describe("video: invertir, remapeo de tiempo y envolvente de volumen", () => {
+  const put = () => {
+    const { v, v1 } = base();
+    const p = placeClip(v, v1, newMediaClip(v.media.m1, 2, { duration: 8 })); // 2..10 s, in 0
+    return { p, id: clipsOf(p, v1)[0].id, v1 };
+  };
+
+  it("invertir recorre el medio al revés sin cambiar la duración", () => {
+    const { p, id } = put();
+    const r = setClipReverse(p, id, true); const c = findClip(r, id)!.clip;
+    expect(clipRemapped(c)).toBe(true);
+    expect(clipSourceTime(c, 2)).toBeCloseTo(8); expect(clipSourceTime(c, 6)).toBeCloseTo(4); expect(clipSourceTime(c, 10)).toBeCloseTo(0);
+    expect(frameAt(r, 2.0)[0].sourceTime).toBeCloseTo(8);
+    expect(findClip(setClipReverse(r, id, false), id)!.clip.reverse).toBeUndefined();
+  });
+
+  it("la curva es monótona, pasa por los extremos y respeta el sentido", () => {
+    const pts: [number, number][] = [[0.5, 0.2]];
+    expect(curveValue(pts, 0)).toBe(0); expect(curveValue(pts, 1)).toBe(1); expect(curveValue(pts, 0.5)).toBeCloseTo(0.2, 2);
+    let prev = 0; for (let i = 0; i <= 100; i++) { const y = curveValue(pts, i / 100); expect(y).toBeGreaterThanOrEqual(prev - 1e-9); prev = y; }
+    expect(sanitizeCurve([[0.7, 0.9], [0.3, 0.95], [2, 1], ["a", 0]])).toEqual([[0.3, 0.95], [0.7, 0.95]]);
+  });
+
+  it("partir un clip con curva o invertido conserva el mismo cuadro en cada instante", () => {
+    const { p, id } = put();
+    for (const mk of [(v: VideoProject) => setClipReverse(v, id, true), (v: VideoProject) => setClipCurve(v, id, [[0.5, 0.2]]), (v: VideoProject) => setClipReverse(setClipCurve(v, id, [[0.3, 0.1], [0.7, 0.6]]), id, true)]) {
+      const q = mk(p); const orig = findClip(q, id)!.clip;
+      const { video, newId } = splitClip(q, id, 5);
+      const l = findClip(video, id)!.clip, r = findClip(video, newId!)!.clip;
+      for (const t of [2.1, 3, 4.5, 4.9]) expect(clipSourceTime(l, t)).toBeCloseTo(clipSourceTime(orig, t), 1);
+      for (const t of [5.1, 7, 9.5]) expect(clipSourceTime(r, t)).toBeCloseTo(clipSourceTime(orig, t), 1);
+    }
+  });
+
+  it("recortar un clip remapeado conserva los cuadros que quedan y no deja alargar", () => {
+    const { p, id } = put();
+    const q = setClipCurve(setClipReverse(p, id, true), id, [[0.5, 0.3]]); const orig = findClip(q, id)!.clip;
+    const a = findClip(trimClip(q, id, "start", 4), id)!.clip; // quita 2 s al inicio
+    expect(a.start).toBe(4); for (const t of [4.5, 7, 9.9]) expect(clipSourceTime(a, t)).toBeCloseTo(clipSourceTime(orig, t), 1);
+    const b = findClip(trimClip(q, id, "end", 8), id)!.clip;
+    for (const t of [2.2, 5, 7.9]) expect(clipSourceTime(b, t)).toBeCloseTo(clipSourceTime(orig, t), 1);
+    expect(findClip(trimClip(q, id, "end", 20), id)!.clip.duration).toBe(8);
+  });
+
+  it("el volumen se anima con fotogramas clave y audioGain / audibleAt lo siguen", () => {
+    const { p, id, v1 } = put();
+    let c = findClip(p, id)!.clip; const fps = 30;
+    c = toggleClipAnimated(c, "volume", 2, fps); c = setClipValue(c, "volume", 0, 2, fps); c = setClipValue(c, "volume", 2, 10, fps);
+    const q = { ...p, tracks: p.tracks.map((t) => t.id === v1 ? { ...t, clips: [c] } : t) };
+    const tr = q.tracks.find((t) => t.id === v1)!;
+    expect(audioGain(tr, c, 2)).toBeCloseTo(0, 1); expect(audioGain(tr, c, 10 - 1e-3)).toBeGreaterThan(1.9);
+    expect(audioGain(tr, c, 6)).toBeGreaterThan(0.5); expect(audioGain(tr, c, 6)).toBeLessThan(1.5);
+    expect(audibleAt(q, 6)[0].gain).toBeCloseTo(audioGain(tr, c, 6));
+    expect(clipValue(c, "volume", 2)).toBeCloseTo(0, 1);
+  });
+
+  it("sobrevive al guardado y descarta valores inválidos", () => {
+    const { p, id, v1 } = put();
+    const q = setClipCurve(setClipReverse(p, id, true), id, [[0.5, 0.3]]);
+    const doc = createDocument({ name: "t", width: 100, height: 100 });
+    const back = getVideo(parseDocument(serializeDocument(updateVideo(doc, () => q))));
+    const c = clipsOf(back, v1)[0]; expect(c.reverse).toBe(true); expect(c.curve).toEqual([[0.5, 0.3]]);
   });
 });

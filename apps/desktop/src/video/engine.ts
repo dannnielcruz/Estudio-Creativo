@@ -1,5 +1,5 @@
 import {
-  applyChroma, applyLut, audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
+  applyChroma, applyLut, audibleAt, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
@@ -286,6 +286,13 @@ export class Player {
       keep.add(id);
       const e = this.pool.get(n.clip, p); if (!e) continue;
       const el = e.el;
+      if (clipRemapped(n.clip)) {
+        // Al revés o con curva: el elemento no puede reproducirse así; se busca el cuadro (sin sonido en la vista previa).
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - n.src) > 0.02 && !el.seeking) el.currentTime = n.src;
+        if (e.gain && this.audio) e.gain.gain.setTargetAtTime(0, this.audio.currentTime, 0.015); else el.volume = 0;
+        continue;
+      }
       const prate = this.rate * clipSpeed(n.clip);
       if (el.paused || el.playbackRate !== prate) {
         el.playbackRate = prate;

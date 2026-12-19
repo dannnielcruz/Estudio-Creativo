@@ -48,7 +48,7 @@ import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { startNativeMenus } from "./menus/native";
 import { useTouch } from "./touch/touchStore";
-import { TouchDock } from "./touch/TouchDock";
+import { PanelHandles } from "./touch/PanelHandles";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 
@@ -60,6 +60,7 @@ export default function App() {
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
+  const drawer = useTouch((s) => s.drawer);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { void restoreIcc(); startLinkWatcher(); }, []);
@@ -206,11 +207,11 @@ export default function App() {
 
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
       {editor && <DocTabs />}
       <RecordingPill />
-      {editor && <TouchDock />}
+      {editor && <PanelHandles />}
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">
           <b>Solo lectura</b>

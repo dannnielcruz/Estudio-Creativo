@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ACCENT_THEMES, useAppearance, type AccentTheme } from "../appearanceStore";
 import { play } from "../chrome/sound";
 import { Icon } from "./Icon";
+import { useTouch } from "../touch/touchStore";
 
 const SWATCH: Record<AccentTheme, string[]> = {
   clasico: ["#266cdd", "#976817", "#1b7e73", "#9646e2", "#d02c7d"],
@@ -15,6 +16,7 @@ export function AppearanceMenu() {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const id = useId();
+  const tabletMode = useTouch((t) => t.tabletMode);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
@@ -43,6 +45,14 @@ export function AppearanceMenu() {
         <button role="switch" aria-checked={sounds} className="switch-row" data-testid="sounds-toggle" onClick={() => { set({ sounds: !sounds }); if (!sounds) setTimeout(() => play("pop"), 30); }}>
           <span><strong>Sonidos sutiles</strong><small>Al cambiar de modo, guardar y exportar</small></span><i className="switch" aria-hidden />
         </button>
+        <h3>Interfaz</h3>
+        <div className="accent-options" role="radiogroup" aria-label="Interfaz" data-testid="layout-options">
+          {([["auto", "Automática", "Tablet con la pantalla; escritorio si conectas ratón (Samsung DeX)"], ["on", "Tablet", "Paneles como cajones y botones grandes"], ["off", "Escritorio", "Menús y paneles fijos, con teclado y ratón"]] as const).map(([m, label, hint]) => (
+            <button key={m} role="radio" aria-checked={tabletMode === m} className={"accent-opt" + (tabletMode === m ? " on" : "")} data-testid={`layout-${m}`} onClick={() => useTouch.getState().setTabletMode(m)}>
+              <strong>{label}</strong><small>{hint}</small>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

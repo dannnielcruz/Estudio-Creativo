@@ -5,6 +5,7 @@
 //!   Una sola conexión a la vez; tras 5 códigos erróneos deja de escuchar. Responde `ping` al instante (así la tablet
 //!   mide la latencia de red, sin pasar por la interfaz) y entrega los eventos de lápiz a la interfaz con `pen-net-in`.
 //! - **Emisor** (`pen_net_connect` / `pen_net_send`): el lado de la tablet.
+//!
 //! La interfaz web nunca abre sockets: todo pasa por aquí. Los mensajes se limitan a 2 KB y se descartan los que no son
 //! `pen`, `ping`, `pong` ni `hello`.
 
@@ -118,7 +119,7 @@ pub async fn pen_net_listen(app: AppHandle, state: State<'_, PenNet>) -> Result<
             while let Some(Ok(msg)) = rx.next().await {
                 let Message::Text(t) = msg else { continue };
                 match classify(t.as_str()) {
-                    Kind::Ping => { if let Some(p) = pong_for(t.as_str()) { if tx.send(Message::Text(p.into())).await.is_err() { break; } } }
+                    Kind::Ping => { if let Some(p) = pong_for(t.as_str()) { if tx.send(Message::Text(p)).await.is_err() { break; } } }
                     Kind::Pen => { let _ = app.emit("pen-net-in", t.as_str().to_string()); }
                     _ => {}
                 }
@@ -143,12 +144,12 @@ pub async fn pen_net_connect(app: AppHandle, state: State<'_, PenNet>, addr: Str
         .map_err(|_| "No hubo respuesta. Revisa que ambas estén en la misma red.".to_string())?
         .map_err(|e| e.to_string())?;
     let (mut tx, mut rx) = ws.split();
-    tx.send(Message::Text(format!("{{\"t\":\"hello\",\"code\":\"{}\"}}", code.trim()).into())).await.map_err(|e| e.to_string())?;
+    tx.send(Message::Text(format!("{{\"t\":\"hello\",\"code\":\"{}\"}}", code.trim()))).await.map_err(|e| e.to_string())?;
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
     let task = tauri::async_runtime::spawn(async move {
         loop {
             tokio::select! {
-                Some(m) = out_rx.recv() => { if tx.send(Message::Text(m.into())).await.is_err() { break; } }
+                Some(m) = out_rx.recv() => { if tx.send(Message::Text(m)).await.is_err() { break; } }
                 incoming = rx.next() => match incoming {
                     Some(Ok(Message::Text(t))) => { if t.len() <= MAX_MSG { let _ = app.emit("pen-net-in", t.as_str().to_string()); } }
                     Some(Ok(_)) => {}

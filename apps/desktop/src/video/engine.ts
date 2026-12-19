@@ -3,7 +3,7 @@ import {
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
-import { buildFxChain, type FxChain } from "./audioFx";
+import { buildFxChain, fxChains, type FxChain } from "./audioFx";
 import { createCanvas } from "../render";
 import { imageFor, loadImageFor, mediaUrl } from "./mediaStore";
 
@@ -24,7 +24,7 @@ export class MediaPool {
       el.preload = "auto"; (el as HTMLVideoElement).playsInline = true; el.src = url;
       e = { el, url, used: performance.now() };
       const ctx = this.audioCtx();
-      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); src.connect(e.gain).connect(e.fx.input); e.fx.output.connect(ctx.destination); } catch { /* ya conectado */ } }
+      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); fxChains.set(clip.id, e.fx); src.connect(e.gain).connect(e.fx.input); e.fx.output.connect(ctx.destination); } catch { /* ya conectado */ } }
       this.map.set(clip.id, e);
     }
     e.used = performance.now();
@@ -35,7 +35,7 @@ export class MediaPool {
   entry(id: string) { return this.map.get(id); }
   drop(id: string) {
     const e = this.map.get(id); if (!e) return;
-    e.el.pause(); e.el.removeAttribute("src"); e.el.load(); this.map.delete(id);
+    e.el.pause(); e.el.removeAttribute("src"); e.el.load(); this.map.delete(id); fxChains.delete(id);
   }
   /** Libera elementos sin uso reciente (cada uno ocupa un decodificador). */
   gc(keep: Set<string>, maxAge = 6000) {

@@ -3,6 +3,9 @@ import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
 import { joinFromUrl, useSession } from "./multiwin/session";
 import { startXfer } from "./multiwin/xfer";
+import { PadSurface } from "./pen/PadSurface";
+import { PenNetDialog } from "./pen/PenNetDialog";
+import { usePen } from "./pen/penStore";
 import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
 import { DocTabs } from "./components/DocTabs";
@@ -69,6 +72,7 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); }, []);
   const sessionRole = useSession((s) => s.role);
+  const penRole = usePen((s) => s.role);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
@@ -213,6 +217,8 @@ export default function App() {
   const editor = screen === "editor" && doc;
   return (
     <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
+      {penRole === "pad" && <PadSurface />}
+      <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
       {(sessionRole === "joining" || sessionRole === "failed") && (
         <div className="readonly-banner" role="status" data-testid="join-status">

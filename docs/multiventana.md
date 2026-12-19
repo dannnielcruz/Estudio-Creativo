@@ -10,6 +10,15 @@ Estudio Creativo puede abrir **el mismo proyecto en dos ventanas** (cada una en 
 - El número junto a «Ventana» indica cuántas ventanas tiene el proyecto.
 - **Dos proyectos**: abre cada uno en su ventana. En la que tiene las capas, **Ventana → Enviar capas a «Proyecto»** copia las capas elegidas, o **arrastra la capa del panel hasta soltarla sobre la otra ventana**. Llegan con sus medios, su grupo y sus símbolos, con ids nuevos; el origen no cambia. Es copiar elementos, no unir proyectos.
 
+## Tableta gráfica (lápiz en otra pantalla)
+
+Menú **Ventana**:
+
+- **Usar esta pantalla como tableta gráfica** / **Recibir lápiz de otra pantalla**: entre dos ventanas del mismo equipo (el lienzo recibe el lápiz de la otra). La superficie se mapea al lienzo visible, como una Wacom; presión, inclinación y botón lateral llegan a todas las herramientas.
+- **Recibir lápiz de una tablet por la red…** (en la Mac/PC) y **Usar esta tablet como tableta gráfica de otro equipo…** (en la tablet): la Mac muestra dirección y código de 6 dígitos; la tablet los escribe. Va por Wi‑Fi local; el HUD de la tablet muestra la latencia (mediana y p95; < 20 ms es buena para dibujar).
+- Seguridad: solo direcciones de red local, un código por sesión, una conexión a la vez, 5 códigos erróneos detienen la escucha, mensajes ≤ 2 KB validados. La interfaz web no abre sockets: todo pasa por Rust (`pen_net.rs`).
+- Modos que quedan por validar en dispositivo: ventanas de Android en pantalla dividida (C1), monitor externo con `Presentation` (C2) y USB (tethering funciona con el mismo modo de red).
+
 ## Cómo está hecho
 
 | Pieza                                                       | Archivo                                 |
@@ -38,4 +47,4 @@ Estudio Creativo puede abrir **el mismo proyecto en dos ventanas** (cada una en 
 - Lienzos muy grandes (> ~40 MP): el trazo tarda en verse en la otra ventana (se envía el PNG de la capa). Mejora prevista: enviar el parche rectangular.
 - Copiar entre proyectos: capas de Foto/Vector/Revelado. Mesas de UI, clips de Video y símbolos como objeto propio van en un bloque siguiente.
 - El arrastre entre ventanas compara posiciones de pantalla; con monitores de densidades distintas puede fallar el punto exacto: el menú «Enviar capas a…» siempre funciona.
-- Android: Tauri móvil tiene una sola ventana; ahí aplica el bloque C (segunda pantalla).
+- Android: ventanas divididas (C1) y monitor externo (C2) pendientes de prueba en la tablet; `open_window` avisa que no está disponible.

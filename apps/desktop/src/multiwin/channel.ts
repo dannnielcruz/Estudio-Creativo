@@ -29,3 +29,22 @@ export function openChannel(name: string = NAME): Channel {
   bc.onmessage = (e) => emit(e.data as SyncMsg);
   return { post: (m) => bc.postMessage(m), listen: (fn) => { listeners.push(fn); }, close: () => bc.close() };
 }
+
+/** Canal por red local: los mensajes viajan por Rust (WebSocket); la interfaz no abre sockets. */
+export function openNetChannel(): Channel {
+  const listeners: ((m: SyncMsg) => void)[] = [];
+  let unlisten: (() => void) | null = null;
+  const ready = import("@tauri-apps/api/event").then(async (ev) => {
+    unlisten = await ev.listen<string>("pen-net-in", (e) => {
+      let m: unknown;
+      try { m = JSON.parse(e.payload); } catch { return; }
+      if (!m || typeof m !== "object") return;
+      for (const l of listeners) l({ ...(m as object), t: String((m as { t?: unknown }).t ?? ""), doc: "", from: "net" });
+    });
+  });
+  return {
+    post: (m) => { void ready.then(async () => { const { invoke } = await import("@tauri-apps/api/core"); await invoke("pen_net_send", { msg: JSON.stringify(m) }).catch(() => undefined); }); },
+    listen: (fn) => { listeners.push(fn); },
+    close: () => { unlisten?.(); },
+  };
+}

@@ -18,6 +18,8 @@ import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { openInNewWindow, useSession } from "../multiwin/session";
 import { sendSelectionTo, useXfer } from "../multiwin/xfer";
+import { usePen } from "../pen/penStore";
+import { runningInTauri } from "../platform";
 import { TouchDock } from "../touch/TouchDock";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
@@ -78,6 +80,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const doExport = (t: "png" | "jpg" | "tiff" | "pdf") => { setBeat(true); play("export"); window.setTimeout(() => setBeat(false), 1500); onExport(t); };
   const doSave = () => { play("save"); onSave(); };
   const windows = useSession((s) => s.windows);
+  const penRole = usePen((s) => s.role);
+  const setPenRole = usePen((s) => s.setRole);
   const others = useXfer((s) => s.others).filter((o) => o.docId && o.docId !== doc?.id);
   return (
     <header className="topbar">
@@ -118,6 +122,13 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <Menu testid="window-menu" trigger={<><Icon name="layout" size={16} /> Ventana{windows > 1 && <span className="win-count" data-testid="win-count">{windows}</span>}</>}
               items={[
                 ...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })),
+                { label: "", sep: true, onClick: () => {} },
+                { label: "Usar esta pantalla como tableta gráfica", testid: "pen-pad", onClick: () => setPenRole("pad") },
+                penRole === "canvas"
+                  ? { label: "Dejar de recibir lápiz de otra pantalla", testid: "pen-stop", onClick: () => setPenRole("off") }
+                  : { label: "Recibir lápiz de otra pantalla (esta es el lienzo)", testid: "pen-canvas", onClick: () => setPenRole("canvas") },
+                { label: "Recibir lápiz de una tablet por la red…", testid: "pen-net-receive", onClick: () => { usePen.getState().setDialog("receive"); if (runningInTauri()) void usePen.getState().listenNet().catch((e) => useApp.getState().toast(String(e), "error")); } },
+                { label: "Usar esta tablet como tableta gráfica de otro equipo…", testid: "pen-net-connect", onClick: () => usePen.getState().setDialog("connect") },
                 ...(others.length ? [{ label: "", sep: true, onClick: () => {} }] : []),
                 ...others.map((o) => ({ label: `Enviar capas a «${o.name}»`, testid: `send-to-${o.id}`, onClick: () => void sendSelectionTo(o.id) })),
               ]} />

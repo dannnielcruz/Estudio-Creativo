@@ -142,3 +142,51 @@ test("copiar capas entre dos proyectos: menú Ventana y arrastrar fuera", async 
   await expect.poll(() => layers(b).then((l) => l.length)).toBe(2);
   await ctx.close();
 });
+
+test("tableta gráfica: lo dibujado en una pantalla aparece en el lienzo de otra", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const canvas = await ctx.newPage();
+  const pad = await ctx.newPage();
+  await boot(canvas);
+  await boot(pad);
+  await createFromHome(canvas, "Foto");
+  await createFromHome(pad, "Foto");
+  await canvas.evaluate(() => {
+    const s = (window as any).__studio.useApp.getState();
+    s.setTool("brush");
+    s.setOptions({ brushSize: 40, brushOpacity: 100 });
+  });
+  await canvas.getByTestId("window-menu").click();
+  await canvas.getByTestId("pen-canvas").click();
+  await pad.getByTestId("window-menu").click();
+  await pad.getByTestId("pen-pad").click();
+  await expect(pad.getByTestId("pad-link")).toContainText("Conectada", { timeout: 10000 });
+  // Trazo horizontal por el centro de la superficie.
+  const sz = pad.viewportSize()!;
+  await pad.mouse.move(sz.width * 0.3, sz.height * 0.5);
+  await pad.mouse.down();
+  for (let i = 1; i <= 10; i++) await pad.mouse.move(sz.width * (0.3 + 0.04 * i), sz.height * 0.5);
+  await pad.mouse.up();
+  await expect
+    .poll(() =>
+      canvas.evaluate(() => {
+        const st = (window as any).__studio.useApp.getState();
+        const l = st.doc.layers.find((x: any) => x.kind === "raster" && x.assetId);
+        if (!l) return -1;
+        const bmp = (window as any).__studio.getBitmap(l.assetId);
+        return bmp ? bmp.getContext("2d").getImageData(Math.floor(bmp.width * 0.5), Math.floor(bmp.height * 0.5), 1, 1).data[3] : -2;
+      }),
+    )
+    .toBeGreaterThan(0);
+  await pad.getByTestId("pad-exit").click();
+  await expect(pad.getByTestId("pad-surface")).toHaveCount(0);
+  await ctx.close();
+});
+
+test("tableta por red: en el navegador explica que necesita la app", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Foto");
+  await page.getByTestId("window-menu").click();
+  await page.getByTestId("pen-net-receive").click();
+  await expect(page.getByTestId("pen-net-dialog")).toContainText("necesita la app");
+});

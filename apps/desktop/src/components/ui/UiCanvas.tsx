@@ -1,5 +1,8 @@
 import { useViewCommands } from "../../viewBus";
 import { wheelDelta, zoomFactor } from "../../wheel";
+import { isPenBarrel } from "../../touch/penInput";
+import { useTouchNav } from "../../touch/touchNav";
+import { uiViewAdapter } from "../../touch/adapters";
 import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -48,6 +51,7 @@ export function UiCanvas() {
   const doc = useApp((s) => s.doc); const ui = doc?.ui; const showRulers = useApp((s) => s.showRulers);
   const { mode, tool, sel, pageId, zoom, panX, panY, fitTick, showGrids, editing, hover } = useUi();
   const ref = useRef<HTMLDivElement>(null); const svgRef = useRef<SVGSVGElement>(null);
+  useTouchNav(ref, uiViewAdapter);
   const drag = useRef<Drag | null>(null); const space = useRef(false);
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
@@ -124,7 +128,7 @@ export function UiCanvas() {
     if (editing) return;
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     const p = toDoc(e);
-    if (e.button === 1 || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
+    if (e.button === 1 || isPenBarrel(e) || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
     if (e.button !== 0) return;
     if (showRulers) { const g = guideDragFromTarget(e.target, p, true); if (g) { drag.current = g; return; } }
     if (mode === "design" && ["frame", "rect", "ellipse", "text"].includes(tool)) {

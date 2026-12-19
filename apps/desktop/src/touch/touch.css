@@ -1,0 +1,16 @@
+/* Tablet y lápiz: objetivos grandes, sin hover, sin selección ni menú de pulsación larga. */
+.touch-dock { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:6px; padding:6px; border-radius:var(--r-xl); background:var(--glass-strong); box-shadow:var(--island-shadow); border:1px solid var(--border); }
+.touch-dock .td-btn { min-width:48px; height:48px; padding:0 12px; border-radius:var(--r-md); border:0; background:transparent; color:var(--text); font-size:20px; cursor:pointer; }
+.touch-dock .td-btn.wide { font-size:14px; }
+.touch-dock .td-btn[aria-pressed="true"] { background:var(--accent); color:var(--on-brand); }
+.touch-dock .td-sep { width:1px; height:28px; background:var(--border-strong); }
+
+@media (pointer: coarse) {
+  html, body { overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  input, textarea, [contenteditable] { -webkit-user-select:text; user-select:text; }
+  .btn, button, select, .ws-tab, .tool, .tool-btn, [role="menuitem"], [role="tab"] { min-height:40px; }
+  .tool, .tool-btn { min-width:44px; }
+  input[type="range"] { min-height:32px; }
+  .viewport, .curve svg { touch-action:none; }
+}
+@media (pointer: coarse) { :root { --hit-min: 44px; --h-sm: 40px; --h-md: 44px; --h-lg: 48px; } }

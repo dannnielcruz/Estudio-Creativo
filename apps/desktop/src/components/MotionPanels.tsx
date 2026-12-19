@@ -8,7 +8,7 @@ import {
 import { useApp } from "../store";
 import { saveFile } from "../platform";
 import { layerBounds } from "../render";
-import { Section } from "./Panels";
+import { RepeaterSection, Section } from "./Panels";
 import { Icon } from "./Icon";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO, exportMotion } from "../motion/motionExport";
@@ -248,6 +248,7 @@ export function LayerSection() {
   const parents = doc.layers.filter((l) => l.id !== layer.id && !isAncestor(comp, layer.id, l.id));
   const paths = doc.layers.filter((l) => l.kind === "path" && l.id !== layer.id);
   return (
+    <>
     <Section title="Capa" defaultOpen={true}>
       <div className="mo-form">
         <label className="opt-line"><span>Principal (emparentar)</span>
@@ -287,6 +288,8 @@ export function LayerSection() {
         <button className="btn sm" disabled={!a} onClick={() => commit("Quitar animación", (d) => clearLayerAnim(d, null, layer.id))}><Icon name="trash" size={14} /> Quitar toda la animación de la capa</button>
       </div>
     </Section>
+    <RepeaterSection l={layer} />
+    </>
   );
 }
 

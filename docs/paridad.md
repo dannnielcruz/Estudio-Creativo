@@ -150,7 +150,7 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 | Marcadores y rangos                                                                                                                                                            | 4    | ✅ marcadores (W1); sin rangos                                                        | B   | W1     |
 | Remapeo de tiempo con curva (rampas de velocidad)                                                                                                                              | 4    | 🟡 curva con dos manijas y presets, con sonido en vivo y al exportar (ADR 0046, 0047) | B   | W2     |
 | Audio: ganancia por clip con envolvente, balance, medidor, ecualizador, compresor, reducción de ruido                                                                          | 4    | 🟡 volumen animable (envolvente), fundidos, EQ, balance, compresor y medidor          | A   | W2     |
-| Scopes (forma de onda, vectorscopio, parada RGB)                                                                                                                               | 3    | 🟡 onda, histograma y vectorscopio (ADR 0048); falta parada RGB                       | B   | W2     |
+| Scopes (forma de onda, vectorscopio, parada RGB)                                                                                                                               | 3    | 🟡 onda, histograma y vectorscopio (ADR 0049); falta parada RGB                       | B   | W2     |
 | Rueda de color primaria/secundaria y curvas en clip                                                                                                                            | 3    | 🟡 ajustes de Revelado en clip                                                        | B   | W2     |
 | Subtítulos automáticos (transcripción)                                                                                                                                         | 3    | ⛔ requiere modelo de voz; importar SRT sí                                            | B   |        |
 | Estabilización, seguimiento de movimiento, reducción de ruido de video                                                                                                         | 3    | 🟡 estabilización por traslación (ADR 0049); sin seguimiento ni reducción de ruido    | B   |        |
@@ -160,17 +160,17 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Motion (After Effects, Apple Motion, Rive, Jitter)
 
-| Función                                                                                                                                                     | Apps | Estado                              | P   | Bloque |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------- | --- | ------ |
-| Composiciones, capas, fotogramas clave, curvas, padres, trayecto, mates, efectos animables (desenfoque, sombra), presets, exportar Lottie/GIF/APNG/MP4/WebM | 4    | ✅                                  | A   |        |
-| Recortar trazos (Trim Paths) en trazados                                                                                                                    | 4    | ✅                                  | A   | A1     |
-| Expresión tipo oscilación (wiggle) y bucle                                                                                                                  | 4    | ✅ oscilación (A1); bucle pendiente | A   | A1     |
-| Repetidor y formas generativas                                                                                                                              | 3    | ❌                                  | B   | A2     |
-| Más efectos: brillo, tinte, ondas, ruido, degradado                                                                                                         | 4    | 🟡 solo desenfoque y sombra         | B   | A2     |
-| Cámara 2.5D y capas 3D                                                                                                                                      | 3    | ❌                                  | B   | A3     |
-| Máquinas de estados interactivas (Rive)                                                                                                                     | 1    | ❌                                  | C   |        |
-| Seguimiento de movimiento, estabilizar, rotoscopía                                                                                                          | 3    | ⛔ nicho, costoso                   | C   |        |
-| Partículas                                                                                                                                                  | 3    | ❌                                  | C   | A3     |
+| Función                                                                                                                                                     | Apps | Estado                                             | P   | Bloque |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------- | --- | ------ |
+| Composiciones, capas, fotogramas clave, curvas, padres, trayecto, mates, efectos animables (desenfoque, sombra), presets, exportar Lottie/GIF/APNG/MP4/WebM | 4    | ✅                                                 | A   |        |
+| Recortar trazos (Trim Paths) en trazados                                                                                                                    | 4    | ✅                                                 | A   | A1     |
+| Expresión tipo oscilación (wiggle) y bucle                                                                                                                  | 4    | ✅ oscilación (A1); bucle pendiente                | A   | A1     |
+| Repetidor y formas generativas                                                                                                                              | 3    | 🟡 repetidor (ADR 0050); faltan formas generativas | B   | A2     |
+| Más efectos: brillo, tinte, ondas, ruido, degradado                                                                                                         | 4    | 🟡 solo desenfoque y sombra                        | B   | A2     |
+| Cámara 2.5D y capas 3D                                                                                                                                      | 3    | ❌                                                 | B   | A3     |
+| Máquinas de estados interactivas (Rive)                                                                                                                     | 1    | ❌                                                 | C   |        |
+| Seguimiento de movimiento, estabilizar, rotoscopía                                                                                                          | 3    | ⛔ nicho, costoso                                  | C   |        |
+| Partículas                                                                                                                                                  | 3    | ❌                                                 | C   | A3     |
 
 ## Transversal
 

@@ -19,6 +19,8 @@ export interface AutoLayout {
   wrap?: boolean;
   /** Espacio entre líneas con `wrap` (por defecto, el mismo `gap`). */
   counterGap?: number;
+  /** Cuadrícula CSS (en lugar de fila/columna): columnas iguales; los hijos se acomodan por filas. `gap` = entre columnas, `counterGap` = entre filas. */
+  grid?: { cols: number };
 }
 
 export type ConstraintH = "left" | "right" | "leftright" | "center" | "scale";
@@ -42,7 +44,7 @@ export interface ShadowEffect { kind: "shadow"; x: number; y: number; blur: numb
 export interface BlurEffect { kind: "blur"; radius: number }
 export type Effect = ShadowEffect | BlurEffect;
 
-export type TransitionType = "instant" | "dissolve" | "slide-left" | "slide-right" | "slide-up" | "slide-down";
+export type TransitionType = "instant" | "dissolve" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "smart";
 export interface Transition { type: TransitionType; duration: number; easing: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" }
 export interface Interaction {
   id: string;
@@ -114,6 +116,10 @@ export interface UiNode {
   flowStart?: boolean;
   /** Fija el modo de variables de este nodo y de todo lo que contiene (anula el modo activo). */
   mode?: string;
+  /** Columnas que ocupa en una cuadrícula (1 por defecto). */
+  colSpan?: number;
+  /** Solo en frames de nivel superior: esta pantalla es la versión de otra (`of`) para anchos desde `minWidth` px (punto de interrupción). */
+  responsive?: { of: string; minWidth: number };
 }
 
 export interface UiPage { id: string; name: string; roots: string[] }
@@ -128,6 +134,8 @@ export interface UiComponent {
   variant?: Record<string, string>;
   /** Propiedades de componente (opcional). */
   props?: ComponentProp[];
+  /** Viene de una biblioteca compartida: `lib` es el id de la biblioteca y `key` el id del componente allí. */
+  source?: { lib: string; key: string };
 }
 /** Propiedad expuesta de un componente: controla un nodo interno desde cada instancia (booleana = visible, texto = contenido, swap = componente de una instancia interna). */
 export interface ComponentProp {
@@ -173,4 +181,6 @@ export interface UiData {
   components: Record<string, UiComponent>;
   componentSets: Record<string, UiComponentSet>;
   styles: UiStyles;
+  /** Identidad de este proyecto como biblioteca (se crea al publicarla; vuelve a publicarse con el mismo id para actualizar). */
+  libraryId?: string;
 }

@@ -116,6 +116,11 @@ export interface FrameSvg { svg: string; width: number; height: number }
 /** SVG independiente de un frame (se usa para exportar SVG y PNG, y para el reproductor). */
 export function renderFrameSvg(ui: UiData, frameId: string, opts: UiSvgOptions & { scale?: number; background?: string | null } = {}): FrameSvg | null {
   const l = layoutRoot(ui, frameId, opts.measurer ?? approxMeasurer); if (!l) return null;
+  return renderFrameLayout(l, opts);
+}
+
+/** SVG de un frame cuyo layout ya está calculado. */
+export function renderFrameLayout(l: LNode, opts: UiSvgOptions & { scale?: number; background?: string | null } = {}): FrameSvg {
   // se dibuja en el origen
   const moved = shift(l, -l.ax, -l.ay);
   const ctx: Ctx = { defs: [], n: 0, opts };

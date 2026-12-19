@@ -1,7 +1,7 @@
 import { fontForLayer, pdfTextLayout } from "./pdfFonts";
 import {
   alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
-  removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector,
+  removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector, pdfPages,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
   OP_NAMES, artboardBounds, createSymbol, deleteSymbol, detachSymbolInstance, getSymbol, insertInstance, instanceLayers, instanceOf, redefineSymbol, renameSymbol,
 } from "@estudio/document";
@@ -258,7 +258,7 @@ export async function exportSvgFile(artboardId?: string) {
 }
 
 /** Dibuja una capa sola (sin opacidad ni mezcla: el PDF las aplica) y devuelve sus píxeles para incrustarla. */
-async function rasterizeLayer(doc: StudioDocument, l: Layer) {
+export async function rasterizeLayer(doc: StudioDocument, l: Layer) {
   const pad = l.fx ? 80 : 4;
   const b = layerBounds(l);
   const x = Math.floor(b.x - pad), y = Math.floor(b.y - pad), w = Math.ceil(b.width + 2 * pad), h = Math.ceil(b.height + 2 * pad);
@@ -283,6 +283,19 @@ export async function exportPdfFile(artboardId?: string) {
     const name = ab && doc.artboards.length > 1 ? `${doc.name} - ${ab.name}` : doc.name;
     if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
       app.toast(`PDF exportado: ${r.vectorLayers} capas vectoriales${r.textLayers ? `, ${r.textLayers} de texto real` : ""}${r.rasterLayers ? ` y ${r.rasterLayers} como imagen (fotos, efectos o texto sin tipografía incrustable)` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
+  } catch { app.toast("No se pudo exportar el PDF.", "error"); }
+}
+
+/** Exporta las páginas del documento (con su página maestra y los números ya puestos) en un solo PDF. */
+export async function exportBookPdf(pageIds?: string[]) {
+  const app = useApp.getState();
+  if (!app.doc) return;
+  try {
+    const doc = app.doc; await ensureAssets(doc);
+    const pages = pdfPages(doc, pageIds); if (!pages.length) return;
+    const r = await encodePdfVector(doc, { pages, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
+    if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${doc.name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
+      app.toast(`PDF de ${pages.length} ${pages.length === 1 ? "página" : "páginas"} exportado${r.textLayers ? `, con ${r.textLayers} textos reales` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
   } catch { app.toast("No se pudo exportar el PDF.", "error"); }
 }
 

@@ -3,7 +3,7 @@ import type { IconPlatform, PlatformId } from "@estudio/document";
 
 /** Estado efímero del espacio Contenido (ADR 0001 §2): nada de esto se guarda en el proyecto. */
 interface ContentUi {
-  tab: "redes" | "iconos";
+  tab: "redes" | "iconos" | "documento";
   platform: PlatformId; formatId: string;
   selectedId: string | null; showSafe: boolean;
   sizePick: string[]; slides: number; carouselFormat: string;

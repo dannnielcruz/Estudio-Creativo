@@ -89,3 +89,10 @@
 .kit-btn { margin-top:var(--sp-2); padding:10px 18px; border-radius:var(--r-pill); font-weight:var(--fw-bold); }
 .ct-check input, .ct-switch input, .ct-sizes legend input { cursor:pointer; }
 .ct-text-tools input[type=color] { width:var(--hit-min); height:var(--hit-min); padding:0; flex:none; }
+
+/* Documento multipágina (M1) */
+.book-master { flex-wrap:wrap; }
+.book-style-edit { display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-2); border-radius:var(--r-md); background:var(--surface2); margin:2px 0 var(--sp-2); }
+.book-table { display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-2); border-radius:var(--r-md); background:var(--surface2); margin-bottom:var(--sp-2); }
+.book-grid { display:grid; gap:2px; max-height:220px; overflow:auto; }
+.book-grid input { min-width:0; width:100%; font-size:var(--fs-sm); } .book-grid input.head { font-weight:var(--fw-bold); }

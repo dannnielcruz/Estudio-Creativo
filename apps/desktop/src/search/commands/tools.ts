@@ -30,6 +30,7 @@ const WORDS: Partial<Record<ToolId, string>> = {
   hand: "mano hand pan desplazar mover vista navegar",
   pen: "pluma pen bezier curvas trazado path dibujar contornos nodos",
   builder: "constructor de formas shape builder unir intersecciones regiones recortar partes borrar region combinar figuras superpuestas dividir formas pathfinder illustrator affinity shape builder tool",
+  ruler: "regla ruler medir distancia angulo medida medicion measure tool longitud pixeles cuanto mide",
   pencil: "lapiz dibujo libre a mano alzada pencil freehand curvas dibujar con el raton blob brush garabato trazo libre",
   direct: "seleccion directa direct selection editar nodos puntos de ancla anchor",
   artboard: "mesa de trabajo artboard frame pagina lienzo",

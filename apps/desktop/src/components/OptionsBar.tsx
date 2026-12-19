@@ -57,6 +57,7 @@ function OptionsBarInner() {
     text: "Haz clic en el lienzo para añadir texto.",
     zoom: "Clic para acercar, Alt+clic para alejar.",
     hand: "Arrastra para mover la vista. También: barra espaciadora.",
+    ruler: "Arrastra para medir: distancia, ángulo y desplazamientos (Mayús = ángulos de 45°). La medida se queda hasta la siguiente.",
     eyedropper: "Clic toma el color de la imagen como color principal; Alt+clic, como color de fondo.",
     bucket: "Clic rellena la zona contigua de la capa activa con el color principal.",
     gradient: "Arrastra para trazar el degradado del color principal al de fondo.",

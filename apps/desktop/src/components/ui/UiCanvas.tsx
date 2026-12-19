@@ -9,6 +9,9 @@ import {
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
 import { commitUi, createNode, duplicateSelection, endPreviewUi, getUi, layoutPage, previewUi } from "../../uiActions";
+import { useGuides } from "../../guideStore";
+import { Rulers, GuideLines, RULER } from "../Rulers";
+import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../../guideDrag";
 import { boundsOfLayouts, findIn, frameAt, isInstanceChild, pathTo } from "../../uiGeometry";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -19,6 +22,7 @@ const HANDLES: { id: Handle; fx: number; fy: number; cursor: string }[] = [
 ];
 
 type Drag =
+  | GuideDrag
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; ids: string[]; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; moved: boolean }
   | { kind: "resize"; id: string; handle: Handle; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; box0: { x: number; y: number; w: number; h: number }; moved: boolean; ratio: number }
@@ -33,15 +37,15 @@ function boxOf(ls: LNode[], dx: number, dy: number): SnapBox {
   return { x: x0 + dx, y: y0 + dy, w: x1 - x0, h: y1 - y0 };
 }
 /** Cajas de todos los nodos de la página salvo los excluidos y sus descendientes (blancos del imán). */
-function othersOf(layouts: LNode[], exclude: Set<string>): SnapBox[] {
-  const out: SnapBox[] = [];
+function othersOf(layouts: LNode[], exclude: Set<string>, guides: { axis: "x" | "y"; pos: number }[] = []): SnapBox[] {
+  const out: SnapBox[] = guides.map((g) => (g.axis === "x" ? { x: g.pos, y: -1e5, w: 0, h: 2e5 } : { x: -1e5, y: g.pos, w: 2e5, h: 0 }));
   const walk = (l: LNode) => { if (exclude.has(l.id)) return; if (l.node.visible) out.push({ x: l.ax, y: l.ay, w: l.w, h: l.h }); l.children.forEach(walk); };
   layouts.forEach(walk);
   return out;
 }
 
 export function UiCanvas() {
-  const doc = useApp((s) => s.doc); const ui = doc?.ui;
+  const doc = useApp((s) => s.doc); const ui = doc?.ui; const showRulers = useApp((s) => s.showRulers);
   const { mode, tool, sel, pageId, zoom, panX, panY, fitTick, showGrids, editing, hover } = useUi();
   const ref = useRef<HTMLDivElement>(null); const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null); const space = useRef(false);
@@ -115,6 +119,7 @@ export function UiCanvas() {
     const p = toDoc(e);
     if (e.button === 1 || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
     if (e.button !== 0) return;
+    if (showRulers) { const g = guideDragFromTarget(e.target, p, true); if (g) { drag.current = g; return; } }
     if (mode === "design" && ["frame", "rect", "ellipse", "text"].includes(tool)) {
       const hit = hitTest(layouts, p.x, p.y, { deep: true });
       const container = hit ? frameAt(layouts, p.x, p.y) : null;
@@ -139,6 +144,7 @@ export function UiCanvas() {
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; const p = toDoc(e);
     if (!d) { const h = hitTest(layouts, p.x, p.y, { deep: mode === "inspect", skipLocked: false })?.id ?? null; if (h !== hover) useUi.getState().setHover(h); return; }
+    if (d.kind === "guide") { const scr = { x: e.clientX - svgRef.current!.getBoundingClientRect().left, y: e.clientY - svgRef.current!.getBoundingClientRect().top }; moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); return; }
     if (d.kind === "pan") { useUi.getState().setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy }); return; }
     if (d.kind === "marquee") { setRubber({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) }); return; }
     if (d.kind === "create") { const b = dragBox(d.start, p, e.shiftKey && d.type !== "text", fromCenter(e)); setRubber({ x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), w: Math.abs(b.x1 - b.x0), h: Math.abs(b.y1 - b.y0) }); return; }
@@ -152,7 +158,7 @@ export function UiCanvas() {
       const movers = ids.map((id) => findIn(d.layouts0, id)).filter((l): l is LNode => !!l);
       const free = movers.length === ids.length && ids.every((id) => !(d.ui0.nodes[id]?.parentId && d.ui0.nodes[d.ui0.nodes[id].parentId!]?.layout));
       if (free && movers.length && !(e.ctrlKey || e.metaKey)) {
-        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids)), 6 / zoom);
+        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
         dx += sn.dx; dy += sn.dy; setGuides(sn.guides);
       } else setGuides([]);
       previewUi(() => {
@@ -183,7 +189,7 @@ export function UiCanvas() {
         const auto0 = !!(n0?.parentId && d.ui0.nodes[n0.parentId]?.layout);
         if (n0 && l0 && !auto0 && !(e.shiftKey && hd.length === 2) && !(e.ctrlKey || e.metaKey)) {
           const ox = l0.ax - n0.x, oy = l0.ay - n0.y;
-          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id])), 6 / zoom);
+          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id]), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
           x += sn.l; w += sn.r - sn.l; y += sn.t; h += sn.b - sn.t; setGuides(sn.guides);
         } else setGuides([]);
       }
@@ -202,6 +208,7 @@ export function UiCanvas() {
     const d = drag.current; drag.current = null; const p = toDoc(e); setGuides([]);
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
     if (!d) return;
+    if (d.kind === "guide") { endGuideDrag(d); return; }
     if (d.kind === "marquee") {
       setRubber(null);
       if (Math.hypot(p.x - d.start.x, p.y - d.start.y) * zoom > 4) {
@@ -275,6 +282,7 @@ export function UiCanvas() {
         <rect width="100%" height="100%" fill="url(#ui-dots)" />
         <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>
           <defs dangerouslySetInnerHTML={{ __html: markup.defs }} />
+          {showRulers && <GuideLines guides={doc?.guides ?? []} zoom={zoom} />}
           <g dangerouslySetInnerHTML={{ __html: markup.body }} />
           {/* nombres de las pantallas */}
           {layouts.map((l) => (
@@ -340,6 +348,7 @@ export function UiCanvas() {
           {rubber && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} fill="var(--accent-soft)" stroke={accent} strokeWidth={1 * k} pointerEvents="none" />}
         </g>
       </svg>
+      {showRulers && <div className="ui-rulers" onPointerDown={(e) => { if (e.button !== 0) return; const g = guideDragFromTarget(e.target, toDoc(e), true); if (!g) return; svgRef.current?.setPointerCapture(e.pointerId); drag.current = g; }}><Rulers zoom={zoom} panX={panX} panY={panY} width={0} height={0} free /></div>}
       {editL && <TextEditor l={editL} zoom={zoom} panX={panX} panY={panY} />}
       {layouts.length === 0 && <div className="ui-empty"><b>Esta página está vacía</b><span>Elige la herramienta Frame (F) y dibuja una pantalla, o inserta un dispositivo desde el panel derecho.</span></div>}
     </div>

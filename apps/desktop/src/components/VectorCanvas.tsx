@@ -3,7 +3,7 @@ import { wheelDelta, zoomFactor } from "../wheel";
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addArtboard, addLayer, anchor, applyShapeBuilder, builderRegions, regionAtPoint, shapeToPath, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
+  addArtboard, addLayer, anchor, snapRect, applyShapeBuilder, builderRegions, regionAtPoint, shapeToPath, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
   pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
   type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
 } from "@estudio/document";
@@ -12,6 +12,12 @@ import { useVector, type NodeRef } from "../vectorStore";
 import { useBuilder } from "../builderStore";
 import { TextEditor } from "./TextEditor";
 import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
+import { MeasureOverlay } from "./MeasureOverlay";
+import { useMeasure } from "../measureStore";
+import { snap45 } from "../dragMods";
+import { snapDoc } from "../guideStore";
+import { Rulers, GuideLines, RULER } from "./Rulers";
+import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
 import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
 
@@ -30,6 +36,8 @@ type Drag =
   | { kind: "pen"; index: number }
   | { kind: "pencil"; pts: Pt[] }
   | { kind: "builder" }
+  | { kind: "measure" }
+  | GuideDrag
   | { kind: "artboard-new"; start: Pt }
   | { kind: "artboard-move"; id: string; start: Pt; ox: number; oy: number; moved: boolean };
 
@@ -56,7 +64,6 @@ export function VectorCanvas() {
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
-  const snapLines = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
   const space = useRef(false);
   const raf = useRef(0);
   const [cursorPt, setCursorPt] = useState<Pt | null>(null);
@@ -117,6 +124,8 @@ export function VectorCanvas() {
 
   useViewCommands((op) => { if (op === "fit") fit(); else if (viewport.current) zoomAroundCenter(viewport.current, op, 64); });
   const builder = useBuilder();
+  const st_showRulers = useApp((a) => a.showRulers);
+  const snapRef = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
   // Constructor de formas: recalcula las regiones al cambiar la selección o el documento
   useEffect(() => {
     const b = useBuilder.getState();
@@ -187,6 +196,7 @@ export function VectorCanvas() {
       }
       if (mod) return;
       if (e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); st.setTool("builder"); return; }
+      if (e.shiftKey && e.key.toLowerCase() === "i") { e.preventDefault(); st.setTool("ruler"); return; }
       const map: Record<string, "move" | "direct" | "pen" | "pencil" | "shape" | "text" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", n: "pencil", u: "shape", t: "text", o: "artboard", h: "hand", z: "zoom" };
       const next = map[e.key.toLowerCase()];
       if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
@@ -250,6 +260,7 @@ export function VectorCanvas() {
     }
     if (e.button !== 0) return;
     const p = toDoc(e); const scr = scrOf(e); const doc0 = st.doc!;
+    if (st.showRulers) { const g = guideDragFromTarget(e.target, p, true); if (g) { drag.current = g; return; } }
     const tol = 6 / view.zoom;
 
     if (tool === "zoom") { zoomAt(e.altKey ? 1 / 1.5 : 1.5, scr.x, scr.y); return; }
@@ -323,6 +334,7 @@ export function VectorCanvas() {
       drag.current = { kind: "shape", id: layer.id, x0: p.x, y0: p.y }; return;
     }
 
+    if (tool === "ruler") { useMeasure.getState().set({ a: { x: p.x, y: p.y }, b: { x: p.x, y: p.y } }); drag.current = { kind: "measure" }; return; }
     if (tool === "builder") {
       const b = useBuilder.getState();
       if (b.ids.length < 2) { st.toast("Selecciona al menos dos formas o trazados para usar el Constructor de formas.", "info"); return; }
@@ -359,6 +371,8 @@ export function VectorCanvas() {
       else setHover("crosshair");
       return;
     }
+    if (d.kind === "measure") { const m = useMeasure.getState(); if (m.a) { let b = { x: p.x, y: p.y }; if (e.shiftKey) { const [sx, sy] = snap45(b.x - m.a.x, b.y - m.a.y); b = { x: m.a.x + sx, y: m.a.y + sy }; } m.set({ a: m.a, b }); } return; }
+    if (d.kind === "guide") { moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); snapRef.current = { x: null, y: null }; return; }
     if (d.kind === "pan") { st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false }); return; }
     if (d.kind === "textbox") {
       if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
@@ -367,19 +381,18 @@ export function VectorCanvas() {
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
       if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
       if (Math.abs(dx) + Math.abs(dy) > 0.5) d.moved = true;
-      snapLines.current = { x: null, y: null };
-      if (st.snapEdges && Math.hypot(dx, dy) * view.zoom > 3) {
+      snapRef.current = { x: null, y: null };
+      const sb = st.showRulers || (st.snapEdges && Math.hypot(dx, dy) * view.zoom > 3) ? selectionBox(d.startDoc, d.ids) : null;
+      if (sb && st.showRulers) { const sn = snapRect(snapDoc(d.startDoc), { x: sb.x + dx, y: sb.y + dy, width: sb.width, height: sb.height }, 6 / view.zoom); dx += sn.dx; dy += sn.dy; snapRef.current = { x: sn.x, y: sn.y }; }
+      else if (sb) {
         // Imán al borde y al centro de las mesas de trabajo; se suelta tirando un poco más allá.
-        const sb = selectionBox(d.startDoc, d.ids);
-        if (sb) {
-          const tol = 8 / view.zoom; let best: { dx: number; dy: number } = { dx: 0, dy: 0 }; let bx: number | null = null, by: number | null = null;
-          const mx = [sb.x + dx, sb.x + dx + sb.width / 2, sb.x + dx + sb.width], my = [sb.y + dy, sb.y + dy + sb.height / 2, sb.y + dy + sb.height];
-          for (const ab of d.startDoc.artboards) {
-            for (const t of [ab.x, ab.x + ab.width / 2, ab.x + ab.width]) for (const e of mx) { const dd = t - e; if (Math.abs(dd) <= tol && (bx === null || Math.abs(dd) < Math.abs(best.dx))) { best.dx = dd; bx = t; } }
-            for (const t of [ab.y, ab.y + ab.height / 2, ab.y + ab.height]) for (const e of my) { const dd = t - e; if (Math.abs(dd) <= tol && (by === null || Math.abs(dd) < Math.abs(best.dy))) { best.dy = dd; by = t; } }
-          }
-          dx += best.dx; dy += best.dy; snapLines.current = { x: bx, y: by };
+        const tol = 8 / view.zoom; const best = { dx: 0, dy: 0 }; let bx: number | null = null, by: number | null = null;
+        const mx = [sb.x + dx, sb.x + dx + sb.width / 2, sb.x + dx + sb.width], my = [sb.y + dy, sb.y + dy + sb.height / 2, sb.y + dy + sb.height];
+        for (const ab of d.startDoc.artboards) {
+          for (const t of [ab.x, ab.x + ab.width / 2, ab.x + ab.width]) for (const e of mx) { const dd = t - e; if (Math.abs(dd) <= tol && (bx === null || Math.abs(dd) < Math.abs(best.dx))) { best.dx = dd; bx = t; } }
+          for (const t of [ab.y, ab.y + ab.height / 2, ab.y + ab.height]) for (const e of my) { const dd = t - e; if (Math.abs(dd) <= tol && (by === null || Math.abs(dd) < Math.abs(best.dy))) { best.dy = dd; by = t; } }
         }
+        dx += best.dx; dy += best.dy; snapRef.current = { x: bx, y: by };
       }
       st.preview(() => translateLayers(d.startDoc, d.ids, dx, dy));
     } else if (d.kind === "scale") {
@@ -453,6 +466,7 @@ export function VectorCanvas() {
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current; drag.current = null; if (!d) return;
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
+    if (d.kind === "measure") return;
     if (d.kind === "textbox") {
       const dr = useTextEdit.getState().draft; useTextEdit.setState({ draft: null });
       const defaults = { color: typeof vs.style.fill === "string" ? vs.style.fill : "#111111", fontSize: 48 };
@@ -460,7 +474,8 @@ export function VectorCanvas() {
       if (d.moved && dr && Math.abs(dr.x1 - dr.x0) >= MIN_BOX) beginTextAt(Math.min(dr.x0, dr.x1), Math.min(dr.y0, dr.y1), defaults, Math.abs(dr.x1 - dr.x0), sel1);
       else beginTextAt(d.x0, d.y0 - 30, defaults, undefined, sel1);
     }
-    else if (d.kind === "move") { if (d.moved) st.endPreview("Mover"); }
+    else if (d.kind === "guide") endGuideDrag(d);
+    else if (d.kind === "move") { snapRef.current = { x: null, y: null }; if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "scale") st.endPreview("Cambiar tamaño");
     else if (d.kind === "pencil") {
       vs.setDraft(null);
@@ -557,8 +572,6 @@ export function VectorCanvas() {
       <canvas ref={canvas} className="vcanvas" style={{ width: "100%", height: "100%" }} />
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} frameId={(() => { const l = v.sel.length === 1 ? doc.layers.find((x) => x.id === v.sel[0]) : null; return l?.kind === "text" ? l.id : null; })()} />
       <svg className="voverlay" width={size.w} height={size.h} data-testid="vector-overlay">
-        {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x * view.zoom + view.panX} x2={snapLines.current.x * view.zoom + view.panX} y1={0} y2={size.h} />}
-        {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y * view.zoom + view.panY} y2={snapLines.current.y * view.zoom + view.panY} x1={0} x2={size.w} />}
         {doc.artboards.map((ab) => {
           const p = toScr({ x: ab.x, y: ab.y });
           return (
@@ -571,6 +584,10 @@ export function VectorCanvas() {
         {/* contorno de las capas seleccionadas */}
         <g transform={docT}>
           {selLayers.map((l) => <path key={l.id} d={pathToD(l.subpaths)} transform={`translate(${l.x} ${l.y})`} className="sel-outline" vectorEffect="non-scaling-stroke" />)}
+          {tool === "ruler" && <MeasureOverlay zoom={view.zoom} />}
+          {st_showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
+          {snapRef.current.x !== null && <line className="snap-line" x1={snapRef.current.x} x2={snapRef.current.x} y1={-50000} y2={50000} vectorEffect="non-scaling-stroke" />}
+          {snapRef.current.y !== null && <line className="snap-line" y1={snapRef.current.y} y2={snapRef.current.y} x1={-50000} x2={50000} vectorEffect="non-scaling-stroke" />}
           {draft && <path d={draftD} className="draft-path" vectorEffect="non-scaling-stroke" />}
           {tool === "builder" && builder.regions.map((r) => {
             const on = builder.picked.includes(r.id), hov = builder.hover === r.id && !builder.picked.length;
@@ -619,6 +636,7 @@ export function VectorCanvas() {
         {marquee && (() => { const a = toScr(marquee); return <rect x={a.x} y={a.y} width={marquee.width * view.zoom} height={marquee.height * view.zoom} className="marquee" />; })()}
         {ghost && (() => { const a = toScr(ghost); return <rect x={a.x} y={a.y} width={ghost.width * view.zoom} height={ghost.height * view.zoom} className="marquee" />; })()}
       </svg>
+      {st_showRulers && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} free />}
       <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.artboards.length} mesa{doc.artboards.length === 1 ? "" : "s"}</span>
         <span>{cursorPt ? `${cursorPt.x}, ${cursorPt.y}` : ""}</span>

@@ -166,6 +166,7 @@ export default function App() {
         if (ids.length) { const o = e.key === "0" ? 1 : +e.key / 10; st.commit("Opacidad", (d) => ids.reduce((acc, id) => updateLayer(acc, id, { opacity: o }), d)); return; }
       }
       if (k === "e" && e.shiftKey && st.workspace === "foto") { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(st.wsUi.foto.tool); st.setTool(g[(cur + 1) % g.length]); return; }
+      if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
       if (KEYS[k]) st.setTool(KEYS[k]);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);

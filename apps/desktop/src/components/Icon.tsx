@@ -66,6 +66,7 @@ const P: Record<string, string> = {
   redeye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 100 6 3 3 0 000-6z",
   smudge: "M5 17c3-8 8-12 14-12-1 6-5 11-13 13 M8 14l3 3",
   dodge: "M12 3a9 9 0 100 18 9 9 0 000-18z M12 3v18 M12 3a9 9 0 010 18",
+  ruler: "M3 17L17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2",
   eyedropper: "M15 4l5 5-3 3-5-5z M12 7L4 15v5h5l8-8 M6 18l-1 1",
   bucket: "M5 11l7-7 8 8-7 7z M5 11h15 M20 17a1.5 1.5 0 1 0 .01 0 M4 21h5",
   gradient: "M4 5h16v14H4z M4 9h16 M4 13h16 M4 17h16",

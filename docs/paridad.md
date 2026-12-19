@@ -88,6 +88,7 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 | Pluma, nodos, formas, booleanos con Bézier, degradados lineal/radial, alinear, grupos, mesas, texto, texto en trazado, trazo punteado | 6    | ✅                                 | A   |        |
 | Estilos de capa, máscara de recorte, SVG exportado con recorte/efectos, vectorizar imagen                                             | 5    | ✅                                 | A   |        |
 | Constructor de formas (Shape Builder): unir o borrar regiones de formas superpuestas                                                  | 4    | ✅ (ADR 0037)                      | A   | V2     |
+| Reglas y guías con imán en Vector, UI y Motion; herramienta Regla (medir)                                                             | 8    | ✅ (ADR 0038)                      | A   | T2     |
 | Desplazar trazado (offset)                                                                                                            | 5    | ❌                                 | A   | V1     |
 | Contorno de trazo (outline stroke)                                                                                                    | 5    | ❌                                 | A   | V1     |
 | Simplificar trazado, suavizar, unir/cortar nodos                                                                                      | 5    | ❌                                 | A   | V1     |

@@ -11,7 +11,7 @@ import { NumField } from "./fields";
 
 const TRIGGERS: { id: Interaction["trigger"]; label: string }[] = [{ id: "click", label: "Al hacer clic" }, { id: "hover", label: "Al pasar el cursor" }, { id: "after", label: "Después de un tiempo" }];
 const TRANSITIONS: { id: TransitionType; label: string }[] = [
-  { id: "instant", label: "Instantánea" }, { id: "dissolve", label: "Disolver" }, { id: "slide-left", label: "Deslizar a la izquierda" }, { id: "slide-right", label: "Deslizar a la derecha" }, { id: "slide-up", label: "Deslizar hacia arriba" }, { id: "slide-down", label: "Deslizar hacia abajo" },
+  { id: "instant", label: "Instantánea" }, { id: "dissolve", label: "Disolver" }, { id: "slide-left", label: "Deslizar a la izquierda" }, { id: "slide-right", label: "Deslizar a la derecha" }, { id: "slide-up", label: "Deslizar hacia arriba" }, { id: "slide-down", label: "Deslizar hacia abajo" }, { id: "smart", label: "Animación inteligente" },
 ];
 
 export function UiProtoPanel() {

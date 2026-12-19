@@ -2,9 +2,10 @@ import { copyOnDrop } from "../../dragMods";
 import { useRef, useState } from "react";
 import {
   addColorStyle, addEffectStyle, addMode, addPage, colorIn, removeMode, renameMode, setActiveMode, setColorInMode, tokensCss, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
-  updateColorStyle, nodesUsingStyle, renameComponent, type Harmony, type LNode, type UiNode, type UiData,
+  updateColorStyle, nodesUsingStyle, renameComponent, ensureLibraryId, buildLibrary, parseLibrary, importLibrary, type Harmony, type LNode, type UiNode, type UiData,
 } from "@estudio/document";
 import { findIn } from "../../uiGeometry";
+import { pickFiles, saveFile } from "../../platform";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
 import { commitUi, createComponentFromSelection, dropNode, getUi, layoutPage, patchSelection } from "../../uiActions";
@@ -110,7 +111,43 @@ function ComponentsList() {
         ))}
       </ul>
       {void renameComponent}
+      <LibraryActions />
     </Section>
+  );
+}
+
+/** Publicar los componentes y estilos como biblioteca (.estudio-lib) e importarla en otros proyectos. */
+function LibraryActions() {
+  const doc = useApp((s) => s.doc)!; const ui = doc.ui!; const toast = useApp((s) => s.toast);
+  const imported = [...new Set(Object.values(ui.components).filter((c) => c.source).map((c) => c.source!.lib))].length;
+  const publish = async () => {
+    const withId = ensureLibraryId(ui);
+    if (withId !== ui) commitUi("Identidad de biblioteca", (u) => ensureLibraryId(u));
+    const lib = buildLibrary(withId, doc.assets, doc.name || "Biblioteca");
+    if (!lib || !lib.components.length) { toast("Crea al menos un componente propio para publicar una biblioteca.", "error"); return; }
+    const blob = new Blob([JSON.stringify(lib)], { type: "application/json" });
+    if (await saveFile({ blob, defaultName: `${doc.name || "biblioteca"}.estudio-lib`, filterName: "Biblioteca de Estudio Creativo", extensions: ["estudio-lib", "json"] }))
+      toast(`Biblioteca publicada: ${lib.components.length} componentes y ${lib.styles.colors.length + lib.styles.texts.length + lib.styles.effects.length} estilos.`);
+  };
+  const load = async () => {
+    const [f] = await pickFiles(".estudio-lib,.json"); if (!f) return;
+    let lib; try { lib = parseLibrary(JSON.parse(await f.text())); } catch { lib = null; }
+    if (!lib) { toast("Ese archivo no es una biblioteca válida (o es de una versión más nueva).", "error"); return; }
+    let msg = "";
+    useApp.getState().commit("Importar biblioteca", (d) => {
+      if (!d.ui) return d; const r = importLibrary(d.ui, lib!);
+      const assets = { ...d.assets }; for (const [id, a] of Object.entries(r.assets)) if (!assets[id]) assets[id] = a;
+      msg = `«${lib!.name}»: ${r.added} componentes nuevos, ${r.updated} actualizados${r.styles ? `, ${r.styles} estilos` : ""}.`;
+      return { ...d, assets, ui: r.ui };
+    });
+    if (msg) toast(msg);
+  };
+  return (
+    <div className="btn-row wrap" data-testid="ui-library">
+      <button className="btn sm" onClick={() => void publish()} title="Guarda tus componentes y estilos en un archivo para usarlos en otros proyectos" data-act="lib-publish">Publicar biblioteca</button>
+      <button className="btn sm" onClick={() => void load()} title="Trae componentes y estilos de otro proyecto; si ya los tienes, se actualizan" data-act="lib-import">Importar biblioteca</button>
+      {imported > 0 && <span className="hint small">{imported} {imported === 1 ? "biblioteca importada" : "bibliotecas importadas"}</span>}
+    </div>
   );
 }
 

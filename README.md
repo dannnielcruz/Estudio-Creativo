@@ -75,6 +75,7 @@ V mover · M selección · L lazo · W varita · B pincel · E borrador · G deg
 - [ADR 0004 — Capas de pintura como versiones con parches](docs/adr/0004-versiones-de-pintura-con-parches.md).
 - [ADR 0006 — Imágenes con IA: proveedor intercambiable, llave propia en el llavero](docs/adr/0006-imagenes-con-ia-proveedor-propio.md).
 - [ADR 0007 — Contenido (redes e íconos) y kit de marca](docs/adr/0007-contenido-y-kit-de-marca.md): dónde vive cada función y por qué no hay un formato de dibujo nuevo.
+- [ADR 0051 — Documento multipágina, UI/Web responsivo, Smart Animate y bibliotecas compartidas](docs/adr/0051-documento-multipagina-ui-web-responsivo-smart-animate-bibliotecas.md).
 - [ADR 0005 — Sistema de diseño «Tinta y luz»](docs/adr/0005-sistema-de-diseno-tinta-y-luz.md) y su guía en [docs/diseno/tinta-y-luz.md](docs/diseno/tinta-y-luz.md) (tokens, movimiento, atajos, contraste AA en [docs/diseno/contraste.md](docs/diseno/contraste.md)).
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 

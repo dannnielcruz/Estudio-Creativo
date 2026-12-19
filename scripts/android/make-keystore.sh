@@ -5,7 +5,7 @@ set -euo pipefail
 OUT="${1:-$HOME/estudio-android-firma}"
 mkdir -p "$OUT"; cd "$OUT"
 [ ! -e estudio-release.jks ] || { echo "Ya existe $OUT/estudio-release.jks; no se sobrescribe."; exit 1; }
-PW=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)
+PW=$(openssl rand -hex 16)
 keytool -genkeypair -keystore estudio-release.jks -alias estudio -keyalg RSA -keysize 2048 -validity 10000 \
   -storepass "$PW" -keypass "$PW" -dname "CN=Estudio Creativo, O=Estudio Creativo"
 umask 077

@@ -82,7 +82,7 @@ pub async fn app_update_check(app: AppHandle) -> Result<Option<UpdateInfo>, Stri
     }
     let m = fetch_manifest().await?;
     let local = app.package_info().version.to_string();
-    Ok(is_newer(&m.version, &local).then(|| UpdateInfo { version: m.version, notes: m.notes }))
+    Ok(is_newer(&m.version, &local).then_some(UpdateInfo { version: m.version, notes: m.notes }))
 }
 
 /// Descarga el APK de `version` (emite `app-update-progress` 0..1) y comprueba su SHA-256.

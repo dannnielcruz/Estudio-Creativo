@@ -18,6 +18,6 @@ Dani quiere usar Estudio en una Galaxy Tab S9 Ultra (14,6″, ~1480×924 dp, S P
 
 ## Consecuencias
 
-- No se pudo compilar el APK en la sesión de desarrollo (sin SDK/NDK ni acceso a `dl.google.com`): el código Rust se comprobó en escritorio y la entrada táctil con pruebas unitarias y E2E sintéticas. La primera compilación real puede pedir pequeños ajustes.
+- El APK de depuración arm64 se compila de verdad (JDK 17, SDK 35, NDK 27; ~190 MB, minSdk 26). No se ha probado en un dispositivo ni en emulador: la entrada táctil se validó con pruebas unitarias y E2E sintéticas.
 - Límites de la v1: sin cuentas de nube por OAuth (usa el selector de archivos del sistema), sin abrir `.estudio` desde el explorador de archivos con un toque, llaves de IA solo durante la sesión, sin atajos de teclado en pantalla (hay teclado Bluetooth: funcionan), Motion y Video sin gestos propios (solo con dedo/lápiz como puntero).
 - Mover la vista con un dedo en lugar de dibujar es la opción por defecto para que la palma o un dedo suelto no manchen el lienzo; el interruptor del dock lo cambia.

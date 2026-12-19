@@ -24,6 +24,7 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
 
     // Instancia única: un segundo arranque (p. ej. doble clic en otro .estudio) entrega sus

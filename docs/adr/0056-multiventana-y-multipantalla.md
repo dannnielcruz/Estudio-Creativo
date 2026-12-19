@@ -1,6 +1,6 @@
 # ADR 0056 — Multiventana y multipantalla
 
-**Estado:** propuesta (2026-12-19). Bloque A (multiventana en escritorio) en implementación; B, C y D siguen condicionados a lo que dice cada sección.
+**Estado:** aceptada (2026-12-19). Bloques A y B implementados (`docs/multiventana.md`); C y D en curso.
 
 ## Contexto
 
@@ -12,7 +12,7 @@ Dani propone trabajar con varias pantallas: (1) el mismo proyecto en dos ventana
 
 El documento es **inmutable** (cada edición crea un objeto nuevo y reutiliza por referencia lo que no cambió). Eso hace barata la diferencia entre dos estados y permite replicar por **parches**, no por copias enteras.
 
-- **Anfitrión por proyecto.** La primera ventana que abre un proyecto es su *anfitrión*: conserva el `History` canónico, el autoguardado y la sesión de medios. Las demás ventanas del mismo proyecto son *espejos*: tienen su propio store de interfaz (modo, herramienta, vista, selección, paneles) pero el documento y el historial se sincronizan.
+- **Anfitrión por proyecto.** La primera ventana que abre un proyecto es su _anfitrión_: conserva el `History` canónico, el autoguardado y la sesión de medios. Las demás ventanas del mismo proyecto son _espejos_: tienen su propio store de interfaz (modo, herramienta, vista, selección, paneles) pero el documento y el historial se sincronizan.
 - **Parche = diferencia por referencia.** Tras cada `commit`/`endPreview`, la ventana que editó calcula `diff(anterior, nuevo)` a nivel de capas por id y de rebanadas de primer nivel (`ui`, `timeline`, `groups`, `assets`…), y envía solo eso con la revisión base. El anfitrión lo aplica sobre su documento actual (fusión por capa: dos ventanas editando capas distintas no se pisan; la misma capa = gana la última), lo agrega a su historial con la etiqueta original y difunde el parche canónico con número de secuencia. Los espejos aplican el flujo ordenado del anfitrión.
 - **Deshacer/rehacer son globales.** Ctrl+Z en cualquier ventana pide al anfitrión mover el historial y todos reciben el estado resultante. Así el historial es uno solo y coherente.
 - **Vista previa en vivo (arrastres) no se replica** hasta soltar, salvo que se pida: se envía a ~15 Hz solo la capa activa si la otra ventana la muestra. En la v1, al soltar.
@@ -28,15 +28,15 @@ Cada proyecto tiene su anfitrión y su canal propio (`session` = id de proyecto)
 
 ### C — Tablet con monitor externo (investigar antes de construir)
 
-En Android, Tauri aloja **una** actividad con un WebView: no hay multiventana. La segunda pantalla exige un plugin nativo (Kotlin) que cree una `Presentation` sobre el `Display` externo con su propio WebView que carga la misma interfaz en modo *visor*. Reutiliza el protocolo de este ADR: la tablet es anfitriona y la Presentation es un espejo que recibe parches; para el modo tableta gráfica la tablet muestra una superficie de entrada (con presión, inclinación y botón del S Pen) y envía los eventos de puntero por el canal al lienzo del monitor. Latencia esperada: del orden de un par de fotogramas (unos 20–40 ms) porque el pase WebView→plugin→WebView es local al dispositivo. Lo que no se sabe sin dispositivo: si el WebView de la Presentation comparte el esquema de recursos de Tauri, y el comportamiento exacto en DeX (que trata el monitor como escritorio, no como `Display` de Presentation). Se hace primero un prototipo mínimo (monitor espejo) y se mide en la Tab S9 Ultra antes de seguir. Hasta entonces: no construir.
+En Android, Tauri aloja **una** actividad con un WebView: no hay multiventana. La segunda pantalla exige un plugin nativo (Kotlin) que cree una `Presentation` sobre el `Display` externo con su propio WebView que carga la misma interfaz en modo _visor_. Reutiliza el protocolo de este ADR: la tablet es anfitriona y la Presentation es un espejo que recibe parches; para el modo tableta gráfica la tablet muestra una superficie de entrada (con presión, inclinación y botón del S Pen) y envía los eventos de puntero por el canal al lienzo del monitor. Latencia esperada: del orden de un par de fotogramas (unos 20–40 ms) porque el pase WebView→plugin→WebView es local al dispositivo. Lo que no se sabe sin dispositivo: si el WebView de la Presentation comparte el esquema de recursos de Tauri, y el comportamiento exacto en DeX (que trata el monitor como escritorio, no como `Display` de Presentation). Se hace primero un prototipo mínimo (monitor espejo) y se mide en la Tab S9 Ultra antes de seguir. Hasta entonces: no construir.
 
-### D — Tablet como tableta gráfica de la Mac por red local (solo evaluación; no se construye)
+### D — Tablet como tableta gráfica de la Mac/PC por red local o USB
 
-Es viable *dentro de nuestra app* (no como controlador del sistema): la tablet envía por WebSocket sobre Wi‑Fi local los eventos del S Pen (posición, presión, inclinación) y la app de la Mac los inyecta como punteros en el lienzo. Costes y límites: latencia de Wi‑Fi de ~5–20 ms con picos impredecibles (USB-tethering baja y estabiliza), hay que emparejar dispositivos (código de un uso y cifrado, para no aceptar entrada de cualquiera en la red), y no sirve fuera de Estudio Creativo (no hay controlador de sistema como el de Wacom). Recomendación: no construir ahora; si se decide, reutilizar el `Channel` con un transporte WebSocket y el mismo modo "superficie de entrada" de C. Pendiente de la respuesta de Dani.
+Es viable _dentro de nuestra app_ (no como controlador del sistema): la tablet envía por WebSocket sobre Wi‑Fi local los eventos del S Pen (posición, presión, inclinación) y la app de la Mac los inyecta como punteros en el lienzo. Costes y límites: latencia de Wi‑Fi de ~5–20 ms con picos impredecibles (USB-tethering baja y estabiliza), hay que emparejar dispositivos (código de un uso y cifrado, para no aceptar entrada de cualquiera en la red), y no sirve fuera de Estudio Creativo (no hay controlador de sistema como el de Wacom). Se construye después de A–C reutilizando el `Channel` con un transporte WebSocket y el mismo modo "superficie de entrada" de C. Dani respondió (2026-12-19) que quiere **todos los modos posibles y que el usuario elija**: por eso D sí entra en el plan, después de A–C, con una prueba de latencia previa y un selector de modo («monitor externo», «tableta gráfica del equipo», «espejo»).
 
 ## Consecuencias
 
-- Una sola fuente de verdad por proyecto; la edición simultánea es en realidad *alterna* (una persona, dos pantallas), así que la fusión por capa basta; no se implementa CRDT.
+- Una sola fuente de verdad por proyecto; la edición simultánea es en realidad _alterna_ (una persona, dos pantallas), así que la fusión por capa basta; no se implementa CRDT.
 - El E2E de multiventana corre con dos páginas en un contexto de Playwright (BroadcastChannel); el transporte de Tauri se valida con prueba de humo manual en Mac/Windows (no hay GTK/ventanas reales en CI de Linux).
 - `.estudio` no cambia (no se sube versión).
 - Android multiventana (DeX con dos ventanas de la app) queda fuera: depende de Tauri mobile.

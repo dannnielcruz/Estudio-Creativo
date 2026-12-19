@@ -16,6 +16,8 @@ import { useSchool } from "../school/schoolStore";
 import { modeWave } from "../chrome/modeWave";
 import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
+import { openInNewWindow, useSession } from "../multiwin/session";
+import { sendSelectionTo, useXfer } from "../multiwin/xfer";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -74,6 +76,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const [beat, setBeat] = useState(false);
   const doExport = (t: "png" | "jpg" | "tiff" | "pdf") => { setBeat(true); play("export"); window.setTimeout(() => setBeat(false), 1500); onExport(t); };
   const doSave = () => { play("save"); onSave(); };
+  const windows = useSession((s) => s.windows);
+  const others = useXfer((s) => s.others).filter((o) => o.docId && o.docId !== doc?.id);
   return (
     <header className="topbar">
       <button className="brand" onClick={goHome} title="Inicio">
@@ -110,6 +114,12 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <button className="btn" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
+            <Menu testid="window-menu" trigger={<><Icon name="layout" size={16} /> Ventana{windows > 1 && <span className="win-count" data-testid="win-count">{windows}</span>}</>}
+              items={[
+                ...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })),
+                ...(others.length ? [{ label: "", sep: true, onClick: () => {} }] : []),
+                ...others.map((o) => ({ label: `Enviar capas a «${o.name}»`, testid: `send-to-${o.id}`, onClick: () => void sendSelectionTo(o.id) })),
+              ]} />
             <SaveStatus />
             <button className={"btn" + (glow ? " glow" : "")} onClick={doSave}><Icon name="save" size={16} /> Guardar</button>
             {desktopFiles() && (

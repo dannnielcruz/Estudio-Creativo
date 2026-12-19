@@ -17,6 +17,7 @@ mod remote;
 #[cfg(test)]
 mod testmock;
 mod updater;
+mod windows;
 
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
@@ -63,6 +64,7 @@ pub fn run() {
         .manage(opener::Pending::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
+            windows::open_window,
             opener::take_pending_opens,
             fonts::system_fonts,
             fonts::font_file,

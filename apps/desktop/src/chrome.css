@@ -307,3 +307,5 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
   .beat-ico.on, .layers li.dropped, .layer-group.dropped { animation: none; }
   .thumb-modes i.on { transform: none; }
 }
+
+.win-count { margin-left: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent, #6d5efc); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }

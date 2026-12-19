@@ -6,6 +6,8 @@ export * from "./filters";
 export * from "./retouch";
 export * from "./heal";
 export * from "./history";
+export * from "./sync";
+export * from "./transfer";
 export * from "./serialize";
 export * from "./presets";
 export * from "./lens";

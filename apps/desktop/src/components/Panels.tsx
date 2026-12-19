@@ -1,3 +1,4 @@
+import { xferDragEnd } from "../multiwin/xfer";
 import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
 import { textMetrics } from "../render";
@@ -225,7 +226,7 @@ export function LayersPanel() {
           const l = r.l;
           return (
           <li key={l.id} data-flip={l.id} className={(selIds.includes(l.id) ? "on " : "") + (dragId === l.id ? "dragging " : "") + (r.indent ? "in-group" : "")} draggable
-            onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, copyOnDrop(e))} onClick={(e) => clickLayer(e, l)}>
+            onDragStart={() => setDragId(l.id)} onDragEnd={(e) => void xferDragEnd(e, selIds.includes(l.id) ? selIds : [l.id])} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, copyOnDrop(e))} onClick={(e) => clickLayer(e, l)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>

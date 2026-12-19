@@ -12,3 +12,6 @@ export * from "./css";
 export * from "./svg";
 export * from "./demo";
 export * from "./snap";
+export * from "./html";
+export * from "./smart";
+export * from "./library";

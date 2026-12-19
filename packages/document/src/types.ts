@@ -118,6 +118,8 @@ export interface TextLayer extends LayerBase {
   pathId?: string;
   /** Dónde empieza (según `align`) sobre el trazado, 0–100 % de su longitud. */
   pathOffset?: number;
+  /** Estilo de párrafo (de Contenido) al que está vinculado este texto. */
+  styleId?: string;
 }
 
 export type ShapeType = "rect" | "ellipse" | "line";

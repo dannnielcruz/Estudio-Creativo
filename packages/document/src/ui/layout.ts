@@ -91,6 +91,7 @@ function arrange(rn: RNode, m: Measurer, W: number | null, H: number | null): Ar
   const padH = L.padL + L.padR, padV = L.padT + L.padB;
   const iw = W === null ? null : Math.max(0, W - padH), ih = H === null ? null : Math.max(0, H - padV);
   const mainAvail = row ? iw : ih; let counterAvail = row ? ih : iw;
+  if (L.grid) return arrangeGrid(rn, m, W, H, kids);
   if (L.wrap && mainAvail !== null && n > 0) return arrangeWrap(rn, m, W, H, kids, mainAvail, counterAvail);
   const fillMain = (k: RNode) => (row ? k.node.sizeW : k.node.sizeH) === "fill" && mainAvail !== null;
   const fillCounter = (k: RNode) => (row ? k.node.sizeH : k.node.sizeW) === "fill";
@@ -127,6 +128,41 @@ function arrange(rn: RNode, m: Measurer, W: number | null, H: number | null): Ar
     pos += ms + gap;
   });
   return { w: W ?? (row ? mainDim : counterDim) + padH, h: H ?? (row ? counterDim : mainDim) + padV, items };
+}
+
+/** Cuadrícula: columnas iguales; los hijos se colocan por filas (con `colSpan`). Sin ancho fijo, la columna mide lo que el hijo más ancho. */
+function arrangeGrid(rn: RNode, m: Measurer, W: number | null, H: number | null, kids: RNode[]): Arranged {
+  const L = rn.node.layout!; const cols = Math.max(1, Math.min(24, Math.round(L.grid?.cols ?? 2)));
+  const padH = L.padL + L.padR, padV = L.padT + L.padB; const rgap = L.counterGap ?? L.gap;
+  const iw = W === null ? null : Math.max(0, W - padH);
+  const spanOf = (k: RNode) => Math.max(1, Math.min(cols, Math.round(k.node.colSpan ?? 1)));
+  let colW: number;
+  if (iw !== null) colW = Math.max(0, (iw - L.gap * (cols - 1)) / cols);
+  else colW = Math.max(0, ...kids.map((k) => { const s = spanOf(k); return (natural(k, m).w - L.gap * (s - 1)) / s; }));
+  const cell = (s: number) => colW * s + L.gap * (s - 1);
+  // posiciones en filas
+  const rows: { k: RNode; col: number; span: number }[][] = []; let cur: { k: RNode; col: number; span: number }[] = []; let c = 0;
+  for (const k of kids) {
+    const span = spanOf(k);
+    if (c + span > cols) { rows.push(cur); cur = []; c = 0; }
+    cur.push({ k, col: c, span }); c += span;
+  }
+  if (cur.length) rows.push(cur);
+  const items: Item[] = []; let y = L.padT; let maxRight = 0;
+  rows.forEach((row, ri) => {
+    const wOf = (e: { k: RNode; span: number }) => (e.k.node.sizeW === "fill" ? cell(e.span) : Math.min(cell(e.span), natural(e.k, m).w));
+    const rowH = Math.max(0, ...row.map((e) => (e.k.node.sizeH === "fill" ? 0 : natural(e.k, m, wOf(e)).h)));
+    for (const e of row) {
+      const w = wOf(e); const h = e.k.node.sizeH === "fill" ? rowH : natural(e.k, m, w).h;
+      const free = cell(e.span) - w; const fx = L.primary === "center" ? free / 2 : L.primary === "end" ? free : 0;
+      const fy = L.counter === "center" ? (rowH - h) / 2 : L.counter === "end" ? rowH - h : 0;
+      const x = L.padL + e.col * (colW + L.gap) + fx;
+      items.push({ c: e.k, x, y: y + fy, w, h }); maxRight = Math.max(maxRight, x + w);
+    }
+    y += rowH + (ri < rows.length - 1 ? rgap : 0);
+  });
+  const contentW = iw !== null ? iw : Math.max(0, maxRight - L.padL);
+  return { w: W ?? contentW + padH, h: H ?? y - L.padT + padV, items };
 }
 
 /** Auto layout con ajuste de línea: reparte los hijos en líneas que caben en el eje principal. */

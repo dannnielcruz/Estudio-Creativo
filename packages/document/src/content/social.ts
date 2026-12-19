@@ -6,11 +6,12 @@ import { SOCIAL_FORMATS, formatById, platformLabel, safeRect, type SocialFormat 
 import { buildTemplate, templateById } from "./templates";
 import type { Box } from "../path";
 import { approxBox } from "./text";
+import type { BookData, ParagraphStyle, TableSpec } from "./book";
 
 export interface Carousel { id: string; name: string; formatId: string; slideIds: string[] }
 export interface IconProject { id: string; name: string; artboardId: string; template: string }
 /** Datos del espacio Contenido: solo referencias (mesas, plantillas); el dibujo vive en `layers`/`artboards` (ADR 0007). */
-export interface ContentData { carousels: Carousel[]; icons: IconProject[] }
+export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[] }
 export const emptyContent = (): ContentData => ({ carousels: [], icons: [] });
 export const contentOf = (doc: Pick<StudioDocument, "content">): ContentData => doc.content ?? emptyContent();
 
@@ -28,7 +29,39 @@ export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards"
     .filter((c: Carousel) => c.slideIds.length > 0);
   const icons: IconProject[] = (Array.isArray(raw.icons) ? raw.icons : []).slice(0, 200).filter((i: any) => i && typeof i.artboardId === "string" && ids.has(i.artboardId))
     .map((i: any) => ({ id: s(i.id, 100, uid("icon")), name: s(i.name, 100, "Ícono"), artboardId: i.artboardId, template: s(i.template, 40, "app-ios") }));
-  return { carousels, icons };
+  const out: ContentData = { carousels, icons };
+  const book = normalizeBook(raw.book, ids); if (book) out.book = book;
+  const styles = normalizeParagraphStyles(raw.paragraphStyles); if (styles.length) out.paragraphStyles = styles;
+  const tables = normalizeTables(raw.tables, ids); if (tables.length) out.tables = tables;
+  return out;
+}
+
+const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+const str = (v: unknown, def: string, max = 200) => (typeof v === "string" && v.length <= max ? v : def);
+const color = (v: unknown, def: string) => (typeof v === "string" && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : def);
+
+function normalizeBook(raw: any, ids: Set<string>): BookData | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && ids.has(x)).slice(0, 500) : []);
+  const masters = list(raw.masters); const ms = new Set(masters);
+  const pageMaster: Record<string, string | null> = {};
+  if (raw.pageMaster && typeof raw.pageMaster === "object") for (const [k, v] of Object.entries(raw.pageMaster).slice(0, 500)) if (ids.has(k) && (v === null || (typeof v === "string" && ms.has(v)))) pageMaster[k] = v as string | null;
+  return { pages: list(raw.pages), masters, defaultMaster: typeof raw.defaultMaster === "string" && ms.has(raw.defaultMaster) ? raw.defaultMaster : null, pageMaster, startNumber: Math.round(num(raw.startNumber, 1, 0, 9999)) };
+}
+function normalizeParagraphStyles(raw: unknown): ParagraphStyle[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, 100).filter((s: any) => s && typeof s.id === "string").map((s: any) => ({
+    id: str(s.id, uid("pstyle"), 100), name: str(s.name, "Estilo", 100), fontFamily: str(s.fontFamily, "Inter, system-ui, sans-serif"), fontSize: num(s.fontSize, 16, 4, 400),
+    bold: !!s.bold, italic: !!s.italic, underline: !!s.underline, color: color(s.color, "#111111"), align: (["left", "center", "right"].includes(s.align) ? s.align : "left") as "left", lineHeight: num(s.lineHeight, 1.4, 0.5, 4), letterSpacing: num(s.letterSpacing, 0, -20, 100),
+  }));
+}
+function normalizeTables(raw: unknown, ids: Set<string>): TableSpec[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, 100).filter((t: any) => t && typeof t.id === "string" && ids.has(t.artboardId) && Array.isArray(t.cells) && Array.isArray(t.colW)).map((t: any) => {
+    const colW = (t.colW as unknown[]).slice(0, 12).map((w) => num(w, 100, 20, 2000));
+    const cells = (t.cells as unknown[]).slice(0, 60).map((r) => (Array.isArray(r) ? r : []).slice(0, colW.length).map((c) => str(c, "", 2000)));
+    return { id: str(t.id, uid("table"), 100), name: str(t.name, "Tabla", 100), artboardId: t.artboardId, x: num(t.x, 0, -1e6, 1e6), y: num(t.y, 0, -1e6, 1e6), colW, rowH: num(t.rowH, 40, 16, 400), cells,
+      header: !!t.header, zebra: !!t.zebra, fontFamily: str(t.fontFamily, "Inter, system-ui, sans-serif"), fontSize: num(t.fontSize, 15, 4, 200),
+      headerFill: color(t.headerFill, "#6d5efc"), headerColor: color(t.headerColor, "#ffffff"), bodyColor: color(t.bodyColor, "#111111"), line: color(t.line, "#333333"), zebraFill: color(t.zebraFill, "#f4f4f4") };
+  }).filter((t: TableSpec) => t.colW.length > 0 && t.cells.length > 0);
 }
 
 // ---------- Mesas y capas ----------

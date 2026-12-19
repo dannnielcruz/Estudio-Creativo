@@ -15,6 +15,8 @@ export interface RasterPiece { x: number; y: number; width: number; height: numb
 export interface PdfVectorOptions {
   /** Mesa de trabajo a exportar; sin ella, el lienzo entero. */
   artboardId?: string;
+  /** Varias páginas: cada una con su mesa y, si hace falta, su propio documento (capas de la página más las de su página maestra). Sustituye a `artboardId`. */
+  pages?: { artboardId: string; doc?: StudioDocument }[];
   deflate(data: Uint8Array): Promise<Uint8Array>;
   /** Dibuja una capa sola (con sus efectos y máscara) en coordenadas del documento. */
   rasterize(layer: Layer): Promise<RasterPiece | null>;
@@ -102,15 +104,20 @@ function gradientFunction(g: Gradient): string {
   return `<< /FunctionType 3 /Domain [0 1] /Functions [${fns.join(" ")}] /Bounds [${bounds.map(n).join(" ")}] /Encode [${enc2}] >>`;
 }
 
-export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions): Promise<PdfVectorResult> {
-  const ab = o.artboardId ? doc.artboards.find((a) => a.id === o.artboardId) : undefined;
-  const box = ab ?? { x: 0, y: 0, width: doc.width, height: doc.height };
-  const PW = box.width * PT_PER_PX, PH = box.height * PT_PER_PX;
-  const parts: Uint8Array[] = []; const offsets: number[] = []; let pos = 0; let next = 5; // 1 catálogo, 2 páginas, 3 página, 4 contenido
+export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions): Promise<PdfVectorResult> {
+  const parts: Uint8Array[] = []; const offsets: number[] = []; let pos = 0; let next = 3; // 1 catálogo, 2 páginas
   const push = (b: Uint8Array | string) => { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); pos += u.length; };
   const objs: { id: number; dict: string; stream?: Uint8Array }[] = [];
   const add = (dict: string, stream?: Uint8Array): number => { const id = next++; objs.push({ id, dict, stream }); return id; };
+  const notes: string[] = [];
+  let vectorLayers = 0, rasterLayers = 0, textLayers = 0;
+  const hex4 = (v: number) => v.toString(16).padStart(4, "0");
+  const pageIds: number[] = [];
 
+  const buildPage = async (doc: StudioDocument, abId: string | undefined) => {
+  const ab = abId ? doc.artboards.find((a) => a.id === abId) : undefined;
+  const box = ab ?? { x: 0, y: 0, width: doc.width, height: doc.height };
+  const PW = box.width * PT_PER_PX, PH = box.height * PT_PER_PX;
   const gstates = new Map<string, string>(); const xobjects: string[] = []; const shadings: string[] = [];
   const gs = (opacity: number, blend: BlendMode): string | null => {
     if (opacity >= 1 && blend === "normal") return null;
@@ -118,10 +125,7 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
     if (!gstates.has(key)) gstates.set(key, `/GS${gstates.size + 1}`);
     return gstates.get(key)!;
   };
-  const notes: string[] = [];
-  let vectorLayers = 0, rasterLayers = 0, textLayers = 0;
   const fonts = new Map<TTFont, { name: string; id: number; used: Map<number, number> }>();
-  const hex4 = (v: number) => v.toString(16).padStart(4, "0");
   let c = `${n(PT_PER_PX)} 0 0 ${n(-PT_PER_PX)} ${n(-box.x * PT_PER_PX)} ${n((box.y + box.height) * PT_PER_PX)} cm\n`;
   if (doc.background) c += `q ${rg(doc.background)} rg ${n(box.x)} ${n(box.y)} ${n(box.width)} ${n(box.height)} re f Q\n`;
 
@@ -230,6 +234,14 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
   }
   const content = await o.deflate(enc.encode(c));
   const gsDict = [...gstates].map(([k, name]) => { const [op, bl] = k.split("|"); return `${name} << /Type /ExtGState /ca ${op} /CA ${op} /BM /${BM[bl as BlendMode]} >>`; }).join(" ");
+  const contentId = add("/Filter /FlateDecode", content);
+  const pid = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${gsDict} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents ${contentId} 0 R >>`);
+  pageIds.push(pid);
+  };
+
+  const pagesIn = o.pages?.length ? o.pages : [{ artboardId: o.artboardId as string, doc: undefined }];
+  for (const p of pagesIn) await buildPage(p.doc ?? doc0, p.artboardId);
+  const doc = doc0;
   const now = o.now ?? new Date();
   const p2 = (v: number) => String(v).padStart(2, "0");
   const date = `(D:${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}Z)`;
@@ -242,9 +254,7 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
   };
   push("%PDF-1.5\n%\xE2\xE3\xCF\xD3\n");
   write(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  write(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  write(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${gsDict} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents 4 0 R >>`);
-  write(4, "/Filter /FlateDecode", content);
+  write(2, `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`);
   for (const ob of objs) write(ob.id, ob.dict, ob.stream);
   const xref = pos, total = next;
   let t = `xref\n0 ${total}\n0000000000 65535 f \n`;

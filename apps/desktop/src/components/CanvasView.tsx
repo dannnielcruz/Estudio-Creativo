@@ -82,6 +82,10 @@ export function CanvasView() {
   const [cropAngle, setCropAngleState] = useState(0);
   const cropStart = useRef<StudioDocument | null>(null);
   const cropNow = useApp((a) => a.cropRect);
+  useEffect(() => {
+    const start = cropStart.current;
+    if (!cropNow && start) { cropStart.current = null; setCropAngleState(0); useApp.getState().preview(() => start); }
+  }, [cropNow, tool]);
   const snapLines = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const raf = useRef(0);
@@ -532,7 +536,6 @@ export function CanvasView() {
     const start = cropStart.current; cropStart.current = null; setCropAngleState(0);
     if (start) useApp.getState().preview(() => start);
   };
-  useEffect(() => { if (!cropNow && cropStart.current) restoreCropAngle(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cropNow, tool]);
   const applyCrop = () => {
     const st = useApp.getState(); const r = st.cropRect; if (!r || !st.doc) return;
     const start = cropStart.current; const angle = cropAngle;

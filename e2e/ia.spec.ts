@@ -273,3 +273,69 @@ test.describe("Imagen con IA (escritorio simulado)", () => {
     expect((await state(page)).layers.at(-1)?.name).toBe("Imagen IA");
   });
 });
+
+test.describe("Seleccionar sujeto con IA", () => {
+  /** PNG de 64×64 con alfa: transparente a la izquierda y opaco a la derecha. */
+  const half = (() => {
+    const w = 64;
+    const raw = Buffer.alloc((w * 4 + 1) * w);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) raw.set([200, 30, 30, x < 32 ? 0 : 255], y * (w * 4 + 1) + 1 + x * 4);
+    const chunk = (t: string, d: Buffer) => {
+      const len = Buffer.alloc(4);
+      len.writeUInt32BE(d.length);
+      const body = Buffer.concat([Buffer.from(t), d]);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(crc32(body));
+      return Buffer.concat([len, body, crc]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(w, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    return Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk("IHDR", ihdr),
+      chunk("IDAT", deflateSync(raw)),
+      chunk("IEND", Buffer.alloc(0)),
+    ]);
+  })();
+  const mask = (page: Page) =>
+    page.evaluate(() => {
+      const m = (window as any).__studio.useApp.getState().selMask;
+      return m ? { x: m.x, w: m.width } : null;
+    });
+
+  test("con IA conectada la transparencia del resultado pasa a ser la selección", async ({ page }) => {
+    const errors = await boot(page);
+    const seen = await mockOpenAI(page, () => ({ status: 200, json: { data: [{ b64_json: half.toString("base64") }] } }));
+    await createFromHome(page, "Foto");
+    await addRectLayer(page);
+    await page.evaluate(async (k) => {
+      await (window as any).__ai.getState().connect("openai", k);
+    }, KEY);
+    await page.evaluate(async () => {
+      await (await import(/* @vite-ignore */ "/src/ai/subjectAi.ts")).selectSubjectAi();
+    });
+    await expect.poll(() => mask(page)).not.toBeNull();
+    const m = (await mask(page))!;
+    const w = await page.evaluate(() => (window as any).__studio.useApp.getState().doc.width);
+    expect(m.x).toBeGreaterThan(w * 0.4);
+    expect(m.x + m.w).toBeGreaterThan(w * 0.95);
+    expect(seen.length).toBe(1);
+    expect(seen[0].url).toContain("/v1/images/edits");
+    expect(errors).toEqual([]);
+  });
+
+  test("sin IA conectada no sale nada a la red y usa la selección local", async ({ page }) => {
+    const errors = await boot(page);
+    const seen = await mockOpenAI(page);
+    await createFromHome(page, "Foto");
+    await page.evaluate(async () => {
+      await (await import(/* @vite-ignore */ "/src/ai/subjectAi.ts")).selectSubjectAi();
+    });
+    await page.waitForTimeout(500);
+    expect(seen.length).toBe(0);
+    expect(errors).toEqual([]);
+  });
+});

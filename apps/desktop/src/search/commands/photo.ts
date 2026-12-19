@@ -11,6 +11,7 @@ import { beginTransform } from "../../transformOps";
 import { copySelection, pasteClip } from "../../clipboardOps";
 import { invertSelection } from "../../selectionOps";
 import { selectSubjectAuto } from "../../warpOps";
+import { selectSubjectAi } from "../../ai/subjectAi";
 import { defineCommands } from "../registry";
 import type { Command } from "../types";
 
@@ -67,7 +68,8 @@ defineCommands(<Command[]>[
   { id: "seleccion.invertir", title: "Invertir selección", group: "Selección", ...base, keywords: "inverse select seleccionar lo contrario fondo", run: () => invertSelection() },
   { id: "seleccion.ampliar", title: "Ampliar selección…", group: "Selección", ...base, keywords: "grow expand agrandar", run: pd("selGrow") },
   { id: "seleccion.contraer", title: "Contraer selección…", group: "Selección", ...base, keywords: "shrink contract achicar reducir", run: pd("selShrink") },
-  { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona objeto principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
+  { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
+  { id: "seleccion.sujeto-ia", title: "Seleccionar sujeto con IA", hint: "Usa tu IA conectada; sin ella, la selección local", group: "Selección", ...base, icon: "sparkle", keywords: "select subject ai ia inteligencia artificial sujeto persona objeto pelo recorte preciso", run: () => { void selectSubjectAi(); } },
   { id: "seleccion.refinar", title: "Refinar borde de la selección…", hint: "Suavizar, pluma, contraste y desplazar", group: "Selección", ...base, keywords: "refine edge select and mask refinar borde pelo suavizar contraste desplazar mejorar seleccion", run: pd("refineEdge") },
   { id: "seleccion.suavizar", title: "Suavizar bordes de la selección…", group: "Selección", ...base, keywords: "feather difuminar borde pluma bordes suaves", run: pd("selFeather") },
   { id: "edicion.copiar", title: "Copiar", group: "Edición", ...base, shortcut: "Ctrl/⌘ C", keywords: "copy", run: () => copySelection(false) },

@@ -6,6 +6,8 @@ import { SHORTCUTS, SHORTCUT_SCOPES } from "./defs";
 import { formatKeys } from "./keys";
 import { TOOL_LABELS, effectiveKeys, useToolKeys, type ToolSpace } from "./toolKeys";
 import { useShortcuts } from "./dialogStore";
+import { allCommands } from "../search/registry";
+import { builtinUse, comboFromEvent, isAssignable, useCommandKeys } from "./commandKeys";
 import "./shortcuts.css";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -16,12 +18,22 @@ export function ShortcutsDialog() {
   const ws = useApp((s) => s.workspace); const screen = useApp((s) => s.screen);
   const [scope, setScope] = useState<string>("current"); const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const [cmdOpen, setCmdOpen] = useState(false); const [cmdQ, setCmdQ] = useState(""); const [cmdCapture, setCmdCapture] = useState<string | null>(null); const [cmdMsg, setCmdMsg] = useState("");
+  const cmdKeys = useCommandKeys((s) => s.map);
   const [custom, setCustom] = useState(false); const [capture, setCapture] = useState<string | null>(null);
   const overrides = useToolKeys((s) => s.overrides); const setKey = useToolKeys((s) => s.setKey); const resetKeys = useToolKeys((s) => s.reset);
-  useEffect(() => { if (open) { setCustom(false); setCapture(null); setQ(""); setScope("current"); requestAnimationFrame(() => input.current?.focus()); } }, [open]);
+  useEffect(() => { if (open) { setCustom(false); setCapture(null); setCmdOpen(false); setCmdCapture(null); setCmdMsg(""); setCmdQ(""); setQ(""); setScope("current"); requestAnimationFrame(() => input.current?.focus()); } }, [open]);
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => {
+      if (cmdCapture) {
+        e.preventDefault(); e.stopPropagation();
+        if (e.key === "Escape") { setCmdCapture(null); setCmdMsg(""); return; }
+        const combo = comboFromEvent(e); if (!combo) return;
+        if (!isAssignable(combo)) { setCmdMsg("Usa Ctrl/⌘, Alt o una tecla F junto con la tecla."); return; }
+        const used = builtinUse(combo); if (used) { setCmdMsg(`Esa combinación ya la usa «${used}».`); return; }
+        useCommandKeys.getState().set(cmdCapture, combo); setCmdCapture(null); setCmdMsg(""); return;
+      }
       if (capture) {
         e.preventDefault(); e.stopPropagation();
         const [sp, tool] = capture.split(":") as [ToolSpace, string];
@@ -32,7 +44,7 @@ export function ShortcutsDialog() {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hide(); }
     };
     window.addEventListener("keydown", h, true); return () => window.removeEventListener("keydown", h, true);
-  }, [open, hide, capture, setKey]);
+  }, [open, hide, capture, setKey, cmdCapture]);
   const current = screen === "editor" && SHORTCUT_SCOPES.some((s) => s.id === ws) ? ws : "foto";
   const active = scope === "current" ? current : scope;
   const groups = useMemo(() => {
@@ -77,6 +89,12 @@ export function ShortcutsDialog() {
               )}
             </div>
           )}
+          {!q.trim() && (
+            <div className="sc-custom">
+              <button className="btn sm" onClick={() => { setCmdOpen(!cmdOpen); setCmdCapture(null); setCmdMsg(""); }} data-testid="sc-cmd-toggle" aria-expanded={cmdOpen}>{cmdOpen ? "Cerrar atajos de comandos" : "Atajos propios para cualquier comando"}</button>
+              {cmdOpen && <CommandKeysPanel q={cmdQ} setQ={setCmdQ} capture={cmdCapture} setCapture={(id) => { setCmdCapture(id); setCmdMsg(""); }} msg={cmdMsg} keys={cmdKeys} />}
+            </div>
+          )}
           {groups.length === 0 && <p className="sc-empty">Ningún atajo coincide con “{q}”.</p>}
           {groups.map(([g, rows]) => (
             <section key={g} className="sc-group">
@@ -92,6 +110,36 @@ export function ShortcutsDialog() {
         </div>
         <footer className="sc-foot">Cada modo tiene sus propios atajos; los de “Todos los modos” funcionan en cualquiera. ⌘ en Mac equivale a Ctrl en Windows.</footer>
       </div>
+    </div>
+  );
+}
+
+/** Asignar una combinación (Ctrl/⌘, Alt o tecla F) a cualquier comando del buscador. */
+function CommandKeysPanel({ q, setQ, capture, setCapture, msg, keys }: { q: string; setQ: (s: string) => void; capture: string | null; setCapture: (id: string | null) => void; msg: string; keys: Record<string, string> }) {
+  const cmds = allCommands();
+  const needle = norm(q.trim());
+  const shown = needle
+    ? cmds.filter((c) => norm(`${c.title} ${c.hint ?? ""} ${c.keywords ?? ""}`).includes(needle)).slice(0, 8)
+    : cmds.filter((c) => keys[c.id]);
+  const clear = useCommandKeys((s) => s.clear); const reset = useCommandKeys((s) => s.reset);
+  return (
+    <div className="sc-custom-list" data-testid="sc-cmd-list">
+      <p>Busca un comando y asígnale una combinación con Ctrl/⌘, Alt o una tecla F. Se guarda en este equipo y funciona en cualquier modo donde el comando esté disponible.</p>
+      <input className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca un comando (por ejemplo: licuar, congelar)" aria-label="Buscar comando" data-testid="sc-cmd-search" />
+      {msg && <p className="sc-empty" role="alert" data-testid="sc-cmd-msg">{msg}</p>}
+      {!needle && !shown.length && <p className="sc-empty">Aún no asignaste ninguno.</p>}
+      {shown.map((c) => (
+        <div className="sc-row" key={c.id}>
+          <span>{c.title}</span>
+          <span style={{ display: "inline-flex", gap: 6 }}>
+            <button className={"btn sm" + (capture === c.id ? " primary" : "")} data-testid={"sc-cmd-" + c.id} onClick={() => setCapture(capture === c.id ? null : c.id)}>
+              {capture === c.id ? "Pulsa la combinación…" : keys[c.id] ? formatKeys(keys[c.id]) : "Asignar"}
+            </button>
+            {keys[c.id] && <button className="btn sm" aria-label={"Quitar el atajo de " + c.title} onClick={() => clear(c.id)}>Quitar</button>}
+          </span>
+        </div>
+      ))}
+      {Object.keys(keys).length > 0 && <button className="btn sm" onClick={reset} data-testid="sc-cmd-reset">Quitar todos mis atajos de comandos</button>}
     </div>
   );
 }

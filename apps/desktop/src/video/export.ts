@@ -1,8 +1,9 @@
+import { resampleClipAudio } from "./remapAudio";
 import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { audioGain, clipEnd, clipRemapped, clipSourceTime, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { audioGain, clipEnd, clipRemapped, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
@@ -48,14 +49,7 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     g.gain.linearRampToValueAtTime(0, clipEnd(c));
     if (clipRemapped(c)) {
       // Al revés o con curva: se vuelve a muestrear el audio según el tiempo del clip.
-      const n2 = Math.max(1, Math.ceil(c.duration * rate)); const out = ctx.createBuffer(Math.min(2, buf.numberOfChannels), n2, rate);
-      for (let ch = 0; ch < out.numberOfChannels; ch++) {
-        const from = buf.getChannelData(ch), to = out.getChannelData(ch);
-        for (let i = 0; i < n2; i++) {
-          const pos = clipSourceTime(c, c.start + i / rate) * buf.sampleRate; const k = Math.floor(pos); const f = pos - k;
-          const a = from[k] ?? 0, b = from[k + 1] ?? a; to[i] = a + (b - a) * f;
-        }
-      }
+      const out = resampleClipAudio((ch, len, r) => ctx.createBuffer(ch, len, r), buf, c, rate);
       src.buffer = out; src.start(c.start, 0, c.duration);
       continue;
     }

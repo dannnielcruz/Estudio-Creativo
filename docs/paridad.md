@@ -25,6 +25,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                          | A   |        |
 | Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                          | A   |        |
 | Historial de deshacer con salto                                                                                    | 6    | ✅                                                                          | A   |        |
+| Importar PSD (capas, grupos, texto básico, opacidad, mezcla)                                                       | 6    | ✅ (no importa ajustes ni efectos de capa; no escribe PSD)                  | A   | F7     |
 | Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                         | 7    | ✅                                                                          | A   |        |
 | Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (falta mosaico) | 7    | ✅ (mosaico pendiente)                                                      | A   | F1     |
 | Pincel de curación puntual y de curación, parche, ojos rojos                                                       | 6    | 🟡 puntual, pincel y ojos rojos ✅; falta parche                            | A   | F2     |
@@ -173,17 +174,17 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Transversal
 
-| Función                                                              | Apps | Estado                              | P   | Bloque |
-| -------------------------------------------------------------------- | ---- | ----------------------------------- | --- | ------ |
-| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                       | A   |        |
-| Atajos personalizables                                               | 5    | ❌                                  | B   | T1     |
-| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                  | A   |        |
-| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                  | A   |        |
-| Pestañas de varios documentos abiertos                               | 5    | ❌ (un proyecto activo por ventana) | B   | T1     |
-| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                  | B   | T1     |
-| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | 🟡 PNG/JPG                          | A   | F7     |
-| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública      | C   |        |
-| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                | B   |        |
+| Función                                                              | Apps | Estado                                            | P   | Bloque |
+| -------------------------------------------------------------------- | ---- | ------------------------------------------------- | --- | ------ |
+| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                                     | A   |        |
+| Atajos personalizables                                               | 5    | ❌                                                | B   | T1     |
+| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                | A   |        |
+| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                | A   |        |
+| Pestañas de varios documentos abiertos                               | 5    | ❌ (un proyecto activo por ventana)               | B   | T1     |
+| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                                | B   | T1     |
+| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ WebP/JPG/PNG con calidad y escala (falta AVIF) | A   | F7     |
+| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                    | C   |        |
+| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                              | B   |        |
 
 ## Plan de bloques
 

@@ -14,6 +14,8 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 - **Contenido** (funcional): publicaciones para redes con galería de plantillas por plataforma (15 formatos), zonas seguras, un diseño en todos los tamaños, carruseles y exportación por lotes en `.zip`; íconos con cuadrículas, vista de píxeles y conjuntos para iOS, Android, macOS (`.icns`), Windows (`.ico`), web y hoja SVG. Ver [docs/contenido.md](docs/contenido.md).
 - **Kit de marca** (en Marca): colores con rol, tipografías y logotipos, reutilizados por Contenido, Foto y Vector.
 - Video y UI/Web: vistas previas que ya muestran el mismo documento.
+- **Importar PSD** (Abrir o arrastrar): cada capa de píxeles de Photoshop queda como capa editable, con grupos, opacidad, modo de mezcla, visibilidad, recorte y texto básico (fuente, tamaño, color y alineación). Los ajustes y efectos de Photoshop no se importan y se avisa.
+- **Exportar para web** (Exportar → «Para web…»): WebP, JPG o PNG con calidad y escala; en UI/Web exporta la pantalla seleccionada. Donde el sistema no codifica WebP (WKWebView) usa un codificador WebAssembly.
 - Guardar/abrir `.estudio` (paquete zip versionado: imágenes y medios como archivos, validado al abrir; ver [Formato `.estudio`](docs/formato-estudio.md)) y exportar PNG/JPG. Tema claro/oscuro.
 
 ## Video (funcional)

@@ -37,7 +37,7 @@ defineCommands([
     keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`, run: () => goSpace(w.id),
   })),
   { id: "app.inicio", title: "Ir al inicio", hint: "Pantalla principal con proyectos recientes", group: "Archivo", icon: "home", keywords: "home principal portada nuevo proyecto recientes hub", run: () => app().goHome() },
-  { id: "archivo.abrir", title: "Abrir archivo…", hint: "Un proyecto .estudio o una imagen", group: "Archivo", shortcut: "Ctrl/⌘ O", keywords: "open importar cargar traer imagen foto proyecto", run: () => appActions().open() },
+  { id: "archivo.abrir", title: "Abrir archivo…", hint: "Un proyecto .estudio, un PSD o una imagen", group: "Archivo", shortcut: "Ctrl/⌘ O", keywords: "open importar cargar traer imagen foto proyecto psd photoshop", run: () => appActions().open() },
   { id: "archivo.guardar", title: "Guardar", hint: "Guarda el proyecto", group: "Archivo", shortcut: "Ctrl/⌘ S", needsDoc: true, keywords: "save grabar conservar", run: () => appActions().save() },
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.nube-abrir", title: "Abrir desde la nube…", hint: "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },

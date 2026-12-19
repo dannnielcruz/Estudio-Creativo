@@ -1,5 +1,6 @@
 import { addGuide, moveGuide, removeGuide, type DocGuide } from "@estudio/document";
 import { useApp } from "./store";
+import { useGuides } from "./guideStore";
 
 /** Arrastre de una guía (nueva desde una regla o existente), compartido por Vector, UI y Motion. */
 export interface GuideDrag { kind: "guide"; id: string; axis: DocGuide["axis"]; raw: number; free: boolean; remove: boolean }
@@ -10,6 +11,7 @@ export function guideDragFromTarget(tgt: EventTarget | null, p: { x: number; y: 
   const el = tgt as HTMLElement | null;
   const axis = el?.dataset?.ruler as DocGuide["axis"] | undefined; const gid = el?.dataset?.guide;
   if (axis) {
+    if (useGuides.getState().hidden) useGuides.getState().set({ hidden: false });
     const raw = axis === "x" ? p.x : p.y; const r = addGuide(doc, axis, raw, free);
     if (!r.id) { st.toast("Máximo de guías alcanzado.", "error"); return null; }
     st.preview(() => r.doc);

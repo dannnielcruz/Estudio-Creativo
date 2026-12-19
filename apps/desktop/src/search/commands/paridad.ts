@@ -3,6 +3,7 @@ import { goSpace } from "./general";
 import { cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { toggleMarker } from "../../video/videoStore";
 import { useApp } from "../../store";
+import { toggleGuidesHidden, toggleGuidesLocked } from "../../guideStore";
 import type { Command } from "../types";
 
 const vec = { space: "vector" as const, needsDoc: true, group: "Capa" as const };
@@ -25,4 +26,12 @@ defineCommands(<Command[]>[
   { id: "vista.reglas-vector", title: "Mostrar u ocultar reglas y guías", hint: "Arrastra desde una regla para crear una guía; las formas se pegan a ella", space: "vector", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ R", keywords: "rulers guides reglas guias imán snap alinear lineas de guia medir cuadricula smart guides", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },
   { id: "vista.reglas-ui", title: "Mostrar u ocultar reglas y guías", hint: "Arrastra desde una regla para crear una guía; las formas se pegan a ella", space: "ui", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ R", keywords: "rulers guides reglas guias imán snap alinear lineas de guia medir cuadricula smart guides", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },
   { id: "vista.reglas-motion", title: "Mostrar u ocultar reglas y guías", hint: "Arrastra desde una regla para crear una guía; las formas se pegan a ella", space: "motion", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ R", keywords: "rulers guides reglas guias imán snap alinear lineas de guia medir cuadricula smart guides", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },
+  { id: "vista.guias-ocultar-foto", title: "Ocultar o mostrar las guías", hint: "Las guías ocultas no atraen", space: "foto", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ ;", keywords: "hide show guides ocultar mostrar guias lineas de guia reglas", run: () => toggleGuidesHidden() },
+  { id: "vista.guias-bloquear-foto", title: "Bloquear o desbloquear las guías", hint: "Evita moverlas sin querer", space: "foto", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ Alt ;", keywords: "lock unlock guides bloquear desbloquear guias fijar inmovilizar", run: () => toggleGuidesLocked() },
+  { id: "vista.guias-ocultar-vector", title: "Ocultar o mostrar las guías", hint: "Las guías ocultas no atraen", space: "vector", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ ;", keywords: "hide show guides ocultar mostrar guias lineas de guia reglas", run: () => toggleGuidesHidden() },
+  { id: "vista.guias-bloquear-vector", title: "Bloquear o desbloquear las guías", hint: "Evita moverlas sin querer", space: "vector", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ Alt ;", keywords: "lock unlock guides bloquear desbloquear guias fijar inmovilizar", run: () => toggleGuidesLocked() },
+  { id: "vista.guias-ocultar-ui", title: "Ocultar o mostrar las guías", hint: "Las guías ocultas no atraen", space: "ui", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ ;", keywords: "hide show guides ocultar mostrar guias lineas de guia reglas", run: () => toggleGuidesHidden() },
+  { id: "vista.guias-bloquear-ui", title: "Bloquear o desbloquear las guías", hint: "Evita moverlas sin querer", space: "ui", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ Alt ;", keywords: "lock unlock guides bloquear desbloquear guias fijar inmovilizar", run: () => toggleGuidesLocked() },
+  { id: "vista.guias-ocultar-motion", title: "Ocultar o mostrar las guías", hint: "Las guías ocultas no atraen", space: "motion", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ ;", keywords: "hide show guides ocultar mostrar guias lineas de guia reglas", run: () => toggleGuidesHidden() },
+  { id: "vista.guias-bloquear-motion", title: "Bloquear o desbloquear las guías", hint: "Evita moverlas sin querer", space: "motion", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ Alt ;", keywords: "lock unlock guides bloquear desbloquear guias fijar inmovilizar", run: () => toggleGuidesLocked() },
 ]);

@@ -9,6 +9,7 @@ import {
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
 import { commitUi, createNode, duplicateSelection, endPreviewUi, getUi, layoutPage, previewUi } from "../../uiActions";
+import { useGuides } from "../../guideStore";
 import { Rulers, GuideLines, RULER } from "../Rulers";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../../guideDrag";
 import { boundsOfLayouts, findIn, frameAt, isInstanceChild, pathTo } from "../../uiGeometry";
@@ -157,7 +158,7 @@ export function UiCanvas() {
       const movers = ids.map((id) => findIn(d.layouts0, id)).filter((l): l is LNode => !!l);
       const free = movers.length === ids.length && ids.every((id) => !(d.ui0.nodes[id]?.parentId && d.ui0.nodes[d.ui0.nodes[id].parentId!]?.layout));
       if (free && movers.length && !(e.ctrlKey || e.metaKey)) {
-        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids), showRulers ? doc?.guides ?? [] : []), 6 / zoom);
+        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
         dx += sn.dx; dy += sn.dy; setGuides(sn.guides);
       } else setGuides([]);
       previewUi(() => {
@@ -188,7 +189,7 @@ export function UiCanvas() {
         const auto0 = !!(n0?.parentId && d.ui0.nodes[n0.parentId]?.layout);
         if (n0 && l0 && !auto0 && !(e.shiftKey && hd.length === 2) && !(e.ctrlKey || e.metaKey)) {
           const ox = l0.ax - n0.x, oy = l0.ay - n0.y;
-          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id]), showRulers ? doc?.guides ?? [] : []), 6 / zoom);
+          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id]), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
           x += sn.l; w += sn.r - sn.l; y += sn.t; h += sn.b - sn.t; setGuides(sn.guides);
         } else setGuides([]);
       }

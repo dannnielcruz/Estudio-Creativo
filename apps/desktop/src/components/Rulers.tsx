@@ -1,4 +1,5 @@
 import type { DocGuide } from "@estudio/document";
+import { useGuides } from "../guideStore";
 
 export const RULER = 20;
 
@@ -36,13 +37,15 @@ export const guideKey = (g: DocGuide) => `${g.axis}-${g.id}`;
 /** Guías dibujadas en coordenadas del documento (dentro de un grupo con la transformación de la vista). */
 export function GuideLines({ guides, zoom }: { guides: DocGuide[]; zoom: number }) {
   const E = 50000;
+  const { hidden, locked } = useGuides();
+  if (hidden) return null;
   return (
     <>
       {guides.map((g) => g.axis === "x"
         ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-E} y2={E} vectorEffect="non-scaling-stroke" />
-            <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-E} y2={E} strokeWidth={8 / zoom} style={{ cursor: "col-resize" }} /></g>
+            <line className="guide-hit" data-guide={locked ? undefined : g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-E} y2={E} strokeWidth={8 / zoom} style={{ cursor: locked ? "default" : "col-resize", pointerEvents: locked ? "none" : undefined }} /></g>
         : <g key={guideKey(g)}><line className="guide-line" y1={g.pos} y2={g.pos} x1={-E} x2={E} vectorEffect="non-scaling-stroke" />
-            <line className="guide-hit" data-guide={g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-E} x2={E} strokeWidth={8 / zoom} style={{ cursor: "row-resize" }} /></g>)}
+            <line className="guide-hit" data-guide={locked ? undefined : g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-E} x2={E} strokeWidth={8 / zoom} style={{ cursor: locked ? "default" : "row-resize", pointerEvents: locked ? "none" : undefined }} /></g>)}
     </>
   );
 }

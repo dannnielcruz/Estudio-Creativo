@@ -14,6 +14,7 @@ Las reglas con guías arrastrables e imán existían solo en Foto. Photoshop, Il
 - **Imán:** al mover formas en Vector, la caja de la selección se pega a las guías y a los bordes y centro de la mesa (`snapRect`); en UI las guías se suman a los blancos del imán de nodos; en Motion la posición de la capa se pega a las guías (solo sin padre rotado).
 - Reglas compartidas (`components/Rulers.tsx`, `guideDrag.ts`): en Motion van alrededor del fotograma; en UI y Vector siguen la vista.
 - **Herramienta Regla** (Mayús+I, Foto y Vector): arrastrar mide distancia, ángulo (0° a la derecha, positivo hacia arriba), ΔX y ΔY; Mayús ajusta a 45°. La medida (`measureStore.ts`) se queda en pantalla mientras la herramienta está activa.
+- **Ocultar guías** (Ctrl/⌘ ;) y **bloquear guías** (Ctrl/⌘ Alt ;), en Foto, Vector, UI y Motion y en el menú Vista de cada modo. Son preferencias de la sesión (`guideStore.ts`), no se guardan en el documento; las guías ocultas no atraen y crear una guía nueva las vuelve a mostrar.
 - Registrado en el buscador y en la lista de atajos.
 
 ## Consecuencias

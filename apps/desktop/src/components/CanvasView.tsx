@@ -8,7 +8,8 @@ import {
 } from "@estudio/document";
 import { useApp, type Rect } from "../store";
 import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
-import { Rulers, guideKey } from "./Rulers";
+import { Rulers, GuideLines } from "./Rulers";
+import { snapDoc } from "../guideStore";
 import { MeasureOverlay } from "./MeasureOverlay";
 import { useMeasure } from "../measureStore";
 import { proofPixels } from "../colorMode";
@@ -398,7 +399,7 @@ export function CanvasView() {
       snapLines.current = { x: null, y: null };
       const lay = st.doc!.layers.find((l) => l.id === d.id);
       if ((st.showRulers || st.gridSize > 0) && lay) {
-        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
+        const b = layerBounds(lay); const sn = snapRect(snapDoc(st.doc!), { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
         nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
@@ -525,11 +526,7 @@ export function CanvasView() {
             <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />
           </>)}
           {tool === "ruler" && <MeasureOverlay zoom={view.zoom} />}
-          {s.showRulers && doc.guides?.map((g) => g.axis === "x"
-            ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />
-                <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "col-resize" }} /></g>
-            : <g key={guideKey(g)}><line className="guide-line" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />
-                <line className="guide-hit" data-guide={g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "row-resize" }} /></g>)}
+          {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
           {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
           {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}
           {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}

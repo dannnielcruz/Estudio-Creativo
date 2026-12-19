@@ -86,4 +86,29 @@ test.describe("Reglas, guías y regla de medir", () => {
     await expect(page.getByTestId("measure-line")).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test("ocultar (⌘;) y bloquear (⌥⌘;) las guías", async ({ page }) => {
+    const errors = await boot(page);
+    await createFromHome(page, "Vector");
+    await rulersOn(page);
+    const r = await page.getByTestId("ruler-h").boundingBox();
+    await page.mouse.move(r!.x + 300, r!.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(r!.x + 300, r!.y + 200, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByTestId("guide")).toHaveCount(1);
+    await page.keyboard.press("Control+;");
+    await expect(page.getByTestId("guide")).toHaveCount(0);
+    await page.keyboard.press("Control+;");
+    await expect(page.getByTestId("guide")).toHaveCount(1);
+    await page.keyboard.press("Control+Alt+;");
+    const hit = await page.getByTestId("guide").boundingBox();
+    const before = (await guides(page))[0].pos;
+    await page.mouse.move(hit!.x + 100, hit!.y + hit!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hit!.x + 100, hit!.y + 120, { steps: 4 });
+    await page.mouse.up();
+    expect((await guides(page))[0].pos).toBe(before);
+    expect(errors).toEqual([]);
+  });
 });

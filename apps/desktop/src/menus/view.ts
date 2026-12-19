@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { useUi } from "../uiStore";
 import { useVideo } from "../video/videoStore";
 import { useChrome } from "../chrome/chromeStore";
+import { toggleGuidesHidden, toggleGuidesLocked, useGuides } from "../guideStore";
 import { viewCommand } from "../viewBus";
 import type { MenuDef, MenuItemDef } from "./types";
 
@@ -26,6 +27,13 @@ const screenItems = (): MenuItemDef[] => {
 export function viewMenuFor(ws: WorkspaceId): MenuDef {
   const s = useApp.getState(); const doc = s.doc;
   const items: MenuItemDef[] = [];
+  const g = useGuides.getState();
+  const guideItems = (): MenuItemDef[] => [
+    { label: s.showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers), testid: "view-rulers", keys: "mod+r" },
+    { label: g.hidden ? "Mostrar guías" : "Ocultar guías", run: toggleGuidesHidden, testid: "view-guides-hide", keys: "mod+;" },
+    { label: g.locked ? "Desbloquear guías" : "Bloquear guías", run: toggleGuidesLocked, testid: "view-guides-lock", keys: "mod+alt+;" },
+    { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "view-guides-clear", disabled: !doc?.guides?.length },
+  ];
   if (ws === "foto") {
     const grid = s.gridSize > 0;
     items.push(...zoomItems(), "sep",
@@ -33,12 +41,14 @@ export function viewMenuFor(ws: WorkspaceId): MenuDef {
       { label: grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", run: () => useApp.getState().setGridSize(grid ? 0 : 50), testid: "edit-grid", keys: "mod+'" },
       { label: "Cuadrícula de 10 px", run: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
       { label: "Cuadrícula de 100 px", run: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
-      { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc?.guides?.length }, "sep");
+      { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc?.guides?.length },
+      { label: g.hidden ? "Mostrar guías" : "Ocultar guías", run: toggleGuidesHidden, testid: "view-guides-hide", keys: "mod+;" },
+      { label: g.locked ? "Desbloquear guías" : "Bloquear guías", run: toggleGuidesLocked, testid: "view-guides-lock", keys: "mod+alt+;" }, "sep");
   } else if (ws === "vector" || ws === "revelado") {
-    items.push(...zoomItems(), "sep");
+    items.push(...zoomItems(), "sep", ...(ws === "vector" ? [...guideItems(), "sep" as const] : []));
   } else if (ws === "ui") {
     const grids = useUi.getState().showGrids;
-    items.push(...zoomItems(), "sep", { label: grids ? "Ocultar cuadrículas de layout" : "Mostrar cuadrículas de layout", run: () => useUi.getState().setShowGrids(!useUi.getState().showGrids) }, "sep");
+    items.push(...zoomItems(), "sep", ...guideItems(), "sep", { label: grids ? "Ocultar cuadrículas de layout" : "Mostrar cuadrículas de layout", run: () => useUi.getState().setShowGrids(!useUi.getState().showGrids) }, "sep");
   } else if (ws === "video") {
     const v = () => useVideo.getState();
     items.push(

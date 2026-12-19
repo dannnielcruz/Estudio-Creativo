@@ -1,4 +1,5 @@
 import { useSidewaysWheel } from "../wheel";
+import { snapDoc } from "../guideStore";
 import { Rulers, GuideLines } from "./Rulers";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { snapRect } from "@estudio/document";
@@ -114,7 +115,7 @@ export function MotionCanvas() {
       const q = d.inv ? { x: d.inv[0] * dx + d.inv[2] * dy, y: d.inv[1] * dx + d.inv[3] * dy } : { x: dx, y: dy };
       let nx = d.x0 + q.x, ny = d.y0 + q.y;
       if (e.shiftKey) { const [sx, sy] = snap45(q.x, q.y); nx = d.x0 + sx; ny = d.y0 + sy; }
-      if (showRulers && !d.inv) { const sn = snapRect(doc, { x: nx, y: ny, width: 0, height: 0 }, 6 / zoom); nx += sn.dx; ny += sn.dy; }
+      if (showRulers && !d.inv) { const sn = snapRect(snapDoc(doc), { x: nx, y: ny, width: 0, height: 0 }, 6 / zoom); nx += sn.dx; ny += sn.dy; }
       setProps(d.id, [["x", Math.round(nx)], ["y", Math.round(ny)]], "Mover", true);
     } else if (d.kind === "scale") {
       const f = Math.max(0.01, Math.hypot(p.x - d.ad.x, p.y - d.ad.y) / d.d0);

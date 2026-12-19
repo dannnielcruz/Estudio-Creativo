@@ -13,6 +13,7 @@ import { useBuilder } from "../builderStore";
 import { MeasureOverlay } from "./MeasureOverlay";
 import { useMeasure } from "../measureStore";
 import { snap45 } from "../dragMods";
+import { snapDoc } from "../guideStore";
 import { Rulers, GuideLines, RULER } from "./Rulers";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
@@ -376,7 +377,7 @@ export function VectorCanvas() {
       if (Math.abs(dx) + Math.abs(dy) > 0.5) d.moved = true;
       snapRef.current = { x: null, y: null };
       const sb = st.showRulers ? selectionBox(d.startDoc, d.ids) : null;
-      if (sb) { const sn = snapRect(d.startDoc, { x: sb.x + dx, y: sb.y + dy, width: sb.width, height: sb.height }, 6 / view.zoom); dx += sn.dx; dy += sn.dy; snapRef.current = { x: sn.x, y: sn.y }; }
+      if (sb) { const sn = snapRect(snapDoc(d.startDoc), { x: sb.x + dx, y: sb.y + dy, width: sb.width, height: sb.height }, 6 / view.zoom); dx += sn.dx; dy += sn.dy; snapRef.current = { x: sn.x, y: sn.y }; }
       st.preview(() => translateLayers(d.startDoc, d.ids, dx, dy));
     } else if (d.kind === "scale") {
       const { box, h } = d; const ax = box.x + (1 - h.hx) * box.width, ay = box.y + (1 - h.hy) * box.height;

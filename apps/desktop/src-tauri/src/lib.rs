@@ -18,6 +18,7 @@ mod remote;
 #[cfg(test)]
 mod testmock;
 mod updater;
+mod android_update;
 mod windows;
 
 #[cfg(target_os = "macos")]
@@ -72,6 +73,9 @@ pub fn run() {
             pen_net::pen_net_send,
             pen_net::pen_net_stop,
             opener::take_pending_opens,
+            android_update::app_update_check,
+            android_update::app_update_download,
+            android_update::app_update_install,
             fonts::system_fonts,
             fonts::font_file,
             cloud::cloud_folders,

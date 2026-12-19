@@ -31,6 +31,8 @@ import { exportPrintPdf } from "./printOps";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
+import { startAndroidUpdates } from "./androidUpdate";
+import { UpdateCard } from "./components/UpdateCard";
 import { fileActions, useFile } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
@@ -139,6 +141,8 @@ export default function App() {
     setAppActions({ open: () => void onOpen(), save: () => void onSave(), exportAs: (t) => void onExport(t) });
     return () => setAppActions(null);
   }, [onOpen, onSave, onExport]);
+
+  useEffect(() => startAndroidUpdates(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);
@@ -276,6 +280,7 @@ export default function App() {
       <TeacherPanel />
       <Palette />
       <ShortcutsDialog />
+      <UpdateCard />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

@@ -35,7 +35,7 @@ export function getBitmap(assetId: string | null): HTMLCanvasElement | undefined
   return bitmaps.get(assetId) ?? getVersionBitmap(assetId);
 }
 
-const layerAssetIds = (doc: StudioDocument) => doc.layers.flatMap(layerIds);
+const layerAssetIds = (doc: StudioDocument) => [...doc.layers.flatMap(layerIds), ...(doc.channels ?? []).map((c) => c.assetId)];
 
 /** Marca qué assets muestra el documento actual (no se expulsan de la caché). */
 export function pinDocument(doc: StudioDocument) { setPinned(layerAssetIds(doc)); }

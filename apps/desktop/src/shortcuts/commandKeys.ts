@@ -1,3 +1,4 @@
+import { noteRun } from "../search/macros";
 import { create } from "zustand";
 import { allCommands } from "../search/registry";
 import { SHORTCUTS } from "./defs";
@@ -52,5 +53,5 @@ export function runCommandKey(e: KeyboardEvent, inEditor: boolean): boolean {
   const id = ids.find((i) => matches(e, map[i])); if (!id) return false;
   const cmd = allCommands().find((c) => c.id === id); if (!cmd) return false;
   if (cmd.needsDoc && !inEditor) return false;
-  e.preventDefault(); void cmd.run(); return true;
+  e.preventDefault(); noteRun(cmd.id); void cmd.run(); return true;
 }

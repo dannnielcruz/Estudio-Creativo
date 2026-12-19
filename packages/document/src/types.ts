@@ -203,6 +203,16 @@ export interface Adjustments {
   hsl: HslBand[];
 }
 
+/** Selección guardada: el canal alfa del asset es la cobertura 0..255 dentro de su caja (coordenadas del documento al guardar). */
+export interface SavedChannel {
+  id: string;
+  name: string;
+  assetId: string;
+  x: number; y: number; width: number; height: number;
+  /** Tamaño del documento al guardarla; si cambió, al cargarla se ajusta. */
+  docWidth: number; docHeight: number;
+}
+
 export interface Asset {
   id: string;
   mime: string;
@@ -275,6 +285,8 @@ export interface StudioDocument {
   guides?: DocGuide[];
   /** Datos de los grupos de capas (Foto): nombre, plegado, visibilidad, opacidad y mezcla. Ausente = grupos con valores por defecto (ADR 0039). */
   groups?: LayerGroup[];
+  /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */
+  channels?: SavedChannel[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
   colorMode?: "cmyk";
   createdAt: number;

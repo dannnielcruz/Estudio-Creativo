@@ -199,7 +199,7 @@ function canvasToDataURL(c: HTMLCanvasElement): Promise<string> {
 export async function materializeSources(doc: StudioDocument): Promise<void> {
   const todo: Version[] = [];
   const seen = new Set<string>();
-  for (const id of doc.layers.flatMap(layerAssetIds)) {
+  for (const id of [...doc.layers.flatMap(layerAssetIds), ...(doc.channels ?? []).map((c) => c.assetId)]) {
     if (seen.has(id)) continue;
     seen.add(id);
     const v = versions.get(id);
@@ -218,7 +218,7 @@ export async function materializeSources(doc: StudioDocument): Promise<void> {
 /** Asset sin src pendiente de codificar (para pruebas). */
 export function pendingEncodes(doc: StudioDocument): number {
   let n = 0;
-  for (const id of doc.layers.flatMap(layerAssetIds)) if (versions.get(id) && !versions.get(id)!.asset.src) n++;
+  for (const id of [...doc.layers.flatMap(layerAssetIds), ...(doc.channels ?? []).map((c) => c.assetId)]) if (versions.get(id) && !versions.get(id)!.asset.src) n++;
   return n;
 }
 

@@ -3,6 +3,8 @@ import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
 import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
+import { DocTabs } from "./components/DocTabs";
+import { RecordingPill } from "./components/RecordingPill";
 import { Home } from "./components/Home";
 import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
 import { VectorWorkspace } from "./workspaces/VectorWorkspace";
@@ -203,6 +205,8 @@ export default function App() {
   return (
     <div className="app" ref={dropRef} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
+      {editor && <DocTabs />}
+      <RecordingPill />
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">
           <b>Solo lectura</b>

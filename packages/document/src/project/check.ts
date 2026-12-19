@@ -341,6 +341,16 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     });
     if (groups.length) doc.groups = groups;
   }
+  if (d.channels !== undefined && d.channels !== null) {
+    const ch = arr(d.channels, "channels", 100).flatMap((c) => {
+      if (!isRec(c) || typeof c.id !== "string" || !c.id || c.id.length > 200 || typeof c.assetId !== "string" || !assets[c.assetId]) return [];
+      const n = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), lo), hi) : null);
+      const x = n(c.x, -100000, 100000), y = n(c.y, -100000, 100000), w = n(c.width, 1, 100000), h = n(c.height, 1, 100000), dw = n(c.docWidth, 1, 100000), dh = n(c.docHeight, 1, 100000);
+      if (x === null || y === null || w === null || h === null || dw === null || dh === null) return [];
+      return [{ id: c.id, name: typeof c.name === "string" && c.name ? c.name.slice(0, 200) : "Selección", assetId: c.assetId, x, y, width: w, height: h, docWidth: dw, docHeight: dh }];
+    });
+    if (ch.length) doc.channels = ch;
+  }
   if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
   for (const slice of SPACE_SLICES) {
     const s = d[slice.key];

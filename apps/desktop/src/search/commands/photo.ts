@@ -11,6 +11,7 @@ import { beginTransform } from "../../transformOps";
 import { copySelection, pasteClip } from "../../clipboardOps";
 import { invertSelection } from "../../selectionOps";
 import { selectSubjectAuto } from "../../warpOps";
+import { saveSelectionAsChannel, selectColorChannel } from "../../channelOps";
 import { selectSubjectAi } from "../../ai/subjectAi";
 import { defineCommands } from "../registry";
 import type { Command } from "../types";
@@ -68,6 +69,11 @@ defineCommands(<Command[]>[
   { id: "seleccion.invertir", title: "Invertir selección", group: "Selección", ...base, keywords: "inverse select seleccionar lo contrario fondo", run: () => invertSelection() },
   { id: "seleccion.ampliar", title: "Ampliar selección…", group: "Selección", ...base, keywords: "grow expand agrandar", run: pd("selGrow") },
   { id: "seleccion.contraer", title: "Contraer selección…", group: "Selección", ...base, keywords: "shrink contract achicar reducir", run: pd("selShrink") },
+  { id: "seleccion.guardar", title: "Guardar selección como canal", hint: "La reutilizas después desde Canales", group: "Selección", ...base, keywords: "save selection alpha channel guardar seleccion canal alfa reutilizar mascara guardada", run: () => { saveSelectionAsChannel(); } },
+  { id: "seleccion.canal-luz", title: "Seleccionar según la luz de la imagen", hint: "Lo claro se selecciona", group: "Selección", ...base, keywords: "luminosity mask luminosidad mascara de luminosidad canal luz brillo luces seleccionar claros", run: () => selectColorChannel("lum") },
+  { id: "seleccion.canal-rojo", title: "Seleccionar según el canal rojo", group: "Selección", ...base, keywords: "red channel canal rojo seleccionar color rgb", run: () => selectColorChannel("r") },
+  { id: "seleccion.canal-verde", title: "Seleccionar según el canal verde", group: "Selección", ...base, keywords: "green channel canal verde seleccionar color rgb", run: () => selectColorChannel("g") },
+  { id: "seleccion.canal-azul", title: "Seleccionar según el canal azul", group: "Selección", ...base, keywords: "blue channel canal azul seleccionar color rgb", run: () => selectColorChannel("b") },
   { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
   { id: "seleccion.sujeto-ia", title: "Seleccionar sujeto con IA", hint: "Usa tu IA conectada; sin ella, la selección local", group: "Selección", ...base, icon: "sparkle", keywords: "select subject ai ia inteligencia artificial sujeto persona objeto pelo recorte preciso", run: () => { void selectSubjectAi(); } },
   { id: "seleccion.refinar", title: "Refinar borde de la selección…", hint: "Suavizar, pluma, contraste y desplazar", group: "Selección", ...base, keywords: "refine edge select and mask refinar borde pelo suavizar contraste desplazar mejorar seleccion", run: pd("refineEdge") },

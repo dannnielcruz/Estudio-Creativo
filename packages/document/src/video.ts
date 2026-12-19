@@ -4,6 +4,7 @@ import { sanitizeAudioFx, sanitizeBlend, sanitizeChroma, sanitizeCrop, sanitizeM
 import type { BlendMode } from "./types";
 import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
+import { sanitizeStabilize } from "./stabilize";
 
 /**
  * Modelo de Video: medios, pistas y clips sobre una línea de tiempo en segundos.
@@ -93,6 +94,8 @@ export interface VClip {
   crop?: ClipCrop;
   /** Croma: quita un color y deja transparencia. */
   chroma?: ClipChroma;
+  /** Estabilización: recorrido medido de la cámara y cuánto suavizarlo (ADR 0049). */
+  stabilize?: import("./stabilize").ClipStabilize;
   /** Ecualizador y balance del audio del clip. */
   audioFx?: ClipAudioFx;
   transition?: VTransition;
@@ -771,7 +774,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), audioFx: sanitizeAudioFx(c.audioFx),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx),
       })),
     }))
     : base.tracks;

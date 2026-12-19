@@ -51,7 +51,7 @@ export function VectorLayers() {
             </button>
             <span className={"kind " + l.kind}>{KIND_GLYPH[l.kind]}</span>
             <span className="lname">{l.name}</span>
-            {l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
+            {l.kind === "path" && l.symbol ? <span className="tag" title="Instancia de un símbolo">símbolo</span> : l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
             <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear"); }}>
               <Icon name="lock" size={14} />
             </button>

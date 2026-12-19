@@ -33,6 +33,8 @@ import { ConflictDialog } from "./components/ConflictDialog";
 import { AiDialog } from "./components/AiDialog";
 import { PhotoDialog } from "./components/PhotoDialog";
 import { FilterDialog } from "./components/FilterDialog";
+import { RawDialog } from "./components/RawDialog";
+import { RAW_ACCEPT, RAW_EXTENSIONS } from "./rawExt";
 import { useAi } from "./ai/aiStore";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
@@ -68,12 +70,12 @@ export default function App() {
     if (desktopFiles()) {
       // Escritorio: el diálogo del sistema entrega la ruta, así Guardar puede escribir en el mismo archivo.
       const { open } = await import("@tauri-apps/plugin-dialog");
-      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg", "psd"] }] });
+      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg", "psd", ...RAW_EXTENSIONS] }] });
       if (!p) return;
       if (/\.estudio$/i.test(p)) { await fileActions.openPath(p); return; }
       const { readFile } = await import("@tauri-apps/plugin-fs");
       files = [new File([await readFile(p)], p.split(/[\\/]/).pop() || "imagen")];
-    } else files = await pickFiles(".estudio,.psd,image/*");
+    } else files = await pickFiles(".estudio,.psd,image/*," + RAW_ACCEPT);
     if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
 
@@ -244,6 +246,7 @@ export default function App() {
       <AiDialog />
       <PhotoDialog />
       <FilterDialog />
+      <RawDialog />
       <School />
       <TeacherPanel />
       <Palette />

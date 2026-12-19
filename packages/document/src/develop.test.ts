@@ -183,3 +183,39 @@ describe("neblina, grano y graduación de color", () => {
     expect(isNeutral(makeAdjustments({}))).toBe(true);
   });
 });
+
+import { hasLens, lensResample, lensSource, lensVignetteGain } from "./develop";
+describe("corrección de lente", () => {
+  it("sin ajustes no mueve nada y es neutral", () => {
+    const s = lensSource({ lensDistortion: 0, lensCa: 0 }, 0.2, 0.7);
+    expect(s.g[0]).toBeCloseTo(0.2); expect(s.g[1]).toBeCloseTo(0.7); expect(s.r[0]).toBeCloseTo(0.2);
+    expect(isNeutral(defaultAdjustments())).toBe(true);
+    expect(hasLens(defaultAdjustments())).toBe(false);
+  });
+  it("las esquinas se quedan fijas y el centro se mueve con la distorsión", () => {
+    const s = lensSource({ lensDistortion: 60, lensCa: 0 }, 1, 1);
+    expect(s.g[0]).toBeCloseTo(1); expect(s.g[1]).toBeCloseTo(1);
+    const m = lensSource({ lensDistortion: 60, lensCa: 0 }, 0.75, 0.5);
+    expect(m.g[0]).not.toBeCloseTo(0.75);
+  });
+  it("la aberración mueve rojo y azul en sentidos opuestos", () => {
+    const s = lensSource({ lensDistortion: 0, lensCa: 80 }, 0.9, 0.5);
+    expect(s.r[0] - 0.9).toBeGreaterThan(0); expect(s.b[0] - 0.9).toBeLessThan(0); expect(s.g[0]).toBeCloseTo(0.9);
+  });
+  it("el viñeteo aclara las esquinas y no el centro", () => {
+    expect(lensVignetteGain(50, 0.5, 0.5)).toBe(1);
+    expect(lensVignetteGain(50, 0, 0)).toBeGreaterThan(1.5);
+  });
+  it("lensResample cambia píxeles y conserva el centro", () => {
+    const w = 9, h = 9, d = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) { d[i * 4] = (i * 29) % 256; d[i * 4 + 1] = (i * 13) % 256; d[i * 4 + 2] = 50; d[i * 4 + 3] = 255; }
+    const c = d[(4 * w + 4) * 4], before = d.slice();
+    lensResample(d, w, h, { lensDistortion: 80, lensCa: 0 });
+    expect(d[(4 * w + 4) * 4]).toBe(c);
+    expect(Array.from(d)).not.toEqual(Array.from(before));
+  });
+  it("normalizeAdjustments conserva los campos de lente y acepta archivos viejos", () => {
+    expect(normalizeAdjustments({ lensDistortion: 500 } as never).lensDistortion).toBe(100);
+    expect(normalizeAdjustments({ exposure: 1 } as never).lensCa).toBe(0);
+  });
+});

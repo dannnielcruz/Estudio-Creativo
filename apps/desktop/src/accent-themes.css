@@ -1,0 +1,19 @@
+/* Temas de acento (Ajustes › Apariencia). Valores literales: tools/design/contrast.mjs los verifica (AA). Generado. */
+:root[data-accent="pastel"] { --ws-foto: #7597d1; --ws-strong-foto: #4a71b5; --ws-vector: #d1af75; --ws-strong-vector: #8d6f3a; --ws-revelado: #75d1c6; --ws-strong-revelado: #347f76; --ws-video: #a675d1; --ws-strong-video: #8f5cbc; --ws-motion: #d175a3; --ws-strong-motion: #b74e82; --ws-ui: #75d197; --ws-strong-ui: #358252; --ws-marca: #d19a75; --ws-strong-marca: #9c6440; --ws-contenido: #d17578; --ws-strong-contenido: #b85155; }
+:root[data-accent="pastel"] [data-workspace="foto"] { --accent: #7597d1; --accent-strong: #4a71b5; --accent-dark: #88a7dd; }
+:root[data-accent="pastel"] [data-workspace="vector"] { --accent: #d1af75; --accent-strong: #8d6f3a; --accent-dark: #ddbe88; }
+:root[data-accent="pastel"] [data-workspace="revelado"] { --accent: #75d1c6; --accent-strong: #347f76; --accent-dark: #88ddd3; }
+:root[data-accent="pastel"] [data-workspace="video"] { --accent: #a675d1; --accent-strong: #8f5cbc; --accent-dark: #b588dd; }
+:root[data-accent="pastel"] [data-workspace="motion"] { --accent: #d175a3; --accent-strong: #b74e82; --accent-dark: #dd88b2; }
+:root[data-accent="pastel"] [data-workspace="ui"] { --accent: #75d197; --accent-strong: #358252; --accent-dark: #88dda7; }
+:root[data-accent="pastel"] [data-workspace="marca"] { --accent: #d19a75; --accent-strong: #9c6440; --accent-dark: #ddaa88; }
+:root[data-accent="pastel"] [data-workspace="contenido"] { --accent: #d17578; --accent-strong: #b85155; --accent-dark: #dd888b; }
+:root[data-accent="neon"] { --ws-foto: #1f71ff; --ws-strong-foto: #1569f9; --ws-vector: #ffad1f; --ws-strong-vector: #9f6604; --ws-revelado: #1fffe5; --ws-strong-revelado: #038173; --ws-video: #961fff; --ws-strong-video: #9f38fa; --ws-motion: #ff1f8f; --ws-strong-motion: #e00673; --ws-ui: #1fff71; --ws-strong-ui: #038633; --ws-marca: #ff781f; --ws-strong-marca: #bd4e05; --ws-contenido: #ff1f26; --ws-strong-contenido: #e5060d; }
+:root[data-accent="neon"] [data-workspace="foto"] { --accent: #1f71ff; --accent-strong: #1569f9; --accent-dark: #478bff; }
+:root[data-accent="neon"] [data-workspace="vector"] { --accent: #ffad1f; --accent-strong: #9f6604; --accent-dark: #ffb83d; }
+:root[data-accent="neon"] [data-workspace="revelado"] { --accent: #1fffe5; --accent-strong: #038173; --accent-dark: #3dffe8; }
+:root[data-accent="neon"] [data-workspace="video"] { --accent: #961fff; --accent-strong: #9f38fa; --accent-dark: #b866ff; }
+:root[data-accent="neon"] [data-workspace="motion"] { --accent: #ff1f8f; --accent-strong: #e00673; --accent-dark: #ff3d9e; }
+:root[data-accent="neon"] [data-workspace="ui"] { --accent: #1fff71; --accent-strong: #038633; --accent-dark: #3dff84; }
+:root[data-accent="neon"] [data-workspace="marca"] { --accent: #ff781f; --accent-strong: #bd4e05; --accent-dark: #ff8b3d; }
+:root[data-accent="neon"] [data-workspace="contenido"] { --accent: #ff1f26; --accent-strong: #e5060d; --accent-dark: #ff474e; }

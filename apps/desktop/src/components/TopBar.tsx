@@ -13,6 +13,9 @@ import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
 import { usePalette } from "../search/paletteStore";
 import { useSchool } from "../school/schoolStore";
+import { modeWave } from "../chrome/modeWave";
+import { play } from "../chrome/sound";
+import { AppearanceMenu } from "./AppearanceMenu";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null) {
@@ -58,8 +61,19 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       if (picker) return setPicker(null);
       const r = el.getBoundingClientRect(); return setPicker({ left: r.left, top: r.bottom + 8 });
     }
-    setPicker(null); switchWorkspace(id);
+    setPicker(null); modeWave(el, id); play("switch"); switchWorkspace(id);
   };
+  // Microinteracciones: brillo breve al terminar de guardar y el ícono de Exportar "late" al exportar.
+  const saveStatus = useApp((s) => s.saveStatus);
+  const prevSave = useRef(saveStatus);
+  const [glow, setGlow] = useState(false);
+  useEffect(() => {
+    const was = prevSave.current; prevSave.current = saveStatus;
+    if (saveStatus === "saved" && (was === "saving" || was === "pending")) { setGlow(true); const t = window.setTimeout(() => setGlow(false), 1000); return () => window.clearTimeout(t); }
+  }, [saveStatus]);
+  const [beat, setBeat] = useState(false);
+  const doExport = (t: "png" | "jpg" | "tiff" | "pdf") => { setBeat(true); play("export"); window.setTimeout(() => setBeat(false), 1500); onExport(t); };
+  const doSave = () => { play("save"); onSave(); };
   return (
     <header className="topbar">
       <button className="brand" onClick={goHome} title="Inicio">
@@ -79,7 +93,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         <div className="ws-picker menu-pop" role="menu" data-open="true" data-testid="ws-picker" style={{ position: "fixed", left: picker.left, top: picker.top, right: "auto", transformOrigin: "top left" }}>
           {WORKSPACES.map((w) => (
             <button key={w.id} role="menuitem" data-testid={`ws-pick-${w.id}`} aria-current={w.id === workspace ? "true" : undefined}
-              style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={() => { setPicker(null); switchWorkspace(w.id); }}>
+              style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => { setPicker(null); modeWave(e.currentTarget, w.id); play("switch"); switchWorkspace(w.id); }}>
               <Icon name={w.icon} size={17} /> <span style={{ marginLeft: 8, fontWeight: 600 }}>{w.label}</span> <small style={{ marginLeft: "auto", color: "var(--muted)" }}>{w.tagline}</small>
             </button>
           ))}
@@ -97,7 +111,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <button className="btn" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
             <SaveStatus />
-            <button className="btn" onClick={onSave}><Icon name="save" size={16} /> Guardar</button>
+            <button className={"btn" + (glow ? " glow" : "")} onClick={doSave}><Icon name="save" size={16} /> Guardar</button>
             {desktopFiles() && (
               <Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
                 { label: "Abrir desde la nube…", onClick: () => setDialog("open"), testid: "cloud-open-item" },
@@ -106,11 +120,11 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
                 { label: "Guardar como…", onClick: () => void fileActions.saveAs(), testid: "save-as-item" },
               ]} />
             )}
-            <Menu primary trigger={<><Icon name="download" size={16} /> Exportar</>} items={[
-              { label: "PNG (con transparencia)", onClick: () => onExport("png") },
-              { label: "JPG (más ligero)", onClick: () => onExport("jpg") },
-              { label: "TIFF CMYK (imprenta)", onClick: () => onExport("tiff"), testid: "export-tiff" },
-              { label: "PDF CMYK / PDF/X-4 (imprenta)", onClick: () => onExport("pdf"), testid: "export-pdf" },
+            <Menu primary trigger={<><span className={"beat-ico" + (beat ? " on" : "")}><Icon name="download" size={16} /></span> Exportar</>} items={[
+              { label: "PNG (con transparencia)", onClick: () => doExport("png") },
+              { label: "JPG (más ligero)", onClick: () => doExport("jpg") },
+              { label: "TIFF CMYK (imprenta)", onClick: () => doExport("tiff"), testid: "export-tiff" },
+              { label: "PDF CMYK / PDF/X-4 (imprenta)", onClick: () => doExport("pdf"), testid: "export-pdf" },
               { label: "PDF con sangrado y marcas de corte…", onClick: () => usePhotoDialog.getState().open("printPdf"), testid: "export-pdf-print" },
             ]} />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
@@ -119,6 +133,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
         {!inEditor && desktopFiles() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
+        <AppearanceMenu />
         <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema" aria-label="Cambiar tema">
           <Icon name={theme === "dark" ? "sun" : "moon"} />
         </button>

@@ -8,6 +8,7 @@ import {
 import type { WorkspaceId } from "./workspaces";
 import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
 import { materializeSources, paintState } from "./raster";
+import { modesUsed } from "./recentModes";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
@@ -251,7 +252,7 @@ export const useApp = create<AppState>((set, get) => {
         activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, selMask: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
-      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });
+      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc), modes: modesUsed(doc) });
       await saveProject(doc).catch(() => undefined);
       set({ recents: getRecents() });
     },
@@ -376,7 +377,7 @@ export const useApp = create<AppState>((set, get) => {
         await saveProject(doc);
         const t2 = performance.now();
         const thumb = makeThumbnail(doc);
-        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb });
+        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb, modes: modesUsed(doc) });
         record("autosave:save", t2 - t1); record("autosave:thumb", performance.now() - t2);
         retryAttempt = 0;
         const unchanged = get().doc === doc;

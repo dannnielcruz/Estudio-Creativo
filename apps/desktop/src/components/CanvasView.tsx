@@ -574,6 +574,12 @@ export function CanvasView() {
           {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
           {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}
           {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {cursor && (tool === "brush" || tool === "eraser" || tool === "bgEraser") && (
+            <g className="brush-ring" pointerEvents="none" data-testid="brush-ring">
+              <circle cx={cursor.x} cy={cursor.y} r={Math.max(1, (tool === "brush" ? s.options.brushSize : s.options.eraserSize) / 2)} vectorEffect="non-scaling-stroke" className="halo" />
+              <circle cx={cursor.x} cy={cursor.y} r={Math.max(1, (tool === "brush" ? s.options.brushSize : s.options.eraserSize) / 2)} vectorEffect="non-scaling-stroke" className="tone" />
+            </g>
+          )}
           {drag.current?.kind === "lasso" && <polyline points={drag.current.pts.map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />}
           {crop && (
             <g>

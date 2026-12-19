@@ -38,6 +38,10 @@ const ratio = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 const accents = Object.fromEntries([...css.matchAll(/\[data-workspace="(\w+)"\]\s*\{([^}]*)\}/g)].map((m) => [m[1], vars(m[2])]));
+const themeCss = readFileSync("apps/desktop/src/accent-themes.css", "utf8");
+const accentThemes = {};
+for (const m of themeCss.matchAll(/:root\[data-accent="(\w+)"\] \[data-workspace="(\w+)"\]\s*\{([^}]*)\}/g))
+  (accentThemes[m[1]] ??= {})[m[2]] = vars(m[3]);
 let fail = 0;
 const out = [
   "# Contraste AA de los tokens",
@@ -74,6 +78,17 @@ for (const [name, t] of Object.entries(themes)) {
     if (!txt || txt.startsWith("var")) continue;
     add(`acento ${ws} (texto)`, hex(txt), surf, "--surface", 4.5);
   }
+  // Relleno de las tarjetas de Inicio: texto blanco sobre --accent-strong (clásico y temas de acento)
+  for (const [ws, v] of Object.entries(accents))
+    if (v["accent-strong"] && !v["accent-strong"].startsWith("var"))
+      add(`tarjeta ${ws} (blanco sobre relleno)`, [255, 255, 255], hex(v["accent-strong"]), "acento fuerte", 4.5);
+  for (const [th, map] of Object.entries(accentThemes))
+    for (const [ws, v] of Object.entries(map)) {
+      const txt = name === "claro" ? v["accent-strong"] : v["accent-dark"];
+      add(`tema ${th} · ${ws} (texto de acento)`, hex(txt), surf, "--surface", 4.5);
+      if (name === "claro")
+        add(`tema ${th} · ${ws} (blanco sobre relleno de tarjeta)`, [255, 255, 255], hex(v["accent-strong"]), "acento fuerte", 4.5);
+    }
   out.push(`## Tema ${name}`, "", "| Par | Fondo | Ratio | Mínimo | AA |", "|---|---|---|---|---|", ...rows, "");
 }
 mkdirSync("docs/diseno", { recursive: true });

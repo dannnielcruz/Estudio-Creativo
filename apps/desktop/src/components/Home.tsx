@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
-import { deleteProject } from "../storage";
+import { deleteProject, type RecentItem } from "../storage";
 import { Icon } from "./Icon";
 import { Collapse } from "../chrome/Collapse";
 import { useSchool } from "../school/schoolStore";
@@ -34,6 +34,37 @@ const shapeStyle = (w: number, h: number): React.CSSProperties => {
   return r >= 1 ? { width: Math.min(100, 56 * r), aspectRatio: String(r) } : { height: 56, aspectRatio: String(r) };
 };
 
+type Daypart = "manana" | "tarde" | "noche";
+const daypartOf = (h = new Date().getHours()): Daypart => (h >= 6 && h < 13 ? "manana" : h >= 13 && h < 20 ? "tarde" : "noche");
+const GREETING: Record<Daypart, string> = { manana: "Buenos días", tarde: "Buenas tardes", noche: "Buenas noches" };
+
+/** Miniatura de un reciente: al pasar el cursor hace un recorrido rápido por los modos que usa el proyecto. */
+function RecentThumb({ r, onOpen }: { r: RecentItem; onOpen(): void }) {
+  const modes = (r.modes?.length ? r.modes : ["foto"]) as WorkspaceId[];
+  const [i, setI] = useState(-1);
+  const timer = useRef<number | null>(null);
+  const stop = () => { if (timer.current) window.clearInterval(timer.current); timer.current = null; setI(-1); };
+  const start = () => {
+    if (modes.length < 2 || timer.current) return;
+    setI(0);
+    timer.current = window.setInterval(() => setI((v) => (v + 1) % modes.length), 650);
+  };
+  useEffect(() => stop, []);
+  const w = i >= 0 ? WORKSPACES.find((x) => x.id === modes[i]) : null;
+  return (
+    <button className="thumb" data-testid="recent-thumb" data-touring={w ? w.id : undefined} style={w ? { ["--ws" as string]: `var(--ws-${w.id})` } : undefined}
+      onClick={onOpen} onPointerEnter={start} onPointerLeave={stop} onFocus={start} onBlur={stop}>
+      {r.thumb ? <img src={r.thumb} alt="" /> : <span />}
+      {modes.length > 1 && (
+        <span className="thumb-modes" aria-hidden>
+          {modes.map((m, k) => <i key={m} className={k === i ? "on" : ""} style={{ ["--ws" as string]: `var(--ws-${m})` }} />)}
+        </span>
+      )}
+      {w && <span className="thumb-tour" key={w.id}><Icon name={w.icon} size={16} /> {w.label}</span>}
+    </button>
+  );
+}
+
 export function Home({ onOpen }: { onOpen(): void }) {
   const { newProject, recents, openRecent } = useApp();
   const [group, setGroup] = useState(PRESET_GROUPS[0].id);
@@ -47,9 +78,16 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const g = PRESET_GROUPS.find((x) => x.id === group)!;
 
   const hasRecents = localRecents.length > 0;
+  const [daypart, setDaypart] = useState<Daypart>(daypartOf());
+  useEffect(() => {
+    document.documentElement.dataset.daypart = daypart;
+    const t = window.setInterval(() => setDaypart(daypartOf()), 60_000);
+    return () => { window.clearInterval(t); delete document.documentElement.dataset.daypart; };
+  }, [daypart]);
   return (
     <main className="home">
       <section className="hero">
+        <p className="greeting" data-testid="greeting"><Icon name={daypart === "noche" ? "moon" : "sun"} size={16} /> {GREETING[daypart]}</p>
         <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
         <p>Un solo proyecto, ocho espacios. Cambia entre ellos con un clic sin cerrar nada.</p>
       </section>
@@ -95,9 +133,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <div className="recents">
             {localRecents.map((r) => (
               <div key={r.id} className="recent">
-                <button className="thumb" onClick={() => openRecent(r.id, "foto")}>
-                  {r.thumb ? <img src={r.thumb} alt="" /> : <span />}
-                </button>
+                <RecentThumb r={r} onOpen={() => openRecent(r.id, "foto")} />
                 <div className="recent-meta">
                   <strong title={r.name}>{r.name}</strong>
                   <small>{r.width}×{r.height} · {new Date(r.updatedAt).toLocaleDateString("es")}</small>

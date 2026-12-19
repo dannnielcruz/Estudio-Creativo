@@ -1,4 +1,5 @@
 import { useSidewaysWheel } from "../wheel";
+import { useTimelineTouch } from "../touch/timelineTouch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
@@ -47,6 +48,11 @@ export function MotionTimeline() {
   const comp = compOf(doc)!;
   const scrollRef = useRef<HTMLDivElement>(null);
   useSidewaysWheel(scrollRef);
+  useTimelineTouch(scrollRef, (ratio, ax) => {
+    const el = scrollRef.current; const m = useMotion.getState(); const next = Math.min(600, Math.max(20, m.pps * ratio));
+    const t = el ? (el.scrollLeft + ax) / m.pps : 0; m.setPps(next);
+    if (el) requestAnimationFrame(() => { el.scrollLeft = Math.max(0, t * next - ax); });
+  });
   const trackW = comp.duration * pps;
 
   // El cabezal se mantiene a la vista mientras se reproduce

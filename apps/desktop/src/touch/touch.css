@@ -63,3 +63,23 @@
 /* Sin selección de texto ni menú de pulsación larga solo con la interfaz de tablet (en DeX con ratón se puede seleccionar). */
 html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
 .app[data-input="touch"] :is(input, textarea, [contenteditable]) { -webkit-user-select:text; user-select:text; }
+
+/* Asas, nodos y manijas más grandes: se escalan 2,4× desde su centro (también su área de toque). */
+.app[data-input="touch"] :is(.hnd, .hdot, .ft-handle, .mo-handle, rect[data-handle], circle[data-handle]) { transform-box:fill-box; transform-origin:center; transform:scale(2.4); }
+.app[data-input="touch"] .hline { stroke-width:2; }
+
+/* Barra de acciones de la selección. */
+.context-bar { position:fixed; left:50%; bottom:68px; translate:-50% 0; z-index:45; display:flex; gap:4px; padding:6px; border-radius:var(--r-xl); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); border:1px solid var(--border); }
+.context-bar .cb-btn { min-width:72px; height:56px; display:grid; place-items:center; gap:2px; padding:4px 10px; border:0; border-radius:var(--r-md); background:transparent; color:var(--text); font-size:12px; cursor:pointer; }
+.context-bar .cb-btn:active { background:var(--surface3); }
+.context-bar .cb-btn.danger { color:var(--danger); }
+
+/* Líneas de tiempo: un dedo desplaza la zona vacía y dos dedos hacen zoom (touch-action none; ver timelineTouch.ts); asas, fotogramas y cabezal grandes. */
+.app[data-input="touch"] :is(.tl-scroll, .mt-scroll) { touch-action:none; overscroll-behavior:contain; }
+.app[data-input="touch"] .clip { touch-action:none; }
+.app[data-input="touch"] .clip .handle { width:26px; }
+.app[data-input="touch"] .mt-life .h { width:24px; }
+.app[data-input="touch"] .kf { scale:1.9; }
+.app[data-input="touch"] .tl-rulerrow, .app[data-input="touch"] .mt-ruler { min-height:36px; height:36px; }
+.app[data-input="touch"] :is(.tl-head, .mt-head) { min-height:56px; }
+.app[data-input="touch"] .vbtn { min-height:44px; }

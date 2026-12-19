@@ -1,6 +1,7 @@
 mod accounts;
 mod ai;
 mod cloud;
+mod fonts;
 mod links;
 mod menu;
 mod oauth;
@@ -41,6 +42,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
             opener::take_pending_opens,
+            fonts::system_fonts,
             cloud::cloud_folders,
             cloud::cloud_list,
             cloud::cloud_scan,

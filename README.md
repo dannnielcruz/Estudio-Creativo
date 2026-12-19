@@ -3,7 +3,7 @@
 Estudio todo en uno (foto, vector, revelado, video, motion, UI/Web y marca) para Mac y Windows.
 Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio con un clic y sin cerrar nada.
 
-## Estado: Fase 2 + Contenido
+## Estado (2026-12-19)
 - Inicio amigable: tipo de creación, tamaños predefinidos (redes, web, app, impresión, video), proyectos recientes (se guardan solos).
 - Selector de espacios en la barra superior (color y distribución propios; el estado de cada espacio se conserva).
 - **Foto** (funcional): **objetos inteligentes** (incrustados), **perfiles ICC CMYK** (cargas el de tu imprenta), **exportar TIFF y PDF CMYK / PDF/X-4** y **prueba de color CMYK** (vista aproximada) con lectura CMYK bajo el cursor, **giro no destructivo** de capas, **capas de ajuste** no destructivas (Capa → Nueva capa de ajuste; mismos controles que Revelado, con máscara), **reglas, guías y cuadrícula** con imán (menú Editar), **copiar, cortar y pegar** la selección como capa nueva (Ctrl+C/X/V, menú Editar), mover, **selecciones** (rectángulo, elipse, lazo y varita mágica; Mayús suma, Alt resta, Mayús+Alt interseca; menú Seleccionar: invertir, ampliar, contraer y suavizar bordes; las respetan pincel, borrador, bote, degradado y Supr), pincel, borrador, degradado, bote de pintura, **retoque** (sello de clonar, dedo, esquivar/quemar), cuentagotas, texto (interlineado, espaciado, subrayado y giro libre), formas, recorte, zoom y mano; menú **Capa** (**máscaras de capa**: mostrar/ocultar todo, desde la selección, pintar con pincel y degradado, activar, invertir, aplicar y eliminar; **recortar a la capa inferior**), **Filtro** (desenfoque gaussiano y de movimiento, enfocar, ruido, pixelar, invertir, blanco y negro, posterizar, umbral; con vista previa y dentro de la selección), **Vectorizar capa** (trazado local por colores a curvas Bézier, sin internet; deja las capas de color agrupadas para editarlas en Vector), **Estilos de capa** (sombra, brillo exterior y trazo interior o exterior, no destructivos, en el panel derecho), **Rasterizar capa** (texto, formas y trazados a píxeles), menú **Imagen** (voltear y girar capa, transformar con escala y ángulo, tamaño de imagen y de lienzo con anclaje, **escalar imagen ×2/×4** con remuestreo de alta calidad y un toque de enfoque); capas con opacidad, modos de mezcla, visibilidad, bloqueo, reordenar (arrastrar); propiedades; historial con deshacer/rehacer; importar imágenes (también arrastrando).
@@ -29,7 +29,8 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 
 ## App de escritorio
 - **Nube por carpeta**: abre y guarda `.estudio` en iCloud Drive, OneDrive, Dropbox y Google Drive (carpetas sincronizadas detectadas en Mac y Windows), con guardado atómico y aviso de conflicto si el archivo cambió en el disco ([docs/nube-por-carpeta.md](docs/nube-por-carpeta.md)).
-- **Nube con cuentas (OAuth)**: conecta Google Drive, OneDrive y Dropbox desde el navegador del sistema (PKCE, tokens en el llavero, toda la red por Rust, CSP intacta) para abrir, guardar e importar; iCloud se queda con su carpeta. Falta registrar las apps: lista exacta en [docs/nube-cuentas.md](docs/nube-cuentas.md).
+- **Nube con cuentas (OAuth)**: conecta Google Drive, OneDrive y Dropbox desde el navegador del sistema (PKCE, tokens en el llavero, toda la red por Rust, CSP intacta) para abrir, guardar e importar; iCloud se queda con su carpeta. Cada servicio solo muestra su botón si su app está registrada; lista exacta de registros en [docs/nube-cuentas.md](docs/nube-cuentas.md).
+- **Tipografías del sistema**: en la app de escritorio la lista de fuentes la lee Rust de las carpetas del sistema (Mac y Windows), porque WKWebView y WebView2 no tienen `queryLocalFonts`.
 - **Seguro**: CSP estricta y archivos solo por selección del usuario ([docs/desktop/seguridad.md](docs/desktop/seguridad.md)).
 - Doble clic en `.estudio` (Mac y Windows), **instancia única** y **menú nativo** (Archivo, Edición, Ventana, Ayuda).
 - **Firma, notarización y actualizaciones**: pipeline listo en `release.yml`; qué cuentas y secretos crear: [docs/desktop/firma-y-actualizaciones.md](docs/desktop/firma-y-actualizaciones.md). Qué se ve sin firma: [docs/desktop/instalar-sin-firma.md](docs/desktop/instalar-sin-firma.md).
@@ -57,7 +58,7 @@ V selección · A selección directa · P pluma · U formas · T texto · O mesa
 V mover · M selección · L lazo · W varita · B pincel · E borrador · G degradado · K bote · S sello de clonar (Alt+clic = origen) · R dedo · O esquivar/quemar · I cuentagotas (Alt+clic = color de fondo) · T texto · U formas · C recortar · Z zoom · H mano · [ ] tamaño de pincel · X intercambiar colores · Ctrl/⌘+Z/⇧Z deshacer/rehacer · Ctrl/⌘+S guardar · Ctrl/⌘+O abrir · Ctrl/⌘+J duplicar capa · Supr borrar · Espacio = mano temporal.
 
 ## Estructura
-- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, paquete `.estudio` v6 en `project/` (escritura, lectura, validación estricta, migración desde JSON v1–v3, reconexión de medios), registro de espacios (`spaces.ts`). Probado con Vitest.
+- `packages/document`: modelo de documento puro (capas, assets, mesas, línea de tiempo común `timeline` con reloj, medios, pistas y composiciones, slice de UI), historial único, paquete `.estudio` (versión actual en `FILE_VERSION`, hoy v30; ver [Formato `.estudio`](docs/formato-estudio.md)) en `project/` (escritura, lectura, validación estricta, migración desde JSON v1–v3, reconexión de medios), registro de espacios (`spaces.ts`). Probado con Vitest.
 - `apps/desktop`: React + Vite (Canvas 2D) + Tauri 2. `src/workspaces` cada espacio; `src/store.ts` estado único compartido.
 
 ## Arquitectura y decisiones
@@ -70,7 +71,7 @@ V mover · M selección · L lazo · W varita · B pincel · E borrador · G deg
 - Íconos: un solo sistema en `apps/desktop/src/components/Icon.tsx`; los espacios no definen los suyos.
 
 ## Pendiente / siguientes fases
-Curvas del revelado por zonas, lotes, motion con fotogramas clave, subtítulos automáticos, máscaras y ajustes en Foto. La lista priorizada de huecos y su orden de trabajo está en [docs/brechas.md](docs/brechas.md).
+La matriz de funciones frente al mercado, con lo hecho y lo que falta por prioridad, está en [docs/paridad.md](docs/paridad.md) (huecos anteriores en [docs/brechas.md](docs/brechas.md)).
 Nota: la compilación de Tauri se valida en Linux (cargo test/clippy en CI) y en Mac/Windows con el workflow de instaladores.
 
 ## UI / Web (funcional)

@@ -288,6 +288,8 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
           case "ai_http":
             w.__aiMock.requests.push({ provider: args.provider, request: args.request });
             return { status: 200, content_type: "application/json", body: btoa(JSON.stringify({ data: [{ b64_json: aiPng }] })) };
+          case "system_fonts":
+            return ["Zapfino Test Sans", "Ábaco Display"];
           case "take_pending_opens":
             return [];
           case "plugin:event|listen":

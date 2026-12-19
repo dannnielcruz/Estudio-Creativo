@@ -96,7 +96,8 @@ export function CloudDialog() {
   const doOpen = async (e: Entry) => { if (busy || e.placeholder) return; setBusy(true); const ok = await fileActions.openPath(e.path); setBusy(false); if (ok) setDialog(null); };
   const up = trail.length > 1 ? trail[trail.length - 2].path : null;
   const showFolders = mode !== "import" && roots && roots.length > 0;
-  const unconfigured = accounts.providers.filter((p) => !p.configured);
+  // Los servicios sin registrar (falta el client ID) no se ofrecen: un botón muerto confunde.
+  const available = accounts.providers.filter((p) => p.configured);
 
   return (
     <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && setDialog(null)}>
@@ -123,9 +124,9 @@ export function CloudDialog() {
                   <Icon name="cloud" size={16} /> <span>{a.name}<small>{accounts.providers.find((p) => p.provider === a.provider)?.label}</small></span>
                 </button>
               ))}
-              {accounts.providers.map((p) => (
-                <button key={p.provider} className="cloud-root cloud-connect" data-testid={`connect-${p.provider}`} disabled={!p.configured || !!accounts.connecting}
-                  title={p.configured ? `Iniciar sesión en ${p.label} desde tu navegador` : `${p.label} aún no está disponible en esta versión: falta registrar la aplicación.`}
+              {available.map((p) => (
+                <button key={p.provider} className="cloud-root cloud-connect" data-testid={`connect-${p.provider}`} disabled={!!accounts.connecting}
+                  title={`Iniciar sesión en ${p.label} desde tu navegador`}
                   onClick={async () => { const a = await accounts.connect(p.provider); if (a) setSource({ kind: "account", id: a.id }); }}>
                   <span>+ Conectar {p.label}</span>
                 </button>
@@ -184,8 +185,7 @@ export function CloudDialog() {
                     <p>Instala e inicia sesión en la app de escritorio de iCloud Drive, OneDrive, Dropbox o Google Drive: su carpeta sincronizada aparecerá aquí sola. Mientras tanto puedes usar Abrir y Guardar como con cualquier carpeta.</p>
                   </>
                 ) : <p><b>Elige una cuenta o una carpeta.</b></p>}
-                <p>También puedes conectar tu cuenta de Google Drive, OneDrive o Dropbox para explorar sus archivos desde aquí, sin instalar nada más.</p>
-                {unconfigured.length > 0 && <p className="hint-soft">Pendiente de registrar en esta versión: {unconfigured.map((p) => p.label).join(", ")}.</p>}
+                {available.length > 0 && <p>También puedes conectar tu cuenta de {available.map((p) => p.label).join(", ")} para explorar sus archivos desde aquí, sin instalar nada más.</p>}
                 {(error || accounts.error) && <p className="err" role="alert">{accounts.error || error}</p>}
               </div></div>
             )}

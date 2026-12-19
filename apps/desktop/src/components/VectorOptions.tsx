@@ -4,7 +4,7 @@ import { SHAPE_NAMES } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
 import { Icon } from "./Icon";
-import { booleanOp, cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection, exportSvgFile, groupSelection, ungroupSelection, importSvgFile } from "../vectorActions";
+import { booleanOp, cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection, exportSvgFile, exportPdfFile, groupSelection, ungroupSelection, importSvgFile } from "../vectorActions";
 import { pickFiles } from "../platform";
 
 const SHAPES: VectorShape[] = ["rect", "ellipse", "polygon", "star", "line"];
@@ -62,6 +62,7 @@ export function VectorOptions() {
       <div className="btn-row">
         <button className="btn sm" onClick={async () => { const f = await pickFiles(".svg,image/svg+xml"); if (f[0]) await importSvgFile(f[0]); }} data-act="import-svg"><Icon name="upload" size={15} /> Importar SVG</button>
         <button className="btn sm" onClick={() => exportSvgFile()} data-act="export-svg"><Icon name="download" size={15} /> Exportar SVG</button>
+        <button className="btn sm" onClick={() => exportPdfFile()} data-act="export-pdf" title="PDF con curvas reales (texto y fotos van como imagen)"><Icon name="download" size={15} /> Exportar PDF</button>
       </div>
     </div>
   );

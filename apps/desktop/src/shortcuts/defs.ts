@@ -112,6 +112,8 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "video", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
   { ws: "video", group: "Edición", label: "Cortar en el cabezal", keys: "s" },
   { ws: "video", group: "Edición", label: "Duplicar clip", keys: "mod+d" },
+  { ws: "video", group: "Edición", label: "Congelar el fotograma bajo el cabezal (2 s)", keys: "f" },
+  { ws: "video", group: "Edición", label: "Insertar un medio abriendo hueco: Alt al soltarlo en la línea de tiempo", keys: "alt+drag" },
   { ws: "video", group: "Edición", label: "Borrar clip", keys: "del" },
   { ws: "video", group: "Edición", label: "Borrar y cerrar el hueco", keys: "shift+del" },
   { ws: "video", group: "Edición", label: "Poner o quitar marcador", keys: "m" },

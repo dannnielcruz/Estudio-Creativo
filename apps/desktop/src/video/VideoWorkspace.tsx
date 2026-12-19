@@ -11,7 +11,7 @@ import { Inspector } from "./Inspector";
 import { ExportDialog } from "./ExportDialog";
 import { Icon } from "../components/Icon";
 import {
-  deleteSelected, toggleMarker, duplicateSelected, importFiles, player, splitAtPlayhead, transport, useVideo,
+  deleteSelected, toggleMarker, duplicateSelected, importFiles, freezeAtPlayhead, player, splitAtPlayhead, transport, useVideo,
 } from "./videoStore";
 import "./video.css";
 
@@ -37,6 +37,7 @@ function useVideoKeys() {
       }
       if (k === "k") transport.pause(); else if (k === "l") transport.forward(); else if (k === "j") transport.backward();
       else if (k === "s") splitAtPlayhead();
+      else if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) void freezeAtPlayhead();
       else if (k === "m") toggleMarker();
       else if (k === "c") ui.set({ tool: ui.tool === "razor" ? "select" : "razor" });
       else if (k === "v") ui.set({ tool: "select" });

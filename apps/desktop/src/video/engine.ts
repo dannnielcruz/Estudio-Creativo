@@ -198,6 +198,17 @@ export class Player {
     drawFrame(ctx, this.host.project(), this.host.size().projW, t, this.drawSrc);
   }
 
+  /** Fotograma de un solo clip en el instante `t`, como PNG (sin las demás pistas). */
+  async captureClip(clipId: string, t: number): Promise<Blob | null> {
+    const p = this.host.project(); const { w, h, projW } = this.host.size();
+    await this.seek(t);
+    const items = frameAt(p, t).filter((i) => i.clip.id === clipId);
+    if (!items.length) return null;
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    drawFrame(c.getContext("2d")!, p, projW, t, this.drawSrc, items);
+    return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
+  }
+
   /** Posiciona el cabezal y dibuja el fotograma exacto (espera a que los videos lleguen). */
   async seek(t: number) {
     const p = this.host.project(); const dur = projectDuration(p);

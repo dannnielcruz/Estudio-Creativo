@@ -309,6 +309,31 @@ export function placeClip(v: VideoProject, trackId: string, clip: VClip): VideoP
   return normalizeAll(mapTrack(v, trackId, (t) => ({ ...t, clips: [...t.clips, { ...clip, start }] })));
 }
 
+/**
+ * Inserta un clip abriendo hueco en todas las pistas desbloqueadas: lo que cruza el punto de inserción se parte y
+ * todo lo posterior se corre `clip.duration` (edición con ondulación, como «Insertar» en Premiere/Final Cut).
+ */
+export function rippleInsert(v: VideoProject, trackId: string, clip: VClip): VideoProject {
+  const target = v.tracks.find((t) => t.id === trackId);
+  if (!target || target.locked || !clipFitsTrack(v, clip, target)) return v;
+  const t = round3(Math.max(0, clip.start)), d = clip.duration;
+  let cur = v;
+  for (const tr of v.tracks) if (!tr.locked) for (const c of tr.clips) if (c.start < t - EPS && clipEnd(c) > t + EPS) cur = splitClip(cur, c.id, t).video;
+  cur = { ...cur, tracks: cur.tracks.map((tr) => (tr.locked ? tr : { ...tr, clips: tr.clips.map((c) => (c.start >= t - EPS ? { ...c, start: round3(c.start + d) } : c)) })) };
+  return placeClip(cur, trackId, { ...clip, start: t });
+}
+
+/**
+ * Congela el fotograma de un clip en el instante `t`: parte el clip, inserta una imagen fija (`still`, ya importada)
+ * de `duration` segundos en su lugar y corre el resto.
+ */
+export function freezeFrame(v: VideoProject, clipId: string, t: number, still: MediaItem, duration: number): VideoProject {
+  const f = findClip(v, clipId); if (!f || f.track.locked) return v;
+  const w = addMedia(v, still);
+  const c = newMediaClip(still, round3(t), { duration: round3(Math.max(MIN_CLIP, duration)) });
+  return rippleInsert(w, f.track.id, c);
+}
+
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 4;
 /** Velocidad efectiva del clip (1 si no tiene). */

@@ -42,3 +42,4 @@ export * from "./curvefit";
 export * from "./trace";
 export * from "./textwrap";
 export * from "./groups";
+export * from "./pdfvector";

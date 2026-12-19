@@ -8,7 +8,7 @@ import type { TimelineMarker } from "@estudio/document";
 import { useApp } from "../store";
 import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore";
 import {
-  addToTimeline, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
+  addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
 
@@ -213,7 +213,7 @@ export function Timeline() {
     e.preventDefault(); e.stopPropagation();
     const r = lanes.current.get(track.id)!.getBoundingClientRect(); const at = Math.max(0, (e.clientX - r.left) / pps);
     const id = e.dataTransfer.getData("application/x-estudio-media");
-    if (id) { addToTimeline(id, track.id, at); return; }
+    if (id) { if (e.altKey) insertAtPlayhead(id, track.id, at); else addToTimeline(id, track.id, at); return; }
     if (e.dataTransfer.files.length) void importFiles(Array.from(e.dataTransfer.files), { addToTimeline: true, at });
   };
 
@@ -229,6 +229,7 @@ export function Timeline() {
         <button className="btn sm" onClick={toggleMarker} title="Poner o quitar un marcador en el cabezal (M)" data-testid="marker-add"><Icon name="flag" size={14} /> Marcador</button>
         <span className="vsep" />
         <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" data-testid="split"><Icon name="scissors" size={14} /> Cortar</button>
+        <button className="btn sm" onClick={() => void freezeAtPlayhead()} title="Congelar el fotograma bajo el cabezal durante 2 s (F)" data-testid="freeze"><Icon name="image" size={14} /> Congelar</button>
         <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" data-testid="delete"><Icon name="trash" size={14} /> Borrar</button>
         <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" data-testid="ripple"><Icon name="ripple" size={14} /> Borrar y unir</button>
         <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)"><Icon name="copy" size={14} /> Duplicar</button>

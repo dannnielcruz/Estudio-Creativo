@@ -3,7 +3,7 @@ import {
   addMedia, addTrack, applyTransition, clipValue, setClipValue, toggleClipAnimated, toggleClipKey, audibleAt, audioGain, createDocument, createVideoProject, deleteClips, duplicateClip,
   fadeEnvelope, addComposition, getMotion, findClip, findFreeStart, formatTimecode, frameAt, getVideo, moveClip, newMediaClip, newTitleClip, parseDocument,
   placeClip, projectDuration, removeTrack, removeTransition, serializeDocument, snapMove, snapPoints, snapTo, splitClip,
-  trimClip, clipSpeed, setClipSpeed, updateClip, updateVideo, type MediaItem, type VideoProject,
+  trimClip, rippleInsert, freezeFrame, clipSpeed, setClipSpeed, updateClip, updateVideo, type MediaItem, type VideoProject,
 } from "./index";
 
 const vid = (id: string, duration = 10): MediaItem => ({ id, kind: "video", name: `${id}.mp4`, mime: "video/mp4", duration, width: 1920, height: 1080, hasAudio: true, size: 1 });
@@ -554,5 +554,36 @@ describe("LUT .cube", () => {
     expect(normalizeTracks({ tracks: w.tracks })[0].clips[0].lut).toEqual({ id: r.id, amount: 1 });
     expect(setClipLut(w, c.id, null).tracks[0].clips[0].lut).toBeUndefined();
     expect(sanitizeLut({ name: "x", size: 2, data: "AAAA" })).toBeNull();
+  });
+});
+
+describe("video: insertar con ondulación y congelar fotograma", () => {
+  it("rippleInsert parte lo que cruza el punto y corre todo lo posterior en todas las pistas", () => {
+    const { v, v1, a1 } = base();
+    let w = placeClip(v, v1, newMediaClip(vid("m1"), 0));        // 0..10
+    w = placeClip(w, v1, newMediaClip(vid("m2"), 12));           // 12..22
+    w = placeClip(w, a1, newMediaClip(aud("au"), 15));           // 15..25 (audio)
+    w = rippleInsert(w, v1, newMediaClip(img("im"), 4, { duration: 3 }));
+    const c = clipsOf(w, v1);
+    expect(c.map((x) => [x.start, x.duration])).toEqual([[0, 4], [4, 3], [7, 6], [15, 10]]);
+    expect(c[2].in).toBe(4); // la mitad derecha conserva su punto de entrada
+    expect(clipsOf(w, a1)[0].start).toBe(18);
+  });
+  it("no hace nada en una pista bloqueada", () => {
+    const { v, v1 } = base();
+    let w = placeClip(v, v1, newMediaClip(vid("m1"), 0));
+    w = { ...w, tracks: w.tracks.map((t) => (t.id === v1 ? { ...t, locked: true } : t)) };
+    expect(rippleInsert(w, v1, newMediaClip(img("im"), 4, { duration: 3 }))).toBe(w);
+  });
+  it("freezeFrame deja una imagen fija entre las dos mitades", () => {
+    const { v, v1 } = base();
+    const w0 = placeClip(v, v1, newMediaClip(vid("m1"), 0));
+    const id = w0.tracks[0].clips[0].id;
+    const still = img("fz");
+    const w = freezeFrame(w0, id, 6, still, 2);
+    const c = clipsOf(w, v1);
+    expect(c.map((x) => [x.start, x.duration, x.mediaId])).toEqual([[0, 6, "m1"], [6, 2, "fz"], [8, 4, "m1"]]);
+    expect(w.media.fz).toBeTruthy();
+    expect(projectDuration(w)).toBe(12);
   });
 });

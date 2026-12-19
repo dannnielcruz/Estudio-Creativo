@@ -128,7 +128,7 @@ export interface Gradient {
   angle: number;
   stops: GradientStop[];
 }
-/** Motivos de relleno repetidos (ADR 0042). */
+/** Motivos de relleno repetidos (ADR 0043). */
 export type PatternKind = "dots" | "stripes" | "grid" | "checker" | "zigzag" | "diamonds";
 export const PATTERN_KINDS: PatternKind[] = ["dots", "stripes", "grid", "checker", "zigzag", "diamonds"];
 export interface Pattern {

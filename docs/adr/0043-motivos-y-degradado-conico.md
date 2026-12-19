@@ -1,4 +1,4 @@
-# ADR 0042 — Vector: motivos de relleno y degradado cónico
+# ADR 0043 — Vector: motivos de relleno y degradado cónico
 
 **Estado:** aceptada (2026-12-19)
 

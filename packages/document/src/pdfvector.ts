@@ -6,7 +6,7 @@
  */
 import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
-import { gradientGeometry, isGradient } from "./vector";
+import { gradientGeometry, isGradient, paintFallbackColor } from "./vector";
 import { parseColor } from "./svg";
 import type { BlendMode, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
@@ -131,13 +131,19 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
     shadings.push(`/Sh${id} ${id} 0 R`);
     return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n /Sh${id} sh Q\n`;
   };
-  const solid = (p: Paint | null): string | null => (p == null ? null : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
+  const solid = (p: Paint | null): string | null => (p == null ? null : typeof p !== "string" && p.type === "pattern" ? paintFallbackColor(p) : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
 
   for (const l of doc.layers) {
     const { visible, opacity } = effective(l);
     if (!visible) continue;
     const g = gs(opacity, l.blendMode);
-    const v = vectorItem(l);
+    const v0 = vectorItem(l);
+    // El PDF no admite motivos ni degradado cónico: salen con un color sólido (se avisa).
+    const flat = (p: Paint | null): string | Gradient | null => {
+      if (p && typeof p !== "string" && (p.type === "pattern" || p.type === "conic")) { const m = `El ${p.type === "pattern" ? "motivo" : "degradado cónico"} de «${l.name}» sale con un color sólido en el PDF.`; if (!notes.includes(m)) notes.push(m); return paintFallbackColor(p); }
+      return p as string | Gradient | null;
+    };
+    const v = v0 ? { ...v0, fill: flat(v0.fill), stroke: flat(v0.stroke) } : v0;
     if (v && v.subs.length) {
       vectorLayers++;
       c += `q ${g ? `${g} gs ` : ""}\n`;

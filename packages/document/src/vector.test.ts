@@ -198,7 +198,7 @@ describe("guardado", () => {
   });
 });
 
-describe("motivos y degradado cónico (ADR 0042)", () => {
+describe("motivos y degradado cónico (ADR 0043)", () => {
   it("exporta un motivo como <pattern> y un cónico como cuñas", () => {
     const a = rect(0, 0, 100, 100, { fill: defaultPattern("stripes", "#112233") });
     const svg = exportSvg(docWith(a));

@@ -1,3 +1,4 @@
+import { RemapAudio } from "./remapAudio";
 import {
   applyChroma, applyLut, audibleAt, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
@@ -172,6 +173,7 @@ export class Player {
   private ctx2d: CanvasRenderingContext2D | null = null;
   private audio: AudioContext | null = null;
   readonly pool = new MediaPool(() => this.audio);
+  private remap = new RemapAudio(() => this.audio);
   time = 0; playing = false; rate = 1; direction: 1 | -1 = 1;
   private raf = 0; private wallStart = 0; private tStart = 0; private token = 0; private busy = false;
   private drawSrc: DrawSource;
@@ -252,7 +254,7 @@ export class Player {
     void this.seek(this.time);
   }
 
-  private silence() { for (const id of this.pool.ids()) this.pool.entry(id)?.el.pause(); }
+  private silence() { this.remap.stopAll(); for (const id of this.pool.ids()) this.pool.entry(id)?.el.pause(); }
 
   private tick = () => {
     if (!this.playing) return;
@@ -287,7 +289,7 @@ export class Player {
       const e = this.pool.get(n.clip, p); if (!e) continue;
       const el = e.el;
       if (clipRemapped(n.clip)) {
-        // Al revés o con curva: el elemento no puede reproducirse así; se busca el cuadro (sin sonido en la vista previa).
+        // Al revés o con curva: el elemento no puede reproducirse así; se busca el cuadro (el sonido lo da RemapAudio).
         if (!el.paused) el.pause();
         if (Math.abs(el.currentTime - n.src) > 0.02 && !el.seeking) el.currentTime = n.src;
         if (e.gain && this.audio) e.gain.gain.setTargetAtTime(0, this.audio.currentTime, 0.015); else el.volume = 0;
@@ -303,6 +305,7 @@ export class Player {
       if (e.fx && this.audio) e.fx.update(n.clip.audioFx, this.audio.currentTime);
       if (e.gain && this.audio) e.gain.gain.setTargetAtTime(g, this.audio.currentTime, 0.015); else el.volume = Math.min(1, g);
     }
+    this.remap.sync(t, now, this.rate);
     // Pre-carga lo que empieza en el próximo segundo
     for (const tr of p.tracks) for (const c of tr.clips) {
       if (c.kind !== "media" || need.has(c.id) || c.start < t || c.start > t + 1.2) continue;
@@ -313,7 +316,7 @@ export class Player {
     this.draw(t);
   }
 
-  dispose() { this.pause(); cancelAnimationFrame(this.raf); this.pool.dispose(); void this.audio?.close(); this.audio = null; }
+  dispose() { this.remap.stopAll(); this.pause(); cancelAnimationFrame(this.raf); this.pool.dispose(); void this.audio?.close(); this.audio = null; }
 }
 
 export { clipEnd, loadImageFor };

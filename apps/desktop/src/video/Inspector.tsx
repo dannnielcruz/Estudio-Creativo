@@ -285,7 +285,7 @@ export function Inspector() {
             {CURVE_PRESETS.map((c) => <button key={c.id} data-testid={"curve-" + c.id} className={(c.curve ? clip.curve?.length : !clip.curve?.length) && (!c.curve || (clip.curve?.length === 2 && Math.abs(clip.curve[0][1] - c.curve[0][1]) < 0.01 && Math.abs(clip.curve[1][1] - c.curve[1][1]) < 0.01)) ? "on" : ""} onClick={() => setSpeedCurve(clip.id, c.curve)}>{c.label}</button>)}
           </div>
           {clip.curve?.length ? <TimeCurveEditor clip={clip} /> : null}
-          <p className="vid-help">Rampas: la curva por debajo de la diagonal va en cámara lenta y por encima, rápido; el clip dura lo mismo. Con curva o inversión, el sonido se escucha solo al exportar.</p>
+          <p className="vid-help">Rampas: la curva por debajo de la diagonal va en cámara lenta y por encima, rápido; el clip dura lo mismo.</p>
           <p className="vid-help">Cámara lenta o rápida. Al cambiarla, el clip dura más o menos en la línea de tiempo; el sonido cambia de velocidad sin cambiar de tono.</p>
         </Section>
       )}

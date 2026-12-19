@@ -8,7 +8,8 @@ import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
 import { gradientGeometry, isGradient, paintFallbackColor } from "./vector";
 import { parseColor } from "./svg";
-import type { BlendMode, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
+import type { BlendMode, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath, TextLayer } from "./types";
+import type { TTFont } from "./truetype";
 
 export interface RasterPiece { x: number; y: number; width: number; height: number; rgba: Uint8ClampedArray; pxW: number; pxH: number }
 export interface PdfVectorOptions {
@@ -17,10 +18,14 @@ export interface PdfVectorOptions {
   deflate(data: Uint8Array): Promise<Uint8Array>;
   /** Dibuja una capa sola (con sus efectos y máscara) en coordenadas del documento. */
   rasterize(layer: Layer): Promise<RasterPiece | null>;
+  /** Tipografía (TrueType) de una capa de texto, para incrustarla y dejar el texto como texto real. Sin ella, o si devuelve null, el texto se rasteriza. */
+  fontFor?(layer: TextLayer): Promise<TTFont | null>;
+  /** Líneas y medidas del texto tal como lo dibuja la app (ajuste de línea, anchos, interlineado y línea base en px). */
+  textLayout?(layer: TextLayer): { lines: string[]; widths: number[]; lh: number; sp: number; width: number; baseline: number };
   title?: string;
   now?: Date;
 }
-export interface PdfVectorResult { bytes: Uint8Array; vectorLayers: number; rasterLayers: number; notes: string[] }
+export interface PdfVectorResult { bytes: Uint8Array; vectorLayers: number; rasterLayers: number; /** capas de texto como texto real */ textLayers?: number; notes: string[] }
 
 /** Puntos de PDF por píxel de pantalla (96 px = 1 pulgada = 72 pt). */
 export const PT_PER_PX = 0.75;
@@ -113,7 +118,9 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
     return gstates.get(key)!;
   };
   const notes: string[] = [];
-  let vectorLayers = 0, rasterLayers = 0;
+  let vectorLayers = 0, rasterLayers = 0, textLayers = 0;
+  const fonts = new Map<TTFont, { name: string; id: number; used: Map<number, number> }>();
+  const hex4 = (v: number) => v.toString(16).padStart(4, "0");
   let c = `${n(PT_PER_PX)} 0 0 ${n(-PT_PER_PX)} ${n(-box.x * PT_PER_PX)} ${n((box.y + box.height) * PT_PER_PX)} cm\n`;
   if (doc.background) c += `q ${rg(doc.background)} rg ${n(box.x)} ${n(box.y)} ${n(box.width)} ${n(box.height)} re f Q\n`;
 
@@ -163,6 +170,33 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
       c += "Q\n";
       continue;
     }
+    // Texto real: se incrusta la tipografía y el texto queda seleccionable y escalable.
+    if (l.kind === "text" && !l.pathId && o.fontFor && o.textLayout && !l.mask && !l.clip && !(l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) {
+      const font = await o.fontFor(l);
+      if (font && font.embeddable) {
+        const lay = o.textLayout(l);
+        const cps = lay.lines.map((t) => [...t].map((ch) => ch.codePointAt(0)!));
+        if (cps.every((line) => line.every((cp) => font.glyphFor(cp) > 0))) {
+          let f = fonts.get(font);
+          if (!f) { f = { name: `F${fonts.size + 1}`, id: next++, used: new Map() }; fonts.set(font, f); }
+          c += `q ${g ? `${g} gs ` : ""}${rg(l.color)} rg\n`;
+          if (l.rotation) {
+            const ex = Math.max(1, ...lay.widths), cx = l.x + (lay.width || ex) / 2, cy = l.y + (lay.lh * lay.lines.length) / 2, a = (l.rotation * Math.PI) / 180;
+            c += `1 0 0 1 ${n(cx)} ${n(cy)} cm ${n(Math.cos(a))} ${n(Math.sin(a))} ${n(-Math.sin(a))} ${n(Math.cos(a))} 0 0 cm 1 0 0 1 ${n(-cx)} ${n(-cy)} cm\n`;
+          }
+          lay.lines.forEach((t, i) => {
+            if (!t) return;
+            const off = l.align === "center" ? (lay.width - lay.widths[i]) / 2 : l.align === "right" ? lay.width - lay.widths[i] : 0;
+            const y = l.y + i * lay.lh;
+            let h = "";
+            for (const cp of cps[i]) { const gid = font.glyphFor(cp); f!.used.set(gid, cp); h += hex4(gid); }
+            c += `BT /${f.name} ${n(l.fontSize)} Tf ${n(lay.sp)} Tc 1 0 0 -1 ${n(l.x + off)} ${n(y + lay.baseline)} Tm <${h}> Tj ET\n`;
+            if (l.underline) c += `${n(l.x + off)} ${n(y + l.fontSize * 1.02)} ${n(Math.max(1, lay.widths[i] - lay.sp))} ${n(Math.max(1, l.fontSize / 15))} re f\n`;
+          });
+          c += "Q\n"; textLayers++; continue;
+        }
+      }
+    }
     // No vectorial: se rasteriza la capa sola.
     const piece = await o.rasterize(l);
     if (!piece || piece.pxW < 1 || piece.pxH < 1) continue;
@@ -175,6 +209,24 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
     c += `q ${g ? `${g} gs ` : ""}${n(piece.width)} 0 0 ${n(-piece.height)} ${n(piece.x)} ${n(piece.y + piece.height)} cm /Im${imgId} Do Q\n`;
   }
 
+  const fontRes: string[] = [];
+  for (const [font, f] of fonts) {
+    const file = add(`/Length1 ${font.bytes.length} /Filter /FlateDecode`, await o.deflate(font.bytes));
+    const bn = `${String.fromCharCode(65 + (f.id % 26))}ESTUD+${font.postScriptName}`.slice(0, 60);
+    const sc = 1000 / font.unitsPerEm;
+    const desc = add(`<< /Type /FontDescriptor /FontName /${bn} /Flags 4 /FontBBox [${font.bbox.map((v) => Math.round(v * sc)).join(" ")}] /ItalicAngle ${n(font.italicAngle)} /Ascent ${Math.round(font.ascender * sc)} /Descent ${Math.round(font.descender * sc)} /CapHeight ${Math.round(font.capHeight * sc)} /StemV 80 /FontFile2 ${file} 0 R >>`);
+    const gids = [...f.used.keys()].sort((a, b) => a - b);
+    const widths = gids.map((gid) => `${gid} [${Math.round(font.advance(gid) * sc)}]`).join(" ");
+    const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${bn} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /CIDToGIDMap /Identity /DW 0 /W [${widths}] >>`);
+    const u16 = (cp: number) => cp > 0xffff ? hex4(0xd800 + ((cp - 0x10000) >> 10)) + hex4(0xdc00 + ((cp - 0x10000) & 0x3ff)) : hex4(cp);
+    let cm = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /Adobe-Identity-UCS def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange\n";
+    for (let i = 0; i < gids.length; i += 100) { const chunk = gids.slice(i, i + 100); cm += `${chunk.length} beginbfchar\n${chunk.map((gid) => `<${hex4(gid)}> <${u16(f.used.get(gid)!)}>`).join("\n")}\nendbfchar\n`; }
+    cm += "endcmap CMapName currentdict /CMap defineresource pop end end";
+    const tu = add("/Filter /FlateDecode", await o.deflate(enc.encode(cm)));
+    // el objeto reservado al reservar la fuente es el Type0
+    objs.push({ id: f.id, dict: `<< /Type /Font /Subtype /Type0 /BaseFont /${bn} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tu} 0 R >>` });
+    fontRes.push(`/${f.name} ${f.id} 0 R`);
+  }
   const content = await o.deflate(enc.encode(c));
   const gsDict = [...gstates].map(([k, name]) => { const [op, bl] = k.split("|"); return `${name} << /Type /ExtGState /ca ${op} /CA ${op} /BM /${BM[bl as BlendMode]} >>`; }).join(" ");
   const now = o.now ?? new Date();
@@ -190,7 +242,7 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
   push("%PDF-1.5\n%\xE2\xE3\xCF\xD3\n");
   write(1, "<< /Type /Catalog /Pages 2 0 R >>");
   write(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  write(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${gsDict} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> >> /Contents 4 0 R >>`);
+  write(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${gsDict} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents 4 0 R >>`);
   write(4, "/Filter /FlateDecode", content);
   for (const ob of objs) write(ob.id, ob.dict, ob.stream);
   const xref = pos, total = next;
@@ -199,5 +251,5 @@ export async function encodePdfVector(doc: StudioDocument, o: PdfVectorOptions):
   t += `trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   push(t);
   const out = new Uint8Array(pos); let off = 0; for (const p of parts) { out.set(p, off); off += p.length; }
-  return { bytes: out, vectorLayers, rasterLayers, notes: [...new Set(notes)] };
+  return { bytes: out, vectorLayers, rasterLayers, textLayers, notes: [...new Set(notes)] };
 }

@@ -43,6 +43,7 @@ pub fn run() {
             menu::set_mode_menus,
             opener::take_pending_opens,
             fonts::system_fonts,
+            fonts::font_file,
             cloud::cloud_folders,
             cloud::cloud_list,
             cloud::cloud_scan,

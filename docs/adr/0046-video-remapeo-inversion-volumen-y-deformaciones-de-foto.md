@@ -1,4 +1,4 @@
-# ADR 0045 — Video: invertir, remapeo de tiempo y envolvente de volumen; Foto: deformaciones y selección de sujeto
+# ADR 0046 — Video: invertir, remapeo de tiempo y envolvente de volumen; Foto: deformaciones y selección de sujeto
 
 **Estado:** aceptada (2026-12-19)
 

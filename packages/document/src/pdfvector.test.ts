@@ -50,3 +50,31 @@ describe("PDF vectorial", () => {
     expect(vectorItem(newTextLayer({ x: 0, y: 0 }))).toBeNull();
   });
 });
+
+// @ts-expect-error (pruebas en Node: sin tipos de node)
+import { existsSync as exists, readFileSync as readF, writeFileSync as writeF } from "node:fs";
+import { parseTrueType } from "./truetype";
+const SANS = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf";
+
+describe("PDF vectorial: texto real", () => {
+  const run = exists(SANS) ? it : it.skip;
+  run("incrusta la tipografía y deja el texto como texto, con respaldo a imagen si falta un glifo", async () => {
+    const font = parseTrueType(new Uint8Array(readF(SANS)))!;
+    let doc = createDocument({ width: 300, height: 120, background: "#ffffff" });
+    doc = addLayer(doc, newTextLayer({ x: 10, y: 10, text: "Hola mundo\nÑandú 2026", fontFamily: "Liberation Sans", fontSize: 24, color: "#cc0000", underline: true }));
+    doc = addLayer(doc, newTextLayer({ x: 10, y: 80, text: "😀 sin glifo", fontFamily: "Liberation Sans", fontSize: 18 }));
+    const layout = (l: any) => {
+      const lines = l.text.split("\n"); const w = (s: string) => [...s].reduce((a: number, ch: string) => a + (font.advance(font.glyphFor(ch.codePointAt(0)!)) / font.unitsPerEm) * l.fontSize, 0);
+      return { lines, widths: lines.map(w), lh: l.fontSize * 1.2, sp: 0, width: Math.max(...lines.map(w)), baseline: (font.ascender / font.unitsPerEm) * l.fontSize };
+    };
+    const r = await encodePdfVector(doc, { deflate, rasterize: raster, fontFor: async () => font, textLayout: layout });
+    expect(r.textLayers).toBe(1);
+    expect(r.rasterLayers).toBe(1); // el emoji no está en la tipografía
+    const s = text(r.bytes);
+    expect(s).toContain("/Subtype /Type0"); expect(s).toContain("/CIDFontType2"); expect(s).toContain("/ToUnicode"); expect(s).toContain("/FontFile2");
+    if ((globalThis as any).process?.env?.PDF_OUT) writeF((globalThis as any).process.env.PDF_OUT, r.bytes);
+    // sin tipografía todo vuelve a rasterizarse
+    const plain = await encodePdfVector(doc, { deflate, rasterize: raster });
+    expect(plain.textLayers).toBe(0); expect(plain.rasterLayers).toBe(2);
+  });
+});

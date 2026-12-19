@@ -43,6 +43,9 @@ keyring = { version = "3", features = ["linux-native"] }
 # Android: sin llavero del sistema nativo en la crate; `keyring` usa su almacén en memoria (las llaves duran la sesión; ver docs/android.md).
 [target.'cfg(target_os = "android")'.dependencies]
 keyring = "3"
+# Instalador de APK (llama a ApkInstaller.kt por JNI para actualizar la app).
+jni = "0.21"
+ndk-context = "0.1"
 
 # Solo escritorio: instancia única.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

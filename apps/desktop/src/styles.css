@@ -343,3 +343,10 @@ label.opt { min-height:var(--hit-min); }
 .rec-dot { width:9px; height:9px; border-radius:50%; background:#e5484d; animation:rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation:none; } }
+
+/* Actualización de Android */
+.update-card { position:fixed; left:50%; bottom:calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60; width:min(460px,92vw); display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); padding:var(--sp-3) var(--sp-4); border-radius:var(--r-lg); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); color:var(--text); }
+.update-card-text { display:flex; flex-direction:column; gap:2px; flex:1 1 220px; font-size:var(--fs-md); }
+.update-card-text span { color:var(--text-muted, var(--text)); opacity:.8; }
+.update-card progress { width:100%; }
+.update-card-actions { display:flex; gap:var(--sp-2); margin-left:auto; }

@@ -28,4 +28,18 @@ if "android.hardware.touchscreen" not in s:
 open(p, "w", encoding="utf-8").write(s)
 print("Manifiesto ajustado:", p)
 PY
+
+# Actualización automática: instalador de APK (lo llama Rust por JNI), permiso y regla para que R8 no lo elimine.
+JAVA_DIR="$GEN/app/src/main/java/app/estudiocreativo/desktop"
+mkdir -p "$JAVA_DIR"
+cp scripts/android/ApkInstaller.kt "$JAVA_DIR/ApkInstaller.kt"
+python3 - "$MANIFEST" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+if "REQUEST_INSTALL_PACKAGES" not in s:
+    s = s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application', 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
+PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
+grep -q ApkInstaller "$PRO" || echo "-keep class app.estudiocreativo.desktop.ApkInstaller { *; }" >> "$PRO"
 echo "Listo. Compila con: pnpm android:build"

@@ -1,13 +1,13 @@
 import {
   addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
   addLayoutGrid, addVariant, alignNodes, applyStyle, defaultAutoLayout, DEVICES, DEVICE_KIND_LABEL, deviceById, detachInstance, hasOverride, instancesOf, overrideCount,
-  removeLayoutGrid, resetOverrides, setDevice, setNodeMode, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow,
+  removeLayoutGrid, resetOverrides, variantsOf, setResponsive, addResponsiveVariant, BREAKPOINTS, setDevice, setNodeMode, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow,
   type Effect, type LNode, type Paint, type UiData, type UiNode, type Sizing,
 } from "@estudio/document";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
 import {
-  commitUi, createComponentFromSelection, duplicateSelection, exportFrame, getUi, groupSelection, layoutPage, loadDemo, patchLive, patchSelection, previewUi, setImageFor, toggleAutoLayout,
+  commitUi, createComponentFromSelection, duplicateSelection, exportFrame, exportHtml, getUi, groupSelection, layoutPage, loadDemo, patchLive, patchSelection, previewUi, setImageFor, toggleAutoLayout,
   topFrameOf, ungroupSelection, deleteSelection,
 } from "../../uiActions";
 import { addScreen } from "@estudio/document";
@@ -44,6 +44,7 @@ export function UiDesignPanel() {
       {c.ls.length === 1 && <>
         {c.real && !top && c.parent && !c.parent.node.layout && <AlignSection />}
         {top && isFrame && <DeviceSection />}
+        {top && isFrame && <ResponsiveSection />}
         {isFrame && <ModeSection />}
         <PositionSection />
         {isFrame && !isInstance && <AutoLayoutSection />}
@@ -168,6 +169,7 @@ function PositionSection() {
         <select value={n.sizeW} onChange={(e) => patchSelection({ sizeW: e.target.value as Sizing, w: Math.round(cur.w) }, "Tamaño")} title="Ancho" data-testid="sizing-w">{sizingOpts.map((s) => <option key={s.id} value={s.id}>Ancho: {s.label}</option>)}{!sizingOpts.some((s) => s.id === n.sizeW) && <option value={n.sizeW}>Ancho: {SIZING.find((s) => s.id === n.sizeW)?.label}</option>}</select>
         <select value={n.sizeH} onChange={(e) => patchSelection({ sizeH: e.target.value as Sizing, h: Math.round(cur.h) }, "Tamaño")} title="Alto" data-testid="sizing-h">{sizingOpts.map((s) => <option key={s.id} value={s.id}>Alto: {s.label}</option>)}{!sizingOpts.some((s) => s.id === n.sizeH) && <option value={n.sizeH}>Alto: {SIZING.find((s) => s.id === n.sizeH)?.label}</option>}</select>
       </div>
+      {c.real && !top && c.parent?.node.layout?.grid && <NumField label="Columnas que ocupa" value={n.colSpan ?? 1} min={1} onLive={(v) => live({ colSpan: Math.max(1, Math.min(24, Math.round(v))) })} testid="col-span" />}
       {c.real && !top && c.parent && !c.parent.node.layout && c.parent.node.type === "frame" && (
         <div className="constraints">
           <span className="hint small">Restricciones</span>
@@ -201,8 +203,11 @@ function AutoLayoutSection() {
           <NumField label="↑" value={L.padT} min={0} onLive={(v) => set({ padT: v })} title="Relleno superior" /><NumField label="→" value={L.padR} min={0} onLive={(v) => set({ padR: v })} title="Relleno derecho" />
           <NumField label="↓" value={L.padB} min={0} onLive={(v) => set({ padB: v })} title="Relleno inferior" /><NumField label="←" value={L.padL} min={0} onLive={(v) => set({ padL: v })} title="Relleno izquierdo" />
         </div>
-        <label className="opt chk"><input type="checkbox" data-testid="al-wrap" checked={!!L.wrap} onChange={(e) => commitUi("Ajuste de línea", (u) => setLayoutProp(u, id, { wrap: e.target.checked }))} /> Ajustar a otra línea</label>
-        {L.wrap && <NumField label="Espacio entre líneas" value={L.counterGap ?? L.gap} min={0} onLive={(v) => set({ counterGap: v })} testid="al-cgap" />}
+        <label className="opt chk"><input type="checkbox" data-testid="al-grid" checked={!!L.grid} onChange={(e) => commitUi("Cuadrícula", (u) => setLayoutProp(u, id, e.target.checked ? { grid: { cols: 3 }, wrap: false } : { grid: undefined }))} /> Cuadrícula (CSS Grid)</label>
+        {L.grid && <NumField label="Columnas" value={L.grid.cols} min={1} onLive={(v) => set({ grid: { cols: Math.max(1, Math.min(24, Math.round(v))) } })} testid="al-cols" />}
+        {L.grid && <NumField label="Espacio entre filas" value={L.counterGap ?? L.gap} min={0} onLive={(v) => set({ counterGap: v })} testid="al-cgap" />}
+        {!L.grid && <label className="opt chk"><input type="checkbox" data-testid="al-wrap" checked={!!L.wrap} onChange={(e) => commitUi("Ajuste de línea", (u) => setLayoutProp(u, id, { wrap: e.target.checked }))} /> Ajustar a otra línea</label>}
+        {!L.grid && L.wrap && <NumField label="Espacio entre líneas" value={L.counterGap ?? L.gap} min={0} onLive={(v) => set({ counterGap: v })} testid="al-cgap" />}
         <label className="opt">Alinear (principal)
           <select value={L.primary} onChange={(e) => commitUi("Alineación", (u) => setLayoutProp(u, id, { primary: e.target.value as typeof L.primary }))} data-testid="al-primary">
             <option value="start">Inicio</option><option value="center">Centro</option><option value="end">Fin</option><option value="between">Espacio entre</option></select></label>
@@ -466,6 +471,27 @@ function GridsSection() {
   );
 }
 
+// ---------- Responsivo ----------
+
+function ResponsiveSection() {
+  const c = useCtx(); const id = c.cur!.id; const n = c.cur!.node; const ui = c.ui;
+  const base = n.responsive ? ui.nodes[n.responsive.of] : null; const variants = variantsOf(ui, id);
+  return (
+    <Section title="Responsivo" defaultOpen={false}>
+      {base && <>
+        <p className="hint small">Versión de «{base.name}» para pantallas de {n.responsive!.minWidth}px o más. Lo que cambies aquí se exporta como @media.</p>
+        <NumField label="Desde (px)" value={n.responsive!.minWidth} min={1} onLive={(v) => previewUi((u) => setResponsive(u, id, n.responsive!.of, v))} testid="bp-min" />
+        <button className="btn sm" onClick={() => commitUi("Quitar punto de interrupción", (u) => setResponsive(u, id, null))}>Convertir en pantalla independiente</button>
+      </>}
+      {!base && <>
+        <p className="hint small">Crea una versión de esta pantalla para otro ancho. Al exportar HTML, solo lo que difiere va dentro de @media.</p>
+        <div className="btn-row wrap">{BREAKPOINTS.map((b) => <button key={b.id} className="btn sm" data-testid={`bp-${b.id}`} onClick={() => { let nid: string | null = null; commitUi("Versión responsiva", (u) => { const r = addResponsiveVariant(u, id, b.minWidth); nid = r.id; return r.ui; }); if (nid) useUi.getState().setSel([nid]); }}>{b.name}</button>)}</div>
+        {variants.length > 0 && <span className="hint small">Versiones: {variants.map((v) => `${v.responsive!.minWidth}px`).join(" · ")}</span>}
+      </>}
+    </Section>
+  );
+}
+
 // ---------- Exportar ----------
 
 export function ExportSection() {
@@ -474,6 +500,10 @@ export function ExportSection() {
     <Section title="Exportar">
       <div className="btn-row wrap">{[1, 2, 3].map((s) => <button key={s} className="btn sm" onClick={() => exportFrame(id, "png", s)} data-export={`png-${s}`}>PNG {s}x</button>)}
         <button className="btn sm" onClick={() => exportFrame(id, "jpg", 1)}>JPG</button><button className="btn sm" onClick={() => exportFrame(id, "svg", 1)} data-export="svg">SVG</button></div>
+      <div className="btn-row wrap">
+        <button className="btn sm" onClick={() => void exportHtml(id, "pantalla")} data-export="html" title="Una página web con HTML y CSS, con sus versiones responsivas">Página HTML</button>
+        <button className="btn sm" onClick={() => void exportHtml(null, "sitio")} data-export="site" title="Todas las pantallas como sitio estático en .zip, con los enlaces del prototipo">Sitio (.zip)</button>
+      </div>
     </Section>
   );
 }

@@ -44,7 +44,12 @@ export function cssDecls(l: LNode, parent: LNode | null): CssDecl[] {
   d.push(["box-sizing", "border-box"]);
   // tamaño
   const wFill = n.sizeW === "fill", hFill = n.sizeH === "fill";
-  if (pl) {
+  if (pl?.grid) {
+    if (n.sizeW === "fixed") d.push(["width", px(l.w)]); else if (n.sizeW === "hug") d.push(["width", "fit-content"]); else d.push(["justify-self", "stretch"]);
+    if (n.sizeH === "fixed") d.push(["height", px(l.h)]); else if (n.sizeH === "hug") d.push(["height", "fit-content"]); else d.push(["align-self", "stretch"]);
+    if ((n.colSpan ?? 1) > 1) d.push(["grid-column", `span ${Math.min(24, Math.round(n.colSpan!))}`]);
+    d.push(["min-width", "0"]);
+  } else if (pl) {
     if (n.sizeW === "fixed") d.push(["width", px(l.w)]); else if (n.sizeW === "hug") d.push(["width", "fit-content"]);
     if (n.sizeH === "fixed") d.push(["height", px(l.h)]); else if (n.sizeH === "hug") d.push(["height", "fit-content"]);
     if ((row && wFill) || (!row && hFill)) { d.push(["flex", "1 1 0"]); d.push(["min-width", "0"]); }
@@ -59,15 +64,23 @@ export function cssDecls(l: LNode, parent: LNode | null): CssDecl[] {
   // auto layout
   if (n.type === "frame" && n.layout) {
     const L = n.layout;
-    d.push(["display", "flex"], ["flex-direction", L.dir]);
-    if (L.wrap) d.push(["flex-wrap", "wrap"], ["align-content", "flex-start"]);
-    if (L.gap || (L.wrap && L.counterGap !== undefined && L.counterGap !== L.gap)) {
+    if (L.grid) {
+      d.push(["display", "grid"], ["grid-template-columns", `repeat(${Math.max(1, Math.min(24, Math.round(L.grid.cols)))}, minmax(0, 1fr))`]);
+      const rg = L.counterGap ?? L.gap;
+      if (L.gap || rg) d.push(["gap", rg === L.gap ? px(L.gap) : `${px(rg)} ${px(L.gap)}`]);
+    } else d.push(["display", "flex"], ["flex-direction", L.dir]);
+    if (!L.grid && L.wrap) d.push(["flex-wrap", "wrap"], ["align-content", "flex-start"]);
+    if (!L.grid && (L.gap || (L.wrap && L.counterGap !== undefined && L.counterGap !== L.gap))) {
       if (L.wrap && L.counterGap !== undefined && L.counterGap !== L.gap) d.push(["row-gap", px(L.dir === "row" ? L.counterGap : L.gap)], ["column-gap", px(L.dir === "row" ? L.gap : L.counterGap)]);
       else d.push(["gap", px(L.gap)]);
     }
     if (L.padT || L.padR || L.padB || L.padL) d.push(["padding", padding(L)]);
-    if (L.primary !== "start") d.push(["justify-content", JUSTIFY[L.primary]]);
-    if (L.counter !== "start") d.push(["align-items", ALIGN[L.counter]]);
+    if (L.grid) {
+      d.push(["justify-items", L.primary === "start" || L.primary === "between" ? "start" : ALIGN[L.primary]], ["align-items", ALIGN[L.counter]]);
+    } else {
+      if (L.primary !== "start") d.push(["justify-content", JUSTIFY[L.primary]]);
+      if (L.counter !== "start") d.push(["align-items", ALIGN[L.counter]]);
+    }
   }
   // apariencia
   if (n.type === "text") {

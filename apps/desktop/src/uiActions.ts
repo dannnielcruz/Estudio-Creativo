@@ -1,6 +1,6 @@
 import {
   addAsset, addNode, addScreen, createUiData, deviceForSize, duplicateNode, enableAutoLayout, disableAutoLayout, groupInFrame, layoutRoot, makeComponent,
-  moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer,
+  moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer, screenToHtml, siteFiles, zipFiles,
   type LNode, type Measurer, type StudioDocument, type TextSpec, type UiData, type UiNode, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "./store";
@@ -181,4 +181,22 @@ export async function exportSelectedFrame(format: "png" | "jpg" | "webp" | "svg"
   const id = topFrameOf(ui, useUi.getState().sel[0]) ?? ui.pages.find((p) => p.id === useUi.getState().pageId)?.roots[0] ?? ui.pages[0].roots[0];
   if (!id) { useApp.getState().toast("Primero crea una pantalla para exportar.", "error"); return; }
   await exportFrame(id, format, o.scale ?? 1, o.quality ?? 92);
+}
+
+/** Exporta la pantalla (con sus versiones responsivas) como una página HTML, o todo el diseño como sitio estático en .zip. */
+export async function exportHtml(frameId: string | null, scope: "pantalla" | "sitio") {
+  const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return;
+  const asset = (id: string) => doc.assets[id]?.src;
+  try {
+    if (scope === "pantalla" && frameId) {
+      const root = doc.ui.nodes[frameId]?.responsive?.of ?? frameId;
+      const html = screenToHtml(doc.ui, root, { measurer, asset }); if (!html) return;
+      const name = (doc.ui.nodes[root].name || "pagina").replace(/[\\/:*?"<>|]+/g, "-");
+      if (await saveFile({ blob: new Blob([html], { type: "text/html" }), defaultName: `${name}.html`, filterName: "HTML", extensions: ["html"] })) st.toast(`Página exportada: ${name}.html`);
+      return;
+    }
+    const files = siteFiles(doc.ui, { measurer, asset }); if (!files.length) { st.toast("No hay pantallas para exportar.", "error"); return; }
+    const blob = new Blob([zipFiles(files) as BlobPart], { type: "application/zip" });
+    if (await saveFile({ blob, defaultName: `${doc.name || "sitio"}-web.zip`, filterName: "ZIP", extensions: ["zip"] })) st.toast(`Sitio exportado: ${files.length} ${files.length === 1 ? "página" : "páginas"}.`);
+  } catch { st.toast("No se pudo exportar el HTML.", "error"); }
 }

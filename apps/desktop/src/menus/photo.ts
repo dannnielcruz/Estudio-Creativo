@@ -11,6 +11,7 @@ import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 import { beginTransform } from "../transformOps";
 import { selectSubjectAuto } from "../warpOps";
+import { selectSubjectAi } from "../ai/subjectAi";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import type { MenuDef } from "./types";
 
@@ -50,6 +51,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Contraer…", run: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
       { label: "Suavizar bordes…", run: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
       { label: "Seleccionar sujeto", run: () => { selectSubjectAuto(); }, testid: "sel-subject" },
+      { label: "Seleccionar sujeto con IA", run: () => { void selectSubjectAi(); }, testid: "sel-subject-ai" },
       { label: "Refinar borde…", run: () => usePhotoDialog.getState().open("refineEdge"), testid: "sel-refine" },
     ] },
     { id: "edit", label: "Editar", icon: "pen", items: [

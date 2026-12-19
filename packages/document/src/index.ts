@@ -46,4 +46,5 @@ export * from "./textwrap";
 export * from "./groups";
 export * from "./pdfvector";
 export * from "./warp";
+export * from "./truetype";
 export * from "./subject";

@@ -75,3 +75,13 @@ describe("selección de sujeto y refinar borde", () => {
     const hard = refineMask({ ...f }, { ...NO_REFINE, contrast: 100 }, 100, 100); expect(hard.data.filter((v) => v > 0 && v < 255).length).toBeLessThan(f.data.filter((v) => v > 0 && v < 255).length);
   });
 });
+
+import { maskFromAlpha } from "./subject";
+describe("máscara desde el alfa", () => {
+  it("usa el alfa como cobertura y descarta imágenes casi vacías", () => {
+    const w = 20, h = 10; const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 10; x < 20; x++) d[(y * w + x) * 4 + 3] = x === 10 ? 128 : 255;
+    const m = maskFromAlpha(d, w, h)!; expect(m.x).toBe(10); expect(m.width).toBe(10); expect(m.data[0]).toBe(128); expect(m.data[1]).toBe(255);
+    expect(maskFromAlpha(new Uint8ClampedArray(w * h * 4), w, h)).toBeNull();
+  });
+});

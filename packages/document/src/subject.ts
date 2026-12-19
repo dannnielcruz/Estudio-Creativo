@@ -153,3 +153,12 @@ export function refineMask(m: Mask, o: RefineOptions, W: number, H: number): Mas
   const co = Math.max(0, Math.min(100, o.contrast)); if (co && !maskIsEmpty(r)) r = curve(r, 1 + (co / 100) * 7);
   return r;
 }
+
+/** Máscara a partir del canal alfa de una imagen RGBA (p. ej. el resultado de «quitar fondo»); null si casi no hay nada opaco. */
+export function maskFromAlpha(rgba: Uint8ClampedArray, w: number, h: number): Mask | null {
+  const data = new Uint8ClampedArray(w * h); let n = 0;
+  for (let i = 0; i < data.length; i++) { const a = rgba[i * 4 + 3]; data[i] = a; if (a > 127) n++; }
+  if (n < w * h * 0.004) return null;
+  const m = trimMask({ x: 0, y: 0, width: w, height: h, data });
+  return maskIsEmpty(m) ? null : m;
+}

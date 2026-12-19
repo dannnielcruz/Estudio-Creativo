@@ -1,3 +1,4 @@
+import { fontForLayer, pdfTextLayout } from "./pdfFonts";
 import {
   alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
   removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector,
@@ -278,10 +279,10 @@ export async function exportPdfFile(artboardId?: string) {
   try {
     const doc = app.doc; await ensureAssets(doc);
     const ab = artboardId ? doc.artboards.find((a) => a.id === artboardId) : undefined;
-    const r = await encodePdfVector(doc, { artboardId, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l) });
+    const r = await encodePdfVector(doc, { artboardId, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
     const name = ab && doc.artboards.length > 1 ? `${doc.name} - ${ab.name}` : doc.name;
     if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
-      app.toast(`PDF exportado: ${r.vectorLayers} capas vectoriales${r.rasterLayers ? ` y ${r.rasterLayers} como imagen (texto, fotos o efectos)` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
+      app.toast(`PDF exportado: ${r.vectorLayers} capas vectoriales${r.textLayers ? `, ${r.textLayers} de texto real` : ""}${r.rasterLayers ? ` y ${r.rasterLayers} como imagen (fotos, efectos o texto sin tipografía incrustable)` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
   } catch { app.toast("No se pudo exportar el PDF.", "error"); }
 }
 

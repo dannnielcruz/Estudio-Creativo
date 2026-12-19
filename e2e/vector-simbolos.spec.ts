@@ -1,7 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DOC, boot, createFromHome } from "./helpers";
 
-const layers = (page: Page) => page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => ({ id: l.id, name: l.name, x: l.x, y: l.y, fill: l.fill, symbol: l.symbol ?? null, groupId: l.groupId ?? null, nodes: l.subpaths?.[0]?.nodes?.length })));
+const layers = (page: Page) =>
+  page.evaluate(() =>
+    (window as any).__studio.useApp.getState().doc.layers.map((l: any) => ({
+      id: l.id,
+      name: l.name,
+      x: l.x,
+      y: l.y,
+      fill: l.fill,
+      symbol: l.symbol ?? null,
+      groupId: l.groupId ?? null,
+      nodes: l.subpaths?.[0]?.nodes?.length,
+    })),
+  );
 
 test.describe("Vector: símbolos", () => {
   test("crear, insertar, actualizar todas las instancias, separar y guardar", async ({ page }) => {
@@ -34,9 +46,15 @@ test.describe("Vector: símbolos", () => {
 
     // cambiar el color del círculo de la primera instancia y actualizar el símbolo
     await page.evaluate(() => {
-      const st = (window as any).__studio; const first = st.useApp.getState().doc.layers[0];
-      st.useApp.getState().commit("Color", (d: any) => ({ ...d, layers: d.layers.map((l: any) => (l.id === first.id ? { ...l, fill: "#2563eb" } : l)) }));
-      const ids = st.useApp.getState().doc.layers.filter((l: any) => l.groupId === first.groupId).map((l: any) => l.id);
+      const st = (window as any).__studio;
+      const first = st.useApp.getState().doc.layers[0];
+      st.useApp
+        .getState()
+        .commit("Color", (d: any) => ({ ...d, layers: d.layers.map((l: any) => (l.id === first.id ? { ...l, fill: "#2563eb" } : l)) }));
+      const ids = st.useApp
+        .getState()
+        .doc.layers.filter((l: any) => l.groupId === first.groupId)
+        .map((l: any) => l.id);
       st.useVector.getState().setSel(ids);
     });
     await page.getByRole("button", { name: "Actualizar símbolo" }).click();

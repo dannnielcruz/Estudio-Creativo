@@ -5,15 +5,24 @@ async function addPhotos(page: Page, n: number) {
   await page.evaluate(async (n) => {
     const st = (window as any).__studio.useApp.getState();
     for (let i = 0; i < n; i++) {
-      const c = document.createElement("canvas"); c.width = 60; c.height = 40;
-      const g = c.getContext("2d")!; g.fillStyle = ["#c33", "#3c3", "#33c"][i % 3]; g.fillRect(0, 0, 60, 40);
+      const c = document.createElement("canvas");
+      c.width = 60;
+      c.height = 40;
+      const g = c.getContext("2d")!;
+      g.fillStyle = ["#c33", "#3c3", "#33c"][i % 3];
+      g.fillRect(0, 0, 60, 40);
       const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/png"));
       await (window as any).__studio.useApp.getState().importImage(new File([blob], `Foto ${i + 1}.png`, { type: "image/png" }));
     }
     void st;
   }, n);
 }
-const layers = (page: Page) => page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => ({ id: l.id, name: l.name, meta: l.meta ?? null, adj: l.adjustments ?? null })));
+const layers = (page: Page) =>
+  page.evaluate(() =>
+    (window as any).__studio.useApp
+      .getState()
+      .doc.layers.map((l: any) => ({ id: l.id, name: l.name, meta: l.meta ?? null, adj: l.adjustments ?? null })),
+  );
 
 test.describe("Revelado: catálogo de fotos", () => {
   test("valorar, marcar, filtrar y sincronizar ajustes en lote", async ({ page }) => {
@@ -51,16 +60,27 @@ test.describe("Revelado: catálogo de fotos", () => {
     await page.evaluate(async (DOC) => {
       const D: any = await import(/* @vite-ignore */ DOC);
       const st = (window as any).__studio.useApp.getState();
-      st.commit("Ajustes", (d: any) => D.setLayerAdjustments(d, d.layers[0].id, { ...D.defaultAdjustments(), exposure: 1.5, saturation: 40 }));
+      st.commit("Ajustes", (d: any) =>
+        D.setLayerAdjustments(d, d.layers[0].id, { ...D.defaultAdjustments(), exposure: 1.5, saturation: 40 }),
+      );
     }, DOC);
     await page.locator(".film-thumb").nth(0).click();
-    await page.locator(".film-thumb").nth(1).click({ modifiers: ["Shift"] });
-    await page.locator(".film-thumb").nth(2).click({ modifiers: ["Shift"] });
+    await page
+      .locator(".film-thumb")
+      .nth(1)
+      .click({ modifiers: ["Shift"] });
+    await page
+      .locator(".film-thumb")
+      .nth(2)
+      .click({ modifiers: ["Shift"] });
     await expect(page.locator(".film-thumb.sel")).toHaveCount(3);
     // activa la primera como fuente y sincroniza solo Luz
-    await page.evaluate(() => (window as any).__studio.useApp.setState({ activeLayerId: (window as any).__studio.useApp.getState().doc.layers[0].id }));
+    await page.evaluate(() =>
+      (window as any).__studio.useApp.setState({ activeLayerId: (window as any).__studio.useApp.getState().doc.layers[0].id }),
+    );
     const groups = page.getByTestId("cat-groups");
-    for (const name of ["Color", "Curvas", "Mezclador de color", "Detalle", "Graduación de color", "Grano y viñeta", "Corrección de lente"]) await groups.getByLabel(name, { exact: true }).uncheck();
+    for (const name of ["Color", "Curvas", "Mezclador de color", "Detalle", "Graduación de color", "Grano y viñeta", "Corrección de lente"])
+      await groups.getByLabel(name, { exact: true }).uncheck();
     await catalog.getByRole("button", { name: "Sincronizar con la selección" }).click();
     ls = await layers(page);
     expect(ls[1].adj.exposure).toBe(1.5);

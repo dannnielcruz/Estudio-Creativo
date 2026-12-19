@@ -1,0 +1,23 @@
+# ADR 0049 — RAW y corrección de lente, catálogo de fotos, estabilización de video y símbolos de Vector
+
+**Estado:** aceptada (2026-12-19). Sube el formato `.estudio` a v35, una sola vez para las cuatro funciones.
+
+## Contexto
+
+La lista de huecos pedía cuatro bloques de peso: abrir RAW con corrección de lente en Revelado, un catálogo de fotos con sincronización en lote, estabilizar video y símbolos en Vector. Todos añaden datos opcionales al documento, así que se agrupan en una sola subida de versión.
+
+## Decisión
+
+- **RAW** (`rawImport.ts`, `rawExt.ts`, `components/RawDialog.tsx`): LibRaw compilado a WebAssembly (`libraw-wasm`, licencia ISC; se carga bajo demanda y corre en un worker, sin salir del equipo). Al abrir o importar una extensión RAW aparece un diálogo (balance de blancos de la cámara o automático, tamaño completo o mitad, brillo automático, sugerencia de lente). El resultado es un PNG sRGB de 8 bits que se abre como foto en Revelado; **la edición no ocurre sobre los datos del sensor**: exposición y color se afinan con los ajustes normales de Revelado. No se aplican perfiles de color de cámara. Vite excluye `libraw-wasm` del prebundle para que el worker encuentre su `.wasm`; la CSP ya permitía `wasm-unsafe-eval` y workers `blob:`/`self`.
+- **Corrección de lente** (`develop.ts`, sombreador y CPU con la misma fórmula `lensSource`): `lensDistortion` (esquinas fijas, centro se acerca o aleja), `lensCa` (rojo y azul escalados en sentidos opuestos) y `lensVignette` (ganancia en luz lineal que crece con el radio a la cuarta). Son tres números más en `Adjustments` y se sincronizan, copian y guardan como cualquier otro ajuste. `suggestLens(focal35)` da un punto de partida por focal equivalente (gran angular, normal, tele); **no es un perfil de lente de fabricante** (no se incluyen perfiles por licencia). Con distorsión negativa fuerte los bordes repiten el último píxel.
+- **Catálogo** (`catalog.ts`, `components/CatalogPanel.tsx`, tira de fotos de `RevealWorkspace`): `RasterLayer.meta {rating 1–5, flag pick|reject, label (5 colores), tags}`. Se valora con estrellas o las teclas 0–5, se marca con P/X/U, se filtra por valoración, marca, etiqueta, palabra clave, «con/sin ajustes» y nombre. La tira admite selección múltiple (Ctrl/⌘ y Mayús). **Sincronizar** copia de la foto activa a la selección solo los grupos de ajustes marcados (luz, color, curvas, mezclador, detalle, graduación, grano y viñeta, lente); **Restablecer selección** hace lo inverso. El catálogo es del proyecto: no hay biblioteca entre proyectos.
+- **Estabilización** (`stabilize.ts`, `video/stabilizeAnalyze.ts`, sección «Estabilizar» del inspector): se leen fotogramas reducidos (96 px de ancho, 15 por segundo como máximo) con un `<video>` oculto, se mide el desplazamiento entre pares con búsqueda por bloques y afinado subpíxel, se acumula el recorrido de la cámara y se guarda en el clip (`stabilize {track, smooth, crop}`, indexado por tiempo del medio, así sobrevive a cortes y recortes). El suavizado (gaussiano, 0–2 s) y el recorte automático se calculan al dibujar, de modo que cambiarlos no obliga a analizar de nuevo. Funciona igual en la vista previa y en la exportación porque vive en `drawItem`. **Solo corrige traslación**: no giro, perspectiva ni efecto de obturador rodante; un paneo intencional largo se conserva si el suavizado es bajo.
+- **Símbolos** (`symbols.ts`, `components/VectorSymbols.tsx`): `doc.symbols` guarda el dibujo maestro; cada instancia es un grupo de trazados normales con `PathLayer.symbol {id, w, h}`, de modo que el dibujo, el SVG y el PDF no necesitan código especial. «Actualizar símbolo» toma la instancia seleccionada como nuevo maestro y regenera las demás en su caja y a su escala, conservando su orden de pila y su visibilidad, opacidad y mezcla. «Separar» quita la marca. Una instancia se puede mover y escalar; **si se gira o se deforma hay que separarla**, porque la escala se deduce de su caja.
+- **Defecto corregido**: la validación de apertura (`project/check.ts`) descartaba `PathLayer.brush`, así que el pincel de arte (ADR 0045) se perdía al guardar y abrir. Ahora se lee con límites.
+
+## Consecuencias
+
+- Una versión (v35) para todo; un archivo v35 en una app anterior se abre solo para ver.
+- El peso de la app crece unos 1,4 MB (WASM de LibRaw), que solo se descarga al abrir un RAW.
+- El análisis de estabilización busca fotogramas con `seek`: un clip de 1 minuto tarda del orden de decenas de segundos. Se puede cancelar.
+- Pendiente, fuera de alcance: edición sobre datos RAW (recuperar altas luces con el sensor), perfiles de cámara y lente, estabilización con giro, biblioteca entre proyectos.

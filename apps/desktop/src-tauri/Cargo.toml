@@ -20,6 +20,9 @@ serde_json = "1"
 # Cuentas de nube (OAuth PKCE): toda la red va por Rust, nunca por la interfaz web (CSP sin dominios).
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart", "json"] }
 tokio = { version = "1", features = ["net", "io-util", "time", "rt", "sync", "macros"] }
+# Lápiz entre pantallas por red local (WebSocket; toda la red va por Rust, la interfaz sigue sin dominios en la CSP).
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.2"

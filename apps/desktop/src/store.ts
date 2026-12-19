@@ -113,6 +113,12 @@ interface AppState {
   /** Cierra un arrastre: guarda el estado actual en el historial. */
   endPreview(label: string): void;
   undo(): void; redo(): void; jumpHistory(i: number): void;
+  remote: {
+    apply(doc: StudioDocument, label: string | null, hist?: { labels: string[]; index: number }): void;
+    join(doc: StudioDocument, hist: { labels: string[]; index: number }, ws: WorkspaceId): void;
+    promote(): void;
+    isMirror(): boolean;
+  };
 
   addPaintLayer(): string;
   duplicateActive(): void;
@@ -138,6 +144,16 @@ let tabIds: string[] = [];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let history: History<StudioDocument> | null = null;
+/** Ventana espejo de un proyecto compartido (ADR 0056): no guarda ni lleva el historial; lo pide al anfitrión. */
+let mirrorMode = false;
+/** Puente con la sincronía entre ventanas (multiwin/session.ts). */
+export const syncHooks: {
+  local?: (kind: "commit" | "preview" | "history", label?: string) => void;
+  request?: (op: "undo" | "redo" | { jump: number }) => void;
+  leave?: () => void;
+} = {};
+export const isMirror = () => mirrorMode;
+export const historyInfo = () => ({ labels: history ? history.list.map((e) => e.label) : [], index: history?.position ?? 0 });
 let toastId = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -170,6 +186,7 @@ const storedTheme = (): "light" | "dark" => {
 
 export const useApp = create<AppState>((set, get) => {
   const syncHist = () => {
+    if (mirrorMode) return;
     if (!history) return set({ histLabels: [], histIndex: 0 });
     set({ histLabels: history.list.map((e) => e.label), histIndex: history.position });
     scheduleRelease();
@@ -218,8 +235,8 @@ export const useApp = create<AppState>((set, get) => {
     pinDocument(doc);
     const nextActive = active && getLayer(doc, active) ? active : doc.layers.at(-1)?.id ?? null;
     const hasMask = !!(nextActive && getLayer(doc, nextActive)?.mask);
-    set({ doc, dirty: true, activeLayerId: nextActive, ...(hasMask ? {} : { editTarget: "layer" as const }) });
-    scheduleSave();
+    set({ doc, dirty: !mirrorMode, activeLayerId: nextActive, ...(hasMask ? {} : { editTarget: "layer" as const }) });
+    if (!mirrorMode) scheduleSave();
   };
 
   return {
@@ -271,6 +288,7 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     newProject(o, ws) {
+      if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       const doc = createDocument(o);
       if (get().doc) void get().flush(); // el anterior queda guardado en su pestaña
       adoptTab(doc);
@@ -282,6 +300,7 @@ export const useApp = create<AppState>((set, get) => {
       syncHist(); scheduleSave();
     },
     async openDocument(doc, ws, readOnly = null) {
+      if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       await ensureAssets(doc);
       if (get().doc && get().doc!.id !== doc.id) await settle();
       adoptTab(doc);
@@ -355,19 +374,66 @@ export const useApp = create<AppState>((set, get) => {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
       const next = fn(doc);
-      if (next === doc && history.current === doc) return;
-      history.push(next, label);
+      if (next === doc && (mirrorMode || history.current === doc)) return;
+      if (!mirrorMode) history.push(next, label);
       applyDoc(next); syncHist();
+      syncHooks.local?.("commit", label);
     },
-    preview(fn) { const { doc, readOnly } = get(); if (doc && !readOnly) applyDoc(fn(doc)); },
+    preview(fn) {
+      const { doc, readOnly } = get();
+      if (doc && !readOnly) { applyDoc(fn(doc)); syncHooks.local?.("preview"); }
+    },
     endPreview(label) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
-      history.push(doc, label); syncHist();
+      if (!mirrorMode) history.push(doc, label);
+      syncHist();
+      syncHooks.local?.("commit", label);
     },
-    undo() { if (!get().readOnly && history?.canUndo) { applyDoc(history.undo()); syncHist(); } },
-    redo() { if (!get().readOnly && history?.canRedo) { applyDoc(history.redo()); syncHist(); } },
-    jumpHistory(i) { if (history && !get().readOnly) { applyDoc(history.jump(i)); syncHist(); } },
+    undo() {
+      if (get().readOnly) return;
+      if (mirrorMode) return syncHooks.request?.("undo");
+      if (history?.canUndo) { applyDoc(history.undo()); syncHist(); syncHooks.local?.("history"); }
+    },
+    redo() {
+      if (get().readOnly) return;
+      if (mirrorMode) return syncHooks.request?.("redo");
+      if (history?.canRedo) { applyDoc(history.redo()); syncHist(); syncHooks.local?.("history"); }
+    },
+    jumpHistory(i) {
+      if (!history || get().readOnly) return;
+      if (mirrorMode) return syncHooks.request?.({ jump: i });
+      applyDoc(history.jump(i)); syncHist(); syncHooks.local?.("history");
+    },
+
+    /** Sincronía entre ventanas (ADR 0056): documento y etiquetas que llegan de otra ventana. */
+    remote: {
+      /** Cambio que viene de fuera. `label` = entrada de historial (solo el anfitrión la guarda). */
+      apply(doc, label, hist) {
+        pinDocument(doc);
+        if (label && !mirrorMode && history) history.push(doc, label);
+        applyDoc(doc);
+        if (mirrorMode) { set(hist ? { histLabels: hist.labels, histIndex: hist.index } : {}); return; }
+        syncHist();
+      },
+      /** Entra a un proyecto compartido como espejo. */
+      join(doc, hist, ws) {
+        adoptTab(doc); pinDocument(doc);
+        mirrorMode = true;
+        history = new History(doc, "Sesión compartida");
+        clearTimeout(saveTimer);
+        set({ toasts: [], doc, dirty: false, readOnly: null, screen: "editor", workspace: ws, activeLayerId: doc.layers.at(-1)?.id ?? null,
+          layerSel: [], selection: null, selMask: null, cropRect: null, wsUi: freshWsUi(), histLabels: hist.labels, histIndex: hist.index, saveStatus: "saved" });
+      },
+      /** El anfitrión se fue: esta ventana toma el historial y el guardado. */
+      promote() {
+        const doc = get().doc; if (!doc) return;
+        mirrorMode = false;
+        history = new History(doc, "Sesión compartida");
+        set({ dirty: true }); syncHist(); scheduleSave();
+      },
+      isMirror: () => mirrorMode,
+    },
 
     addPaintLayer() {
       const { doc, activeLayerId } = get();
@@ -435,7 +501,7 @@ export const useApp = create<AppState>((set, get) => {
     dismissSaveError() { set({ saveStatus: get().dirty ? "pending" : "saved", saveError: null }); },
     async flush() {
       const { doc, readOnly } = get();
-      if (!doc || readOnly) return;
+      if (!doc || readOnly || mirrorMode) return;
       // No se guarda en medio de un trazo; se reintenta enseguida.
       if (paintState.active) { clearTimeout(saveTimer); saveTimer = setTimeout(() => { void get().flush(); }, 800); return; }
       if (saving) { saveAgain = true; return; }

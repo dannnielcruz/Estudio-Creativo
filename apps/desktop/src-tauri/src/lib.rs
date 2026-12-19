@@ -13,10 +13,12 @@ mod menu {
 }
 mod oauth;
 mod opener;
+mod pen_net;
 mod remote;
 #[cfg(test)]
 mod testmock;
 mod updater;
+mod windows;
 
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
@@ -61,8 +63,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(opener::Pending::default())
+        .manage(pen_net::PenNet::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
+            windows::open_window,
+            pen_net::pen_net_listen,
+            pen_net::pen_net_connect,
+            pen_net::pen_net_send,
+            pen_net::pen_net_stop,
             opener::take_pending_opens,
             fonts::system_fonts,
             fonts::font_file,

@@ -1,3 +1,4 @@
+import { useEffectiveKeys } from "../shortcuts/toolKeys";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "./Icon";
 
@@ -28,12 +29,13 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
 ];
 
 export function Toolbar() {
+  const keys = useEffectiveKeys("foto");
   const { workspace, wsUi, setTool, fg, bg, setColors, swapColors } = useApp();
   const tool = wsUi[workspace].tool;
   return (
     <aside className="toolbar" aria-label="Herramientas">
       {TOOLS.map((t) => (
-        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id}>
+        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} onClick={() => setTool(t.id)} title={`${t.label} (${keys[t.id]?.toUpperCase() ?? t.key})`} aria-pressed={tool === t.id}>
           <Icon name={t.icon} size={21} />
         </button>
       ))}

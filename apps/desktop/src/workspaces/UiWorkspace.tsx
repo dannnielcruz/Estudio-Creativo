@@ -1,3 +1,4 @@
+import { toolForKey } from "../shortcuts/toolKeys";
 import { useEffect } from "react";
 import { parseRid } from "@estudio/document";
 import { useApp } from "../store";
@@ -50,8 +51,8 @@ export function UiWorkspace() {
         commitUi("Mover", (ui) => u.sel.reduce((a, id) => { const n = a.nodes[id]; if (!n || (n.parentId && a.nodes[n.parentId]?.layout)) return a; return { ...a, nodes: { ...a.nodes, [id]: { ...n, x: n.x + dx, y: n.y + dy } } }; }, ui));
         return;
       }
-      const tools: Record<string, "move" | "frame" | "rect" | "ellipse" | "text" | "hand"> = { v: "move", f: "frame", r: "rect", o: "ellipse", t: "text", h: "hand" };
-      if (tools[k] && u.mode === "design") u.setTool(tools[k]); else if (k === "v" || k === "h") u.setTool(tools[k]);
+      const tool = toolForKey("ui", k) as "move" | "frame" | "rect" | "ellipse" | "text" | "hand" | null;
+      if (tool && u.mode === "design") u.setTool(tool); else if (tool === "move" || tool === "hand") u.setTool(tool);
     };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, []);

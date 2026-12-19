@@ -23,7 +23,7 @@ test.describe("chrome Tinta y luz", () => {
     await expect(pop).toBeHidden();
     await trigger.click();
     const items = pop.getByRole("menuitem");
-    await expect(items).toHaveCount(5);
+    await expect(items).toHaveCount(6);
     await expect(items.first()).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(items.nth(1)).toBeFocused();

@@ -1,3 +1,4 @@
+import { useEffectiveKeys } from "../shortcuts/toolKeys";
 import { useApp, type ToolId } from "../store";
 import { useVector } from "../vectorStore";
 import { Icon } from "./Icon";
@@ -17,6 +18,7 @@ export const VECTOR_TOOLS: { id: ToolId; icon: string; label: string; key: strin
 ];
 
 export function VectorToolbar() {
+  const keys = useEffectiveKeys("vector");
   const tool = useApp((s) => s.wsUi.vector.tool);
   const setTool = useApp((s) => s.setTool);
   const style = useVector((s) => s.style);
@@ -29,7 +31,7 @@ export function VectorToolbar() {
   return (
     <aside className="toolbar" aria-label="Herramientas de vector">
       {VECTOR_TOOLS.map((t) => (
-        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} onClick={() => pick(t.id)} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} data-tool={t.id}>
+        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} onClick={() => pick(t.id)} title={`${t.label} (${keys[t.id]?.toUpperCase() ?? t.key})`} aria-pressed={tool === t.id} data-tool={t.id}>
           <Icon name={t.icon} size={21} />
         </button>
       ))}

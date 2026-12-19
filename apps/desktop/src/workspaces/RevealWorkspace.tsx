@@ -1,4 +1,6 @@
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
+import { useTouchNav } from "../touch/touchNav";
+import { appViewAdapter } from "../touch/adapters";
 import { sideways, wheelDelta, zoomFactor } from "../wheel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
@@ -33,6 +35,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
   const view = wsUi.revelado.view;
   const compare = useDevelop((s) => s.compare); const split = useDevelop((s) => s.split); const setSplit = useDevelop((s) => s.setSplit);
   const vp = useRef<HTMLDivElement>(null);
+  useTouchNav(vp, appViewAdapter);
   const after = useRef<HTMLCanvasElement>(null), before = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0); const histTimer = useRef(0);
   const [held, setHeld] = useState(false);

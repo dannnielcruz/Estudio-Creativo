@@ -1,4 +1,5 @@
 import { sideways, wheelDelta, zoomFactor } from "../wheel";
+import { useTimelineTouch } from "../touch/timelineTouch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
@@ -131,6 +132,7 @@ export function Timeline() {
 
   const fit = () => { const w = (scroller.current?.clientWidth ?? 900) - HEAD_W - 40; setZoom(Math.min(400, Math.max(4, w / Math.max(dur, 5)))); requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollLeft = 0; }); };
 
+  useTimelineTouch(scroller, (ratio, ax) => setZoom(pps * ratio, ax));
   useEffect(() => {
     const el = scroller.current; if (!el) return;
     const wheel = (e: WheelEvent) => {

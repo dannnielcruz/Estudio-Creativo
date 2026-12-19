@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { makeUserPreset, normalizeAdjustments, type Adjustments, type CurveChannel, type DevelopPreset } from "@estudio/document";
+import { ALL_GROUPS, makeUserPreset, type CatalogFilter, type SettingGroup, normalizeAdjustments, type Adjustments, type CurveChannel, type DevelopPreset } from "@estudio/document";
 
 const KEY = "estudio.develop-presets";
 const load = (): DevelopPreset[] => {
@@ -17,6 +17,13 @@ interface DevelopState {
   band: number;
   presets: DevelopPreset[];
   clipboard: Adjustments | null;
+  /** Catálogo: fotos seleccionadas en la tira, filtro activo y grupos de ajustes a copiar/sincronizar. */
+  catSel: string[];
+  filter: CatalogFilter;
+  groups: SettingGroup[];
+  setCatSel(ids: string[]): void;
+  setFilter(f: CatalogFilter): void;
+  setGroups(g: SettingGroup[]): void;
   /** Herramienta de ajuste local activa (se dibuja sobre la imagen). */
   localTool: "linear" | "radial" | "brush" | null;
   localSel: string | null;
@@ -34,7 +41,7 @@ interface DevelopState {
 }
 
 export const useDevelop = create<DevelopState>((set, get) => ({
-  compare: "after", split: 50, channel: "rgb", band: 0, presets: load(), clipboard: null, localTool: null, localSel: null, brushSize: 0.06,
+  compare: "after", split: 50, channel: "rgb", band: 0, presets: load(), clipboard: null, catSel: [], filter: {}, groups: ALL_GROUPS, setCatSel: (catSel) => set({ catSel }), setFilter: (filter) => set({ filter }), setGroups: (groups) => set({ groups }), localTool: null, localSel: null, brushSize: 0.06,
   setLocalTool: (localTool) => set({ localTool }), setLocalSel: (localSel) => set({ localSel }), setBrushSize: (brushSize) => set({ brushSize }),
   setCompare: (compare) => set({ compare }), setSplit: (split) => set({ split }),
   setChannel: (channel) => set({ channel }), setBand: (band) => set({ band }), setClipboard: (clipboard) => set({ clipboard }),

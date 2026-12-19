@@ -23,19 +23,20 @@ export function defaultAdjustments(): Adjustments {
   return {
     exposure: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0,
     temperature: 0, tint: 0, vibrance: 0, saturation: 0, clarity: 0, sharpen: 0, vignette: 0,
-    dehaze: 0, texture: 0, grain: 0, denoise: 0, toneShadowHue: 0, toneShadowSat: 0, toneHighHue: 0, toneHighSat: 0,
+    dehaze: 0, texture: 0, grain: 0, denoise: 0, lensDistortion: 0, lensVignette: 0, lensCa: 0, toneShadowHue: 0, toneShadowSat: 0, toneHighHue: 0, toneHighSat: 0,
     curves: { rgb: identityCurve(), r: identityCurve(), g: identityCurve(), b: identityCurve() },
     hsl: HSL_BANDS.map(() => ({ h: 0, s: 0, l: 0 })),
   };
 }
 
 const NUMERIC_KEYS = ["exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "vibrance", "saturation", "clarity", "sharpen", "vignette",
-  "dehaze", "texture", "grain", "denoise", "toneShadowHue", "toneShadowSat", "toneHighHue", "toneHighSat"] as const;
+  "dehaze", "texture", "grain", "denoise", "lensDistortion", "lensVignette", "lensCa", "toneShadowHue", "toneShadowSat", "toneHighHue", "toneHighSat"] as const;
 export type NumericAdjustment = (typeof NUMERIC_KEYS)[number];
 export const RANGES: Record<NumericAdjustment, [number, number]> = {
   exposure: [-5, 5], contrast: [-100, 100], highlights: [-100, 100], shadows: [-100, 100], whites: [-100, 100], blacks: [-100, 100],
   temperature: [-100, 100], tint: [-100, 100], vibrance: [-100, 100], saturation: [-100, 100], clarity: [-100, 100], sharpen: [0, 100], vignette: [-100, 100],
   dehaze: [-100, 100], texture: [-100, 100], grain: [0, 100], denoise: [0, 100],
+  lensDistortion: [-100, 100], lensVignette: [0, 100], lensCa: [-100, 100],
   toneShadowHue: [0, 360], toneShadowSat: [0, 100], toneHighHue: [0, 360], toneHighSat: [0, 100],
 };
 
@@ -118,6 +119,31 @@ const sampleLut = (lut: Float32Array, v: number): number => {
   const f = clamp(v, 0, 1) * (lut.length - 1), i = Math.floor(f), j = Math.min(lut.length - 1, i + 1);
   return lut[i] + (lut[j] - lut[i]) * (f - i);
 };
+
+// ---------- Corrección de lente ----------
+
+export const hasLens = (a: Adjustments) => !!(a.lensDistortion || a.lensCa);
+const LENS_K = 0.3, LENS_CA = 0.004;
+
+/**
+ * De dónde leer cada canal de la imagen de origen para el píxel (u, v) del resultado (0..1).
+ * Distorsión: radio 1 en las esquinas se queda fijo y el centro se acerca o aleja; aberración cromática:
+ * el rojo y el azul se escalan en sentidos opuestos desde el centro.
+ */
+export function lensSource(a: Pick<Adjustments, "lensDistortion" | "lensCa">, u: number, v: number): { r: [number, number]; g: [number, number]; b: [number, number] } {
+  const dx = u - 0.5, dy = v - 0.5, r2 = (dx * dx + dy * dy) / 0.5;
+  const k = (a.lensDistortion / 100) * LENS_K;
+  const f = (1 + k * r2) / (1 + k);
+  const at = (s: number): [number, number] => [0.5 + dx * f * s, 0.5 + dy * f * s];
+  const ca = (a.lensCa / 100) * LENS_CA * Math.sqrt(r2) ;
+  return { g: at(1), r: at(1 + ca * 4), b: at(1 - ca * 4) };
+}
+
+/** Factor de luz que devuelve el viñeteo de lente en (u, v): 1 en el centro, hasta 1 + 1.2·fuerza en las esquinas. */
+export function lensVignetteGain(strength: number, u: number, v: number): number {
+  const r2 = ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) / 0.5;
+  return 1 + (strength / 100) * 1.2 * r2 * r2;
+}
 
 /** LUTs finales por canal: maestra primero y luego la curva de cada canal. */
 export function buildChannelLuts(c: Curves, size = 256): { r: Float32Array; g: Float32Array; b: Float32Array } {
@@ -234,7 +260,7 @@ export const prepareDevelop = (adj: Adjustments): DevelopContext => ({
 /** Procesa un píxel (0..1). u, v = posición normalizada (viñeta y grano). No incluye claridad, textura, nitidez ni reducción de ruido (usan vecinos). */
 export function developPixel(rgb: [number, number, number], ctx: DevelopContext, u = 0.5, v = 0.5): [number, number, number] {
   const a = ctx.adj;
-  const gain = Math.pow(2, a.exposure), tk = a.temperature / 100, nk = a.tint / 100;
+  const gain = Math.pow(2, a.exposure) * (a.lensVignette ? lensVignetteGain(a.lensVignette, u, v) : 1), tk = a.temperature / 100, nk = a.tint / 100;
   let r = srgbToLin(rgb[0]) * gain * (1 + 0.3 * tk), g = srgbToLin(rgb[1]) * gain * (1 - 0.2 * nk), b = srgbToLin(rgb[2]) * gain * (1 - 0.3 * tk);
   r = clamp(linToSrgb(clamp(r, 0, 16)), 0, 1); g = clamp(linToSrgb(clamp(g, 0, 16)), 0, 1); b = clamp(linToSrgb(clamp(b, 0, 16)), 0, 1);
   // niveles
@@ -302,11 +328,29 @@ export function developPixel(rgb: [number, number, number], ctx: DevelopContext,
 
 /** Procesa un ImageData completo en CPU (respaldo cuando no hay WebGL; no incluye claridad ni nitidez). */
 export function developImageData(data: Uint8ClampedArray, width: number, height: number, adj: Adjustments): void {
+  if (hasLens(adj)) lensResample(data, width, height, adj);
   const ctx = prepareDevelop(adj);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const i = (y * width + x) * 4;
     if (data[i + 3] === 0) continue;
     const [r, g, b] = developPixel([data[i] / 255, data[i + 1] / 255, data[i + 2] / 255], ctx, (x + 0.5) / width, (y + 0.5) / height);
     data[i] = Math.round(r * 255); data[i + 1] = Math.round(g * 255); data[i + 2] = Math.round(b * 255);
+  }
+}
+
+const bilinear = (src: Uint8ClampedArray, w: number, h: number, u: number, v: number, c: number): number => {
+  const x = clamp(u * w - 0.5, 0, w - 1), y = clamp(v * h - 0.5, 0, h - 1), x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = x - x0, fy = y - y0;
+  const p = (xx: number, yy: number) => src[(yy * w + xx) * 4 + c];
+  return (p(x0, y0) * (1 - fx) + p(x1, y0) * fx) * (1 - fy) + (p(x0, y1) * (1 - fx) + p(x1, y1) * fx) * fy;
+};
+
+/** Aplica distorsión y aberración cromática de lente a un ImageData, en el sitio. */
+export function lensResample(data: Uint8ClampedArray, width: number, height: number, adj: Pick<Adjustments, "lensDistortion" | "lensCa">): void {
+  const src = new Uint8ClampedArray(data);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4, s = lensSource(adj, (x + 0.5) / width, (y + 0.5) / height);
+    data[i] = Math.round(bilinear(src, width, height, s.r[0], s.r[1], 0));
+    data[i + 1] = Math.round(bilinear(src, width, height, s.g[0], s.g[1], 1));
+    data[i + 2] = Math.round(bilinear(src, width, height, s.b[0], s.b[1], 2));
   }
 }

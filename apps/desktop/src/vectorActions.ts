@@ -3,7 +3,7 @@ import {
   alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
   removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector, pdfPages,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
-  OP_NAMES,
+  OP_NAMES, artboardBounds, createSymbol, deleteSymbol, detachSymbolInstance, getSymbol, insertInstance, instanceLayers, instanceOf, redefineSymbol, renameSymbol,
 } from "@estudio/document";
 import { useApp } from "./store";
 import { createCanvas, ensureAssets, layerBounds, renderDocument } from "./render";
@@ -377,3 +377,49 @@ export function cutSelectedNodes() {
   });
   v.setNodes([]);
 }
+
+// ---------- Símbolos ----------
+
+/** Convierte los trazados seleccionados en un símbolo; la selección pasa a ser su primera instancia. */
+export function makeSymbolFromSelection(name: string) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc || !v.sel.length) return app.toast("Selecciona uno o más trazados para crear un símbolo.", "info");
+  if (!selectedLayers(app.doc, v.sel).some((l) => l.kind === "path")) return app.toast("Los símbolos se hacen con trazados (convierte las formas con Objeto ▸ Convertir en trazado).", "info");
+  let ids: string[] = [];
+  app.commit("Crear símbolo", (d) => { const r = createSymbol(d, expandGroups(d, v.sel), name); ids = r.groupId ? instanceLayers(r.doc, r.groupId).map((l) => l.id) : []; return r.doc; });
+  if (ids.length) { selectIds(ids); app.toast("Símbolo creado. Insértalo las veces que quieras desde la lista."); }
+}
+
+/** Pone una instancia nueva del símbolo en el centro de la primera mesa (o del documento). */
+export function placeSymbol(symbolId: string) {
+  const app = useApp.getState(); const def = app.doc ? getSymbol(app.doc, symbolId) : undefined; if (!app.doc || !def) return;
+  const ab = artboardBounds(app.doc); const cx = ab.width ? ab.x + ab.width / 2 : app.doc.width / 2, cy = ab.height ? ab.y + ab.height / 2 : app.doc.height / 2;
+  let ids: string[] = [];
+  app.commit("Insertar símbolo", (d) => { const r = insertInstance(d, symbolId, Math.round(cx - def.width / 2), Math.round(cy - def.height / 2)); ids = r.ids; return r.doc; });
+  selectIds(ids);
+}
+
+/** Instancia seleccionada (si la selección es una sola instancia de un símbolo). */
+export function selectedInstance(doc: StudioDocument | null, sel: string[]): { groupId: string; symbolId: string } | null {
+  if (!doc || !sel.length) return null;
+  const first = instanceOf(doc, sel[0]); if (!first) return null;
+  return sel.every((id) => instanceOf(doc, id)?.groupId === first.groupId) ? first : null;
+}
+
+/** El dibujo de la instancia seleccionada pasa a ser el del símbolo y todas las instancias se actualizan. */
+export function updateSymbolFromSelection() {
+  const app = useApp.getState(), v = useVector.getState(); const inst = selectedInstance(app.doc, v.sel);
+  if (!inst) return app.toast("Selecciona una instancia del símbolo para actualizarlo.", "info");
+  let updated = 0;
+  app.commit("Actualizar símbolo", (d) => { const r = redefineSymbol(d, inst.groupId); updated = r.updated; return r.doc; });
+  app.toast(updated ? `Símbolo actualizado en ${updated} instancia${updated === 1 ? "" : "s"} más` : "Símbolo actualizado (no hay otras instancias)");
+}
+
+export function detachSelectedInstance() {
+  const app = useApp.getState(), v = useVector.getState(); const inst = selectedInstance(app.doc, v.sel);
+  if (!inst) return app.toast("Selecciona una instancia para separarla.", "info");
+  app.commit("Separar instancia", (d) => detachSymbolInstance(d, inst.groupId));
+}
+
+export const removeSymbol = (id: string) => useApp.getState().commit("Eliminar símbolo", (d) => deleteSymbol(d, id));
+export const renameSymbolTo = (id: string, name: string) => useApp.getState().commit("Renombrar símbolo", (d) => renameSymbol(d, id, name));

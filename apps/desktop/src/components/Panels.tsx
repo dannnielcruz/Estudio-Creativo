@@ -4,8 +4,9 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, duplicateLayer, moveLayer, withFx, type Layer, type LayerFx } from "@estudio/document";
-import { useApp } from "../store";
+import { BLEND_MODES, duplicateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx } from "@estudio/document";
+import { useApp, selectedLayerIds } from "../store";
+import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
 import { Icon } from "./Icon";
 import { BrandDots } from "./BrandDots";
 import { AdjustSection } from "./AdjustSection";
@@ -84,6 +85,9 @@ export function LayersPanel() {
   const editTarget = useApp((st) => st.editTarget);
   const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, duplicateActive, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
+  const [gsel, setGsel] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const sel = useApp((st) => selectedLayerIds(st).join(","));
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
   if (!doc) return null;
   const active = doc.layers.find((l) => l.id === activeLayerId);
@@ -98,21 +102,59 @@ export function LayersPanel() {
       if (created) useApp.setState({ activeLayerId: created });
       setDragId(null); return;
     }
-    commit("Reordenar capa", (d) => {
-      const from = d.layers.findIndex((l) => l.id === dragId); const layers = d.layers.slice();
-      const [it] = layers.splice(from, 1); layers.splice(to, 0, it); return { ...d, layers };
-    });
+    // Al soltar sobre una capa de un grupo, la capa entra en el grupo; sobre una suelta, sale de él.
+    commit("Reordenar capa", (d) => placeLayerBeside(d, dragId, target.id));
     setDragId(null);
   };
+  const dropOnGroup = (gid: string) => {
+    if (!dragId) return;
+    const top = [...doc.layers].reverse().find((l) => l.groupId === gid); if (!top || top.id === dragId) { setDragId(null); return; }
+    commit("Mover al grupo", (d) => placeLayerBeside(d, dragId, top.id)); setDragId(null);
+  };
+  const clickLayer = (e: React.MouseEvent, l: Layer) => {
+    setGsel(null);
+    const st = useApp.getState(); const cur = selectedLayerIds(st);
+    if (e.metaKey || e.ctrlKey) { st.setLayerSel(cur.includes(l.id) ? cur.filter((x) => x !== l.id) : [...cur, l.id]); if (!cur.includes(l.id)) useApp.setState({ activeLayerId: l.id }); return; }
+    if (e.shiftKey && st.activeLayerId) {
+      const a = doc.layers.findIndex((x) => x.id === st.activeLayerId), b = doc.layers.findIndex((x) => x.id === l.id);
+      st.setLayerSel(doc.layers.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id)); useApp.setState({ activeLayerId: l.id }); return;
+    }
+    st.setActive(l.id);
+  };
+  const rows: ({ type: "group"; id: string } | { type: "layer"; l: Layer; indent: boolean })[] = [];
+  { let prev: string | null | undefined = null;
+    for (const l of list) {
+      if (l.groupId && l.groupId !== prev) rows.push({ type: "group", id: l.groupId });
+      prev = l.groupId ?? null;
+      if (l.groupId && groupOf(doc, l.groupId).collapsed) continue;
+      rows.push({ type: "layer", l, indent: !!l.groupId });
+    } }
+  const selIds = sel ? sel.split(",") : [];
+  const gActive = gsel ? groupOf(doc, gsel) : null;
   return (
     <Section title="Capas" actions={<>
       <button className="icon-btn sm" onClick={addPaintLayer} title="Nueva capa"><Icon name="plus" size={16} /></button>
+      <button className="icon-btn sm" disabled={!selIds.length} onClick={groupSelectedLayers} title="Agrupar capas (Ctrl/⌘ G)" data-testid="layers-group"><Icon name="group" size={16} /></button>
+      <button className="icon-btn sm" disabled={!selIds.some((id) => doc.layers.find((l) => l.id === id)?.groupId)} onClick={ungroupSelectedLayers} title="Desagrupar (Ctrl/⌘ ⇧ G)" data-testid="layers-ungroup"><Icon name="ungroup" size={16} /></button>
       <button className="icon-btn sm" disabled={!active} onClick={duplicateActive} title="Duplicar"><Icon name="copy" size={16} /></button>
       <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(1)} title="Subir"><Icon name="up" size={16} /></button>
       <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(-1)} title="Bajar"><Icon name="down" size={16} /></button>
       <button className="icon-btn sm" disabled={!active} onClick={deleteActive} title="Eliminar"><Icon name="trash" size={16} /></button>
     </>}>
-      {active && (
+      {gActive && (
+        <div className="layer-controls" data-testid="group-controls">
+          <select value={gActive.blendMode} onChange={(e) => patchGroup(gActive.id, { blendMode: e.target.value as any }, "Mezcla del grupo")} aria-label="Modo de mezcla del grupo">
+            {BLEND_MODES.map((m) => <option key={m} value={m}>{BLEND_ES[m]}</option>)}
+          </select>
+          <label className="opt">Opacidad del grupo
+            <input type="range" min={0} max={100} data-testid="group-opacity" value={Math.round(gActive.opacity * 100)}
+              onChange={(e) => patchGroup(gActive.id, { opacity: +e.target.value / 100 }, "Opacidad del grupo", true)}
+              onPointerUp={() => useApp.getState().endPreview("Opacidad del grupo")} onKeyUp={() => useApp.getState().endPreview("Opacidad del grupo")} />
+            <b>{Math.round(gActive.opacity * 100)}%</b>
+          </label>
+        </div>
+      )}
+      {!gActive && active && (
         <div className="layer-controls">
           <select value={active.blendMode} onChange={(e) => setBlend(active.id, e.target.value as any)} aria-label="Modo de mezcla">
             {BLEND_MODES.map((m) => <option key={m} value={m}>{BLEND_ES[m]}</option>)}
@@ -127,9 +169,33 @@ export function LayersPanel() {
       )}
       <ul className="layers" ref={flip}>
         {list.length === 0 && <li className="empty">Sin capas. Usa el pincel, el texto o las formas, o importa una imagen.</li>}
-        {list.map((l) => (
-          <li key={l.id} data-flip={l.id} className={(l.id === activeLayerId ? "on " : "") + (dragId === l.id ? "dragging" : "")} draggable
-            onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, copyOnDrop(e))} onClick={() => setActive(l.id)}>
+        {rows.map((r) => {
+          if (r.type === "group") {
+            const g = groupOf(doc, r.id);
+            return (
+              <li key={"g" + r.id} data-flip={"g" + r.id} className={"layer-group" + (gsel === r.id ? " on" : "")} data-testid="group-row" onDragOver={(e) => e.preventDefault()} onDrop={() => dropOnGroup(r.id)}
+                onClick={() => { setGsel(r.id); const ids = doc.layers.filter((x) => x.groupId === r.id).map((x) => x.id); useApp.getState().setLayerSel(ids); }}>
+                <button className="icon-btn sm" title={g.collapsed ? "Desplegar" : "Plegar"} data-testid="group-fold" aria-expanded={!g.collapsed}
+                  onClick={(e) => { e.stopPropagation(); patchGroup(r.id, { collapsed: !g.collapsed }, "Plegar grupo", true); }}>
+                  <span style={{ display: "inline-flex", transform: g.collapsed ? "rotate(-90deg)" : "none" }}><Icon name="chevron" size={14} /></span>
+                </button>
+                <button className="icon-btn sm" title={g.visible ? "Ocultar grupo" : "Mostrar grupo"} data-testid="group-eye" onClick={(e) => { e.stopPropagation(); patchGroup(r.id, { visible: !g.visible }, g.visible ? "Ocultar grupo" : "Mostrar grupo"); }}>
+                  <Icon name={g.visible ? "eye" : "eyeOff"} size={16} />
+                </button>
+                <span className="kind group"><Icon name="group" size={14} /></span>
+                {renaming === r.id
+                  ? <input className="lname-edit" autoFocus defaultValue={g.name} data-testid="group-rename" onClick={(e) => e.stopPropagation()}
+                      onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== g.name) patchGroup(r.id, { name: v }, "Renombrar grupo"); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
+                  : <span className="lname" data-testid="group-name" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(r.id); }}>{g.name}</span>}
+                {(g.opacity < 1 || g.blendMode !== "normal") && <span className="tag" title="El grupo tiene opacidad o mezcla propias">{Math.round(g.opacity * 100)}%</span>}
+              </li>
+            );
+          }
+          const l = r.l;
+          return (
+          <li key={l.id} data-flip={l.id} className={(selIds.includes(l.id) ? "on " : "") + (dragId === l.id ? "dragging " : "") + (r.indent ? "in-group" : "")} draggable
+            onDragStart={() => setDragId(l.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, copyOnDrop(e))} onClick={(e) => clickLayer(e, l)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>
@@ -146,7 +212,8 @@ export function LayersPanel() {
               <Icon name="lock" size={14} />
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </Section>
   );

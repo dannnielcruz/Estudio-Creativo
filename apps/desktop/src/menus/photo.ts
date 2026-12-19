@@ -10,6 +10,7 @@ import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 import { beginTransform } from "../transformOps";
+import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import type { MenuDef } from "./types";
 
 /** Menús de Foto (Capa, Filtro, Seleccionar, Editar, Imagen). Lee el estado al momento: se recalcula cuando cambia. */
@@ -25,6 +26,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Desvincular (dejar incrustado)", run: unlinkSmart, testid: "layer-smart-unlink", disabled: !(lay?.kind === "raster" && lay.link) },
       { label: "Reemplazar contenido…", run: () => void replaceSmartContent(), testid: "layer-smart-replace", disabled: !(lay?.kind === "raster" && lay.smart) },
       { label: "Rasterizar objeto inteligente", run: releaseSmart, testid: "layer-smart-release", disabled: !(lay?.kind === "raster" && lay.smart) },
+      { label: "Agrupar capas", run: groupSelectedLayers, testid: "layer-group", keys: "mod+g", disabled: !lay },
+      { label: "Desagrupar", run: ungroupSelectedLayers, testid: "layer-ungroup", keys: "mod+shift+g", disabled: !lay?.groupId },
       { label: "Nueva capa de ajuste", run: () => addAdjustLayer(), testid: "layer-new-adjust" },
       { label: "Añadir máscara (mostrar todo)", run: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
       { label: "Añadir máscara (ocultar todo)", run: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },

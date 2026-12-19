@@ -3,6 +3,7 @@ import { goSpace } from "./general";
 import { cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { toggleMarker } from "../../video/videoStore";
 import { useApp } from "../../store";
+import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
 import { toggleGuidesHidden, toggleGuidesLocked } from "../../guideStore";
 import type { Command } from "../types";
 
@@ -34,4 +35,7 @@ defineCommands(<Command[]>[
   { id: "vista.guias-bloquear-ui", title: "Bloquear o desbloquear las guías", hint: "Evita moverlas sin querer", space: "ui", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ Alt ;", keywords: "lock unlock guides bloquear desbloquear guias fijar inmovilizar", run: () => toggleGuidesLocked() },
   { id: "vista.guias-ocultar-motion", title: "Ocultar o mostrar las guías", hint: "Las guías ocultas no atraen", space: "motion", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ ;", keywords: "hide show guides ocultar mostrar guias lineas de guia reglas", run: () => toggleGuidesHidden() },
   { id: "vista.guias-bloquear-motion", title: "Bloquear o desbloquear las guías", hint: "Evita moverlas sin querer", space: "motion", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ Alt ;", keywords: "lock unlock guides bloquear desbloquear guias fijar inmovilizar", run: () => toggleGuidesLocked() },
+  { id: "foto.agrupar-capas", title: "Agrupar capas", hint: "Elige varias con Ctrl/⌘ o Mayús + clic en el panel de capas", space: "foto", needsDoc: true, group: "Capa", shortcut: "Ctrl/⌘ G", keywords: "group layers carpeta grupo de capas agrupar juntar organizar folder opacidad de grupo mezcla de grupo plegar", run: () => groupSelectedLayers() },
+  { id: "foto.desagrupar-capas", title: "Desagrupar capas", hint: "Saca las capas elegidas de su grupo", space: "foto", needsDoc: true, group: "Capa", shortcut: "Ctrl/⌘ ⇧ G", keywords: "ungroup layers deshacer grupo sacar de la carpeta separar capas", run: () => ungroupSelectedLayers() },
+  { id: "foto.enderezar", title: "Enderezar horizonte al recortar", hint: "Recortar con campo de ángulo", space: "foto", needsDoc: true, group: "Herramienta", keywords: "straighten crop angle enderezar horizonte torcido inclinado girar recorte nivelar foto torcida rotar al recortar", run: () => { const s = useApp.getState(); if (s.workspace !== "foto") s.switchWorkspace("foto"); const d = useApp.getState().doc; useApp.getState().setTool("crop"); if (d) useApp.getState().setCropRect({ x: 0, y: 0, width: d.width, height: d.height }); } },
 ]);

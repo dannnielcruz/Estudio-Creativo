@@ -54,6 +54,9 @@ interface AppState {
   selMask: Mask | null;
   /** Reglas, guías e imán de Foto (estado de sesión; las guías sí van en el documento). */
   showRulers: boolean;
+  /** Capas elegidas en el panel (Ctrl/⌘ o Mayús + clic). Puede estar desfasada: usa `selectedLayerIds`. */
+  layerSel: string[];
+  setLayerSel(ids: string[]): void;
   /** Cuadrícula de Foto: 0 = oculta, si no el paso en px (también hace de imán). */
   gridSize: number;
   /** Imán al borde y al centro del lienzo al mover (Foto y Vector); se suelta tirando un poco más. */
@@ -184,7 +187,7 @@ export const useApp = create<AppState>((set, get) => {
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
@@ -222,7 +225,8 @@ export const useApp = create<AppState>((set, get) => {
     setSelection(r) { set({ selection: r, selMask: null }); },
     setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },
     setCropRect(r) { set({ cropRect: r }); },
-    setActive(id) { set({ activeLayerId: id, editTarget: id === get().activeLayerId ? get().editTarget : "layer" }); },
+    setLayerSel(ids) { set({ layerSel: ids, activeLayerId: ids.length ? ids[ids.length - 1] : get().activeLayerId }); },
+    setActive(id) { set({ layerSel: id ? [id] : [], activeLayerId: id, editTarget: id === get().activeLayerId ? get().editTarget : "layer" }); },
     toast(text, kind = "info") {
       const id = ++toastId;
       set({ toasts: [...get().toasts, { id, text, kind }] });
@@ -392,3 +396,12 @@ export const useApp = create<AppState>((set, get) => {
   };
 });
 
+
+/** Capas elegidas en el panel que siguen existiendo; siempre incluye la activa. */
+export function selectedLayerIds(st: { doc: { layers: { id: string }[] } | null; activeLayerId: string | null; layerSel: string[] }): string[] {
+  if (!st.doc) return [];
+  const live = new Set(st.doc.layers.map((l) => l.id));
+  const sel = st.layerSel.filter((id) => live.has(id));
+  if (st.activeLayerId && live.has(st.activeLayerId) && !sel.includes(st.activeLayerId)) return [st.activeLayerId];
+  return sel;
+}

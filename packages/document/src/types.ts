@@ -207,6 +207,16 @@ export interface Timeline {
 /** Guía de alineación: línea vertical (`x`) u horizontal (`y`) a `pos` píxeles. No se exporta ni se imprime. */
 export interface DocGuide { id: string; axis: "x" | "y"; pos: number }
 
+/** Grupo de capas: sus miembros son las capas con el mismo `groupId`, contiguas en la pila. */
+export interface LayerGroup {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+  visible?: boolean;
+  opacity?: number;
+  blendMode?: BlendMode;
+}
+
 export interface StudioDocument {
   id: string;
   name: string;
@@ -226,6 +236,8 @@ export interface StudioDocument {
   content?: ContentData;
   /** Guías de alineación (reglas). Ausente si no hay. */
   guides?: DocGuide[];
+  /** Datos de los grupos de capas (Foto): nombre, plegado, visibilidad, opacidad y mezcla. Ausente = grupos con valores por defecto (ADR 0039). */
+  groups?: LayerGroup[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
   colorMode?: "cmyk";
   createdAt: number;

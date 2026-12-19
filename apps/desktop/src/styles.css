@@ -317,3 +317,7 @@ label.opt { min-height:var(--hit-min); }
 .measure-line { stroke:#06b6d4; stroke-width:1.5; stroke-dasharray:5 3; }
 .measure-dot { fill:#fff; stroke:#06b6d4; stroke-width:1.5; }
 .measure-label { fill:#fff; stroke:rgba(0,0,0,.65); stroke-width:3px; paint-order:stroke; font-weight:600; user-select:none; }
+.layers li.layer-group { font-weight:600; cursor:pointer; }
+.layers li.layer-group.on { background:var(--accent-soft, rgba(109,94,252,.18)); }
+.layers li.in-group { margin-left:var(--sp-4); }
+.layers .lname-edit { flex:1; min-width:0; }

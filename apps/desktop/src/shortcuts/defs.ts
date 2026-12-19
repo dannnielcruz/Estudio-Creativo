@@ -9,6 +9,7 @@ import { useUi } from "../uiStore";
 import { viewCommand } from "../viewBus";
 import { useVideo } from "../video/videoStore";
 import { useShortcuts } from "./dialogStore";
+import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import { toggleGuidesHidden, toggleGuidesLocked } from "../guideStore";
 import { beginTransform } from "../transformOps";
 
@@ -52,6 +53,8 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Color y pincel", label: "Intercambiar colores de frente y fondo", keys: "x" },
   { ws: "foto", group: "Color y pincel", label: "Pincel más pequeño / más grande", keys: "[ / ]" },
   { ws: "foto", group: "Capas", label: "Duplicar capa", keys: "mod+j" },
+  { ws: "foto", group: "Capas", label: "Agrupar capas elegidas (Ctrl/⌘ + clic o Mayús + clic para elegir varias)", keys: "mod+g", run: () => groupSelectedLayers() },
+  { ws: "foto", group: "Capas", label: "Desagrupar", keys: "mod+shift+g", run: () => ungroupSelectedLayers() },
   { ws: "foto", group: "Capas", label: "Borrar capa (o el contenido de la selección)", keys: "del" },
   { ws: "foto", group: "Capas", label: "Recortar a la capa inferior / liberar", keys: "mod+alt+g", run: () => { if (app().activeLayerId) toggleClip(); } },
   { ws: "foto", group: "Selección", label: "Seleccionar todo", keys: "mod+a" },

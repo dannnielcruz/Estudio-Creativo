@@ -143,6 +143,8 @@ export function eraseBackgroundDisc(data: Uint8ClampedArray, w: number, h: numbe
     data[i + 3] = Math.round(data[i + 3] * (1 - match * rim * c));
   }
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
 /**
  * Endereza: gira el contenido `deg` grados (sentido horario en pantalla) alrededor de (cx, cy), sin tocar los píxeles
  * (capas de pintura con `rotation`, trazados con su geometría). Texto y formas simples no se mueven: devuelve cuántas quedaron sin enderezar.

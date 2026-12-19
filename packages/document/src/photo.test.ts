@@ -74,6 +74,8 @@ describe("borradores", () => {
     expect(d[3 * 4 + 3]).toBe(0); // blanco dentro del disco
     expect(d[0 * 4 + 3]).toBe(255); // blanco fuera del disco
     expect(d[7 * 4 + 3]).toBe(255); // negro intacto
+  });
+});
 
 describe("enderezar", () => {
   it("gira capas de pintura alrededor del centro del recorte sin tocar los píxeles", () => {

@@ -1,3 +1,4 @@
+import { BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
 import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
@@ -139,6 +140,30 @@ function gradCss(g: Gradient): string {
   return g.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(${g.angle + 90}deg, ${stops})`;
 }
 
+function BrushControls({ brush, apply, done }: { brush?: PathBrush; apply: (p: Partial<PathLayer>, label: string, live: boolean) => void; done: (l: string) => () => void }) {
+  const set = (patch: Partial<PathBrush>, live = true) => apply({ brush: { ...(brush ?? defaultBrush()), ...patch } }, "Pincel", live);
+  if (!brush) return <div className="opt-line"><span>Pincel</span><div className="seg sm"><button data-act="brush-on" onClick={() => apply({ brush: defaultBrush() }, "Pincel de arte", false)}>Pincel de arte…</button></div></div>;
+  const slider = (label: string, key: "size" | "spacing" | "scatter" | "sizeJitter" | "rotateJitter", min: number, max: number, unit: string) => (
+    <label className="opt">{label}<input type="range" min={min} max={max} value={brush[key]} onChange={(e) => set({ [key]: +e.target.value })} onPointerUp={done("Pincel")} /><b>{brush[key]}{unit}</b></label>
+  );
+  return (
+    <>
+      <div className="opt-line"><span>Pincel</span><div className="seg sm"><button data-act="brush-off" onClick={() => apply({ brush: undefined }, "Quitar pincel", false)}>Quitar</button>
+        <button onClick={() => set({ seed: Math.floor(Math.random() * 99999) }, false)}>Otra tirada</button></div></div>
+      <div className="seg sm" data-testid="brush-shapes">{BRUSH_SHAPES.map((b) => <button key={b.id} className={brush.shape === b.id ? "on" : ""} onClick={() => set({ shape: b.id }, false)}>{b.label}</button>)}</div>
+      {slider("Tamaño", "size", 2, 80, "px")}
+      {slider("Separación", "spacing", 10, 400, "%")}
+      {slider("Dispersión", "scatter", 0, 60, "px")}
+      {slider("Variar tamaño", "sizeJitter", 0, 100, "%")}
+      {slider("Variar giro", "rotateJitter", 0, 180, "°")}
+      <div className="opt-line"><span>Giro</span><div className="seg sm">
+        <button className={brush.follow ? "on" : ""} onClick={() => set({ follow: true }, false)}>Sigue el trazo</button>
+        <button className={!brush.follow ? "on" : ""} onClick={() => set({ follow: false }, false)}>Fijo</button></div></div>
+      <div className="opt-line"><span>Afinado</span><div className="seg sm">{([["none", "Ninguno"], ["end", "Al final"], ["both", "Ambos"]] as const).map(([id, t]) => <button key={id} className={brush.taper === id ? "on" : ""} onClick={() => set({ taper: id }, false)}>{t}</button>)}</div></div>
+    </>
+  );
+}
+
 export function VectorAppearance() {
   const doc = useApp((s) => s.doc); const { preview, commit, endPreview } = useApp.getState();
   const v = useVector();
@@ -184,6 +209,7 @@ export function VectorAppearance() {
             <button className={cur.fillRule === "evenodd" ? "on" : ""} onClick={() => apply({ fillRule: "evenodd" }, "Regla de relleno", false)}>Con huecos</button></div></div>
         </>
       )}
+      {main && cur.stroke && <BrushControls brush={main.brush} apply={apply} done={done} />}
       {!ids.length && <p className="hint">Se aplica a lo que dibujes después. Selecciona un objeto para editar el suyo.</p>}
     </Section>
   );

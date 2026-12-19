@@ -84,26 +84,26 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Vector (Illustrator, Affinity Designer, Inkscape, CorelDRAW)
 
-| Función                                                                                                                               | Apps | Estado                                                     | P   | Bloque |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------- | --- | ------ |
-| Pluma, nodos, formas, booleanos con Bézier, degradados lineal/radial, alinear, grupos, mesas, texto, texto en trazado, trazo punteado | 6    | ✅                                                         | A   |        |
-| Estilos de capa, máscara de recorte, SVG exportado con recorte/efectos, vectorizar imagen                                             | 5    | ✅                                                         | A   |        |
-| Constructor de formas (Shape Builder): unir o borrar regiones de formas superpuestas                                                  | 4    | ✅ (ADR 0037)                                              | A   | V2     |
-| Reglas y guías con imán en Vector, UI y Motion; herramienta Regla (medir)                                                             | 8    | ✅ (ADR 0041)                                              | A   | T2     |
-| Desplazar trazado (offset)                                                                                                            | 5    | ✅ (V1)                                                    | A   | V1     |
-| Contorno de trazo (outline stroke)                                                                                                    | 5    | ✅ (V1)                                                    | A   | V1     |
-| Simplificar trazado, suavizar, unir/cortar nodos                                                                                      | 5    | ✅ (V1)                                                    | A   | V1     |
-| Tijeras y cuchillo                                                                                                                    | 4    | ✅ (V1)                                                    | B   | V1     |
-| Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ✅ herramienta Lápiz (N)                                   | A   | V2     |
-| Degradado cónico/angular y de forma libre                                                                                             | 4    | ✅ lineal, radial y cónico (ADR 0043)                      | B   | V2     |
-| Patrones de relleno y pinceles de arte/de dispersión                                                                                  | 5    | 🟡 patrones (ADR 0043); faltan pinceles de arte/dispersión | B   | V2     |
-| Mezcla de objetos (blend)                                                                                                             | 3    | ❌                                                         | C   | V2     |
-| Deformaciones de envoltura y sobres                                                                                                   | 3    | ❌                                                         | C   |        |
-| Símbolos/instancias en Vector (editar uno cambia todos)                                                                               | 4    | ❌ (existe en UI como componentes)                         | B   | V3     |
-| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 alinear básico                                          | A   | V3     |
-| Mallas de degradado                                                                                                                   | 2    | ❌                                                         | C   |        |
-| Importar PDF/AI/EPS, exportar PDF vectorial                                                                                           | 5    | 🟡 SVG y PDF vectorial de salida ✅; falta importar PDF/AI | B   | V3     |
-| Pintura interactiva (Live Paint)                                                                                                      | 2    | ❌                                                         | C   |        |
+| Función                                                                                                                               | Apps | Estado                                                          | P   | Bloque |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ---- | --------------------------------------------------------------- | --- | ------ |
+| Pluma, nodos, formas, booleanos con Bézier, degradados lineal/radial, alinear, grupos, mesas, texto, texto en trazado, trazo punteado | 6    | ✅                                                              | A   |        |
+| Estilos de capa, máscara de recorte, SVG exportado con recorte/efectos, vectorizar imagen                                             | 5    | ✅                                                              | A   |        |
+| Constructor de formas (Shape Builder): unir o borrar regiones de formas superpuestas                                                  | 4    | ✅ (ADR 0037)                                                   | A   | V2     |
+| Reglas y guías con imán en Vector, UI y Motion; herramienta Regla (medir)                                                             | 8    | ✅ (ADR 0041)                                                   | A   | T2     |
+| Desplazar trazado (offset)                                                                                                            | 5    | ✅ (V1)                                                         | A   | V1     |
+| Contorno de trazo (outline stroke)                                                                                                    | 5    | ✅ (V1)                                                         | A   | V1     |
+| Simplificar trazado, suavizar, unir/cortar nodos                                                                                      | 5    | ✅ (V1)                                                         | A   | V1     |
+| Tijeras y cuchillo                                                                                                                    | 4    | ✅ (V1)                                                         | B   | V1     |
+| Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ✅ herramienta Lápiz (N)                                        | A   | V2     |
+| Degradado cónico/angular y de forma libre                                                                                             | 4    | ✅ lineal, radial y cónico (ADR 0043)                           | B   | V2     |
+| Patrones de relleno y pinceles de arte/de dispersión                                                                                  | 5    | ✅ patrones (ADR 0043) y pinceles de arte/dispersión (ADR 0045) | B   | V2     |
+| Mezcla de objetos (blend)                                                                                                             | 3    | ❌                                                              | C   | V2     |
+| Deformaciones de envoltura y sobres                                                                                                   | 3    | ❌                                                              | C   |        |
+| Símbolos/instancias en Vector (editar uno cambia todos)                                                                               | 4    | ❌ (existe en UI como componentes)                              | B   | V3     |
+| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 alinear básico                                               | A   | V3     |
+| Mallas de degradado                                                                                                                   | 2    | ❌                                                              | C   |        |
+| Importar PDF/AI/EPS, exportar PDF vectorial                                                                                           | 5    | 🟡 SVG y PDF vectorial de salida ✅; falta importar PDF/AI      | B   | V3     |
+| Pintura interactiva (Live Paint)                                                                                                      | 2    | ❌                                                              | C   |        |
 
 ## Maquetación y contenido (InDesign, Publisher, Canva, Express)
 

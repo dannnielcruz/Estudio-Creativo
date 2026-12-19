@@ -1,4 +1,4 @@
-import {
+import { brushSubpaths,
   adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
@@ -242,12 +242,24 @@ function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | 
   return g;
 }
 
+const brushCache = new WeakMap<object, { key: string; path: Path2D }>();
+function brushPath(l: PathLayer): Path2D {
+  const key = JSON.stringify(l.brush);
+  const e = brushCache.get(l.subpaths);
+  if (e && e.key === key) return e.path;
+  const path = new Path2D(pathToD(brushSubpaths(l)));
+  brushCache.set(l.subpaths, { key, path });
+  return path;
+}
+
 function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
   const { path, box } = pathFor(l);
   ctx.save();
   ctx.translate(l.x, l.y);
   if (l.fill) { ctx.fillStyle = paintFor(ctx, l.fill, box); ctx.fill(path, l.fillRule); }
-  if (l.stroke && l.strokeWidth > 0) {
+  if (l.brush && l.stroke) {
+    ctx.fillStyle = paintFor(ctx, l.stroke, box); ctx.fill(brushPath(l), "nonzero");
+  } else if (l.stroke && l.strokeWidth > 0) {
     ctx.strokeStyle = paintFor(ctx, l.stroke, box); ctx.lineWidth = l.strokeWidth;
     ctx.lineCap = l.cap; ctx.lineJoin = l.join; ctx.miterLimit = l.miterLimit; ctx.setLineDash(l.dash);
     ctx.stroke(path);

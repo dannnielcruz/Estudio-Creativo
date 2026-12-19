@@ -12,10 +12,14 @@ export interface ExportOptions {
   /** alto de salida en px (el ancho conserva la proporción); 0 = igual que el proyecto */
   height: number;
   quality: "media" | "alta" | "maxima";
+  /** Tasa de video en Mbps; si se da, manda sobre `quality`. */
+  bitrateMbps?: number;
+  /** Solo el audio mezclado, como WAV sin pérdida. */
+  audioOnly?: boolean;
   onProgress?(p: { phase: "audio" | "video" | "final"; value: number }): void;
   signal?: AbortSignal;
 }
-export interface ExportResult { blob: Blob; ext: "mp4" | "webm"; mime: string; codec: string; note?: string }
+export interface ExportResult { blob: Blob; ext: "mp4" | "webm" | "wav"; mime: string; codec: string; note?: string }
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 export class ExportCancelled extends Error { constructor() { super("Exportación cancelada"); } }
@@ -48,13 +52,34 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
   return ctx.startRendering();
 }
 
+/** WAV de 16 bits (PCM) a partir de un AudioBuffer. */
+export function encodeWav(buf: AudioBuffer): Uint8Array {
+  const ch = buf.numberOfChannels, len = buf.length, data = ch * len * 2;
+  const out = new DataView(new ArrayBuffer(44 + data));
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); out.setUint32(4, 36 + data, true); str(8, "WAVE"); str(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, ch, true); out.setUint32(24, buf.sampleRate, true); out.setUint32(28, buf.sampleRate * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  str(36, "data"); out.setUint32(40, data, true);
+  const chans = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++) { const x = Math.max(-1, Math.min(1, chans[c][i])); out.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  return new Uint8Array(out.buffer);
+}
+
 export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Promise<ExportResult> {
   const v = getVideo(doc); const dur = projectDuration(v);
   if (dur <= 0) throw new Error("La línea de tiempo está vacía.");
+  if (opts.audioOnly) {
+    opts.onProgress?.({ phase: "audio", value: 0 });
+    const a = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal);
+    if (!a) throw new Error("El proyecto no tiene audio que exportar.");
+    opts.onProgress?.({ phase: "final", value: 1 });
+    return { blob: new Blob([encodeWav(a) as BlobPart], { type: "audio/wav" }), ext: "wav", mime: "audio/wav", codec: "pcm" };
+  }
   const ratio = doc.width / doc.height;
   const H = even(opts.height > 0 ? opts.height : doc.height); const W = even(H * ratio);
   const fps = v.fps;
-  const q = opts.quality === "maxima" ? QUALITY_VERY_HIGH : opts.quality === "alta" ? QUALITY_HIGH : QUALITY_MEDIUM;
+  const q = opts.bitrateMbps && opts.bitrateMbps > 0 ? Math.round(Math.min(200, opts.bitrateMbps) * 1_000_000) : opts.quality === "maxima" ? QUALITY_VERY_HIGH : opts.quality === "alta" ? QUALITY_HIGH : QUALITY_MEDIUM;
 
   // Códec: H.264 (MP4) si el sistema puede codificarlo; si no, VP9/VP8 en WebM.
   const mp4Codec = await getFirstEncodableVideoCodec(["avc"], { width: W, height: H, frameRate: fps }).catch(() => null);

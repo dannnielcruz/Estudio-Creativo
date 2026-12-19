@@ -2,7 +2,7 @@ import { create } from "zustand";
 import {
   addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
-  editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
+  editClip, freezeFrame, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -90,6 +90,30 @@ export function addToTimeline(mediaId: string, trackId?: string, at?: number) {
   const tid = want && clipFitsTrack(v, c, want) ? want.id : trackFor(v, m.kind === "audio" ? "audio" : "video", start, c.duration);
   edit("Añadir clip", (p) => placeClip(p, tid, c));
   select([c.id]);
+}
+
+/** Inserta un medio en el cabezal abriendo hueco en todas las pistas (el resto se corre hacia adelante). */
+export function insertAtPlayhead(mediaId: string, trackId?: string, at?: number) {
+  const v = video(); const m = v.media[mediaId]; if (!m) return;
+  const start = at ?? player.time; const c = newMediaClip(m, start);
+  const want = v.tracks.find((t) => t.id === trackId);
+  const tid = want && clipFitsTrack(v, c, want) ? want.id : trackFor(v, m.kind === "audio" ? "audio" : "video", start, c.duration);
+  edit("Insertar clip", (p) => rippleInsert(p, tid, c));
+  select([c.id]);
+}
+
+/** Congela el fotograma bajo el cabezal del clip seleccionado (o del de más arriba) durante `seconds`. */
+export async function freezeAtPlayhead(seconds = 2) {
+  const v = video(); const t = player.time;
+  const under = v.tracks.filter((tr) => tr.kind === "video" && !tr.locked).flatMap((tr) => tr.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.kind === "video" && c.start <= t && clipEnd(c) > t));
+  const clip = under.find((c) => sel().includes(c.id)) ?? under.at(-1);
+  if (!clip) { app().toast("Coloca el cabezal sobre un clip de video para congelar su fotograma."); return; }
+  const blob = await player.captureClip(clip.id, t);
+  if (!blob) { app().toast("No se pudo leer el fotograma.", "error"); return; }
+  const item = await importMediaFile(new File([blob], `Fotograma congelado ${formatTimecode(t, v.fps)}.png`, { type: "image/png" }));
+  if (!item) { app().toast("No se pudo crear el fotograma congelado.", "error"); return; }
+  edit("Congelar fotograma", (p) => freezeFrame(p, clip.id, t, item, seconds));
+  app().toast(`Fotograma congelado ${seconds} s`);
 }
 
 export function deleteMedia(id: string) { edit("Quitar medio", (v) => removeMedia(v, id)); select(sel().filter((s) => !!findClip(video(), s))); }

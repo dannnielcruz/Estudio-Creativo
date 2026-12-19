@@ -42,11 +42,11 @@ import { usePalette } from "./search/paletteStore";
 import { setAppActions } from "./search/appActions";
 import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
+import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { startNativeMenus } from "./menus/native";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
-const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand", l: "lasso", w: "wand", g: "gradient", k: "bucket", i: "eyedropper", s: "clone", r: "smudge", o: "dodge", j: "spot", q: "heal", y: "redeye" };
 
 /** Compresión zlib del navegador (la que espera FlateDecode en PDF). */
 
@@ -66,12 +66,12 @@ export default function App() {
     if (desktopFiles()) {
       // Escritorio: el diálogo del sistema entrega la ruta, así Guardar puede escribir en el mismo archivo.
       const { open } = await import("@tauri-apps/plugin-dialog");
-      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg"] }] });
+      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg", "psd"] }] });
       if (!p) return;
       if (/\.estudio$/i.test(p)) { await fileActions.openPath(p); return; }
       const { readFile } = await import("@tauri-apps/plugin-fs");
       files = [new File([await readFile(p)], p.split(/[\\/]/).pop() || "imagen")];
-    } else files = await pickFiles(".estudio,image/*");
+    } else files = await pickFiles(".estudio,.psd,image/*");
     if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
 
@@ -167,7 +167,7 @@ export default function App() {
       }
       if (k === "e" && e.shiftKey && st.workspace === "foto") { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(st.wsUi.foto.tool); st.setTool(g[(cur + 1) % g.length]); return; }
       if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
-      if (KEYS[k]) st.setTool(KEYS[k]);
+      const ft = toolForKey("foto", k); if (ft) st.setTool(ft as ToolId);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, [onSave, onOpen]);

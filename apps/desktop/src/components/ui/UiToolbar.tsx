@@ -1,3 +1,4 @@
+import { useEffectiveKeys } from "../../shortcuts/toolKeys";
 import { useUi, type UiTool } from "../../uiStore";
 import { UiIcon } from "./UiIcon";
 
@@ -11,11 +12,12 @@ const TOOLS: { id: UiTool; icon: string; label: string; key: string }[] = [
 ];
 
 export function UiToolbar() {
+  const keys = useEffectiveKeys("ui");
   const { tool, setTool, mode } = useUi();
   return (
     <aside className="toolbar" aria-label="Herramientas de UI">
       {TOOLS.map((t) => (
-        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} disabled={mode !== "design" && t.id !== "move" && t.id !== "hand"} onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} data-tool={t.id}>
+        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} disabled={mode !== "design" && t.id !== "move" && t.id !== "hand"} onClick={() => setTool(t.id)} title={`${t.label} (${keys[t.id]?.toUpperCase() ?? t.key})`} aria-pressed={tool === t.id} data-tool={t.id}>
           <UiIcon name={t.icon} size={21} />
         </button>
       ))}

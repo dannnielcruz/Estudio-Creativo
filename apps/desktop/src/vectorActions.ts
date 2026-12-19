@@ -1,11 +1,12 @@
 import {
   alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
-  removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid,
+  removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
   OP_NAMES,
 } from "@estudio/document";
 import { useApp } from "./store";
-import { layerBounds } from "./render";
+import { createCanvas, ensureAssets, layerBounds, renderDocument } from "./render";
+import { deflate } from "./printOps";
 import { useVector, type NodeRef } from "./vectorStore";
 import { saveFile } from "./platform";
 
@@ -255,6 +256,34 @@ export async function exportSvgFile(artboardId?: string) {
   } catch { app.toast("No se pudo exportar el SVG.", "error"); }
 }
 
+/** Dibuja una capa sola (sin opacidad ni mezcla: el PDF las aplica) y devuelve sus píxeles para incrustarla. */
+async function rasterizeLayer(doc: StudioDocument, l: Layer) {
+  const pad = l.fx ? 80 : 4;
+  const b = layerBounds(l);
+  const x = Math.floor(b.x - pad), y = Math.floor(b.y - pad), w = Math.ceil(b.width + 2 * pad), h = Math.ceil(b.height + 2 * pad);
+  if (w < 1 || h < 1) return null;
+  const k = Math.min(2, 4096 / Math.max(w, h));
+  const pxW = Math.max(1, Math.round(w * k)), pxH = Math.max(1, Math.round(h * k));
+  const c = createCanvas(pxW, pxH); const ctx = c.getContext("2d")!;
+  ctx.scale(pxW / w, pxH / h); ctx.translate(-x, -y);
+  const single = { ...doc, groups: undefined, layers: [{ ...l, opacity: 1, blendMode: "normal" as const, groupId: null }], background: null, width: Math.max(doc.width, x + w), height: Math.max(doc.height, y + h) };
+  renderDocument(ctx, single, { transparent: true });
+  return { x, y, width: w, height: h, pxW, pxH, rgba: ctx.getImageData(0, 0, pxW, pxH).data };
+}
+
+/** Exporta una mesa (o todo el lienzo) como PDF vectorial. */
+export async function exportPdfFile(artboardId?: string) {
+  const app = useApp.getState();
+  if (!app.doc) return;
+  try {
+    const doc = app.doc; await ensureAssets(doc);
+    const ab = artboardId ? doc.artboards.find((a) => a.id === artboardId) : undefined;
+    const r = await encodePdfVector(doc, { artboardId, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l) });
+    const name = ab && doc.artboards.length > 1 ? `${doc.name} - ${ab.name}` : doc.name;
+    if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
+      app.toast(`PDF exportado: ${r.vectorLayers} capas vectoriales${r.rasterLayers ? ` y ${r.rasterLayers} como imagen (texto, fotos o efectos)` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
+  } catch { app.toast("No se pudo exportar el PDF.", "error"); }
+}
 
 // ---------- Operaciones de trazado ----------
 

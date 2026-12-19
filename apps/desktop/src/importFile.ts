@@ -12,6 +12,7 @@ const imageType = (f: File) => (f.type.startsWith("image/") ? f.type : /\.(png|j
  */
 export async function importIntoApp(f: File): Promise<void> {
   const st = useApp.getState();
+  if (/\.psd$/i.test(f.name)) { await (await import("./psdImport")).openPsdFile(f); return; }
   const editing = !!st.doc && st.screen === "editor";
   if (editing && st.workspace === "video") { await importVideoMedia([f]); return; }
   if (st.workspace === "ui" && st.doc?.ui && editing && imageType(f) && !isSvg(f)) { await importImageInto(f, null); return; }

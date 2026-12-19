@@ -25,6 +25,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                          | A   |        |
 | Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                          | A   |        |
 | Historial de deshacer con salto                                                                                    | 6    | ✅                                                                          | A   |        |
+| Importar PSD (capas, grupos, texto básico, opacidad, mezcla)                                                       | 6    | ✅ (no importa ajustes ni efectos de capa; no escribe PSD)                  | A   | F7     |
 | Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                         | 7    | ✅                                                                          | A   |        |
 | Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (falta mosaico) | 7    | ✅ (mosaico pendiente)                                                      | A   | F1     |
 | Pincel de curación puntual y de curación, parche, ojos rojos                                                       | 6    | 🟡 puntual, pincel y ojos rojos ✅; falta parche                            | A   | F2     |
@@ -83,26 +84,26 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Vector (Illustrator, Affinity Designer, Inkscape, CorelDRAW)
 
-| Función                                                                                                                               | Apps | Estado                             | P   | Bloque |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------- | --- | ------ |
-| Pluma, nodos, formas, booleanos con Bézier, degradados lineal/radial, alinear, grupos, mesas, texto, texto en trazado, trazo punteado | 6    | ✅                                 | A   |        |
-| Estilos de capa, máscara de recorte, SVG exportado con recorte/efectos, vectorizar imagen                                             | 5    | ✅                                 | A   |        |
-| Constructor de formas (Shape Builder): unir o borrar regiones de formas superpuestas                                                  | 4    | ✅ (ADR 0037)                      | A   | V2     |
-| Reglas y guías con imán en Vector, UI y Motion; herramienta Regla (medir)                                                             | 8    | ✅ (ADR 0041)                      | A   | T2     |
-| Desplazar trazado (offset)                                                                                                            | 5    | ✅ (V1)                            | A   | V1     |
-| Contorno de trazo (outline stroke)                                                                                                    | 5    | ✅ (V1)                            | A   | V1     |
-| Simplificar trazado, suavizar, unir/cortar nodos                                                                                      | 5    | ✅ (V1)                            | A   | V1     |
-| Tijeras y cuchillo                                                                                                                    | 4    | ✅ (V1)                            | B   | V1     |
-| Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ✅ herramienta Lápiz (N)           | A   | V2     |
-| Degradado cónico/angular y de forma libre                                                                                             | 4    | 🟡 lineal y radial                 | B   | V2     |
-| Patrones de relleno y pinceles de arte/de dispersión                                                                                  | 5    | ❌                                 | B   | V2     |
-| Mezcla de objetos (blend)                                                                                                             | 3    | ❌                                 | C   | V2     |
-| Deformaciones de envoltura y sobres                                                                                                   | 3    | ❌                                 | C   |        |
-| Símbolos/instancias en Vector (editar uno cambia todos)                                                                               | 4    | ❌ (existe en UI como componentes) | B   | V3     |
-| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 alinear básico                  | A   | V3     |
-| Mallas de degradado                                                                                                                   | 2    | ❌                                 | C   |        |
-| Importar PDF/AI/EPS, exportar PDF vectorial                                                                                           | 5    | 🟡 SVG sí; PDF vectorial no        | B   | V3     |
-| Pintura interactiva (Live Paint)                                                                                                      | 2    | ❌                                 | C   |        |
+| Función                                                                                                                               | Apps | Estado                                                     | P   | Bloque |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------- | --- | ------ |
+| Pluma, nodos, formas, booleanos con Bézier, degradados lineal/radial, alinear, grupos, mesas, texto, texto en trazado, trazo punteado | 6    | ✅                                                         | A   |        |
+| Estilos de capa, máscara de recorte, SVG exportado con recorte/efectos, vectorizar imagen                                             | 5    | ✅                                                         | A   |        |
+| Constructor de formas (Shape Builder): unir o borrar regiones de formas superpuestas                                                  | 4    | ✅ (ADR 0037)                                              | A   | V2     |
+| Reglas y guías con imán en Vector, UI y Motion; herramienta Regla (medir)                                                             | 8    | ✅ (ADR 0041)                                              | A   | T2     |
+| Desplazar trazado (offset)                                                                                                            | 5    | ✅ (V1)                                                    | A   | V1     |
+| Contorno de trazo (outline stroke)                                                                                                    | 5    | ✅ (V1)                                                    | A   | V1     |
+| Simplificar trazado, suavizar, unir/cortar nodos                                                                                      | 5    | ✅ (V1)                                                    | A   | V1     |
+| Tijeras y cuchillo                                                                                                                    | 4    | ✅ (V1)                                                    | B   | V1     |
+| Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ✅ herramienta Lápiz (N)                                   | A   | V2     |
+| Degradado cónico/angular y de forma libre                                                                                             | 4    | 🟡 lineal y radial                                         | B   | V2     |
+| Patrones de relleno y pinceles de arte/de dispersión                                                                                  | 5    | ❌                                                         | B   | V2     |
+| Mezcla de objetos (blend)                                                                                                             | 3    | ❌                                                         | C   | V2     |
+| Deformaciones de envoltura y sobres                                                                                                   | 3    | ❌                                                         | C   |        |
+| Símbolos/instancias en Vector (editar uno cambia todos)                                                                               | 4    | ❌ (existe en UI como componentes)                         | B   | V3     |
+| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 alinear básico                                          | A   | V3     |
+| Mallas de degradado                                                                                                                   | 2    | ❌                                                         | C   |        |
+| Importar PDF/AI/EPS, exportar PDF vectorial                                                                                           | 5    | 🟡 SVG y PDF vectorial de salida ✅; falta importar PDF/AI | B   | V3     |
+| Pintura interactiva (Live Paint)                                                                                                      | 2    | ❌                                                         | C   |        |
 
 ## Maquetación y contenido (InDesign, Publisher, Canva, Express)
 
@@ -124,7 +125,7 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 | Función                                                                                                                                               | Apps | Estado                                                                   | P   | Bloque |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------ | --- | ------ |
 | Marcos, auto-layout con wrap, restricciones, cuadrículas, componentes con variantes, estilos, variables y modos, prototipos, inspección CSS, exportar | 6    | ✅                                                                       | A   |        |
-| Guías inteligentes y medidas al mantener Alt                                                                                                          | 5    | 🟡 imán a bordes y centros ✅ (#74); faltan medidas con Alt              | A   | U1     |
+| Guías inteligentes y medidas al mantener Alt                                                                                                          | 5    | ✅ imán (#74) y medidas con Alt                                          | A   | U1     |
 | Propiedades de componente (booleanas, texto, intercambio de instancia)                                                                                | 4    | ✅ bool/texto/intercambio (ADR 0031)                                     | A   | U2     |
 | Animación inteligente entre marcos (Smart Animate)                                                                                                    | 4    | 🟡 transiciones básicas                                                  | B   | U2     |
 | Cuadrícula CSS (Grid) además de flex                                                                                                                  | 3    | ❌                                                                       | B   | U3     |
@@ -139,23 +140,23 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Video (Premiere, Final Cut, Resolve, CapCut)
 
-| Función                                                                                                                                                                        | Apps | Estado                                        | P   | Bloque |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- | --------------------------------------------- | --- | ------ |
-| Línea de tiempo multipista, cortar, mover, recortar, imán, transiciones, títulos, subtítulos SRT, LUT, velocidad, color, volumen/fundidos, fotogramas clave, exportar MP4/WebM | 4    | ✅                                            | A   |        |
-| Eliminar con ondulación (ripple delete) y arrastrar con inserción (falta insertar al arrastrar)                                                                                | 4    | 🟡 ondulación ✅; falta insertar al arrastrar | A   |        |
-| Mezcla de clip (modos) y recorte (crop) de clip                                                                                                                                | 4    | ✅ (W1)                                       | A   | W1     |
-| Croma (pantalla verde)                                                                                                                                                         | 4    | ✅ (W1)                                       | A   | W1     |
-| Congelar fotograma, invertir clip                                                                                                                                              | 4    | ❌                                            | A   | W1     |
-| Marcadores y rangos                                                                                                                                                            | 4    | ✅ marcadores (W1); sin rangos                | B   | W1     |
-| Remapeo de tiempo con curva (rampas de velocidad)                                                                                                                              | 4    | ❌                                            | B   | W2     |
-| Audio: ganancia por clip con envolvente, balance, medidor, ecualizador, compresor, reducción de ruido                                                                          | 4    | 🟡 volumen, fundidos, EQ 3 bandas y balance   | A   | W2     |
-| Scopes (forma de onda, vectorscopio, parada RGB)                                                                                                                               | 3    | ❌                                            | B   | W2     |
-| Rueda de color primaria/secundaria y curvas en clip                                                                                                                            | 3    | 🟡 ajustes de Revelado en clip                | B   | W2     |
-| Subtítulos automáticos (transcripción)                                                                                                                                         | 3    | ⛔ requiere modelo de voz; importar SRT sí    | B   |        |
-| Estabilización, seguimiento de movimiento, reducción de ruido de video                                                                                                         | 3    | ❌                                            | B   |        |
-| Proxies, multicámara, edición anidada                                                                                                                                          | 3    | ❌                                            | C   |        |
-| Plantillas y efectos prediseñados (CapCut)                                                                                                                                     | 2    | ✅ presets de Motion; no de Video             | B   | W3     |
-| Exportar con ajustes (resolución, bitrate, solo audio, GIF)                                                                                                                    | 4    | 🟡 MP4/WebM                                   | B   | W3     |
+| Función                                                                                                                                                                        | Apps | Estado                                                  | P   | Bloque |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------------------------- | --- | ------ |
+| Línea de tiempo multipista, cortar, mover, recortar, imán, transiciones, títulos, subtítulos SRT, LUT, velocidad, color, volumen/fundidos, fotogramas clave, exportar MP4/WebM | 4    | ✅                                                      | A   |        |
+| Eliminar con ondulación (ripple delete) y arrastrar con inserción (falta insertar al arrastrar)                                                                                | 4    | ✅ ondulación e insertar con ondulación (Alt al soltar) | A   |        |
+| Mezcla de clip (modos) y recorte (crop) de clip                                                                                                                                | 4    | ✅ (W1)                                                 | A   | W1     |
+| Croma (pantalla verde)                                                                                                                                                         | 4    | ✅ (W1)                                                 | A   | W1     |
+| Congelar fotograma, invertir clip                                                                                                                                              | 4    | 🟡 congelar ✅ (F); falta invertir clip                 | A   | W1     |
+| Marcadores y rangos                                                                                                                                                            | 4    | ✅ marcadores (W1); sin rangos                          | B   | W1     |
+| Remapeo de tiempo con curva (rampas de velocidad)                                                                                                                              | 4    | ❌                                                      | B   | W2     |
+| Audio: ganancia por clip con envolvente, balance, medidor, ecualizador, compresor, reducción de ruido                                                                          | 4    | 🟡 volumen, fundidos, EQ 3 bandas y balance             | A   | W2     |
+| Scopes (forma de onda, vectorscopio, parada RGB)                                                                                                                               | 3    | ❌                                                      | B   | W2     |
+| Rueda de color primaria/secundaria y curvas en clip                                                                                                                            | 3    | 🟡 ajustes de Revelado en clip                          | B   | W2     |
+| Subtítulos automáticos (transcripción)                                                                                                                                         | 3    | ⛔ requiere modelo de voz; importar SRT sí              | B   |        |
+| Estabilización, seguimiento de movimiento, reducción de ruido de video                                                                                                         | 3    | ❌                                                      | B   |        |
+| Proxies, multicámara, edición anidada                                                                                                                                          | 3    | ❌                                                      | C   |        |
+| Plantillas y efectos prediseñados (CapCut)                                                                                                                                     | 2    | ✅ presets de Motion; no de Video                       | B   | W3     |
+| Exportar con ajustes (resolución, bitrate, solo audio, GIF)                                                                                                                    | 4    | ✅ tamaño, calidad, tasa y solo audio (WAV); falta GIF  | B   | W3     |
 
 ## Motion (After Effects, Apple Motion, Rive, Jitter)
 
@@ -173,17 +174,17 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## Transversal
 
-| Función                                                              | Apps | Estado                              | P   | Bloque |
-| -------------------------------------------------------------------- | ---- | ----------------------------------- | --- | ------ |
-| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                       | A   |        |
-| Atajos personalizables                                               | 5    | ❌                                  | B   | T1     |
-| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                  | A   |        |
-| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                  | A   |        |
-| Pestañas de varios documentos abiertos                               | 5    | ❌ (un proyecto activo por ventana) | B   | T1     |
-| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                  | B   | T1     |
-| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | 🟡 PNG/JPG                          | A   | F7     |
-| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública      | C   |        |
-| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                | B   |        |
+| Función                                                              | Apps | Estado                                                      | P   | Bloque |
+| -------------------------------------------------------------------- | ---- | ----------------------------------------------------------- | --- | ------ |
+| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                                               | A   |        |
+| Atajos personalizables                                               | 5    | 🟡 teclas de herramienta (Foto, Vector, UI); falta el resto | B   | T1     |
+| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                          | A   |        |
+| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                          | A   |        |
+| Pestañas de varios documentos abiertos                               | 5    | ❌ (un proyecto activo por ventana)                         | B   | T1     |
+| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                                          | B   | T1     |
+| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ WebP/JPG/PNG con calidad y escala (falta AVIF)           | A   | F7     |
+| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                              | C   |        |
+| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                        | B   |        |
 
 ## Plan de bloques
 

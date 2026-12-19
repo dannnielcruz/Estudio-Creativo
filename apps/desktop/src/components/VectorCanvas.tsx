@@ -1,3 +1,5 @@
+import type { ToolId } from "../store";
+import { toolForKey } from "../shortcuts/toolKeys";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { wheelDelta, zoomFactor } from "../wheel";
 import { fromCenter } from "../dragMods";
@@ -197,8 +199,7 @@ export function VectorCanvas() {
       if (mod) return;
       if (e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); st.setTool("builder"); return; }
       if (e.shiftKey && e.key.toLowerCase() === "i") { e.preventDefault(); st.setTool("ruler"); return; }
-      const map: Record<string, "move" | "direct" | "pen" | "pencil" | "shape" | "text" | "artboard" | "hand" | "zoom"> = { v: "move", a: "direct", p: "pen", n: "pencil", u: "shape", t: "text", o: "artboard", h: "hand", z: "zoom" };
-      const next = map[e.key.toLowerCase()];
+      const next = toolForKey("vector", e.key) as ToolId | null;
       if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
     };
     const up = (e: KeyboardEvent) => { if (e.code === "Space") space.current = false; };

@@ -3,7 +3,7 @@ import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem
 import { useApp } from "../store";
 import { pickFiles, saveFile } from "../platform";
 import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore";
-import { addTitle, addToTimeline, deleteMedia, importFiles, importSrt, player, setTransition, srtBlob, useVideo, type VideoPanel } from "./videoStore";
+import { addTitle, addToTimeline, insertAtPlayhead, deleteMedia, importFiles, importSrt, player, setTransition, srtBlob, useVideo, type VideoPanel } from "./videoStore";
 import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
@@ -44,6 +44,7 @@ function MediaCard({ item }: { item: MediaItem }) {
         {present
           ? <button className="vbtn sm" title="Añadir a la línea de tiempo en el cabezal" onClick={() => addToTimeline(item.id)}><Icon name="plus" size={14} /></button>
           : <button className="link" onClick={reconnect}>Reconectar</button>}
+        {present && <button className="vbtn sm" title="Insertar en el cabezal y correr todo lo que sigue (Alt al soltar en la línea de tiempo)" onClick={() => insertAtPlayhead(item.id)} data-testid="media-insert"><Icon name="download" size={14} /></button>}
         <button className="vbtn sm" title="Quitar del proyecto (y sus clips)" onClick={() => deleteMedia(item.id)}><Icon name="trash" size={14} /></button>
       </div>
     </div>

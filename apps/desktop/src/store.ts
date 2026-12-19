@@ -277,6 +277,8 @@ export const useApp = create<AppState>((set, get) => {
       try {
         if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
           await get().openProjectBytes(new Uint8Array(await file.arrayBuffer()));
+        } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
+          await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {
           const src = await readFileAsDataURL(file);
           const img = await loadImage(src);

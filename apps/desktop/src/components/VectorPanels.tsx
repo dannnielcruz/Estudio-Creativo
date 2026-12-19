@@ -12,7 +12,7 @@ import { FxSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
-  alignSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, flipSelection, moveSelectionTo, reorderSelection,
+  alignSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, exportPdfFile, flipSelection, moveSelectionTo, reorderSelection,
   resizeSelection, rotateSelection, selectIds, selectionBox, selectedLayers,
 } from "../vectorActions";
 
@@ -284,6 +284,7 @@ export function VectorArtboards() {
           </div>
           <div className="btn-row">
             <button className="btn sm" onClick={() => exportSvgFile(ab.id)}><Icon name="download" size={14} /> SVG de esta mesa</button>
+            <button className="btn sm" onClick={() => exportPdfFile(ab.id)}><Icon name="download" size={14} /> PDF de esta mesa</button>
             <button className="btn sm" disabled={doc.artboards.length <= 1} onClick={() => { commit("Eliminar mesa", (d) => removeArtboard(d, ab.id)); setArtboard(null); }}><Icon name="trash" size={14} /> Eliminar</button>
           </div>
         </>

@@ -14,10 +14,15 @@ Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio co
 - **Contenido** (funcional): publicaciones para redes con galería de plantillas por plataforma (15 formatos), zonas seguras, un diseño en todos los tamaños, carruseles y exportación por lotes en `.zip`; íconos con cuadrículas, vista de píxeles y conjuntos para iOS, Android, macOS (`.icns`), Windows (`.ico`), web y hoja SVG. Ver [docs/contenido.md](docs/contenido.md).
 - **Kit de marca** (en Marca): colores con rol, tipografías y logotipos, reutilizados por Contenido, Foto y Vector.
 - Video y UI/Web: vistas previas que ya muestran el mismo documento.
+- **Importar PSD** (Abrir o arrastrar): cada capa de píxeles de Photoshop queda como capa editable, con grupos, opacidad, modo de mezcla, visibilidad, recorte y texto básico (fuente, tamaño, color y alineación). Los ajustes y efectos de Photoshop no se importan y se avisa.
+- **PDF vectorial** (Vector → Exportar PDF): trazados y formas como curvas reales con degradados, bordes y opacidad; texto y fotos van como imagen con transparencia ([ADR 0042](docs/adr/0042-interoperabilidad-psd-pdf-webp.md)).
+- **Atajos de herramienta personalizables** (Ctrl/⌘ + / → «Personalizar teclas de herramientas» en Foto, Vector y UI).
+- **Exportar para web** (Exportar → «Para web…»): WebP, JPG o PNG con calidad y escala; en UI/Web exporta la pantalla seleccionada. Donde el sistema no codifica WebP (WKWebView) usa un codificador WebAssembly.
 - Guardar/abrir `.estudio` (paquete zip versionado: imágenes y medios como archivos, validado al abrir; ver [Formato `.estudio`](docs/formato-estudio.md)) y exportar PNG/JPG. Tema claro/oscuro.
 
 ## Video (funcional)
 - **Medios**: importa video, audio e imágenes (botón o arrastrando); miniaturas, duración y ondas de audio. Al guardar, los medios viajan **dentro** del `.estudio` (hasta 1 GB en total; si no caben, se avisa). Dentro de la sesión viven en IndexedDB. Si un medio falta (paquete guardado sin él o archivo movido), aparece “Reconectar en lote”: eliges los archivos o su carpeta y se emparejan por nombre y tamaño.
+- **Congelar fotograma** (F, crea una imagen fija en el cabezal), **insertar con ondulación** (Alt al soltar un medio en la línea de tiempo, o el botón del panel de medios) y exportar **solo audio** (WAV) o con **tasa de video** fija.
 - **Línea de tiempo** multipista (V1, V2… y A1, A2…): arrastrar clips entre pistas, recortar bordes, cuchilla/cortar (S), borrar y borrar cerrando el hueco, duplicar, imán a bordes y cabezal, zoom (Ctrl/⌘+rueda), pistas ocultas/silenciadas/bloqueadas.
 - **Reproductor**: Espacio, J K L (1×/2×/4×, también hacia atrás), flechas por fotograma, timecode.
 - **Clip**: opacidad, escala, posición y rotación (con cronómetro y fotogramas clave, el mismo motor de Motion), fundidos de entrada/salida (video y audio), volumen hasta 200 %, **color** con los ajustes de Revelado, **títulos** (plantillas), **transiciones** (disolvencia cruzada con cruce de audio, barrido, deslizar).
@@ -81,7 +86,7 @@ Espacio tipo Figma sobre el mismo documento (`doc.ui`, modelo en `packages/docum
 - **Componentes, instancias con sobrescrituras y variantes**; desvincular.
 - **Estilos** de color, texto y efecto; **paleta de Marca** vinculada (al cambiarla se actualiza todo el diseño).
 - **Prototipo**: conexiones arrastrando, transiciones, reproductor con vista previa.
-- **Inspección**: medidas, CSS por elemento y código HTML/CSS del frame. **Exportar** frames a PNG (1x–3x), JPG y SVG.
+- **Inspección**: medidas, CSS por elemento y código HTML/CSS del frame. **Medidas con Alt**: al mantener Alt sobre otro objeto se muestran las distancias con el seleccionado. **Exportar** frames a PNG (1x–3x), JPG y SVG.
 - Atajos: V/F/R/O/T/H herramientas · Ctrl/⌘+G agrupar · Mayús+A auto layout · Ctrl/⌘+Alt+K componente · Ctrl/⌘+D duplicar · Ctrl/⌘+0 ajustar.
 Límites: sin rotación libre, sombras internas solo en CSS.
 

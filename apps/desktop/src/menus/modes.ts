@@ -2,11 +2,12 @@ import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
 import { useUi } from "../uiStore";
-import { useVideo, transport, splitAtPlayhead, duplicateSelected, deleteSelected, toggleMarker } from "../video/videoStore";
+import { useVideo, transport, freezeAtPlayhead, splitAtPlayhead, duplicateSelected, deleteSelected, toggleMarker } from "../video/videoStore";
 import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { deleteKeyframes } from "@estudio/document";
 import * as V from "../vectorActions";
 import * as U from "../uiActions";
+import { usePhotoDialog } from "../photoOps";
 import { appActions } from "../search/appActions";
 import { photoMenus } from "./photo";
 import { viewMenuFor } from "./view";
@@ -15,7 +16,10 @@ import type { MenuDef, MenuItemDef } from "./types";
 const vecSel = () => useVector.getState().sel.length === 0;
 const exportMenu = (formats: ("png" | "jpg" | "tiff" | "pdf")[]): MenuDef => ({
   id: "export", label: "Exportar", icon: "download",
-  items: formats.map((f) => ({ label: { png: "PNG (con transparencia)", jpg: "JPG (más ligero)", tiff: "TIFF CMYK (imprenta)", pdf: "PDF CMYK / PDF/X-4 (imprenta)" }[f], run: () => appActions().exportAs(f) })),
+  items: [
+    ...formats.map((f) => ({ label: { png: "PNG (con transparencia)", jpg: "JPG (más ligero)", tiff: "TIFF CMYK (imprenta)", pdf: "PDF CMYK / PDF/X-4 (imprenta)" }[f], run: () => appActions().exportAs(f) })),
+    { label: "Para web: WebP, calidad y escala…", run: () => usePhotoDialog.getState().open("exportWeb") },
+  ],
 });
 
 function vectorMenus(): MenuDef[] {
@@ -41,7 +45,7 @@ function vectorMenus(): MenuDef[] {
       { label: "Todo", keys: "mod+a", run: () => { const d = useApp.getState().doc; if (d) V.selectIds(d.layers.filter((l) => l.visible && !l.locked).map((l) => l.id)); } },
       { label: "Deseleccionar", keys: "mod+shift+a", run: () => V.selectIds([]) },
     ] },
-    { id: "file", label: "Archivo", icon: "download", items: [{ label: "Exportar SVG…", run: () => void V.exportSvgFile() }, ...exportMenu(["png", "jpg"]).items] },
+    { id: "file", label: "Archivo", icon: "download", items: [{ label: "Exportar SVG…", run: () => void V.exportSvgFile() }, { label: "Exportar PDF vectorial…", run: () => void V.exportPdfFile() }, ...exportMenu(["png", "jpg"]).items] },
   ];
 }
 
@@ -49,7 +53,7 @@ function videoMenus(): MenuDef[] {
   const v = () => useVideo.getState();
   return [
     { id: "clip", label: "Clip", icon: "scissors", items: [
-      { label: "Cortar en el cabezal", keys: "s", run: splitAtPlayhead }, { label: "Duplicar", keys: "mod+d", run: duplicateSelected },
+      { label: "Cortar en el cabezal", keys: "s", run: splitAtPlayhead }, { label: "Duplicar", keys: "mod+d", run: duplicateSelected }, { label: "Congelar fotograma (2 s)", keys: "f", run: () => void freezeAtPlayhead() },
       { label: "Borrar", keys: "del", run: () => deleteSelected(false) }, { label: "Borrar y cerrar el hueco", keys: "shift+del", run: () => deleteSelected(true) }, "sep",
       { label: "Poner o quitar marcador", keys: "m", run: toggleMarker },
     ] },

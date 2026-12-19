@@ -54,10 +54,9 @@ test.describe("cuentas de nube (OAuth)", () => {
   test("conectar: espera el navegador, se puede cancelar, y la cuenta aparece lista para explorar", async ({ page }) => {
     const errors = await start(page, []);
     await openDialog(page, "cloud-open-item");
-    // Falta registrar la app en Dropbox: botón desactivado y explicado, sin romper nada.
-    await expect(page.getByTestId("connect-dropbox")).toBeDisabled();
-    await expect(page.getByTestId("connect-dropbox")).toHaveAttribute("title", /falta registrar la aplicación/);
-    await expect(page.getByTestId("cloud-none")).toContainText("Pendiente de registrar en esta versión: Dropbox");
+    // Falta registrar la app en Dropbox: el botón no se ofrece (no queda un botón muerto).
+    await expect(page.getByTestId("connect-dropbox")).toHaveCount(0);
+    await expect(page.getByTestId("connect-gdrive")).toBeEnabled();
 
     await page.getByTestId("connect-gdrive").click();
     await expect(page.getByTestId("connecting")).toContainText("Esperando el inicio de sesión");
@@ -193,5 +192,17 @@ test.describe("cuentas de nube (OAuth)", () => {
     await page.getByTestId("account-disconnect").click();
     await expect(page.getByTestId("account-item")).toHaveCount(0);
     await expect(page.getByTestId("cloud-none")).toBeVisible();
+  });
+});
+
+test.describe("tipografías del sistema (app de escritorio)", () => {
+  test("la lista de fuentes sale de Rust (system_fonts) y llega al selector de texto", async ({ page }) => {
+    const errors = await start(page, []);
+    await page.keyboard.press("t");
+    const sel = page.locator(".font-select select").first();
+    await expect(sel).toBeVisible();
+    await expect(sel.locator("option", { hasText: "Ábaco Display" })).toHaveCount(1);
+    await expect(sel.locator("option", { hasText: "Zapfino Test Sans" })).toHaveCount(1);
+    expect(errors).toEqual([]);
   });
 });

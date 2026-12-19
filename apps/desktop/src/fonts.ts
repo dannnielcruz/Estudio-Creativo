@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { runningInTauri } from "./platform";
 
 /** Tipografías que se prueban en el equipo (macOS, Windows y las más comunes de diseño). */
 const CANDIDATES = [
@@ -36,18 +37,21 @@ type QueryFn = () => Promise<{ family: string }[]>;
 const queryFn = (): QueryFn | null => { const q = (globalThis as { queryLocalFonts?: QueryFn }).queryLocalFonts; return typeof q === "function" ? q.bind(globalThis) : null; };
 
 export const useFonts = create<FontState>((set, get) => ({
-  families: [], loaded: false, canQuery: !!queryFn(),
+  families: [], loaded: false, canQuery: !!queryFn() || runningInTauri(),
   load() {
     if (get().loaded || typeof document === "undefined") return;
+    if (runningInTauri()) void get().queryAll();
     const ctx = document.createElement("canvas").getContext("2d");
     const found = ctx ? CANDIDATES.filter((f) => fontInstalled(f, ctx)) : [];
     set({ families: [...new Set(found)].sort((a, b) => a.localeCompare(b)), loaded: true });
   },
   async queryAll() {
-    const q = queryFn(); if (!q) return;
     try {
-      const all = await q();
-      set({ families: [...new Set([...get().families, ...all.map((f) => f.family)])].sort((a, b) => a.localeCompare(b)), loaded: true });
+      // En la app de escritorio la lista sale de Rust (WKWebView y WebView2 no tienen queryLocalFonts).
+      let names: string[];
+      if (runningInTauri()) { const { invoke } = await import("@tauri-apps/api/core"); names = await invoke<string[]>("system_fonts"); }
+      else { const q = queryFn(); if (!q) return; names = (await q()).map((f) => f.family); }
+      set({ families: [...new Set([...get().families, ...names])].sort((a, b) => a.localeCompare(b)), loaded: true });
     } catch { /* permiso denegado: se queda la lista probada */ }
   },
 }));

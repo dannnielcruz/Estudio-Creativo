@@ -1,6 +1,15 @@
-# Formato `.estudio` v14
+# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v30)
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
+
+## Política de versiones
+
+Cada subida de versión obliga a migrar archivos viejos y a tocar pruebas, así que se hace con disciplina:
+
+- **Solo se sube la versión cuando cambia el modelo guardado** (un campo nuevo que debe persistir o cambia de forma). Una función que no guarda datos nuevos, o que reutiliza campos opcionales ya existentes, **no** sube la versión.
+- **Un bloque de trabajo = como mucho una subida.** Si varias funciones del mismo bloque necesitan campos nuevos, se agrupan en una sola versión.
+- Los campos opcionales ausentes significan «valor por defecto»: un archivo viejo abre sin migración especial.
+- Cada subida lleva su ADR, su fila en esta guía y la actualización de las pruebas que fijan la versión (`mask.test`, `guides.test`, `e2e/proyecto.spec`, `e2e/foto-mascaras.spec`).
 
 ```
 proyecto.estudio

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { dragHandle, moveBox, rotateTo, toDoc as boxToDoc, type TBox, type THandle } from "../transformMath";
-import { setTransformBox, useTransform } from "../transformOps";
+import { pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 
 const HANDLES: THandle[] = [
   { hx: -1, hy: -1 }, { hx: 0, hy: -1 }, { hx: 1, hy: -1 }, { hx: 1, hy: 0 }, { hx: 1, hy: 1 }, { hx: 0, hy: 1 }, { hx: -1, hy: 1 }, { hx: -1, hy: 0 },
@@ -20,7 +20,7 @@ export function FreeTransform({ zoom, toDoc }: { zoom: number; toDoc(e: { client
   const u = 1 / zoom; // tamaño constante en pantalla
   const hs = 5 * u, rotR = 26 * u;
   const corners = [boxToDoc(box, -box.w / 2, -box.h / 2), boxToDoc(box, box.w / 2, -box.h / 2), boxToDoc(box, box.w / 2, box.h / 2), boxToDoc(box, -box.w / 2, box.h / 2)];
-  const start = (d: Drag) => (e: React.PointerEvent) => { e.stopPropagation(); e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId); drag.current = d; };
+  const start = (d: Drag) => (e: React.PointerEvent) => { e.stopPropagation(); e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId); pushTransformStep(); drag.current = d; };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; if (!d) return; e.stopPropagation();
     const p = toDoc(e); const keepDefault = useTransform.getState().keep;

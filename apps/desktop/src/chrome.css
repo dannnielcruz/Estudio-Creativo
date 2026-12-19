@@ -123,3 +123,15 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 /* Barra de estado: enlaces neutros (el acento queda para selección y foco) */
 .statusbar .link { color:var(--text-2); }
 .statusbar .link:hover { color:var(--text); background:var(--surface2); }
+
+/* Pantallas chicas: la barra de herramientas se desplaza y se compacta; la barra de Transformación libre se parte en filas. */
+.toolbar { min-height: 0; max-height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.toolbar::-webkit-scrollbar { display: none; }
+.toolbar > * { flex: none; }
+.toolbar .colors { margin-top: auto; padding-top: var(--sp-2); }
+@media (max-height: 900px) { .toolbar { gap: 2px; } .toolbar .tool { width: 34px; height: 34px; } }
+@media (max-height: 720px) { .toolbar .tool { width: 30px; height: 30px; } .toolbar .tool svg { width: 18px; height: 18px; } }
+.optionsbar.transform-fields { flex-wrap: wrap; justify-content: center; row-gap: var(--sp-1); overflow: visible; }
+.optionsbar.transform-fields > *, .optionsbar.transform-fields .opt { flex: none; white-space: nowrap; }
+.ws-photo .optionsbar.transform-fields { border-radius: var(--r-xl); padding: var(--sp-2) var(--sp-4); }
+@media (max-width: 1280px) { .optionsbar.transform-fields > .hint { display: none; } }

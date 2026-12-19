@@ -41,11 +41,12 @@ export function viewMenuFor(ws: WorkspaceId): MenuDef {
       { label: grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", run: () => useApp.getState().setGridSize(grid ? 0 : 50), testid: "edit-grid", keys: "mod+'" },
       { label: "Cuadrícula de 10 px", run: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
       { label: "Cuadrícula de 100 px", run: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
+      { label: s.snapEdges ? "Desactivar imán al borde del lienzo" : "Activar imán al borde del lienzo", run: () => useApp.getState().setSnapEdges(!useApp.getState().snapEdges), testid: "edit-snap-edges", keys: "mod+shift+;" },
       { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "edit-clear-guides", disabled: !doc?.guides?.length },
       { label: g.hidden ? "Mostrar guías" : "Ocultar guías", run: toggleGuidesHidden, testid: "view-guides-hide", keys: "mod+;" },
       { label: g.locked ? "Desbloquear guías" : "Bloquear guías", run: toggleGuidesLocked, testid: "view-guides-lock", keys: "mod+alt+;" }, "sep");
   } else if (ws === "vector" || ws === "revelado") {
-    items.push(...zoomItems(), "sep", ...(ws === "vector" ? [...guideItems(), "sep" as const] : []));
+    items.push(...zoomItems(), "sep", ...(ws === "vector" ? [...guideItems(), { label: useApp.getState().snapEdges ? "Desactivar imán al borde de la mesa" : "Activar imán al borde de la mesa", run: () => useApp.getState().setSnapEdges(!useApp.getState().snapEdges), testid: "edit-snap-edges", keys: "mod+shift+;" }, "sep" as const] : []));
   } else if (ws === "ui") {
     const grids = useUi.getState().showGrids;
     items.push(...zoomItems(), "sep", ...guideItems(), "sep", { label: grids ? "Ocultar cuadrículas de layout" : "Mostrar cuadrículas de layout", run: () => useUi.getState().setShowGrids(!useUi.getState().showGrids) }, "sep");

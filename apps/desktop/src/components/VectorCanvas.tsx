@@ -10,6 +10,8 @@ import {
 import { useApp } from "../store";
 import { useVector, type NodeRef } from "../vectorStore";
 import { useBuilder } from "../builderStore";
+import { TextEditor } from "./TextEditor";
+import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
 import { MeasureOverlay } from "./MeasureOverlay";
 import { useMeasure } from "../measureStore";
 import { snap45 } from "../dragMods";
@@ -22,6 +24,7 @@ import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, t
 type Pt = { x: number; y: number };
 type Handle = { hx: 0 | 0.5 | 1; hy: 0 | 0.5 | 1 };
 type Drag =
+  | { kind: "textbox"; x0: number; y0: number; moved: boolean }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; ids: string[]; start: Pt; startDoc: StudioDocument; moved: boolean }
   | { kind: "scale"; ids: string[]; h: Handle; box: Box; startDoc: StudioDocument; shift: boolean }
@@ -84,11 +87,12 @@ export function VectorCanvas() {
         ctx.save(); ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 24 * dpr / vw.zoom * vw.zoom; ctx.shadowOffsetY = 6;
         ctx.fillStyle = st.doc.background ?? "#ffffff"; ctx.fillRect(ab.x, ab.y, ab.width, ab.height); ctx.restore();
       }
-      renderLayers(ctx, st.doc, {});
+      renderLayers(ctx, st.doc, { hideLayerId: useTextEdit.getState().id });
     });
   }, []);
   useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, view.zoom, view.panX, view.panY, size, draw]);
   useEffect(() => onBitmapLoaded(draw), [draw]);
+  useEffect(() => useTextEdit.subscribe((t, q) => { if (t.id !== q.id) draw(); }), [draw]);
 
   const fit = useCallback(() => {
     const vp = viewport.current; const d = useApp.getState().doc;
@@ -315,11 +319,10 @@ export function VectorCanvas() {
     }
 
     if (tool === "text") {
-      const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Texto", color: typeof vs.style.fill === "string" ? vs.style.fill : "#111111", fontSize: 48 });
-      st.commit("Texto", (d) => addLayer(d, l, st.activeLayerId));
-      selectIds([l.id]);
-      useApp.setState({ focusTextTick: st.focusTextTick + 1 });
-      st.setTool("move"); return;
+      // Clic sobre un texto existente: se edita. Clic en vacío: texto libre; arrastrar: texto en cuadro.
+      const hit = pickLayer(doc0, p.x, p.y, tol);
+      if (hit && doc0.layers.find((l) => l.id === hit)?.kind === "text") { e.preventDefault(); editText(hit, (id) => selectIds([id])); return; }
+      drag.current = { kind: "textbox", x0: p.x, y0: p.y, moved: false }; return;
     }
 
     if (tool === "shape") {
@@ -371,13 +374,26 @@ export function VectorCanvas() {
     if (d.kind === "measure") { const m = useMeasure.getState(); if (m.a) { let b = { x: p.x, y: p.y }; if (e.shiftKey) { const [sx, sy] = snap45(b.x - m.a.x, b.y - m.a.y); b = { x: m.a.x + sx, y: m.a.y + sy }; } m.set({ a: m.a, b }); } return; }
     if (d.kind === "guide") { moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); snapRef.current = { x: null, y: null }; return; }
     if (d.kind === "pan") { st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false }); return; }
-    if (d.kind === "move") {
+    if (d.kind === "textbox") {
+      if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
+      d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
+    } else if (d.kind === "move") {
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
       if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
       if (Math.abs(dx) + Math.abs(dy) > 0.5) d.moved = true;
       snapRef.current = { x: null, y: null };
-      const sb = st.showRulers ? selectionBox(d.startDoc, d.ids) : null;
-      if (sb) { const sn = snapRect(snapDoc(d.startDoc), { x: sb.x + dx, y: sb.y + dy, width: sb.width, height: sb.height }, 6 / view.zoom); dx += sn.dx; dy += sn.dy; snapRef.current = { x: sn.x, y: sn.y }; }
+      const sb = st.showRulers || (st.snapEdges && Math.hypot(dx, dy) * view.zoom > 3) ? selectionBox(d.startDoc, d.ids) : null;
+      if (sb && st.showRulers) { const sn = snapRect(snapDoc(d.startDoc), { x: sb.x + dx, y: sb.y + dy, width: sb.width, height: sb.height }, 6 / view.zoom); dx += sn.dx; dy += sn.dy; snapRef.current = { x: sn.x, y: sn.y }; }
+      else if (sb) {
+        // Imán al borde y al centro de las mesas de trabajo; se suelta tirando un poco más allá.
+        const tol = 8 / view.zoom; const best = { dx: 0, dy: 0 }; let bx: number | null = null, by: number | null = null;
+        const mx = [sb.x + dx, sb.x + dx + sb.width / 2, sb.x + dx + sb.width], my = [sb.y + dy, sb.y + dy + sb.height / 2, sb.y + dy + sb.height];
+        for (const ab of d.startDoc.artboards) {
+          for (const t of [ab.x, ab.x + ab.width / 2, ab.x + ab.width]) for (const e of mx) { const dd = t - e; if (Math.abs(dd) <= tol && (bx === null || Math.abs(dd) < Math.abs(best.dx))) { best.dx = dd; bx = t; } }
+          for (const t of [ab.y, ab.y + ab.height / 2, ab.y + ab.height]) for (const e of my) { const dd = t - e; if (Math.abs(dd) <= tol && (by === null || Math.abs(dd) < Math.abs(best.dy))) { best.dy = dd; by = t; } }
+        }
+        dx += best.dx; dy += best.dy; snapRef.current = { x: bx, y: by };
+      }
       st.preview(() => translateLayers(d.startDoc, d.ids, dx, dy));
     } else if (d.kind === "scale") {
       const { box, h } = d; const ax = box.x + (1 - h.hx) * box.width, ay = box.y + (1 - h.hy) * box.height;
@@ -451,7 +467,14 @@ export function VectorCanvas() {
     const d = drag.current; drag.current = null; if (!d) return;
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
     if (d.kind === "measure") return;
-    if (d.kind === "guide") endGuideDrag(d);
+    if (d.kind === "textbox") {
+      const dr = useTextEdit.getState().draft; useTextEdit.setState({ draft: null });
+      const defaults = { color: typeof vs.style.fill === "string" ? vs.style.fill : "#111111", fontSize: 48 };
+      const sel1 = (id: string) => selectIds([id]);
+      if (d.moved && dr && Math.abs(dr.x1 - dr.x0) >= MIN_BOX) beginTextAt(Math.min(dr.x0, dr.x1), Math.min(dr.y0, dr.y1), defaults, Math.abs(dr.x1 - dr.x0), sel1);
+      else beginTextAt(d.x0, d.y0 - 30, defaults, undefined, sel1);
+    }
+    else if (d.kind === "guide") endGuideDrag(d);
     else if (d.kind === "move") { snapRef.current = { x: null, y: null }; if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "scale") st.endPreview("Cambiar tamaño");
     else if (d.kind === "pencil") {
@@ -515,6 +538,7 @@ export function VectorCanvas() {
   const onDoubleClick = (e: React.MouseEvent) => {
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
     if (tool === "pen") { finishDraft(false); return; }
+    if (tool === "move") { const hit = pickLayer(st.doc!, p.x, p.y, 6 / view.zoom); const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null; if (hl?.kind === "text") { editText(hl.id, (id) => selectIds([id])); return; } }
     if (tool !== "direct") return;
     const n = nodeAt(p);
     if (n) {
@@ -546,6 +570,7 @@ export function VectorCanvas() {
     <div className="viewport vector-view" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursorPt(null)} onDoubleClick={onDoubleClick}>
       <canvas ref={canvas} className="vcanvas" style={{ width: "100%", height: "100%" }} />
+      <TextEditor view={view} showFrame={tool === "text" || tool === "move"} frameId={(() => { const l = v.sel.length === 1 ? doc.layers.find((x) => x.id === v.sel[0]) : null; return l?.kind === "text" ? l.id : null; })()} />
       <svg className="voverlay" width={size.w} height={size.h} data-testid="vector-overlay">
         {doc.artboards.map((ab) => {
           const p = toScr({ x: ab.x, y: ab.y });

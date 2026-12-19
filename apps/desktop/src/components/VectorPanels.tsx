@@ -133,9 +133,13 @@ export function VectorAppearance() {
     if (live) preview((d) => setPathStyle(d, ids, patch)); else commit(label, (d) => setPathStyle(d, ids, patch));
   };
   const done = (label: string) => () => { if (ids.length) endPreview(label); };
+  // La opacidad vale para cualquier objeto seleccionado (trazados, formas y texto).
+  const allSel = doc ? selectedLayers(doc, v.sel) : [];
+  const opNow = allSel.length ? allSel[allSel.length - 1].opacity : cur.opacity;
+  const setOpacity = (o: number) => { if (allSel.length) preview((d) => allSel.reduce((acc, l) => updateLayer(acc, l.id, { opacity: o }), d)); };
   if (!doc) return null;
   return (
-    <Section title={ids.length ? "Apariencia" : "Estilo de objetos nuevos"}>
+    <Section title={allSel.length ? "Apariencia" : "Estilo de objetos nuevos"}>
       <PaintEditor label="Relleno" paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
       <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
       {cur.stroke && (
@@ -148,12 +152,14 @@ export function VectorAppearance() {
           {cur.join === "miter" && <label className="opt">Límite de punta<input type="range" min={1} max={20} value={cur.miterLimit} onChange={(e) => apply({ miterLimit: +e.target.value }, "Límite de punta", true)} onPointerUp={done("Límite de punta")} /><b>{cur.miterLimit}</b></label>}
         </>
       )}
+      {allSel.length > 0 && (
+        <label className="opt">Opacidad<input type="range" min={0} max={100} data-testid="vec-opacity" value={Math.round(opNow * 100)} onChange={(e) => setOpacity(+e.target.value / 100)} onPointerUp={() => { if (allSel.length) endPreview("Opacidad"); }} /><b>{Math.round(opNow * 100)}%</b></label>
+      )}
       {ids.length > 0 && (
         <>
           <div className="opt-line"><span>Relleno de huecos</span><div className="seg sm">
             <button className={cur.fillRule === "nonzero" ? "on" : ""} onClick={() => apply({ fillRule: "nonzero" }, "Regla de relleno", false)}>Todo</button>
             <button className={cur.fillRule === "evenodd" ? "on" : ""} onClick={() => apply({ fillRule: "evenodd" }, "Regla de relleno", false)}>Con huecos</button></div></div>
-          <label className="opt">Opacidad<input type="range" min={0} max={100} value={Math.round(cur.opacity * 100)} onChange={(e) => apply({ opacity: +e.target.value / 100 }, "Opacidad", true)} onPointerUp={done("Opacidad")} /><b>{Math.round(cur.opacity * 100)}%</b></label>
         </>
       )}
       {!ids.length && <p className="hint">Se aplica a lo que dibujes después. Selecciona un objeto para editar el suyo.</p>}

@@ -43,6 +43,26 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Lienzo infinito y rotación de vista                                                                                  | 3    | ❌                                                                          | C   |        |
 | 3D, vídeo en Photoshop, plugins de terceros                                                                          | 2    | ⛔ fuera de alcance                                                         | C   |        |
 
+## Foto: lo que aún falta frente a Photoshop (priorizado, 2026-12-19)
+
+Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con cuadro, transformación libre en texto, imán al borde y opacidad más visible (ADR 0038). Lo que sigue sin existir en el código, de más a menos importante para el uso real:
+
+1. **Grupos de capas** (carpetas con colapsar, modo de mezcla y máscara) — A.
+2. **Selección de sujeto / «Seleccionar y enmascarar»** (refinar borde, pelo) y herramienta de **selección rápida** — A.
+3. **Licuar** (empujar, hinchar, contraer, remolino) — B.
+4. **Transformar: sesgar, distorsionar, perspectiva y deformar con malla** (hoy solo escala y giro) — B.
+5. **Pincel de historial / borrador de historial** y **pincel mezclador** — B.
+6. **Pincel: forma, dispersión, textura y simetría**; **patrones** (definir, relleno con patrón, sello de patrón) — B.
+7. **Lazo poligonal y magnético**, marco de una fila o columna — B.
+8. **Canales** (R, G, B, alfa) y **selecciones guardadas**; **trazados/pluma en Foto** convertibles en selección — B.
+9. **Parche y «mover según contenido»**; relleno según contenido solo vía IA con llave propia — B.
+10. **Ajustes que faltan como capa de ajuste**: mapa de degradado, color selectivo (HSL por banda existe en Revelado), reemplazar color, igualar color, sombras/luces, tono automático — B.
+11. **Herramientas de dedo auxiliares**: desenfocar, enfocar y esponja (saturar/desaturar) — C.
+12. **Texto**: viñetas, estilos de párrafo y de carácter, deformar texto, OpenType — C.
+13. **Recortar en perspectiva**, regla y notas, segmentos (slices) — C.
+14. **Acciones/lotes**, rotación de vista, lienzo infinito — C.
+15. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
+
 ## Revelado (Lightroom, Capture One, Darktable)
 
 | Función                                                                                                                      | Apps | Estado                                                                  | P   | Bloque |

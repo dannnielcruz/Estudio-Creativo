@@ -1,5 +1,5 @@
 import {
-  adjustmentsKey, defaultAdjustments, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs,
+  adjustmentsKey, defaultAdjustments, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
@@ -100,11 +100,13 @@ export function fontString(l: TextLayer): string {
 
 export function textMetrics(l: TextLayer) {
   measureCtx.font = fontString(l);
-  const lines = l.text.split("\n");
-  const lh = l.fontSize * (l.lineHeight ?? 1.2);
   const sp = l.letterSpacing ?? 0;
-  const widths = lines.map((t) => measureCtx.measureText(t).width + sp * [...t].length);
-  return { lines, lh, sp, widths, width: Math.max(1, ...widths), height: Math.max(lh, lines.length * lh) };
+  const meas = (t: string) => measureCtx.measureText(t).width + sp * [...t].length;
+  const lines = l.boxWidth && l.boxWidth > 0 && !l.pathId ? wrapTextLines(l.text, meas, l.boxWidth) : l.text.split("\n");
+  const lh = l.fontSize * (l.lineHeight ?? 1.2);
+  const widths = lines.map(meas);
+  const width = l.boxWidth && l.boxWidth > 0 && !l.pathId ? l.boxWidth : Math.max(1, ...widths);
+  return { lines, lh, sp, widths, width, height: Math.max(lh, lines.length * lh) };
 }
 
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -252,6 +254,8 @@ export interface RenderOptions {
   transparent?: boolean;
   /** máscaras temporales por id de capa (se está pintando en la máscara) */
   liveMask?: Map<string, HTMLCanvasElement>;
+  /** no dibujar esta capa (el texto que se está escribiendo directamente en el lienzo) */
+  hideLayerId?: string | null;
 }
 
 export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
@@ -282,6 +286,7 @@ function renderLayersInner(ctx: CanvasRenderingContext2D, doc: StudioDocument, o
     const clipped: Layer[] = [];
     for (let j = i + 1; j < layers.length && layers[j].clip; j++) clipped.push(layers[j]);
     const visibleClipped = clipped.filter((c) => c.visible && c.opacity > 0);
+    if (opts.hideLayerId === l.id) continue;
     if (!l.visible || l.opacity <= 0) {
       // Una base oculta no muestra a sus capas recortadas (como en Photoshop).
       continue;

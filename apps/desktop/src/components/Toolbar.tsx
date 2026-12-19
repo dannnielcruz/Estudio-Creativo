@@ -8,6 +8,8 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "wand", icon: "wand", label: "Varita mágica", key: "W" },
   { id: "brush", icon: "brush", label: "Pincel", key: "B" },
   { id: "eraser", icon: "eraser", label: "Borrador", key: "E" },
+  { id: "bgEraser", icon: "bgEraser", label: "Borrador de fondo (Mayús+E alterna)", key: "⇧E" },
+  { id: "magicEraser", icon: "magicEraser", label: "Borrador mágico (Mayús+E alterna)", key: "⇧E" },
   { id: "clone", icon: "clone", label: "Sello de clonar", key: "S" },
   { id: "spot", icon: "spot", label: "Curación puntual", key: "J" },
   { id: "heal", icon: "heal", label: "Pincel corrector", key: "Q" },

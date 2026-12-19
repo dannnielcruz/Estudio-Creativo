@@ -6,7 +6,7 @@ export { InvalidFileError, NewerVersionError };
 
 export const FILE_FORMAT = "estudio";
 /** Versión del paquete `.estudio` actual (zip con manifest). Ver `project/package.ts`. */
-export const FILE_VERSION = 28;
+export const FILE_VERSION = 29;
 /** Versión más antigua del paquete zip que esta app sabe abrir (se migra al guardar). v4 → v5: `brand` y `content` (opcionales). v5 → v6: máscaras de capa y recorte (`mask`, `clip`, opcionales); sin cambios de estructura. v6 → v7: estilos de capa (`fx`, opcional). v7 → v8: texto con `lineHeight`, `letterSpacing`, `underline` y `rotation` (opcionales). v8 → v9: auto layout de UI con `wrap` y `counterGap` (opcionales). v9 → v10: guías de alineación (`guides`, opcional). v10 → v11: capas de ajuste (`adjustsBelow`, opcional). v11 → v12: giro no destructivo de capas de pintura (`rotation`, opcional). v12 → v13: objetos inteligentes (`smart`, opcional). v13 → v14: velocidad de clip de video (`speed`, opcional). v14 → v15: mates de pista de Motion (`matte`, opcional). v15 → v16: texto sobre trazado (`pathId`, `pathOffset`, opcionales). v16 → v17: efectos animables de Motion (propiedades `blur`, `shadow*` en las pistas). v17 → v18: pistas de subtítulos (`subtitles`, opcional). v18 → v19: LUT de color de Video (`timeline.luts`, `lut` del clip, opcionales). v19 → v20: modos de color de UI (`styles.modes`, `activeMode`, `modes` por estilo y `mode` por nodo). v20 → v21: modo de color del documento (`colorMode`, opcional). v21 → v22: objetos inteligentes vinculados (`link`, opcional). */
 export const MIN_PACKAGE_VERSION = 4;
 export const FILE_EXTENSION = "estudio";

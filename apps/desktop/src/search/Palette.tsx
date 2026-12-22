@@ -27,22 +27,53 @@ export function execute(c: Command) {
   void c.run();
 }
 
-/** El botón Buscar se transforma en la paleta (y al cerrar regresa). Devuelve false si otra animación la interrumpió. */
+type Box = { x: number; y: number; w: number; h: number };
+
+/** Recorte del panel que deja ver solo `b` (coordenadas relativas al panel), con las puntas redondeadas. */
+const clip = (b: Box, of: DOMRect, radius: string) => `inset(${b.y}px ${of.width - b.x - b.w}px ${of.height - b.y - b.h}px ${b.x}px round ${radius})`;
+
+/**
+ * El botón Buscar crece hasta ser la paleta: su círculo (con la lupa) viaja, se estira a cápsula de búsqueda y
+ * después baja la lista. Al cerrar hace el camino inverso. Se recorta el panel (no se escala), así nada se deforma.
+ */
+function morphFrames(box: HTMLElement, button: HTMLElement): Keyframe[] | null {
+  const r = box.getBoundingClientRect(), b = button.getBoundingClientRect();
+  const field = box.querySelector(".palette-field")?.getBoundingClientRect(), icon = box.querySelector(".palette-field svg")?.getBoundingClientRect();
+  if (!b.width || !field || !icon) return null;
+  const capsule = { x: field.left - r.left, y: field.top - r.top, w: field.width, h: field.height };
+  // El círculo se recorta alrededor de la lupa del campo y se coloca justo encima del botón.
+  const h = Math.min(b.height, field.height), w = Math.max(h, Math.min(b.width, field.width));
+  const dot = { x: Math.max(capsule.x, icon.left + icon.width / 2 - r.left - h / 2), y: capsule.y + (capsule.h - h) / 2, w, h };
+  const dx = b.left - (r.left + dot.x), dy = b.top - (r.top + dot.y);
+  return [
+    { offset: 0, transform: `translate(${dx}px, ${dy}px)`, clipPath: clip(dot, r, `${dot.h / 2}px`), easing: "cubic-bezier(.32,.72,0,1)" },
+    { offset: 0.45, transform: "translate(0px, 0px)", clipPath: clip(capsule, r, `${capsule.h / 2}px`), easing: "cubic-bezier(.32,.72,0,1)" },
+    { offset: 1, transform: "translate(0px, 0px)", clipPath: clip({ x: 0, y: 0, w: r.width, h: r.height }, r, getComputedStyle(box).borderTopLeftRadius) },
+  ];
+}
+
+/** Abre o cierra la paleta. Devuelve false si otra animación la interrumpió. */
 async function morph(box: HTMLElement | null, scrim: HTMLElement | null, opening: boolean): Promise<boolean> {
   if (!box || !scrim) return true;
   for (const a of [...box.getAnimations(), ...scrim.getAnimations()]) a.cancel();
   const reduced = reducedMotion();
-  const timing = reduced ? { duration: REDUCED_FADE_MS, easing: "ease" } : springTiming("hero");
-  if (!opening) { timing.duration = reduced ? REDUCED_FADE_MS : timing.duration * 0.5; timing.easing = "ease-in-out"; }
+  const total = reduced ? REDUCED_FADE_MS : springTiming("hero").duration;
+  const duration = opening || reduced ? total : total * 0.6;
   const button = document.querySelector<HTMLElement>('[data-testid="search-open"]');
-  const b = button?.getBoundingClientRect(), r = box.getBoundingClientRect();
-  const away = reduced ? {} : { transform: b?.width ? `translate(${b.left - r.left}px, ${b.top - r.top}px) scale(${b.width / r.width}, ${b.height / r.height})` : "scale(.96)" };
-  const frames: Keyframe[] = [{ ...away, transformOrigin: "top left", opacity: 0 }, { opacity: 1, offset: 0.35 }, { ...(reduced ? {} : { transform: "none" }), transformOrigin: "top left", opacity: 1 }];
-  const closing: Keyframe[] = [{ transform: "none", transformOrigin: "top left", opacity: 1 }, { ...away, transformOrigin: "top left", opacity: 0 }];
-  const options = { ...timing, fill: opening ? ("backwards" as const) : ("forwards" as const) };
-  const a = box.animate(opening ? frames : reduced ? [{ opacity: 1 }, { opacity: 0 }] : closing, options);
-  scrim.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { ...options, easing: "ease" });
-  return a.finished.then(() => true, () => false);
+  const path = !reduced && button ? morphFrames(box, button) : null;
+  let frames: Keyframe[] = path ?? (reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1 }]);
+  if (!opening) {
+    // Mismo camino al revés; al llegar al botón se desvanece sobre él.
+    frames = [...frames].reverse().map((f) => ({ ...f, offset: f.offset == null ? undefined : 1 - f.offset }));
+    if (path) frames = [frames[0], frames[1], { ...frames[2], offset: 0.92, opacity: 1 }, { ...frames[2], offset: 1, opacity: 0 }];
+  }
+  // Mientras está abierta, el botón «es» la paleta.
+  if (button && path) button.style.opacity = "0";
+  const a = box.animate(frames, { duration, easing: path ? "linear" : "ease", fill: opening ? "none" : "forwards" });
+  scrim.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration, easing: "ease", fill: opening ? "none" : "forwards" });
+  const done = await a.finished.then(() => true, () => false);
+  if (done && button && !opening) button.style.opacity = "";
+  return done;
 }
 
 export function Palette() {
@@ -104,7 +135,12 @@ export function Palette() {
     else if (e.key === "Tab") e.preventDefault();
   };
   return (
-    <div ref={scrim} className="modal-scrim palette-scrim" inert={!open} data-closing={!open || undefined} onPointerDown={(e) => { if (e.target === e.currentTarget) hide(); }} data-testid="palette-scrim">
+    <div ref={scrim} className="modal-scrim palette-scrim" inert={!open} data-closing={!open || undefined} onPointerDown={(e) => {
+      // Mientras crece, parte del panel aún está recortada: un clic ahí no es un clic «fuera».
+      const r = box.current?.getBoundingClientRect();
+      const inside = !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (e.target === e.currentTarget && !inside) hide();
+    }} data-testid="palette-scrim">
       <div ref={box} className="palette" role={open ? "dialog" : undefined} aria-modal={open || undefined} aria-label="Buscador" data-testid="palette" onKeyDown={onKey}>
         <div className="palette-field">
           <Icon name="search" size={18} />

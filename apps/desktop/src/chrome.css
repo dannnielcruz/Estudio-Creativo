@@ -315,7 +315,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 /* Contención: ancho máximo según la ventana, texto que envuelve y scroll interno (la altura la limita chrome/contain.ts). */
 .menu-pop, .appearance-pop, [data-floating] { max-width: min(380px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .menu-pop[data-flip="up"] { top: auto; bottom: calc(100% + 8px); transform-origin: bottom right; }
-.tip { max-width: min(320px, calc(100vw - 16px)); white-space: normal; text-align: left; }
+.tip { width: max-content; max-width: min(320px, calc(100vw - 16px)); white-space: normal; text-align: left; }
 :root[data-theme="dark"] .switcher .ws-tab.active { color: var(--text); }
 
 /* Barra de herramientas de Foto: Mover y colores fijos; las familias hacen scroll en medio; «⋯» abre todas. */

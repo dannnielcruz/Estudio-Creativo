@@ -51,6 +51,8 @@ export function ChromeLayer() {
       }
       text = el.dataset.tip ?? null; if (!text) return;
       const show = () => {
+        // Nunca encima del panel que ese mismo botón tiene abierto.
+        if (el.closest("[aria-expanded=true]") || el.querySelector("[aria-expanded=true]")) return;
         const r = el.getBoundingClientRect(); const { label, keys } = splitTip(text!);
         const above = r.bottom + 48 > innerHeight;
         setTip({ label, keys, x: r.left + r.width / 2, y: above ? r.top - 8 : r.bottom + 8, above });
@@ -59,7 +61,16 @@ export function ChromeLayer() {
       clearTimeout(timer.current);
       if (Date.now() - lastShown.current < 600) show(); else timer.current = window.setTimeout(show, 420);
     };
-    const over = (e: Event) => { const el = (e.target as HTMLElement | null)?.closest?.("[title],[data-tip]") as HTMLElement | null; if (el) arm(el); else hide(); };
+    // El globo por foco es para quien navega con Tab o flechas, no para el foco que vuelve solo al cerrar un panel.
+    let tabbing = false;
+    const nav = (e: KeyboardEvent) => { tabbing = e.key === "Tab" || e.key.startsWith("Arrow"); };
+    const over = (e: Event) => {
+      // Un toque (dedo o lápiz apoyado) no es pasar por encima, y el foco que deja un clic tampoco.
+      const p = e as PointerEvent;
+      if (e.type === "pointerover" && p.pointerType !== "mouse" && !(p.pointerType === "pen" && p.buttons === 0)) return;
+      if (e.type === "focusin" && (!tabbing || !(e.target as Element).matches(":focus-visible"))) return;
+      const el = (e.target as HTMLElement | null)?.closest?.("[title],[data-tip]") as HTMLElement | null; if (el) arm(el); else hide();
+    };
     // Sin hover: con dedo o lápiz, mantener presionado muestra el nombre; al soltar no ejecuta la acción.
     let hold = 0, held = false, from = { x: 0, y: 0 };
     const holdStart = (e: PointerEvent) => {
@@ -78,11 +89,11 @@ export function ChromeLayer() {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") hide(); };
     document.addEventListener("pointerover", over); document.addEventListener("focusin", over);
     document.addEventListener("pointerout", out); document.addEventListener("focusout", out);
-    document.addEventListener("pointerdown", hide, true); document.addEventListener("pointerdown", holdStart, true); document.addEventListener("pointermove", holdMove, true); document.addEventListener("pointerup", holdEnd, true); document.addEventListener("pointercancel", holdEnd, true); document.addEventListener("click", swallow, true); document.addEventListener("keydown", key); window.addEventListener("scroll", hide, true);
+    document.addEventListener("pointerdown", hide, true); document.addEventListener("pointerdown", holdStart, true); document.addEventListener("pointermove", holdMove, true); document.addEventListener("pointerup", holdEnd, true); document.addEventListener("pointercancel", holdEnd, true); document.addEventListener("click", swallow, true); document.addEventListener("keydown", key); window.addEventListener("scroll", hide, true); document.addEventListener("click", hide, true); document.addEventListener("keydown", nav, true);
     return () => {
       document.removeEventListener("pointerover", over); document.removeEventListener("focusin", over);
       document.removeEventListener("pointerout", out); document.removeEventListener("focusout", out);
-      document.removeEventListener("pointerdown", hide, true); document.removeEventListener("pointerdown", holdStart, true); document.removeEventListener("pointermove", holdMove, true); document.removeEventListener("pointerup", holdEnd, true); document.removeEventListener("pointercancel", holdEnd, true); document.removeEventListener("click", swallow, true); clearTimeout(hold); document.removeEventListener("keydown", key); window.removeEventListener("scroll", hide, true);
+      document.removeEventListener("pointerdown", hide, true); document.removeEventListener("pointerdown", holdStart, true); document.removeEventListener("pointermove", holdMove, true); document.removeEventListener("pointerup", holdEnd, true); document.removeEventListener("pointercancel", holdEnd, true); document.removeEventListener("click", swallow, true); clearTimeout(hold); document.removeEventListener("keydown", key); window.removeEventListener("scroll", hide, true); document.removeEventListener("click", hide, true); document.removeEventListener("keydown", nav, true);
     };
   }, []);
 

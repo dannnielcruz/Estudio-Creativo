@@ -40,3 +40,24 @@ test("buscador: no pierde letras mientras crece y al cerrarse no estorba", async
   await page.keyboard.type("a");
   await expect(page.getByTestId("palette-input")).toHaveValue("a");
 });
+
+test("globos: un toque no los muestra, ni salen sobre el panel abierto, y caben junto al borde", async ({ page }) => {
+  await boot(page);
+  const button = page.getByTestId("appearance-open");
+  const touch = (type: string) => button.dispatchEvent(type, { pointerType: "touch", buttons: 1, bubbles: true });
+  await touch("pointerover");
+  await page.waitForTimeout(700);
+  await expect(page.locator(".tip.show")).toHaveCount(0);
+
+  await button.hover();
+  await expect(page.locator(".tip.show")).toBeVisible();
+  const box = (await page.locator(".tip.show").boundingBox())!;
+  expect(box.width).toBeGreaterThan(200);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+  await button.click();
+  await page.mouse.move(0, 400);
+  await button.hover();
+  await page.waitForTimeout(700);
+  await expect(page.locator(".tip.show")).toHaveCount(0);
+});

@@ -202,3 +202,11 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
   .app[data-dex]:not([data-workspace="home"]) .switcher { order:3; flex:1 0 100%; justify-content:safe center; }
 }
 .app[data-dex] .sidepanel.ui-left { width:330px; }
+/* Revisión: «⋯» siempre a la vista, intercambio de colores separado, riel de UI fuera del tirador y cronómetro con aire. */
+.app:is([data-input="touch"],[data-dex]) .toolbar .tool-scroll .tool-more { position:sticky; bottom:0; z-index:1; flex:none; background:var(--bg); box-shadow:0 -8px 10px -4px var(--bg); }
+.app[data-input="touch"] .colors { height:110px; }
+.app[data-dex] .colors { position:relative; width:44px; height:90px; }
+.app:is([data-input="touch"],[data-dex]) .colors .tiny { bottom:0; left:50%; translate:-50% 0; }
+.app[data-input="touch"] .ws-ui .toolbar { margin-left:40px; }
+.app[data-input="touch"] .mo-prop { grid-template-columns:48px 1fr auto 48px; column-gap:var(--sp-2); }
+.app[data-dex] .mo-prop { grid-template-columns:44px 1fr auto 44px; column-gap:var(--sp-2); }

@@ -189,3 +189,48 @@ test("Escritorio (Mac/Windows): sin data-dex", async ({ page }) => {
   await createFromHome(page, "Foto");
   await expect(page.locator(".app")).not.toHaveAttribute("data-dex", "true");
 });
+
+/** El centro y los cuatro lados de un control deben recibir el toque el propio control. */
+const reachable = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els.flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      return [
+        [r.left + r.width / 2, r.top + r.height / 2],
+        [r.left + 4, r.top + r.height / 2],
+        [r.right - 4, r.top + r.height / 2],
+      ]
+        .filter(([x, y]) => !el.contains(document.elementFromPoint(x, y)))
+        .map(() => el.getAttribute("aria-label") ?? el.className);
+    }),
+  );
+
+test("Tablet en Foto: «Más herramientas» a la vista y el intercambio de colores separado", async ({ page }) => {
+  await tablet(page, "Foto");
+  const more = page.getByTestId("tools-more");
+  await expect(more).toBeInViewport({ ratio: 1 });
+  expect(await reachable(page, '[data-testid="tools-more"]')).toEqual([]);
+  const swap = (await page.locator(".colors .tiny").boundingBox())!;
+  for (const s of await page.locator(".colors .swatch").all()) {
+    const r = (await s.boundingBox())!;
+    expect(swap.y).toBeGreaterThanOrEqual(r.y + r.height - 0.5);
+  }
+  expect(Math.min(swap.width, swap.height)).toBeGreaterThanOrEqual(47.5);
+});
+
+test("Tablet en UI/Web vertical: el tirador no tapa las herramientas", async ({ page }) => {
+  await page.setViewportSize({ width: 924, height: 1480 });
+  await tablet(page, "UI / Web");
+  await expect(page.getByTestId("handle-left")).toBeVisible();
+  await page.waitForTimeout(500); // entrada del espacio
+  expect(await reachable(page, ".ws-ui .toolbar .tool")).toEqual([]);
+});
+
+test("Tablet: el menú ofrece las mismas exportaciones que el escritorio", async ({ page }) => {
+  await tablet(page, "Foto");
+  await page.getByTestId("menu-open").click();
+  const sheet = page.locator(".menu-sheet");
+  for (const id of ["sheet-export-png", "export-web", "export-tiff", "export-pdf", "export-pdf-print"])
+    await expect(sheet.getByTestId(id)).toBeAttached();
+  await expect(sheet.getByText("Exportar · JPG (más ligero)")).toBeAttached();
+});

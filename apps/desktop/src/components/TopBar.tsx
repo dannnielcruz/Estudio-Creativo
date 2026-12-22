@@ -1,3 +1,4 @@
+import { exportItems } from "../menus/exportItems";
 import { undoTransformStep } from "../transformOps";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../store";
@@ -21,8 +22,6 @@ import { usePen } from "../pen/penStore";
 import { runningInTauri } from "../platform";
 import { TouchDock } from "../touch/TouchDock";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
-import { useVideo } from "../video/videoStore";
-import { runExport } from "./MotionPanels";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null, layoutKey = "") {
@@ -194,14 +193,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               ]} /></span>
             )}
             <span className="tb-file tb-wrap"><Menu primary trigger={<><span className={"beat-ico" + (beat ? " on" : "")}><Icon name="download" size={16} /></span> Exportar</>} items={[
-              ...(workspace === "video" ? [{ label: "Video (MP4)…", onClick: () => useVideo.getState().set({ exportOpen: true }), testid: "export-video" }] : []),
-              ...(workspace === "motion" ? [{ label: "Animación (video, GIF, Lottie)", onClick: () => void runExport(), testid: "export-anim" }] : []),
-              { label: "PNG (con transparencia)", onClick: () => doExport("png") },
-              { label: "JPG (más ligero)", onClick: () => doExport("jpg") },
-              { label: "Para web: WebP, calidad y escala…", onClick: () => usePhotoDialog.getState().open("exportWeb"), testid: "export-web" },
-              { label: "TIFF CMYK (imprenta)", onClick: () => doExport("tiff"), testid: "export-tiff" },
-              { label: "PDF CMYK / PDF/X-4 (imprenta)", onClick: () => doExport("pdf"), testid: "export-pdf" },
-              { label: "PDF con sangrado y marcas de corte…", onClick: () => usePhotoDialog.getState().open("printPdf"), testid: "export-pdf-print" },
+              ...exportItems(workspace, doExport).map((i) => ({ label: i.label, onClick: i.run, testid: i.testid })),
             ]} /></span>
             <MenuButton />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>

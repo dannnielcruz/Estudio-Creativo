@@ -3,10 +3,11 @@ import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { Icon } from "../components/Icon";
 import { useApp } from "../store";
+import type { WorkspaceId } from "../workspaces";
+import { exportItems } from "../menus/exportItems";
 import { useAi } from "../ai/aiStore";
 import { useSchool } from "../school/schoolStore";
 import { useShortcuts } from "../shortcuts/dialogStore";
-import { usePhotoDialog } from "../photoOps";
 import { fileActions, useFile } from "../fileStore";
 import { desktopFiles } from "../fileio";
 import { modeMenus } from "../menus/modes";
@@ -29,14 +30,14 @@ export function MenuButton() {
   );
 }
 
-function fileMenu(a: Actions): MenuDef {
+function fileMenu(a: Actions, workspace: WorkspaceId): MenuDef {
   const e = (label: string, run: () => void, testid?: string) => ({ label, run, testid });
   return {
     id: "archivo", label: "Archivo", icon: "save", items: [
       e("Guardar", a.onSave, "sheet-save"), e("Abrir archivo o imagen…", a.onOpen),
-      ...(desktopFiles() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Guardar como…", () => void fileActions.saveAs())] : []),
-      "sep", e("Exportar PNG", () => a.onExport("png"), "sheet-export-png"), e("Exportar JPG", () => a.onExport("jpg")),
-      e("Para web: WebP, calidad y escala…", () => usePhotoDialog.getState().open("exportWeb")),
+      ...(desktopFiles() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Importar desde la nube…", () => useFile.getState().setDialog("import")), e("Guardar como…", () => void fileActions.saveAs())] : []),
+      "sep",
+      ...exportItems(workspace, a.onExport).map((i) => e(`Exportar · ${i.label}`, i.run, i.testid ?? (i.label.startsWith("PNG") ? "sheet-export-png" : undefined))),
       "sep", e("Imagen con IA…", () => useAi.getState().openDialog(), "sheet-ai"), e("Escuela", () => useSchool.getState().openCatalog(), "sheet-school"),
       e("Atajos de teclado", () => useShortcuts.getState().show()),
     ],
@@ -57,7 +58,7 @@ export function MenuSheet(a: Actions) {
   }, [open]);
   const host = document.querySelector(".app");
   if (!open || !host) return null;
-  const menus = [fileMenu(a), ...modeMenus(workspace)];
+  const menus = [fileMenu(a, workspace), ...modeMenus(workspace)];
   const close = () => useSheet.getState().set(false);
   const row = (it: MenuItemDef, i: number) => it === "sep" ? <div key={"s" + i} className="ms-sep" role="separator" /> : (
     <button key={it.label} role="menuitem" className="ms-item" disabled={it.disabled} data-testid={it.testid} onClick={() => { close(); window.setTimeout(it.run, 0); }}>{it.label}</button>

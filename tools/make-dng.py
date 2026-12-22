@@ -1,10 +1,22 @@
 #!/usr/bin/env python3
 """Genera un DNG sintético mínimo (sin compresión, mosaico Bayer RGGB de 16 bits) para las pruebas E2E del RAW.
-Uso: python3 tools/make-dng.py e2e/fixtures/prueba.dng"""
+Uso: python3 tools/make-dng.py e2e/fixtures/prueba.dng [ancho alto [atardecer]]"""
 import struct, sys, math
 
-W, H = 96, 64
+W, H = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (96, 64)
+SUNSET = "atardecer" in sys.argv
+def sunset(x, y):
+    # atardecer algo subexpuesto (para practicar en la Escuela): cielo, sol y mar
+    u, v = x / W, y / H
+    if (u - 0.65) ** 2 * 2.25 + (v - 0.5) ** 2 < 0.012: return (0.55, 0.42, 0.18)
+    if v < 0.62:
+        k = v / 0.62
+        return (0.04 + 0.30 * k, 0.05 + 0.11 * k, 0.16 - 0.08 * k)
+    ripple = 0.025 * math.sin(v * 140) if abs(u - 0.65) < 0.12 else 0
+    return (0.04 + 6 * ripple * 0.5, 0.05 + ripple, 0.08)
+
 def scene(x, y):
+    if SUNSET: return sunset(x, y)
     # franja roja a la izquierda, verde al centro, azul a la derecha + degradado vertical de brillo
     third = x * 3 // W
     base = [(0.85, 0.15, 0.15), (0.15, 0.8, 0.2), (0.15, 0.2, 0.85)][third]

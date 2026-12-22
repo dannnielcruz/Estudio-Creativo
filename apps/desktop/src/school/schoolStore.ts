@@ -5,6 +5,7 @@ import { useShortcuts } from "../shortcuts/dialogStore";
 import { useTransform } from "../transformOps";
 import { useVector } from "../vectorStore";
 import { useDevelop } from "../developStore";
+import { useTouch } from "../touch/touchStore";
 import { COURSES, findLesson } from "./courses";
 import type { Lesson, StepCtx } from "./types";
 
@@ -171,5 +172,6 @@ useShortcuts.subscribe(checkStep);
 useTransform.subscribe(checkStep);
 useVector.subscribe(checkStep);
 useDevelop.subscribe(checkStep);
+useTouch.subscribe(checkStep);
 export { COURSES };
 export type { Lesson };

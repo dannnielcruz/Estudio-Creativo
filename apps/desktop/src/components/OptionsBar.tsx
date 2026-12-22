@@ -1,6 +1,7 @@
 import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
+import { ToolModes } from "./Toolbar";
 import { BRUSH_PRESETS } from "../brushPresets";
 import { applyTransform, cancelTransform, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 import { scaleBox } from "../transformMath";
@@ -49,6 +50,7 @@ function OptionsBarInner() {
   const activeLayerObj = doc?.layers.find((l) => l.id === activeLayerId) ?? null;
   const activeTextL = activeLayerObj;
   const activeText = activeTextL?.kind === "text" ? activeTextL : null;
+  const selRect = activeLayerObj?.kind === "shape" && activeLayerObj.shape === "rect" ? activeLayerObj : null;
   const hints: Record<string, string> = {
     move: "Arrastra para mover la capa.",
     marquee: "Arrastra para seleccionar. Mayús suma, Alt resta, Mayús+Alt interseca. Supr borra lo seleccionado.",
@@ -71,6 +73,7 @@ function OptionsBarInner() {
   };
   return (
     <div className="optionsbar">
+      <ToolModes />
       {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
       {tool === "move" && activeLayerObj && <Slider label="Opacidad de la capa" value={Math.round(activeLayerObj.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => patchLayer(activeLayerObj.id, { opacity: v / 100 }, "Opacidad", true)} onDone={() => useApp.getState().endPreview("Opacidad")} />}
       {tool === "brush" && (<>
@@ -132,7 +135,12 @@ function OptionsBarInner() {
         <label className="opt">Relleno <input type="color" value={o.shapeFill} onChange={(e) => setOptions({ shapeFill: e.target.value })} /></label>
         <label className="opt">Borde <input type="color" value={o.shapeStroke} onChange={(e) => setOptions({ shapeStroke: e.target.value })} /></label>
         <Slider label="Grosor" value={o.shapeStrokeWidth} min={0} max={60} unit=" px" onChange={(v) => setOptions({ shapeStrokeWidth: v })} />
-        {o.shapeType === "rect" && <Slider label="Esquinas" value={o.shapeRadius} min={0} max={200} unit=" px" onChange={(v) => setOptions({ shapeRadius: v })} />}
+        {(o.shapeType === "rect" || selRect) && (
+          <Slider label="Esquinas" value={selRect ? selRect.radius : o.shapeRadius} min={0} max={200} unit=" px"
+            onChange={(v) => { setOptions({ shapeRadius: v }); if (selRect) patchLayer(selRect.id, { radius: v } as Partial<typeof selRect>, "Esquinas", true); }}
+            onDone={() => { if (selRect) useApp.getState().endPreview("Esquinas"); }} />
+        )}
+        {selRect && <span className="hint small">Edita la forma seleccionada</span>}
       </>)}
       {tool === "crop" && (
         <label className="opt">Proporción

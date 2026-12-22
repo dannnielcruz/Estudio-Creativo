@@ -294,10 +294,8 @@
     outline-color: var(--accent, #7c5cff);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .school-pulse {
-    animation: none;
-  }
+:root[data-motion="reduced"] .school-pulse {
+  animation: none;
 }
 
 /* La barra principal queda por encima del velo de la Escuela. */

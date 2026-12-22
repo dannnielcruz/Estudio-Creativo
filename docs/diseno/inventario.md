@@ -98,3 +98,38 @@ Generado desde la interfaz (menús del modo, riel, barra de opciones y paneles a
 | Menú Vista         | Ocultar panel derecho, Modo enfoque (pantalla limpia)                        |
 | Menú Exportar      | PNG (con transparencia), JPG (más ligero), Para web: WebP, calidad y escala… |
 | Paneles y pestañas | Paleta, Kit de marca, TU PROYECTO                                            |
+
+## Comparación con la interfaz anterior (commit 1fc237b, antes de #117)
+
+Método: se compararon en el código de la interfaz todos los identificadores de prueba (`data-testid`, `data-act`), rótulos de menú, textos de botones, `title` y `aria-label` de ambas versiones. De los 506 identificadores anteriores siguen los 506. Lo que desaparece como texto es lo que se movió o se renombró (abajo).
+
+**Ausentes: ninguna función.**
+
+### Movidas
+
+| Antes                                                                             | Ahora                                                                                                                                        |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vector: botones Importar SVG, Exportar SVG y Exportar PDF en la barra de opciones | Botón «Archivo SVG/PDF» de la barra y menú Archivo                                                                                           |
+| Vector y Foto: un botón por herramienta en el riel                                | Familias del riel (se despliegan al mantener) y «⋯» con todas y su atajo; el modo de cada familia se elige al inicio de la barra de opciones |
+| Inicio: «Empieza algo nuevo» (tarjetas)                                           | Bento de Inicio, con Crear proyecto y tamaños frecuentes                                                                                     |
+| Video y Motion: exportar solo desde su barra                                      | También en Exportar de la barra superior (principal); el de la barra queda como secundario                                                   |
+
+### Unificadas o renombradas
+
+| Antes                                                                       | Ahora                                                                   |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| «Borrador de fondo (Mayús+E alterna)» y «Borrador mágico (Mayús+E alterna)» | Mismos comandos, sin la nota en el rótulo; viven en la familia Borrador |
+| Riel «Herramientas» y «Herramientas de vector»                              | Un mismo riel de familias para Foto y Vector                            |
+
+### Solo aparecen con selección (antes estaban siempre a la vista, deshabilitadas)
+
+| Modo     | Acciones                                                   | Condición                                   |
+| -------- | ---------------------------------------------------------- | ------------------------------------------- |
+| Vector   | Unir, Restar y demás combinaciones                         | Dos o más objetos (o Constructor de formas) |
+| Vector   | Contorno de trazo, Desplazar, Simplificar                  | Un objeto o más                             |
+| Vector   | Agrupar / Desagrupar                                       | Dos o más / un grupo                        |
+| UI / Web | Agrupar, Auto layout, Componente                           | Un elemento o más                           |
+| Video    | Borrar, Borrar y unir, Duplicar (visibles, deshabilitadas) | Un clip                                     |
+| Todos    | Clic secundario sobre la selección                         | Algo seleccionado                           |
+
+En Vector y UI / Web siguen además en sus menús de modo (Objeto, Trazado, Alinear).

@@ -28,6 +28,8 @@ async function audit(page: Page, touch: boolean) {
     await page.waitForTimeout(150);
     for (const [i, s] of l.steps.entries()) {
       const key = `${l.lesson}/${s.id}`;
+      // El control de dedo solo existe con pantalla táctil.
+      if (!touch && key === "tablet-gestos/finger") continue;
       if (LATE.has(key) || (!s.target && !(touch && s.via))) continue;
       const found = await page.evaluate(
         async ([i, target, via, touch]) => {

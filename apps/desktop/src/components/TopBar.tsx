@@ -13,7 +13,6 @@ import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
 import { usePalette } from "../search/paletteStore";
 import { useSchool } from "../school/schoolStore";
-import { modeWave } from "../chrome/modeWave";
 import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { openInNewWindow, useSession } from "../multiwin/session";
@@ -67,7 +66,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
       if (picker) return setPicker(null);
       const r = el.getBoundingClientRect(); return setPicker({ left: r.left, top: r.bottom + 8 });
     }
-    setPicker(null); modeWave(el, id); play("switch"); switchWorkspace(id);
+    setPicker(null); play("switch"); switchWorkspace(id);
   };
   // Microinteracciones: brillo breve al terminar de guardar y el ícono de Exportar "late" al exportar.
   const saveStatus = useApp((s) => s.saveStatus);
@@ -103,7 +102,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         <div className="ws-picker menu-pop" role="menu" data-open="true" data-testid="ws-picker" style={{ position: "fixed", left: picker.left, top: picker.top, right: "auto", transformOrigin: "top left" }}>
           {WORKSPACES.map((w) => (
             <button key={w.id} role="menuitem" data-testid={`ws-pick-${w.id}`} aria-current={w.id === workspace ? "true" : undefined}
-              style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => { setPicker(null); modeWave(e.currentTarget, w.id); play("switch"); switchWorkspace(w.id); }}>
+              style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => { setPicker(null); play("switch"); switchWorkspace(w.id); }}>
               <Icon name={w.icon} size={17} /> <span style={{ marginLeft: 8, fontWeight: 600 }}>{w.label}</span> <small style={{ marginLeft: "auto", color: "var(--muted)" }}>{w.tagline}</small>
             </button>
           ))}

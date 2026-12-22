@@ -40,7 +40,7 @@ export function AppearanceMenu() {
           ))}
         </div>
         <button role="switch" aria-checked={tint} className="switch-row" data-testid="tint-toggle" onClick={() => set({ tint: !tint })}>
-          <span><strong>Tinte del modo</strong><small>Un tono muy tenue del modo en toda la interfaz</small></span><i className="switch" aria-hidden />
+          <span><strong>Tinte del modo</strong><small>Un tono sutil del modo en menús y botones</small></span><i className="switch" aria-hidden />
         </button>
         <button role="switch" aria-checked={sounds} className="switch-row" data-testid="sounds-toggle" onClick={() => { set({ sounds: !sounds }); if (!sounds) setTimeout(() => play("pop"), 30); }}>
           <span><strong>Sonidos sutiles</strong><small>Al cambiar de modo, guardar y exportar</small></span><i className="switch" aria-hidden />

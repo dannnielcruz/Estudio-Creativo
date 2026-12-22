@@ -1,3 +1,4 @@
+import { useTouch } from "./touch/touchStore";
 import { eraseBackgroundDisc, gaussianBlur, maskAt, stampClone, stampDodgeBurn, stampHeal, stampRedEye, stampSmudge, stampSpot, type Cover, type Region } from "@estudio/document";
 import { createCanvas } from "./render";
 import { useApp, type Rect } from "./store";
@@ -24,7 +25,7 @@ function coverOf(ox: number, oy: number): Cover | undefined {
 
 export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, width: number, height: number, ox: number, oy: number, p: { x: number; y: number }): RetouchSession | null {
   const st = useApp.getState();
-  if ((tool === "clone" || tool === "heal") && !cloneSource.set) { st.toast("Alt+clic para elegir el origen del sello.", "info"); return null; }
+  if ((tool === "clone" || tool === "heal") && !cloneSource.set) { st.toast(useTouch.getState().isTouch ? "Toca «Elegir origen» y luego el punto que quieres copiar." : "Alt+clic para elegir el origen del sello.", "info"); return null; }
   const work = createCanvas(width, height); const ctx = work.getContext("2d", { willReadFrequently: true })!;
   if (base) ctx.drawImage(base, 0, 0, width, height);
   const img = ctx.getImageData(0, 0, width, height);

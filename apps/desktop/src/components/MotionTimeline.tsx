@@ -1,3 +1,4 @@
+import { ModBar } from "../touch/ModBar";
 import { useSidewaysWheel } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -156,6 +157,7 @@ export function MotionTimeline() {
   return (
     <div className="mt" aria-label="Línea de tiempo">
       <div className="mt-head">
+        <ModBar inline />
         <div className="mt-transport" role="group" aria-label="Reproducción">
           <button className="icon-btn" title="Ir al inicio (Inicio)" onClick={() => { mo().setPlaying(false); mo().setT(0); }}><Icon name="skipStart" size={16} /></button>
           <button className="icon-btn" title="Fotograma anterior (←)" onClick={() => stepFrames(-1)}><Icon name="stepBack" size={16} /></button>
@@ -257,7 +259,7 @@ function MotionGraph({ doc, comp }: { doc: StudioDocument; comp: Composition }) 
         <select value={prop} onChange={(e) => useMotion.getState().setGraphProp({ layerId: layer.id, prop: e.target.value as PropId })} aria-label="Propiedad">
           {animated.map((p) => <option key={p} value={p}>{layer.name} · {PROPS[p].label}</option>)}
         </select>
-        <span className="hint small" style={{ margin: 0 }}>Arrastra los puntos para cambiar tiempo y valor · Mayús = solo tiempo</span>
+        <span className="hint small kbd-hint" style={{ margin: 0 }}>Arrastra los puntos para cambiar tiempo y valor · Mayús = solo tiempo</span>
       </div>
       <div className="mt-graph-plot" ref={wrap}>
         <svg width={size.w} height={size.h} onPointerDown={scrub} data-testid="graph">

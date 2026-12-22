@@ -130,8 +130,8 @@ export const fotoAvanzado: Course = {
         },
         {
           id: "clone",
-          touch: "En tablet sin teclado todavía no se puede elegir el origen del sello.",
-          sayTouch: "El Sello de clonar necesita Alt+clic para tomar el origen: con teclado conectado hazlo; si no, toca «Ya lo hice».",
+          touch: "Toca «Elegir origen», en la barra de abajo, y marca el punto a copiar.",
+          sayTouch: "Toca Retoque, elige el Sello de clonar, toca «Elegir origen», marca el sol y pinta en el cielo.",
           say: "Cambia al Sello de clonar (S), Alt+clic para tomar origen y pinta.",
           hint: "Pulsa S, Alt+clic en el sol y pinta en el cielo.",
           target: '[data-testid="mode-clone"] | [data-family="retouch"]',

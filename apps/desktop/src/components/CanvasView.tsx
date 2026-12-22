@@ -21,7 +21,7 @@ import { commitVersion, paintState } from "../raster";
 import { bucketFill, eyedrop, magicErase, paintGradient } from "../photoTools";
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
-import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
+import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { pressureSize, smoothStep } from "../brushPresets";
 import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
@@ -371,7 +371,7 @@ export function CanvasView() {
       const layer = ensureRaster(); if (layer) magicErase(layer, p.x, p.y);
     } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser") {
       if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
-      if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); st.toast("Origen del sello fijado.", "info"); return; }
+      if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); force((n) => n + 1); st.toast("Origen del sello fijado.", "info"); return; }
       const layer = ensureRaster(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
       const rs = beginRetouch(tool === "bgEraser" ? "bgerase" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
@@ -580,6 +580,13 @@ export function CanvasView() {
             <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />
           </>)}
           {tool === "ruler" && <MeasureOverlay zoom={view.zoom} />}
+          {(tool === "clone" || tool === "heal") && cloneSource.set && (
+            <g className="clone-mark" data-testid="clone-source" transform={`translate(${cloneSource.x} ${cloneSource.y}) scale(${1 / view.zoom})`} pointerEvents="none">
+              <path d="M-16 0H16M0 -16V16" className="halo" />
+              <path d="M-16 0H16M0 -16V16" />
+              <circle r={9} />
+            </g>
+          )}
           {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
           {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
           {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}

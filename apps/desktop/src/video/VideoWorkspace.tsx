@@ -70,7 +70,7 @@ export function VideoWorkspace() {
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
       <div className="optionsbar vid-options">
         <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {v.fps} fps</span>
-        <span className="hint small">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
+        <span className="hint small kbd-hint">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <span className="grow" />
         <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
         <button className="btn sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>

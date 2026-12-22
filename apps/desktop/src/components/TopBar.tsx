@@ -20,6 +20,8 @@ import { openInNewWindow, useSession } from "../multiwin/session";
 import { sendSelectionTo, useXfer } from "../multiwin/xfer";
 import { usePen } from "../pen/penStore";
 import { runningInTauri } from "../platform";
+import { useTouch } from "../touch/touchStore";
+import { NameButton } from "../touch/NameButton";
 import { TouchDock } from "../touch/TouchDock";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
 
@@ -88,6 +90,7 @@ function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) 
 }
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg" | "tiff" | "pdf"): void }) {
+  const isTouch = useTouch((s) => s.isTouch);
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
   const setDialog = useFile((s) => s.setDialog);
   const { panelCollapsed, togglePanel, setFocus } = useChrome();
@@ -166,6 +169,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <input className="doc-name" aria-label="Nombre del proyecto" style={{ width: `${Math.min(26, Math.max(9, doc.name.length + 2))}ch` }}
               onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
+            {isTouch && <NameButton name={doc.name} onRename={rename} />}
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <button className="btn tb-file" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>

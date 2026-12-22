@@ -1,3 +1,4 @@
+import { ModBar } from "../touch/ModBar";
 import { sideways, wheelDelta, zoomFactor } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
 import { useTouchGestures } from "../touch/gestures";
@@ -228,6 +229,7 @@ export function Timeline() {
   return (
     <div className="vid-timeline" data-testid="timeline">
       <div className="tl-toolbar">
+        <ModBar inline />
         <div className="seg sm">
           <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)" aria-label="Seleccionar"><Icon name="cursor" size={14} /><span className="tl-lbl"> Seleccionar</span></button>
           <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" aria-label="Cuchilla" data-testid="razor"><Icon name="razor" size={14} /><span className="tl-lbl"> Cuchilla</span></button>

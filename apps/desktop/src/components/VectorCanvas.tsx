@@ -1,3 +1,5 @@
+import { viewDelta, viewPoint } from "../viewRotate";
+import { RotationChip } from "./RotationChip";
 import type { ToolId } from "../store";
 import { toolForKey } from "../shortcuts/toolKeys";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
@@ -91,7 +93,8 @@ export function VectorCanvas() {
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
       const vw = st.wsUi[st.workspace].view; const ctx = c.getContext("2d")!;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
-      ctx.setTransform(vw.zoom * dpr, 0, 0, vw.zoom * dpr, vw.panX * dpr, vw.panY * dpr);
+      if (vw.rot) { ctx.translate((w * dpr) / 2, (h * dpr) / 2); ctx.rotate((vw.rot * Math.PI) / 180); ctx.translate((-w * dpr) / 2, (-h * dpr) / 2); }
+      ctx.transform(vw.zoom * dpr, 0, 0, vw.zoom * dpr, vw.panX * dpr, vw.panY * dpr);
       for (const ab of st.doc.artboards) {
         ctx.save(); ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 24 * dpr / vw.zoom * vw.zoom; ctx.shadowOffsetY = 6;
         ctx.fillStyle = st.doc.background ?? "#ffffff"; ctx.fillRect(ab.x, ab.y, ab.width, ab.height); ctx.restore();
@@ -99,7 +102,7 @@ export function VectorCanvas() {
       renderLayers(ctx, st.doc, { hideLayerId: useTextEdit.getState().id });
     });
   }, []);
-  useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, view.zoom, view.panX, view.panY, size, draw]);
+  useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, view.zoom, view.panX, view.panY, view.rot, size, draw]);
   useEffect(() => onBitmapLoaded(draw), [draw]);
   useEffect(() => useTextEdit.subscribe((t, q) => { if (t.id !== q.id) draw(); }), [draw]);
 
@@ -108,7 +111,7 @@ export function VectorCanvas() {
     if (!vp || !d) return;
     const b = artboardBounds(d);
     const zoom = Math.min((vp.clientWidth - 120) / b.width, (vp.clientHeight - 120) / b.height, 2);
-    useApp.getState().setView({ zoom, panX: (vp.clientWidth - b.width * zoom) / 2 - b.x * zoom, panY: (vp.clientHeight - b.height * zoom) / 2 - b.y * zoom, fitted: true });
+    useApp.getState().setView({ rot: 0, zoom, panX: (vp.clientWidth - b.width * zoom) / 2 - b.x * zoom, panY: (vp.clientHeight - b.height * zoom) / 2 - b.y * zoom, fitted: true });
   }, []);
   useEffect(() => { if (doc && useApp.getState().wsUi[workspace].view.fitted) fit(); }, [doc?.id, doc?.width, doc?.height, doc?.artboards.length, workspace, size, fit]);
   useEffect(() => {
@@ -125,8 +128,8 @@ export function VectorCanvas() {
   }, [doc]);  
 
   const toDoc = (e: { clientX: number; clientY: number }): Pt => {
-    const r = viewport.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left - view.panX) / view.zoom, y: (e.clientY - r.top - view.panY) / view.zoom };
+    const q = viewPoint(e, viewport.current!, view.rot);
+    return { x: (q.x - view.panX) / view.zoom, y: (q.y - view.panY) / view.zoom };
   };
   const toScr = (p: Pt): Pt => ({ x: p.x * view.zoom + view.panX, y: p.y * view.zoom + view.panY });
   const scrDist = (a: Pt, b: Pt) => Math.hypot((a.x - b.x) * view.zoom, (a.y - b.y) * view.zoom);
@@ -154,9 +157,9 @@ export function VectorCanvas() {
     const vp = viewport.current; if (!vp) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const st = useApp.getState(); const vw = st.wsUi[st.workspace].view; const r = vp.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) zoomAt(zoomFactor(e), e.clientX - r.left, e.clientY - r.top);
-      else { const [dx, dy] = wheelDelta(e); st.setView({ panX: vw.panX - dx, panY: vw.panY - dy, fitted: false }); }
+      const st = useApp.getState(); const vw = st.wsUi[st.workspace].view;
+      if (e.ctrlKey || e.metaKey) { const q = viewPoint(e, vp, vw.rot); zoomAt(zoomFactor(e), q.x, q.y); }
+      else { const [dx, dy] = wheelDelta(e); const q = viewDelta(dx, dy, vw.rot); st.setView({ panX: vw.panX - q.x, panY: vw.panY - q.y, fitted: false }); }
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
@@ -228,7 +231,7 @@ export function VectorCanvas() {
   /** Asa de giro: un círculo sobre el centro superior de la caja de selección. */
   const rotateHandle = (): Pt | null => (selBox && tool === "move" ? toScr({ x: selBox.x + selBox.width / 2, y: selBox.y }) : null);
   const onRotateHandle = (scr: Pt) => { const h = rotateHandle(); return !!h && Math.hypot(h.x - scr.x, h.y - 26 - scr.y) <= 8; };
-  const scrOf = (e: { clientX: number; clientY: number }): Pt => { const r = viewport.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const scrOf = (e: { clientX: number; clientY: number }): Pt => viewPoint(e, viewport.current!, view.rot);
 
   /** Nodo bajo el cursor entre las capas seleccionadas. */
   const nodeAt = (p: Pt, onlySelected = false): NodeRef | null => {
@@ -380,8 +383,8 @@ export function VectorCanvas() {
       return;
     }
     if (d.kind === "measure") { const m = useMeasure.getState(); if (m.a) { let b = { x: p.x, y: p.y }; if (e.shiftKey) { const [sx, sy] = snap45(b.x - m.a.x, b.y - m.a.y); b = { x: m.a.x + sx, y: m.a.y + sy }; } m.set({ a: m.a, b }); } return; }
-    if (d.kind === "guide") { moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); snapRef.current = { x: null, y: null }; return; }
-    if (d.kind === "pan") { st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false }); return; }
+    if (d.kind === "guide") { moveGuideDrag(d, p, !view.rot && (d.axis === "x" ? scr.x < RULER : scr.y < RULER)); snapRef.current = { x: null, y: null }; return; }
+    if (d.kind === "pan") { const q = viewDelta(e.clientX - d.sx, e.clientY - d.sy, view.rot); st.setView({ panX: d.px + q.x, panY: d.py + q.y, fitted: false }); return; }
     if (d.kind === "textbox") {
       if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
       d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
@@ -578,8 +581,11 @@ export function VectorCanvas() {
     <div className="viewport vector-view" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursorPt(null)} onDoubleClick={onDoubleClick}>
       <canvas ref={canvas} className="vcanvas" style={{ width: "100%", height: "100%" }} />
-      <TextEditor view={view} showFrame={tool === "text" || tool === "move"} frameId={(() => { const l = v.sel.length === 1 ? doc.layers.find((x) => x.id === v.sel[0]) : null; return l?.kind === "text" ? l.id : null; })()} />
+      <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
+        <TextEditor view={view} showFrame={tool === "text" || tool === "move"} frameId={(() => { const l = v.sel.length === 1 ? doc.layers.find((x) => x.id === v.sel[0]) : null; return l?.kind === "text" ? l.id : null; })()} />
+      </div>
       <svg className="voverlay" width={size.w} height={size.h} data-testid="vector-overlay">
+        <g transform={view.rot ? `rotate(${view.rot} ${size.w / 2} ${size.h / 2})` : undefined}>
         {doc.artboards.map((ab) => {
           const p = toScr({ x: ab.x, y: ab.y });
           return (
@@ -643,8 +649,10 @@ export function VectorCanvas() {
         })}
         {marquee && (() => { const a = toScr(marquee); return <rect x={a.x} y={a.y} width={marquee.width * view.zoom} height={marquee.height * view.zoom} className="marquee" />; })()}
         {ghost && (() => { const a = toScr(ghost); return <rect x={a.x} y={a.y} width={ghost.width * view.zoom} height={ghost.height * view.zoom} className="marquee" />; })()}
+        </g>
       </svg>
-      {st_showRulers && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} free />}
+      <RotationChip rot={view.rot} />
+      {st_showRulers && !view.rot && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} free />}
       <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.artboards.length} mesa{doc.artboards.length === 1 ? "" : "s"}</span>
         <span>{cursorPt ? `${cursorPt.x}, ${cursorPt.y}` : ""}</span>

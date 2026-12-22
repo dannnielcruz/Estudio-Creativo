@@ -2,8 +2,10 @@ import { useEffect, type RefObject } from "react";
 import { PalmGuard, kindOf } from "./penInput";
 import { useTouch } from "./touchStore";
 import { isSynthetic } from "./gestures";
+import { ROTATE_THRESHOLD, rotateAbout, snapAngle } from "../viewRotate";
 
-export interface View { zoom: number; panX: number; panY: number }
+/** `rot` solo llega de los lienzos que admiten girar la vista (Foto y Vector). */
+export interface View { zoom: number; panX: number; panY: number; rot?: number }
 export const MIN_ZOOM = 0.02, MAX_ZOOM = 32;
 
 interface Pt { x: number; y: number }
@@ -15,7 +17,10 @@ export interface TapResult { tap: number }
  */
 export class TouchNav {
   private pts = new Map<number, Pt>();
-  private anchor: { c: Pt; dist: number; view: View } | null = null;
+  private anchor: { c: Pt; dist: number; angle: number; view: View } | null = null;
+  private twisting = false; private offset = 0;
+  /** Centro del visor, alrededor del cual gira la vista. */
+  center: Pt = { x: 0, y: 0 };
   private maxN = 0; private t0 = 0; private travel = 0;
   get count() { return this.pts.size; }
   has(id: number) { return this.pts.has(id); }
@@ -25,10 +30,14 @@ export class TouchNav {
     const a = [...this.pts.values()]; if (a.length < 2) return 0;
     return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
   }
-  private reanchor(view: View) { this.anchor = { c: this.centroid(), dist: this.spread(), view: { ...view } }; }
+  private angle(): number {
+    const a = [...this.pts.values()]; if (a.length < 2) return 0;
+    return (Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) * 180) / Math.PI;
+  }
+  private reanchor(view: View) { this.anchor = { c: this.centroid(), dist: this.spread(), angle: this.angle(), view: { ...view } }; }
 
   down(id: number, x: number, y: number, view: View, now: number) {
-    if (this.pts.size === 0) { this.maxN = 0; this.travel = 0; this.t0 = now; }
+    if (this.pts.size === 0) { this.maxN = 0; this.travel = 0; this.t0 = now; this.twisting = false; this.offset = 0; }
     this.pts.set(id, { x, y }); this.maxN = Math.max(this.maxN, this.pts.size);
     this.reanchor(view);
   }
@@ -40,7 +49,17 @@ export class TouchNav {
     const a = this.anchor; const c = this.centroid(); const d = this.spread();
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, a.dist > 0 && d > 0 ? a.view.zoom * (d / a.dist) : a.view.zoom));
     const k = zoom / a.view.zoom;
-    return { zoom, panX: c.x - (a.c.x - a.view.panX) * k, panY: c.y - (a.c.y - a.view.panY) * k };
+    const rot0 = a.view.rot;
+    let rot = rot0;
+    if (rot0 !== undefined && this.pts.size === 2) {
+      const turn = ((((this.angle() - a.angle + 180) % 360) + 360) % 360) - 180;
+      if (!this.twisting && Math.abs(turn) > ROTATE_THRESHOLD && d >= 80) { this.twisting = true; this.offset = Math.sign(turn) * ROTATE_THRESHOLD; }
+      if (this.twisting) rot = snapAngle(rot0 + turn - this.offset);
+    }
+    // El punto del documento bajo los dedos se queda bajo los dedos.
+    const u0 = rotateAbout(a.c, this.center, -(rot0 ?? 0)), u1 = rotateAbout(c, this.center, -(rot ?? 0));
+    const pan = { zoom, panX: u1.x - (u0.x - a.view.panX) * k, panY: u1.y - (u0.y - a.view.panY) * k };
+    return rot === undefined ? pan : { ...pan, rot };
   }
 
   /** Quita un dedo; si era el último y fue un toque breve de 2 o 3 dedos, devuelve cuántos. */
@@ -65,7 +84,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
     const el = ref.current; if (!el) return;
     const nav = new TouchNav(); const guard = new PalmGuard();
     let toolPtr: number | null = null; let lastTool = { x: 0, y: 0 };
-    const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); nav.center = { x: r.width / 2, y: r.height / 2 }; return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
     // El primer dedo ya había empezado a usar la herramienta: se suelta como un ratón antes de empezar el gesto.
     const release = () => {

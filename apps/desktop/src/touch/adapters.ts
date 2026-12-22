@@ -8,7 +8,7 @@ const tap = (n: number) => { const s = useApp.getState(); if (n === 2) s.undo();
 
 /** Foto y Vector (y los demás espacios con vista en `wsUi`). */
 export const appViewAdapter: NavAdapter = {
-  get: () => { const s = useApp.getState(); const v = s.wsUi[s.workspace].view; return { zoom: v.zoom, panX: v.panX, panY: v.panY }; },
+  get: () => { const s = useApp.getState(); const v = s.wsUi[s.workspace].view; const rotates = s.workspace === "foto" || s.workspace === "vector"; return { zoom: v.zoom, panX: v.panX, panY: v.panY, ...(rotates ? { rot: v.rot ?? 0 } : {}) }; },
   set: (v) => useApp.getState().setView({ ...v, fitted: false }),
   onTap: tap,
 };

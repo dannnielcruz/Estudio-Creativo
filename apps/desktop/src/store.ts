@@ -35,7 +35,7 @@ export interface ToolOptions {
   autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
 }
 
-export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean }
+export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean; /** Giro de la vista en grados; no se guarda ni se exporta. */ rot?: number }
 
 /** Estado de interfaz que se conserva por espacio de trabajo. */
 export interface WorkspaceUi { tool: ToolId; view: ViewState }

@@ -46,3 +46,11 @@ Cada bloque lleva su E2E y su captura a 1480×924 (Galaxy Tab S9 Ultra).
 Comprobado solo en emulación (E2E `e2e/tablet-diseno.spec.ts`). Falta probar en la tablet: presión e inclinación reales del S Pen, rechazo de la palma, pulsación larga del sistema y el paso a DeX.
 
 Tras la revisión: «⋯» queda fijo al final del riel, intercambiar colores tiene su propia zona, el riel de UI/Web se aparta del tirador, el cronómetro de Motion tiene aire y ☰ ofrece las mismas exportaciones que el escritorio. Inventario y contraste: [diseno/inventario-tablet.md](diseno/inventario-tablet.md).
+
+## Girar la vista con dos dedos (Foto y Vector)
+
+- Dos dedos sobre el lienzo acercan, desplazan y giran. El giro empieza a partir de 10° (un pellizco normal no tuerce la vista) y se pega a 0° a menos de 5°.
+- Con la vista girada aparece un botón con el ángulo que la devuelve a 0°; «Ajustar» también endereza.
+- Es solo de pantalla: no cambia el documento ni la exportación. Las reglas se ocultan mientras está girada; las guías giran con el contenido.
+- No aplica en Revelado (ya tiene enderezar), Video y Motion (el encuadre es el de salida), UI/Web, Contenido ni Marca.
+- Sin probar en la tablet real.

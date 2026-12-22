@@ -21,6 +21,15 @@
   /* Radios: 10 / 14 / 18 (+ pastilla) */
   --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
   --radius: var(--r-md);
+  /* Forma: capa de controles en píldora (radio = mitad de la altura); superficies de contenido con esquinas amplias.
+     Radios concéntricos: radio interior = radio exterior − relleno (ver --r-in()). */
+  --r-control: var(--r-pill);   /* barras, rail, botones, chips, selectores, campos, íconos (círculo) */
+  --r-island: 22px;             /* menús, popovers, diálogos pequeños */
+  --r-card: 24px;               /* paneles, tarjetas, diálogos */
+  --r-tile: 26px;               /* tarjetas grandes del bento */
+  --pad-island: 6px;            /* relleno de un menú/isla: los ítems usan --r-island − 6 = 16 */
+  --r-in-island: calc(var(--r-island) - var(--pad-island));
+  --r-in-card: calc(var(--r-card) - var(--sp-3)); /* ventanas anidadas en un panel: 24 − 12 = 12 */
 
   /* Áreas de acierto: mínimo 28px */
   --hit-min: 28px; --h-sm: 28px; --h-md: 34px; --h-lg: 40px;

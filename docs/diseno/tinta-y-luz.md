@@ -64,3 +64,9 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Microinteracciones:** brillo al terminar de guardar, ícono de Exportar que late, rebote suave de la fila de una capa soltada (Foto y Vector).
 - **Recientes vivos:** cada reciente guarda `modes` (`recentModes.ts`; metadatos locales, no el .estudio) y al pasar el cursor recorre esos modos con su color.
 - Con `prefers-reduced-motion` no hay rebote, latido ni giro.
+
+## Forma: píldora y radios concéntricos
+
+- **Capa de controles en píldora** (`--r-control: 999px`): barra superior, barra de opciones, barra de herramientas, pestañas de documento, botones, íconos (círculo), chips, segmentados, selectores y campos. Rectángulo con esquinas redondeadas no cumple.
+- **Superficies de contenido con esquinas amplias:** `--r-card` 24 (paneles, tarjetas, diálogos), `--r-tile` 26 (tarjetas de Inicio), `--r-island` 22 (menús y popovers).
+- **Concéntricos:** radio interior = radio exterior − relleno. Menús: 22 − 6 = 16 (`--r-in-island`); ventanas anidadas en un panel: 24 − 12 = 12 (`--r-in-card`). Ningún radio suelto por componente: usar estos tokens.

@@ -129,7 +129,7 @@
 
 /* Exportar */
 .vid-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(20, 16, 12, .38); backdrop-filter: blur(6px); }
-.vid-dialog { width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); background: var(--glass-strong); backdrop-filter: var(--blur); border-radius: var(--r-xl); box-shadow: var(--island-shadow), var(--shadow-lg); animation: menu-in var(--t-select) var(--ease-out); }
+.vid-dialog { width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); background: var(--glass-strong); backdrop-filter: var(--blur); border-radius: var(--r-card); box-shadow: var(--island-shadow), var(--shadow-lg); animation: menu-in var(--t-select) var(--ease-out); }
 .vid-dialog h2 { margin: 0; font-size: var(--fs-xl); }
 .vid-dialog-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 .vid-progress { position: relative; height: 34px; border-radius: var(--r-pill); background: var(--surface2); overflow: hidden; }

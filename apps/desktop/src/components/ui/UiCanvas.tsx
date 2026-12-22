@@ -109,7 +109,7 @@ export function UiCanvas() {
     el.addEventListener("wheel", onWheel, { passive: false }); return () => el.removeEventListener("wheel", onWheel);
   }, []);
   useEffect(() => {
-    const dn = (e: KeyboardEvent) => { if (e.code === "Space" && !["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) { space.current = true; e.preventDefault(); } };
+    const dn = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e.target, e)) { space.current = true; e.preventDefault(); } };
     const up = (e: KeyboardEvent) => { if (e.code === "Space") space.current = false; };
     window.addEventListener("keydown", dn); window.addEventListener("keyup", up); return () => { window.removeEventListener("keydown", dn); window.removeEventListener("keyup", up); };
   }, []);
@@ -412,4 +412,5 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   );
 }
 import { patchByRid } from "@estudio/document";
+import { typing } from "../../shortcuts/keys";
 const patchRid = (u: UiData, id: string, text: string) => patchByRid(u, id, { text });

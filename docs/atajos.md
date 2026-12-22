@@ -13,6 +13,10 @@
 - **Imán al borde del lienzo**: `⌘⇧;` (Foto y Vector).
 - **Transformación libre**: `⌘Z` / `⇧⌘Z` deshacen y rehacen sus pasos mientras está abierta.
 
+## Con el foco en un control
+
+Solo los campos donde se escribe se quedan con todo el teclado. Con el foco en un deslizador, una casilla o una lista, los atajos siguen funcionando; y al tocar el lienzo se suelta el campo usado antes (`typing` y `releaseFieldFocus` en `shortcuts/keys.ts`). En Android no hay menú nativo, así que Ctrl+N, O y S los atiende la propia app.
+
 ## Cómo añadir un atajo
 
 1. Añade una fila en `apps/desktop/src/shortcuts/defs.ts` (`ws`, `group`, `label`, `keys`). Con `run` la atiende el despachador central; sin `run` la atiende el propio espacio y solo se lista.

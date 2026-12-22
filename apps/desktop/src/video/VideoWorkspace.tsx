@@ -14,12 +14,13 @@ import {
   deleteSelected, toggleMarker, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo,
 } from "./videoStore";
 import "./video.css";
+import { typing } from "../shortcuts/keys";
 
 function useVideoKeys() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) && !(t as HTMLInputElement).type?.match(/range|checkbox/)) return;
+      if (typing(t, e)) return;
       const st = useApp.getState(); if (st.screen !== "editor" || st.workspace !== "video") return;
       const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && k === "d") { e.preventDefault(); duplicateSelected(); return; }

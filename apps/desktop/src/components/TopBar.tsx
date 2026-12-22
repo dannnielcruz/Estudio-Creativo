@@ -21,6 +21,8 @@ import { usePen } from "../pen/penStore";
 import { runningInTauri } from "../platform";
 import { TouchDock } from "../touch/TouchDock";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
+import { useVideo } from "../video/videoStore";
+import { runExport } from "./MotionPanels";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
 function useSwitcherPill(activeId: string | null, layoutKey = "") {
@@ -188,6 +190,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               ]} /></span>
             )}
             <span className="tb-file tb-wrap"><Menu primary trigger={<><span className={"beat-ico" + (beat ? " on" : "")}><Icon name="download" size={16} /></span> Exportar</>} items={[
+              ...(workspace === "video" ? [{ label: "Video (MP4)…", onClick: () => useVideo.getState().set({ exportOpen: true }), testid: "export-video" }] : []),
+              ...(workspace === "motion" ? [{ label: "Animación (video, GIF, Lottie)", onClick: () => void runExport(), testid: "export-anim" }] : []),
               { label: "PNG (con transparencia)", onClick: () => doExport("png") },
               { label: "JPG (más ligero)", onClick: () => doExport("jpg") },
               { label: "Para web: WebP, calidad y escala…", onClick: () => usePhotoDialog.getState().open("exportWeb"), testid: "export-web" },

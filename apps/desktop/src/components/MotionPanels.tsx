@@ -345,7 +345,7 @@ export function ExportSection() {
           </select>
         </label>}
         {busy === null
-          ? <button className="btn primary" onClick={() => void runExport()} data-act="export-motion"><Icon name="download" size={15} /> Exportar {EXPORT_INFO[kind].label}</button>
+          ? <button className="btn" onClick={() => void runExport()} data-act="export-motion"><Icon name="download" size={15} /> Exportar {EXPORT_INFO[kind].label}</button>
           : <div className="mo-progress"><div style={{ width: `${Math.round(busy * 100)}%` }} /><button className="btn sm" onClick={() => { if (exportCtl) exportCtl.cancelled = true; }}>Cancelar</button></div>}
       </div>
     </Section>

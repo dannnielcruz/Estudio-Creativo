@@ -40,7 +40,7 @@ function MotionOptions() {
       <button className={"btn sm" + (onion.on ? " primary" : "")} aria-pressed={onion.on} onClick={() => setOnion({ on: !onion.on })} title="Muestra fotogramas anteriores (rojo) y siguientes (verde)" data-act="onion"><Icon name="onion" size={14} /> Papel cebolla</button>
       <span className="hint small">{comp.name} · {comp.fps} fps · {comp.duration}s</span>
       <span className="grow" />
-      <button className="btn sm primary" disabled={busy !== null} onClick={() => void runExport()}><Icon name="download" size={14} /> {busy !== null ? `Exportando ${Math.round(busy * 100)}%` : `Exportar ${EXPORT_INFO[kind].label}`}</button>
+      <button className="btn sm" disabled={busy !== null} onClick={() => void runExport()}><Icon name="download" size={14} /> {busy !== null ? `Exportando ${Math.round(busy * 100)}%` : `Exportar ${EXPORT_INFO[kind].label}`}</button>
     </div>
   );
 }

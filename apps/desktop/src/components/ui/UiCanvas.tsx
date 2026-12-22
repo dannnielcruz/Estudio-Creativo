@@ -300,13 +300,19 @@ export function UiCanvas() {
           {showRulers && <GuideLines guides={doc?.guides ?? []} zoom={zoom} />}
           <g dangerouslySetInnerHTML={{ __html: markup.body }} />
           {/* nombres de las pantallas */}
-          {layouts.map((l) => (
-            <g key={"lb" + l.id} className="frame-label" onPointerDown={(e) => { e.stopPropagation(); if (tool === "move") setSel([l.id]); }} style={{ cursor: "pointer" }}>
-              <text x={l.ax} y={l.ay - 8 * k} fontSize={12 * k} fontWeight={600} fill={sel.includes(l.id) ? accent : "var(--muted)"}>
-                {l.node.componentId ? "◆ " : ""}{l.node.name}{l.node.flowStart && mode === "prototype" ? "  ▶ inicio" : ""}
-              </text>
-            </g>
-          ))}
+          {layouts.map((l) => {
+            const full = (l.node.componentId ? "◆ " : "") + l.node.name + (l.node.flowStart && mode === "prototype" ? "  ▶ inicio" : "");
+            // El nombre no pasa del ancho de su marco (≈6,8 px por letra en pantalla), así no se encima con el vecino.
+            const max = Math.floor(l.w / (6.8 * k));
+            return (
+              <g key={"lb" + l.id} className="frame-label" onPointerDown={(e) => { e.stopPropagation(); if (tool === "move") setSel([l.id]); }} style={{ cursor: "pointer" }}>
+                <title>{full}</title>
+                <text x={l.ax} y={l.ay - 8 * k} fontSize={12 * k} fontWeight={600} fill={sel.includes(l.id) ? accent : "var(--muted)"}>
+                  {full.length <= max ? full : max > 3 ? full.slice(0, max - 1).trimEnd() + "…" : l.node.componentId ? "◆" : ""}
+                </text>
+              </g>
+            );
+          })}
           {/* padding y espacio de auto layout */}
           {mode === "design" && single && single.node.layout && !single.rn.inInstance && (() => {
             const L = single.node.layout; const x = single.ax, y = single.ay; const kids = single.children;

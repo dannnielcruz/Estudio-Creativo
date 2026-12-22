@@ -137,7 +137,8 @@ export const empieza: Course = {
       setup: withSunset(),
       steps: [
         {
-          id: "name", via: "menu",
+          id: "name",
+          via: "menu",
           touch: "La barra de la tablet no muestra el nombre: se pide al guardar desde ☰.",
           sayTouch: "En tablet el nombre del proyecto se elige al guardar. Toca «Ya lo hice» para seguir.",
           say: "Cambia el nombre del proyecto en la barra de arriba por el tuyo.",

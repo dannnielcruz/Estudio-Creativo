@@ -200,3 +200,55 @@ test.describe("escuela: avanzado", () => {
     ).toBe(2);
   });
 });
+
+test.describe("escuela: cursos avanzados por modo", () => {
+  const start = async (page: any, id: string) => {
+    await page.getByTestId("school-open").click();
+    await page.getByTestId(`lesson-${id}`).click();
+    await page.getByTestId("school-start").click();
+  };
+  const say = (page: any) => page.getByTestId("teacher-say");
+
+  test("Catálogo detecta estrellas, marca y palabra clave", async ({ page }) => {
+    const errors = await boot(page);
+    await start(page, "rev-catalogo");
+    await expect(say(page)).toContainText("cinco estrellas");
+    await page.locator('[data-rating="5"]').click();
+    await expect(say(page)).toContainText("elegida", { timeout: 5000 });
+    await page.locator('[data-flag="pick"]').click();
+    await expect(say(page)).toContainText("palabra clave", { timeout: 5000 });
+    await page.getByTestId("cat-tag-input").fill("mar");
+    await page.getByTestId("cat-tag-input").press("Enter");
+    await expect(page.getByTestId("teacher")).toContainText("Lección completa!", { timeout: 5000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("Páginas y deshacer en la lección de gestos", async ({ page }) => {
+    await boot(page);
+    await start(page, "doc-paginas");
+    await expect(say(page)).toContainText("Documento");
+    await page.getByRole("button", { name: "Listo, siguiente" }).click();
+    await page.getByRole("tab", { name: "Documento" }).click();
+    await page.getByTestId("page-add").click();
+    await expect(say(page)).toContainText("Duplica", { timeout: 5000 });
+    await page.getByTestId("page-copy").click();
+    await expect(page.getByTestId("teacher")).toContainText("Lección completa!", { timeout: 5000 });
+  });
+
+  test("Símbolos detecta crear e insertar", async ({ page }) => {
+    await boot(page);
+    await start(page, "vec-simbolos");
+    await expect(say(page)).toContainText("círculo");
+    await page.evaluate(async () => {
+      const app = (window as any).__studio.useApp.getState();
+      const v: any = await import(/* @vite-ignore */ "/src/vectorStore.ts");
+      v.useVector.setState({ sel: [app.doc.layers.find((l: any) => l.kind === "path").id] });
+    });
+    await page.getByRole("button", { name: "Listo, siguiente" }).click();
+    await expect(say(page)).toContainText("Símbolos");
+    await page.locator('[data-act="make-symbol"]').click();
+    await expect(say(page)).toContainText("instancia", { timeout: 5000 });
+    await page.locator('[data-act="place-symbol"]').click();
+    await expect(page.getByTestId("teacher")).toContainText("Lección completa!", { timeout: 5000 });
+  });
+});

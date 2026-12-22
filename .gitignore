@@ -7,3 +7,4 @@ playwright-report
 test-results
 perf/results/*
 !perf/results/.gitkeep
+estudio-mcp/

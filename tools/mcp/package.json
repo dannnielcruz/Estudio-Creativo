@@ -1,0 +1,20 @@
+{
+  "name": "@estudio/mcp",
+  "private": true,
+  "type": "module",
+  "description": "Servidor MCP local (solo desarrollo) para que Claude maneje Estudio Creativo en un navegador sin ventana.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@estudio/document": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "playwright-core": "1.63.0",
+    "vite": "^8.4.4",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "estudio": {
+      "command": "node",
+      "args": ["tools/mcp/src/server.mjs", "--carpeta", "${ESTUDIO_CARPETA:-estudio-mcp}"]
+    }
+  }
+}

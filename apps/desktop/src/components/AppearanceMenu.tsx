@@ -10,9 +10,9 @@ const SWATCH: Record<AccentTheme, string[]> = {
   neon: ["#1569f9", "#ffb83d", "#3dffe8", "#b866ff", "#ff3d9e"],
 };
 
-/** Apariencia: tema de acento de los modos, tinte tenue del modo y sonidos (apagados por defecto). */
+/** Apariencia: tema de acento de los modos, tinte tenue del modo, sonidos (apagados por defecto) y movimiento reducido. */
 export function AppearanceMenu() {
-  const { accent, tint, sounds, set } = useAppearance();
+  const { accent, tint, sounds, reduceMotion, set } = useAppearance();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -26,7 +26,7 @@ export function AppearanceMenu() {
   }, [open]);
   return (
     <div className="menu appearance" ref={wrap} data-open={open}>
-      <button className="icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} data-testid="appearance-open" title={open ? undefined : "Apariencia: colores, tinte y sonidos"} aria-label="Apariencia" onClick={() => setOpen(!open)}>
+      <button className="icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} data-testid="appearance-open" title={open ? undefined : "Apariencia: colores, tinte, sonidos y movimiento"} aria-label="Apariencia" onClick={() => setOpen(!open)}>
         <Icon name="palette" />
       </button>
       <div className="menu-pop appearance-pop" id={id} role="dialog" aria-label="Apariencia" data-open={open} hidden={!open}>
@@ -44,6 +44,9 @@ export function AppearanceMenu() {
         </button>
         <button role="switch" aria-checked={sounds} className="switch-row" data-testid="sounds-toggle" onClick={() => { set({ sounds: !sounds }); if (!sounds) setTimeout(() => play("pop"), 30); }}>
           <span><strong>Sonidos sutiles</strong><small>Al cambiar de modo, guardar y exportar</small></span><i className="switch" aria-hidden />
+        </button>
+        <button role="switch" aria-checked={reduceMotion} className="switch-row" data-testid="motion-toggle" onClick={() => set({ reduceMotion: !reduceMotion })}>
+          <span><strong>Reducir movimiento</strong><small>Fundidos en lugar de desplazamientos y rebotes</small></span><i className="switch" aria-hidden />
         </button>
         <h3>Interfaz</h3>
         <div className="accent-options" role="radiogroup" aria-label="Interfaz" data-testid="layout-options">

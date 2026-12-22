@@ -22,7 +22,7 @@ export function PenNetDialog() {
         {dialog === "receive" && runningInTauri() && (
           <>
             <h3>Usar una tablet como tableta gráfica</h3>
-            <p>En la tablet abre Estudio, elige <b>Ventana → Usar esta tablet como tableta gráfica de otro equipo</b> y escribe:</p>
+            <p>En la tablet abre Estudio, elige el botón <b>Ventanas y pantallas</b> (barra superior) → <b>Usar esta tablet como tableta gráfica de otro equipo</b> y escribe:</p>
             {netInfo ? (
               <>
                 <p>Dirección: <b data-testid="pen-net-addr">{netInfo.addrs.join("  ·  ") || `(tu IP):${netInfo.port}`}</b></p>
@@ -39,7 +39,7 @@ export function PenNetDialog() {
         {dialog === "connect" && runningInTauri() && (
           <>
             <h3>Conectar con el equipo</h3>
-            <p>En la Mac o PC elige <b>Ventana → Recibir lápiz de una tablet por la red</b> y escribe aquí lo que muestra.</p>
+            <p>En la Mac o PC pulsa <b>Ventanas y pantallas</b> (barra superior) → <b>Recibir lápiz de una tablet por la red</b> y escribe aquí lo que muestra.</p>
             <label>Dirección <input data-testid="pen-net-input-addr" value={addr} placeholder="192.168.1.20:50123" onChange={(e) => setAddr(e.target.value)} /></label>
             <label>Código <input data-testid="pen-net-input-code" value={code} inputMode="numeric" maxLength={6} placeholder="000000" onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /></label>
             {err && <p role="alert" style={{ color: "var(--danger, #e5484d)" }}>{err}</p>}

@@ -48,3 +48,8 @@ Menú **Ventanas y pantallas** (ícono de capas en la barra superior):
 - Copiar entre proyectos: capas de Foto/Vector/Revelado. Mesas de UI, clips de Video y símbolos como objeto propio van en un bloque siguiente.
 - El arrastre entre ventanas compara posiciones de pantalla; con monitores de densidades distintas puede fallar el punto exacto: el menú «Enviar capas a…» siempre funciona.
 - Android: ventanas divididas (C1) y monitor externo (C2) pendientes de prueba en la tablet; `open_window` avisa que no está disponible.
+
+## Rechazo de palma en la superficie de tableta
+
+Dibuja un solo puntero a la vez. El lápiz manda sobre el dedo (un trazo de dedo en curso se anula), los contactos anchos
+se ignoran y, desde que se ve un lápiz, los dedos ya no dibujan hasta salir de la superficie (`PadFilter`).

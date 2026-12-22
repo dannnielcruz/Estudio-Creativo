@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
+import { reducedMotion } from "../anim/reduced";
 
-/** Prefiere movimiento reducido: sin desplazamientos ni escalas. */
-export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export { reducedMotion };
 
 /**
  * FLIP: anima (solo `transform`) los hijos con `data-flip="<id>"` de un contenedor cuando cambia su orden.

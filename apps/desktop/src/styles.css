@@ -349,7 +349,7 @@ label.opt { min-height:var(--hit-min); }
 .rec-pill { position:fixed; left:50%; bottom:var(--sp-4); transform:translateX(-50%); z-index:200; display:flex; align-items:center; gap:var(--sp-2); padding:6px 8px 6px 12px; background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-control); box-shadow:var(--island-shadow); font-size:13px; }
 .rec-dot { width:9px; height:9px; border-radius:50%; background:#e5484d; animation:rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity:.35; } }
-@media (prefers-reduced-motion: reduce) { .rec-dot { animation:none; } }
+:root[data-motion="reduced"] .rec-dot { animation:none; }
 
 /* Actualización de Android */
 .update-card { position:fixed; left:50%; bottom:calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60; width:min(460px,92vw); display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); padding:var(--sp-3) var(--sp-4); border-radius:var(--r-card); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); color:var(--text); }

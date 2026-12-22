@@ -292,6 +292,15 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return ["Zapfino Test Sans", "Ábaco Display"];
           case "take_pending_opens":
             return [];
+          // Tableta gráfica por red (simula src-tauri/src/pen_net.rs).
+          case "pen_net_listen":
+            return { port: 50123, code: "482913", addrs: ["192.168.1.20:50123"] };
+          case "pen_net_connect":
+            if (args.code !== "482913") throw "El código no coincide. Copia el que muestra el otro equipo.";
+            return null;
+          case "pen_net_send":
+          case "pen_net_stop":
+            return null;
           case "plugin:event|listen":
             return 1;
           case "plugin:event|unlisten":

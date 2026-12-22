@@ -1,3 +1,5 @@
+import { PalmGuard, type PtrLike } from "../touch/penInput";
+
 /** Entrada de lápiz entre pantallas (ADR 0056, bloques C y D). Mensajes pequeños y puros, independientes del transporte. */
 
 /** `x`,`y` van de 0 a 1 dentro de la superficie de dibujo; `p` es la presión; `tx`,`ty` la inclinación en grados. */
@@ -40,6 +42,42 @@ export function toPenEvent(
     type,
     t: now,
   };
+}
+
+/**
+ * Qué punteros dibujan en la superficie de la tableta (rechazo de palma). Solo uno a la vez; el lápiz manda sobre el
+ * dedo y, una vez visto un lápiz, el dedo (o la palma) ya no dibuja. Devuelve los eventos que hay que enviar.
+ */
+export class PadFilter {
+  private active: { id: number; type: string } | null = null;
+  private penSeen = false;
+  constructor(private palm: { note(e: PtrLike, now: number): void; blocks(e: PtrLike, now: number): boolean } = new PalmGuard()) {}
+  down(id: number, e: PtrLike, now: number): ("cancel-previous" | "down")[] {
+    this.note(e, now);
+    if (e.pointerType === "pen") {
+      const out: ("cancel-previous" | "down")[] = this.active && this.active.type !== "pen" ? ["cancel-previous"] : [];
+      if (this.active?.type === "pen") return [];
+      this.active = { id, type: "pen" };
+      return [...out, "down"];
+    }
+    if (this.active) return [];
+    if (e.pointerType === "touch" && (this.penSeen || this.palm.blocks(e, now))) return [];
+    this.active = { id, type: e.pointerType };
+    return ["down"];
+  }
+  /** `"move"` si es el puntero que dibuja, `"hover"` si es lápiz o ratón en el aire, `null` si se ignora. */
+  move(id: number, e: PtrLike, now: number): "move" | "hover" | null {
+    this.note(e, now);
+    if (this.active) return this.active.id === id ? "move" : null;
+    return e.pointerType === "touch" ? null : "hover";
+  }
+  /** Fin del puntero: `true` si era el que dibujaba. */
+  end(id: number): boolean {
+    if (this.active?.id !== id) return false;
+    this.active = null;
+    return true;
+  }
+  private note(e: PtrLike, now: number) { if (e.pointerType === "pen") this.penSeen = true; this.palm.note(e, now); }
 }
 
 /** Punto de pantalla donde cae el evento dentro del rectángulo de destino (mapeo absoluto, como una Wacom). */

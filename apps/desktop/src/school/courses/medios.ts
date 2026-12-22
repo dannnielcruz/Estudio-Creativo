@@ -59,6 +59,9 @@ export const vectorizar: Course = {
       steps: [
         {
           id: "trace",
+          touch: "☰ → «Capa» → «Vectorizar capa…» y aplica.",
+          sayTouch: "Con la capa «Logo» elegida, toca ☰ → Capa → Vectorizar capa… y acepta.",
+          via: "menu",
           say: "Con la capa «Logo» seleccionada, abre Capa → Vectorizar capa… y acepta.",
           hint: "Menú «Capa» → «Vectorizar capa…» → botón de aplicar.",
           done: added("path"),
@@ -72,8 +75,10 @@ export const vectorizar: Course = {
         },
         {
           id: "fill",
+          touch: "Toca una forma, abre el panel derecho y cambia «Relleno».",
+          via: "right",
           say: "Cambia el color de una de las formas.",
-          hint: "Selecciona una forma y cambia su «Relleno» en el panel.",
+          hint: "Selecciona una forma y cambia «Apariencia» → «Relleno» en el panel derecho.",
           done: (c) =>
             J(c.doc.layers.map((l) => (l.kind === "path" ? l.fill : null))) !==
             J(c.base.layers.map((l) => (l.kind === "path" ? l.fill : null))),
@@ -115,6 +120,8 @@ export const video: Course = {
       steps: [
         {
           id: "title",
+          touch: "Abre el panel izquierdo (pestaña del borde) → «Títulos» → «Título grande».",
+          via: "left",
           say: "Abre Títulos en el panel izquierdo y añade «Título grande» a la línea de tiempo.",
           hint: "Pestaña «Títulos» → elige «Título grande».",
           space: "video",
@@ -122,19 +129,24 @@ export const video: Course = {
         },
         {
           id: "two",
+          touch: "Panel izquierdo → «Títulos» → «Subtítulo».",
+          via: "left",
           say: "Añade un segundo título (por ejemplo, el subtítulo).",
           hint: "En «Títulos» elige «Subtítulo».",
           done: (c) => clips(c.doc).length >= 2 && clips(c.doc).length > clips(c.base).length,
         },
         {
           id: "fade",
+          touch: "Toca el clip, abre el panel derecho → «Fundidos».",
+          via: "right",
           say: "Selecciona un clip y sube su fundido de entrada en el inspector.",
           why: "Evita que el título aparezca de golpe.",
-          hint: "Haz clic en el clip y mueve «Fundido de entrada».",
+          hint: "Haz clic en el clip y en el panel derecho → «Fundidos» sube «Fundido de entrada».",
           done: (c) => clips(c.doc).some((k) => k.fadeIn > (clips(c.base).find((b) => b.id === k.id)?.fadeIn ?? 0)),
         },
         {
           id: "len",
+          touch: "Arrastra con el dedo el extremo derecho del bloque.",
           say: "Cambia la duración de un clip arrastrando su borde derecho.",
           hint: "Arrastra el extremo derecho del bloque en la línea de tiempo.",
           done: (c) =>
@@ -145,6 +157,8 @@ export const video: Course = {
         },
         {
           id: "export",
+          via: "menu",
+          touch: "☰ → «Archivo» → exportar video, o el botón «Exportar» sobre la vista.",
           say: "Abre Exportar para ver los formatos de salida.",
           hint: "Botón «Exportar» arriba a la derecha.",
           manual: true,
@@ -177,12 +191,15 @@ export const video: Course = {
       steps: [
         {
           id: "title",
+          touch: "Panel izquierdo → «Títulos» → «Título grande».",
+          via: "left",
           say: "Añade un título a la línea de tiempo (pestaña Títulos).",
           hint: "«Títulos» → «Título grande».",
           done: (c) => clips(c.doc).length > clips(c.base).length,
         },
         {
           id: "split",
+          touch: "Toca la regla de tiempo y luego «Cortar».",
           say: "Mueve el cabezal al medio del clip y pulsa Cortar (S).",
           hint: "Clic en la regla de tiempo y botón «Cortar».",
           target: '[data-testid="split"]',
@@ -190,6 +207,7 @@ export const video: Course = {
         },
         {
           id: "move",
+          touch: "Arrastra una pieza con el dedo.",
           say: "Arrastra una de las piezas para cambiar su posición.",
           hint: "Arrastra el bloque a la derecha.",
           done: (c) =>
@@ -232,13 +250,16 @@ export const motion: Course = {
       steps: [
         {
           id: "on",
+          touch: "Toca el círculo, abre el panel derecho → «Propiedades» y toca el cronómetro de Posición X.",
+          via: "right",
           say: "Activa el cronómetro de «Posición» de la forma para animarla.",
-          hint: "Selecciona el círculo y pulsa el ícono de cronómetro junto a Posición.",
+          hint: "Selecciona el círculo y pulsa el cronómetro junto a «Posición X».",
           space: "motion",
           done: (c) => keyCount(c.doc) > keyCount(c.base),
         },
         {
           id: "move",
+          touch: "Arrastra el cabezal a 2 s y mueve el círculo en la vista.",
           say: "Mueve el cabezal a otro momento y cambia la posición del círculo.",
           why: "Esto crea el segundo fotograma clave.",
           hint: "Arrastra el cabezal a 2 s y mueve el círculo en el lienzo.",
@@ -246,19 +267,23 @@ export const motion: Course = {
         },
         {
           id: "ease",
+          touch: "Toca el rombo y abre el panel derecho → «Suavizado».",
+          via: "right",
           say: "Selecciona un fotograma clave y cambia su suavizado.",
-          hint: "Clic en el rombo del fotograma → sección Suavizado → elige uno.",
+          hint: "Haz clic en el rombo del fotograma y usa la sección «Suavizado» del panel derecho.",
           done: eases,
         },
         {
           id: "play",
+          touch: "Toca ▶ en la línea de tiempo.",
           say: "Reproduce la animación con el botón de play.",
-          hint: "Botón ▶ en los controles del lienzo o barra espaciadora.",
+          hint: "Botón ▶ de la línea de tiempo o barra espaciadora.",
           manual: true,
           done: () => false,
         },
         {
           id: "export",
+          touch: "Toca «Exportar Video MP4» o ☰ para ver los formatos.",
           say: "Explora los formatos de exportación (GIF, Lottie, MP4).",
           hint: "Botón «Exportar».",
           manual: true,

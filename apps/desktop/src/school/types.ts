@@ -20,8 +20,13 @@ export interface Step {
   why?: string;
   /** Ayuda si se atora. */
   hint: string;
-  /** Selector CSS del control a resaltar. */
+  /** Selector CSS del control a resaltar; varias alternativas separadas por " | " (gana la primera visible). */
   target?: string;
+  /** Instrucción y pista para tablet (sin teclado; menús en ☰ y paneles en cajones). */
+  sayTouch?: string;
+  touch?: string;
+  /** Dónde está el control en tablet: el maestro resalta ☰ o la pestaña del cajón si el objetivo no se ve. */
+  via?: "menu" | "left" | "right";
   /** Espacio donde debe hacerse; si el alumno está en otro, el maestro lo avisa. */
   space?: WorkspaceId;
   /** No se puede detectar: el alumno confirma con «Listo». */

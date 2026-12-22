@@ -44,6 +44,7 @@ export const vector: Course = {
       steps: [
         {
           id: "rect",
+          touch: "Toca Formas y arrastra sobre el lienzo.",
           say: "Elige Formas (U) y dibuja un rectángulo.",
           hint: "Pulsa U, elige rectángulo en la barra de opciones y arrastra sobre el lienzo.",
           target: '[data-tool="shape"]',
@@ -51,20 +52,26 @@ export const vector: Course = {
         },
         {
           id: "two",
+          target: '[data-shape="ellipse"]',
+          touch: "En la barra de opciones toca «Elipse» y arrastra de nuevo.",
           say: "Dibuja una segunda forma, por ejemplo una elipse.",
           hint: "En la barra de opciones cambia el tipo de forma a elipse y arrastra de nuevo.",
           done: (c) => c.doc.layers.length >= 2,
         },
         {
           id: "fill",
+          touch: "Abre el panel derecho → «Apariencia» → color de «Relleno».",
+          via: "right",
           say: "Cambia el color de relleno de una forma en el panel derecho.",
-          hint: "Selecciona la forma y usa el cuadro de color de «Relleno».",
+          hint: "Selecciona la forma y en «Apariencia» → «Relleno» toca el cuadro de color.",
           done: changed((n, w) => n.kind === "path" && w.kind === "path" && J(n.fill) !== J(w.fill)),
         },
         {
           id: "stroke",
-          say: "Dale un contorno más grueso.",
-          hint: "En el panel, sube el grosor del «Trazo».",
+          touch: "Panel derecho → «Borde» → «Sólido» y sube el grosor.",
+          via: "right",
+          say: "Dale un borde más grueso.",
+          hint: "En «Apariencia» → «Borde» elige «Sólido» y sube el grosor.",
           done: changed((n, w) => n.kind === "path" && w.kind === "path" && n.strokeWidth > w.strokeWidth),
         },
       ],
@@ -90,6 +97,7 @@ export const vector: Course = {
       steps: [
         {
           id: "pen",
+          touch: "Toca la Pluma en la barra izquierda.",
           say: "Elige la Pluma (P).",
           hint: "Pulsa P o haz clic en la Pluma de la barra de herramientas.",
           target: '[data-tool="pen"]',
@@ -97,6 +105,7 @@ export const vector: Course = {
         },
         {
           id: "tri",
+          touch: "Toca tres puntos y vuelve a tocar el primero para cerrar.",
           say: "Dibuja un triángulo: haz tres clics y cierra sobre el primer punto.",
           hint: "Clic, clic, clic y de nuevo clic sobre el primer nodo para cerrar.",
           done: (c) =>
@@ -106,6 +115,8 @@ export const vector: Course = {
         },
         {
           id: "direct",
+          touch: "Es la segunda herramienta de la barra izquierda.",
+          sayTouch: "Cambia a Selección directa.",
           say: "Cambia a Selección directa (A).",
           hint: "Pulsa A.",
           target: '[data-tool="direct"]',
@@ -113,6 +124,7 @@ export const vector: Course = {
         },
         {
           id: "move",
+          touch: "Con la Selección directa, toca la forma y arrastra uno de sus nodos.",
           say: "Arrastra un nodo del triángulo para deformarlo.",
           hint: "Con A activo, haz clic en la forma para ver sus nodos y arrastra uno.",
           done: changed((n, w) => n.kind === "path" && w.kind === "path" && J(n.subpaths) !== J(w.subpaths)),
@@ -140,20 +152,26 @@ export const vector: Course = {
       steps: [
         {
           id: "all",
+          touch: "Con la Selección, arrastra desde un espacio vacío hasta cubrir las tres. También ☰ → Seleccionar → Todo.",
+          sayTouch: "Selecciona las tres formas arrastrando un recuadro que las rodee.",
           say: "Selecciona las tres formas (Ctrl/⌘ A con la herramienta Selección).",
           hint: "Elige la Selección (V) y pulsa Ctrl/⌘ A.",
           done: () => useVector.getState().sel.length >= 3,
         },
         {
           id: "align",
+          touch: "Toca ☰ → «Alinear» → «Centro vertical».",
+          via: "menu",
           say: "Alinéalas por el centro vertical con los botones de alinear.",
-          hint: "En el panel derecho, sección Alinear, elige centrar vertical.",
+          hint: "En el panel derecho, «Transformar y alinear», o en el menú Alinear elige «Centro vertical».",
           done: changed((n, w) => (n.y !== w.y || n.x !== w.x) && n.kind === "path"),
         },
         {
           id: "group",
+          touch: "Con las tres elegidas, toca «Agrupar» en la barra flotante.",
+          sayTouch: "Agrúpalas con el botón «Agrupar» que aparece sobre el lienzo.",
           say: "Agrúpalas con el botón Agrupar (Ctrl/⌘ G).",
-          hint: "Con las tres seleccionadas, pulsa «Agrupar» en la barra de opciones.",
+          hint: "Con las tres seleccionadas, pulsa Ctrl/⌘ G o el menú Objeto → Agrupar.",
           target: '[data-act="group"]',
           done: (c) => c.doc.layers.filter((l) => l.groupId).length >= 2,
         },
@@ -179,12 +197,16 @@ export const vector: Course = {
       steps: [
         {
           id: "circle",
+          touch: "Toca Formas, elige «Elipse» arriba y arrastra.",
+          sayTouch: "Dibuja una elipse con la herramienta Formas.",
+          target: '[data-tool="shape"]',
           say: "Dibuja un círculo con la herramienta Formas (U, elipse).",
-          hint: "Pulsa U, elige elipse y arrastra con Shift para un círculo perfecto.",
+          hint: "Pulsa U, elige Elipse en la barra de opciones y arrastra con Mayús para un círculo perfecto.",
           done: added("path"),
         },
         {
           id: "text",
+          touch: "Toca Texto, toca el lienzo y escribe.",
           say: "Escribe un texto con la herramienta Texto (T).",
           hint: "Pulsa T, haz clic y escribe.",
           target: '[data-tool="text"]',
@@ -192,6 +214,8 @@ export const vector: Course = {
         },
         {
           id: "path",
+          touch: "Elige el texto, abre el panel derecho y usa «Texto sobre trazado».",
+          via: "right",
           say: "En el panel del texto, elige el círculo como «Texto sobre trazado».",
           why: "El texto seguirá la curva.",
           hint: "Selecciona el texto y usa el desplegable «Texto sobre trazado».",

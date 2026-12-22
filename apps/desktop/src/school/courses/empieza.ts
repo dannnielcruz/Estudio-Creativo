@@ -53,10 +53,12 @@ export const empieza: Course = {
         },
         {
           id: "shape",
+          touch:
+            "Toca la herramienta Formas en la barra izquierda y arrastra con el dedo o el lápiz sobre la imagen. Si el dedo mueve la vista, cambia «Mover» a «Herramienta» arriba.",
           say: "Elige la herramienta Formas (U) y arrastra sobre la foto para dibujar un rectángulo.",
           why: "Las formas son capas: puedes moverlas y editarlas después.",
           hint: "Pulsa U, y arrastra con el ratón sobre la imagen.",
-          target: '[title^="Formas"]',
+          target: '[data-family="shape"]',
           space: "foto",
           done: added("shape"),
         },
@@ -87,19 +89,26 @@ export const empieza: Course = {
       steps: [
         {
           id: "open",
+          touch: "Toca el icono de la lupa en la barra superior.",
+          sayTouch: "Abre el buscador con la lupa de arriba.",
           say: "Abre el buscador con Ctrl/⌘ K.",
-          hint: "Pulsa Ctrl (o ⌘ en Mac) y K. También sirve el botón «Buscar» de arriba.",
+          hint: "Pulsa Ctrl (⌘ en Mac) y K o F. También sirve la lupa de la barra superior.",
           target: '[data-testid="search-open"]',
           done: () => usePalette.getState().open,
         },
         {
           id: "brush",
+          touch: "Escribe pincel y toca el resultado «Pincel».",
+          sayTouch: "Escribe «pincel» y toca el primer resultado.",
           say: "Escribe «pincel» y pulsa Enter para elegir esa herramienta.",
           hint: "Escribe pincel, comprueba que el primer resultado dice Pincel y pulsa Enter.",
           done: (c) => c.tool === "brush" && !usePalette.getState().open,
         },
         {
           id: "move",
+          target: '[data-tool="move"]',
+          touch: "Es la primera herramienta de la barra izquierda. Con teclado conectado también funciona la V.",
+          sayTouch: "Ahora toca la herramienta Mover.",
           say: "Ahora cambia a Mover con el atajo V.",
           why: "Un atajo es más rápido que ir a buscar el botón.",
           hint: "Con el foco en el lienzo (no en un campo de texto), pulsa la tecla V.",
@@ -128,7 +137,9 @@ export const empieza: Course = {
       setup: withSunset(),
       steps: [
         {
-          id: "name",
+          id: "name", via: "menu",
+          touch: "La barra de la tablet no muestra el nombre: se pide al guardar desde ☰.",
+          sayTouch: "En tablet el nombre del proyecto se elige al guardar. Toca «Ya lo hice» para seguir.",
           say: "Cambia el nombre del proyecto en la barra de arriba por el tuyo.",
           hint: "Haz clic en el nombre junto a los botones, escribe otro y pulsa Enter.",
           target: ".doc-name",
@@ -136,18 +147,25 @@ export const empieza: Course = {
         },
         {
           id: "layer",
+          touch: "Toca Formas en la barra izquierda y arrastra sobre la imagen.",
+          target: '[data-family="shape"]',
           say: "Añade una forma (U) para tener algo que conservar.",
           hint: "Pulsa U y arrastra sobre la imagen.",
           done: added("shape"),
         },
         {
           id: "opacity",
+          touch: "Abre el panel de la derecha (pestaña del borde) y mueve «Opacidad».",
+          via: "right",
           say: "Baja la opacidad de la capa nueva en el panel de la derecha.",
           hint: "Selecciona la capa en el panel de capas y mueve el control de opacidad.",
           done: changed((n, w) => n.opacity < w.opacity),
         },
         {
           id: "export",
+          via: "menu",
+          touch: "Toca ☰ arriba; en «Archivo» elige «Exportar · PNG».",
+          sayTouch: "Abre ☰ → Archivo → Exportar · PNG.",
           say: "Abre el menú Exportar y elige PNG.",
           why: "Así se crea la imagen final para compartir.",
           hint: "Botón «Exportar» arriba a la derecha → PNG.",

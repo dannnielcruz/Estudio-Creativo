@@ -44,24 +44,31 @@ export const revelado: Course = {
       steps: [
         {
           id: "exp",
+          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Exposición» hacia la derecha.",
+          via: "right",
           say: "Sube la Exposición para dar más luz a la foto.",
           hint: "Panel derecho → deslizador «Exposición» hacia la derecha.",
           done: moved("exposure", 1),
         },
         {
           id: "con",
+          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Contraste» hacia la derecha.",
+          via: "right",
           say: "Sube el Contraste para dar más fuerza.",
           hint: "Deslizador «Contraste» hacia la derecha.",
           done: moved("contrast", 1),
         },
         {
           id: "sha",
+          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Sombras» hacia la derecha.",
+          via: "right",
           say: "Levanta las Sombras para recuperar detalle en las zonas oscuras.",
           hint: "Deslizador «Sombras» hacia la derecha.",
           done: moved("shadows", 1),
         },
         {
           id: "cmp",
+          touch: "Toca «Antes» o «Dividido» en la barra de arriba.",
           say: "Compara con el original usando el botón de antes/después.",
           hint: "Usa «Antes» o «Dividido» en la barra superior del lienzo.",
           done: () => useDevelop.getState().compare !== "after",
@@ -89,20 +96,26 @@ export const revelado: Course = {
       steps: [
         {
           id: "temp",
+          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Temperatura» hacia la derecha.",
+          via: "right",
           say: "Calienta la foto subiendo la Temperatura.",
           hint: "Deslizador «Temperatura» hacia la derecha.",
           done: moved("temperature", 1),
         },
         {
           id: "vib",
+          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Viveza» hacia la derecha.",
+          via: "right",
           say: "Sube la Viveza para recuperar color.",
           hint: "Deslizador «Viveza» hacia la derecha.",
           done: moved("vibrance", 1),
         },
         {
           id: "vig",
+          touch: "Panel derecho → «Efectos» → «Viñeteado».",
+          via: "right",
           say: "Añade un viñeteado suave para llevar la mirada al centro.",
-          hint: "Busca «Viñeteado» (efectos) y muévelo.",
+          hint: "Panel derecho → «Efectos» → «Viñeteado».",
           done: (c) => adj(c.doc).vignette !== (adj(c.base).vignette ?? 0),
         },
       ],
@@ -128,6 +141,8 @@ export const revelado: Course = {
       steps: [
         {
           id: "curve",
+          touch: "Abre el panel derecho → «Curvas»; toca la línea y arrastra el punto.",
+          via: "right",
           say: "Abre las Curvas y arrastra un punto para formar una «S» suave.",
           hint: "Panel derecho → Curvas: haz clic en la línea para crear un punto y arrástralo.",
           done: (c) =>
@@ -135,15 +150,19 @@ export const revelado: Course = {
         },
         {
           id: "hsl",
-          say: "En Color por bandas, sube la saturación de los naranjas.",
-          hint: "Sección HSL → pestaña Saturación → deslizador Naranja.",
+          touch: "Panel derecho → «Mezclador de color» → Saturación → Naranja.",
+          via: "right",
+          say: "En el Mezclador de color, sube la saturación de los naranjas.",
+          hint: "Panel derecho → «Mezclador de color» → Saturación → Naranja.",
           done: (c) => J(adj(c.doc).hsl) !== J(adj(c.base).hsl),
         },
         {
           id: "preset",
+          touch: "Panel derecho → «Preajustes»: escribe un nombre y toca Guardar.",
+          via: "right",
           say: "Guarda tus ajustes como preajuste para reutilizarlos.",
           why: "Así aplicas tu «look» a otras fotos con un clic.",
-          hint: "En la sección de preajustes, escribe un nombre y pulsa Guardar.",
+          hint: "Panel derecho → «Preajustes»: escribe un nombre y pulsa Guardar.",
           done: () => useDevelop.getState().presets.length > 0,
         },
       ],

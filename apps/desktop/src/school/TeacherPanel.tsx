@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { useApp } from "../store";
+import { useTouch } from "../touch/touchStore";
+import { pulseTarget } from "./target";
 import { useSchool } from "./schoolStore";
 import { COURSES, allLessons, findLesson } from "./courses";
 import { workspaceById } from "../workspaces";
@@ -13,13 +15,15 @@ export function TeacherPanel() {
   const step = f && run && !run.finished ? f.lesson.steps[run.step] : null;
 
   // Resalta el control del paso con un pulso mientras no se cumpla.
+  const isTouch = useTouch((s) => s.isTouch);
   const target = step?.target;
+  const via = step?.via;
   const show = !!run && run.hintShown && !run.stepDone;
   useEffect(() => {
-    if (!target || !show) return;
+    if (!show || (!target && !(isTouch && via))) return;
     let el: Element | null = null;
     const find = () => {
-      const n = document.querySelector(target);
+      const n = pulseTarget(target, via, isTouch);
       if (n !== el) {
         el?.classList.remove("school-pulse");
         el = n;
@@ -32,7 +36,7 @@ export function TeacherPanel() {
       clearInterval(t);
       el?.classList.remove("school-pulse");
     };
-  }, [target, show]);
+  }, [target, via, show, isTouch]);
 
   if (!run || !f) return null;
   const { lesson, course } = f;
@@ -122,13 +126,13 @@ export function TeacherPanel() {
         ))}
       </div>
       <p className="say" data-testid="teacher-say">
-        {step.say}
+        {(isTouch && step.sayTouch) || step.say}
       </p>
       {step.why && <p className="why">{step.why}</p>}
       {wrongSpace && <p className="warn">Este paso es en {workspaceById(step.space!).label}. Cámbialo arriba.</p>}
       {run.hintShown && (
         <p className="hint-box" data-testid="teacher-hint">
-          <b>Pista.</b> {step.hint}
+          <b>Pista.</b> {(isTouch && step.touch) || step.hint}
         </p>
       )}
       {run.stepDone && (

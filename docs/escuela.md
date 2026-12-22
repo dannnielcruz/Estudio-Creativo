@@ -54,4 +54,8 @@ Comandos `escuela.*`: abrir la escuela, continuar, y un comando por lección («
 - Las lecciones de teoría de color/composición son texto + ejercicio; sin diagramas animados todavía.
 - Sin voz ni video; los textos están solo en español.
 
-> Estado (2026-12-18): bloque 4 (Foto avanzado, atajos, video con medios de práctica, detección real en Vector/Revelado) está en la rama `claude/project-thread-olbnv4`, probado en local, **sin PR ni fusión** por pausa de Dani. Retomar: abrir PR desde esa rama.
+## Escritorio y tablet
+
+Cada paso puede llevar `sayTouch`/`touch` (sin teclado, menús en ☰, paneles en cajones) y `via: "menu" | "left" | "right"` para que el maestro resalte ☰ o la pestaña del cajón. `target` admite alternativas separadas por `|`. `e2e/escuela-interfaz.spec.ts` comprueba en ambas interfaces que todo lo que señala el maestro existe: si un rediseño mueve un control, esa prueba falla.
+
+Límites en tablet: el nombre del proyecto no se puede editar desde la barra y el Sello de clonar no tiene forma táctil de elegir origen (Alt+clic).

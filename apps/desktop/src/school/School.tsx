@@ -2,12 +2,14 @@ import { useEffect } from "react";
 import { COURSES, findLesson } from "./courses";
 import { useSchool } from "./schoolStore";
 import { workspaceById } from "../workspaces";
+import { useTouch } from "../touch/touchStore";
 import { Icon } from "../components/Icon";
 import "./school.css";
 
 /** Catálogo de cursos y pantalla de teoría de cada lección. */
 export function School() {
   const { view, intro, done, last, close, openIntro, start, reset } = useSchool();
+  const isTouch = useTouch((s) => s.isTouch);
   useEffect(() => {
     if (view === "closed") return;
     const h = (e: KeyboardEvent) => {
@@ -65,7 +67,7 @@ export function School() {
             <h3>Qué harás ({lesson.steps.length} pasos)</h3>
             <ol className="school-steps">
               {lesson.steps.map((s) => (
-                <li key={s.id}>{s.say}</li>
+                <li key={s.id}>{(isTouch && s.sayTouch) || s.say}</li>
               ))}
             </ol>
           </section>

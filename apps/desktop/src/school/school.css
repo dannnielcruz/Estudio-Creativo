@@ -1,4 +1,15 @@
-.school { --mesh-k:42%; position:fixed; inset:calc(var(--topbar-h) + var(--gap-island) * 2) var(--gap-island) var(--gap-island) var(--gap-island); z-index:60; border-radius:var(--r-card); box-shadow:0 0 0 100vmax color-mix(in srgb, var(--bg) 82%, transparent), var(--island-shadow), var(--shadow); overflow:auto; padding:var(--sp-8) var(--sp-6);
+.school {
+  --mesh-k: 42%;
+  position: fixed;
+  inset: calc(var(--topbar-h) + var(--gap-island) * 2) var(--gap-island) var(--gap-island) var(--gap-island);
+  z-index: 60;
+  border-radius: var(--r-card);
+  box-shadow:
+    0 0 0 100vmax color-mix(in srgb, var(--bg) 82%, transparent),
+    var(--island-shadow),
+    var(--shadow);
+  overflow: auto;
+  padding: var(--sp-8) var(--sp-6);
   background:
     radial-gradient(52% 58% at 4% 2%, color-mix(in srgb, var(--ws-foto) var(--mesh-k), transparent), transparent 70%),
     radial-gradient(44% 46% at 46% -6%, color-mix(in srgb, var(--ws-video) var(--mesh-k), transparent), transparent 72%),
@@ -6,58 +17,293 @@
     radial-gradient(42% 50% at 100% 58%, color-mix(in srgb, var(--ws-vector) var(--mesh-k), transparent), transparent 72%),
     radial-gradient(54% 58% at 82% 104%, color-mix(in srgb, var(--ws-revelado) var(--mesh-k), transparent), transparent 70%),
     radial-gradient(46% 52% at 34% 108%, color-mix(in srgb, var(--ws-ui) var(--mesh-k), transparent), transparent 72%),
-    radial-gradient(44% 52% at -4% 70%, color-mix(in srgb, var(--ws-video) var(--mesh-k), transparent), transparent 72%),
-    var(--bg); }
-:root[data-theme="dark"] .school { --mesh-k:46%; }
-.school-inner { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:var(--sp-4); }
-.school h1 { margin:0; font-size:var(--fs-3xl); letter-spacing:-.03em; }
-.school-sub { margin:0; color:var(--text); font-size:var(--fs-lg); max-width:70ch; }
-.school .row { display:flex; gap:var(--sp-2); align-items:center; flex-wrap:wrap; }
-.school .row.spread { justify-content:space-between; }
-.school-bar { height:6px; border-radius:var(--r-pill); background:var(--ctl-bg); overflow:hidden; }
-.school-bar i { display:block; height:100%; background:var(--brand-grad); transition:width var(--t-panel) var(--ease); }
-.school-courses { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:var(--sp-4); }
-.school-course, .school-card { background:var(--surface); border:0; border-radius:var(--r-card); box-shadow:var(--island-shadow); padding:var(--sp-5); }
-.school-course header { display:flex; gap:var(--sp-3); align-items:center; }
-.school-course header .dot { width:10px; height:10px; border-radius:50%; background:var(--ws); }
-.school-course h2 { margin:0; font-size:var(--fs-xl); }
-.school-course small, .school-head small { color:var(--muted); }
-.school-course p { color:var(--muted); font-size:var(--fs-md); }
-.school-course ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
-.lesson { display:flex; align-items:center; gap:var(--sp-2); width:100%; min-height:var(--h-md); padding:0 var(--sp-2); background:transparent; border:0; border-radius:var(--r-control); color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.lesson:hover { background:var(--ctl-bg-hover); }
-.lesson .nm { flex:1; }
-.lesson .chk { width:16px; height:16px; border-radius:50%; border:1.5px solid var(--muted); display:grid; place-items:center; }
-.lesson .chk.on { background:var(--ws); border-color:var(--ws); color:#fff; }
-.school-head p { margin:var(--sp-2) 0 0; color:var(--text); font-size:var(--fs-lg); max-width:70ch; }
-.school-theory { display:grid; gap:var(--sp-3); }
-.school-card h3 { margin:0 0 var(--sp-2); }
-.school-card p { margin:0 0 var(--sp-2); line-height:var(--lh-normal); max-width:75ch; }
-.school-card .tip { color:var(--muted); }
-.school-steps { margin:0; padding-left:20px; display:grid; gap:4px; }
-.teacher { position:fixed; bottom:var(--sp-4); z-index:55; width:320px; max-width:calc(100vw - 32px); display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-3) var(--sp-4); background:var(--panel); border:1px solid var(--line, rgba(128,128,128,.25)); border-left:3px solid var(--ws, var(--accent)); border-radius:var(--r-lg); box-shadow:0 12px 36px rgba(0,0,0,.28); backdrop-filter:var(--blur); }
-.teacher.left, .teacher-pill.left { left:calc(var(--toolbar-w) + var(--sp-4)); }
-.teacher.right, .teacher-pill.right { right:calc(var(--sidepanel-w) + var(--sp-4)); }
-.teacher header { display:flex; justify-content:space-between; align-items:center; gap:var(--sp-2); }
-.teacher header small { color:var(--muted); }
-.teacher header .btns { display:flex; }
-.teacher h3 { margin:0; }
-.teacher .say { margin:0; font-size:var(--fs-lg); font-weight:var(--fw-semibold); line-height:var(--lh-normal); }
-.teacher .why, .teacher .muted { margin:0; color:var(--muted); font-size:var(--fs-md); }
-.teacher .warn { margin:0; color:#d97706; font-size:var(--fs-md); }
-.teacher .hint-box { margin:0; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-sm); background:var(--hover, rgba(128,128,128,.12)); font-size:var(--fs-md); }
-.teacher .ok { margin:0; color:#16a34a; display:flex; align-items:center; gap:6px; font-weight:var(--fw-semibold); }
-.teacher ul { margin:0; padding-left:18px; }
-.teacher .row { display:flex; gap:var(--sp-2); flex-wrap:wrap; }
-.teacher .dots { display:flex; gap:4px; }
-.teacher .dots i { flex:1; height:4px; border-radius:2px; background:rgba(128,128,128,.25); }
-.teacher .dots i.done { background:var(--ws, var(--accent)); }
-.teacher .dots i.now { background:var(--ws, var(--accent)); opacity:.55; }
-.teacher-pill { position:fixed; bottom:var(--sp-4); z-index:55; display:flex; gap:6px; align-items:center; min-height:var(--h-md); padding:0 var(--sp-3); border-radius:var(--r-pill); border:1px solid var(--line, rgba(128,128,128,.25)); background:var(--panel); color:inherit; cursor:pointer; box-shadow:0 6px 20px rgba(0,0,0,.2); }
-.school-pulse { outline:2px solid var(--ws, var(--accent, #7c5cff)); outline-offset:2px; animation:school-pulse 1.4s ease-in-out infinite; }
-@keyframes school-pulse { 0%,100% { outline-color:transparent; } 50% { outline-color:var(--accent, #7c5cff); } }
-@media (prefers-reduced-motion: reduce) { .school-pulse { animation:none; } }
+    radial-gradient(44% 52% at -4% 70%, color-mix(in srgb, var(--ws-video) var(--mesh-k), transparent), transparent 72%), var(--bg);
+}
+:root[data-theme="dark"] .school {
+  --mesh-k: 46%;
+}
+.school-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.school h1 {
+  margin: 0;
+  font-size: var(--fs-3xl);
+  letter-spacing: -0.03em;
+}
+.school-sub {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  max-width: 70ch;
+}
+.school .row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.school .row.spread {
+  justify-content: space-between;
+}
+.school-bar {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--ctl-bg);
+  overflow: hidden;
+}
+.school-bar i {
+  display: block;
+  height: 100%;
+  background: var(--brand-grad);
+  transition: width var(--t-panel) var(--ease);
+}
+.school-courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+.school-course,
+.school-card {
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--r-card);
+  box-shadow: var(--island-shadow);
+  padding: var(--sp-5);
+}
+.school-course header {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+.school-course header .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ws);
+}
+.school-course h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+.school-course small,
+.school-head small {
+  color: var(--muted);
+}
+.school-course p {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.school-course ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--h-md);
+  padding: 0 var(--sp-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-control);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lesson:hover {
+  background: var(--ctl-bg-hover);
+}
+.lesson .nm {
+  flex: 1;
+}
+.lesson .chk {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  display: grid;
+  place-items: center;
+}
+.lesson .chk.on {
+  background: var(--ws);
+  border-color: var(--ws);
+  color: #fff;
+}
+.school-head p {
+  margin: var(--sp-2) 0 0;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  max-width: 70ch;
+}
+.school-theory {
+  display: grid;
+  gap: var(--sp-3);
+}
+.school-card h3 {
+  margin: 0 0 var(--sp-2);
+}
+.school-card p {
+  margin: 0 0 var(--sp-2);
+  line-height: var(--lh-normal);
+  max-width: 75ch;
+}
+.school-card .tip {
+  color: var(--muted);
+}
+.school-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.teacher {
+  position: fixed;
+  bottom: var(--sp-4);
+  z-index: 55;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--panel);
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.25));
+  border-left: 3px solid var(--ws, var(--accent));
+  border-radius: var(--r-lg);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+  backdrop-filter: var(--blur);
+}
+.teacher.left,
+.teacher-pill.left {
+  left: calc(var(--toolbar-w) + var(--sp-4));
+}
+.teacher.right,
+.teacher-pill.right {
+  right: calc(var(--sidepanel-w) + var(--sp-4));
+}
+.teacher header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.teacher header small {
+  color: var(--muted);
+}
+.teacher header .btns {
+  display: flex;
+}
+.teacher h3 {
+  margin: 0;
+}
+.teacher .say {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-normal);
+}
+.teacher .why,
+.teacher .muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.teacher .warn {
+  margin: 0;
+  color: #d97706;
+  font-size: var(--fs-md);
+}
+.teacher .hint-box {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+  font-size: var(--fs-md);
+}
+.teacher .ok {
+  margin: 0;
+  color: #16a34a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--fw-semibold);
+}
+.teacher ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.teacher .row {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.teacher .dots {
+  display: flex;
+  gap: 4px;
+}
+.teacher .dots i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(128, 128, 128, 0.25);
+}
+.teacher .dots i.done {
+  background: var(--ws, var(--accent));
+}
+.teacher .dots i.now {
+  background: var(--ws, var(--accent));
+  opacity: 0.55;
+}
+.teacher-pill {
+  position: fixed;
+  bottom: var(--sp-4);
+  z-index: 55;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: var(--h-md);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.25));
+  background: var(--panel);
+  color: inherit;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+.school-pulse {
+  outline: 2px solid var(--ws, var(--accent, #7c5cff));
+  outline-offset: 2px;
+  animation: school-pulse 1.4s ease-in-out infinite;
+}
+@keyframes school-pulse {
+  0%,
+  100% {
+    outline-color: transparent;
+  }
+  50% {
+    outline-color: var(--accent, #7c5cff);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .school-pulse {
+    animation: none;
+  }
+}
 
 /* La barra principal queda por encima del velo de la Escuela. */
-.app:has(.school) > header.topbar { z-index:70; }
-.app:not([data-workspace="home"]):has(.school) > header.topbar { position:relative; }
+.app:has(.school) > header.topbar {
+  z-index: 70;
+}
+.app:not([data-workspace="home"]):has(.school) > header.topbar {
+  position: relative;
+}

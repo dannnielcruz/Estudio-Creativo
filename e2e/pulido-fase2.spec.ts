@@ -28,3 +28,23 @@ test("Video y Motion: un solo botón principal de exportar, y el general exporta
   await page.locator("header.topbar").getByRole("button", { name: "Exportar" }).click();
   await expect(page.getByTestId("export-anim")).toBeVisible();
 });
+
+test("Video a 1280: cada icono de la barra tiene nombre accesible y globo", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Video");
+  const buttons = await page.locator(".tl-toolbar button").all();
+  expect(buttons.length).toBeGreaterThanOrEqual(10);
+  for (const b of buttons) {
+    await expect(b).toHaveAccessibleName(/.{3,}/);
+    expect(await b.evaluate((el) => el.getAttribute("title") || (el as HTMLElement).dataset.tip || "")).toMatch(/.{3,}/);
+  }
+});
+
+test("UI/Web: con zoom bajo, el nombre del componente aparece completo al seleccionarlo", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "UI / Web");
+  await page.getByRole("button", { name: "Cargar diseño de ejemplo" }).click();
+  const label = page.locator(".frame-label").filter({ hasText: "◆" }).first();
+  await label.hover();
+  await expect(label.locator("text")).toContainText(/◆ \S{3,}/);
+});

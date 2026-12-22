@@ -65,7 +65,7 @@ function LayersTree() {
           draggable={!!real} onDragStart={() => { dragRid.current = rid; }} onDragOver={(e) => { if (real && dragRid.current) e.preventDefault(); }}
           onDrop={(e) => { const from = dragRid.current; dragRid.current = null; if (real && from) dropNode(from, rid, copyOnDrop(e)); }}
           onMouseEnter={() => useUi.getState().setHover(rid)} onMouseLeave={() => useUi.getState().setHover(null)} data-layer={rid}>
-          <button className={"tw" + (kids.length ? "" : " empty")} onClick={(e) => { e.stopPropagation(); toggle(rid); }}><span style={{ transform: closed.has(rid) ? "none" : "rotate(90deg)", display: "inline-flex" }}><UiIcon name="chevron" size={12} /></span></button>
+          <button className={"tw" + (kids.length ? "" : " empty")} aria-label={closed.has(rid) ? "Desplegar" : "Plegar"} aria-hidden={!kids.length || undefined} tabIndex={kids.length ? undefined : -1} onClick={(e) => { e.stopPropagation(); toggle(rid); }}><span style={{ transform: closed.has(rid) ? "none" : "rotate(90deg)", display: "inline-flex" }}><UiIcon name="chevron" size={12} /></span></button>
           <UiIcon name={icon} size={14} /><span className="lname">{n.name}</span>
           {real && <>
             <button className={"icon-btn sm" + (n.visible ? " hide-until-hover" : " lit")} title={n.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); flag(id, "visible", "Visibilidad"); }}><UiIcon name={n.visible ? "eyeOn" : "eyeOff"} size={13} /></button>

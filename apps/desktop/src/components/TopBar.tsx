@@ -166,7 +166,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <button className="btn tb-file" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
-            <Menu testid="window-menu" className="icon-btn" trigger={<span title="Ventanas y pantallas" aria-label="Ventanas y pantallas" style={{ display: "inline-flex", alignItems: "center" }}><Icon name="layout" size={18} />{windows > 1 && <span className="win-count" data-testid="win-count">{windows}</span>}</span>}
+            <Menu testid="window-menu" label="Ventanas y pantallas" className="icon-btn" trigger={<span title="Ventanas y pantallas" aria-label="Ventanas y pantallas" style={{ display: "inline-flex", alignItems: "center" }}><Icon name="layout" size={18} />{windows > 1 && <span className="win-count" data-testid="win-count">{windows}</span>}</span>}
               items={[
                 ...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })),
                 { label: "", sep: true, onClick: () => {} },

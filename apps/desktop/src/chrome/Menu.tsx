@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 export interface MenuItem { label: string; onClick(): void; testid?: string; disabled?: boolean; /** Texto del atajo, solo informativo. */ keys?: string; /** Línea separadora (ignora el resto). */ sep?: boolean }
 
 /** Menú por clic (no por hover): escala .96→1, Esc cierra, flechas navegan, clic fuera cierra. */
-export function Menu({ trigger, items, className = "btn", testid, primary }: { trigger: React.ReactNode; items: MenuItem[]; className?: string; testid?: string; primary?: boolean }) {
+export function Menu({ trigger, items, className = "btn", testid, primary, label }: { trigger: React.ReactNode; items: MenuItem[]; className?: string; testid?: string; primary?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -29,7 +29,7 @@ export function Menu({ trigger, items, className = "btn", testid, primary }: { t
   };
   return (
     <div className="menu" ref={wrap} onKeyDown={onKey} data-open={open}>
-      <button ref={btn} className={className + (primary ? " primary" : "")} aria-haspopup="menu" aria-expanded={open} aria-controls={id} data-testid={testid} onClick={() => setOpen(!open)}>{trigger}</button>
+      <button ref={btn} className={className + (primary ? " primary" : "")} aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={label} data-testid={testid} onClick={() => setOpen(!open)}>{trigger}</button>
       <div className="menu-pop" id={id} role="menu" data-open={open} hidden={!open}>
         {items.map((it, i) => it.sep ? <div key={"sep" + i} className="menu-sep" role="separator" /> : (
           <button key={it.label} role="menuitem" tabIndex={-1} disabled={it.disabled} data-testid={it.testid} onClick={() => { setOpen(false); btn.current?.focus(); it.onClick(); }}>{it.label}{it.keys && <kbd className="menu-kbd" aria-hidden>{it.keys}</kbd>}</button>

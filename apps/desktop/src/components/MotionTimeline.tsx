@@ -166,9 +166,9 @@ export function MotionTimeline() {
           <button className={view === "graph" ? "on" : ""} role="tab" aria-selected={view === "graph"} onClick={() => mo().setView("graph")} data-act="graph"><Icon name="easeCurve" size={13} /> Curvas</button>
         </div>
         <div className="mt-zoomctl" title="Zoom de la línea de tiempo">
-          <button className="icon-btn sm" onClick={() => mo().setPps(pps / 1.3)}><Icon name="minus" size={13} /></button>
+          <button className="icon-btn sm" title="Alejar la línea de tiempo" aria-label="Alejar la línea de tiempo" onClick={() => mo().setPps(pps / 1.3)}><Icon name="minus" size={13} /></button>
           <input type="range" min={20} max={600} value={pps} onChange={(e) => mo().setPps(+e.target.value)} aria-label="Zoom de la línea de tiempo" />
-          <button className="icon-btn sm" onClick={() => mo().setPps(pps * 1.3)}><Icon name="plus" size={13} /></button>
+          <button className="icon-btn sm" title="Acercar la línea de tiempo" aria-label="Acercar la línea de tiempo" onClick={() => mo().setPps(pps * 1.3)}><Icon name="plus" size={13} /></button>
         </div>
       </div>
       {view === "graph" ? <MotionGraph doc={doc} comp={comp} /> : (

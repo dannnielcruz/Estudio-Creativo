@@ -20,7 +20,8 @@ function useVideoKeys() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (typing(t, e)) return;
+      // En Video las flechas y el espacio siguen siendo del transporte aunque el foco esté en un deslizador o una casilla.
+      if (typing(t, e) && !(t as HTMLInputElement).type?.match(/range|checkbox/)) return;
       const st = useApp.getState(); if (st.screen !== "editor" || st.workspace !== "video") return;
       const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && k === "d") { e.preventDefault(); duplicateSelected(); return; }

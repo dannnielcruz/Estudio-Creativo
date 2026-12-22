@@ -19,6 +19,7 @@ import "./chrome.css";
 import "./ai.css";
 import "./search/palette.css";
 import "./touch/touch.css";
+import "./draw/draw.css";
 
 installMotionTokens();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

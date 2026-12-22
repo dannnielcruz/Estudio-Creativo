@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { kindOf } from "./penInput";
 import { useTouch } from "./touchStore";
+import { drawFlag } from "../draw/flag";
 
 /** Duraciones y distancias de los gestos de un dedo (ms, px). */
 export const TAP_MAX_MS = 300, LONG_MS = 500, DOUBLE_MS = 350, DOUBLE_DIST = 36, MOVE_SLOP = 10;
@@ -47,7 +48,7 @@ export function useTouchGestures(ref: RefObject<HTMLElement | null>, opts: Gestu
     const el = ref.current; if (!el) return;
     let cur: { id: number; t: number; x: number; y: number; ok: boolean; long: boolean; timer: number } | null = null;
     let last: { t: number; x: number; y: number } | null = null;
-    const active = () => o.current.always || useTouch.getState().fingerMode === "pan";
+    const active = () => !drawFlag.active && (o.current.always || useTouch.getState().fingerMode === "pan");
     const clear = () => { if (cur) window.clearTimeout(cur.timer); cur = null; };
     const down = (e: PointerEvent) => {
       if (synth || kindOf(e) !== "touch") return;

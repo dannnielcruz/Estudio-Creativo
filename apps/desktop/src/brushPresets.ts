@@ -16,7 +16,8 @@ export const BRUSH_PRESETS: BrushPreset[] = [
 export const pressureSize = (size: number, pressure: number, on: boolean): number => (on ? Math.max(1, size * (0.25 + 0.75 * Math.min(1, Math.max(0, pressure)))) : size);
 
 /** Avanza el punto suavizado hacia el objetivo; `smoothing` 0..95 (a más, más retraso). */
-export function smoothStep(prev: { x: number; y: number }, target: { x: number; y: number }, smoothing: number): { x: number; y: number } {
-  const k = 1 - Math.min(0.95, Math.max(0, smoothing / 100)) * 0.95;
+export function smoothStep(prev: { x: number; y: number }, target: { x: number; y: number }, smoothing: number, parts = 1): { x: number; y: number } {
+  // Con varios puntos por evento, cada uno avanza menos para que el retraso total sea el mismo.
+  const k = 1 - Math.pow(Math.min(0.95, Math.max(0, smoothing / 100)) * 0.95, 1 / Math.max(1, parts));
   return { x: prev.x + (target.x - prev.x) * k, y: prev.y + (target.y - prev.y) * k };
 }

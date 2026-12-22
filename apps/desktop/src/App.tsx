@@ -3,6 +3,8 @@ import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
 import { joinFromUrl, useSession } from "./multiwin/session";
 import { startXfer } from "./multiwin/xfer";
+import { DrawMode } from "./draw/DrawMode";
+import { useDraw } from "./draw/drawStore";
 import { PadSurface } from "./pen/PadSurface";
 import { PenNetDialog } from "./pen/PenNetDialog";
 import { usePen } from "./pen/penStore";
@@ -78,6 +80,7 @@ export default function App() {
   useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); }, []);
   const sessionRole = useSession((s) => s.role);
   const penRole = usePen((s) => s.role);
+  const drawing = useDraw((s) => s.active);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
@@ -227,7 +230,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
@@ -275,6 +278,7 @@ export default function App() {
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>
       )}
       <button className="btn focus-exit" onClick={() => useChrome.getState().setFocus(false)} tabIndex={focus ? 0 : -1} title="Salir del modo enfoque (Esc)"><Icon name="fit" size={16} /> Salir del enfoque</button>
+      {drawing && editor && <DrawMode />}
       <ChromeLayer />
       <CloudDialog />
       <ConflictDialog />

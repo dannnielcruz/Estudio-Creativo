@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { PalmGuard, kindOf } from "./penInput";
 import { useTouch } from "./touchStore";
+import { drawFlag } from "../draw/flag";
 import { isSynthetic } from "./gestures";
 import { ROTATE_THRESHOLD, rotateAbout, snapAngle } from "../viewRotate";
 
@@ -73,6 +74,9 @@ export class TouchNav {
   reset() { this.pts.clear(); this.anchor = null; }
 }
 
+/** El modo de dibujo atiende los dedos con sus propias reglas (draw/useDrawHands). */
+const drawing = () => drawFlag.active;
+
 export interface NavAdapter { get(): View; set(v: View): void; onTap?(fingers: number): void }
 
 /**
@@ -94,7 +98,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
     };
 
     const down = (e: PointerEvent) => {
-      if (isSynthetic()) return;
+      if (isSynthetic() || drawing()) return;
       const now = performance.now(); guard.note(e, now);
       if (kindOf(e) !== "touch") return;
       if (guard.blocks(e, now)) { stop(e); return; }

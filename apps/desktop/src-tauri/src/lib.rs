@@ -2,6 +2,7 @@ mod accounts;
 mod ai;
 mod cloud;
 mod fonts;
+mod immersive;
 mod links;
 #[cfg(desktop)]
 mod menu;
@@ -68,6 +69,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
             windows::open_window,
+            immersive::set_immersive,
             pen_net::pen_net_listen,
             pen_net::pen_net_connect,
             pen_net::pen_net_send,

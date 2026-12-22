@@ -1,0 +1,45 @@
+/* Modo de dibujo: solo el lienzo y una cápsula. Todo en cápsula o círculo. */
+.app[data-draw="true"] :is(.topbar, .toolbar, .sidepanel, .optionsbar-slot, .ws-photo > :not(.ws-body), .statusbar, .fab, .doc-tabs, .context-bar, .modbar, .panel-handle, .rotation-chip, .ruler, .rulers, .focus-exit) { display: none; }
+.app[data-draw="true"] .ws-photo { position: fixed; inset: 0; z-index: 40; margin: 0; padding: 0; }
+.app[data-draw="true"] .ws-photo :is(.ws-body, .photo-center, .viewport) { position: absolute; inset: 0; margin: 0; padding: 0; border-radius: 0; }
+.app[data-draw="true"] .ws-photo { background: var(--bg); }
+.app[data-draw="true"] .viewport { touch-action: none; }
+
+.draw-bar { position: fixed; z-index: 60; display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--r-tile); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); touch-action: none; }
+.draw-bar.col { flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - 16px); }
+.draw-bar.row { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: calc(100dvw - 16px); width: max-content; }
+.app .draw-btn { position: relative; flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.app .draw-btn.on { background: var(--brand-grad); color: var(--on-brand); }
+.draw-btn[aria-expanded="true"]:not(.on) { background: var(--hover, rgba(127, 127, 127, .18)); }
+.draw-btn:disabled { opacity: .35; }
+.draw-grip { cursor: grab; touch-action: none; color: var(--muted); }
+.draw-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.draw-color i { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 2px var(--glass-strong-t), 0 0 0 3px var(--muted); pointer-events: none; }
+.draw-sep { flex: none; width: 6px; height: 6px; }
+
+.draw-pop { position: fixed; z-index: 61; width: min(320px, calc(100vw - 16px)); max-height: min(70dvh, 620px); overflow: auto; padding: var(--pad-island); border-radius: var(--r-island); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); }
+.app .draw-pop .optionsbar { flex-direction: column; align-items: stretch; height: auto; min-height: 0; margin: 0; padding: var(--sp-2); overflow: visible; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; gap: var(--sp-2); }
+.draw-pop .optionsbar .opt { justify-content: space-between; min-height: 36px; }
+.draw-pop .optionsbar .opt input[type="range"] { flex: 1; min-width: 0; }
+.draw-pop .optionsbar .hint { margin-left: 0; white-space: normal; }
+.draw-pop .optionsbar .seg, .draw-pop .optionsbar .seg button { flex-wrap: wrap; }
+.draw-list { display: flex; flex-direction: column; gap: 4px; }
+.draw-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.draw-item.on { background: var(--brand-grad); color: var(--on-brand); }
+.draw-item:disabled { opacity: .4; }
+.draw-hint { margin: 0; padding: var(--sp-2) var(--sp-4); color: var(--muted); font-size: var(--fs-sm); }
+/* La cápsula usa 44 px (no los 48 de la interfaz de tablet) para caber entera en una sola fila o columna. */
+.app[data-draw="true"] .draw-bar button.draw-btn:not(.swatch) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.app[data-draw="true"] .draw-bar button.draw-grip:not(.swatch) { width: 32px; min-width: 32px; }
+.app[data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 44px; min-width: 44px; height: 32px; min-height: 32px; }
+
+/* Panel de ajustes: pista de los deslizadores visible en claro y oscuro; la casilla queda a la derecha como los valores. */
+.app .draw-pop { --track: color-mix(in srgb, var(--text) 34%, transparent); }
+.app .draw-pop .optionsbar .opt:has(> input[type="checkbox"]) { flex-direction: row-reverse; }
+.draw-pop .optionsbar label.opt:has([data-testid="brush-preset"]) { display: none; }
+.draw-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: var(--sp-1); }
+.app[data-input] .draw-preset { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; padding: 6px 4px; border: 1.5px solid transparent; border-radius: var(--r-card); background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.app[data-input] .draw-preset.on { border-color: var(--accent-text); background: var(--accent-soft); font-weight: var(--fw-bold); }
+.app[data-input] .draw-preset canvas { color: var(--text); max-width: 100%; }
+.draw-first { position: fixed; z-index: 62; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 20px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); font-size: var(--fs-sm); }
+.draw-first .draw-item { flex: none; }

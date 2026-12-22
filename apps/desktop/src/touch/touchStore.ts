@@ -22,6 +22,9 @@ export function layoutFor(mode: TabletMode, touchPrimary: boolean, mouseActive: 
   return touchPrimary && !mouseActive ? "tablet" : "desktop";
 }
 
+/** Samsung DeX (o una tablet con la interfaz de escritorio): Android sin la interfaz de tablet. */
+export const isDexLayout = (isTouch: boolean, userAgent: string) => !isTouch && /Android/i.test(userAgent);
+
 /** ¿El equipo tiene pantalla táctil o lápiz (aunque ahora use ratón)? Muestra los controles de dedo y lápiz en el escritorio de DeX. */
 export function detectTouchCapable(): boolean {
   if (typeof window === "undefined") return false;

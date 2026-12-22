@@ -61,7 +61,11 @@ function railOverflows(h: HTMLElement) {
   if (h.scrollWidth > h.clientWidth + 1) return true;
   const nav = h.querySelector<HTMLElement>("nav.switcher"), right = h.querySelector<HTMLElement>(".topbar-right");
   const first = right ? (Array.from(right.children) as HTMLElement[]).find((c) => c.offsetWidth > 0) : null;
-  if (nav && first && nav.getBoundingClientRect().right > first.getBoundingClientRect().left + 1) return true;
+  if (nav && first) {
+    const a = nav.getBoundingClientRect(), b = first.getBoundingClientRect();
+    // En la tablet el rail puede ir en su propia fila: solo se pisan si comparten altura.
+    if (a.right > b.left + 1 && a.top < b.bottom && b.top < a.bottom) return true;
+  }
   return false;
 }
 

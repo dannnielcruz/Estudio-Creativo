@@ -18,18 +18,18 @@
 .app[data-input="touch"] .panel-handle.right { right:0; border-radius:var(--r-xl) 0 0 var(--r-xl); }
 .app[data-input="touch"] .panel-handle.left { left:0; border-radius:0 var(--r-xl) var(--r-xl) 0; }
 .app[data-input="touch"] .panel-handle[aria-expanded="true"] { opacity:0; pointer-events:none; }
-.app[data-input="touch"]:not(:has(.ws :is(.sidepanel.narrow,.vid-left,.motion-left))) .panel-handle.left { display:none; }
-.app[data-input="touch"]:not(:has(.ws .sidepanel:not(.narrow,.vid-left,.motion-left))) .panel-handle.right { display:none; }
+.app[data-input="touch"]:not(:has(.ws :is(.sidepanel.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.left { display:none; }
+.app[data-input="touch"]:not(:has(.ws .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.right { display:none; }
 
 /* Los paneles salen del flujo: el lienzo ocupa todo el ancho y el panel se desliza encima. */
 .app[data-input="touch"] .ws-body .sidepanel { position:absolute; top:0; bottom:0; z-index:50; width:var(--sidepanel-w); max-width:none; display:flex; opacity:1; pointer-events:auto; transition:transform var(--t-panel) var(--ease-out), box-shadow var(--t-panel) var(--ease-out); box-shadow:var(--shadow-lg); -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-.app[data-input="touch"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left) { right:0; transform:translateX(calc(100% + 24px)); }
-.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left) { left:0; transform:translateX(calc(-100% - 24px)); }
-.app[data-input="touch"][data-drawer="right"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left),
-.app[data-input="touch"][data-drawer="left"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left) { transform:none; }
+.app[data-input="touch"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left) { right:0; transform:translateX(calc(100% + 24px)); }
+.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left) { left:0; transform:translateX(calc(-100% - 24px)); }
+.app[data-input="touch"][data-drawer="right"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left),
+.app[data-input="touch"][data-drawer="left"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left) { transform:none; }
 /* El panel derecho colapsado de escritorio no aplica: los cajones tienen su propio estado. */
-.app[data-input="touch"][data-panel="collapsed"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left) { display:flex; opacity:1; pointer-events:auto; }
-.app[data-input="touch"][data-drawer="right"][data-panel="collapsed"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left) { transform:none; }
+.app[data-input="touch"][data-panel="collapsed"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left) { display:flex; opacity:1; pointer-events:auto; }
+.app[data-input="touch"][data-drawer="right"][data-panel="collapsed"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left) { transform:none; }
 .app[data-input="touch"] .ws-photo .optionsbar { left:50%; max-width:calc(100% - var(--toolbar-w) - 6 * var(--gap-island)); }
 
 /* Barra de herramientas compacta: columna con scroll, objetivos de 52 px. */
@@ -56,7 +56,6 @@
 .app[data-input="touch"] .layer, .app[data-input="touch"] .layer-row { min-height:56px; }
 .app[data-input="touch"] .fab { bottom:64px; }
 .app[data-input="touch"] .ws-body { position:relative; }
-.app[data-input="touch"] .ws-body .sidepanel.ui-panel, .app[data-input="touch"] .ws-body .sidepanel.reveal-side { margin:0; }
 .app[data-input="touch"] .topbar .doc-name, .app[data-input="touch"] .topbar .savestatus, .app[data-input="touch"] .topbar [aria-label="Modo enfoque"] { display:none; }
 .app[data-input="touch"] .topbar-right { flex:none; }
 
@@ -126,3 +125,80 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .touch-ctx.mouse { border-radius:var(--r-island); padding:var(--pad-island); }
 .touch-ctx.mouse .tc-item { min-height:30px; font-size:var(--fs-md); gap:var(--sp-2); padding:0 var(--sp-3); border-radius:var(--r-in-island); }
 .touch-ctx.mouse .tc-item:hover { background:var(--accent-soft); color:var(--accent-text); }
+
+/* ===== Tablet: sistema nuevo (islas opacas, barra en dos filas, objetivos de 48 px) ===== */
+/* El cajón es una isla propia y opaca; dentro, cada sección sigue en su ventana (radio concéntrico). */
+.app[data-input="touch"] .ws-body .sidepanel { top:0; bottom:0; padding:var(--sp-2); gap:var(--sp-2); border-radius:var(--r-tile); box-shadow:var(--island-shadow), var(--shadow-lg); background:color-mix(in srgb, var(--accent) var(--tint-large), var(--bg)); backdrop-filter:none; -webkit-backdrop-filter:none; }
+.app[data-input="touch"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left) { right:var(--sp-2); }
+.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left) { left:var(--sp-2); }
+.app[data-input="touch"] .sidepanel > .side-section { background:var(--surface-t); backdrop-filter:none; -webkit-backdrop-filter:none; border-radius:calc(var(--r-tile) - var(--sp-2)); }
+
+/* Barra superior en dos filas cuando no caben los ocho nombres junto a las acciones. */
+@media (max-width:1699px) {
+  .app[data-input="touch"]:not([data-workspace="home"]) .topbar { flex-wrap:wrap; height:auto; row-gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); border-radius:var(--r-tile); }
+  .app[data-input="touch"]:not([data-workspace="home"]) .topbar-right { flex:1 1 0; }
+  .app[data-input="touch"]:not([data-workspace="home"]) .switcher { order:3; flex:1 0 100%; justify-content:safe center; -webkit-mask-image:none; mask-image:none; }
+}
+@media (max-width:1299px) {
+  .app[data-input="touch"][data-workspace="home"] .topbar { flex-wrap:wrap; height:auto; row-gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); border-radius:var(--r-tile); }
+  .app[data-input="touch"][data-workspace="home"] .topbar-right { flex:1 1 0; }
+  .app[data-input="touch"][data-workspace="home"] .switcher { order:3; flex:1 0 100%; justify-content:safe center; -webkit-mask-image:none; mask-image:none; }
+}
+/* En vertical las pestañas se reparten en dos filas de cuatro: los ocho modos a la vista, sin desplazar. */
+@media (max-width:999px) {
+  .app[data-input="touch"] .topbar .switcher { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:visible; border-radius:var(--r-tile); }
+  .app[data-input="touch"] .topbar .switcher .ws-tab { justify-content:center; padding:0 var(--sp-1); }
+  .app[data-input="touch"] .topbar .switcher .ws-pill { display:none; }
+  .app[data-input="touch"] .topbar .switcher .ws-tab.active { background:var(--rail-active); box-shadow:var(--shadow-sm); }
+}
+
+/* Inicio en vertical: ícono y texto alineados a la izquierda en todas las tarjetas. */
+@media (max-width:1100px) { .app[data-input="touch"] .bento .card { justify-content:flex-start; } }
+@media (max-width:1299px) { .app[data-input="touch"][data-workspace="home"] .home { padding-top:150px; } }
+@media (max-width:999px) { .app[data-input="touch"][data-workspace="home"] .home { padding-top:210px; } }
+
+/* Zona táctil mínima de 48 px. */
+.app[data-input="touch"] { --hit-min:48px; --h-sm:44px; --h-md:48px; --h-lg:52px; }
+.app[data-input="touch"] :is(button, select, [role="tab"], [role="menuitem"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])):not(.swatch, .panel-handle, .brand) { min-height:48px; min-width:48px; }
+.app[data-input="touch"] input[type="range"] { min-height:48px; }
+.app[data-input="touch"] input[type="color"] { min-width:48px; min-height:48px; }
+.app[data-input="touch"] .brand { min-width:48px; min-height:48px; justify-content:center; }
+.app[data-input="touch"] .doc-tab button { min-width:48px; min-height:48px; }
+.app[data-input="touch"] .side-section h3, .app[data-input="touch"] .side-toggle { min-height:48px; min-width:48px; }
+/* Pestaña del borde: se ve angosta, pero responde en 48 px. */
+.app[data-input="touch"] .panel-handle::before { content:""; position:absolute; inset:0 0 0 -20px; }
+.app[data-input="touch"] .panel-handle.left::before { inset:0 -20px 0 0; }
+.app[data-input="touch"] .mt-label { width:344px; }
+.app[data-input="touch"] .mt-life .h::before { content:""; position:absolute; top:-12px; bottom:-12px; left:-12px; right:-12px; }
+.app[data-input="touch"] .mt-head { height:auto; flex-wrap:wrap; }
+.app[data-input="touch"] :is(.mt-label .mo-watch, .mt-label .mo-keybtn, .mt-label .mt-twist, .mt-label .mt-eye) { min-width:48px; min-height:48px; }
+
+/* La barra de acciones y el botón de imagen no se pisan entre sí ni con la barra de estado. */
+.app[data-input="touch"] .fab { right:var(--sp-6); bottom:132px; }
+.context-bar { border-radius:var(--r-island); }
+.context-bar .cb-btn { border-radius:var(--r-in-island); }
+.app[data-input="touch"] .ws-ui :is(.optionsbar,.ui-options) { flex-wrap:wrap; height:auto; }
+.touch-dock .td-btn { display:inline-flex; align-items:center; gap:var(--sp-1); }
+
+/* Hoja de menús: isla redondeada, cada sección en su ventana, sin líneas. */
+.menu-sheet { top:var(--gap-island); right:var(--gap-island); bottom:var(--gap-island); border:0; border-radius:var(--r-tile); background:color-mix(in srgb, var(--accent) var(--tint-large), var(--bg)); backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:var(--island-shadow), var(--shadow-lg); }
+.menu-sheet .ms-body { padding:0 var(--sp-2) var(--sp-2); display:flex; flex-direction:column; gap:var(--sp-2); }
+.ms-sec { border:0; flex:none; border-radius:calc(var(--r-tile) - var(--sp-2)); background:var(--surface); box-shadow:var(--shadow-sm); padding:var(--sp-1); }
+.ms-head { border-radius:calc(var(--r-tile) - var(--sp-2) - var(--sp-1)); }
+.ms-item { border-radius:var(--r-pill); flex:none; }
+.ms-sep { height:var(--sp-2); margin:0; background:none; }
+
+/* Samsung DeX (escritorio con ratón sobre Android): objetivos de 44 px aunque el puntero se reporte fino. */
+.app[data-dex] { --hit-min:44px; --h-sm:44px; --h-md:44px; --h-lg:48px; }
+.app[data-dex] :is(button, select, [role="tab"], [role="menuitem"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):not(.swatch) { min-height:44px; min-width:44px; }
+.app[data-dex] input[type="range"] { min-height:44px; }
+.app[data-dex] .toolbar .tool { width:44px; height:44px; flex:none; }
+.app[data-dex] .toolbar { width:60px; }
+.app[data-dex] .mt-label { width:344px; }
+/* En DeX los botones de 44 px dejan sin sitio los nombres: el rail va en su propia fila. */
+@media (max-width:1919px) {
+  .app[data-dex]:not([data-workspace="home"]) .topbar { flex-wrap:wrap; height:auto; row-gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); border-radius:var(--r-tile); }
+  .app[data-dex]:not([data-workspace="home"]) .topbar-right { flex:1 1 0; }
+  .app[data-dex]:not([data-workspace="home"]) .switcher { order:3; flex:1 0 100%; justify-content:safe center; }
+}
+.app[data-dex] .sidepanel.ui-left { width:330px; }

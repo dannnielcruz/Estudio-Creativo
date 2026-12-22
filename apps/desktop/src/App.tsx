@@ -56,7 +56,7 @@ import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { startNativeMenus } from "./menus/native";
-import { useTouch } from "./touch/touchStore";
+import { isDexLayout, useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
 import { ContextBar } from "./touch/ContextBar";
 import { TouchContextMenu, openMouseCtx } from "./touch/ctxMenu";
@@ -226,7 +226,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />

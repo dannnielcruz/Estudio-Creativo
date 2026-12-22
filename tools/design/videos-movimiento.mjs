@@ -58,7 +58,7 @@ async function record(theme, device) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800);
   // Menú de exportar: abre, cierra, y exporta (palomita en el aviso).
-  const exportar = page.locator("header.topbar .tb-file.tb-wrap .menu > button, header.topbar [data-testid=menu-sheet-open]").locator("visible=true").first();
+  const exportar = page.locator("header.topbar .tb-file.tb-wrap .menu > button, header.topbar [data-testid=menu-open]").locator("visible=true").first();
   await press(exportar, 800);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);

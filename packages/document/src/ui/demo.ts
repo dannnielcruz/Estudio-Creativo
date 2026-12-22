@@ -53,7 +53,7 @@ export function buildDemoUi(base = "#6d5efc"): UiData {
   const mc = makeComponent(ui, card, "Tarjeta")!; ui = mc.ui; const cardComp = mc.id;
 
   // --- Pantalla 1: Bienvenida ---
-  const s1 = addScreen(ui, page, { deviceId: "iphone-15", name: "Bienvenida", x: 0, y: 0 }); ui = s1.ui;
+  const s1 = addScreen(ui, page, { deviceId: "iphone-18-pro", name: "Bienvenida", x: 0, y: 0 }); ui = s1.ui;
   ui = updateNode(ui, s1.id, { fill: "#f6f7fb", layout: col(20, 28, { primary: "center", counter: "center" }) });
   const hero = add("rect", s1.id, { name: "Ilustración", w: 280, h: 280, radius: 140, fill: { type: "linear", angle: 45, stops: [{ offset: 0, color: P }, { offset: 1, color: A }] } });
   ui = updateNode(ui, hero, { effects: [{ kind: "shadow", x: 0, y: 18, blur: 40, spread: 0, color: "#6d5efc55" }] });
@@ -69,7 +69,7 @@ export function buildDemoUi(base = "#6d5efc"): UiData {
   ui = setInstanceVariant(ui, b2.id, { Estilo: "Secundario" });
 
   // --- Pantalla 2: Inicio ---
-  const s2 = addScreen(ui, page, { deviceId: "iphone-15", name: "Inicio" }); ui = s2.ui;
+  const s2 = addScreen(ui, page, { deviceId: "iphone-18-pro", name: "Inicio" }); ui = s2.ui;
   ui = updateNode(ui, s2.id, { fill: "#f6f7fb", layout: col(18, 20, { padT: 64 } as never) });
   ui = updateNode(ui, s2.id, { layout: { ...ui.nodes[s2.id].layout!, padT: 64 } });
   const head = add("frame", s2.id, { name: "Encabezado", sizeW: "fill", sizeH: "hug", fill: null, layout: { dir: "row", gap: 12, padT: 0, padR: 0, padB: 0, padL: 0, primary: "between", counter: "center" } });
@@ -93,7 +93,7 @@ export function buildDemoUi(base = "#6d5efc"): UiData {
   { const kids = ui.nodes[s2.id].children.filter((c) => c !== spacer && c !== nav); ui = updateNode(ui, s2.id, { children: [...kids, spacer, nav] }); }
 
   // --- Pantalla 3: Detalle ---
-  const s3 = addScreen(ui, page, { deviceId: "iphone-15", name: "Detalle" }); ui = s3.ui;
+  const s3 = addScreen(ui, page, { deviceId: "iphone-18-pro", name: "Detalle" }); ui = s3.ui;
   ui = updateNode(ui, s3.id, { fill: "#ffffff", layout: col(16, 0) });
   const cover = add("rect", s3.id, { name: "Portada", sizeW: "fill", h: 300, fill: { type: "linear", angle: 135, stops: [{ offset: 0, color: A }, { offset: 1, color: P }] } });
   void cover;

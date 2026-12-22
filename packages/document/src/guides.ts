@@ -59,3 +59,26 @@ export function snapRect(
   const by = pick([r.y, r.y + r.height / 2, r.y + r.height], ys);
   return { dx: bx?.d ?? 0, dy: by?.d ?? 0, x: bx?.t ?? null, y: by?.t ?? null };
 }
+
+export interface GuideTargets { x: number[]; y: number[] }
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Posiciones con imán para una guía que se arrastra: bordes y centro de cada caja (lienzo, mesas, pantallas o capas). */
+export function guideTargets(boxes: Box[]): GuideTargets {
+  const x: number[] = [], y: number[] = [];
+  for (const b of boxes) {
+    x.push(b.x, b.x + b.width / 2, b.x + b.width);
+    y.push(b.y, b.y + b.height / 2, b.y + b.height);
+  }
+  return { x, y };
+}
+
+/** Lleva `pos` al objetivo más cercano si queda a menos de `tol`; si no, la deja igual (se suelta al seguir arrastrando). */
+export function snapGuidePos(pos: number, targets: number[], tol: number): number {
+  let best = pos, dist = tol;
+  for (const t of targets) {
+    const d = Math.abs(t - pos);
+    if (d <= dist) { best = t; dist = d; }
+  }
+  return best;
+}

@@ -264,7 +264,9 @@ describe("edición", () => {
   it("páginas", () => {
     const { ui } = addPage(createUiData()); expect(ui.pages.map((p) => p.name)).toEqual(["Página 1", "Página 2"]);
   });
-  it("dispositivos", () => { expect(deviceForSize(852, 393)?.id).toBe("iphone-15"); });
+  it("dispositivos", () => { expect(deviceForSize(874, 402)?.id).toBe("iphone-18-pro");
+    expect(deviceForSize(393, 852)?.id).toBe("iphone-15"); // los proyectos anteriores se siguen reconociendo
+  });
   it("cuadrículas de diseño", () => {
     const g = gridGuides(newGrid("columns", { count: 4, gutter: 20, margin: 20 }), 400, 100);
     expect(g).toHaveLength(4); expect(g[0]).toEqual({ x: 20, y: 0, w: 75, h: 100 }); expect(g[3].x).toBe(305);
@@ -311,7 +313,7 @@ describe("demo y serialización", () => {
     const screens = ui.pages[0].roots.map((r) => ui.nodes[r]).filter((n) => !n.componentId);
     expect(screens.map((s) => s.name)).toEqual(["Bienvenida", "Inicio", "Detalle"]);
     for (const p of ui.pages) for (const r of p.roots) { const l = layoutRoot(ui, r)!; for (const n of flattenLayout(l)) { expect(Number.isFinite(n.x + n.y + n.w + n.h)).toBe(true); expect(n.w).toBeGreaterThanOrEqual(0); } }
-    const first = layoutRoot(ui, screens[0].id)!; expect([first.w, first.h]).toEqual([393, 852]);
+    const first = layoutRoot(ui, screens[0].id)!; expect([first.w, first.h]).toEqual([402, 874]);
     const svg = renderFrameSvg(ui, screens[1].id)!.svg; expect(svg).not.toMatch(/NaN|undefined/);
   });
   it("las pantallas del demo no se salen del frame", () => {

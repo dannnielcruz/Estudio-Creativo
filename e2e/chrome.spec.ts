@@ -6,7 +6,7 @@ test.describe("chrome Tinta y luz", () => {
   test("Inicio: recientes primero, espacios y tamaños plegados", async ({ page }) => {
     const errors = await boot(page);
     const order = await page.locator("main.home h2").allTextContents();
-    expect(order.slice(0, 3)).toEqual(["Recientes", "Empieza algo nuevo", "Tamaños rápidos"]);
+    expect(order.slice(0, 3)).toEqual(["Crear proyecto", "Recientes", "Tamaños rápidos"]);
     await expect(page.locator(".presets button.preset").first()).toBeHidden();
     await page.getByRole("button", { name: /Tamaños rápidos/ }).click();
     await expect(page.locator(".presets button.preset").first()).toBeVisible();

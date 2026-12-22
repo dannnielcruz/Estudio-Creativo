@@ -107,7 +107,6 @@ export function ColorPanel({ value, alpha = false, onChange, onCommit, compact, 
         if (e.button !== 0) return;
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur();
-        e.currentTarget.focus({ preventScroll: true });
         e.currentTarget.setPointerCapture(e.pointerId);
         dragging.current = true;
         at(e);

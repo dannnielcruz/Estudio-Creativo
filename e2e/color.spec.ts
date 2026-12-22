@@ -89,17 +89,46 @@ test("todos los modos usan el selector propio", async ({ page }) => {
   }
 });
 
+/** Nada de la app puede quedar corrido hacia un lado. */
+const unscrolled = async (page: Page) =>
+  expect(
+    await page.evaluate(() =>
+      [document.scrollingElement!, ...document.querySelectorAll(".app, .app .ws, .app .ws-body")].map((e) => e.scrollLeft).filter(Boolean),
+    ),
+  ).toEqual([]);
+
+test("con teclado el foco entra en el área; con ratón no", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page);
+  await page.getByTestId("swatch-fg").click();
+  await expect(win(page).getByTestId("color-area")).not.toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("swatch-fg").focus();
+  await page.keyboard.press("Enter");
+  await expect(win(page).getByTestId("color-area")).toBeFocused();
+});
+
 test.describe("tablet", () => {
   test.use({ viewport: { width: 1480, height: 924 }, hasTouch: true });
   test("cabe, no corta Capas y se puede reducir", async ({ page }) => {
     await page.goto("/?tablet=1");
     await page.waitForFunction(() => !!(window as any).__studio);
     await createFromHome(page);
-    await page.getByTestId("swatch-fg").click();
+    // Lo que espera fuera de la pantalla (los cajones) no puede arrastrar consigo la app.
+    await page.evaluate(() => document.querySelector<HTMLElement>(".sidepanel button")!.focus());
+    await unscrolled(page);
+    await page.getByTestId("swatch-fg").tap();
+    await unscrolled(page);
+    await expect(win(page).getByTestId("color-area")).not.toBeFocused();
+    await page.getByTestId("color-pin").tap();
+    await unscrolled(page);
     await inside(page);
     const full = (await win(page).boundingBox())!.height;
-    await page.getByTestId("color-compact").click();
+    await page.getByTestId("color-compact").tap();
+    await unscrolled(page);
     await inside(page);
     expect((await win(page).boundingBox())!.height).toBeLessThan(full);
+    await page.getByTestId("color-close").tap();
+    await unscrolled(page);
   });
 });

@@ -27,6 +27,7 @@ export function ColorControl({ label, className = "color-trigger", children, dis
   const id = useId();
   const open = useColor((s) => s.openId === id);
   const btn = useRef<HTMLButtonElement>(null);
+  const byKeyboard = useRef(false);
   const close = () => {
     if (useColor.getState().openId !== id) return;
     useColor.getState().set({ openId: null });
@@ -49,6 +50,8 @@ export function ColorControl({ label, className = "color-trigger", children, dis
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          // Un clic sin pulsaciones viene del teclado (Enter o espacio).
+          byKeyboard.current = e.detail === 0;
           useColor.getState().set({ openId: open ? null : id });
         }}
       >
@@ -59,6 +62,7 @@ export function ColorControl({ label, className = "color-trigger", children, dis
           {...panel}
           label={label}
           anchor={btn}
+          autoFocus={byKeyboard.current}
           onClose={(refocus) => {
             close();
             if (refocus) btn.current?.focus();
@@ -110,7 +114,7 @@ function place(anchor: DOMRect, w: number, h: number) {
   return { x: Math.max(M, Math.min(x, vw - w - M)), y: Math.max(M, Math.min(y, vh - h - M)) };
 }
 
-function ColorWindow({ label, anchor, onClose, ...panel }: Omit<ColorPanelProps, "compact"> & { label: string; anchor: React.RefObject<HTMLElement | null>; onClose(refocus: boolean): void }) {
+function ColorWindow({ label, anchor, autoFocus, onClose, ...panel }: Omit<ColorPanelProps, "compact"> & { autoFocus?: boolean; label: string; anchor: React.RefObject<HTMLElement | null>; onClose(refocus: boolean): void }) {
   const win = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -141,10 +145,11 @@ function ColorWindow({ label, anchor, onClose, ...panel }: Omit<ColorPanelProps,
     };
   }, [anchor, compact, touch]);
 
-  // Con ratón o teclado el foco entra en el área; con dedo o lápiz no, para no sacar el teclado.
+  // Solo al abrir con teclado entra el foco (y su anillo); con ratón, dedo o lápiz no.
+  const placed = pos !== null;
   useEffect(() => {
-    win.current?.querySelector<HTMLElement>(".color-area")?.focus({ preventScroll: true });
-  }, []);
+    if (autoFocus && placed) win.current?.querySelector<HTMLElement>(".color-area")?.focus({ preventScroll: true });
+  }, [autoFocus, placed]);
 
   useEffect(() => {
     if (pinned || picking) return;

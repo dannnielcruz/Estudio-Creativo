@@ -358,11 +358,11 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .paint .seg { flex-wrap: nowrap; max-width: 100%; padding: 2px; gap: 0; } .paint .seg button { flex: 1 1 auto; min-width: 0; padding: 0 4px; white-space: nowrap; font-size: var(--fs-sm, 12px); }
 
 /* Vector: una sola fila; solo se muestra lo que aplica a la selección y el resto vive en los menús. */
-.ws-vector .optionsbar.vector-opts { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
-.ws-vector .optionsbar.vector-opts > * { flex: none; }
-.ws-vector .optionsbar.vector-opts > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
-.ws-vector .optionsbar.vector-opts > .grow { flex: 1 1 0; min-width: 0; }
-.ws-vector .optionsbar.vector-opts .btn-row { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; }
+.optionsbar.one-row { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
+.optionsbar.one-row > * { flex: none; }
+.optionsbar.one-row > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
+.optionsbar.one-row > .grow { flex: 1 1 0; min-width: 0; }
+.optionsbar.one-row .btn-row { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; }
 
 /* ───── Inicio · bento (Fase 2b) ───── */
 .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(88px, auto); gap: var(--sp-3); margin-top: var(--sp-5); }

@@ -27,7 +27,7 @@ export function VectorOptions() {
     <label className="opt">{label}<input type="range" min={min} max={max} step={step} value={v.shapeOpts[key]} onChange={(e) => v.setShapeOpts({ [key]: +e.target.value })} /><b>{fmt(v.shapeOpts[key])}</b></label>
   );
   return (
-    <div className="optionsbar vector-opts" role="toolbar" aria-label="Opciones de vector">
+    <div className="optionsbar vector-opts one-row" role="toolbar" aria-label="Opciones de vector">
       <ToolModes />
       {tool === "shape" && (
         <>

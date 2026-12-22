@@ -1,7 +1,11 @@
 import { uid } from "./ids";
+import { wrapText } from "./content/text";
 import { hasFx } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
-import { gradientGeometry, isGradient, newPathLayer } from "./vector";
+import { newPathLayer, paintFallbackColor } from "./vector";
+import { paintDef } from "./paintsvg";
+import { brushSubpaths } from "./brush";
+import { repeatCopy, repeatCount } from "./repeater";
 import type { Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -20,13 +24,10 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
 
   const paint = (p: Paint | null, layer: PathLayer): string => {
     if (!p) return "none";
-    if (!isGradient(p)) return p;
     const id = `g${++gid}`;
-    const box = boxOfSubpaths(layer.subpaths);
-    const geo = gradientGeometry(p, box);
-    const stops = p.stops.map((s) => `<stop offset="${fmt(s.offset)}" stop-color="${esc(s.color)}"/>`).join("");
-    if ("r" in geo) defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${fmt(geo.cx)}" cy="${fmt(geo.cy)}" r="${fmt(geo.r)}">${stops}</radialGradient>`);
-    else defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fmt(geo.x1)}" y1="${fmt(geo.y1)}" x2="${fmt(geo.x2)}" y2="${fmt(geo.y2)}">${stops}</linearGradient>`);
+    const def = paintDef(p, boxOfSubpaths(layer.subpaths), id);
+    if (!def) return typeof p === "string" ? p : paintFallbackColor(p);
+    defs.push(def);
     return `url(#${id})`;
   };
 
@@ -38,11 +39,27 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
   };
 
   const renderCore = (l: Layer): string => {
+    if (l.repeater && repeatCount(l) > 1) {
+      const one = renderCoreOne({ ...l, repeater: undefined } as Layer);
+      let out = "";
+      for (let i = repeatCount(l) - 1; i >= 0; i--) {
+        const { matrix: m, opacity } = repeatCopy(l, i);
+        out += i === 0 ? one : `<g transform="matrix(${m.map(fmt).join(" ")})"${opacity < 1 ? ` opacity="${fmt(opacity)}"` : ""}>${one}</g>`;
+      }
+      return `<g>${out}</g>`;
+    }
+    return renderCoreOne(l);
+  };
+  const renderCoreOne = (l: Layer): string => {
     if (!l.visible) return "";
     const tr = l.x || l.y ? ` transform="translate(${fmt(l.x)} ${fmt(l.y)})"` : "";
     if (l.kind === "path") {
       let a = ` d="${pathToD(l.subpaths)}" fill="${esc(paint(l.fill, l))}"`;
       if (l.fillRule === "evenodd") a += ` fill-rule="evenodd"`;
+      if (l.brush && l.stroke) {
+        const bd = pathToD(brushSubpaths(l));
+        return `<g${tr}${common(l)}><path${a}/><path d="${bd}" fill="${esc(paint(l.stroke, l))}"/></g>`;
+      }
       if (l.stroke && l.strokeWidth > 0) {
         a += ` stroke="${esc(paint(l.stroke, l))}" stroke-width="${fmt(l.strokeWidth)}"`;
         if (l.cap !== "butt") a += ` stroke-linecap="${l.cap}"`;
@@ -71,9 +88,9 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
       }
     }
     if (l.kind === "text") {
-      const lines = l.text.split("\n");
+      const lines = l.boxWidth ? wrapText(l.text, l.fontSize, l.boxWidth, l.bold).split("\n") : l.text.split("\n");
       const anchorAttr = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
-      const w = Math.max(...lines.map((t) => t.length)) * l.fontSize * 0.55;
+      const w = l.boxWidth ?? Math.max(...lines.map((t) => t.length)) * l.fontSize * 0.55;
       const x = l.x + (l.align === "center" ? w / 2 : l.align === "right" ? w : 0);
       const lh = l.fontSize * (l.lineHeight ?? 1.2);
       const tsp = lines.map((t, i) => `<tspan x="${fmt(x)}" dy="${i ? fmt(lh) : 0}">${esc(t)}</tspan>`).join("");

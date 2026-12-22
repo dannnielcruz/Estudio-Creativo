@@ -1,12 +1,13 @@
 import {
   addAsset, addNode, addScreen, createUiData, deviceForSize, duplicateNode, enableAutoLayout, disableAutoLayout, groupInFrame, layoutRoot, makeComponent,
-  moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer,
+  moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer, screenToHtml, siteFiles, zipFiles,
   type LNode, type Measurer, type StudioDocument, type TextSpec, type UiData, type UiNode, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "./store";
 import { useUi } from "./uiStore";
 import { loadImage } from "./render";
 import { readFileAsDataURL, saveFile } from "./platform";
+import { encodeCanvas } from "./encodeImage";
 
 // ---------- Texto real del navegador ----------
 
@@ -90,6 +91,21 @@ export function toggleAutoLayout() {
 export function reorder(how: "front" | "back" | "forward" | "backward") {
   const ids = realIds(getUi()!, useUi.getState().sel); commitUi("Reordenar", (ui) => ids.reduce((u, id) => reorderNode(u, id, how), ui));
 }
+/** Arrastrar una fila del árbol de capas sobre otra del mismo nivel: la reordena, o la duplica con Ctrl/⌘ o Alt. */
+export function dropNode(dragId: string, targetId: string, copy: boolean): boolean {
+  const ui = getUi(); const d = ui?.nodes[dragId], t = ui?.nodes[targetId];
+  if (!ui || !d || !t || dragId === targetId) return false;
+  if ((d.parentId ?? null) !== (t.parentId ?? null)) { useApp.getState().toast("Suéltala sobre un elemento de su mismo nivel.", "info"); return false; }
+  let made: string | null = null;
+  commitUi(copy ? "Duplicar" : "Reordenar", (u) => {
+    let id = dragId;
+    if (copy) { const r = duplicateNode(u, dragId, { x: 0, y: 0 }); if (!r.id) return u; id = r.id; made = r.id; u = r.ui; }
+    const list = t.parentId ? u.nodes[t.parentId].children : (u.pages.find((pg) => pg.roots.includes(targetId))?.roots ?? []);
+    return reorderNode(u, id, list.indexOf(targetId));
+  });
+  useUi.getState().setSel([made ?? dragId]);
+  return true;
+}
 export function createComponentFromSelection() {
   const id = useUi.getState().sel[0]; if (!id || !getUi()?.nodes[id]) return;
   let made: string | null = null;
@@ -133,36 +149,54 @@ export const topFrameOf = (ui: UiData, rid: string | undefined): string | null =
   return ui.nodes[id] ? id : null;
 };
 
-function svgToBlob(svg: string, w: number, h: number, type: "image/png" | "image/jpeg", background: string | null): Promise<Blob> {
+function svgToBlob(svg: string, w: number, h: number, format: "png" | "jpg" | "webp", background: string | null, quality = 92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d")!;
       if (background) { g.fillStyle = background; g.fillRect(0, 0, w, h); }
       g.drawImage(img, 0, 0, w, h);
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo exportar"))), type, 0.92);
+      encodeCanvas(c, format, quality).then(resolve, reject);
     };
     img.onerror = () => reject(new Error("No se pudo dibujar el diseño"));
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
 }
 
-export async function exportFrame(frameId: string, format: "png" | "jpg" | "svg", scale = 1): Promise<boolean> {
+export async function exportFrame(frameId: string, format: "png" | "jpg" | "webp" | "svg", scale = 1, quality = 92): Promise<boolean> {
   const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return false;
   const r = renderFrameSvg(doc.ui, frameId, { assets: doc.assets, measurer, scale, background: format === "jpg" ? "#ffffff" : null }); if (!r) return false;
   const name = (doc.ui.nodes[frameId]?.name || "frame").replace(/[\\/:*?"<>|]+/g, "-") + (scale !== 1 ? `@${scale}x` : "");
   try {
     const blob = format === "svg" ? new Blob([r.svg], { type: "image/svg+xml" })
-      : await svgToBlob(r.svg, Math.round(r.width * scale), Math.round(r.height * scale), format === "png" ? "image/png" : "image/jpeg", format === "jpg" ? "#ffffff" : null);
+      : await svgToBlob(r.svg, Math.round(r.width * scale), Math.round(r.height * scale), format, format === "jpg" ? "#ffffff" : null, quality);
     const ok = await saveFile({ blob, defaultName: `${name}.${format}`, filterName: format.toUpperCase(), extensions: [format] });
     if (ok) st.toast(`Exportado ${name}.${format}`);
     return ok;
   } catch { st.toast("No se pudo exportar el frame.", "error"); return false; }
 }
 
-export async function exportSelectedFrame(format: "png" | "jpg" | "svg") {
+export async function exportSelectedFrame(format: "png" | "jpg" | "webp" | "svg", o: { scale?: number; quality?: number } = {}) {
   const ui = getUi(); if (!ui) return;
   const id = topFrameOf(ui, useUi.getState().sel[0]) ?? ui.pages.find((p) => p.id === useUi.getState().pageId)?.roots[0] ?? ui.pages[0].roots[0];
   if (!id) { useApp.getState().toast("Primero crea una pantalla para exportar.", "error"); return; }
-  await exportFrame(id, format, 1);
+  await exportFrame(id, format, o.scale ?? 1, o.quality ?? 92);
+}
+
+/** Exporta la pantalla (con sus versiones responsivas) como una página HTML, o todo el diseño como sitio estático en .zip. */
+export async function exportHtml(frameId: string | null, scope: "pantalla" | "sitio") {
+  const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return;
+  const asset = (id: string) => doc.assets[id]?.src;
+  try {
+    if (scope === "pantalla" && frameId) {
+      const root = doc.ui.nodes[frameId]?.responsive?.of ?? frameId;
+      const html = screenToHtml(doc.ui, root, { measurer, asset }); if (!html) return;
+      const name = (doc.ui.nodes[root].name || "pagina").replace(/[\\/:*?"<>|]+/g, "-");
+      if (await saveFile({ blob: new Blob([html], { type: "text/html" }), defaultName: `${name}.html`, filterName: "HTML", extensions: ["html"] })) st.toast(`Página exportada: ${name}.html`);
+      return;
+    }
+    const files = siteFiles(doc.ui, { measurer, asset }); if (!files.length) { st.toast("No hay pantallas para exportar.", "error"); return; }
+    const blob = new Blob([zipFiles(files) as BlobPart], { type: "application/zip" });
+    if (await saveFile({ blob, defaultName: `${doc.name || "sitio"}-web.zip`, filterName: "ZIP", extensions: ["zip"] })) st.toast(`Sitio exportado: ${files.length} ${files.length === 1 ? "página" : "páginas"}.`);
+  } catch { st.toast("No se pudo exportar el HTML.", "error"); }
 }

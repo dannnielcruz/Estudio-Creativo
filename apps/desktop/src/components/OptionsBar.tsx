@@ -1,12 +1,14 @@
+import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
+import { ToolModes } from "./Toolbar";
 import { BRUSH_PRESETS } from "../brushPresets";
-import { applyTransform, cancelTransform, setTransformBox, useTransform } from "../transformOps";
+import { applyTransform, cancelTransform, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 import { scaleBox } from "../transformMath";
 
-const Slider = ({ label, value, min, max, onChange, unit = "" }: { label: string; value: number; min: number; max: number; unit?: string; onChange(v: number): void }) => (
+const Slider = ({ label, value, min, max, onChange, onDone, unit = "" }: { label: string; value: number; min: number; max: number; unit?: string; onChange(v: number): void; onDone?(): void }) => (
   <label className="opt">{label}
-    <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} />
+    <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} onPointerUp={onDone} onKeyUp={onDone} />
     <b>{value}{unit}</b>
   </label>
 );
@@ -20,13 +22,13 @@ function TransformBar() {
   return (
     <div className="optionsbar transform-fields" data-testid="transform-bar">
       <b>Transformación libre</b>
-      <label className="opt">Ancho<input type="number" min={1} value={Math.round(box.w)} data-testid="tf-w" onChange={(e) => setW(+e.target.value)} /> px
+      <label className="opt">Ancho<input type="number" min={1} value={Math.round(box.w)} data-testid="tf-w" onFocus={pushTransformStep} onChange={(e) => setW(+e.target.value)} /> px
         <span className="hint small">({Math.round((box.w / startBox.w) * 100)}%)</span></label>
       <label className="opt" title="Mantener proporción"><input type="checkbox" checked={keep} data-testid="tf-keep" onChange={(e) => useTransform.getState().set({ keep: e.target.checked })} /> Proporción</label>
-      <label className="opt">Alto<input type="number" min={1} value={Math.round(box.h)} data-testid="tf-h" onChange={(e) => setH(+e.target.value)} /> px
+      <label className="opt">Alto<input type="number" min={1} value={Math.round(box.h)} data-testid="tf-h" onFocus={pushTransformStep} onChange={(e) => setH(+e.target.value)} /> px
         <span className="hint small">({Math.round((box.h / startBox.h) * 100)}%)</span></label>
-      <label className="opt">Giro<input type="number" min={-180} max={180} step={1} value={box.rot} data-testid="tf-rot" onChange={(e) => setTransformBox({ ...box, rot: +e.target.value })} /> °</label>
-      <button className="btn sm" onClick={() => setTransformBox(scaleBox(startBox, 1, 1, true))} title="Volver a las medidas de partida">Restablecer</button>
+      <label className="opt">Giro<input type="number" min={-180} max={180} step={1} value={box.rot} data-testid="tf-rot" onFocus={pushTransformStep} onChange={(e) => setTransformBox({ ...box, rot: +e.target.value })} /> °</label>
+      <button className="btn sm" onClick={() => { pushTransformStep(); setTransformBox(scaleBox(startBox, 1, 1, true)); }} title="Volver a las medidas de partida">Restablecer</button>
       <button className="btn sm" onClick={cancelTransform} data-testid="tf-cancel" title="Esc">Cancelar</button>
       <button className="btn sm primary" onClick={applyTransform} data-testid="tf-apply" title="Enter">Aplicar</button>
       <span className="hint small">Mayús: proporción · Alt: desde el centro · fuera de una esquina: girar</span>
@@ -45,6 +47,10 @@ function OptionsBarInner() {
   const { workspace, wsUi, options: o, setOptions, selection, setSelection, doc, activeLayerId, patchLayer, commit } = useApp();
   const tool = wsUi[workspace].tool;
   const brand = doc?.brand ? brandOf(doc) : null;
+  const activeLayerObj = doc?.layers.find((l) => l.id === activeLayerId) ?? null;
+  const activeTextL = activeLayerObj;
+  const activeText = activeTextL?.kind === "text" ? activeTextL : null;
+  const selRect = activeLayerObj?.kind === "shape" && activeLayerObj.shape === "rect" ? activeLayerObj : null;
   const hints: Record<string, string> = {
     move: "Arrastra para mover la capa.",
     marquee: "Arrastra para seleccionar. Mayús suma, Alt resta, Mayús+Alt interseca. Supr borra lo seleccionado.",
@@ -53,6 +59,7 @@ function OptionsBarInner() {
     text: "Haz clic en el lienzo para añadir texto.",
     zoom: "Clic para acercar, Alt+clic para alejar.",
     hand: "Arrastra para mover la vista. También: barra espaciadora.",
+    ruler: "Arrastra para medir: distancia, ángulo y desplazamientos (Mayús = ángulos de 45°). La medida se queda hasta la siguiente.",
     eyedropper: "Clic toma el color de la imagen como color principal; Alt+clic, como color de fondo.",
     bucket: "Clic rellena la zona contigua de la capa activa con el color principal.",
     gradient: "Arrastra para trazar el degradado del color principal al de fondo.",
@@ -66,7 +73,9 @@ function OptionsBarInner() {
   };
   return (
     <div className="optionsbar">
+      <ToolModes />
       {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
+      {tool === "move" && activeLayerObj && <Slider label="Opacidad de la capa" value={Math.round(activeLayerObj.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => patchLayer(activeLayerObj.id, { opacity: v / 100 }, "Opacidad", true)} onDone={() => useApp.getState().endPreview("Opacidad")} />}
       {tool === "brush" && (<>
         <label className="opt">Preajuste
           <select value="" data-testid="brush-preset" onChange={(e) => { const p = BRUSH_PRESETS.find((x) => x.id === e.target.value); if (p) setOptions(p.opts); }}>
@@ -82,6 +91,17 @@ function OptionsBarInner() {
       {tool === "eraser" && (<>
         <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
+      </>)}
+      {tool === "bgEraser" && (<>
+        <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />
+        <Slider label="Tolerancia" value={o.bgTolerance} min={1} max={128} onChange={(v) => setOptions({ bgTolerance: v })} />
+        <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
+        <span className="hint small">Quita el color que hay bajo el centro del pincel al empezar el trazo.</span>
+      </>)}
+      {tool === "magicEraser" && (<>
+        <Slider label="Tolerancia" value={o.magicTolerance} min={0} max={128} onChange={(v) => setOptions({ magicTolerance: v })} />
+        <label className="opt"><input type="checkbox" checked={o.magicContiguous} data-testid="magic-contiguous" onChange={(e) => setOptions({ magicContiguous: e.target.checked })} /> Solo contiguos</label>
+        <span className="hint small">Clic: borra el color parecido (respeta la selección).</span>
       </>)}
       {tool === "bucket" && (<>
         <Slider label="Tolerancia" value={o.bucketTolerance} min={0} max={128} onChange={(v) => setOptions({ bucketTolerance: v })} />
@@ -102,12 +122,11 @@ function OptionsBarInner() {
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
       {tool === "text" && (<>
-        <select value={o.fontFamily} onChange={(e) => setOptions({ fontFamily: e.target.value })} aria-label="Tipografía">
-          {[...new Set([...(brand ? [brand.fonts.heading, brand.fonts.body] : []), "Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif"])].map((f) => <option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}{brand && (f === brand.fonts.heading || f === brand.fonts.body) ? " · marca" : ""}</option>)}
-        </select>
-        <label className="opt">Tamaño <input type="number" min={6} max={800} value={o.fontSize} onChange={(e) => setOptions({ fontSize: +e.target.value })} /></label>
-        <button className={"chip" + (o.bold ? " on" : "")} onClick={() => setOptions({ bold: !o.bold })}><b>N</b></button>
-        <button className={"chip" + (o.italic ? " on" : "")} onClick={() => setOptions({ italic: !o.italic })}><i>K</i></button>
+        <FontSelect value={activeText?.fontFamily ?? o.fontFamily} onChange={(f) => { setOptions({ fontFamily: f }); if (activeText) patchLayer(activeText.id, { fontFamily: f } as never, "Tipografía"); }} testId="opt-font" />
+        <label className="opt">Tamaño <input type="number" min={6} max={800} value={activeText?.fontSize ?? o.fontSize} onChange={(e) => { setOptions({ fontSize: +e.target.value }); if (activeText && +e.target.value >= 6) patchLayer(activeText.id, { fontSize: +e.target.value } as never, "Tamaño de texto"); }} /></label>
+        <button className={"chip" + ((activeText?.bold ?? o.bold) ? " on" : "")} onClick={() => { const v = !(activeText?.bold ?? o.bold); setOptions({ bold: v }); if (activeText) patchLayer(activeText.id, { bold: v } as never, "Negrita"); }}><b>N</b></button>
+        <button className={"chip" + ((activeText?.italic ?? o.italic) ? " on" : "")} onClick={() => { const v = !(activeText?.italic ?? o.italic); setOptions({ italic: v }); if (activeText) patchLayer(activeText.id, { italic: v } as never, "Cursiva"); }}><i>K</i></button>
+        <span className="hint small">Clic: texto libre · arrastrar: cuadro</span>
       </>)}
       {tool === "shape" && (<>
         <div className="seg sm">
@@ -116,7 +135,12 @@ function OptionsBarInner() {
         <label className="opt">Relleno <input type="color" value={o.shapeFill} onChange={(e) => setOptions({ shapeFill: e.target.value })} /></label>
         <label className="opt">Borde <input type="color" value={o.shapeStroke} onChange={(e) => setOptions({ shapeStroke: e.target.value })} /></label>
         <Slider label="Grosor" value={o.shapeStrokeWidth} min={0} max={60} unit=" px" onChange={(v) => setOptions({ shapeStrokeWidth: v })} />
-        {o.shapeType === "rect" && <Slider label="Esquinas" value={o.shapeRadius} min={0} max={200} unit=" px" onChange={(v) => setOptions({ shapeRadius: v })} />}
+        {(o.shapeType === "rect" || selRect) && (
+          <Slider label="Esquinas" value={selRect ? selRect.radius : o.shapeRadius} min={0} max={200} unit=" px"
+            onChange={(v) => { setOptions({ shapeRadius: v }); if (selRect) patchLayer(selRect.id, { radius: v } as Partial<typeof selRect>, "Esquinas", true); }}
+            onDone={() => { if (selRect) useApp.getState().endPreview("Esquinas"); }} />
+        )}
+        {selRect && <span className="hint small">Edita la forma seleccionada</span>}
       </>)}
       {tool === "crop" && (
         <label className="opt">Proporción

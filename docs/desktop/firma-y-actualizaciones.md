@@ -74,3 +74,5 @@ La etiqueta debe ser `v` + `version` de `tauri.conf.json`. Los instaladores de W
 4. Al terminar (≈ 25 min, unos US$2 de minutos de Actions) el release ya es público y `latest.json` apunta a los instaladores nuevos. Las apps instaladas lo detectan al abrir (a los 8 s) o con **Ayuda → Buscar actualizaciones…**, preguntan «Actualizar / Más tarde» y se reinician solas.
 
 Nota: los tres sistemas se suben en paralelo; durante unos minutos `latest.json` puede no incluir todavía alguna plataforma, y esa plataforma simplemente no ve la actualización hasta la siguiente comprobación.
+
+La tablet Android se actualiza con el mismo release (APK firmado + `android-latest.json`); ver [docs/android.md](../android.md).

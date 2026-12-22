@@ -1,3 +1,5 @@
+import { useSidewaysWheel } from "../wheel";
+import { useTimelineTouch } from "../touch/timelineTouch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
@@ -5,10 +7,11 @@ import {
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Icon } from "./Icon";
+import { isDexLayout, useTouch } from "../touch/touchStore";
 import { compOf, setProps, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { NumField, fmtTime } from "./MotionPanels";
 
-const LABEL_W = 252, ROW_H = 26;
+const ROW_H = 26, TOUCH_ROW_H = 48, DEX_ROW_H = 44;
 const sameRef = (a: KeyRef, b: KeyRef) => a.id === b.id;
 
 function Ruler({ comp, pps, onScrub }: { comp: Composition; pps: number; onScrub: (t: number) => void }) {
@@ -39,12 +42,22 @@ function KfDot({ k, left, selected, onDown, onJump }: { k: Keyframe; left: numbe
 
 export function MotionTimeline() {
   const doc = useApp((s) => s.doc)!;
+  const isTouch = useTouch((s) => s.isTouch);
+  // En la tablet las filas y la columna de nombres son mayores para que los botones de 48 px no tapen el nombre.
+  const dex = isDexLayout(isTouch, navigator.userAgent);
+  const rowH = isTouch ? TOUCH_ROW_H : dex ? DEX_ROW_H : ROW_H, LABEL_W = isTouch || dex ? 344 : 252;
   const activeId = useApp((s) => s.activeLayerId); const setActive = useApp((s) => s.setActive);
   const t = useMotion((s) => s.t); const pps = useMotion((s) => s.pps); const playing = useMotion((s) => s.playing);
   const loop = useMotion((s) => s.loop); const sel = useMotion((s) => s.selKeys); const expanded = useMotion((s) => s.expanded);
   const view = useMotion((s) => s.view); const mo = useMotion.getState;
   const comp = compOf(doc)!;
   const scrollRef = useRef<HTMLDivElement>(null);
+  useSidewaysWheel(scrollRef);
+  useTimelineTouch(scrollRef, (ratio, ax) => {
+    const el = scrollRef.current; const m = useMotion.getState(); const next = Math.min(600, Math.max(20, m.pps * ratio));
+    const t = el ? (el.scrollLeft + ax) / m.pps : 0; m.setPps(next);
+    if (el) requestAnimationFrame(() => { el.scrollLeft = Math.max(0, t * next - ax); });
+  });
   const trackW = comp.duration * pps;
 
   // El cabezal se mantiene a la vista mientras se reproduce
@@ -99,7 +112,7 @@ export function MotionTimeline() {
     const inT = a?.inT ?? 0, outT = a?.outT ?? comp.duration;
     const parent = a?.parentId ? doc.layers.find((x) => x.id === a.parentId) : null;
     rows.push(
-      <div key={l.id} className={"mt-row layer" + (isActive ? " active" : "")} style={{ height: ROW_H }}>
+      <div key={l.id} className={"mt-row layer" + (isActive ? " active" : "")} style={{ height: rowH }}>
         <div className="mt-label" onClick={() => setActive(l.id)}>
           <button className={"mt-twirl" + (open ? " open" : "")} aria-label={open ? "Plegar" : "Desplegar"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); mo().toggleExpanded(l.id); }}><Icon name="chevron" size={13} /></button>
           <button className="mt-eye" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); useApp.getState().patchLayer(l.id, { visible: !l.visible }, "Visibilidad"); }}><Icon name={l.visible ? "eye" : "eyeOff"} size={14} /></button>
@@ -121,7 +134,7 @@ export function MotionTimeline() {
         const onKey = tr.some((k) => Math.abs(k.t - t) < 0.5 / comp.fps);
         const graphSel = mo().graphProp?.layerId === l.id && mo().graphProp?.prop === p;
         rows.push(
-          <div key={l.id + p} className={"mt-row prop" + (isActive ? " active" : "")} style={{ height: ROW_H }}>
+          <div key={l.id + p} className={"mt-row prop" + (isActive ? " active" : "")} style={{ height: rowH }}>
             <div className="mt-label sub">
               <button className={"mo-watch" + (animated ? " on" : "")} title={animated ? "Quitar animación" : "Animar"} aria-pressed={animated} onClick={() => useApp.getState().commit("Animar " + info.label, (d) => toggleAnimated(d, null, l.id, p, t))}><Icon name="stopwatch" size={14} /></button>
               <button className={"mt-propname" + (graphSel ? " on" : "")} title="Ver la curva de esta propiedad" onClick={() => { setActive(l.id); mo().setGraphProp({ layerId: l.id, prop: p }); }}>{info.label}</button>
@@ -158,9 +171,9 @@ export function MotionTimeline() {
           <button className={view === "graph" ? "on" : ""} role="tab" aria-selected={view === "graph"} onClick={() => mo().setView("graph")} data-act="graph"><Icon name="easeCurve" size={13} /> Curvas</button>
         </div>
         <div className="mt-zoomctl" title="Zoom de la línea de tiempo">
-          <button className="icon-btn sm" onClick={() => mo().setPps(pps / 1.3)}><Icon name="minus" size={13} /></button>
+          <button className="icon-btn sm" title="Alejar la línea de tiempo" aria-label="Alejar la línea de tiempo" onClick={() => mo().setPps(pps / 1.3)}><Icon name="minus" size={13} /></button>
           <input type="range" min={20} max={600} value={pps} onChange={(e) => mo().setPps(+e.target.value)} aria-label="Zoom de la línea de tiempo" />
-          <button className="icon-btn sm" onClick={() => mo().setPps(pps * 1.3)}><Icon name="plus" size={13} /></button>
+          <button className="icon-btn sm" title="Acercar la línea de tiempo" aria-label="Acercar la línea de tiempo" onClick={() => mo().setPps(pps * 1.3)}><Icon name="plus" size={13} /></button>
         </div>
       </div>
       {view === "graph" ? <MotionGraph doc={doc} comp={comp} /> : (

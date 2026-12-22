@@ -1,7 +1,15 @@
+import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
 import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
+import { joinFromUrl, useSession } from "./multiwin/session";
+import { startXfer } from "./multiwin/xfer";
+import { PadSurface } from "./pen/PadSurface";
+import { PenNetDialog } from "./pen/PenNetDialog";
+import { usePen } from "./pen/penStore";
 import { useApp, type ToolId } from "./store";
 import { TopBar } from "./components/TopBar";
+import { DocTabs } from "./components/DocTabs";
+import { RecordingPill } from "./components/RecordingPill";
 import { Home } from "./components/Home";
 import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
 import { VectorWorkspace } from "./workspaces/VectorWorkspace";
@@ -18,11 +26,13 @@ import { exportBitmap, exportBlob, createCanvas } from "./render";
 import { proofCanvas } from "./colorMode";
 import { startLinkWatcher } from "./linkOps";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
-import { encodeTiffCmyk } from "@estudio/document";
+import { encodeTiffCmyk, updateLayer } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
+import { startAndroidUpdates } from "./androidUpdate";
+import { UpdateCard } from "./components/UpdateCard";
 import { fileActions, useFile } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
@@ -30,6 +40,8 @@ import { ConflictDialog } from "./components/ConflictDialog";
 import { AiDialog } from "./components/AiDialog";
 import { PhotoDialog } from "./components/PhotoDialog";
 import { FilterDialog } from "./components/FilterDialog";
+import { RawDialog } from "./components/RawDialog";
+import { RAW_ACCEPT, RAW_EXTENSIONS } from "./rawExt";
 import { useAi } from "./ai/aiStore";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
@@ -41,11 +53,15 @@ import { usePalette } from "./search/paletteStore";
 import { setAppActions } from "./search/appActions";
 import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
+import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { startNativeMenus } from "./menus/native";
+import { isDexLayout, useTouch } from "./touch/touchStore";
+import { PanelHandles } from "./touch/PanelHandles";
+import { ContextBar } from "./touch/ContextBar";
+import { TouchContextMenu, openMouseCtx } from "./touch/ctxMenu";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
-const KEYS: Record<string, ToolId> = { v: "move", m: "marquee", b: "brush", e: "eraser", t: "text", u: "shape", c: "crop", z: "zoom", h: "hand", l: "lasso", w: "wand", g: "gradient", k: "bucket", i: "eyedropper", s: "clone", r: "smudge", o: "dodge", j: "spot", q: "heal", y: "redeye" };
 
 /** Compresión zlib del navegador (la que espera FlateDecode en PDF). */
 
@@ -54,9 +70,13 @@ export default function App() {
   const disk = useFile((s) => s.disk);
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed } = useChrome();
+  const isTouch = useTouch((s) => s.isTouch);
+  const drawer = useTouch((s) => s.drawer);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { void restoreIcc(); startLinkWatcher(); }, []);
+  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); }, []);
+  const sessionRole = useSession((s) => s.role);
+  const penRole = usePen((s) => s.role);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
@@ -65,12 +85,12 @@ export default function App() {
     if (desktopFiles()) {
       // Escritorio: el diálogo del sistema entrega la ruta, así Guardar puede escribir en el mismo archivo.
       const { open } = await import("@tauri-apps/plugin-dialog");
-      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg"] }] });
+      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg", "psd", ...RAW_EXTENSIONS] }] });
       if (!p) return;
       if (/\.estudio$/i.test(p)) { await fileActions.openPath(p); return; }
       const { readFile } = await import("@tauri-apps/plugin-fs");
       files = [new File([await readFile(p)], p.split(/[\\/]/).pop() || "imagen")];
-    } else files = await pickFiles(".estudio,image/*");
+    } else files = await pickFiles(".estudio,.psd,image/*," + RAW_ACCEPT);
     if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
 
@@ -111,7 +131,7 @@ export default function App() {
     void initDesktop({
       newProject: () => useApp.getState().goHome(), open: () => void onOpen(), save: () => void onSave(), saveAs: () => void fileActions.saveAs(),
       cloudOpen: () => useFile.getState().setDialog("open"), cloudSave: () => useFile.getState().setDialog("save"),
-      undo: () => useApp.getState().undo(), redo: () => useApp.getState().redo(),
+      undo: () => { if (!undoTransformStep()) useApp.getState().undo(); }, redo: () => { if (!redoTransformStep()) useApp.getState().redo(); },
       openPath: (p) => fileActions.openPath(p), fail: (m) => useApp.getState().toast(m, "error"),
     }).then((o) => { if (cancelled) o(); else off = o; });
     return () => { cancelled = true; off(); };
@@ -121,6 +141,8 @@ export default function App() {
     setAppActions({ open: () => void onOpen(), save: () => void onSave(), exportAs: (t) => void onExport(t) });
     return () => setAppActions(null);
   }, [onOpen, onSave, onExport]);
+
+  useEffect(() => startAndroidUpdates(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);
@@ -134,7 +156,13 @@ export default function App() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (usePalette.getState().open) return;
-      const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      const t = e.target as HTMLElement;
+      const mod0 = e.metaKey || e.ctrlKey;
+      // Con la Transformación libre abierta, ⌘Z/⇧⌘Z deshacen sus pasos (también desde los campos numéricos de su barra).
+      if (mod0 && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y") && useTransform.getState().active && !(t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"))) {
+        e.preventDefault(); (e.key.toLowerCase() === "y" || e.shiftKey) ? redoTransformStep() : undoTransformStep(); return;
+      }
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
       if (mod && e.key === "\\") { e.preventDefault(); useChrome.setState((c) => ({ focus: !c.focus })); return; }
@@ -153,7 +181,14 @@ export default function App() {
       if ((e.key === "Delete" || e.key === "Backspace") && st.activeLayerId) { e.preventDefault(); st.deleteActive(); return; }
       if (k === "x") { st.swapColors(); return; }
       if (e.key === "[" || e.key === "]") { const key = st.wsUi.foto.tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
-      if (KEYS[k]) st.setTool(KEYS[k]);
+      // Cifras 1–9 y 0: opacidad de la capa activa al 10–90 % y 100 % (Foto, con Mover).
+      if (!mod && !e.altKey && !e.shiftKey && /^[0-9]$/.test(e.key) && st.screen === "editor" && st.wsUi.foto.tool === "move" && st.doc) {
+        const ids = st.activeLayerId ? [st.activeLayerId] : [];
+        if (ids.length) { const o = e.key === "0" ? 1 : +e.key / 10; st.commit("Opacidad", (d) => ids.reduce((acc, id) => updateLayer(acc, id, { opacity: o }), d)); return; }
+      }
+      if (k === "e" && e.shiftKey && st.workspace === "foto") { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(st.wsUi.foto.tool); st.setTool(g[(cur + 1) % g.length]); return; }
+      if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
+      const ft = toolForKey("foto", k); if (ft) st.setTool(ft as ToolId);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, [onSave, onOpen]);
@@ -185,10 +220,28 @@ export default function App() {
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
   }, []);
 
+  useEffect(() => {
+    document.addEventListener("contextmenu", openMouseCtx, true);
+    return () => document.removeEventListener("contextmenu", openMouseCtx, true);
+  }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>
+      {penRole === "pad" && <PadSurface />}
+      <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
+      {(sessionRole === "joining" || sessionRole === "failed") && (
+        <div className="readonly-banner" role="status" data-testid="join-status">
+          {sessionRole === "joining"
+            ? <span>Conectando con el proyecto de la otra ventana…</span>
+            : <><b>No se encontró el proyecto.</b><span>Abre esta ventana desde Ventana → Abrir otra ventana, con el proyecto abierto en la ventana principal.</span></>}
+        </div>
+      )}
+      {editor && <DocTabs />}
+      <RecordingPill />
+      {editor && <PanelHandles />}
+      {editor && <ContextBar />}
+      <TouchContextMenu />
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">
           <b>Solo lectura</b>
@@ -226,10 +279,12 @@ export default function App() {
       <AiDialog />
       <PhotoDialog />
       <FilterDialog />
+      <RawDialog />
       <School />
       <TeacherPanel />
       <Palette />
       <ShortcutsDialog />
+      <UpdateCard />
       <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
     </div>
   );

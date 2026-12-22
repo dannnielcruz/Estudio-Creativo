@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { noteRun } from "./macros";
 import { useApp } from "../store";
 import { Icon } from "../components/Icon";
 import { allCommands } from "./registry";
@@ -20,6 +21,7 @@ export function execute(c: Command) {
   if (c.needsDoc && !has) { s.toast("Abre o crea un proyecto primero.", "info"); return; }
   usePalette.getState().used(c.id);
   if (c.needsDoc && c.space && s.workspace !== c.space) s.switchWorkspace(c.space);
+  noteRun(c.id);
   void c.run();
 }
 

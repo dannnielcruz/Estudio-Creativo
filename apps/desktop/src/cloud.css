@@ -1,6 +1,6 @@
 /* Nube por carpeta: diálogo de abrir/guardar, aviso de conflicto y recientes de nube. Solo tokens de tokens.css. */
 .modal-scrim { position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:rgba(20,16,12,.38); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:var(--sp-4); }
-.modal { width:min(720px,100%); max-height:min(640px,90vh); display:flex; flex-direction:column; gap:var(--sp-3); padding:var(--sp-5); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); color:var(--text); border-radius:var(--r-xl); box-shadow:var(--island-shadow),var(--shadow-lg); outline:none; animation:menu-in var(--t-select) var(--ease-out); }
+.modal { width:min(720px,100%); max-height:min(640px,90vh); display:flex; flex-direction:column; gap:var(--sp-3); padding:var(--sp-5); background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); color:var(--text); border-radius:var(--r-card); box-shadow:var(--island-shadow),var(--shadow-lg); outline:none; animation:menu-in var(--t-select) var(--ease-out); }
 .modal-head { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); }
 .modal-head h2 { margin:0; font-size:var(--fs-lg); }
 .modal-actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); justify-content:flex-end; }

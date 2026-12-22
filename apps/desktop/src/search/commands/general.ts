@@ -5,6 +5,7 @@ import { fileActions, useFile } from "../../fileStore";
 import { useChrome } from "../../chrome/chromeStore";
 import { useAi } from "../../ai/aiStore";
 import { defineCommands, defineProvider } from "../registry";
+import { usePhotoDialog } from "../../photoOps";
 import { appActions } from "../appActions";
 import type { Command } from "../types";
 
@@ -36,7 +37,7 @@ defineCommands([
     keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`, run: () => goSpace(w.id),
   })),
   { id: "app.inicio", title: "Ir al inicio", hint: "Pantalla principal con proyectos recientes", group: "Archivo", icon: "home", keywords: "home principal portada nuevo proyecto recientes hub", run: () => app().goHome() },
-  { id: "archivo.abrir", title: "Abrir archivo…", hint: "Un proyecto .estudio o una imagen", group: "Archivo", shortcut: "Ctrl/⌘ O", keywords: "open importar cargar traer imagen foto proyecto", run: () => appActions().open() },
+  { id: "archivo.abrir", title: "Abrir archivo…", hint: "Un proyecto .estudio, un PSD o una imagen", group: "Archivo", shortcut: "Ctrl/⌘ O", keywords: "open importar cargar traer imagen foto proyecto psd photoshop", run: () => appActions().open() },
   { id: "archivo.guardar", title: "Guardar", hint: "Guarda el proyecto", group: "Archivo", shortcut: "Ctrl/⌘ S", needsDoc: true, keywords: "save grabar conservar", run: () => appActions().save() },
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.nube-abrir", title: "Abrir desde la nube…", hint: "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
@@ -44,6 +45,7 @@ defineCommands([
   { id: "archivo.nube-importar", title: "Importar desde la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud traer imagen", run: () => useFile.getState().setDialog("import") },
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
+  { id: "exportar.web", title: "Exportar para web (WebP, calidad y escala)", hint: "WebP, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },
   { id: "exportar.tiff", title: "Exportar como TIFF CMYK", group: "Archivo", needsDoc: true, keywords: "export imprenta impresion cmyk cuatricromia", run: () => appActions().exportAs("tiff") },
   { id: "exportar.pdf", title: "Exportar PDF de imprenta", hint: "Con sangrado y marcas de corte", group: "Archivo", needsDoc: true, keywords: "export print imprimir imprenta sangrado bleed marcas de corte", run: () => appActions().exportAs("pdf") },
   { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },

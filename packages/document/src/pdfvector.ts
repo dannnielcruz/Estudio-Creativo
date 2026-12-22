@@ -1,0 +1,266 @@
+/**
+ * PDF vectorial de una mesa de trabajo (una página). Trazados y formas salen como curvas reales (rellenos sólidos,
+ * degradados lineales y radiales, bordes con guiones, remates y uniones, opacidad y mezcla). Lo que no es vector
+ * (texto, imágenes, capas con máscara, recorte o estilos) se rasteriza por capa y se incrusta como imagen con transparencia.
+ * Hecho a mano, sin dependencias; la compresión se inyecta. No es PDF/X.
+ */
+import { groupOf, groupIsPlain } from "./groups";
+import { ellipsePath, rectPath, type Box } from "./path";
+import { gradientGeometry, isGradient, paintFallbackColor } from "./vector";
+import { parseColor } from "./svg";
+import type { BlendMode, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath, TextLayer } from "./types";
+import type { TTFont } from "./truetype";
+
+export interface RasterPiece { x: number; y: number; width: number; height: number; rgba: Uint8ClampedArray; pxW: number; pxH: number }
+export interface PdfVectorOptions {
+  /** Mesa de trabajo a exportar; sin ella, el lienzo entero. */
+  artboardId?: string;
+  /** Varias páginas: cada una con su mesa y, si hace falta, su propio documento (capas de la página más las de su página maestra). Sustituye a `artboardId`. */
+  pages?: { artboardId: string; doc?: StudioDocument }[];
+  deflate(data: Uint8Array): Promise<Uint8Array>;
+  /** Dibuja una capa sola (con sus efectos y máscara) en coordenadas del documento. */
+  rasterize(layer: Layer): Promise<RasterPiece | null>;
+  /** Tipografía (TrueType) de una capa de texto, para incrustarla y dejar el texto como texto real. Sin ella, o si devuelve null, el texto se rasteriza. */
+  fontFor?(layer: TextLayer): Promise<TTFont | null>;
+  /** Líneas y medidas del texto tal como lo dibuja la app (ajuste de línea, anchos, interlineado y línea base en px). */
+  textLayout?(layer: TextLayer): { lines: string[]; widths: number[]; lh: number; sp: number; width: number; baseline: number };
+  title?: string;
+  now?: Date;
+}
+export interface PdfVectorResult { bytes: Uint8Array; vectorLayers: number; rasterLayers: number; /** capas de texto como texto real */ textLayers?: number; notes: string[] }
+
+/** Puntos de PDF por píxel de pantalla (96 px = 1 pulgada = 72 pt). */
+export const PT_PER_PX = 0.75;
+const enc = new TextEncoder();
+const n = (v: number) => String(Math.round(v * 1000) / 1000);
+const BM: Record<BlendMode, string> = {
+  normal: "Normal", multiply: "Multiply", screen: "Screen", overlay: "Overlay", darken: "Darken", lighten: "Lighten",
+  "color-dodge": "ColorDodge", "color-burn": "ColorBurn", "hard-light": "HardLight", "soft-light": "SoftLight",
+  difference: "Difference", exclusion: "Exclusion", hue: "Hue", saturation: "Saturation", color: "Color", luminosity: "Luminosity",
+};
+
+export function rgbOf(c: string): [number, number, number] {
+  const h = (parseColor(c) ?? "#000000").replace("#", "");
+  const f = h.length === 3 ? h.split("").map((x) => x + x).join("") : h.slice(0, 6).padEnd(6, "0");
+  return [parseInt(f.slice(0, 2), 16) / 255, parseInt(f.slice(2, 4), 16) / 255, parseInt(f.slice(4, 6), 16) / 255];
+}
+const rg = (c: string) => rgbOf(c).map(n).join(" ");
+
+/** Operadores de PDF para dibujar los subtrazados (sin pintar). */
+export function pathOps(subs: Subpath[], dx = 0, dy = 0): string {
+  let s = "";
+  for (const sp of subs) {
+    const nodes = sp.nodes; if (!nodes.length) continue;
+    s += `${n(nodes[0].x + dx)} ${n(nodes[0].y + dy)} m `;
+    const seg = (a: Subpath["nodes"][number], b: Subpath["nodes"][number]) => {
+      if (!a.outX && !a.outY && !b.inX && !b.inY) return `${n(b.x + dx)} ${n(b.y + dy)} l `;
+      return `${n(a.x + a.outX + dx)} ${n(a.y + a.outY + dy)} ${n(b.x + b.inX + dx)} ${n(b.y + b.inY + dy)} ${n(b.x + dx)} ${n(b.y + dy)} c `;
+    };
+    for (let i = 1; i < nodes.length; i++) s += seg(nodes[i - 1], nodes[i]);
+    if (sp.closed && nodes.length > 1) {
+      const last = nodes[nodes.length - 1], first = nodes[0];
+      if (last.outX || last.outY || first.inX || first.inY) s += seg(last, first);
+      s += "h ";
+    }
+  }
+  return s;
+}
+
+function boundsOfSubs(subs: Subpath[]): Box {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const sp of subs) for (const a of sp.nodes) for (const [px, py] of [[a.x, a.y], [a.x + a.outX, a.y + a.outY], [a.x + a.inX, a.y + a.inY]]) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
+  return x0 === Infinity ? { x: 0, y: 0, width: 1, height: 1 } : { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0) };
+}
+
+interface VectorItem { subs: Subpath[]; fill: Paint | null; stroke: Paint | null; strokeWidth: number; dash: number[]; cap: PathLayer["cap"]; join: PathLayer["join"]; miter: number; evenodd: boolean }
+
+/** Trazado equivalente de una capa vectorial (en coordenadas del documento), o null si no es vectorial pura. */
+export function vectorItem(l: Layer): VectorItem | null {
+  if (l.mask || l.clip || (l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) return null;
+  if (l.repeater) return null; // el repetidor se rasteriza
+  if (l.kind === "path" && l.brush) return null; // el pincel de arte se rasteriza
+  if (l.kind === "path") return { subs: l.subpaths.map((s) => ({ closed: s.closed, nodes: s.nodes.map((a) => ({ ...a, x: a.x + l.x, y: a.y + l.y })) })), fill: l.fill, stroke: l.stroke, strokeWidth: l.strokeWidth, dash: l.dash, cap: l.cap, join: l.join, miter: l.miterLimit, evenodd: l.fillRule === "evenodd" };
+  if (l.kind === "shape") {
+    const x = l.x + Math.min(0, l.width), y = l.y + Math.min(0, l.height), w = Math.abs(l.width), h = Math.abs(l.height);
+    const base = { stroke: l.stroke, strokeWidth: l.strokeWidth, dash: [] as number[], join: "miter" as const, miter: 4, evenodd: false };
+    if (l.shape === "line") return { ...base, subs: [{ closed: false, nodes: [{ x: l.x, y: l.y, inX: 0, inY: 0, outX: 0, outY: 0 }, { x: l.x + l.width, y: l.y + l.height, inX: 0, inY: 0, outX: 0, outY: 0 }] }], fill: null, cap: "round" };
+    const subs = (l.shape === "ellipse" ? ellipsePath(w, h) : rectPath(w, h, Math.min(l.radius, w / 2, h / 2))).map((s) => ({ closed: s.closed, nodes: s.nodes.map((a) => ({ ...a, x: a.x + x, y: a.y + y })) }));
+    return { ...base, subs, fill: l.fill, cap: "round" };
+  }
+  return null;
+}
+
+/** Función de color de un degradado (tramos exponenciales cosidos). */
+function gradientFunction(g: Gradient): string {
+  const stops = [...g.stops].sort((a, b) => a.offset - b.offset);
+  if (stops.length === 1) stops.push({ ...stops[0], offset: 1 });
+  const fns: string[] = [], bounds: number[] = [];
+  for (let i = 0; i < stops.length - 1; i++) {
+    fns.push(`<< /FunctionType 2 /Domain [0 1] /C0 [${rg(stops[i].color)}] /C1 [${rg(stops[i + 1].color)}] /N 1 >>`);
+    if (i > 0) bounds.push(Math.min(1, Math.max(0, stops[i].offset)));
+  }
+  if (fns.length === 1) return fns[0];
+  const enc2 = fns.map(() => "0 1").join(" ");
+  return `<< /FunctionType 3 /Domain [0 1] /Functions [${fns.join(" ")}] /Bounds [${bounds.map(n).join(" ")}] /Encode [${enc2}] >>`;
+}
+
+export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions): Promise<PdfVectorResult> {
+  const parts: Uint8Array[] = []; const offsets: number[] = []; let pos = 0; let next = 3; // 1 catálogo, 2 páginas
+  const push = (b: Uint8Array | string) => { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); pos += u.length; };
+  const objs: { id: number; dict: string; stream?: Uint8Array }[] = [];
+  const add = (dict: string, stream?: Uint8Array): number => { const id = next++; objs.push({ id, dict, stream }); return id; };
+  const notes: string[] = [];
+  let vectorLayers = 0, rasterLayers = 0, textLayers = 0;
+  const hex4 = (v: number) => v.toString(16).padStart(4, "0");
+  const pageIds: number[] = [];
+
+  const buildPage = async (doc: StudioDocument, abId: string | undefined) => {
+  const ab = abId ? doc.artboards.find((a) => a.id === abId) : undefined;
+  const box = ab ?? { x: 0, y: 0, width: doc.width, height: doc.height };
+  const PW = box.width * PT_PER_PX, PH = box.height * PT_PER_PX;
+  const gstates = new Map<string, string>(); const xobjects: string[] = []; const shadings: string[] = [];
+  const gs = (opacity: number, blend: BlendMode): string | null => {
+    if (opacity >= 1 && blend === "normal") return null;
+    const key = `${n(opacity)}|${blend}`;
+    if (!gstates.has(key)) gstates.set(key, `/GS${gstates.size + 1}`);
+    return gstates.get(key)!;
+  };
+  const fonts = new Map<TTFont, { name: string; id: number; used: Map<number, number> }>();
+  let c = `${n(PT_PER_PX)} 0 0 ${n(-PT_PER_PX)} ${n(-box.x * PT_PER_PX)} ${n((box.y + box.height) * PT_PER_PX)} cm\n`;
+  if (doc.background) c += `q ${rg(doc.background)} rg ${n(box.x)} ${n(box.y)} ${n(box.width)} ${n(box.height)} re f Q\n`;
+
+  const effective = (l: Layer): { visible: boolean; opacity: number } => {
+    let opacity = l.opacity, visible = l.visible;
+    if (l.groupId) { const g = groupOf(doc, l.groupId); if (!g.visible) visible = false; opacity *= g.opacity; if (!groupIsPlain(g) && g.blendMode !== "normal") notes.push(`El modo de mezcla del grupo «${g.name}» no se aplica en el PDF.`); }
+    return { visible, opacity };
+  };
+
+  const paintShading = (g: Gradient, subs: Subpath[], evenodd: boolean) => {
+    const geo = gradientGeometry(g, boundsOfSubs(subs));
+    const fn = gradientFunction(g);
+    const id = "r" in (geo as object) || "cx" in (geo as object)
+      ? add(`<< /ShadingType 3 /ColorSpace /DeviceRGB /Coords [${n((geo as { cx: number }).cx)} ${n((geo as { cy: number }).cy)} 0 ${n((geo as { cx: number }).cx)} ${n((geo as { cy: number }).cy)} ${n((geo as { r: number }).r)}] /Function ${fn} /Extend [true true] >>`)
+      : add(`<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [${n((geo as { x1: number }).x1)} ${n((geo as { y1: number }).y1)} ${n((geo as { x2: number }).x2)} ${n((geo as { y2: number }).y2)}] /Function ${fn} /Extend [true true] >>`);
+    shadings.push(`/Sh${id} ${id} 0 R`);
+    return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n /Sh${id} sh Q\n`;
+  };
+  const solid = (p: Paint | null): string | null => (p == null ? null : typeof p !== "string" && p.type === "pattern" ? paintFallbackColor(p) : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
+
+  for (const l of doc.layers) {
+    const { visible, opacity } = effective(l);
+    if (!visible) continue;
+    const g = gs(opacity, l.blendMode);
+    const v0 = vectorItem(l);
+    // El PDF no admite motivos ni degradado cónico: salen con un color sólido (se avisa).
+    const flat = (p: Paint | null): string | Gradient | null => {
+      if (p && typeof p !== "string" && (p.type === "pattern" || p.type === "conic")) { const m = `El ${p.type === "pattern" ? "motivo" : "degradado cónico"} de «${l.name}» sale con un color sólido en el PDF.`; if (!notes.includes(m)) notes.push(m); return paintFallbackColor(p); }
+      return p as string | Gradient | null;
+    };
+    const v = v0 ? { ...v0, fill: flat(v0.fill), stroke: flat(v0.stroke) } : v0;
+    if (v && v.subs.length) {
+      vectorLayers++;
+      c += `q ${g ? `${g} gs ` : ""}\n`;
+      const hasStroke = !!v.stroke && v.strokeWidth > 0;
+      if (isGradient(v.fill)) c += paintShading(v.fill, v.subs, v.evenodd);
+      const solidFill = isGradient(v.fill) ? null : v.fill;
+      if (solidFill) c += `${rg(solidFill)} rg\n`;
+      if (hasStroke) {
+        if (isGradient(v.stroke)) notes.push(`El borde con degradado de «${l.name}» sale con un color sólido.`);
+        c += `${rg(solid(v.stroke)!)} RG ${n(v.strokeWidth)} w ${{ butt: 0, round: 1, square: 2 }[v.cap]} J ${{ miter: 0, round: 1, bevel: 2 }[v.join]} j ${n(v.miter)} M ${v.dash.length ? `[${v.dash.map(n).join(" ")}] 0 d` : "[] 0 d"}\n`;
+      }
+      const ops = pathOps(v.subs);
+      if (solidFill && hasStroke) c += `${ops}${v.evenodd ? "B*" : "B"}\n`;
+      else if (solidFill) c += `${ops}${v.evenodd ? "f*" : "f"}\n`;
+      else if (hasStroke) c += `${ops}S\n`;
+      c += "Q\n";
+      continue;
+    }
+    // Texto real: se incrusta la tipografía y el texto queda seleccionable y escalable.
+    if (l.kind === "text" && !l.pathId && o.fontFor && o.textLayout && !l.mask && !l.clip && !(l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) {
+      const font = await o.fontFor(l);
+      if (font && font.embeddable) {
+        const lay = o.textLayout(l);
+        const cps = lay.lines.map((t) => [...t].map((ch) => ch.codePointAt(0)!));
+        if (cps.every((line) => line.every((cp) => font.glyphFor(cp) > 0))) {
+          let f = fonts.get(font);
+          if (!f) { f = { name: `F${fonts.size + 1}`, id: next++, used: new Map() }; fonts.set(font, f); }
+          c += `q ${g ? `${g} gs ` : ""}${rg(l.color)} rg\n`;
+          if (l.rotation) {
+            const ex = Math.max(1, ...lay.widths), cx = l.x + (lay.width || ex) / 2, cy = l.y + (lay.lh * lay.lines.length) / 2, a = (l.rotation * Math.PI) / 180;
+            c += `1 0 0 1 ${n(cx)} ${n(cy)} cm ${n(Math.cos(a))} ${n(Math.sin(a))} ${n(-Math.sin(a))} ${n(Math.cos(a))} 0 0 cm 1 0 0 1 ${n(-cx)} ${n(-cy)} cm\n`;
+          }
+          lay.lines.forEach((t, i) => {
+            if (!t) return;
+            const off = l.align === "center" ? (lay.width - lay.widths[i]) / 2 : l.align === "right" ? lay.width - lay.widths[i] : 0;
+            const y = l.y + i * lay.lh;
+            let h = "";
+            for (const cp of cps[i]) { const gid = font.glyphFor(cp); f!.used.set(gid, cp); h += hex4(gid); }
+            c += `BT /${f.name} ${n(l.fontSize)} Tf ${n(lay.sp)} Tc 1 0 0 -1 ${n(l.x + off)} ${n(y + lay.baseline)} Tm <${h}> Tj ET\n`;
+            if (l.underline) c += `${n(l.x + off)} ${n(y + l.fontSize * 1.02)} ${n(Math.max(1, lay.widths[i] - lay.sp))} ${n(Math.max(1, l.fontSize / 15))} re f\n`;
+          });
+          c += "Q\n"; textLayers++; continue;
+        }
+      }
+    }
+    // No vectorial: se rasteriza la capa sola.
+    const piece = await o.rasterize(l);
+    if (!piece || piece.pxW < 1 || piece.pxH < 1) continue;
+    rasterLayers++;
+    const px = piece.pxW * piece.pxH; const rgb = new Uint8Array(px * 3), a = new Uint8Array(px);
+    for (let i = 0; i < px; i++) { rgb[i * 3] = piece.rgba[i * 4]; rgb[i * 3 + 1] = piece.rgba[i * 4 + 1]; rgb[i * 3 + 2] = piece.rgba[i * 4 + 2]; a[i] = piece.rgba[i * 4 + 3]; }
+    const maskId = add(`/Type /XObject /Subtype /Image /Width ${piece.pxW} /Height ${piece.pxH} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, await o.deflate(a));
+    const imgId = add(`/Type /XObject /Subtype /Image /Width ${piece.pxW} /Height ${piece.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${maskId} 0 R /Filter /FlateDecode`, await o.deflate(rgb));
+    xobjects.push(`/Im${imgId} ${imgId} 0 R`);
+    c += `q ${g ? `${g} gs ` : ""}${n(piece.width)} 0 0 ${n(-piece.height)} ${n(piece.x)} ${n(piece.y + piece.height)} cm /Im${imgId} Do Q\n`;
+  }
+
+  const fontRes: string[] = [];
+  for (const [font, f] of fonts) {
+    const file = add(`/Length1 ${font.bytes.length} /Filter /FlateDecode`, await o.deflate(font.bytes));
+    const bn = `${String.fromCharCode(65 + (f.id % 26))}ESTUD+${font.postScriptName}`.slice(0, 60);
+    const sc = 1000 / font.unitsPerEm;
+    const desc = add(`<< /Type /FontDescriptor /FontName /${bn} /Flags 4 /FontBBox [${font.bbox.map((v) => Math.round(v * sc)).join(" ")}] /ItalicAngle ${n(font.italicAngle)} /Ascent ${Math.round(font.ascender * sc)} /Descent ${Math.round(font.descender * sc)} /CapHeight ${Math.round(font.capHeight * sc)} /StemV 80 /FontFile2 ${file} 0 R >>`);
+    const gids = [...f.used.keys()].sort((a, b) => a - b);
+    const widths = gids.map((gid) => `${gid} [${Math.round(font.advance(gid) * sc)}]`).join(" ");
+    const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${bn} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /CIDToGIDMap /Identity /DW 0 /W [${widths}] >>`);
+    const u16 = (cp: number) => cp > 0xffff ? hex4(0xd800 + ((cp - 0x10000) >> 10)) + hex4(0xdc00 + ((cp - 0x10000) & 0x3ff)) : hex4(cp);
+    let cm = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /Adobe-Identity-UCS def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange\n";
+    for (let i = 0; i < gids.length; i += 100) { const chunk = gids.slice(i, i + 100); cm += `${chunk.length} beginbfchar\n${chunk.map((gid) => `<${hex4(gid)}> <${u16(f.used.get(gid)!)}>`).join("\n")}\nendbfchar\n`; }
+    cm += "endcmap CMapName currentdict /CMap defineresource pop end end";
+    const tu = add("/Filter /FlateDecode", await o.deflate(enc.encode(cm)));
+    // el objeto reservado al reservar la fuente es el Type0
+    objs.push({ id: f.id, dict: `<< /Type /Font /Subtype /Type0 /BaseFont /${bn} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tu} 0 R >>` });
+    fontRes.push(`/${f.name} ${f.id} 0 R`);
+  }
+  const content = await o.deflate(enc.encode(c));
+  const gsDict = [...gstates].map(([k, name]) => { const [op, bl] = k.split("|"); return `${name} << /Type /ExtGState /ca ${op} /CA ${op} /BM /${BM[bl as BlendMode]} >>`; }).join(" ");
+  const contentId = add("/Filter /FlateDecode", content);
+  const pid = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${gsDict} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents ${contentId} 0 R >>`);
+  pageIds.push(pid);
+  };
+
+  const pagesIn = o.pages?.length ? o.pages : [{ artboardId: o.artboardId as string, doc: undefined }];
+  for (const p of pagesIn) await buildPage(p.doc ?? doc0, p.artboardId);
+  const doc = doc0;
+  const now = o.now ?? new Date();
+  const p2 = (v: number) => String(v).padStart(2, "0");
+  const date = `(D:${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}Z)`;
+  const title = (o.title || doc.name || "Sin título").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
+  const infoId = add(`<< /Title (${title}) /Producer (Estudio Creativo) /Creator (Estudio Creativo) /CreationDate ${date} >>`);
+
+  const write = (id: number, dict: string, stream?: Uint8Array) => {
+    offsets[id] = pos; push(`${id} 0 obj\n`);
+    if (stream) { push(`<< ${dict} /Length ${stream.length} >>\nstream\n`); push(stream); push("\nendstream\nendobj\n"); } else push(`${dict}\nendobj\n`);
+  };
+  push("%PDF-1.5\n%\xE2\xE3\xCF\xD3\n");
+  write(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  write(2, `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`);
+  for (const ob of objs) write(ob.id, ob.dict, ob.stream);
+  const xref = pos, total = next;
+  let t = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) t += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  t += `trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  push(t);
+  const out = new Uint8Array(pos); let off = 0; for (const p of parts) { out.set(p, off); off += p.length; }
+  return { bytes: out, vectorLayers, rasterLayers, textLayers, notes: [...new Set(notes)] };
+}

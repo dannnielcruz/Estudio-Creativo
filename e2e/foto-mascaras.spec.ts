@@ -168,7 +168,7 @@ test.describe("Foto: máscaras de capa y recorte", () => {
     const out = join(DIR, "con-mascara.estudio");
     await dl.saveAs(out);
     const files = unzipSync(new Uint8Array(readFileSync(out)));
-    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBe(28);
+    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBe(35);
     const doc = JSON.parse(Buffer.from(files["document.json"]).toString());
     expect(doc.layers[0].mask.assetId).toBeTruthy();
     expect(files[`assets/${doc.layers[0].mask.assetId}.png`]).toBeTruthy();

@@ -17,6 +17,20 @@ export const BLEND_MODES: BlendMode[] = [
   "difference", "exclusion", "hue", "saturation", "color", "luminosity",
 ];
 
+/** Repetidor (ADR 0050): dibuja la capa varias veces; cada copia suma un desplazamiento, giro, escala y opacidad. */
+export interface Repeater {
+  /** total de copias incluida la original, 2–100 */
+  copies: number;
+  dx: number;
+  dy: number;
+  /** grados que gira cada copia respecto a la anterior, alrededor del centro de la capa */
+  rotate: number;
+  /** factor de escala acumulado por copia (1 = igual) */
+  scale: number;
+  /** factor de opacidad acumulado por copia (1 = igual) */
+  opacity: number;
+}
+
 export interface LayerBase {
   id: string;
   name: string;
@@ -34,6 +48,8 @@ export interface LayerBase {
   clip?: boolean;
   /** Estilos de capa (sombra, brillo, trazo). Ausente = sin estilos. */
   fx?: LayerFx;
+  /** Repetidor; ausente = una sola copia. */
+  repeater?: Repeater;
 }
 
 /** Estilos de capa no destructivos; cada efecto se puede activar o apagar sin perder sus valores. */
@@ -72,6 +88,8 @@ export interface RasterLayer extends LayerBase {
   smart?: boolean;
   /** Objeto inteligente vinculado a un archivo externo (solo escritorio). La imagen incrustada es la última copia leída; `mtime`/`size` son la firma del archivo en ese momento. */
   link?: SmartLink;
+  /** Catálogo de fotos de Revelado: valoración, marca, etiqueta de color y palabras clave (ADR 0052). */
+  meta?: import("./catalog").PhotoMeta;
 }
 
 export interface SmartLink {
@@ -94,12 +112,16 @@ export interface TextLayer extends LayerBase {
   /** Espaciado entre letras en px (0 por defecto). */
   letterSpacing?: number;
   underline?: boolean;
+  /** Texto en cuadro: ancho en px al que se ajustan las líneas. Ausente = texto libre (sin cuadro). */
+  boxWidth?: number;
   /** Giro libre en grados, alrededor del centro del texto. */
   rotation?: number;
   /** Capa de trazado (`PathLayer`) sobre la que corre el texto. */
   pathId?: string;
   /** Dónde empieza (según `align`) sobre el trazado, 0–100 % de su longitud. */
   pathOffset?: number;
+  /** Estilo de párrafo (de Contenido) al que está vinculado este texto. */
+  styleId?: string;
 }
 
 export type ShapeType = "rect" | "ellipse" | "line";
@@ -121,17 +143,52 @@ export interface Subpath { closed: boolean; nodes: Anchor[] }
 
 export interface GradientStop { offset: number; color: string }
 export interface Gradient {
-  type: "linear" | "radial";
-  /** grados, 0 = de izquierda a derecha (solo lineal) */
+  type: "linear" | "radial" | "conic";
+  /** grados, 0 = de izquierda a derecha (lineal); en el cónico, dónde empieza el giro (0 = a la derecha, sentido horario) */
   angle: number;
   stops: GradientStop[];
 }
-export type Paint = string | Gradient;
+/** Motivos de relleno repetidos (ADR 0043). */
+export type PatternKind = "dots" | "stripes" | "grid" | "checker" | "zigzag" | "diamonds";
+export const PATTERN_KINDS: PatternKind[] = ["dots", "stripes", "grid", "checker", "zigzag", "diamonds"];
+export interface Pattern {
+  type: "pattern";
+  kind: PatternKind;
+  /** color del motivo */
+  fg: string;
+  /** color de fondo; null = transparente */
+  bg: string | null;
+  /** lado de la baldosa en px del documento */
+  size: number;
+  /** giro del motivo en grados */
+  angle: number;
+}
+export type Paint = string | Gradient | Pattern;
 
 export type LineCap = "butt" | "round" | "square";
 export type LineJoin = "miter" | "round" | "bevel";
 
 /** Trazado vectorial. Las coordenadas de los nodos son locales; la capa se ubica con x, y. */
+/** Pincel de arte/dispersión (ADR 0045): el trazo se sustituye por copias de una forma a lo largo del trazado. */
+export type BrushShape = "circle" | "square" | "diamond" | "star" | "leaf" | "arrow";
+export interface PathBrush {
+  shape: BrushShape;
+  /** tamaño de cada copia en px */
+  size: number;
+  /** separación entre copias, % del tamaño (100 = se tocan) */
+  spacing: number;
+  /** desviación máxima perpendicular al trazado, px */
+  scatter: number;
+  /** variación aleatoria del tamaño, 0–100 % */
+  sizeJitter: number;
+  /** variación aleatoria del giro, 0–180° */
+  rotateJitter: number;
+  /** girar cada copia según la dirección del trazado */
+  follow: boolean;
+  taper: "none" | "end" | "both";
+  seed: number;
+}
+
 export interface PathLayer extends LayerBase {
   kind: "path";
   subpaths: Subpath[];
@@ -143,6 +200,10 @@ export interface PathLayer extends LayerBase {
   join: LineJoin;
   miterLimit: number;
   fillRule: "nonzero" | "evenodd";
+  /** pincel de arte o dispersión; si existe, sustituye al trazo normal */
+  brush?: PathBrush;
+  /** Si existe, este trazado forma parte de una instancia del símbolo `id`; `w`/`h` = tamaño del maestro con el que se generó (ADR 0052). */
+  symbol?: { id: string; w: number; h: number };
 }
 
 export type Layer = RasterLayer | TextLayer | ShapeLayer | PathLayer;
@@ -157,11 +218,23 @@ export interface Adjustments {
   clarity: number; sharpen: number; vignette: number;
   /** Neblina (−100 añade, +100 quita), textura, grano, reducción de ruido (0..100). */
   dehaze: number; texture: number; grain: number; denoise: number;
+  /** Corrección de lente (ADR 0052): distorsión (+ corrige barril, − cojín), viñeteo (aclara las esquinas) y aberración cromática lateral (rojo/azul). */
+  lensDistortion: number; lensVignette: number; lensCa: number;
   /** Graduación de color: tono (0..360) y saturación (0..100) de sombras y de luces. */
   toneShadowHue: number; toneShadowSat: number; toneHighHue: number; toneHighSat: number;
   curves: Curves;
   /** 8 bandas: rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta */
   hsl: HslBand[];
+}
+
+/** Selección guardada: el canal alfa del asset es la cobertura 0..255 dentro de su caja (coordenadas del documento al guardar). */
+export interface SavedChannel {
+  id: string;
+  name: string;
+  assetId: string;
+  x: number; y: number; width: number; height: number;
+  /** Tamaño del documento al guardarla; si cambió, al cargarla se ajusta. */
+  docWidth: number; docHeight: number;
 }
 
 export interface Asset {
@@ -205,6 +278,16 @@ export interface Timeline {
 /** Guía de alineación: línea vertical (`x`) u horizontal (`y`) a `pos` píxeles. No se exporta ni se imprime. */
 export interface DocGuide { id: string; axis: "x" | "y"; pos: number }
 
+/** Grupo de capas: sus miembros son las capas con el mismo `groupId`, contiguas en la pila. */
+export interface LayerGroup {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+  visible?: boolean;
+  opacity?: number;
+  blendMode?: BlendMode;
+}
+
 export interface StudioDocument {
   id: string;
   name: string;
@@ -224,6 +307,12 @@ export interface StudioDocument {
   content?: ContentData;
   /** Guías de alineación (reglas). Ausente si no hay. */
   guides?: DocGuide[];
+  /** Datos de los grupos de capas (Foto): nombre, plegado, visibilidad, opacidad y mezcla. Ausente = grupos con valores por defecto (ADR 0039). */
+  groups?: LayerGroup[];
+  /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */
+  channels?: SavedChannel[];
+  /** Símbolos de Vector: dibujo maestro reutilizable; sus instancias son grupos de trazados marcados con `symbol` (ADR 0052). Ausente = ninguno. */
+  symbols?: import("./symbols").SymbolDef[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
   colorMode?: "cmyk";
   createdAt: number;

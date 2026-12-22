@@ -76,11 +76,15 @@ pub fn deliver(app: &AppHandle, paths: Vec<PathBuf>) {
 }
 
 pub fn focus_main(app: &AppHandle) {
+    // Android no tiene ventanas que minimizar o enfocar.
+    #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
     }
+    #[cfg(mobile)]
+    let _ = app;
 }
 
 /// La interfaz pide las rutas recibidas mientras arrancaba (y las vacía).

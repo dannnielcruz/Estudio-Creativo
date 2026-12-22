@@ -1,0 +1,59 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { ACCENT_THEMES, useAppearance, type AccentTheme } from "../appearanceStore";
+import { play } from "../chrome/sound";
+import { Icon } from "./Icon";
+import { useTouch } from "../touch/touchStore";
+
+const SWATCH: Record<AccentTheme, string[]> = {
+  clasico: ["#266cdd", "#976817", "#1b7e73", "#9646e2", "#d02c7d"],
+  pastel: ["#88a7dd", "#ddbe88", "#88ddd3", "#b588dd", "#dd88b2"],
+  neon: ["#1569f9", "#ffb83d", "#3dffe8", "#b866ff", "#ff3d9e"],
+};
+
+/** Apariencia: tema de acento de los modos, tinte tenue del modo y sonidos (apagados por defecto). */
+export function AppearanceMenu() {
+  const { accent, tint, sounds, set } = useAppearance();
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const tabletMode = useTouch((t) => t.tabletMode);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div className="menu appearance" ref={wrap} data-open={open}>
+      <button className="icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} data-testid="appearance-open" title={open ? undefined : "Apariencia: colores, tinte y sonidos"} aria-label="Apariencia" onClick={() => setOpen(!open)}>
+        <Icon name="palette" />
+      </button>
+      <div className="menu-pop appearance-pop" id={id} role="dialog" aria-label="Apariencia" data-open={open} hidden={!open}>
+        <h3>Colores de los modos</h3>
+        <div className="accent-options" role="radiogroup" aria-label="Tema de acento">
+          {ACCENT_THEMES.map((t) => (
+            <button key={t.id} role="radio" aria-checked={accent === t.id} className={"accent-opt" + (accent === t.id ? " on" : "")} data-testid={`accent-${t.id}`} onClick={() => { set({ accent: t.id }); play("pop"); }}>
+              <span className="accent-dots" aria-hidden>{SWATCH[t.id].map((c) => <i key={c} style={{ background: c }} />)}</span>
+              <strong>{t.label}</strong><small>{t.hint}</small>
+            </button>
+          ))}
+        </div>
+        <button role="switch" aria-checked={tint} className="switch-row" data-testid="tint-toggle" onClick={() => set({ tint: !tint })}>
+          <span><strong>Tinte del modo</strong><small>Un tono sutil del modo en menús y botones</small></span><i className="switch" aria-hidden />
+        </button>
+        <button role="switch" aria-checked={sounds} className="switch-row" data-testid="sounds-toggle" onClick={() => { set({ sounds: !sounds }); if (!sounds) setTimeout(() => play("pop"), 30); }}>
+          <span><strong>Sonidos sutiles</strong><small>Al cambiar de modo, guardar y exportar</small></span><i className="switch" aria-hidden />
+        </button>
+        <h3>Interfaz</h3>
+        <div className="accent-options" role="radiogroup" aria-label="Interfaz" data-testid="layout-options">
+          {([["auto", "Automática", "Tablet con la pantalla; escritorio si conectas ratón (Samsung DeX)"], ["on", "Tablet", "Paneles como cajones y botones grandes"], ["off", "Escritorio", "Menús y paneles fijos, con teclado y ratón"]] as const).map(([m, label, hint]) => (
+            <button key={m} role="radio" aria-checked={tabletMode === m} className={"accent-opt" + (tabletMode === m ? " on" : "")} data-testid={`layout-${m}`} onClick={() => useTouch.getState().setTabletMode(m)}>
+              <strong>{label}</strong><small>{hint}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,12 +1,22 @@
+import { useViewCommands } from "../../viewBus";
+import { wheelDelta, zoomFactor } from "../../wheel";
+import { isPenBarrel } from "../../touch/penInput";
+import { useTouchNav } from "../../touch/touchNav";
+import { useTouchGestures } from "../../touch/gestures";
+import { uiGestures } from "../../touch/adapters";
+import { uiViewAdapter } from "../../touch/adapters";
 import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  addInteraction, hitTest, moveNode, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
+  addInteraction, hitTest, moveNode, measureLines, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
   type LNode, type UiData, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
 import { commitUi, createNode, duplicateSelection, endPreviewUi, getUi, layoutPage, previewUi } from "../../uiActions";
+import { useGuides } from "../../guideStore";
+import { Rulers, GuideLines, RULER } from "../Rulers";
+import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../../guideDrag";
 import { boundsOfLayouts, findIn, frameAt, isInstanceChild, pathTo } from "../../uiGeometry";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -17,6 +27,7 @@ const HANDLES: { id: Handle; fx: number; fy: number; cursor: string }[] = [
 ];
 
 type Drag =
+  | GuideDrag
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; ids: string[]; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; moved: boolean }
   | { kind: "resize"; id: string; handle: Handle; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; box0: { x: number; y: number; w: number; h: number }; moved: boolean; ratio: number }
@@ -31,20 +42,30 @@ function boxOf(ls: LNode[], dx: number, dy: number): SnapBox {
   return { x: x0 + dx, y: y0 + dy, w: x1 - x0, h: y1 - y0 };
 }
 /** Cajas de todos los nodos de la página salvo los excluidos y sus descendientes (blancos del imán). */
-function othersOf(layouts: LNode[], exclude: Set<string>): SnapBox[] {
-  const out: SnapBox[] = [];
+function othersOf(layouts: LNode[], exclude: Set<string>, guides: { axis: "x" | "y"; pos: number }[] = []): SnapBox[] {
+  const out: SnapBox[] = guides.map((g) => (g.axis === "x" ? { x: g.pos, y: -1e5, w: 0, h: 2e5 } : { x: -1e5, y: g.pos, w: 2e5, h: 0 }));
   const walk = (l: LNode) => { if (exclude.has(l.id)) return; if (l.node.visible) out.push({ x: l.ax, y: l.ay, w: l.w, h: l.h }); l.children.forEach(walk); };
   layouts.forEach(walk);
   return out;
 }
 
 export function UiCanvas() {
-  const doc = useApp((s) => s.doc); const ui = doc?.ui;
+  const doc = useApp((s) => s.doc); const ui = doc?.ui; const showRulers = useApp((s) => s.showRulers);
   const { mode, tool, sel, pageId, zoom, panX, panY, fitTick, showGrids, editing, hover } = useUi();
+  const [nameHover, setNameHover] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null); const svgRef = useRef<SVGSVGElement>(null);
+  useTouchNav(ref, uiViewAdapter);
+  useTouchGestures(ref, uiGestures);
   const drag = useRef<Drag | null>(null); const space = useRef(false);
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
+  const [altDown, setAltDown] = useState(false);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === "Alt") setAltDown(e.type === "keydown"); };
+    const off = () => setAltDown(false);
+    window.addEventListener("keydown", f); window.addEventListener("keyup", f); window.addEventListener("blur", off);
+    return () => { window.removeEventListener("keydown", f); window.removeEventListener("keyup", f); window.removeEventListener("blur", off); };
+  }, []);
   const [link, setLink] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
 
@@ -63,6 +84,13 @@ export function UiCanvas() {
      
   }, [fitTick, size.w > 0]);
 
+  useViewCommands((op) => {
+    const u = useUi.getState();
+    if (op === "fit") { u.fit(); return; }
+    const z = Math.min(8, Math.max(0.05, op === "in" ? u.zoom * 1.25 : op === "out" ? u.zoom / 1.25 : 1)); const cx = size.w / 2, cy = size.h / 2;
+    u.setView({ zoom: z, panX: cx - ((cx - u.panX) / u.zoom) * z, panY: cy - ((cy - u.panY) / u.zoom) * z });
+  });
+
   // ---- rueda: desplazar / zoom ----
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -70,9 +98,9 @@ export function UiCanvas() {
       e.preventDefault(); const s = useUi.getState();
       if (e.ctrlKey || e.metaKey) {
         const r = el.getBoundingClientRect(); const cx = e.clientX - r.left, cy = e.clientY - r.top;
-        const z = Math.min(8, Math.max(0.05, s.zoom * Math.exp(-e.deltaY * 0.01)));
+        const z = Math.min(8, Math.max(0.05, s.zoom * zoomFactor(e)));
         s.setView({ zoom: z, panX: cx - ((cx - s.panX) / s.zoom) * z, panY: cy - ((cy - s.panY) / s.zoom) * z });
-      } else s.setView({ panX: s.panX - e.deltaX, panY: s.panY - e.deltaY });
+      } else { const [dx, dy] = wheelDelta(e); s.setView({ panX: s.panX - dx, panY: s.panY - dy }); }
     };
     el.addEventListener("wheel", onWheel, { passive: false }); return () => el.removeEventListener("wheel", onWheel);
   }, []);
@@ -104,8 +132,9 @@ export function UiCanvas() {
     if (editing) return;
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     const p = toDoc(e);
-    if (e.button === 1 || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
+    if (e.button === 1 || isPenBarrel(e) || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
     if (e.button !== 0) return;
+    if (showRulers) { const g = guideDragFromTarget(e.target, p, true); if (g) { drag.current = g; return; } }
     if (mode === "design" && ["frame", "rect", "ellipse", "text"].includes(tool)) {
       const hit = hitTest(layouts, p.x, p.y, { deep: true });
       const container = hit ? frameAt(layouts, p.x, p.y) : null;
@@ -129,7 +158,9 @@ export function UiCanvas() {
 
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; const p = toDoc(e);
+    if (e.altKey !== altDown) setAltDown(e.altKey);
     if (!d) { const h = hitTest(layouts, p.x, p.y, { deep: mode === "inspect", skipLocked: false })?.id ?? null; if (h !== hover) useUi.getState().setHover(h); return; }
+    if (d.kind === "guide") { const scr = { x: e.clientX - svgRef.current!.getBoundingClientRect().left, y: e.clientY - svgRef.current!.getBoundingClientRect().top }; moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); return; }
     if (d.kind === "pan") { useUi.getState().setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy }); return; }
     if (d.kind === "marquee") { setRubber({ x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) }); return; }
     if (d.kind === "create") { const b = dragBox(d.start, p, e.shiftKey && d.type !== "text", fromCenter(e)); setRubber({ x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), w: Math.abs(b.x1 - b.x0), h: Math.abs(b.y1 - b.y0) }); return; }
@@ -143,7 +174,7 @@ export function UiCanvas() {
       const movers = ids.map((id) => findIn(d.layouts0, id)).filter((l): l is LNode => !!l);
       const free = movers.length === ids.length && ids.every((id) => !(d.ui0.nodes[id]?.parentId && d.ui0.nodes[d.ui0.nodes[id].parentId!]?.layout));
       if (free && movers.length && !(e.ctrlKey || e.metaKey)) {
-        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids)), 6 / zoom);
+        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
         dx += sn.dx; dy += sn.dy; setGuides(sn.guides);
       } else setGuides([]);
       previewUi(() => {
@@ -174,7 +205,7 @@ export function UiCanvas() {
         const auto0 = !!(n0?.parentId && d.ui0.nodes[n0.parentId]?.layout);
         if (n0 && l0 && !auto0 && !(e.shiftKey && hd.length === 2) && !(e.ctrlKey || e.metaKey)) {
           const ox = l0.ax - n0.x, oy = l0.ay - n0.y;
-          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id])), 6 / zoom);
+          const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id]), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
           x += sn.l; w += sn.r - sn.l; y += sn.t; h += sn.b - sn.t; setGuides(sn.guides);
         } else setGuides([]);
       }
@@ -193,6 +224,7 @@ export function UiCanvas() {
     const d = drag.current; drag.current = null; const p = toDoc(e); setGuides([]);
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
     if (!d) return;
+    if (d.kind === "guide") { endGuideDrag(d); return; }
     if (d.kind === "marquee") {
       setRubber(null);
       if (Math.hypot(p.x - d.start.x, p.y - d.start.y) * zoom > 4) {
@@ -266,15 +298,22 @@ export function UiCanvas() {
         <rect width="100%" height="100%" fill="url(#ui-dots)" />
         <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>
           <defs dangerouslySetInnerHTML={{ __html: markup.defs }} />
+          {showRulers && <GuideLines guides={doc?.guides ?? []} zoom={zoom} />}
           <g dangerouslySetInnerHTML={{ __html: markup.body }} />
           {/* nombres de las pantallas */}
-          {layouts.map((l) => (
-            <g key={"lb" + l.id} className="frame-label" onPointerDown={(e) => { e.stopPropagation(); if (tool === "move") setSel([l.id]); }} style={{ cursor: "pointer" }}>
-              <text x={l.ax} y={l.ay - 8 * k} fontSize={12 * k} fontWeight={600} fill={sel.includes(l.id) ? accent : "var(--muted)"}>
-                {l.node.componentId ? "◆ " : ""}{l.node.name}{l.node.flowStart && mode === "prototype" ? "  ▶ inicio" : ""}
-              </text>
-            </g>
-          ))}
+          {layouts.map((l) => {
+            const full = (l.node.componentId ? "◆ " : "") + l.node.name + (l.node.flowStart && mode === "prototype" ? "  ▶ inicio" : "");
+            // El nombre no pasa del ancho de su marco (≈6,8 px por letra en pantalla), así no se encima con el vecino.
+            const max = Math.floor(l.w / (6.8 * k));
+            return (
+              <g key={"lb" + l.id} className="frame-label" onPointerEnter={() => setNameHover(l.id)} onPointerLeave={() => setNameHover(null)} onPointerDown={(e) => { e.stopPropagation(); if (tool === "move") setSel([l.id]); }} style={{ cursor: "pointer" }}>
+                <title>{full}</title>
+                <text x={l.ax} y={l.ay - 8 * k} fontSize={12 * k} fontWeight={600} fill={sel.includes(l.id) ? accent : "var(--muted)"}>
+                  {full.length <= max || sel.includes(l.id) || hover === l.id || nameHover === l.id ? full : max > 3 ? full.slice(0, max - 1).trimEnd() + "…" : l.node.componentId ? "◆" : ""}
+                </text>
+              </g>
+            );
+          })}
           {/* padding y espacio de auto layout */}
           {mode === "design" && single && single.node.layout && !single.rn.inInstance && (() => {
             const L = single.node.layout; const x = single.ax, y = single.ay; const kids = single.children;
@@ -325,12 +364,28 @@ export function UiCanvas() {
               onPointerDown={(e) => { e.stopPropagation(); (svgRef.current as Element).setPointerCapture?.(e.pointerId); drag.current = { kind: "connect", from: single.id, node: single.id }; }} />
           )}
           {link && single && <path d={`M${single.ax + single.w} ${single.ay + single.h / 2} L${link.x} ${link.y}`} stroke={accent} strokeWidth={2 * k} strokeDasharray={`${5 * k} ${4 * k}`} pointerEvents="none" />}
+          {altDown && !drag.current && single && hover && hover !== single.id && (() => {
+            const o = findIn(layouts, hover); if (!o) return null;
+            return measureLines({ x: single.ax, y: single.ay, w: single.w, h: single.h }, { x: o.ax, y: o.ay, w: o.w, h: o.h }).map((m, i) => {
+              const cx = (m.x1 + m.x2) / 2, cy = (m.y1 + m.y2) / 2, txt = String(m.value), tw = (txt.length * 6.5 + 8) * k;
+              return (
+                <g key={"m" + i} data-measure={m.axis} data-value={m.value} pointerEvents="none">
+                  <line x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} stroke="#ff3d71" strokeWidth={1 * k} />
+                  {m.axis === "x" ? <><line x1={m.x1} y1={m.y1 - 4 * k} x2={m.x1} y2={m.y1 + 4 * k} stroke="#ff3d71" strokeWidth={1 * k} /><line x1={m.x2} y1={m.y2 - 4 * k} x2={m.x2} y2={m.y2 + 4 * k} stroke="#ff3d71" strokeWidth={1 * k} /></>
+                    : <><line x1={m.x1 - 4 * k} y1={m.y1} x2={m.x1 + 4 * k} y2={m.y1} stroke="#ff3d71" strokeWidth={1 * k} /><line x1={m.x2 - 4 * k} y1={m.y2} x2={m.x2 + 4 * k} y2={m.y2} stroke="#ff3d71" strokeWidth={1 * k} /></>}
+                  <rect x={cx - tw / 2} y={cy - 8 * k - (m.axis === "x" ? 10 * k : 0)} width={tw} height={16 * k} rx={3 * k} fill="#ff3d71" />
+                  <text x={cx} y={cy + 4 * k - (m.axis === "x" ? 10 * k : 0)} fontSize={11 * k} fill="#fff" textAnchor="middle" fontFamily="system-ui, sans-serif">{txt}</text>
+                </g>
+              );
+            });
+          })()}
           {guides.map((g, i) => (
             <line key={"g" + i} data-guide={g.axis} pointerEvents="none" stroke="#ff3d71" strokeWidth={1 * k} x1={g.axis === "x" ? g.pos : g.a} x2={g.axis === "x" ? g.pos : g.b} y1={g.axis === "x" ? g.a : g.pos} y2={g.axis === "x" ? g.b : g.pos} />
           ))}
           {rubber && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} fill="var(--accent-soft)" stroke={accent} strokeWidth={1 * k} pointerEvents="none" />}
         </g>
       </svg>
+      {showRulers && <div className="ui-rulers" onPointerDown={(e) => { if (e.button !== 0) return; const g = guideDragFromTarget(e.target, toDoc(e), true); if (!g) return; svgRef.current?.setPointerCapture(e.pointerId); drag.current = g; }}><Rulers zoom={zoom} panX={panX} panY={panY} width={0} height={0} free /></div>}
       {editL && <TextEditor l={editL} zoom={zoom} panX={panX} panY={panY} />}
       {layouts.length === 0 && <div className="ui-empty"><b>Esta página está vacía</b><span>Elige la herramienta Frame (F) y dibuja una pantalla, o inserta un dispositivo desde el panel derecho.</span></div>}
     </div>

@@ -1,23 +1,38 @@
+import { viewDelta, viewPoint } from "../viewRotate";
+import { RotationChip } from "./RotationChip";
+import { useViewCommands, zoomAroundCenter } from "../viewBus";
+import { wheelDelta, zoomFactor } from "../wheel";
 import { dragBox, fromCenter, snap45 } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument,
+  addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument, straightenLayers, type StudioDocument,
   type RasterLayer,
 } from "@estudio/document";
-import { useApp, type Rect } from "../store";
+import { useApp, selectedLayerIds, type Rect } from "../store";
 import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
-import { Rulers, guideKey } from "./Rulers";
+import { Rulers, GuideLines } from "./Rulers";
+import { snapDoc } from "../guideStore";
+import { MeasureOverlay } from "./MeasureOverlay";
+import { useMeasure } from "../measureStore";
 import { proofPixels } from "../colorMode";
 import { iccPixelCmyk, iccReady, useIcc } from "../icc";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
-import { bucketFill, eyedrop, paintGradient } from "../photoTools";
+import { bucketFill, eyedrop, magicErase, paintGradient } from "../photoTools";
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
 import { pressureSize, smoothStep } from "../brushPresets";
+import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
+import { useTouch } from "../touch/touchStore";
+import { useTouchNav } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
+import { photoGestures, vectorGestures } from "../touch/adapters";
+import { appViewAdapter } from "../touch/adapters";
 import { FreeTransform } from "./FreeTransform";
+import { TextEditor } from "./TextEditor";
+import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
 import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import {
@@ -25,16 +40,18 @@ import {
 } from "../render";
 
 type Drag =
+  | { kind: "textbox"; x0: number; y0: number; moved: boolean }
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
+  | { kind: "measure" }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
-  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
+  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean; extra?: { id: string; ox: number; oy: number }[] }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
   | { kind: "lasso"; pts: { x: number; y: number }[]; base: Mask | null; mode: MaskMode }
   | { kind: "crop"; x0: number; y0: number }
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -63,12 +80,22 @@ export function CanvasView() {
   const ui = wsUi[workspace];
   const tool = ui.tool, view = ui.view;
   const viewport = useRef<HTMLDivElement>(null);
+  useTouchNav(viewport, appViewAdapter);
+  useTouchGestures(viewport, photoGestures);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const live = useRef(new Map<string, HTMLCanvasElement>());
   const liveMask = useRef(new Map<string, HTMLCanvasElement>());
   const space = useRef(false);
   const [, force] = useState(0);
+  // Enderezar al recortar: el giro se previsualiza con la rotación no destructiva y se confirma al aplicar el recorte.
+  const [cropAngle, setCropAngleState] = useState(0);
+  const cropStart = useRef<StudioDocument | null>(null);
+  const cropNow = useApp((a) => a.cropRect);
+  useEffect(() => {
+    const start = cropStart.current;
+    if (!cropNow && start) { cropStart.current = null; setCropAngleState(0); useApp.getState().preview(() => start); }
+  }, [cropNow, tool]);
   const snapLines = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const raf = useRef(0);
@@ -100,13 +127,14 @@ export function CanvasView() {
       if (c.height !== st.doc.height) { c.height = st.doc.height; full = true; }
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
-      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip });
+      renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: useTextEdit.getState().id });
       drawProof(st.proofCmyk || st.doc.colorMode === "cmyk");
     });
   }, []);
 
   useEffect(() => { if (doc) void ensureAssets(doc).then(() => draw()); draw(); }, [doc, draw]);
   useEffect(() => onBitmapLoaded(() => draw()), [draw]);
+  useEffect(() => useTextEdit.subscribe((t, p) => { if (t.id !== p.id) draw(); }), [draw]);
   const iccOn = useIcc((x) => x.ready);
   useEffect(() => { draw(); }, [s.proofCmyk, doc?.colorMode, iccOn, draw]);
 
@@ -114,8 +142,8 @@ export function CanvasView() {
   const fit = useCallback(() => {
     const vp = viewport.current; const d = useApp.getState().doc;
     if (!vp || !d) return;
-    const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 128) / d.height, 1);
-    useApp.getState().setView({ zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - 48 - d.height * zoom) / 2, fitted: true });
+    const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 96) / d.height, 1);
+    useApp.getState().setView({ rot: 0, zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - 48 - d.height * zoom) / 2, fitted: true });
   }, []);
   useEffect(() => {
     if (!doc) return;
@@ -129,10 +157,11 @@ export function CanvasView() {
   }, [fit]);
 
   const toDoc = (e: { clientX: number; clientY: number }) => {
-    const r = viewport.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left - view.panX) / view.zoom, y: (e.clientY - r.top - view.panY) / view.zoom };
+    const q = viewPoint(e, viewport.current!, view.rot);
+    return { x: (q.x - view.panX) / view.zoom, y: (q.y - view.panY) / view.zoom };
   };
 
+  useViewCommands((op) => { if (op === "fit") fit(); else if (viewport.current) zoomAroundCenter(viewport.current, op); });
   const zoomAt = (factor: number, cx: number, cy: number) => {
     const z = Math.min(32, Math.max(0.02, view.zoom * factor));
     const k = z / view.zoom;
@@ -144,13 +173,12 @@ export function CanvasView() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const st = useApp.getState(); const v = st.wsUi[st.workspace].view;
-      const r = vp.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
-        const f = Math.exp(-e.deltaY * 0.01);
+        const f = zoomFactor(e);
         const z = Math.min(32, Math.max(0.02, v.zoom * f)); const k = z / v.zoom;
-        const cx = e.clientX - r.left, cy = e.clientY - r.top;
+        const { x: cx, y: cy } = viewPoint(e, vp, v.rot);
         st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
-      } else st.setView({ panX: v.panX - e.deltaX, panY: v.panY - e.deltaY, fitted: false });
+      } else { const [dx, dy] = wheelDelta(e); const q = viewDelta(dx, dy, v.rot); st.setView({ panX: v.panX - q.x, panY: v.panY - q.y, fitted: false }); }
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
@@ -233,7 +261,7 @@ export function CanvasView() {
     const first = d.last.x === rx && d.last.y === ry && !d.dirty;
     const target = d.erase || final || first ? { x: rx, y: ry } : smoothStep(d.sm, { x: rx, y: ry }, o.brushSmoothing);
     d.raw = { x: rx, y: ry }; d.sm = target; const lx = target.x, ly = target.y;
-    const size = d.erase ? o.eraserSize : pressureSize(o.brushSize, d.pressure, o.brushPressure);
+    const size = d.erase ? o.eraserSize : (() => { const b = pressureSize(o.brushSize, d.pressure, o.brushPressure); return useTouch.getState().tiltShading ? tiltSize(b, d.tilt) : b; })();
     const hard = d.erase ? 80 : o.brushHardness;
     const sctx = d.stroke.getContext("2d")!;
     const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
@@ -273,11 +301,11 @@ export function CanvasView() {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button === 1 || (e.button === 0 && (space.current || tool === "hand"))) {
+    if (e.button === 1 || isPenBarrel(e) || (e.button === 0 && (space.current || tool === "hand"))) {
       drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY };
       (e.target as Element).setPointerCapture(e.pointerId); return;
     }
-    if (e.button !== 0) return;
+    if (e.button !== 0 && !isPenEraser(e)) return;
     const p = toDoc(e); const st = useApp.getState(); const o = st.options;
     const tgt = e.target as HTMLElement | SVGElement;
     const rulerAxis = (tgt as HTMLElement).dataset?.ruler as "x" | "y" | undefined;
@@ -297,18 +325,23 @@ export function CanvasView() {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
 
     if (tool === "zoom") {
-      const r = viewport.current!.getBoundingClientRect();
-      zoomAt(e.altKey ? 1 / 1.5 : 1.5, e.clientX - r.left, e.clientY - r.top); return;
+      const q = viewPoint(e, viewport.current!, view.rot);
+      zoomAt(e.altKey ? 1 / 1.5 : 1.5, q.x, q.y); return;
     }
     if (tool === "move") {
       let id = st.activeLayerId;
-      if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; st.setActive(hit); } }
+      if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; if (!selectedLayerIds(st).includes(hit)) st.setActive(hit); else useApp.setState({ activeLayerId: hit }); } }
       let l = st.doc!.layers.find((x) => x.id === id);
       if (!l) return;
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
       // Alt/Opción + arrastrar: se duplica la capa y se mueve la copia (como en Photoshop).
       if (e.altKey) { st.setActive(l.id); useApp.getState().duplicateActive(); const s2 = useApp.getState(); l = s2.doc!.layers.find((x) => x.id === s2.activeLayerId) ?? l; }
-      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false };
+      // Varias capas elegidas, o capas de un grupo: se mueven juntas.
+      const st2 = useApp.getState(); const dd = st2.doc!;
+      const chosen = e.altKey ? [l.id] : selectedLayerIds(st2).includes(l.id) ? selectedLayerIds(st2) : [l.id];
+      const gids = new Set(chosen.map((cid) => dd.layers.find((x) => x.id === cid)?.groupId).filter(Boolean));
+      const extra = dd.layers.filter((x) => x.id !== l.id && !x.locked && (chosen.includes(x.id) || (!!x.groupId && gids.has(x.groupId)))).map((x) => ({ id: x.id, ox: x.x, oy: x.y }));
+      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false, ...(extra.length ? { extra } : {}) };
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);
       drag.current = { kind: "marquee", x0: p.x, y0: p.y, base: mode === "replace" ? null : currentMask(), mode };
@@ -328,24 +361,29 @@ export function CanvasView() {
       if (base) work.getContext("2d")!.drawImage(base, 0, 0, layer.width, layer.height);
       paintState.active = true;
       // En la máscara: pincel oscuro oculta, claro muestra; el borrador siempre oculta.
-      const erase = tool === "eraser" || (layer.mask && maskValueOf(st.fg) < 128);
+      const erase = tool === "eraser" || isPenEraser(e) || (layer.mask && maskValueOf(st.fg) < 128);
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase,
-        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: e.pointerType === "pen" ? e.pressure : 1 };
+        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e) };
       drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
       record("stroke:down", performance.now() - tDown);
-    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") {
+    } else if (tool === "magicEraser") {
+      if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel.", "info"); return; }
+      const layer = ensureRaster(); if (layer) magicErase(layer, p.x, p.y);
+    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser") {
       if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
       if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); st.toast("Origen del sello fijado.", "info"); return; }
       const layer = ensureRaster(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
-      const rs = beginRetouch(tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
+      const rs = beginRetouch(tool === "bgEraser" ? "bgerase" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
       if (!rs) return;
       paintState.active = true;
-      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
+      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "bgEraser" ? "Borrador de fondo" : tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
       drag.current = d;
       const rect = retouchTo(rs, rs.p0, true);
       live.current.set(layer.id, rs.work);
       if (rect) draw({ x: layer.x + rect.x, y: layer.y + rect.y, width: rect.width, height: rect.height });
+    } else if (tool === "ruler") {
+      useMeasure.getState().set({ a: { x: p.x, y: p.y }, b: { x: p.x, y: p.y } }); drag.current = { kind: "measure" };
     } else if (tool === "eyedropper") {
       if (canvas.current) eyedrop(canvas.current, p.x, p.y, e.altKey);
     } else if (tool === "bucket") {
@@ -358,11 +396,11 @@ export function CanvasView() {
       paintState.active = true;
       drag.current = { kind: "gradient", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, base, work, parentAsset: layer.assetId, p0: { x: p.x - layer.ox, y: p.y - layer.oy }, moved: false };
     } else if (tool === "text") {
-      const l = newTextLayer({ x: Math.round(p.x), y: Math.round(p.y), text: "Escribe aquí", color: st.fg,
-        fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic });
-      st.commit("Texto", (d) => addLayer(d, l, st.activeLayerId));
-      useApp.setState({ activeLayerId: l.id, focusTextTick: st.focusTextTick + 1 });
-      st.setTool("move");
+      // Clic sobre un texto existente: se edita. Clic en vacío: texto libre; arrastrar: texto en cuadro.
+      const hit = pickLayer(st.doc!, p.x, p.y);
+      const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null;
+      if (hl?.kind === "text") { e.preventDefault(); editText(hl.id); return; }
+      drag.current = { kind: "textbox", x0: p.x, y0: p.y, moved: false };
     } else if (tool === "shape") {
       const l = newShapeLayer({ x: Math.round(p.x), y: Math.round(p.y), shape: o.shapeType, width: 1, height: 1,
         fill: o.shapeType === "line" ? null : o.shapeFill, stroke: o.shapeType === "line" ? o.shapeFill : o.shapeStrokeWidth > 0 ? o.shapeStroke : null,
@@ -377,25 +415,33 @@ export function CanvasView() {
     const p = toDoc(e); setCursor({ x: Math.round(p.x), y: Math.round(p.y) });
     const d = drag.current; if (!d) return;
     const st = useApp.getState();
+    if (d.kind === "measure") { const m = useMeasure.getState(); if (m.a) { let b = { x: p.x, y: p.y }; if (e.shiftKey) { const [sx, sy] = snap45(b.x - m.a.x, b.y - m.a.y); b = { x: m.a.x + sx, y: m.a.y + sy }; } m.set({ a: m.a, b }); } return; }
     if (d.kind === "guide") {
       d.raw = d.axis === "x" ? p.x : p.y;
       const doc0 = st.doc!, ext = d.axis === "x" ? doc0.width : doc0.height;
       st.preview((x) => moveGuide(x, d.id, d.raw < 0 || d.raw > ext ? (d.raw < 0 ? 0 : ext) : d.raw)); force((n) => n + 1);
-    } else if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
-    else if (d.kind === "move") {
+    } else if (d.kind === "pan") { const q = viewDelta(e.clientX - d.sx, e.clientY - d.sy, view.rot); st.setView({ panX: d.px + q.x, panY: d.py + q.y, fitted: false }); }
+    else if (d.kind === "textbox") {
+      if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
+      d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
+    } else if (d.kind === "move") {
       let mdx = p.x - d.sx, mdy = p.y - d.sy;
       if (e.shiftKey) [mdx, mdy] = snap45(mdx, mdy);
       let nx = Math.round(d.ox + mdx), ny = Math.round(d.oy + mdy);
       snapLines.current = { x: null, y: null };
       const lay = st.doc!.layers.find((l) => l.id === d.id);
-      if ((st.showRulers || st.gridSize > 0) && lay) {
-        const b = layerBounds(lay); const sn = snapRect(st.doc!, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, 6 / view.zoom, st.gridSize);
+      if ((st.showRulers || st.gridSize > 0 || (st.snapEdges && Math.hypot(mdx, mdy) * view.zoom > 3)) && lay) {
+        const b = layerBounds(lay); const sn = snapRect(st.showRulers ? snapDoc(st.doc!) : { ...st.doc!, guides: undefined }, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, (st.showRulers || st.gridSize > 0 ? 6 : 8) / view.zoom, st.gridSize);
         nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
-      st.preview((doc0) => updateLayer(doc0, d.id, { x: nx, y: ny }));
+      st.preview((doc0) => (d.extra ?? []).reduce((acc, ex) => updateLayer(acc, ex.id, { x: ex.ox + (nx - d.ox), y: ex.oy + (ny - d.oy) }), updateLayer(doc0, d.id, { x: nx, y: ny })));
     } else if (d.kind === "marquee") {
-      const r = normalizeRect(d.x0, d.y0, p.x, p.y);
+      // Sin modificador al empezar: Mayús durante el arrastre = cuadrado/círculo; Alt/Opción o Ctrl/⌘ = desde el centro.
+      // (Con Mayús/Alt al empezar significan sumar/restar a la selección y no se reinterpretan.)
+      const free = d.mode === "replace";
+      const bx = dragBox({ x: d.x0, y: d.y0 }, p, free && e.shiftKey, free && fromCenter(e));
+      const r = normalizeRect(bx.x0, bx.y0, bx.x1, bx.y1);
       const shape = st.options.marqueeShape;
       if (d.mode === "replace" && shape === "rect") {
         const cr = clampRect(r, st.doc!.width, st.doc!.height);
@@ -414,7 +460,7 @@ export function CanvasView() {
       const bx = dragBox({ x: d.x0, y: d.y0 }, p, e.shiftKey && !isLine, fromCenter(e));
       st.preview((doc0) => updateLayer(doc0, d.id, { x: Math.round(bx.x0), y: Math.round(bx.y0), width: Math.round(bx.x1 - bx.x0) || 1, height: Math.round(bx.y1 - bx.y0) || 1 } as any));
     } else if (d.kind === "paint") {
-      d.pressure = e.pointerType === "pen" ? e.pressure : 1;
+      d.pressure = penPressure(e); d.tilt = tiltAmount(e);
       paintTo(d, p.x - d.ox, p.y - d.oy);
     } else if (d.kind === "retouch") {
       const lay = st.doc!.layers.find((l) => l.id === d.layerId);
@@ -434,10 +480,16 @@ export function CanvasView() {
   const onPointerUp = () => {
     const d = drag.current; drag.current = null; if (!d) return;
     const st = useApp.getState();
+    if (d.kind === "measure") return;
     if (d.kind === "guide") {
       const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
       if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }
       else st.endPreview("Guía");
+    } else if (d.kind === "textbox") {
+      const o = st.options; const dr = useTextEdit.getState().draft; useTextEdit.setState({ draft: null });
+      const defaults = { color: st.fg, fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic };
+      if (d.moved && dr && Math.abs(dr.x1 - dr.x0) >= MIN_BOX) beginTextAt(Math.min(dr.x0, dr.x1), Math.min(dr.y0, dr.y1), defaults, Math.abs(dr.x1 - dr.x0));
+      else beginTextAt(d.x0, d.y0 - o.fontSize * 0.6, defaults);
     } else if (d.kind === "move") { snapLines.current = { x: null, y: null }; force((n) => n + 1); if (d.moved) st.endPreview("Mover"); }
     else if (d.kind === "shape") {
       const lay = st.doc!.layers.find((l) => l.id === d.id) as any;
@@ -480,11 +532,27 @@ export function CanvasView() {
     }
   };
 
+  const previewAngle = (deg: number) => {
+    const st = useApp.getState(); const r = st.cropRect; if (!st.doc || !r) return;
+    if (!cropStart.current) cropStart.current = st.doc;
+    const a = Math.max(-45, Math.min(45, Number.isFinite(deg) ? deg : 0));
+    setCropAngleState(a);
+    const res = straightenLayers(cropStart.current, r.x + r.width / 2, r.y + r.height / 2, a);
+    st.preview(() => res.doc);
+    if (res.skipped && a) st.toast("El texto y las formas simples no se enderezan; conviértelos antes si lo necesitas.", "info");
+  };
+  const restoreCropAngle = () => {
+    const start = cropStart.current; cropStart.current = null; setCropAngleState(0);
+    if (start) useApp.getState().preview(() => start);
+  };
   const applyCrop = () => {
     const st = useApp.getState(); const r = st.cropRect; if (!r || !st.doc) return;
+    const start = cropStart.current; const angle = cropAngle;
     const cr = clampRect(r, st.doc.width, st.doc.height);
     if (cr.width < 2 || cr.height < 2) return;
-    st.commit("Recortar", (d) => cropDocument(d, cr));
+    if (start && angle) { const res = straightenLayers(start, r.x + r.width / 2, r.y + r.height / 2, angle); st.preview(() => res.doc); }
+    cropStart.current = null; setCropAngleState(0);
+    st.commit(angle ? "Recortar y enderezar" : "Recortar", (d) => cropDocument(d, cr));
     st.setCropRect(null); st.setView({ fitted: true }); st.setTool("move");
   };
   (window as any).__applyCrop = applyCrop;
@@ -497,7 +565,8 @@ export function CanvasView() {
   return (
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursor(null)}
-      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") useApp.setState({ focusTextTick: s.focusTextTick + 1 }); }}>
+      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") editText(activeLayer.id); }}>
+      <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
@@ -510,14 +579,17 @@ export function CanvasView() {
             <defs><pattern id="photo-grid" width={s.gridSize} height={s.gridSize} patternUnits="userSpaceOnUse"><path d={`M${s.gridSize} 0H0V${s.gridSize}`} fill="none" stroke="rgba(120,120,120,.45)" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern></defs>
             <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />
           </>)}
-          {s.showRulers && doc.guides?.map((g) => g.axis === "x"
-            ? <g key={guideKey(g)}><line className="guide-line" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />
-                <line className="guide-hit" data-guide={g.id} data-testid="guide" x1={g.pos} x2={g.pos} y1={-5000} y2={doc.height + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "col-resize" }} /></g>
-            : <g key={guideKey(g)}><line className="guide-line" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />
-                <line className="guide-hit" data-guide={g.id} data-testid="guide" y1={g.pos} y2={g.pos} x1={-5000} x2={doc.width + 5000} strokeWidth={8 / view.zoom} style={{ cursor: "row-resize" }} /></g>)}
+          {tool === "ruler" && <MeasureOverlay zoom={view.zoom} />}
+          {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
           {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
           {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}
           {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {cursor && (tool === "brush" || tool === "eraser" || tool === "bgEraser") && (
+            <g className="brush-ring" pointerEvents="none" data-testid="brush-ring">
+              <circle cx={cursor.x} cy={cursor.y} r={Math.max(1, (tool === "brush" ? s.options.brushSize : s.options.eraserSize) / 2)} vectorEffect="non-scaling-stroke" className="halo" />
+              <circle cx={cursor.x} cy={cursor.y} r={Math.max(1, (tool === "brush" ? s.options.brushSize : s.options.eraserSize) / 2)} vectorEffect="non-scaling-stroke" className="tone" />
+            </g>
+          )}
           {drag.current?.kind === "lasso" && <polyline points={drag.current.pts.map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />}
           {crop && (
             <g>
@@ -529,8 +601,11 @@ export function CanvasView() {
         </svg>
         <FreeTransform zoom={view.zoom} toDoc={toDoc} />
       </div>
-      {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
-      <div className="statusbar">
+      <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
+      </div>
+      <RotationChip rot={view.rot} />
+      {s.showRulers && !view.rot && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
+      <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.width} × {doc.height} px</span>
         {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}
         <span>{cursor ? `${cursor.x}, ${cursor.y}` : ""}</span>
@@ -544,6 +619,9 @@ export function CanvasView() {
       </div>
       {tool === "crop" && crop && crop.width > 3 && (
         <div className="crop-actions" onPointerDown={(e) => e.stopPropagation()}>
+          <label className="opt" title="Gira el contenido para enderezar el horizonte (−45° a 45°)">Enderezar
+            <input type="number" min={-45} max={45} step={0.5} value={cropAngle} data-testid="crop-angle" onChange={(e) => previewAngle(+e.target.value)} />°
+          </label>
           <button className="btn primary" onClick={applyCrop}>Aplicar recorte ↵</button>
           <button className="btn" onClick={() => s.setCropRect(null)}>Cancelar</button>
         </div>

@@ -1,5 +1,6 @@
 import { fmt } from "../path";
-import { gradientGeometry, isGradient } from "../vector";
+import { paintFallbackColor } from "../vector";
+import { paintDef } from "../paintsvg";
 import type { Paint } from "../types";
 import { approxMeasurer, layoutRoot, type LNode, type Measurer } from "./layout";
 import { gridGuides } from "./grids";
@@ -20,12 +21,10 @@ interface Ctx { defs: string[]; n: number; opts: UiSvgOptions }
 
 function paint(p: Paint | null, w: number, h: number, ctx: Ctx): string {
   if (!p) return "none";
-  if (!isGradient(p)) return esc(p);
   const id = `${ctx.opts.idPrefix ?? "u"}g${++ctx.n}`;
-  const geo = gradientGeometry(p, { x: 0, y: 0, width: w, height: h });
-  const stops = p.stops.map((s) => `<stop offset="${fmt(s.offset)}" stop-color="${esc(s.color)}"/>`).join("");
-  if ("r" in geo) ctx.defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${fmt(geo.cx)}" cy="${fmt(geo.cy)}" r="${fmt(geo.r)}">${stops}</radialGradient>`);
-  else ctx.defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fmt(geo.x1)}" y1="${fmt(geo.y1)}" x2="${fmt(geo.x2)}" y2="${fmt(geo.y2)}">${stops}</linearGradient>`);
+  const def = paintDef(p, { x: 0, y: 0, width: w, height: h }, id);
+  if (!def) return esc(typeof p === "string" ? p : paintFallbackColor(p));
+  ctx.defs.push(def);
   return `url(#${id})`;
 }
 
@@ -117,6 +116,11 @@ export interface FrameSvg { svg: string; width: number; height: number }
 /** SVG independiente de un frame (se usa para exportar SVG y PNG, y para el reproductor). */
 export function renderFrameSvg(ui: UiData, frameId: string, opts: UiSvgOptions & { scale?: number; background?: string | null } = {}): FrameSvg | null {
   const l = layoutRoot(ui, frameId, opts.measurer ?? approxMeasurer); if (!l) return null;
+  return renderFrameLayout(l, opts);
+}
+
+/** SVG de un frame cuyo layout ya está calculado. */
+export function renderFrameLayout(l: LNode, opts: UiSvgOptions & { scale?: number; background?: string | null } = {}): FrameSvg {
   // se dibuja en el origen
   const moved = shift(l, -l.ax, -l.ay);
   const ctx: Ctx = { defs: [], n: 0, opts };

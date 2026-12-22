@@ -3,7 +3,7 @@ import {
   addArtboard, addLayer, alignLayers, booleanLayers, boundsOf, buildShape, createDocument, distributeLayers, ellipsePath,
   exportSvg, expandGroups, flattenSubpath, groupLayers, isSmooth, newPathLayer, newShapeFromDrag, parseDocument, parsePathData,
   parseSvg, pathToD, placeImportedLayers, rectPath, removeArtboard, removeNodes, serializeDocument, splitSegment, toggleSmooth,
-  transformLayers, ungroupLayers, updateArtboard, regionArea, booleanRegions, rotationAbout, anchor, defaultGradient,
+  transformLayers, ungroupLayers, updateArtboard, regionArea, booleanRegions, rotationAbout, anchor, defaultGradient, defaultPattern, paintDef, patternShapes, gradientColorAt, gradientGeometry, paintFallbackColor, PATTERN_KINDS,
   type PathLayer, type StudioDocument,
 } from "./index";
 
@@ -195,5 +195,32 @@ describe("guardado", () => {
     const doc = docWith(l, newPathLayer({ subpaths: [{ closed: false, nodes: [anchor(0, 0), anchor(10, 10, -3, 0, 3, 0)] }], fill: null, stroke: "#000", strokeWidth: 2 }));
     const back = parseDocument(serializeDocument(doc));
     expect(back.layers).toEqual(doc.layers);
+  });
+});
+
+describe("motivos y degradado cónico (ADR 0043)", () => {
+  it("exporta un motivo como <pattern> y un cónico como cuñas", () => {
+    const a = rect(0, 0, 100, 100, { fill: defaultPattern("stripes", "#112233") });
+    const svg = exportSvg(docWith(a));
+    expect(svg).toContain("<pattern"); expect(svg).toContain("#112233"); expect(svg).toContain("<rect");
+    const c = rect(0, 0, 100, 100, { fill: { ...defaultGradient(), type: "conic" } });
+    const sc = exportSvg(docWith(c));
+    expect(sc).toContain("<pattern"); expect((sc.match(/<path d="M/g) ?? []).length).toBeGreaterThan(50);
+  });
+  it("cada motivo tiene piezas y el SVG de color liso no cambia", () => {
+    for (const k of PATTERN_KINDS) expect(patternShapes(k, 24).length).toBeGreaterThan(0);
+    expect(paintDef("#ff0000", { x: 0, y: 0, width: 10, height: 10 }, "x")).toBeNull();
+    expect(paintFallbackColor(defaultPattern("dots", "#abcdef"))).toBe("#abcdef");
+  });
+  it("el cónico usa el ángulo como inicio y interpola colores", () => {
+    const g = { ...defaultGradient("#000000"), type: "conic" as const, angle: 90, stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#ffffff" }] };
+    const geo = gradientGeometry(g, { x: 0, y: 0, width: 100, height: 50 }) as any;
+    expect(geo.cx).toBe(50); expect(geo.cy).toBe(25); expect(geo.start).toBeCloseTo(Math.PI / 2);
+    expect(gradientColorAt(g, 0.5)).toBe("#808080");
+  });
+  it("el motivo sobrevive guardar y abrir", () => {
+    const l = rect(0, 0, 50, 50, { fill: defaultPattern("zigzag", "#334455") });
+    const back = parseDocument(serializeDocument(docWith(l)));
+    expect((back.layers[0] as PathLayer).fill).toMatchObject({ type: "pattern", kind: "zigzag", fg: "#334455" });
   });
 });

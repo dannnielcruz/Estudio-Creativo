@@ -1,4 +1,4 @@
-import { addAsset, floodFill, maskAt, updateLayer, type RasterLayer } from "@estudio/document";
+import { addAsset, eraseMask, floodFill, maskAt, similarMask, updateLayer, type RasterLayer } from "@estudio/document";
 import { useApp, type Rect } from "./store";
 import { commitVersion } from "./raster";
 import { createCanvas, getBitmap } from "./render";
@@ -96,4 +96,27 @@ export function paintGradient(work: HTMLCanvasElement, base: HTMLCanvasElement |
     ctx.fillStyle = g(ctx); ctx.fillRect(0, 0, work.width, work.height);
   }
   ctx.restore();
+}
+
+/** Borrador mágico: un clic borra los píxeles de color parecido (contiguos o de toda la capa), dentro de la selección si la hay. */
+export function magicErase(layer: RasterLayer, x: number, y: number) {
+  const st = useApp.getState(); const o = st.options;
+  const W = layer.width, H = layer.height;
+  const lx = Math.floor(x - layer.x), ly = Math.floor(y - layer.y);
+  if (lx < 0 || ly < 0 || lx >= W || ly >= H) return;
+  const base = getBitmap(layer.assetId);
+  if (!base) { st.toast("La capa no tiene píxeles que borrar.", "info"); return; }
+  const work = createCanvas(W, H); const ctx = work.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(base, 0, 0, W, H);
+  const img = ctx.getImageData(0, 0, W, H);
+  if (img.data[(ly * W + lx) * 4 + 3] === 0) { st.toast("Ahí la capa ya es transparente.", "info"); return; }
+  const g = o.magicContiguous ? floodFill(img.data, W, H, lx, ly, o.magicTolerance) : similarMask(img.data, W, H, lx, ly, o.magicTolerance);
+  if (!g.bounds) return;
+  const sel = st.selection, sm = st.selMask;
+  const cover = sel || sm ? (xx: number, yy: number) => (sm ? maskAt(sm, xx + layer.x, yy + layer.y) / 255 : xx + layer.x >= sel!.x && yy + layer.y >= sel!.y && xx + layer.x < sel!.x + sel!.width && yy + layer.y < sel!.y + sel!.height ? 1 : 0) : undefined;
+  const n = eraseMask(img.data, W, H, g.mask, g.bounds, true, cover);
+  if (!n) { st.toast("No hay nada que borrar ahí (revisa la selección).", "info"); return; }
+  ctx.putImageData(img, 0, 0);
+  const asset = commitVersion(layer.assetId, work, { x: g.bounds.x - 1, y: g.bounds.y - 1, width: g.bounds.width + 2, height: g.bounds.height + 2 });
+  st.commit("Borrador mágico", (doc) => updateLayer(addAsset(doc, asset), layer.id, { assetId: asset.id } as Partial<RasterLayer>));
 }

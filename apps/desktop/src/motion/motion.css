@@ -122,3 +122,8 @@
 .g-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; cursor: grab; }
 .g-dot.sel { fill: var(--text); stroke: var(--accent); }
 .mo-addbar { display: flex; align-items: center; gap: var(--sp-1); }
+
+.mt-inner { min-width: 100%; }
+.ws-motion .mo-num input, .ws-motion .mo-form select, .ws-motion .mo-form input[type=text], .ws-motion .mt-graph-bar select { border-radius: var(--r-pill); }
+.mt-label .mo-num input { width: 64px !important; padding: 0 var(--sp-2); appearance: textfield; -moz-appearance: textfield; }
+.mt-label .mo-num input::-webkit-inner-spin-button, .mt-label .mo-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

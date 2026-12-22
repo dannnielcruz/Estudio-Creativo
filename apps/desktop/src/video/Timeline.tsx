@@ -1,3 +1,7 @@
+import { sideways, wheelDelta, zoomFactor } from "../wheel";
+import { useTimelineTouch } from "../touch/timelineTouch";
+import { useTouchGestures } from "../touch/gestures";
+import { openCtxAt } from "../touch/ctxMenu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
@@ -7,7 +11,7 @@ import type { TimelineMarker } from "@estudio/document";
 import { useApp } from "../store";
 import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore";
 import {
-  addToTimeline, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
+  addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
 
@@ -130,11 +134,15 @@ export function Timeline() {
 
   const fit = () => { const w = (scroller.current?.clientWidth ?? 900) - HEAD_W - 40; setZoom(Math.min(400, Math.max(4, w / Math.max(dur, 5)))); requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollLeft = 0; }); };
 
+  useTimelineTouch(scroller, (ratio, ax) => setZoom(pps * ratio, ax));
+  // Pulsación larga sobre un clip: menú con cortar, duplicar, congelar y borrar (el clip ya queda seleccionado al tocarlo).
+  useTouchGestures(scroller, useMemo(() => ({ always: true, onLong: (x: number, y: number, t: Element | null) => { if (t?.closest(".clip")) openCtxAt(x, y); } }), []));
   useEffect(() => {
     const el = scroller.current; if (!el) return;
     const wheel = (e: WheelEvent) => {
+      if (sideways(e) && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); el.scrollLeft += wheelDelta(e)[0]; return; }
       if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
-      const r = el.getBoundingClientRect(); setZoom(pps * Math.exp(-e.deltaY * 0.01), e.clientX - r.left);
+      const r = el.getBoundingClientRect(); setZoom(pps * zoomFactor(e), e.clientX - r.left);
     };
     el.addEventListener("wheel", wheel, { passive: false }); return () => el.removeEventListener("wheel", wheel);
   }, [pps, setZoom]);
@@ -211,7 +219,7 @@ export function Timeline() {
     e.preventDefault(); e.stopPropagation();
     const r = lanes.current.get(track.id)!.getBoundingClientRect(); const at = Math.max(0, (e.clientX - r.left) / pps);
     const id = e.dataTransfer.getData("application/x-estudio-media");
-    if (id) { addToTimeline(id, track.id, at); return; }
+    if (id) { if (e.altKey) insertAtPlayhead(id, track.id, at); else addToTimeline(id, track.id, at); return; }
     if (e.dataTransfer.files.length) void importFiles(Array.from(e.dataTransfer.files), { addToTimeline: true, at });
   };
 
@@ -221,22 +229,23 @@ export function Timeline() {
     <div className="vid-timeline" data-testid="timeline">
       <div className="tl-toolbar">
         <div className="seg sm">
-          <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)"><Icon name="cursor" size={14} /> Seleccionar</button>
-          <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" data-testid="razor"><Icon name="razor" size={14} /> Cuchilla</button>
+          <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)" aria-label="Seleccionar"><Icon name="cursor" size={14} /><span className="tl-lbl"> Seleccionar</span></button>
+          <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" aria-label="Cuchilla" data-testid="razor"><Icon name="razor" size={14} /><span className="tl-lbl"> Cuchilla</span></button>
         </div>
-        <button className="btn sm" onClick={toggleMarker} title="Poner o quitar un marcador en el cabezal (M)" data-testid="marker-add"><Icon name="flag" size={14} /> Marcador</button>
+        <button className="btn sm" onClick={toggleMarker} title="Poner o quitar un marcador en el cabezal (M)" aria-label="Marcador" data-testid="marker-add"><Icon name="flag" size={14} /><span className="tl-lbl"> Marcador</span></button>
         <span className="vsep" />
-        <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" data-testid="split"><Icon name="scissors" size={14} /> Cortar</button>
-        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" data-testid="delete"><Icon name="trash" size={14} /> Borrar</button>
-        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" data-testid="ripple"><Icon name="ripple" size={14} /> Borrar y unir</button>
-        <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)"><Icon name="copy" size={14} /> Duplicar</button>
+        <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" aria-label="Cortar" data-testid="split"><Icon name="scissors" size={14} /><span className="tl-lbl"> Cortar</span></button>
+        <button className="btn sm" onClick={() => void freezeAtPlayhead()} title="Congelar el fotograma bajo el cabezal durante 2 s (F)" aria-label="Congelar" data-testid="freeze"><Icon name="image" size={14} /><span className="tl-lbl"> Congelar</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" aria-label="Borrar" data-testid="delete"><Icon name="trash" size={14} /><span className="tl-lbl"> Borrar</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" aria-label="Borrar y unir" data-testid="ripple"><Icon name="ripple" size={14} /><span className="tl-lbl"> Borrar y unir</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)" aria-label="Duplicar"><Icon name="copy" size={14} /><span className="tl-lbl"> Duplicar</span></button>
         <span className="vsep" />
-        <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" data-testid="snap"><Icon name="magnet" size={14} /> Imán</button>
+        <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" aria-label="Imán" data-testid="snap"><Icon name="magnet" size={14} /><span className="tl-lbl"> Imán</span></button>
         <span className="grow" />
-        <button className="vbtn sm" onClick={() => setZoom(pps / 1.4)} title="Alejar"><Icon name="zoomOut" size={16} /></button>
+        <button className="vbtn sm" onClick={() => setZoom(pps / 1.4)} title="Alejar" aria-label="Alejar"><Icon name="zoomOut" size={16} /></button>
         <input type="range" className="tl-zoom" min={Math.log(4)} max={Math.log(400)} step={0.01} value={Math.log(pps)} onChange={(e) => setZoom(Math.exp(+e.target.value))} aria-label="Zoom de la línea de tiempo" data-testid="zoom" />
-        <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)"><Icon name="zoom" size={16} /></button>
-        <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana"><Icon name="fit" size={14} /> Ajustar</button>
+        <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)" aria-label="Acercar"><Icon name="zoom" size={16} /></button>
+        <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana" aria-label="Ajustar"><Icon name="fit" size={14} /><span className="tl-lbl"> Ajustar</span></button>
       </div>
       <div className="tl-scroll" ref={scroller} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".clip,.tl-head,.tl-ruler")) return; set({ selected: [] }); }}>
         <div className="tl-content" style={{ width: HEAD_W + contentW }}>

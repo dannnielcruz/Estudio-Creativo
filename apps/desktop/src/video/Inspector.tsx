@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fxChains } from "./audioFx";
 import {
   BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
-  setAdjustment, clipSpeed, clipValue, isClipAnimated, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
+  setAdjustment, shakeAmount, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { applyClipLut, endPatch, importLut, patchClip, patchTitle, setClipProp, setFps, setSpeed, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
@@ -29,6 +30,42 @@ function AnimSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, sca
       <button className={"mo-key" + (keyHere ? " on" : "")} disabled={!anim} title="Agregar o quitar fotograma clave aquí" data-testid={"key-" + k}
         onClick={() => toggleClipAnim(clip.id, k, true)}>◆</button>
     </div>
+  );
+}
+
+const CURVE_PRESETS: { id: string; label: string; curve: TimeCurve | null }[] = [
+  { id: "linear", label: "Constante", curve: null },
+  { id: "ramp-up", label: "Lento → rápido", curve: [[1 / 3, 0.08], [2 / 3, 0.4]] },
+  { id: "ramp-down", label: "Rápido → lento", curve: [[1 / 3, 0.6], [2 / 3, 0.92]] },
+  { id: "slow-mid", label: "Lento al medio", curve: [[1 / 3, 0.45], [2 / 3, 0.55]] },
+  { id: "fast-mid", label: "Rápido al medio", curve: [[1 / 3, 0.1], [2 / 3, 0.9]] },
+];
+
+/** Editor de la curva de tiempo: la diagonal es velocidad constante; arrastra los dos puntos para hacer rampas. */
+function TimeCurveEditor({ clip }: { clip: VClip }) {
+  const W = 168, H = 96, P = 8;
+  const xs = [1 / 3, 2 / 3];
+  const ys = xs.map((x) => curveValue(clip.curve, x));
+  const px = (x: number) => P + x * (W - 2 * P), py = (y: number) => H - P - y * (H - 2 * P);
+  const path = Array.from({ length: 41 }, (_, i) => { const x = i / 40; return `${i ? "L" : "M"}${px(x).toFixed(1)},${py(curveValue(clip.curve, x)).toFixed(1)}`; }).join(" ");
+  const drag = (idx: number) => (e: React.PointerEvent<SVGCircleElement>) => {
+    const svg = e.currentTarget.ownerSVGElement!; e.currentTarget.setPointerCapture(e.pointerId);
+    const cur = [...ys];
+    const move = (ev: PointerEvent) => {
+      const r = svg.getBoundingClientRect(); const y = Math.min(1, Math.max(0, 1 - ((ev.clientY - r.top) / r.height * H - P) / (H - 2 * P)));
+      cur[idx] = y; if (idx === 0) cur[1] = Math.max(cur[1], y); else cur[0] = Math.min(cur[0], y);
+      setSpeedCurve(clip.id, [[xs[0], cur[0]], [xs[1], cur[1]]], true);
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); endPatch("Remapeo de tiempo"); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
+  return (
+    <svg className="time-curve" width={W} height={H} viewBox={`0 0 ${W} ${H}`} data-testid="time-curve" role="img" aria-label="Curva de remapeo de tiempo">
+      <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--line, #888)" strokeOpacity={0.4} />
+      <line x1={px(0)} y1={py(0)} x2={px(1)} y2={py(1)} stroke="var(--line, #888)" strokeOpacity={0.5} strokeDasharray="3 3" />
+      <path d={path} fill="none" stroke="var(--accent, #6aa)" strokeWidth={2} />
+      {xs.map((x, i) => <circle key={i} cx={px(x)} cy={py(ys[i])} r={5} fill="var(--accent, #6aa)" stroke="#fff" strokeWidth={1.5} style={{ cursor: "ns-resize", touchAction: "none" }} data-testid={"curve-handle-" + i} onPointerDown={drag(i)} />)}
+    </svg>
   );
 }
 
@@ -122,19 +159,72 @@ function CompositeSection({ clip }: { clip: VClip }) {
   );
 }
 
-/** Ecualizador de tres bandas y balance del audio del clip. */
+/** Estabilización: mide la sacudida de la cámara y la compensa; el recorrido queda guardado en el clip. */
+function StabilizeSection({ clip }: { clip: VClip }) {
+  const [busy, setBusy] = useState<number | null>(null);
+  const st = clip.stabilize;
+  const run = async () => { setBusy(0); try { await stabilizeClip(clip.id, setBusy); } finally { setBusy(null); } };
+  const shake = st ? shakeAmount(st.track, st.smooth) : null;
+  return (
+    <Section title="Estabilizar" defaultOpen={false}>
+      {busy !== null ? (
+        <>
+          <div className="vid-progress" data-testid="stab-progress" aria-label="Analizando"><div style={{ width: `${Math.round(busy * 100)}%` }} /><span>Analizando {Math.round(busy * 100)} %</span></div>
+          <button className="btn sm" onClick={cancelStabilize}>Cancelar análisis</button>
+        </>
+      ) : (
+        <button className="btn sm" data-testid="stab-run" onClick={run}>{st ? "Analizar de nuevo" : "Analizar y estabilizar"}</button>
+      )}
+      {st && (
+        <>
+          <Slider id="stab-smooth" label="Suavizado" value={st.smooth} min={0} max={100} onChange={(n) => patchClip(clip.id, { stabilize: { ...st, smooth: n } }, true)} onDone={() => endPatch("Suavizado de estabilización")} />
+          <label className="opt-line"><span>Ampliar para ocultar bordes</span>
+            <input type="checkbox" checked={st.crop} data-testid="stab-crop" onChange={(e) => patchClip(clip.id, { stabilize: { ...st, crop: e.target.checked } }, false, "Estabilización: bordes")} /></label>
+          {shake && <span className="hint small" data-testid="stab-shake">Temblor medido: {shake.before.toFixed(2)} % del cuadro → {shake.after.toFixed(2)} % tras estabilizar.</span>}
+          <button className="link" onClick={() => patchClip(clip.id, { stabilize: undefined }, false, "Quitar estabilización")}>Quitar estabilización</button>
+        </>
+      )}
+      <span className="hint small">Corrige el temblor de la cámara (desplazamiento). No corrige giro ni distorsión de obturador.</span>
+    </Section>
+  );
+}
+
+/** Medidor de nivel de pico del clip (solo vive mientras suena). */
+function LevelMeter({ id }: { id: string }) {
+  const [lvl, setLvl] = useState(0);
+  useEffect(() => {
+    let raf = 0, hold = 0;
+    const tick = () => { const v = fxChains.get(id)?.level() ?? 0; hold = Math.max(v, hold * 0.92); setLvl(hold); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
+  const db = lvl > 0.001 ? Math.round(20 * Math.log10(lvl)) : -60;
+  return (
+    <div className="opt-line" data-testid="level-meter" title="Nivel de pico del clip">
+      <span>Nivel</span>
+      <div style={{ flex: 1, height: 8, background: "var(--bg-3, #2a2a33)", borderRadius: 4, overflow: "hidden" }}>
+        <div data-testid="level-bar" style={{ width: `${Math.round(Math.min(1, lvl) * 100)}%`, height: "100%", background: lvl > 0.9 ? "#ef4444" : lvl > 0.6 ? "#f59e0b" : "#22c55e" }} />
+      </div>
+      <b>{db <= -60 ? "−∞" : `${db} dB`}</b>
+    </div>
+  );
+}
+
+/** Ecualizador de tres bandas, compresor y balance del audio del clip. */
 function AudioFxControls({ clip }: { clip: VClip }) {
   const fx = clip.audioFx ?? NEUTRAL_AUDIOFX;
   const set = (patch: Partial<ClipAudioFx>, live: boolean) => {
     const next = { ...fx, ...patch };
-    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan ? next : undefined }, live, "Ecualizador");
+    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan || next.comp ? next : undefined }, live, "Audio del clip");
   };
   const rows: [keyof ClipAudioFx, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
   return (
     <>
       {rows.map(([k, label, min, max]) => (
-        <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Ecualizador")} />
+        <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Audio del clip")} />
       ))}
+      <Slider id="fx-comp" label="Compresor (%)" value={Math.round(fx.comp * 100)} min={0} max={100} onChange={(n) => set({ comp: n / 100 }, true)} onDone={() => endPatch("Audio del clip")} />
+      <LevelMeter id={clip.id} />
     </>
   );
 }
@@ -218,6 +308,14 @@ export function Inspector() {
           <div className="seg sm" data-testid="speed-presets">
             {[0.25, 0.5, 1, 2, 4].map((n) => <button key={n} className={Math.abs(clipSpeed(clip) - n) < 0.01 ? "on" : ""} data-testid={"speed-" + n} onClick={() => setSpeed(clip.id, n)}>{n}×</button>)}
           </div>
+          <div className="row" style={{ gap: 6, margin: "6px 0" }}>
+            <button className={"btn sm" + (clip.reverse ? " on" : "")} aria-pressed={!!clip.reverse} data-testid="reverse" title="Reproducir el tramo al revés (R)" onClick={() => reverseSelected(clip.id)}>⟲ Invertir</button>
+          </div>
+          <div className="seg sm" data-testid="curve-presets" style={{ flexWrap: "wrap" }}>
+            {CURVE_PRESETS.map((c) => <button key={c.id} data-testid={"curve-" + c.id} className={(c.curve ? clip.curve?.length : !clip.curve?.length) && (!c.curve || (clip.curve?.length === 2 && Math.abs(clip.curve[0][1] - c.curve[0][1]) < 0.01 && Math.abs(clip.curve[1][1] - c.curve[1][1]) < 0.01)) ? "on" : ""} onClick={() => setSpeedCurve(clip.id, c.curve)}>{c.label}</button>)}
+          </div>
+          {clip.curve?.length ? <TimeCurveEditor clip={clip} /> : null}
+          <p className="vid-help">Rampas: la curva por debajo de la diagonal va en cámara lenta y por encima, rápido; el clip dura lo mismo.</p>
           <p className="vid-help">Cámara lenta o rápida. Al cambiarla, el clip dura más o menos en la línea de tiempo; el sonido cambia de velocidad sin cambiar de tono.</p>
         </Section>
       )}
@@ -228,7 +326,7 @@ export function Inspector() {
       </Section>
       {sound && (
         <Section title="Audio">
-          <ClipSlider clip={clip} k="volume" label="Volumen (%)" min={0} max={200} reset={1} scale={100} />
+          <AnimSlider clip={clip} k="volume" label="Volumen (%)" min={0} max={200} reset={1} scale={100} />
           <AudioFxControls clip={clip} />
         </Section>
       )}
@@ -244,6 +342,7 @@ export function Inspector() {
         </Section>
       )}
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
+      {m && m.kind === "video" && <StabilizeSection clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
       {m && (m.kind === "video" || m.kind === "image") && <ColorSection clip={clip} />}
     </>

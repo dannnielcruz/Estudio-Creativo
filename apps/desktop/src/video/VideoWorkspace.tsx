@@ -11,7 +11,7 @@ import { Inspector } from "./Inspector";
 import { ExportDialog } from "./ExportDialog";
 import { Icon } from "../components/Icon";
 import {
-  deleteSelected, toggleMarker, duplicateSelected, importFiles, player, splitAtPlayhead, transport, useVideo,
+  deleteSelected, toggleMarker, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo,
 } from "./videoStore";
 import "./video.css";
 
@@ -37,7 +37,9 @@ function useVideoKeys() {
       }
       if (k === "k") transport.pause(); else if (k === "l") transport.forward(); else if (k === "j") transport.backward();
       else if (k === "s") splitAtPlayhead();
+      else if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) void freezeAtPlayhead();
       else if (k === "m") toggleMarker();
+      else if (k === "r" && !e.altKey) reverseSelected();
       else if (k === "c") ui.set({ tool: ui.tool === "razor" ? "select" : "razor" });
       else if (k === "v") ui.set({ tool: "select" });
       else if (k === "n") ui.set({ snap: !ui.snap });
@@ -71,7 +73,7 @@ export function VideoWorkspace() {
         <span className="hint small">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <span className="grow" />
         <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
-        <button className="btn primary sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>
+        <button className="btn sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>
       </div>
       <div className="ws-body">
         <LeftPanel />

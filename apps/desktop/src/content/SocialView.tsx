@@ -118,7 +118,7 @@ export function SocialStage() {
         <div className="ct-frame" style={{ width: fit.width, height: fit.height }} data-testid="stage-frame">
           <ArtboardCanvas doc={doc} ab={ab} width={fit.width} height={fit.height} />
           {ui.showSafe && <SafeOverlay ab={ab} format={fmt} />}
-          {empty && <div className="ct-empty"><Icon name="share" size={22} /><p>Mesa vacía. Elige una plantilla a la izquierda o dibuja en Vector.</p></div>}
+          {empty && <div className="ct-empty"><Icon name="post" size={22} /><p>Mesa vacía. Elige una plantilla a la izquierda o dibuja en Vector.</p></div>}
         </div>
       </div>
       <div className="ct-strip" role="listbox" aria-label="Mesas del proyecto">

@@ -1,9 +1,10 @@
+import { RemapAudio } from "./remapAudio";
 import {
-  applyChroma, applyLut, audibleAt, clipEnd, clipSpeed, frameAt, isNeutral, projectDuration,
+  applyChroma, applyLut, audibleAt, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
-import { buildFxChain, type FxChain } from "./audioFx";
+import { buildFxChain, fxChains, type FxChain } from "./audioFx";
 import { createCanvas } from "../render";
 import { imageFor, loadImageFor, mediaUrl } from "./mediaStore";
 
@@ -24,7 +25,7 @@ export class MediaPool {
       el.preload = "auto"; (el as HTMLVideoElement).playsInline = true; el.src = url;
       e = { el, url, used: performance.now() };
       const ctx = this.audioCtx();
-      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); src.connect(e.gain).connect(e.fx.input); e.fx.output.connect(ctx.destination); } catch { /* ya conectado */ } }
+      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); fxChains.set(clip.id, e.fx); src.connect(e.gain).connect(e.fx.input); e.fx.output.connect(ctx.destination); } catch { /* ya conectado */ } }
       this.map.set(clip.id, e);
     }
     e.used = performance.now();
@@ -35,7 +36,7 @@ export class MediaPool {
   entry(id: string) { return this.map.get(id); }
   drop(id: string) {
     const e = this.map.get(id); if (!e) return;
-    e.el.pause(); e.el.removeAttribute("src"); e.el.load(); this.map.delete(id);
+    e.el.pause(); e.el.removeAttribute("src"); e.el.load(); this.map.delete(id); fxChains.delete(id);
   }
   /** Libera elementos sin uso reciente (cada uno ocupa un decodificador). */
   gc(keep: Set<string>, maxAge = 6000) {
@@ -154,6 +155,7 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
     const cr = c.crop ?? { l: 0, t: 0, r: 0, b: 0 };
     const cw = sw * (1 - cr.l - cr.r), ch = sh * (1 - cr.t - cr.b);
     const pw = W / k, ph = H / k; const fit = Math.min(pw / cw, ph / ch);
+    if (c.stabilize) { const s = stabCorrection(c.stabilize, it.sourceTime); ctx.translate(s.x * cw * fit, s.y * ch * fit); ctx.scale(s.zoom, s.zoom); }
     ctx.drawImage(source, cr.l * sw, cr.t * sh, cw, ch, (-cw * fit) / 2, (-ch * fit) / 2, cw * fit, ch * fit);
   }
   ctx.restore();
@@ -172,6 +174,7 @@ export class Player {
   private ctx2d: CanvasRenderingContext2D | null = null;
   private audio: AudioContext | null = null;
   readonly pool = new MediaPool(() => this.audio);
+  private remap = new RemapAudio(() => this.audio);
   time = 0; playing = false; rate = 1; direction: 1 | -1 = 1;
   private raf = 0; private wallStart = 0; private tStart = 0; private token = 0; private busy = false;
   private drawSrc: DrawSource;
@@ -196,6 +199,17 @@ export class Player {
     const cw = this.canvas.width, ch = this.canvas.height;
     if (cw !== w || ch !== h) { this.canvas.width = w; this.canvas.height = h; }
     drawFrame(ctx, this.host.project(), this.host.size().projW, t, this.drawSrc);
+  }
+
+  /** Fotograma de un solo clip en el instante `t`, como PNG (sin las demás pistas). */
+  async captureClip(clipId: string, t: number): Promise<Blob | null> {
+    const p = this.host.project(); const { w, h, projW } = this.host.size();
+    await this.seek(t);
+    const items = frameAt(p, t).filter((i) => i.clip.id === clipId);
+    if (!items.length) return null;
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    drawFrame(c.getContext("2d")!, p, projW, t, this.drawSrc, items);
+    return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
   }
 
   /** Posiciona el cabezal y dibuja el fotograma exacto (espera a que los videos lleguen). */
@@ -241,7 +255,7 @@ export class Player {
     void this.seek(this.time);
   }
 
-  private silence() { for (const id of this.pool.ids()) this.pool.entry(id)?.el.pause(); }
+  private silence() { this.remap.stopAll(); for (const id of this.pool.ids()) this.pool.entry(id)?.el.pause(); }
 
   private tick = () => {
     if (!this.playing) return;
@@ -275,6 +289,13 @@ export class Player {
       keep.add(id);
       const e = this.pool.get(n.clip, p); if (!e) continue;
       const el = e.el;
+      if (clipRemapped(n.clip)) {
+        // Al revés o con curva: el elemento no puede reproducirse así; se busca el cuadro (el sonido lo da RemapAudio).
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - n.src) > 0.02 && !el.seeking) el.currentTime = n.src;
+        if (e.gain && this.audio) e.gain.gain.setTargetAtTime(0, this.audio.currentTime, 0.015); else el.volume = 0;
+        continue;
+      }
       const prate = this.rate * clipSpeed(n.clip);
       if (el.paused || el.playbackRate !== prate) {
         el.playbackRate = prate;
@@ -285,6 +306,7 @@ export class Player {
       if (e.fx && this.audio) e.fx.update(n.clip.audioFx, this.audio.currentTime);
       if (e.gain && this.audio) e.gain.gain.setTargetAtTime(g, this.audio.currentTime, 0.015); else el.volume = Math.min(1, g);
     }
+    this.remap.sync(t, now, this.rate);
     // Pre-carga lo que empieza en el próximo segundo
     for (const tr of p.tracks) for (const c of tr.clips) {
       if (c.kind !== "media" || need.has(c.id) || c.start < t || c.start > t + 1.2) continue;
@@ -295,7 +317,7 @@ export class Player {
     this.draw(t);
   }
 
-  dispose() { this.pause(); cancelAnimationFrame(this.raf); this.pool.dispose(); void this.audio?.close(); this.audio = null; }
+  dispose() { this.remap.stopAll(); this.pause(); cancelAnimationFrame(this.raf); this.pool.dispose(); void this.audio?.close(); this.audio = null; }
 }
 
 export { clipEnd, loadImageFor };

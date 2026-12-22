@@ -1,7 +1,7 @@
 {
   "name": "estudio-creativo",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.3",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "pnpm --filter @estudio/desktop dev",
@@ -10,6 +10,8 @@
     "typecheck": "pnpm -r typecheck",
     "tauri:dev": "pnpm --filter @estudio/desktop tauri dev",
     "tauri:build": "pnpm --filter @estudio/desktop tauri build",
+    "android:setup": "bash scripts/android/setup.sh",
+    "android:build": "bash scripts/android/build.sh",
     "lint": "tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

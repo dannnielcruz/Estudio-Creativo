@@ -51,10 +51,13 @@ select:active { background-color:var(--surface3); }
 
 /* ---- Secciones plegables: altura + opacidad ---- */
 .side-section { padding:0 0 var(--sp-1); }
-.side-section + .side-section { border-top:1px solid var(--border); }
+/* Cada sección del panel es su propia ventana redondeada, separada por aire y material (sin líneas rectas entre secciones). */
+.sidepanel:has(> .side-section) { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; border-radius:var(--r-card); gap:var(--gap-island); padding:0; overflow-y:auto; }
+.sidepanel > .side-section { flex:none; padding:var(--sp-1) 0 var(--sp-2); background:var(--glass-panel-t); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-card); box-shadow:var(--island-shadow); }
+.side-section .side-section { background:var(--ctl-bg); border-radius:var(--r-in-card); margin:0 var(--sp-2); box-shadow:none; }
 .side-head { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); padding:0 var(--sp-3) 0 var(--sp-2); min-height:36px; }
-.side-toggle { flex:1; display:flex; align-items:center; min-height:var(--hit-min); padding:0 var(--sp-2); border-radius:var(--r-md); text-align:left; }
-.side-toggle:hover { background:var(--surface2); }
+.side-toggle { flex:1; display:flex; align-items:center; min-height:var(--hit-min); padding:0 var(--sp-2); border-radius:var(--r-control); text-align:left; }
+.side-toggle:hover { background:var(--ctl-bg); }
 .side-section h3 { margin:0; display:flex; align-items:center; gap:6px; font-size:var(--fs-sm); font-weight:var(--fw-semibold); text-transform:none; letter-spacing:0; color:var(--text-2); }
 .side-section h3 svg { transition:rotate var(--t-select) var(--ease-out); rotate:0deg; }
 .side-section[data-open="true"] h3 svg { rotate:90deg; }
@@ -94,10 +97,8 @@ select:active { background-color:var(--surface3); }
 }
 
 /* ---- Barra superior compacta: en ventanas estrechas solo la pestaña activa muestra su nombre ---- */
-@media (max-width:1720px) {
-  .switcher.has-active .ws-tab:not(.active) > span { display:none; }
-  .ws-tab { padding:0 var(--sp-3); }
-}
+.switcher[data-rail="compact"] .ws-tab:not(.active) > span, .switcher[data-rail="more"] .ws-tab:not(.active):not(.ws-more) > span { display:none; }
+.switcher[data-rail="more"] .ws-tab.active > span { display:inline; }
 
 /* ---- Sliders: pista fina, thumb que escala (ver arriba) ---- */
 input[type=range] { -webkit-appearance:none; appearance:none; height:var(--hit-min); background:transparent; }
@@ -108,12 +109,15 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 
 /* ---- Áreas centrales de cada espacio: isla redondeada (el contenido de la obra queda dentro) ---- */
 .mo-main,.reveal-main,.vid-center { border-radius:var(--r-xl); overflow:hidden; box-shadow:var(--island-shadow); }
-.brand-main { border-radius:var(--r-xl); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
+.brand-main { border-radius:var(--r-card); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
 .ws-brand .ws-body { background:transparent; }
 .vid-timeline,.reveal-film { border-top:0; }
 
-/* Con el panel derecho colapsado o en enfoque, la píldora de opciones se centra en el lienzo */
-.app[data-panel="collapsed"] .ws-photo .optionsbar { left:calc(50% + var(--toolbar-w) / 2); max-width:calc(100% - var(--toolbar-w) - 4 * var(--gap-island)); }
+/* Foto: la barra de opciones ya no flota sobre el lienzo: vive en una franja propia encima de él (como en Vector),
+   así no tapa la mesa ni las reglas y «Ajustar» deja libre ese espacio. */
+.photo-center { flex:1; min-width:0; display:flex; flex-direction:column; }
+.optionsbar-slot { flex:none; height:var(--optionsbar-h); margin-bottom:var(--gap-island); display:flex; align-items:stretch; container-type:inline-size; }
+.app[data-focus="true"] .optionsbar-slot { display:none; }
 .app[data-focus="true"] .ws-photo .optionsbar { display:none; }
 
 /* "+ Imagen" vive dentro de la isla del lienzo, también con el panel colapsado o en enfoque.
@@ -123,3 +127,336 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 /* Barra de estado: enlaces neutros (el acento queda para selección y foco) */
 .statusbar .link { color:var(--text-2); }
 .statusbar .link:hover { color:var(--text); background:var(--surface2); }
+
+/* Pantallas chicas: la barra de herramientas se desplaza y se compacta; la barra de Transformación libre se parte en filas. */
+.toolbar { min-height: 0; max-height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.toolbar::-webkit-scrollbar { display: none; }
+.toolbar > * { flex: none; }
+.toolbar .colors { margin-top: auto; padding-top: var(--sp-2); }
+@media (max-height: 900px) { .toolbar { gap: 2px; } .toolbar .tool { width: 34px; height: 34px; } }
+@media (max-height: 720px) { .toolbar .tool { width: 30px; height: 30px; } .toolbar .tool svg { width: 18px; height: 18px; } }
+.optionsbar.transform-fields { flex-wrap: wrap; justify-content: center; row-gap: var(--sp-1); overflow: visible; }
+.optionsbar.transform-fields > *, .optionsbar.transform-fields .opt { flex: none; white-space: nowrap; }
+.ws-photo .optionsbar.transform-fields { border-radius: var(--r-card); padding: var(--sp-2) var(--sp-4); }
+@media (max-width: 1280px) { .optionsbar.transform-fields > .hint { display: none; } }
+
+/* ======================================================================
+   Auditoría de interfaz (bloques A–E): pantallas chicas sin recortes.
+   Solo capa visual; usa los tokens de Tinta y luz.
+   ====================================================================== */
+
+/* A. Barra superior adaptable: el selector de modos nunca se recorta ni pierde pestañas. */
+.switcher { flex: 0 0 auto; max-width: 100%; }
+.topbar-right { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+.topbar-right > * { flex: none; }
+.topbar-right > .doc-name { flex: 0 1 auto; min-width: 72px; }
+@media (max-width: 1480px) {
+  .topbar-right [data-testid="school-open"] > span,
+  .topbar-right .search-btn > span, .topbar-right .search-btn > kbd { display: none; }
+  .save-status:not(.error) { width: 9px; height: 9px; padding: 0; overflow: hidden; text-indent: -9999px; color: transparent; border-radius: 50%; background: var(--muted); opacity: .6; }
+  .save-status.pending { background: var(--warn, #d9922b); opacity: 1; }
+  .doc-name { max-width: 150px; }
+}
+@media (max-width: 1180px) {
+  .brand-name { display: none; }
+  .topbar { gap: var(--sp-2); }
+  .ws-tab { padding: 0 var(--sp-2); }
+  .doc-name { max-width: 110px; }
+  .topbar-right { gap: var(--sp-1); }
+}
+
+/* B. Barras de opciones y paneles: nada se corta; los textos largos pasan a otra línea. */
+.chip:not(:has(svg, .ico)) { width: auto; min-width: var(--hit-min); padding: 0 var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; }
+.font-select { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; max-width: 100%; }
+.font-select select { flex: 1 1 auto; min-width: 0; }
+.ws-photo .optionsbar { flex-wrap: nowrap; margin: 0 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: var(--r-control); }
+@container (max-width: 1000px) { .ws-photo .optionsbar .hint:not(.small) { display: none; } }
+.ws-photo .optionsbar > * { flex: none; }
+.ws-photo .optionsbar .hint { white-space: nowrap; margin-left: 0; flex: 0 1 auto; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.sidepanel .row { flex-wrap: wrap; }
+.sidepanel .row > * { min-width: 0; }
+@media (max-width: 1480px) {
+  /* Instrucciones largas y atajos de las barras de Vector, Video, Motion y UI van a la ayuda (⌘/) */
+  .app:not([data-workspace="foto"]) .optionsbar > .hint:not(.small), .app[data-workspace="video"] .optionsbar > .hint, .app[data-workspace="motion"] .optionsbar > .hint { display: none; }
+}
+.vid-transport .tc { white-space: nowrap; }
+.vid-transport { grid-template-columns: auto 1fr auto; }
+.tl-toolbar { scrollbar-width: thin; }
+
+/* C. Menús opacos y transformación libre en una fila. */
+.menu-pop { background: var(--surface-t); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.menu-pop button { white-space: normal; text-align: left; line-height: var(--lh-tight); padding-block: var(--sp-2); }
+@media (max-width: 1480px) {
+  .optionsbar.transform-fields > b, .optionsbar.transform-fields .hint { display: none; }
+  .optionsbar.transform-fields input[type="number"] { width: 64px; }
+}
+
+/* D. Altura de cromo en pantallas bajas: islas más compactas para dar espacio al lienzo y a la línea de tiempo. */
+@media (max-height: 780px) {
+  :root { --gap-island: 8px; --topbar-h: 44px; --optionsbar-h: 36px; }
+  .photo-menus .menu > .btn { min-height: var(--h-sm); }
+}
+.grid2 .opt input[type="color"] { width: 34px; max-width: 34px; }
+.grid2 .opt { min-width: 0; }
+.doc-name { text-overflow: ellipsis; }
+@media (max-width: 1480px) {
+  .optionsbar.transform-fields { gap: var(--sp-2); padding-inline: var(--sp-3); }
+  .optionsbar.transform-fields input[type="number"] { width: 72px; }
+  .optionsbar.transform-fields .btn.sm { padding-inline: var(--sp-2); }
+}
+
+/* ======================================================================
+   F. Vida en los modos: tarjetas de Inicio que se llenan con el color del modo,
+   pestañas con ícono vivo y tinte tenue del modo en toda la interfaz.
+   Solo transform/opacity (y un color registrado en una capa de fondo): nada repinta el lienzo.
+   ====================================================================== */
+@property --ws-tint { syntax: "<color>"; inherits: false; initial-value: transparent; }
+
+/* Tarjetas de Inicio: el degradado del modo sube desde abajo; el ícono crece y gira un poco. */
+.card[data-ws] { overflow: hidden; isolation: isolate; transition: transform var(--t-select) var(--ease-out), box-shadow var(--t-select) var(--ease-out), color 260ms var(--ease-out); }
+.card[data-ws]::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(0deg, var(--accent-strong-ws), color-mix(in srgb, var(--accent-strong-ws) 80%, var(--brand-pink)));
+  transform: translateY(101%); transition: transform 340ms var(--ease-out); will-change: transform; }
+.card[data-ws] .card-icon { transition: transform 340ms var(--ease-out), background-color 260ms var(--ease-out), color 260ms var(--ease-out); }
+.card[data-ws] strong, .card[data-ws] small { transition: color 260ms var(--ease-out); }
+.card[data-ws="foto"] { --accent-strong-ws: var(--ws-strong-foto); }
+.card[data-ws="vector"] { --accent-strong-ws: var(--ws-strong-vector); }
+.card[data-ws="revelado"] { --accent-strong-ws: var(--ws-strong-revelado); }
+.card[data-ws="video"] { --accent-strong-ws: var(--ws-strong-video); }
+.card[data-ws="motion"] { --accent-strong-ws: var(--ws-strong-motion); }
+.card[data-ws="ui"] { --accent-strong-ws: var(--ws-strong-ui); }
+.card[data-ws="marca"] { --accent-strong-ws: var(--ws-strong-marca); }
+.card[data-ws="contenido"] { --accent-strong-ws: var(--ws-strong-contenido); }
+.card[data-ws]:is(:hover, :focus-visible)::before { transform: translateY(0); }
+.card[data-ws]:is(:hover, :focus-visible) strong, .card[data-ws]:is(:hover, :focus-visible) small { color: #fff; }
+.card[data-ws]:is(:hover, :focus-visible) .card-icon { background: rgba(255,255,255,.22); color: #fff; transform: scale(1.18) rotate(-10deg); }
+
+/* Pestañas de modo: tinte suave del modo y ícono vivo al pasar el cursor. */
+.ws-tab > svg { transition: transform 260ms var(--ease-out), color 200ms var(--ease-out); }
+.ws-tab:not(.active):hover { background: color-mix(in srgb, var(--ws) 18%, transparent); }
+.ws-tab:not(.active):hover > svg { transform: scale(1.2) rotate(-10deg); }
+
+/* Aurora de marca constante (no cambia con el modo): presente en Inicio, más tenue tras el editor.
+   El modo solo tiñe menús y botones (--glass-t / --glass-strong-t) con una transición de tokens de ~360 ms. */
+.app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--aurora); opacity: var(--aurora-k); transition: opacity 360ms var(--ease-out); }
+.app[data-workspace="home"] { --aurora-k: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-ws]::before { transform: translateY(0); opacity: 0; transition: opacity 120ms; }
+  .card[data-ws]:is(:hover, :focus-visible)::before { opacity: 1; }
+  .card[data-ws]:is(:hover, :focus-visible) .card-icon, .ws-tab:not(.active):hover > svg { transform: none; }
+  .app { transition-duration: 120ms; }
+  .app::after { transition: none; }
+}
+
+/* ======================================================================
+   G. Más vida (ola de color, saludo, temas de acento, cursor, microinteracciones, recientes vivos)
+   ====================================================================== */
+/* El tinte puede apagarse en Apariencia */
+:root[data-tint="off"] .app { --tint-small: 0%; --tint-large: 0%; }
+
+/* 5. Saludo de Inicio según la hora */
+.hero .greeting { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding: 2px var(--sp-3) 2px var(--sp-2); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--text-2); font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.hero .greeting svg { color: var(--accent-text); }
+
+/* 7. Menú de apariencia */
+.appearance-pop { right: 0; left: auto; width: 300px; padding: var(--sp-3); gap: var(--sp-2); }
+.appearance-pop h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--muted); }
+.accent-options { display: grid; gap: var(--sp-1); }
+.appearance-pop .accent-opt { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--sp-3); align-items: center; width: 100%; min-height: 46px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); text-align: left; }
+.accent-opt .accent-dots { grid-row: 1 / 3; display: inline-flex; } .accent-opt .accent-dots i { width: 14px; height: 14px; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 2px var(--surface); } .accent-opt .accent-dots i:first-child { margin-left: 0; }
+.accent-opt small, .switch-row small { display: block; color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.appearance-pop .accent-opt.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-ring); }
+.appearance-pop .switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); text-align: left; }
+.switch { flex: none; position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--surface3); transition: background-color var(--t-select) var(--ease-out); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform var(--t-select) var(--ease-out); }
+[aria-checked="true"] > .switch { background: var(--accent-strong); } [aria-checked="true"] > .switch::after { transform: translateX(16px); }
+
+/* 4. Cursor y selección con el acento del espacio */
+.brush-ring circle { fill: none; } .brush-ring .halo { stroke: rgba(0,0,0,.55); stroke-width: 3; } .brush-ring .tone { stroke: var(--accent); stroke-width: 1.5; filter: drop-shadow(0 0 1px #fff); }
+.ants { fill: color-mix(in srgb, var(--accent) 14%, transparent); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 3px var(--accent)); }
+
+/* 3. Microinteracciones con sentido */
+.btn.glow { animation: save-glow 900ms var(--ease-out); }
+@keyframes save-glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 60% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent); } 100% { box-shadow: none; } }
+.beat-ico { display: inline-flex; } .beat-ico.on { animation: beat 520ms var(--ease-out) 2; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.3) translateY(1px); } 70% { transform: scale(.94); } }
+.layers li.dropped, .layer-group.dropped { animation: drop-bounce 460ms var(--ease-out); }
+@keyframes drop-bounce { 0% { transform: translateY(-5px) scale(1.02); } 55% { transform: translateY(2px) scale(.995); } 100% { transform: none; } }
+
+/* 2. Recientes vivos: recorrido por los modos del proyecto */
+.thumb { position: relative; }
+.thumb-modes { position: absolute; left: var(--sp-2); bottom: var(--sp-2); display: inline-flex; gap: 4px; padding: 4px 6px; border-radius: var(--r-pill); background: var(--glass-strong); opacity: 0; transition: opacity var(--t-select) var(--ease-out); }
+.thumb-modes i { width: 7px; height: 7px; border-radius: 50%; background: var(--ws); opacity: .45; transition: transform 260ms var(--ease-out), opacity 260ms var(--ease-out); }
+.thumb-modes i.on { opacity: 1; transform: scale(1.5); }
+.thumb:is(:hover, :focus-visible) .thumb-modes { opacity: 1; }
+.thumb[data-touring]::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--ws), inset 0 -60px 60px -40px color-mix(in srgb, var(--ws) 55%, transparent); animation: tour-in 380ms var(--ease-out); }
+.thumb-tour { position: absolute; top: var(--sp-2); right: var(--sp-2); display: inline-flex; align-items: center; gap: 6px; padding: 3px var(--sp-3) 3px var(--sp-2); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-semibold); box-shadow: var(--shadow); animation: tour-in 320ms var(--ease-out); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .beat-ico.on, .layers li.dropped, .layer-group.dropped { animation: none; }
+  .thumb-modes i.on { transform: none; }
+}
+
+.win-count { margin-left: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent, #6d5efc); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+
+.pad-surface { position: fixed; inset: 0; z-index: 9999; background: #0b0b0d; touch-action: none; cursor: crosshair; }
+.pad-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pad-hud { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; font-size: 13px; }
+
+/* Rail de modos: cápsula con fondo propio, borde sutil y relleno uniforme; el activo es una superficie elevada con acento sutil (sin halo). */
+.switcher { overflow: visible; gap: 2px; padding: var(--sp-1); background: var(--rail-bg); box-shadow: inset 0 0 0 1px var(--border); border-radius: var(--r-control); }
+.switcher .ws-tab { height: var(--h-md); padding: 0 var(--sp-3); }
+.switcher .ws-tab > svg { flex: none; width: 17px; height: 17px; }
+.switcher[data-rail="compact"] .ws-tab:not(.active), .switcher[data-rail="more"] .ws-tab:not(.active) { padding: 0 9px; }
+.ws-pill { top: var(--sp-1); bottom: var(--sp-1); background: var(--rail-active); box-shadow: var(--shadow-sm), inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.ws-more { min-width: var(--h-md); justify-content: center; }
+.switcher .menu-pop { right: 0; left: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Con scroll táctil (cuando lo hay) los bordes se desvanecen para avisar que hay más modos. */
+.app[data-input="touch"] .switcher { overflow-x: auto; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
+
+/* Contención: ancho máximo según la ventana, texto que envuelve y scroll interno (la altura la limita chrome/contain.ts). */
+.menu-pop, .appearance-pop, [data-floating] { max-width: min(380px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.menu-pop[data-flip="up"] { top: auto; bottom: calc(100% + 8px); transform-origin: bottom right; }
+.tip { max-width: min(320px, calc(100vw - 16px)); white-space: normal; text-align: left; }
+:root[data-theme="dark"] .switcher .ws-tab.active { color: var(--text); }
+
+/* Barra de herramientas de Foto: Mover y colores fijos; las familias hacen scroll en medio; «⋯» abre todas. */
+.toolbar { min-height: 0; }
+.toolbar .tool-pin { flex: none; display: grid; place-items: center; padding-bottom: var(--sp-1); }
+.toolbar .tool-scroll { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: inherit; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: var(--sp-1) 0;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%); }
+.toolbar .tool-scroll::-webkit-scrollbar { display: none; }
+.toolbar .colors { flex: none; margin-top: var(--sp-1); }
+.tool-fam { position: relative; }
+.tool-fam.has-more::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 0; height: 0; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: .55; }
+.tool-fly { min-width: 240px; padding: var(--pad-island); }
+.tool-fly button { gap: var(--sp-3); }
+.tool-fly button span { flex: 1; }
+.tool-fly button[aria-current="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.tool-modes { flex: none; }
+.photo-center .viewport { min-height: 0; }
+
+/* Selector de tipografía: lista propia con cada nombre en su fuente. */
+.font-select { position: relative; }
+.font-trigger { max-width: 190px; justify-content: space-between; gap: var(--sp-2); }
+.font-trigger .ft-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.font-trigger .ft-caret { color: var(--muted); font-size: 10px; }
+.font-pop { width: 300px; max-height: min(420px, calc(100vh - 24px)); }
+.font-pop .font-group { position: sticky; top: 0; z-index: 1; padding: var(--sp-2) var(--sp-3) var(--sp-1); background: var(--surface-t); color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); }
+.font-pop .font-opt { content-visibility: auto; contain-intrinsic-size: auto 34px; display: flex; align-items: baseline; gap: var(--sp-3); min-height: 34px; font-size: var(--fs-lg); line-height: 1.3; }
+.font-pop .font-opt[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.font-pop .font-opt .fo-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.font-pop .font-opt.has-sample .fo-name { font-family: var(--font); font-size: var(--fs-md); color: var(--text-2); flex: 0 1 45%; }
+.font-pop .font-opt .fo-sample { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+
+/* La transformación libre necesita más campos: puede ocupar dos filas y la franja crece (solo mientras dura). */
+.optionsbar-slot:has(.transform-fields) { height: auto; min-height: var(--optionsbar-h); }
+.ws-photo .optionsbar.transform-fields { flex-wrap: wrap; overflow: visible; justify-content: center; row-gap: var(--sp-1); }
+.paint .seg { flex-wrap: nowrap; max-width: 100%; padding: 2px; gap: 0; } .paint .seg button { flex: 1 1 auto; min-width: 0; padding: 0 4px; white-space: nowrap; font-size: var(--fs-sm, 12px); }
+
+/* Vector: una sola fila; solo se muestra lo que aplica a la selección y el resto vive en los menús. */
+.optionsbar.one-row { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
+.optionsbar.one-row > * { flex: none; }
+.optionsbar.one-row > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
+.optionsbar.one-row > .grow { flex: 1 1 0; min-width: 0; }
+.optionsbar.one-row .btn-row { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; }
+
+/* ───── Inicio · bento (Fase 2b) ───── */
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(88px, auto); gap: var(--sp-3); margin-top: var(--sp-5); }
+.bento .card { align-items: flex-start; flex-direction: column; justify-content: flex-end; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-card); }
+.bento .card-body { gap: 2px; }
+.bento .card strong { font-size: var(--fs-xl); }
+.bento .card[data-size="s"] { flex-direction: row; align-items: center; justify-content: flex-start; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-tile); }
+.bento .card[data-size="s"] strong { font-size: var(--fs-lg); }
+.bento .card[data-size="l"] .card-icon, .bento .card[data-size="m"] .card-icon { width: 52px; height: 52px; border-radius: var(--r-in-card); }
+.bento .card[data-size="l"] { grid-row: span 2; }
+.bento .card[data-size="m"] { grid-row: span 2; }
+.bento-create { grid-column: span 5; grid-row: span 4; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-3); padding: var(--sp-6); border-radius: var(--r-card); position: relative; overflow: hidden; isolation: isolate; color: var(--text);
+  background: var(--surface); box-shadow: var(--island-shadow); }
+.bento-create .eyebrow { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start; padding: 2px var(--sp-3) 2px var(--sp-2); border-radius: var(--r-pill); background: var(--ctl-bg); color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.bento-create h2 { margin: 0; font-size: 34px; letter-spacing: -.03em; line-height: var(--lh-tight); }
+.bento-create p { margin: 0; color: var(--muted); max-width: 36ch; }
+.bento-create .btn.big { align-self: flex-start; height: 52px; padding: 0 var(--sp-6); font-size: var(--fs-lg); border-radius: var(--r-pill); }
+.bento-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bento .card[data-ws="foto"] { grid-column: span 4; } .bento .card[data-ws="vector"] { grid-column: span 3; }
+.bento .card[data-ws="revelado"] { grid-column: span 3; } .bento .card[data-ws="video"] { grid-column: span 4; }
+.bento .card[data-size="s"] { grid-column: span 3; }
+@media (max-width: 1100px) {
+  .bento-create { grid-column: 1 / -1; grid-row: auto; padding: var(--sp-5); }
+  .bento .card[data-size="l"], .bento .card[data-size="m"] { grid-column: span 6; grid-row: span 1; flex-direction: row; align-items: center; }
+  .bento .card[data-size="s"] { grid-column: span 6; }
+}
+@media (max-width: 640px) { .bento .card[data-size] { grid-column: 1 / -1; } }
+
+/* Recientes: franja propia debajo del bento. */
+.recents-strip { margin-top: var(--sp-8); }
+.recents-strip .recents { display: flex; gap: var(--sp-4); overflow-x: auto; padding: var(--sp-1) var(--sp-1) var(--sp-3); scroll-snap-type: x proximity; scrollbar-width: thin; }
+.recents-strip .recent { flex: none; width: 190px; scroll-snap-align: start; }
+.recents-strip .thumb { border-radius: var(--r-tile); }
+
+/* Inicio compacto: el bento entra completo en el primer vistazo. */
+.home .hero { padding: var(--sp-4) 0 0; }
+.home .hero h1 { font-size: 34px; margin-bottom: var(--sp-1); }
+.home .hero p:not(.greeting) { font-size: var(--fs-md); }
+
+/* Barra flotante sobre el contenido: lo único fijo es la barra; el cristal se refuerza al hacer scroll. */
+.app[data-workspace="home"] > .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 40; margin: var(--gap-island); transition: background-color var(--t-select) var(--ease-out), box-shadow var(--t-select) var(--ease-out), opacity var(--t-panel) var(--ease-out), transform var(--t-panel) var(--ease-out); }
+.app[data-workspace="home"] .home { padding-top: calc(var(--topbar-h) + var(--gap-island) * 2 + var(--sp-2)); }
+.app[data-workspace="home"][data-home-scrolled="true"] > .topbar { background: var(--glass-strong-t); box-shadow: var(--island-shadow), var(--shadow); }
+
+/* Diálogo Crear proyecto: cada sección en su ventana redondeada. */
+.modal.newproj { width: min(820px, 100%); max-height: min(760px, 92vh); }
+.newproj-body { display: flex; flex-direction: column; gap: var(--sp-3); overflow: auto; min-height: 0; padding: 2px; }
+.np-win { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-in-card, 18px); background: var(--ctl-bg); }
+.np-win h3 { margin: 0; font-size: var(--fs-md); }
+.np-modes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.np-mode { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--hit-min); padding: 0 var(--sp-4); border-radius: var(--r-pill); background: var(--surface); font-weight: var(--fw-semibold); }
+.np-mode.on { background: color-mix(in srgb, var(--ws) 16%, var(--surface)); box-shadow: inset 0 0 0 2px var(--ws); }
+.np-mode svg { color: var(--ws); }
+.np-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-2); }
+.np-size { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-3); border-radius: var(--r-in-card, 18px); background: var(--surface); text-align: left; }
+.np-size small { color: var(--muted); font-size: var(--fs-sm); }
+.np-size.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.np-custom .row { gap: var(--sp-2); } .np-custom input { width: 84px; text-align: center; }
+.np-pro-head { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-semibold); align-self: flex-start; }
+.np-pro-head svg { transition: rotate var(--t-select) var(--ease-out); } .np-pro-head[aria-expanded="true"] svg { rotate: 90deg; }
+.np-pro { display: flex; flex-direction: column; gap: var(--sp-3); }
+.np-pro .opt { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+
+/* Muestra visual en las tarjetas grandes del bento. */
+.bento .card .card-art { position: absolute; inset: var(--sp-4) var(--sp-4) auto var(--sp-4); width: calc(100% - var(--sp-8)); height: calc(100% - 104px); color: var(--ws); opacity: .55; transition: opacity 260ms var(--ease-out), transform 360ms var(--ease-out); pointer-events: none; }
+.bento .card:is(:hover, :focus-visible) .card-art { opacity: .95; transform: translateY(-2px) scale(1.02); }
+.bento .card[data-ws]:is(:hover, :focus-visible) .card-art { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .bento .card .card-art { transition: none; } }
+button[aria-disabled="true"] { opacity: .4; cursor: default; }
+button[aria-disabled="true"]:hover { background: inherit; }
+
+/* Crear proyecto: el único bloque de color pleno del bento, para que se distinga de los modos. */
+.bento-create { isolation: isolate; color: #fff; background:
+  radial-gradient(90% 70% at 12% 0%, rgba(255,255,255,.18), transparent 60%),
+  linear-gradient(145deg, #6c4cf0 0%, #9d3fd2 52%, #cf2f7c 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 14px 32px -14px rgba(157,63,210,.65); }
+.bento-create h2, .bento-create p { color: #fff; }
+.bento-create .eyebrow, .bento-create .chip { background: rgba(0,0,0,.18); color: #fff; border-color: transparent; }
+.bento-create .chip:hover { background: rgba(0,0,0,.3); color: #fff; }
+.bento-create .btn.primary { background: #fff; color: #5b2fc4; }
+.bento-create :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Iconos de modo en el bento: ficha con degradado y brillo en el color de cada modo. */
+.bento .card[data-ws] .card-icon { color: #fff; background:
+  radial-gradient(120% 80% at 50% -10%, rgba(255,255,255,.42), transparent 58%),
+  linear-gradient(180deg, color-mix(in srgb, var(--ws) 82%, #fff) 0%, var(--ws) 55%, color-mix(in srgb, var(--ws) 45%, var(--ws-s)) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 2px rgba(0,0,0,.2), 0 6px 12px -5px color-mix(in srgb, var(--ws-s) 75%, transparent); }
+.bento .card[data-ws] .card-icon svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.bento .card[data-ws]:is(:hover, :focus-visible) .card-icon { background: rgba(255,255,255,.22); }
+
+/* Barra superior: cada modo con su color. */
+.switcher .ws-tab > svg, .switcher .ws-tab.active > svg, .ws-picker [role="menuitem"] svg { color: var(--ws-s); }
+:root[data-theme="dark"] .switcher .ws-tab > svg, :root[data-theme="dark"] .switcher .ws-tab.active > svg, :root[data-theme="dark"] .ws-picker [role="menuitem"] svg { color: var(--ws); }
+.switcher .ws-tab.ws-more > svg { color: var(--muted); }
+
+/* Sin líneas rectas entre grupos: el separador queda como hueco. */
+.optionsbar .vsep, .tl-toolbar .vsep { background: transparent; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLayer, createDocument, floodFill, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage } from "./index";
+import { addLayer, createDocument, eraseBackgroundDisc, eraseMask, floodFill, similarMask, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage, straightenLayers } from "./index";
 
 describe("tamaño de imagen y de lienzo", () => {
   it("escala todo el contenido en proporción", () => {
@@ -51,5 +51,43 @@ describe("relleno por inundación", () => {
     const f = floodFill(a, 10, 10, 4, 3, 0, { x: 2, y: 2, width: 4, height: 3 });
     expect(f.bounds).toEqual({ x: 2, y: 2, width: 4, height: 3 });
     expect(floodFill(a, 10, 10, 0, 0, 0, { x: 2, y: 2, width: 4, height: 3 }).bounds).toBeNull();
+  });
+});
+
+describe("borradores", () => {
+  const img = (w: number, h: number, f: (x: number, y: number) => number[]) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set(f(x, y), (y * w + x) * 4); return d; };
+  it("similarMask toma todos los píxeles parecidos, no solo los contiguos", () => {
+    const d = img(5, 1, (x) => (x === 2 ? [0, 0, 0, 255] : [255, 0, 0, 255]));
+    const g = similarMask(d, 5, 1, 0, 0, 10);
+    expect(Array.from(g.mask)).toEqual([1, 1, 0, 1, 1]);
+    expect(floodFill(d, 5, 1, 0, 0, 10).mask[3]).toBe(0);
+  });
+  it("eraseMask borra y suaviza el contorno", () => {
+    const d = img(5, 1, (x) => (x < 2 ? [255, 0, 0, 255] : [0, 0, 255, 255]));
+    const g = similarMask(d, 5, 1, 0, 0, 10);
+    eraseMask(d, 5, 1, g.mask, g.bounds!, true);
+    expect([d[3], d[7], d[11], d[15]]).toEqual([0, 0, 128, 255]);
+  });
+  it("eraseBackgroundDisc solo quita lo parecido al color de muestra dentro del disco", () => {
+    const d = img(10, 1, (x) => (x < 5 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
+    eraseBackgroundDisc(d, 10, 1, 5, 0.5, 4, [255, 255, 255, 255], 20, 1);
+    expect(d[3 * 4 + 3]).toBe(0); // blanco dentro del disco
+    expect(d[0 * 4 + 3]).toBe(255); // blanco fuera del disco
+    expect(d[7 * 4 + 3]).toBe(255); // negro intacto
+  });
+});
+
+describe("enderezar", () => {
+  it("gira capas de pintura alrededor del centro del recorte sin tocar los píxeles", () => {
+    const base = createDocument({ name: "t", width: 400, height: 400 });
+    const mk = (x: number, y: number) => ({ ...newRasterLayer(base, "a", "asset", { width: 100, height: 100 }), x, y });
+    const doc = addLayer(base, mk(150, 150));
+    const r = straightenLayers(doc, 200, 200, 90);
+    const out = r.doc.layers[0] as any;
+    expect(out.rotation).toBe(90);
+    expect(out.x + 50).toBeCloseTo(200); expect(out.y + 50).toBeCloseTo(200);
+    const o2 = straightenLayers(addLayer(base, mk(300, 150)), 200, 200, 90).doc.layers[0] as any;
+    expect(o2.x + 50).toBeCloseTo(200); expect(o2.y + 50).toBeCloseTo(200 + 150);
+    expect(straightenLayers(doc, 0, 0, 0).doc).toBe(doc);
   });
 });

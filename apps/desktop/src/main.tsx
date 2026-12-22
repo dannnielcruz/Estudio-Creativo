@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./tokens.css";
+import "./accent-themes.css";
 import App from "./App";
 import { useApp } from "./store";
 import { useVector } from "./vectorStore";
@@ -16,6 +17,7 @@ import "./cloud.css";
 import "./chrome.css";
 import "./ai.css";
 import "./search/palette.css";
+import "./touch/touch.css";
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 

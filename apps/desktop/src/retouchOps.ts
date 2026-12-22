@@ -1,4 +1,4 @@
-import { gaussianBlur, maskAt, stampClone, stampDodgeBurn, stampHeal, stampRedEye, stampSmudge, stampSpot, type Cover, type Region } from "@estudio/document";
+import { eraseBackgroundDisc, gaussianBlur, maskAt, stampClone, stampDodgeBurn, stampHeal, stampRedEye, stampSmudge, stampSpot, type Cover, type Region } from "@estudio/document";
 import { createCanvas } from "./render";
 import { useApp, type Rect } from "./store";
 
@@ -6,10 +6,12 @@ import { useApp, type Rect } from "./store";
 export const cloneSource: { x: number; y: number; set: boolean; offset: { x: number; y: number } | null } = { x: 0, y: 0, set: false, offset: null };
 export function setCloneSource(x: number, y: number) { cloneSource.x = x; cloneSource.y = y; cloneSource.offset = null; cloneSource.set = true; }
 
-export type RetouchTool = "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye";
+export type RetouchTool = "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "bgerase";
 export interface RetouchSession {
   tool: RetouchTool; work: HTMLCanvasElement; img: ImageData; snap: Uint8ClampedArray | null; lp: Uint8ClampedArray | null;
   ox: number; oy: number; last: { x: number; y: number }; dirty: Rect | null; offset: { x: number; y: number } | null; p0: { x: number; y: number };
+  /** Borrador de fondo: color (RGBA) bajo el centro del pincel al empezar el trazo. */
+  sample?: number[];
 }
 
 /** Cobertura de la selección en coordenadas locales de la capa. */
@@ -31,13 +33,20 @@ export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, 
   if (usesSource) cloneSource.offset = offset;
   const snap = usesSource ? new Uint8ClampedArray(img.data) : null;
   const lp = tool === "heal" && snap ? gaussianBlur(new Uint8ClampedArray(snap), width, height, Math.max(2, Math.round(st.options.retouchSize / 4))) : null;
-  return { tool, work, img, snap, lp, ox, oy, last: p, dirty: null, offset, p0: p };
+  let sample: number[] | undefined;
+  if (tool === "bgerase") {
+    const sx = Math.floor(p.x), sy = Math.floor(p.y);
+    if (sx < 0 || sy < 0 || sx >= width || sy >= height) return null;
+    const i = (sy * width + sx) * 4; sample = [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]];
+    if (sample[3] === 0) { st.toast("Empieza el trazo sobre el color que quieres borrar.", "info"); return null; }
+  }
+  return { tool, work, img, snap, lp, ox, oy, last: p, dirty: null, offset, p0: p, sample };
 }
 
 /** Aplica sellos desde el último punto hasta `p` (coordenadas locales de la capa). Devuelve la zona tocada. */
 export function retouchTo(s: RetouchSession, p: { x: number; y: number }, first: boolean): Rect | null {
   const st = useApp.getState(); const o = st.options;
-  const size = o.retouchSize, r = size / 2, strength = o.retouchStrength / 100;
+  const size = s.tool === "bgerase" ? o.eraserSize : o.retouchSize, r = size / 2, strength = o.retouchStrength / 100;
   const W = s.img.width, H = s.img.height;
   const cover = coverOf(s.ox, s.oy);
   const dx = p.x - s.last.x, dy = p.y - s.last.y; const dist = Math.hypot(dx, dy);
@@ -49,6 +58,7 @@ export function retouchTo(s: RetouchSession, p: { x: number; y: number }, first:
     const px = first ? cx : s.last.x + (dx * (i - 1)) / n, py = first ? cy : s.last.y + (dy * (i - 1)) / n;
     if (s.tool === "clone" && s.snap && s.offset) stampClone(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
     else if (s.tool === "heal" && s.snap && s.lp && s.offset) stampHeal(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, s.lp, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
+    else if (s.tool === "bgerase" && s.sample) eraseBackgroundDisc(s.img.data, W, H, cx, cy, r, s.sample, o.bgTolerance, o.brushHardness / 100, cover);
     else if (s.tool === "spot") stampSpot(full, cx, cy, r, o.brushHardness, 1, cover);
     else if (s.tool === "redeye") stampRedEye(full, cx, cy, r, o.brushHardness, Math.max(strength, 0.8), cover);
     else if (s.tool === "smudge") {

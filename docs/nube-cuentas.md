@@ -2,7 +2,7 @@
 
 Además de las [carpetas sincronizadas](nube-por-carpeta.md), la app de escritorio puede **conectarse directamente** a tu cuenta de Google Drive, OneDrive o Dropbox para explorar sus carpetas, **abrir y guardar proyectos `.estudio`** e **importar** imágenes, SVG y medios de video al proyecto abierto. No hace falta instalar el cliente de escritorio de cada servicio.
 
-Estado: **implementado y probado con proveedores simulados**; todavía no se ha probado con cuentas reales porque falta registrar la app en cada proveedor (ver la lista de abajo). Hasta entonces los botones «Conectar …» aparecen desactivados y explican por qué.
+Estado: **implementado y probado con proveedores simulados**; todavía no se ha probado con cuentas reales porque falta registrar la app en cada proveedor (ver la lista de abajo). Un servicio sin `client_id` registrado **no muestra su botón «Conectar …»**: no hay botones muertos. Si ninguno está registrado, la app solo ofrece las carpetas sincronizadas.
 
 ## iCloud Drive: se queda con la carpeta
 
@@ -72,10 +72,10 @@ Son públicos, no son contraseñas. En GitHub: repositorio → **Settings → Se
 | `ESTUDIO_MICROSOFT_CLIENT_ID`  | Id. de aplicación (cliente) de Microsoft |
 | `ESTUDIO_DROPBOX_CLIENT_ID`    | App key de Dropbox                       |
 
-Los flujos `desktop-build.yml` y `release.yml` las pasan al compilar (valor vacío = ese servicio queda desactivado y la app lo dice). **No cuesta nada ahora:** no se ha lanzado ninguna compilación de instaladores en este cambio; la siguiente versión de prueba las incluirá sola. Para probar en local: `ESTUDIO_DROPBOX_CLIENT_ID=… pnpm tauri:dev` (las variables en tiempo de ejecución tienen prioridad sobre las compiladas).
+Los flujos `desktop-build.yml` y `release.yml` las pasan al compilar (valor vacío = ese servicio no muestra su botón). **No cuesta nada ahora:** no se ha lanzado ninguna compilación de instaladores en este cambio; la siguiente versión de prueba las incluirá sola. Para probar en local: `ESTUDIO_DROPBOX_CLIENT_ID=… pnpm tauri:dev` (las variables en tiempo de ejecución tienen prioridad sobre las compiladas).
 
 ## Pruebas
 
 - **Rust** (`cargo test`, 35 pruebas): PKCE con el vector del RFC 7636, URL de autorización (alcances mínimos, sin secreto), servidor local (ignora peticiones ajenas o con otro `state`, cancelación, tiempo agotado), flujo completo conectar→llavero→renovar token→reintentar tras 401, sesión caducada, desconectar; y por proveedor con un servidor HTTP simulado: listar con páginas y filtros, estadísticas, descarga, subida por partes (se verifica que las partes se concatenan en orden), conflictos por revisión y por nombre, validaciones de identificadores y nombres, cabeceras ASCII de Dropbox.
-- **E2E** (`e2e/nube-cuentas.spec.ts`, con el backend simulado de `e2e/tauri-mock.ts`): conectar/cancelar, botón desactivado cuando falta registrar la app, guardar y reescribir, abrir, «Reemplazar», conflicto (copia/sobrescribir), aviso al volver a la ventana, importar una imagen, sesión caducada y desconectar.
+- **E2E** (`e2e/nube-cuentas.spec.ts`, con el backend simulado de `e2e/tauri-mock.ts`): conectar/cancelar, botón oculto cuando falta registrar la app, guardar y reescribir, abrir, «Reemplazar», conflicto (copia/sobrescribir), aviso al volver a la ventana, importar una imagen, sesión caducada y desconectar.
 - Pendiente a mano con cuentas reales: el inicio de sesión de punta a punta en Mac y Windows (navegador, llavero), y la cuota/consentimiento de cada proveedor.

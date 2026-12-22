@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
-import { deleteProject } from "../storage";
+import { deleteProject, type RecentItem } from "../storage";
 import { Icon } from "./Icon";
+import { useTouch } from "../touch/touchStore";
 import { Collapse } from "../chrome/Collapse";
 import { useSchool } from "../school/schoolStore";
 import { fileActions, useFile } from "../fileStore";
+import { NewProjectDialog } from "./NewProjectDialog";
 import { cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
 
 interface CloudProject extends Entry { provider: CloudFolder["label"] }
@@ -34,6 +36,58 @@ const shapeStyle = (w: number, h: number): React.CSSProperties => {
   return r >= 1 ? { width: Math.min(100, 56 * r), aspectRatio: String(r) } : { height: 56, aspectRatio: String(r) };
 };
 
+type Daypart = "manana" | "tarde" | "noche";
+const daypartOf = (h = new Date().getHours()): Daypart => (h >= 6 && h < 13 ? "manana" : h >= 13 && h < 20 ? "tarde" : "noche");
+const GREETING: Record<Daypart, string> = { manana: "Buenos días", tarde: "Buenas tardes", noche: "Buenas noches" };
+
+/** Miniatura de un reciente: al pasar el cursor hace un recorrido rápido por los modos que usa el proyecto. */
+function RecentThumb({ r, onOpen }: { r: RecentItem; onOpen(): void }) {
+  const modes = (r.modes?.length ? r.modes : ["foto"]) as WorkspaceId[];
+  const [i, setI] = useState(-1);
+  const timer = useRef<number | null>(null);
+  const stop = () => { if (timer.current) window.clearInterval(timer.current); timer.current = null; setI(-1); };
+  const start = () => {
+    if (modes.length < 2 || timer.current) return;
+    setI(0);
+    timer.current = window.setInterval(() => setI((v) => (v + 1) % modes.length), 650);
+  };
+  useEffect(() => stop, []);
+  const w = i >= 0 ? WORKSPACES.find((x) => x.id === modes[i]) : null;
+  return (
+    <button className="thumb" data-testid="recent-thumb" data-touring={w ? w.id : undefined} style={w ? { ["--ws" as string]: `var(--ws-${w.id})` } : undefined}
+      onClick={onOpen} onPointerEnter={start} onPointerLeave={stop} onFocus={start} onBlur={stop}>
+      {r.thumb ? <img src={r.thumb} alt="" /> : <span />}
+      {modes.length > 1 && (
+        <span className="thumb-modes" aria-hidden>
+          {modes.map((m, k) => <i key={m} className={k === i ? "on" : ""} style={{ ["--ws" as string]: `var(--ws-${m})` }} />)}
+        </span>
+      )}
+      {w && <span className="thumb-tour" key={w.id}><Icon name={w.icon} size={16} /> {w.label}</span>}
+    </button>
+  );
+}
+
+/** Muestra visual sobria de cada espacio (formas genéricas, sin copiar interfaces de otros productos). */
+function ModePreview({ id }: { id: WorkspaceId }) {
+  const c = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const body = {
+    foto: (<><rect x="18" y="14" width="84" height="56" rx="10" {...c} opacity=".35" /><rect x="30" y="24" width="84" height="56" rx="10" {...c} opacity=".6" /><rect x="42" y="34" width="84" height="56" rx="10" {...c} /><path d="M50 82l22-22 16 16 10-10 20 20" {...c} /><circle cx="108" cy="50" r="6" {...c} /></>),
+    vector: (<><path d="M22 80C40 20 80 20 98 60S130 90 140 40" {...c} /><rect x="17" y="75" width="10" height="10" rx="2" fill="currentColor" /><rect x="135" y="35" width="10" height="10" rx="2" fill="currentColor" /><circle cx="98" cy="60" r="5" {...c} /><path d="M98 60L120 38" {...c} opacity=".5" /><circle cx="120" cy="38" r="4" fill="currentColor" opacity=".6" /></>),
+    revelado: (<><path d="M24 30h112M24 60h112M24 90h112" {...c} opacity=".35" /><circle cx="56" cy="30" r="8" {...c} /><circle cx="104" cy="60" r="8" {...c} /><circle cx="76" cy="90" r="8" {...c} /></>),
+    video: (<><rect x="18" y="20" width="124" height="46" rx="10" {...c} opacity=".35" /><path d="M72 32l22 11-22 11z" {...c} /><rect x="18" y="78" width="52" height="14" rx="7" {...c} /><rect x="76" y="78" width="40" height="14" rx="7" {...c} opacity=".6" /><rect x="122" y="78" width="20" height="14" rx="7" {...c} opacity=".35" /></>),
+  } as Partial<Record<WorkspaceId, React.ReactNode>>;
+  if (!body[id]) return null;
+  return <svg className="card-art" viewBox="0 0 160 100" aria-hidden="true" focusable="false">{body[id]}</svg>;
+}
+
+/** Tamaños del bento: XL = Crear proyecto (aparte), L = Foto/Vector, M = Revelado/Video, S = el resto. */
+const SIZE: Record<WorkspaceId, "l" | "m" | "s"> = { foto: "l", vector: "l", revelado: "m", video: "m", motion: "s", ui: "s", contenido: "s", marca: "s" };
+const QUICK: { label: string; w: number; h: number; ws: WorkspaceId }[] = [
+  { label: "Post 1080²", w: 1080, h: 1080, ws: "foto" },
+  { label: "Video HD", w: 1920, h: 1080, ws: "video" },
+  { label: "A4", w: 2480, h: 3508, ws: "revelado" },
+];
+
 export function Home({ onOpen }: { onOpen(): void }) {
   const { newProject, recents, openRecent } = useApp();
   const [group, setGroup] = useState(PRESET_GROUPS[0].id);
@@ -41,25 +95,65 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const [localRecents, setLocal] = useState(recents);
   const cloud = useCloudRecents();
   const setDialog = useFile((s) => s.setDialog);
+  const isTouch = useTouch((s) => s.isTouch);
+  const [dialog, setNewDialog] = useState<WorkspaceId | null | false>(false);
+  const scroller = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = scroller.current; const app = el?.closest<HTMLElement>(".app");
+    if (!el || !app) return;
+    const on = () => { app.dataset.homeScrolled = el.scrollTop > 8 ? "true" : "false"; };
+    on(); el.addEventListener("scroll", on, { passive: true });
+    return () => { el.removeEventListener("scroll", on); delete app.dataset.homeScrolled; };
+  }, []);
 
   const create = (name: string, width: number, height: number, ws: WorkspaceId = "foto") =>
     newProject({ name, width, height, background: ws === "foto" || ws === "marca" ? "#ffffff" : "#ffffff" }, ws);
   const g = PRESET_GROUPS.find((x) => x.id === group)!;
 
   const hasRecents = localRecents.length > 0;
+  const [daypart, setDaypart] = useState<Daypart>(daypartOf());
+  useEffect(() => {
+    document.documentElement.dataset.daypart = daypart;
+    const t = window.setInterval(() => setDaypart(daypartOf()), 60_000);
+    return () => { window.clearInterval(t); delete document.documentElement.dataset.daypart; };
+  }, [daypart]);
   return (
-    <main className="home">
+    <main className="home" ref={scroller}>
       <section className="hero">
+        <p className="greeting" data-testid="greeting"><Icon name={daypart === "noche" ? "moon" : "sun"} size={16} /> {GREETING[daypart]}</p>
         <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
-        <p>Un solo proyecto, ocho espacios. Cambia entre ellos con un clic sin cerrar nada.</p>
+        <p>Un solo proyecto, ocho espacios. Cambia entre ellos con {isTouch ? "un toque" : "un clic"} sin cerrar nada.</p>
       </section>
 
-      <section className="panel-block first">
+      <section className="bento" aria-label="Espacios de trabajo" data-testid="bento">
+        <div className="bento-create" data-testid="home-create">
+          <span className="eyebrow"><Icon name="plus" size={14} /> Nuevo</span>
+          <h2>Crear proyecto</h2>
+          <p>Elige el espacio, el tamaño y la calidad. Todo se puede cambiar después.</p>
+          <button className="btn primary big" onClick={() => setNewDialog(null)} data-testid="home-create-open"><Icon name="plus" size={18} /> Crear proyecto</button>
+          <div className="bento-chips" aria-label="Tamaños frecuentes">
+            {QUICK.map((q) => <button key={q.label} className="chip" onClick={() => create(q.label, q.w, q.h, q.ws)} data-testid={`quick-${q.ws}`}>{q.label}</button>)}
+          </div>
+        </div>
+        {WORKSPACES.map((w) => {
+          const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
+          return (
+            <button key={w.id} className="card" data-ws={w.id} data-size={SIZE[w.id]} style={{ ["--ws" as string]: `var(--ws-${w.id})`, ["--ws-s" as string]: `var(--ws-strong-${w.id})` }} title={w.tagline}
+              onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
+              {SIZE[w.id] !== "s" && <ModePreview id={w.id} />}
+              <span className="card-icon"><Icon name={w.icon} size={SIZE[w.id] === "s" ? 20 : 26} /></span>
+              <span className="card-body"><strong>{w.label}</strong><small>{SIZE[w.id] === "s" ? w.tagline : w.createTitle}</small></span>
+            </button>
+          );
+        })}
+      </section>
+
+      <section className="panel-block recents-strip" data-testid="recents-strip">
         <div className="block-head">
           <h2>Recientes</h2>
           <div className="row">
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
-            <button className="btn" disabled={!desktopFiles()} onClick={() => setDialog("open")} data-testid="home-cloud"
+            <button className="btn" aria-disabled={!desktopFiles()} onClick={() => { if (desktopFiles()) setDialog("open"); }} data-testid="home-cloud"
               title={desktopFiles() ? "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive" : "Disponible en la app de escritorio"}>
               <Icon name="cloud" size={16} /> Abrir desde la nube
             </button>
@@ -95,9 +189,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <div className="recents">
             {localRecents.map((r) => (
               <div key={r.id} className="recent">
-                <button className="thumb" onClick={() => openRecent(r.id, "foto")}>
-                  {r.thumb ? <img src={r.thumb} alt="" /> : <span />}
-                </button>
+                <RecentThumb r={r} onOpen={() => openRecent(r.id, "foto")} />
                 <div className="recent-meta">
                   <strong title={r.name}>{r.name}</strong>
                   <small>{r.width}×{r.height} · {new Date(r.updatedAt).toLocaleDateString("es")}</small>
@@ -109,22 +201,6 @@ export function Home({ onOpen }: { onOpen(): void }) {
             ))}
           </div>
         )}
-      </section>
-
-      <section className="panel-block">
-        <div className="block-head"><h2>Empieza algo nuevo</h2><p className="hint">Cada espacio abre el mismo proyecto con herramientas distintas.</p></div>
-        <div className="cards">
-          {WORKSPACES.map((w) => {
-            const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
-            return (
-              <button key={w.id} className="card" title={w.tagline}
-                onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
-                <span className="card-icon"><Icon name={w.icon} size={22} /></span>
-                <span className="card-body"><strong>{w.label}</strong><small>{w.createTitle}</small></span>
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       <Collapse title="Tamaños rápidos" hint="Medidas listas para cada plataforma">
@@ -162,6 +238,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
         <div className="block-head"><h2>Aprende en la Escuela</h2><p className="hint">Lecciones prácticas con un maestro dentro de la app.</p></div>
         <div className="row"><button className="btn primary" onClick={() => useSchool.getState().openCatalog()} data-testid="home-school"><Icon name="title" size={16} /> Abrir la Escuela</button></div>
       </section>
+      {dialog !== false && <NewProjectDialog initial={dialog ?? undefined} onClose={() => setNewDialog(false)} />}
     </main>
   );
 }

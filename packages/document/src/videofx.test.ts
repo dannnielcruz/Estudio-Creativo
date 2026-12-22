@@ -48,10 +48,12 @@ describe("efectos de clip de video", () => {
 describe("ecualizador y balance de clip", () => {
   it("normaliza y limita; neutro no se guarda", async () => {
     const { sanitizeAudioFx } = await import("./index");
-    expect(sanitizeAudioFx({ low: 0, mid: 0, high: 0, pan: 0 })).toBeUndefined();
+    expect(sanitizeAudioFx({ low: 0, mid: 0, high: 0, pan: 0, comp: 0 })).toBeUndefined();
     expect(sanitizeAudioFx("x")).toBeUndefined();
-    expect(sanitizeAudioFx({ low: 40, mid: -40, high: 3, pan: 9 })).toEqual({ low: 12, mid: -12, high: 3, pan: 1 });
-    expect(sanitizeAudioFx({ low: NaN, high: 2 })).toEqual({ low: 0, mid: 0, high: 2, pan: 0 });
+    expect(sanitizeAudioFx({ low: 40, mid: -40, high: 3, pan: 9 })).toEqual({ low: 12, mid: -12, high: 3, pan: 1, comp: 0 });
+    expect(sanitizeAudioFx({ comp: 9 })?.comp).toBe(1);
+    expect(sanitizeAudioFx({ comp: 0.4 })).toMatchObject({ comp: 0.4 });
+    expect(sanitizeAudioFx({ low: NaN, high: 2 })).toEqual({ low: 0, mid: 0, high: 2, pan: 0, comp: 0 });
   });
   it("sobrevive a normalizeTracks y se descarta si es basura", async () => {
     const { sanitizeAudioFx, normalizeTracks } = await import("./index");

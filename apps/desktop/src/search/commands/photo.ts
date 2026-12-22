@@ -10,6 +10,9 @@ import { loadIccFromPicker } from "../../icc";
 import { beginTransform } from "../../transformOps";
 import { copySelection, pasteClip } from "../../clipboardOps";
 import { invertSelection } from "../../selectionOps";
+import { selectSubjectAuto } from "../../warpOps";
+import { saveSelectionAsChannel, selectColorChannel } from "../../channelOps";
+import { selectSubjectAi } from "../../ai/subjectAi";
 import { defineCommands } from "../registry";
 import type { Command } from "../types";
 
@@ -66,11 +69,20 @@ defineCommands(<Command[]>[
   { id: "seleccion.invertir", title: "Invertir selección", group: "Selección", ...base, keywords: "inverse select seleccionar lo contrario fondo", run: () => invertSelection() },
   { id: "seleccion.ampliar", title: "Ampliar selección…", group: "Selección", ...base, keywords: "grow expand agrandar", run: pd("selGrow") },
   { id: "seleccion.contraer", title: "Contraer selección…", group: "Selección", ...base, keywords: "shrink contract achicar reducir", run: pd("selShrink") },
+  { id: "seleccion.guardar", title: "Guardar selección como canal", hint: "La reutilizas después desde Canales", group: "Selección", ...base, keywords: "save selection alpha channel guardar seleccion canal alfa reutilizar mascara guardada", run: () => { saveSelectionAsChannel(); } },
+  { id: "seleccion.canal-luz", title: "Seleccionar según la luz de la imagen", hint: "Lo claro se selecciona", group: "Selección", ...base, keywords: "luminosity mask luminosidad mascara de luminosidad canal luz brillo luces seleccionar claros", run: () => selectColorChannel("lum") },
+  { id: "seleccion.canal-rojo", title: "Seleccionar según el canal rojo", group: "Selección", ...base, keywords: "red channel canal rojo seleccionar color rgb", run: () => selectColorChannel("r") },
+  { id: "seleccion.canal-verde", title: "Seleccionar según el canal verde", group: "Selección", ...base, keywords: "green channel canal verde seleccionar color rgb", run: () => selectColorChannel("g") },
+  { id: "seleccion.canal-azul", title: "Seleccionar según el canal azul", group: "Selección", ...base, keywords: "blue channel canal azul seleccionar color rgb", run: () => selectColorChannel("b") },
+  { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
+  { id: "seleccion.sujeto-ia", title: "Seleccionar sujeto con IA", hint: "Usa tu IA conectada; sin ella, la selección local", group: "Selección", ...base, icon: "sparkle", keywords: "select subject ai ia inteligencia artificial sujeto persona objeto pelo recorte preciso", run: () => { void selectSubjectAi(); } },
+  { id: "seleccion.refinar", title: "Refinar borde de la selección…", hint: "Suavizar, pluma, contraste y desplazar", group: "Selección", ...base, keywords: "refine edge select and mask refinar borde pelo suavizar contraste desplazar mejorar seleccion", run: pd("refineEdge") },
   { id: "seleccion.suavizar", title: "Suavizar bordes de la selección…", group: "Selección", ...base, keywords: "feather difuminar borde pluma bordes suaves", run: pd("selFeather") },
   { id: "edicion.copiar", title: "Copiar", group: "Edición", ...base, shortcut: "Ctrl/⌘ C", keywords: "copy", run: () => copySelection(false) },
   { id: "edicion.cortar", title: "Cortar", group: "Edición", ...base, shortcut: "Ctrl/⌘ X", keywords: "cut", run: () => copySelection(true) },
   { id: "edicion.pegar", title: "Pegar", group: "Edición", ...base, shortcut: "Ctrl/⌘ V", keywords: "paste", run: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); } },
   { id: "vista.reglas", title: "Mostrar u ocultar reglas y guías", group: "Vista", ...base, keywords: "rulers guides reglas guias imán alinear medir", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },
+  { id: "vista.iman-borde", title: "Activar o desactivar el imán al borde del lienzo", group: "Vista", ...base, shortcut: "Ctrl/⌘ ⇧ ;", keywords: "snap magnet iman borde lienzo pegar alinear", run: () => { const s = useApp.getState(); s.setSnapEdges(!s.snapEdges); } },
   { id: "vista.cuadricula", title: "Mostrar u ocultar cuadrícula", group: "Vista", ...base, keywords: "grid rejilla cuadricula alinear imán snap", run: () => { const s = useApp.getState(); s.setGridSize(s.gridSize > 0 ? 0 : 50); } },
   { id: "color.cmyk", title: "Cambiar modo de color del documento (RGB / CMYK)", group: "Color", ...base, keywords: "color mode imprenta impresion cmyk rgb cuatricromia", run: () => setDocColorMode(useApp.getState().doc?.colorMode === "cmyk" ? "rgb" : "cmyk") },
   { id: "color.prueba-cmyk", title: "Prueba de color CMYK", hint: "Vista de cómo se imprimirá", group: "Color", ...base, keywords: "soft proof proof impresion simular colores apagados", run: () => useApp.getState().setProofCmyk(!useApp.getState().proofCmyk) },
@@ -81,6 +93,8 @@ defineCommands(<Command[]>[
   { id: "imagen.girar-izq", title: "Girar capa 90° a la izquierda", group: "Imagen", ...base, keywords: "rotate rotar antihorario", run: () => rotateActive90(-1) },
   { id: "imagen.transformacion-libre", title: "Transformación libre", hint: "Estira, escala y gira con el ratón", group: "Imagen", ...base, shortcut: "Ctrl/⌘ T", keywords: "free transform estirar imagen cambiar tamano capa agrandar achicar escalar deformar ancho alto proporcion girar rotar tiradores distorsionar redimensionar cambiar el tamano de la foto", run: beginTransform },
   { id: "imagen.transformar", title: "Transformar capa…", hint: "Escala y ángulo", group: "Imagen", ...base, keywords: "transform free transform escalar girar inclinar enderezar horizonte", run: pd("transform") },
+  { id: "imagen.sesgar", title: "Sesgar y perspectiva…", hint: "Inclina o corrige la perspectiva de la capa", group: "Imagen", ...base, keywords: "skew perspective perspectiva sesgar inclinar distorsionar keystone trapecio corregir fachada edificio documento", run: pd("skew") },
+  { id: "imagen.licuar", title: "Licuar…", hint: "Empuja, hincha, pellizca y gira los píxeles", group: "Imagen", ...base, keywords: "liquify licuar deformar empujar hinchar pellizcar remolino retocar cara cuerpo warp", run: pd("liquify") },
   { id: "imagen.tamano", title: "Tamaño de imagen…", hint: "Cambia los píxeles de todo el documento", group: "Imagen", ...base, keywords: "image size resize redimensionar ancho alto reducir peso resolucion", run: pd("imageSize") },
   { id: "imagen.lienzo", title: "Tamaño de lienzo…", hint: "Agranda o recorta el área de trabajo", group: "Imagen", ...base, keywords: "canvas size ampliar lienzo espacio extra recortar lienzo", run: pd("canvasSize") },
   { id: "imagen.escalar2", title: "Escalar imagen ×2 con nitidez", group: "Imagen", ...base, keywords: "upscale aumentar resolucion agrandar foto mas pixeles super resolution", run: () => upscaleImage(2) },

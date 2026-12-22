@@ -1,6 +1,6 @@
-import {
-  adjustmentsKey, defaultAdjustments, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isNeutral, layerBox, pathToD, textOnPathGlyphs,
-  type Asset, type Layer, type Paint, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
+import { brushSubpaths, repeatCopy, repeatCount,
+  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
+  type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
 import { perfApi, record } from "./perf";
@@ -35,7 +35,7 @@ export function getBitmap(assetId: string | null): HTMLCanvasElement | undefined
   return bitmaps.get(assetId) ?? getVersionBitmap(assetId);
 }
 
-const layerAssetIds = (doc: StudioDocument) => doc.layers.flatMap(layerIds);
+const layerAssetIds = (doc: StudioDocument) => [...doc.layers.flatMap(layerIds), ...(doc.channels ?? []).map((c) => c.assetId)];
 
 /** Marca qué assets muestra el documento actual (no se expulsan de la caché). */
 export function pinDocument(doc: StudioDocument) { setPinned(layerAssetIds(doc)); }
@@ -100,11 +100,13 @@ export function fontString(l: TextLayer): string {
 
 export function textMetrics(l: TextLayer) {
   measureCtx.font = fontString(l);
-  const lines = l.text.split("\n");
-  const lh = l.fontSize * (l.lineHeight ?? 1.2);
   const sp = l.letterSpacing ?? 0;
-  const widths = lines.map((t) => measureCtx.measureText(t).width + sp * [...t].length);
-  return { lines, lh, sp, widths, width: Math.max(1, ...widths), height: Math.max(lh, lines.length * lh) };
+  const meas = (t: string) => measureCtx.measureText(t).width + sp * [...t].length;
+  const lines = l.boxWidth && l.boxWidth > 0 && !l.pathId ? wrapTextLines(l.text, meas, l.boxWidth) : l.text.split("\n");
+  const lh = l.fontSize * (l.lineHeight ?? 1.2);
+  const widths = lines.map(meas);
+  const width = l.boxWidth && l.boxWidth > 0 && !l.pathId ? l.boxWidth : Math.max(1, ...widths);
+  return { lines, lh, sp, widths, width, height: Math.max(lh, lines.length * lh) };
 }
 
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -204,12 +206,50 @@ function pathFor(l: PathLayer) {
   return e;
 }
 
-function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | CanvasGradient {
+const tileCache = new Map<string, HTMLCanvasElement>();
+function patternTile(p: Pattern): HTMLCanvasElement {
+  const key = `${p.kind}|${p.fg}|${p.bg}|${p.size}`;
+  let t = tileCache.get(key);
+  if (!t) {
+    const s = Math.max(2, p.size), k = 2; // el doble de resolución para que no se vea borroso
+    t = document.createElement("canvas"); t.width = Math.round(s * k); t.height = Math.round(s * k);
+    const c = t.getContext("2d")!; c.scale(k, k);
+    if (p.bg) { c.fillStyle = p.bg; c.fillRect(0, 0, s, s); }
+    c.fillStyle = p.fg;
+    for (const sh of patternShapes(p.kind, s)) {
+      if (sh.t === "rect") c.fillRect(sh.x, sh.y, sh.w, sh.h);
+      else if (sh.t === "circle") { c.beginPath(); c.arc(sh.cx, sh.cy, sh.r, 0, Math.PI * 2); c.fill(); }
+      else c.fill(new Path2D(sh.d));
+    }
+    if (tileCache.size > 40) tileCache.clear();
+    tileCache.set(key, t);
+  }
+  return t;
+}
+
+function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | CanvasGradient | CanvasPattern {
+  if (typeof p !== "string" && p.type === "pattern") {
+    const pat = ctx.createPattern(patternTile(p), "repeat");
+    if (!pat) return paintFallbackColor(p);
+    pat.setTransform(new DOMMatrix().rotate(p.angle).scale(0.5));
+    return pat;
+  }
   if (!isGradient(p)) return p;
   const geo = gradientGeometry(p, box);
-  const g = "r" in geo ? ctx.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, geo.r) : ctx.createLinearGradient(geo.x1, geo.y1, geo.x2, geo.y2);
+  const g = "start" in geo ? ctx.createConicGradient(geo.start - Math.PI / 2, geo.cx, geo.cy)
+    : "r" in geo ? ctx.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, geo.r) : ctx.createLinearGradient(geo.x1, geo.y1, geo.x2, geo.y2);
   for (const s of p.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
   return g;
+}
+
+const brushCache = new WeakMap<object, { key: string; path: Path2D }>();
+function brushPath(l: PathLayer): Path2D {
+  const key = JSON.stringify(l.brush);
+  const e = brushCache.get(l.subpaths);
+  if (e && e.key === key) return e.path;
+  const path = new Path2D(pathToD(brushSubpaths(l)));
+  brushCache.set(l.subpaths, { key, path });
+  return path;
 }
 
 function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
@@ -217,7 +257,9 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
   ctx.save();
   ctx.translate(l.x, l.y);
   if (l.fill) { ctx.fillStyle = paintFor(ctx, l.fill, box); ctx.fill(path, l.fillRule); }
-  if (l.stroke && l.strokeWidth > 0) {
+  if (l.brush && l.stroke) {
+    ctx.fillStyle = paintFor(ctx, l.stroke, box); ctx.fill(brushPath(l), "nonzero");
+  } else if (l.stroke && l.strokeWidth > 0) {
     ctx.strokeStyle = paintFor(ctx, l.stroke, box); ctx.lineWidth = l.strokeWidth;
     ctx.lineCap = l.cap; ctx.lineJoin = l.join; ctx.miterLimit = l.miterLimit; ctx.setLineDash(l.dash);
     ctx.stroke(path);
@@ -252,6 +294,8 @@ export interface RenderOptions {
   transparent?: boolean;
   /** máscaras temporales por id de capa (se está pintando en la máscara) */
   liveMask?: Map<string, HTMLCanvasElement>;
+  /** no dibujar esta capa (el texto que se está escribiendo directamente en el lienzo) */
+  hideLayerId?: string | null;
 }
 
 export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
@@ -273,8 +317,31 @@ export function renderLayers(ctx: CanvasRenderingContext2D, doc: StudioDocument,
 }
 
 function renderLayersInner(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions) {
-  ctx.save();
   const layers = doc.layers;
+  if (!doc.groups?.length) { renderRun(ctx, doc, layers, opts); return; }
+  // Grupos con visibilidad, opacidad o mezcla propias: sus capas contiguas se componen aparte y se dibujan como una sola.
+  let run: Layer[] = [];
+  const flush = () => { if (run.length) renderRun(ctx, doc, run, opts); run = []; };
+  for (let i = 0; i < layers.length;) {
+    const gid = layers[i].groupId;
+    const g = gid ? groupOf(doc, gid) : null;
+    if (!gid || !g || groupIsPlain(g)) { run.push(layers[i]); i++; continue; }
+    let j = i; while (j < layers.length && layers[j].groupId === gid) j++;
+    flush();
+    if (g.visible && g.opacity > 0) {
+      const t = tempCanvas(doc.width, doc.height);
+      renderRun(t.getContext("2d")!, doc, layers.slice(i, j), opts);
+      ctx.save(); ctx.globalAlpha = g.opacity; ctx.globalCompositeOperation = g.blendMode === "normal" ? "source-over" : (g.blendMode as GlobalCompositeOperation);
+      ctx.drawImage(t, 0, 0); ctx.restore();
+      releaseTemp(t);
+    }
+    i = j;
+  }
+  flush();
+}
+
+function renderRun(ctx: CanvasRenderingContext2D, doc: StudioDocument, layers: Layer[], opts: RenderOptions) {
+  ctx.save();
   for (let i = 0; i < layers.length; i++) {
     const l = layers[i];
     if (l.clip && i > 0) continue; // se dibuja junto con su capa base
@@ -282,6 +349,7 @@ function renderLayersInner(ctx: CanvasRenderingContext2D, doc: StudioDocument, o
     const clipped: Layer[] = [];
     for (let j = i + 1; j < layers.length && layers[j].clip; j++) clipped.push(layers[j]);
     const visibleClipped = clipped.filter((c) => c.visible && c.opacity > 0);
+    if (opts.hideLayerId === l.id) continue;
     if (!l.visible || l.opacity <= 0) {
       // Una base oculta no muestra a sus capas recortadas (como en Photoshop).
       continue;
@@ -376,6 +444,17 @@ function releaseTemp(c: HTMLCanvasElement) { if (tempPool.length < 3) tempPool.p
 
 /** Dibuja el contenido de una capa tal cual (sin opacidad, mezcla ni máscara). */
 function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderOptions) {
+  if (l.repeater && repeatCount(l) > 1) {
+    const base = { ...l, repeater: undefined } as Layer;
+    // la última copia queda debajo y la original encima, como en Illustrator/After Effects
+    for (let i = repeatCount(l) - 1; i >= 0; i--) {
+      const { matrix: m, opacity } = repeatCopy(l, i);
+      ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); ctx.globalAlpha *= opacity;
+      drawLayerContent(ctx, base, opts);
+      ctx.restore();
+    }
+    return;
+  }
   if (l.kind === "raster") {
     const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);
@@ -423,6 +502,7 @@ export function pickLayer(doc: StudioDocument, px: number, py: number, tol = 4):
   for (let i = doc.layers.length - 1; i >= 0; i--) {
     const l = doc.layers[i];
     if (!l.visible || l.locked) continue;
+    if (l.groupId && doc.groups?.length && !groupOf(doc, l.groupId).visible) continue;
     if (l.kind === "path") { if (hitPath(l, px, py, tol)) return l.id; continue; }
     if (l.kind === "raster") {
       const bmp = getBitmap(l.assetId);

@@ -89,3 +89,100 @@ export function floodFill(
   }
   return { mask, bounds: { x: bx0, y: by0, width: bx1 - bx0 + 1, height: by1 - by0 + 1 } };
 }
+
+/** Distancia de color entre dos píxeles RGBA (mayor diferencia por canal, alfa incluido). */
+const px = (d: Uint8ClampedArray, i: number, t: number[]) => Math.max(Math.abs(d[i] - t[0]), Math.abs(d[i + 1] - t[1]), Math.abs(d[i + 2] - t[2]), Math.abs(d[i + 3] - t[3]));
+
+/** Máscara (1/0) de TODOS los píxeles parecidos al color de (sx, sy): el borrador mágico con «contiguo» apagado. */
+export function similarMask(data: Uint8ClampedArray, w: number, h: number, sx: number, sy: number, tolerance: number): FloodResult {
+  const mask = new Uint8Array(w * h);
+  sx = Math.floor(sx); sy = Math.floor(sy);
+  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return { mask, bounds: null };
+  const i0 = (sy * w + sx) * 4; const t = [data[i0], data[i0 + 1], data[i0 + 2], data[i0 + 3]];
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (px(data, (y * w + x) * 4, t) > tolerance) continue;
+    mask[y * w + x] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return { mask, bounds: x1 < 0 ? null : { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } };
+}
+
+/**
+ * Borra (alfa → 0) los píxeles de la máscara. `soften` deja a medio borrar el contorno (1 px) para que el borde no quede dentado.
+ * `cover(x, y)` (0..1) limita el efecto, p. ej. a una selección. Devuelve cuántos píxeles se borraron.
+ */
+export function eraseMask(data: Uint8ClampedArray, w: number, h: number, mask: Uint8Array, bounds: { x: number; y: number; width: number; height: number }, soften = true, cover?: (x: number, y: number) => number): number {
+  let n = 0;
+  const x0 = Math.max(0, bounds.x - 1), y0 = Math.max(0, bounds.y - 1), x1 = Math.min(w, bounds.x + bounds.width + 1), y1 = Math.min(h, bounds.y + bounds.height + 1);
+  const edge: number[] = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const p = y * w + x; const c = cover ? cover(x, y) : 1;
+    if (c <= 0) continue;
+    if (mask[p]) { const i = p * 4; data[i + 3] = Math.round(data[i + 3] * (1 - c)); n++; }
+    else if (soften && ((x > 0 && mask[p - 1]) || (x < w - 1 && mask[p + 1]) || (y > 0 && mask[p - w]) || (y < h - 1 && mask[p + w]))) edge.push(p, c);
+  }
+  for (let k = 0; k < edge.length; k += 2) { const i = edge[k] * 4; data[i + 3] = Math.round(data[i + 3] * (1 - 0.5 * edge[k + 1])); }
+  return n;
+}
+
+/**
+ * Borrador de fondo: dentro del disco (cx, cy, r) quita los píxeles parecidos a `sample` (RGBA). Lo muy parecido se borra del todo y
+ * lo que está en el límite de la tolerancia, a medias; `hardness` (0..1) suaviza el borde del disco. Devuelve el rectángulo tocado.
+ */
+export function eraseBackgroundDisc(data: Uint8ClampedArray, w: number, h: number, cx: number, cy: number, r: number, sample: number[], tolerance: number, hardness = 0.7, cover?: (x: number, y: number) => number): { x: number; y: number; width: number; height: number } | null {
+  const x0 = Math.max(0, Math.floor(cx - r)), y0 = Math.max(0, Math.floor(cy - r)), x1 = Math.min(w, Math.ceil(cx + r)), y1 = Math.min(h, Math.ceil(cy + r));
+  if (x1 <= x0 || y1 <= y0) return null;
+  const hard = Math.min(0.99, Math.max(0, hardness));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const dd = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (dd > r) continue;
+    const i = (y * w + x) * 4; if (data[i + 3] === 0) continue;
+    const dist = px(data, i, sample); if (dist > tolerance) continue;
+    const match = dist <= tolerance * 0.6 ? 1 : 1 - (dist - tolerance * 0.6) / (tolerance * 0.4 || 1);
+    const rim = dd <= r * hard ? 1 : 1 - (dd - r * hard) / (r * (1 - hard) || 1);
+    const c = cover ? cover(x, y) : 1;
+    data[i + 3] = Math.round(data[i + 3] * (1 - match * rim * c));
+  }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/**
+ * Endereza: gira el contenido `deg` grados (sentido horario en pantalla) alrededor de (cx, cy), sin tocar los píxeles
+ * (capas de pintura con `rotation`, trazados con su geometría). Texto y formas simples no se mueven: devuelve cuántas quedaron sin enderezar.
+ */
+export function straightenLayers(doc: StudioDocument, cx: number, cy: number, deg: number): { doc: StudioDocument; skipped: number } {
+  if (!deg) return { doc, skipped: 0 };
+  const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+  let skipped = 0;
+  const layers = doc.layers.map((l): Layer => {
+    if (l.kind === "raster") {
+      const mx = l.x + l.width / 2 - cx, my = l.y + l.height / 2 - cy;
+      const nx = cx + c * mx - s * my, ny = cy + s * mx + c * my;
+      const rot = (((l.rotation ?? 0) + deg) % 360 + 360) % 360;
+      return { ...l, x: nx - l.width / 2, y: ny - l.height / 2, rotation: rot === 0 ? undefined : rot > 180 ? rot - 360 : rot };
+    }
+    if (l.kind === "path") {
+      const m: [number, number, number, number, number, number] = [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
+      const abs = transformSubpathsLocal(l.subpaths, l.x, l.y, m);
+      return { ...l, x: abs.x, y: abs.y, subpaths: abs.subpaths };
+    }
+    skipped++;
+    return l;
+  });
+  return { doc: { ...doc, layers, updatedAt: Date.now() }, skipped };
+}
+
+function transformSubpathsLocal(subs: Subpath[], x: number, y: number, m: [number, number, number, number, number, number]) {
+  const ap = (px: number, py: number) => ({ x: m[0] * px + m[2] * py + m[4], y: m[1] * px + m[3] * py + m[5] });
+  const dv = (dx: number, dy: number) => ({ x: m[0] * dx + m[2] * dy, y: m[1] * dx + m[3] * dy });
+  const moved = subs.map((sp) => ({
+    ...sp,
+    nodes: sp.nodes.map((a) => {
+      const p = ap(a.x + x, a.y + y), i = dv(a.inX, a.inY), o = dv(a.outX, a.outY);
+      return { ...a, x: p.x, y: p.y, inX: i.x, inY: i.y, outX: o.x, outY: o.y };
+    }),
+  }));
+  let minX = Infinity, minY = Infinity;
+  for (const sp of moved) for (const n of sp.nodes) { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y); }
+  if (!Number.isFinite(minX)) return { x, y, subpaths: subs };
+  return { x: minX, y: minY, subpaths: moved.map((sp) => ({ ...sp, nodes: sp.nodes.map((n) => ({ ...n, x: n.x - minX, y: n.y - minY })) })) };
+}

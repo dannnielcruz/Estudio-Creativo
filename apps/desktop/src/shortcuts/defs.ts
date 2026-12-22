@@ -6,8 +6,11 @@ import { usePhotoDialog } from "../photoOps";
 import { toggleClip } from "../maskOps";
 import { reorderSelection, selectIds } from "../vectorActions";
 import { useUi } from "../uiStore";
+import { viewCommand } from "../viewBus";
 import { useVideo } from "../video/videoStore";
 import { useShortcuts } from "./dialogStore";
+import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
+import { toggleGuidesHidden, toggleGuidesLocked } from "../guideStore";
 import { beginTransform } from "../transformOps";
 
 export interface Shortcut {
@@ -40,8 +43,9 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "global", group: "Ventana", label: "Modo enfoque (salir con Esc)", keys: "mod+\\" },
   { ws: "global", group: "Ventana", label: "Imagen con IA", keys: "mod+shift+i" },
   { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Mover en línea recta (horizontal, vertical o diagonal de 45°) y crear formas con proporción 1:1", keys: "shift+drag" },
-  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Alt/Opción: crear formas desde el centro; arrastrar un objeto o una capa lo duplica (Foto, Vector y UI)", keys: "alt+drag" },
-  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Ctrl/⌘: crear formas desde el centro; soltar una capa con Ctrl/⌘ en el panel de capas la duplica (Foto)", keys: "mod+drag" },
+  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Alt/Opción: crear formas desde el centro; arrastrar un objeto lo duplica (Foto, Vector y UI); en la marquesina de Foto, con el arrastre ya iniciado, la abre desde el centro", keys: "alt+drag" },
+  { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Ctrl/⌘: crear formas desde el centro; soltar una capa con Ctrl/⌘ o Alt en el panel de capas la duplica (Foto, Vector y UI)", keys: "mod+drag" },
+  { ws: "global", group: "Vista", label: "Desplazar hacia los lados con la rueda (lienzos y líneas de tiempo)", keys: "alt+wheel / shift+wheel" },
   ...WORKSPACES.map<Shortcut>((w, i) => ({ ws: "global", group: "Cambiar de modo", label: `Ir a ${w.label}`, keys: `mod+alt+${i + 1}`, run: () => goTo(i) })),
 
   // ---- Foto (Photoshop) ----
@@ -49,19 +53,38 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Color y pincel", label: "Intercambiar colores de frente y fondo", keys: "x" },
   { ws: "foto", group: "Color y pincel", label: "Pincel más pequeño / más grande", keys: "[ / ]" },
   { ws: "foto", group: "Capas", label: "Duplicar capa", keys: "mod+j" },
+  { ws: "foto", group: "Capas", label: "Agrupar capas elegidas (Ctrl/⌘ + clic o Mayús + clic para elegir varias)", keys: "mod+g", run: () => groupSelectedLayers() },
+  { ws: "foto", group: "Capas", label: "Desagrupar", keys: "mod+shift+g", run: () => ungroupSelectedLayers() },
   { ws: "foto", group: "Capas", label: "Borrar capa (o el contenido de la selección)", keys: "del" },
   { ws: "foto", group: "Capas", label: "Recortar a la capa inferior / liberar", keys: "mod+alt+g", run: () => { if (app().activeLayerId) toggleClip(); } },
   { ws: "foto", group: "Selección", label: "Seleccionar todo", keys: "mod+a" },
   { ws: "foto", group: "Selección", label: "Deseleccionar", keys: "mod+d" },
   { ws: "foto", group: "Edición", label: "Copiar / cortar / pegar", keys: "mod+c / mod+x / mod+v" },
+  { ws: "foto", group: "Capas", label: "Opacidad de la capa activa (con Mover)", keys: "1 … 9 / 0" },
+  { ws: "foto", group: "Herramientas", label: "Alternar borrador, borrador de fondo y mágico", keys: "shift+e" },
   { ws: "foto", group: "Imagen", label: "Transformación libre", keys: "mod+t", run: () => { if (app().doc) beginTransform(); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de imagen", keys: "mod+alt+i", run: () => { if (app().doc) usePhotoDialog.getState().open("imageSize"); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de lienzo", keys: "mod+alt+c", run: () => { if (app().doc) usePhotoDialog.getState().open("canvasSize"); } },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
+  { ws: "foto", group: "Vista", label: "Activar o desactivar el imán al borde del lienzo", keys: "mod+shift+;", run: () => app().setSnapEdges(!app().snapEdges) },
+  { ws: "vector", group: "Vista", label: "Activar o desactivar el imán al borde de la mesa", keys: "mod+shift+;", run: () => app().setSnapEdges(!app().snapEdges) },
+  { ws: "foto", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
+  { ws: "foto", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar la cuadrícula", keys: "mod+'", run: () => app().setGridSize(app().gridSize > 0 ? 0 : 50) },
+
+  ...(["foto", "vector", "revelado", "ui"] as const).flatMap<Shortcut>((ws) => [
+    { ws, group: "Vista", label: "Acercar", keys: "mod+=", run: () => viewCommand("in") },
+    { ws, group: "Vista", label: "Alejar", keys: "mod+-", run: () => viewCommand("out") },
+    ...(ws === "ui" ? [] : [{ ws, group: "Vista", label: "Ajustar a la pantalla", keys: "mod+0", run: () => viewCommand("fit") }]),
+    { ws, group: "Vista", label: "Tamaño real (100 %)", keys: "mod+1", run: () => viewCommand("actual") },
+  ]),
 
   // ---- Vector (Illustrator) ----
   ...([["V", "Selección"], ["A", "Selección directa"], ["P", "Pluma"], ["U", "Formas"], ["T", "Texto"], ["O", "Mesa de trabajo"], ["H", "Mano"], ["Z", "Zoom"]] as const).map<Shortcut>(([k, l]) => ({ ws: "vector", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "vector", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
+  { ws: "vector", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
+  { ws: "vector", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
+  { ws: "vector", group: "Herramientas", label: "Constructor de formas (unir o borrar regiones; Alt = borrar)", keys: "shift+m" },
   { ws: "vector", group: "Dibujo", label: "Terminar el trazado de la pluma", keys: "enter" },
   { ws: "vector", group: "Dibujo", label: "Quitar el último punto / cancelar", keys: "backspace / esc" },
   { ws: "vector", group: "Dibujo", label: "Mover la vista", keys: "space" },
@@ -78,6 +101,8 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- Revelado (Lightroom) ----
   { ws: "revelado", group: "Comparar", label: "Mantener para ver el antes", keys: "\\" },
+  { ws: "revelado", group: "Catálogo", label: "Valorar con estrellas (0 quita)", keys: "1 / 2 / 3 / 4 / 5 / 0" },
+  { ws: "revelado", group: "Catálogo", label: "Marcar elegida / rechazada / quitar marca", keys: "p / x / u" },
 
   // ---- Video (Premiere / Final Cut) ----
   { ws: "video", group: "Reproducción", label: "Reproducir / pausar", keys: "space" },
@@ -89,6 +114,9 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "video", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
   { ws: "video", group: "Edición", label: "Cortar en el cabezal", keys: "s" },
   { ws: "video", group: "Edición", label: "Duplicar clip", keys: "mod+d" },
+  { ws: "video", group: "Edición", label: "Congelar el fotograma bajo el cabezal (2 s)", keys: "f" },
+  { ws: "video", group: "Edición", label: "Invertir el clip (reproducir al revés)", keys: "r" },
+  { ws: "video", group: "Edición", label: "Insertar un medio abriendo hueco: Alt al soltarlo en la línea de tiempo", keys: "alt+drop" },
   { ws: "video", group: "Edición", label: "Borrar clip", keys: "del" },
   { ws: "video", group: "Edición", label: "Borrar y cerrar el hueco", keys: "shift+del" },
   { ws: "video", group: "Edición", label: "Poner o quitar marcador", keys: "m" },
@@ -100,6 +128,9 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "video", group: "Archivo", label: "Exportar video", keys: "mod+e" },
 
   // ---- Motion (After Effects) ----
+  { ws: "motion", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
+  { ws: "motion", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
+  { ws: "motion", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
   { ws: "motion", group: "Reproducción", label: "Reproducir / pausar", keys: "space" },
   { ws: "motion", group: "Reproducción", label: "Fotograma anterior / siguiente", keys: "left / right" },
   { ws: "motion", group: "Reproducción", label: "10 fotogramas atrás / adelante", keys: "shift+left / shift+right" },
@@ -108,6 +139,9 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- UI / Web (Figma) ----
   ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  { ws: "ui", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
+  { ws: "ui", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
+  { ws: "ui", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
   { ws: "ui", group: "Objetos", label: "Agrupar / desagrupar", keys: "mod+g / mod+shift+g" },
   { ws: "ui", group: "Objetos", label: "Duplicar", keys: "mod+d" },
   { ws: "ui", group: "Objetos", label: "Borrar", keys: "del" },

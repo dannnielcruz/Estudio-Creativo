@@ -1,5 +1,10 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { create } from "zustand";
+import { useEffectiveKeys } from "../shortcuts/toolKeys";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "./Icon";
+import { VECTOR_FAMILIES, VECTOR_TOOL_DEFS } from "../vectorTools";
 
 export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] = [
   { id: "move", icon: "move", label: "Mover", key: "V" },
@@ -8,6 +13,8 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "wand", icon: "wand", label: "Varita mágica", key: "W" },
   { id: "brush", icon: "brush", label: "Pincel", key: "B" },
   { id: "eraser", icon: "eraser", label: "Borrador", key: "E" },
+  { id: "bgEraser", icon: "bgEraser", label: "Borrador de fondo", key: "⇧E" },
+  { id: "magicEraser", icon: "magicEraser", label: "Borrador mágico", key: "⇧E" },
   { id: "clone", icon: "clone", label: "Sello de clonar", key: "S" },
   { id: "spot", icon: "spot", label: "Curación puntual", key: "J" },
   { id: "heal", icon: "heal", label: "Pincel corrector", key: "Q" },
@@ -17,6 +24,7 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "gradient", icon: "gradient", label: "Degradado", key: "G" },
   { id: "bucket", icon: "bucket", label: "Bote de pintura", key: "K" },
   { id: "eyedropper", icon: "eyedropper", label: "Cuentagotas", key: "I" },
+  { id: "ruler", icon: "ruler", label: "Regla (medir distancia y ángulo)", key: "Mayús+I" },
   { id: "text", icon: "text", label: "Texto", key: "T" },
   { id: "shape", icon: "shape", label: "Formas", key: "U" },
   { id: "crop", icon: "crop", label: "Recortar", key: "C" },
@@ -24,21 +32,121 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "hand", icon: "hand", label: "Mano", key: "H" },
 ];
 
-export function Toolbar() {
-  const { workspace, wsUi, setTool, fg, bg, setColors, swapColors } = useApp();
+/**
+ * Familias de herramientas: un solo botón por familia (muestra la última usada) y el modo se cambia en la barra de opciones.
+ * Los atajos y los ids de cada herramienta no cambian; es solo la presentación.
+ */
+export const FAMILIES: { id: string; label: string; members: ToolId[] }[] = [
+  { id: "select", label: "Selección", members: ["marquee", "lasso", "wand"] },
+  { id: "brush", label: "Pincel", members: ["brush"] },
+  { id: "erase", label: "Borrador", members: ["eraser", "bgEraser", "magicEraser"] },
+  { id: "retouch", label: "Retoque", members: ["clone", "spot", "heal", "redeye", "smudge", "dodge"] },
+  { id: "fill", label: "Relleno", members: ["gradient", "bucket"] },
+  { id: "measure", label: "Medir", members: ["eyedropper", "ruler"] },
+  { id: "text", label: "Texto", members: ["text"] },
+  { id: "shape", label: "Formas", members: ["shape"] },
+  { id: "crop", label: "Recortar", members: ["crop"] },
+  { id: "view", label: "Vista", members: ["zoom", "hand"] },
+];
+export const familyOf = (tool: ToolId) => FAMILIES.find((f) => f.members.includes(tool));
+const toolById = (id: ToolId) => TOOLS.find((t) => t.id === id)!;
+
+/** Última herramienta usada de cada familia (el botón de la familia muestra esa). */
+const useLast = create<{ last: Record<string, ToolId>; remember(f: string, t: ToolId): void }>((set) => ({
+  last: {},
+  remember: (f, t) => set((s) => (s.last[f] === t ? s : { last: { ...s.last, [f]: t } })),
+}));
+
+/** Selector de modo de una familia, para la barra de opciones (Borrador: Normal / De fondo / Mágico…). */
+export function ToolModes() {
+  const { workspace, wsUi, setTool } = useApp();
   const tool = wsUi[workspace].tool;
+  const list = workspace === "foto" ? FAMILIES : workspace === "vector" ? VECTOR_FAMILIES : [];
+  const defs = workspace === "vector" ? VECTOR_TOOL_DEFS : TOOLS;
+  const fam = list.find((f) => f.members.includes(tool));
+  if (!fam || fam.members.length < 2) return null;
+  const toolById = (id: ToolId) => defs.find((t) => t.id === id)!;
+  const short: Partial<Record<ToolId, string>> = { pen: "Pluma", pencil: "Lápiz", shape: "Formas", builder: "Constructor", eraser: "Normal", bgEraser: "De fondo", magicEraser: "Mágico", marquee: "Marco", lasso: "Lazo", wand: "Varita", clone: "Clonar", spot: "Puntual", heal: "Corrector", redeye: "Ojos rojos", smudge: "Dedo", dodge: "Esquivar", gradient: "Degradado", bucket: "Bote", eyedropper: "Cuentagotas", ruler: "Regla", zoom: "Zoom", hand: "Mano" };
   return (
-    <aside className="toolbar" aria-label="Herramientas">
-      {TOOLS.map((t) => (
-        <button key={t.id} className={"tool" + (tool === t.id ? " on" : "")} onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id}>
-          <Icon name={t.icon} size={21} />
-        </button>
+    <div className="seg sm tool-modes" role="group" aria-label={`Modo de ${fam.label}`} data-testid="tool-modes">
+      {fam.members.map((m) => (
+        <button key={m} className={tool === m ? "on" : ""} aria-pressed={tool === m} data-testid={`mode-${m}`} title={toolById(m).label} onClick={() => setTool(m)}>{short[m] ?? toolById(m).label}</button>
       ))}
+    </div>
+  );
+}
+
+export type Family = { id: string; label: string; members: ToolId[] };
+type ToolDef = { id: ToolId; icon: string; label: string; key: string };
+
+/** Barra de herramientas por familias, común a Foto y Vector: Mover fijo, familias con scroll, «⋯» y colores fijos abajo. */
+export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: "foto" | "vector"; tools: ToolDef[]; families: Family[]; aria: string; onPick?(id: ToolId): void; colors: React.ReactNode }) {
+  const keys = useEffectiveKeys(ws);
+  const { wsUi, setTool: rawSetTool } = useApp();
+  const tool = wsUi[ws].tool;
+  const setTool = (id: ToolId) => (onPick ? onPick(id) : rawSetTool(id));
+  const FAMILIES = families;
+  const familyOf = (t: ToolId) => FAMILIES.find((f) => f.members.includes(t));
+  const toolById = (id: ToolId) => tools.find((t) => t.id === id)!;
+  const TOOLS = tools;
+  const { last, remember } = useLast();
+  const [fly, setFly] = useState<{ kind: "fam" | "all"; fam?: string; top: number; left: number } | null>(null);
+  useEffect(() => { const f = familyOf(tool); if (f) remember(f.id, tool); }, [tool, remember]);
+  useEffect(() => {
+    if (!fly) return;
+    const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.(".tool-fly,.tool-fam,.tool-more")) setFly(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setFly(null); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [fly]);
+  const keyOf = (t: { id: ToolId; key: string }) => keys[t.id]?.toUpperCase() ?? t.key;
+  const move = toolById("move");
+  const open = (kind: "fam" | "all", el: HTMLElement, fam?: string) => { const r = el.getBoundingClientRect(); setFly({ kind, fam, top: r.top, left: r.right + 10 }); };
+  const flyTools = !fly ? [] : fly.kind === "all" ? TOOLS : FAMILIES.find((f) => f.id === fly.fam)!.members.map(toolById);
+  return (
+    <aside className="toolbar" aria-label={aria}>
+      <div className="tool-pin">
+        <button className={"tool" + (tool === "move" ? " on" : "")} data-tool="move" onClick={() => setTool("move")} title={`${move.label} (${keyOf(move)})`} aria-pressed={tool === "move"}><Icon name={move.icon} size={21} /></button>
+      </div>
+      <div className="tool-scroll" role="group" aria-label="Familias de herramientas">
+        {FAMILIES.map((f) => {
+          const cur = toolById(f.members.includes(tool) ? tool : last[f.id] ?? f.members[0]);
+          const many = f.members.length > 1;
+          return (
+            <button key={f.id} className={"tool tool-fam" + (f.members.includes(tool) ? " on" : "") + (many ? " has-more" : "")} data-tool={cur.id} data-family={f.id}
+              onClick={(e) => { if (many && f.members.includes(tool)) { fly?.fam === f.id ? setFly(null) : open("fam", e.currentTarget, f.id); } else { setFly(null); setTool(cur.id); } }}
+              onContextMenu={(e) => { if (!many) return; e.preventDefault(); open("fam", e.currentTarget, f.id); }}
+              title={`${cur.label}${many ? ` · familia ${f.label}` : ""} (${keyOf(cur)})`} aria-pressed={f.members.includes(tool)} aria-haspopup={many ? "menu" : undefined}>
+              <Icon name={cur.icon} size={21} />
+            </button>
+          );
+        })}
+        <button className="tool tool-more" data-testid="tools-more" title="Más herramientas: todas, con su atajo" aria-haspopup="menu" aria-expanded={fly?.kind === "all"} onClick={(e) => (fly?.kind === "all" ? setFly(null) : open("all", e.currentTarget))}><Icon name="more" size={21} /></button>
+      </div>
+      {colors}
+      {fly && createPortal(
+        <div className="menu-pop tool-fly" role="menu" data-open="true" data-floating data-testid="tool-fly" style={{ position: "fixed", left: fly.left, top: fly.top, right: "auto", transformOrigin: "top left" }}>
+          {flyTools.map((t) => (
+            <button key={t.id} role="menuitem" data-testid={`fly-${t.id}`} aria-current={tool === t.id ? "true" : undefined} onClick={() => { setFly(null); setTool(t.id); }}>
+              <Icon name={t.icon} size={18} /> <span>{t.label}</span> <kbd className="menu-kbd">{keyOf(t)}</kbd>
+            </button>
+          ))}
+        </div>,
+        document.querySelector(".app") ?? document.body,
+      )}
+    </aside>
+  );
+}
+
+export function Toolbar() {
+  const { fg, bg, setColors, swapColors } = useApp();
+  return (
+    <FamilyRail ws="foto" tools={TOOLS} families={FAMILIES} aria="Herramientas" colors={
       <div className="colors">
         <label className="swatch bg" title="Color de fondo"><input type="color" value={bg} onChange={(e) => setColors({ bg: e.target.value })} /><i style={{ background: bg }} /></label>
         <label className="swatch fg" title="Color principal"><input type="color" value={fg} onChange={(e) => setColors({ fg: e.target.value })} /><i style={{ background: fg }} /></label>
         <button className="tool tiny" onClick={swapColors} title="Intercambiar (X)"><Icon name="swap" size={14} /></button>
       </div>
-    </aside>
+    } />
   );
 }

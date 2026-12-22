@@ -2,7 +2,7 @@ import { create } from "zustand";
 import {
   addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
-  editClip, placeClip, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
+  editClip, freezeFrame, setClipReverse, setClipCurve, type TimeCurve, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -90,6 +90,30 @@ export function addToTimeline(mediaId: string, trackId?: string, at?: number) {
   const tid = want && clipFitsTrack(v, c, want) ? want.id : trackFor(v, m.kind === "audio" ? "audio" : "video", start, c.duration);
   edit("Añadir clip", (p) => placeClip(p, tid, c));
   select([c.id]);
+}
+
+/** Inserta un medio en el cabezal abriendo hueco en todas las pistas (el resto se corre hacia adelante). */
+export function insertAtPlayhead(mediaId: string, trackId?: string, at?: number) {
+  const v = video(); const m = v.media[mediaId]; if (!m) return;
+  const start = at ?? player.time; const c = newMediaClip(m, start);
+  const want = v.tracks.find((t) => t.id === trackId);
+  const tid = want && clipFitsTrack(v, c, want) ? want.id : trackFor(v, m.kind === "audio" ? "audio" : "video", start, c.duration);
+  edit("Insertar clip", (p) => rippleInsert(p, tid, c));
+  select([c.id]);
+}
+
+/** Congela el fotograma bajo el cabezal del clip seleccionado (o del de más arriba) durante `seconds`. */
+export async function freezeAtPlayhead(seconds = 2) {
+  const v = video(); const t = player.time;
+  const under = v.tracks.filter((tr) => tr.kind === "video" && !tr.locked).flatMap((tr) => tr.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.kind === "video" && c.start <= t && clipEnd(c) > t));
+  const clip = under.find((c) => sel().includes(c.id)) ?? under.at(-1);
+  if (!clip) { app().toast("Coloca el cabezal sobre un clip de video para congelar su fotograma."); return; }
+  const blob = await player.captureClip(clip.id, t);
+  if (!blob) { app().toast("No se pudo leer el fotograma.", "error"); return; }
+  const item = await importMediaFile(new File([blob], `Fotograma congelado ${formatTimecode(t, v.fps)}.png`, { type: "image/png" }));
+  if (!item) { app().toast("No se pudo crear el fotograma congelado.", "error"); return; }
+  edit("Congelar fotograma", (p) => freezeFrame(p, clip.id, t, item, seconds));
+  app().toast(`Fotograma congelado ${seconds} s`);
 }
 
 export function deleteMedia(id: string) { edit("Quitar medio", (v) => removeMedia(v, id)); select(sel().filter((s) => !!findClip(video(), s))); }
@@ -199,7 +223,45 @@ export function toggleMarker() {
 }
 export function renameMarker(id: string, name: string) { edit("Renombrar marcador", (p) => ({ ...p, markers: (p.markers ?? []).map((m) => (m.id === id ? { ...m, name } : m)) })); }
 
+/** Invierte (o endereza) los clips seleccionados; sin selección, el clip bajo el cabezal. */
+export function reverseSelected(id?: string) {
+  const v = video(); const t = player.time;
+  const ids = id ? [id] : sel().length ? sel() : v.tracks.flatMap((tr) => tr.clips.filter((c) => c.kind === "media" && c.start <= t && clipEnd(c) > t).map((c) => c.id)).slice(-1);
+  const clips = ids.map((i) => findClip(v, i)?.clip).filter((c): c is VClip => !!c && c.kind === "media" && v.media[c.mediaId ?? ""]?.kind !== "image");
+  if (!clips.length) { app().toast("Selecciona un clip de video o audio para invertirlo."); return; }
+  const on = !clips.every((c) => c.reverse);
+  edit(on ? "Invertir clip" : "Quitar inversión", (p) => clips.reduce((acc, c) => setClipReverse(acc, c.id, on), p));
+  setTimeout(() => player.refresh(), 0);
+}
+/** Fija la curva de remapeo de tiempo del clip (null = velocidad constante). */
+export function setSpeedCurve(id: string, curve: TimeCurve | null, live = false) {
+  const fn = (d: any) => updateVideo(d, (v) => setClipCurve(v, id, curve));
+  if (live) { app().preview(fn); player.refresh(); } else { app().commit("Remapeo de tiempo", fn); setTimeout(() => player.refresh(), 0); }
+}
 export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }
 
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };
+
+// ---------- Estabilización ----------
+export const stabState = { running: null as null | { clipId: string; abort: AbortController } };
+
+/** Analiza el clip y le pone estabilización (se puede deshacer). `onProgress` 0..1. */
+export async function stabilizeClip(clipId: string, onProgress: (v: number) => void): Promise<"ok" | "cancelled" | "error"> {
+  const f = findClip(video(), clipId); if (!f || f.clip.kind !== "media") return "error";
+  const m = video().media[f.clip.mediaId ?? ""]; if (!m || m.kind !== "video") { app().toast("Solo se pueden estabilizar clips de video.", "info"); return "error"; }
+  const abort = new AbortController(); stabState.running = { clipId, abort };
+  try {
+    const { analyzeClip, AnalysisCancelled } = await import("./stabilizeAnalyze");
+    const { DEFAULT_STAB_SMOOTH } = await import("@estudio/document");
+    try {
+      const track = await analyzeClip(f.clip, m, onProgress, abort.signal);
+      patchClip(clipId, { stabilize: { track, smooth: DEFAULT_STAB_SMOOTH, crop: true } }, false, "Estabilizar clip");
+      return "ok";
+    } catch (e) {
+      if (e instanceof AnalysisCancelled) return "cancelled";
+      app().toast((e as Error).message || "No se pudo analizar el clip.", "error"); return "error";
+    }
+  } finally { stabState.running = null; }
+}
+export const cancelStabilize = () => stabState.running?.abort.abort();

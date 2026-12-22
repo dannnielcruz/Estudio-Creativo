@@ -8,6 +8,8 @@ import {
 import type { WorkspaceId } from "./workspaces";
 import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
 import { materializeSources, paintState } from "./raster";
+import { modesUsed } from "./recentModes";
+import { isRawFile } from "./rawExt";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
@@ -15,7 +17,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye";
+export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -23,6 +25,8 @@ export interface ToolOptions {
   /** Separación entre sellos (% del tamaño), estabilizador (0..95) y presión de lápiz sobre el tamaño. */
   brushSpacing: number; brushSmoothing: number; brushPressure: boolean;
   eraserSize: number;
+  /** Borrador mágico y de fondo: tolerancia de color (0..128) y, en el mágico, solo píxeles contiguos. */
+  magicTolerance: number; magicContiguous: boolean; bgTolerance: number;
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
   marqueeShape: "rect" | "ellipse"; wandTolerance: number;
@@ -31,7 +35,7 @@ export interface ToolOptions {
   autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
 }
 
-export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean }
+export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean; /** Giro de la vista en grados; no se guarda ni se exporta. */ rot?: number }
 
 /** Estado de interfaz que se conserva por espacio de trabajo. */
 export interface WorkspaceUi { tool: ToolId; view: ViewState }
@@ -52,12 +56,18 @@ interface AppState {
   selMask: Mask | null;
   /** Reglas, guías e imán de Foto (estado de sesión; las guías sí van en el documento). */
   showRulers: boolean;
+  /** Capas elegidas en el panel (Ctrl/⌘ o Mayús + clic). Puede estar desfasada: usa `selectedLayerIds`. */
+  layerSel: string[];
+  setLayerSel(ids: string[]): void;
   /** Cuadrícula de Foto: 0 = oculta, si no el paso en px (también hace de imán). */
   gridSize: number;
+  /** Imán al borde y al centro del lienzo al mover (Foto y Vector); se suelta tirando un poco más. */
+  snapEdges: boolean;
   /** Vista de prueba CMYK (solo en pantalla; no cambia el documento ni la exportación). */
   proofCmyk: boolean;
   setProofCmyk(v: boolean): void;
   setGridSize(n: number): void;
+  setSnapEdges(v: boolean): void;
   setShowRulers(v: boolean): void;
   /** Qué se edita con pincel, borrador y degradado en la capa activa: sus píxeles o su máscara. */
   editTarget: "layer" | "mask";
@@ -103,6 +113,12 @@ interface AppState {
   /** Cierra un arrastre: guarda el estado actual en el historial. */
   endPreview(label: string): void;
   undo(): void; redo(): void; jumpHistory(i: number): void;
+  remote: {
+    apply(doc: StudioDocument, label: string | null, hist?: { labels: string[]; index: number }): void;
+    join(doc: StudioDocument, hist: { labels: string[]; index: number }, ws: WorkspaceId): void;
+    promote(): void;
+    isMirror(): boolean;
+  };
 
   addPaintLayer(): string;
   duplicateActive(): void;
@@ -113,9 +129,31 @@ interface AppState {
   flush(): Promise<void>;
   /** Oculta el aviso de error de guardado; el reintento automático sigue y el aviso vuelve si falla de nuevo. */
   dismissSaveError(): void;
+  /** Cambia el contador de pestañas (se vuelve a leer `tabList()`). */
+  tabsTick: number;
+  /** Pasa a otro documento abierto; el actual queda en su pestaña con su historial. */
+  switchTab(id: string): Promise<void>;
+  /** Cierra una pestaña (el documento ya está guardado en el equipo). */
+  closeTab(id: string): Promise<void>;
 }
 
+/** Documentos abiertos en pestañas: el actual vive en el store; los demás esperan aquí con su historial. */
+interface ParkedDoc { doc: StudioDocument; hist: History<StudioDocument>; activeLayerId: string | null; wsUi: Record<WorkspaceId, WorkspaceUi>; readOnly: AppState["readOnly"]; workspace: WorkspaceId }
+const parked = new Map<string, ParkedDoc>();
+let tabIds: string[] = [];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 let history: History<StudioDocument> | null = null;
+/** Ventana espejo de un proyecto compartido (ADR 0056): no guarda ni lleva el historial; lo pide al anfitrión. */
+let mirrorMode = false;
+/** Puente con la sincronía entre ventanas (multiwin/session.ts). */
+export const syncHooks: {
+  local?: (kind: "commit" | "preview" | "history", label?: string) => void;
+  request?: (op: "undo" | "redo" | { jump: number }) => void;
+  leave?: () => void;
+} = {};
+export const isMirror = () => mirrorMode;
+export const historyInfo = () => ({ labels: history ? history.list.map((e) => e.label) : [], index: history?.position ?? 0 });
 let toastId = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -148,6 +186,7 @@ const storedTheme = (): "light" | "dark" => {
 
 export const useApp = create<AppState>((set, get) => {
   const syncHist = () => {
+    if (mirrorMode) return;
     if (!history) return set({ histLabels: [], histIndex: 0 });
     set({ histLabels: history.list.map((e) => e.label), histIndex: history.position });
     scheduleRelease();
@@ -165,24 +204,47 @@ export const useApp = create<AppState>((set, get) => {
     releaseTimer = setTimeout(() => {
       const docs = history ? history.list.map((e) => e.state) : [];
       const cur = get().doc; if (cur && !docs.includes(cur)) docs.push(cur);
+      for (const p of parked.values()) { for (const e of p.hist.list) docs.push(e.state); if (!docs.includes(p.doc)) docs.push(p.doc); }
       releaseUnused(docs);
     }, 1500);
+  };
+  /** Espera a que lo pendiente esté guardado (el documento que se aparca no debe perder cambios). */
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await get().flush();
+      while (saving) await sleep(40);
+      if (!get().dirty) break;
+    }
+  };
+  /** Deja el documento actual en su pestaña antes de abrir otro. */
+  const parkCurrent = () => {
+    const { doc, activeLayerId, wsUi, readOnly, workspace } = get();
+    if (!doc || !history) return;
+    if (!tabIds.includes(doc.id)) tabIds.push(doc.id);
+    parked.set(doc.id, { doc, hist: history, activeLayerId, wsUi, readOnly, workspace });
+  };
+  const adoptTab = (doc: StudioDocument) => {
+    const cur = get().doc;
+    if (cur && cur.id !== doc.id) parkCurrent();
+    parked.delete(doc.id); // si ya estaba en una pestaña, esta copia la reemplaza
+    if (!tabIds.includes(doc.id)) tabIds.push(doc.id);
+    set({ tabsTick: get().tabsTick + 1 });
   };
   const applyDoc = (doc: StudioDocument) => {
     const active = get().activeLayerId;
     pinDocument(doc);
     const nextActive = active && getLayer(doc, active) ? active : doc.layers.at(-1)?.id ?? null;
     const hasMask = !!(nextActive && getLayer(doc, nextActive)?.mask);
-    set({ doc, dirty: true, activeLayerId: nextActive, ...(hasMask ? {} : { editTarget: "layer" as const }) });
-    scheduleSave();
+    set({ doc, dirty: !mirrorMode, activeLayerId: nextActive, ...(hasMask ? {} : { editTarget: "layer" as const }) });
+    if (!mirrorMode) scheduleSave();
   };
 
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, showRulers: false, gridSize: 0, proofCmyk: false, editTarget: "layer", cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
-      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, eraserSize: 40,
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
@@ -191,7 +253,7 @@ export const useApp = create<AppState>((set, get) => {
       autoSelect: true, cropRatio: "free",
     },
     wsUi: freshWsUi(), histLabels: [], histIndex: 0,
-    recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null,
+    recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null, tabsTick: 0,
 
     setTheme(t) { try { localStorage.setItem("estudio.theme", t); } catch { /* noop */ } set({ theme: t }); },
     goHome() { void get().flush(); set({ screen: "home", recents: getRecents(), toasts: [] }); },
@@ -212,11 +274,13 @@ export const useApp = create<AppState>((set, get) => {
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
     setProofCmyk(v) { set({ proofCmyk: v }); },
     setGridSize(n) { set({ gridSize: Math.max(0, Math.round(n)) }); },
+    setSnapEdges(v) { set({ snapEdges: v }); },
     setShowRulers(v) { set({ showRulers: v }); },
     setSelection(r) { set({ selection: r, selMask: null }); },
     setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },
     setCropRect(r) { set({ cropRect: r }); },
-    setActive(id) { set({ activeLayerId: id, editTarget: id === get().activeLayerId ? get().editTarget : "layer" }); },
+    setLayerSel(ids) { set({ layerSel: ids, activeLayerId: ids.length ? ids[ids.length - 1] : get().activeLayerId }); },
+    setActive(id) { set({ layerSel: id ? [id] : [], activeLayerId: id, editTarget: id === get().activeLayerId ? get().editTarget : "layer" }); },
     toast(text, kind = "info") {
       const id = ++toastId;
       set({ toasts: [...get().toasts, { id, text, kind }] });
@@ -224,7 +288,10 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     newProject(o, ws) {
+      if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       const doc = createDocument(o);
+      if (get().doc) void get().flush(); // el anterior queda guardado en su pestaña
+      adoptTab(doc);
       pinDocument(doc);
       history = new History(doc, "Nuevo proyecto");
       const wsUi = freshWsUi();
@@ -233,7 +300,10 @@ export const useApp = create<AppState>((set, get) => {
       syncHist(); scheduleSave();
     },
     async openDocument(doc, ws, readOnly = null) {
+      if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       await ensureAssets(doc);
+      if (get().doc && get().doc!.id !== doc.id) await settle();
+      adoptTab(doc);
       pinDocument(doc);
       history = new History(doc, "Abrir proyecto");
       clearTimeout(saveTimer);
@@ -241,7 +311,7 @@ export const useApp = create<AppState>((set, get) => {
         activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, selMask: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
-      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc) });
+      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc), modes: modesUsed(doc) });
       await saveProject(doc).catch(() => undefined);
       set({ recents: getRecents() });
     },
@@ -266,6 +336,10 @@ export const useApp = create<AppState>((set, get) => {
       try {
         if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
           await get().openProjectBytes(new Uint8Array(await file.arrayBuffer()));
+        } else if (isRawFile(file)) {
+          (await import("./rawImport")).useRaw.getState().ask(file);
+        } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
+          await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {
           const src = await readFileAsDataURL(file);
           const img = await loadImage(src);
@@ -277,6 +351,7 @@ export const useApp = create<AppState>((set, get) => {
     async importImage(file) {
       const { doc } = get();
       if (!doc) return;
+      if (isRawFile(file)) { (await import("./rawImport")).useRaw.getState().ask(file); return; }
       try {
         const src = await readFileAsDataURL(file);
         const img = await loadImage(src);
@@ -299,19 +374,66 @@ export const useApp = create<AppState>((set, get) => {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
       const next = fn(doc);
-      if (next === doc && history.current === doc) return;
-      history.push(next, label);
+      if (next === doc && (mirrorMode || history.current === doc)) return;
+      if (!mirrorMode) history.push(next, label);
       applyDoc(next); syncHist();
+      syncHooks.local?.("commit", label);
     },
-    preview(fn) { const { doc, readOnly } = get(); if (doc && !readOnly) applyDoc(fn(doc)); },
+    preview(fn) {
+      const { doc, readOnly } = get();
+      if (doc && !readOnly) { applyDoc(fn(doc)); syncHooks.local?.("preview"); }
+    },
     endPreview(label) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
-      history.push(doc, label); syncHist();
+      if (!mirrorMode) history.push(doc, label);
+      syncHist();
+      syncHooks.local?.("commit", label);
     },
-    undo() { if (!get().readOnly && history?.canUndo) { applyDoc(history.undo()); syncHist(); } },
-    redo() { if (!get().readOnly && history?.canRedo) { applyDoc(history.redo()); syncHist(); } },
-    jumpHistory(i) { if (history && !get().readOnly) { applyDoc(history.jump(i)); syncHist(); } },
+    undo() {
+      if (get().readOnly) return;
+      if (mirrorMode) return syncHooks.request?.("undo");
+      if (history?.canUndo) { applyDoc(history.undo()); syncHist(); syncHooks.local?.("history"); }
+    },
+    redo() {
+      if (get().readOnly) return;
+      if (mirrorMode) return syncHooks.request?.("redo");
+      if (history?.canRedo) { applyDoc(history.redo()); syncHist(); syncHooks.local?.("history"); }
+    },
+    jumpHistory(i) {
+      if (!history || get().readOnly) return;
+      if (mirrorMode) return syncHooks.request?.({ jump: i });
+      applyDoc(history.jump(i)); syncHist(); syncHooks.local?.("history");
+    },
+
+    /** Sincronía entre ventanas (ADR 0056): documento y etiquetas que llegan de otra ventana. */
+    remote: {
+      /** Cambio que viene de fuera. `label` = entrada de historial (solo el anfitrión la guarda). */
+      apply(doc, label, hist) {
+        pinDocument(doc);
+        if (label && !mirrorMode && history) history.push(doc, label);
+        applyDoc(doc);
+        if (mirrorMode) { set(hist ? { histLabels: hist.labels, histIndex: hist.index } : {}); return; }
+        syncHist();
+      },
+      /** Entra a un proyecto compartido como espejo. */
+      join(doc, hist, ws) {
+        adoptTab(doc); pinDocument(doc);
+        mirrorMode = true;
+        history = new History(doc, "Sesión compartida");
+        clearTimeout(saveTimer);
+        set({ toasts: [], doc, dirty: false, readOnly: null, screen: "editor", workspace: ws, activeLayerId: doc.layers.at(-1)?.id ?? null,
+          layerSel: [], selection: null, selMask: null, cropRect: null, wsUi: freshWsUi(), histLabels: hist.labels, histIndex: hist.index, saveStatus: "saved" });
+      },
+      /** El anfitrión se fue: esta ventana toma el historial y el guardado. */
+      promote() {
+        const doc = get().doc; if (!doc) return;
+        mirrorMode = false;
+        history = new History(doc, "Sesión compartida");
+        set({ dirty: true }); syncHist(); scheduleSave();
+      },
+      isMirror: () => mirrorMode,
+    },
 
     addPaintLayer() {
       const { doc, activeLayerId } = get();
@@ -349,10 +471,37 @@ export const useApp = create<AppState>((set, get) => {
     },
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
 
+    async switchTab(id) {
+      const cur = get().doc;
+      if (cur?.id === id || !parked.has(id)) return;
+      await settle();
+      const p = parked.get(id); if (!p) return;
+      parkCurrent();
+      parked.delete(id);
+      await ensureAssets(p.doc);
+      pinDocument(p.doc);
+      history = p.hist;
+      clearTimeout(saveTimer);
+      set({ toasts: [], doc: p.doc, dirty: false, readOnly: p.readOnly, screen: "editor", workspace: p.workspace, activeLayerId: p.activeLayerId,
+        layerSel: p.activeLayerId ? [p.activeLayerId] : [], selection: null, selMask: null, cropRect: null, wsUi: p.wsUi, editTarget: "layer", saveStatus: "saved", tabsTick: get().tabsTick + 1 });
+      syncHist();
+    },
+    async closeTab(id) {
+      const cur = get().doc;
+      if (cur?.id === id) {
+        await settle();
+        const i = tabIds.indexOf(id);
+        const next = tabIds[i + 1] ?? tabIds[i - 1];
+        tabIds = tabIds.filter((t) => t !== id);
+        if (next && parked.has(next)) { await get().switchTab(next); parked.delete(id); }
+        else { history = null; clearTimeout(saveTimer); set({ doc: null, dirty: false, screen: "home", selection: null, selMask: null, activeLayerId: null, layerSel: [], recents: getRecents() }); syncHist(); }
+      } else { parked.delete(id); tabIds = tabIds.filter((t) => t !== id); }
+      set({ tabsTick: get().tabsTick + 1 });
+    },
     dismissSaveError() { set({ saveStatus: get().dirty ? "pending" : "saved", saveError: null }); },
     async flush() {
       const { doc, readOnly } = get();
-      if (!doc || readOnly) return;
+      if (!doc || readOnly || mirrorMode) return;
       // No se guarda en medio de un trazo; se reintenta enseguida.
       if (paintState.active) { clearTimeout(saveTimer); saveTimer = setTimeout(() => { void get().flush(); }, 800); return; }
       if (saving) { saveAgain = true; return; }
@@ -366,7 +515,7 @@ export const useApp = create<AppState>((set, get) => {
         await saveProject(doc);
         const t2 = performance.now();
         const thumb = makeThumbnail(doc);
-        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb });
+        upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb, modes: modesUsed(doc) });
         record("autosave:save", t2 - t1); record("autosave:thumb", performance.now() - t2);
         retryAttempt = 0;
         const unchanged = get().doc === doc;
@@ -386,3 +535,18 @@ export const useApp = create<AppState>((set, get) => {
   };
 });
 
+
+/** Capas elegidas en el panel que siguen existiendo; siempre incluye la activa. */
+export function selectedLayerIds(st: { doc: { layers: { id: string }[] } | null; activeLayerId: string | null; layerSel: string[] }): string[] {
+  if (!st.doc) return [];
+  const live = new Set(st.doc.layers.map((l) => l.id));
+  const sel = st.layerSel.filter((id) => live.has(id));
+  if (st.activeLayerId && live.has(st.activeLayerId) && !sel.includes(st.activeLayerId)) return [st.activeLayerId];
+  return sel;
+}
+
+/** Pestañas abiertas (la actual con su nombre vivo). Se relee al cambiar `tabsTick` o el documento. */
+export function tabList(): { id: string; name: string }[] {
+  const cur = useApp.getState().doc;
+  return tabIds.filter((id) => id === cur?.id || parked.has(id)).map((id) => ({ id, name: id === cur?.id ? cur.name : parked.get(id)!.doc.name }));
+}

@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { copyOnDrop } from "../../dragMods";
+import { useRef, useState } from "react";
 import {
   addColorStyle, addEffectStyle, addMode, addPage, colorIn, removeMode, renameMode, setActiveMode, setColorInMode, tokensCss, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
-  updateColorStyle, nodesUsingStyle, renameComponent, type Harmony, type LNode, type UiNode, type UiData,
+  updateColorStyle, nodesUsingStyle, renameComponent, ensureLibraryId, buildLibrary, parseLibrary, importLibrary, type Harmony, type LNode, type UiNode, type UiData,
 } from "@estudio/document";
 import { findIn } from "../../uiGeometry";
+import { pickFiles, saveFile } from "../../platform";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
-import { commitUi, createComponentFromSelection, getUi, layoutPage, patchSelection } from "../../uiActions";
+import { commitUi, createComponentFromSelection, dropNode, getUi, layoutPage, patchSelection } from "../../uiActions";
 import { HistoryPanel, Section } from "../Panels";
 import { UiIcon } from "./UiIcon";
 import { ColorField } from "./fields";
@@ -47,6 +49,7 @@ function LayersTree() {
   const doc = useApp((s) => s.doc)!; const ui = doc.ui!; const { pageId, sel } = useUi();
   const layouts = layoutPage(ui, pageId!);
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  const dragRid = useRef<string | null>(null);
   const toggle = (id: string) => setClosed((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const click = (e: React.MouseEvent, id: string) => { const s = useUi.getState().sel; useUi.getState().setSel(e.shiftKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]); };
   const flag = (id: string, key: "visible" | "locked", label: string) => commitUi(label, (u) => ({ ...u, nodes: { ...u.nodes, [id]: { ...u.nodes[id], [key]: !u.nodes[id][key] } } }));
@@ -59,8 +62,10 @@ function LayersTree() {
     return (
       <li key={rid} className="tree-item">
         <div className={"tree-row" + (sel.includes(rid) ? " on" : "") + (n.componentId || n.instanceOf ? " comp" : "") + (!n.visible ? " dim" : "")} style={{ paddingLeft: 6 + depth * 14 }} onClick={(e) => click(e, rid)}
+          draggable={!!real} onDragStart={() => { dragRid.current = rid; }} onDragOver={(e) => { if (real && dragRid.current) e.preventDefault(); }}
+          onDrop={(e) => { const from = dragRid.current; dragRid.current = null; if (real && from) dropNode(from, rid, copyOnDrop(e)); }}
           onMouseEnter={() => useUi.getState().setHover(rid)} onMouseLeave={() => useUi.getState().setHover(null)} data-layer={rid}>
-          <button className={"tw" + (kids.length ? "" : " empty")} onClick={(e) => { e.stopPropagation(); toggle(rid); }}><span style={{ transform: closed.has(rid) ? "none" : "rotate(90deg)", display: "inline-flex" }}><UiIcon name="chevron" size={12} /></span></button>
+          <button className={"tw" + (kids.length ? "" : " empty")} aria-label={closed.has(rid) ? "Desplegar" : "Plegar"} aria-hidden={!kids.length || undefined} tabIndex={kids.length ? undefined : -1} onClick={(e) => { e.stopPropagation(); toggle(rid); }}><span style={{ transform: closed.has(rid) ? "none" : "rotate(90deg)", display: "inline-flex" }}><UiIcon name="chevron" size={12} /></span></button>
           <UiIcon name={icon} size={14} /><span className="lname">{n.name}</span>
           {real && <>
             <button className={"icon-btn sm" + (n.visible ? " hide-until-hover" : " lit")} title={n.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); flag(id, "visible", "Visibilidad"); }}><UiIcon name={n.visible ? "eyeOn" : "eyeOff"} size={13} /></button>
@@ -106,7 +111,43 @@ function ComponentsList() {
         ))}
       </ul>
       {void renameComponent}
+      <LibraryActions />
     </Section>
+  );
+}
+
+/** Publicar los componentes y estilos como biblioteca (.estudio-lib) e importarla en otros proyectos. */
+function LibraryActions() {
+  const doc = useApp((s) => s.doc)!; const ui = doc.ui!; const toast = useApp((s) => s.toast);
+  const imported = [...new Set(Object.values(ui.components).filter((c) => c.source).map((c) => c.source!.lib))].length;
+  const publish = async () => {
+    const withId = ensureLibraryId(ui);
+    if (withId !== ui) commitUi("Identidad de biblioteca", (u) => ensureLibraryId(u));
+    const lib = buildLibrary(withId, doc.assets, doc.name || "Biblioteca");
+    if (!lib || !lib.components.length) { toast("Crea al menos un componente propio para publicar una biblioteca.", "error"); return; }
+    const blob = new Blob([JSON.stringify(lib)], { type: "application/json" });
+    if (await saveFile({ blob, defaultName: `${doc.name || "biblioteca"}.estudio-lib`, filterName: "Biblioteca de Estudio Creativo", extensions: ["estudio-lib", "json"] }))
+      toast(`Biblioteca publicada: ${lib.components.length} componentes y ${lib.styles.colors.length + lib.styles.texts.length + lib.styles.effects.length} estilos.`);
+  };
+  const load = async () => {
+    const [f] = await pickFiles(".estudio-lib,.json"); if (!f) return;
+    let lib; try { lib = parseLibrary(JSON.parse(await f.text())); } catch { lib = null; }
+    if (!lib) { toast("Ese archivo no es una biblioteca válida (o es de una versión más nueva).", "error"); return; }
+    let msg = "";
+    useApp.getState().commit("Importar biblioteca", (d) => {
+      if (!d.ui) return d; const r = importLibrary(d.ui, lib!);
+      const assets = { ...d.assets }; for (const [id, a] of Object.entries(r.assets)) if (!assets[id]) assets[id] = a;
+      msg = `«${lib!.name}»: ${r.added} componentes nuevos, ${r.updated} actualizados${r.styles ? `, ${r.styles} estilos` : ""}.`;
+      return { ...d, assets, ui: r.ui };
+    });
+    if (msg) toast(msg);
+  };
+  return (
+    <div className="btn-row wrap" data-testid="ui-library">
+      <button className="btn sm" onClick={() => void publish()} title="Guarda tus componentes y estilos en un archivo para usarlos en otros proyectos" data-act="lib-publish">Publicar biblioteca</button>
+      <button className="btn sm" onClick={() => void load()} title="Trae componentes y estilos de otro proyecto; si ya los tienes, se actualizan" data-act="lib-import">Importar biblioteca</button>
+      {imported > 0 && <span className="hint small">{imported} {imported === 1 ? "biblioteca importada" : "bibliotecas importadas"}</span>}
+    </div>
   );
 }
 

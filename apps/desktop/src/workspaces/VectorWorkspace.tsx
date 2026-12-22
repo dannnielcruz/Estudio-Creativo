@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { VectorToolbar } from "../components/VectorToolbar";
 import { VectorOptions } from "../components/VectorOptions";
 import { VectorCanvas } from "../components/VectorCanvas";
+import { VectorSymbols } from "../components/VectorSymbols";
 import { VectorAppearance, VectorArtboards, VectorEffects, VectorLayers, VectorText, VectorTransform } from "../components/VectorPanels";
 import { HistoryPanel } from "../components/Panels";
 import { useApp } from "../store";
@@ -27,6 +28,7 @@ export function VectorWorkspace() {
           <VectorEffects />
           <VectorTransform />
           <VectorArtboards />
+          <VectorSymbols />
           <HistoryPanel />
         </aside>
       </div>

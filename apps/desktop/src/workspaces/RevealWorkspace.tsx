@@ -1,12 +1,21 @@
+import { useViewCommands, zoomAroundCenter } from "../viewBus";
+import { useTouchNav } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
+import { revealGestures } from "../touch/adapters";
+import { appViewAdapter } from "../touch/adapters";
+import { sideways, wheelDelta, zoomFactor } from "../wheel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
+import { CATALOG_LABELS, catalogPhotos, filterPhotos, metaOf, addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { useDevelop } from "../developStore";
 import { createCanvas, ensureAssets, getBitmap, onBitmapLoaded } from "../render";
 import { developInto, developLayerInto, histogramOf } from "../develop";
 import { RevealSidebar } from "../components/RevealPanels";
+import { flag, rate } from "../components/CatalogPanel";
+import { matches } from "../shortcuts/keys";
 import { Icon } from "../components/Icon";
 import { pickFiles } from "../platform";
+import { RAW_ACCEPT } from "../rawExt";
 
 const isImageLayer = (l: { kind: string; assetId?: string | null }): l is RasterLayer => l.kind === "raster" && !!(l as RasterLayer).assetId;
 
@@ -31,6 +40,8 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
   const view = wsUi.revelado.view;
   const compare = useDevelop((s) => s.compare); const split = useDevelop((s) => s.split); const setSplit = useDevelop((s) => s.setSplit);
   const vp = useRef<HTMLDivElement>(null);
+  useTouchNav(vp, appViewAdapter);
+  useTouchGestures(vp, revealGestures);
   const after = useRef<HTMLCanvasElement>(null), before = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0); const histTimer = useRef(0);
   const [held, setHeld] = useState(false);
@@ -45,6 +56,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     const z = Math.min((el.clientWidth - 60) / W, (el.clientHeight - 128) / H, 4);
     setView({ zoom: z, panX: (el.clientWidth - W * z) / 2, panY: (el.clientHeight - 48 - H * z) / 2, fitted: true });
   }, [W, H, setView]);
+  useViewCommands((op) => { if (op === "fit") fit(); else if (vp.current) zoomAroundCenter(vp.current, op); });
   useEffect(() => { if (view.fitted) fit(); }, [layer.id, W, H, fit]);  
   useEffect(() => {
     const ro = new ResizeObserver(() => { if (useApp.getState().wsUi.revelado.view.fitted) fit(); });
@@ -81,11 +93,11 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const st = useApp.getState(); const v = st.wsUi.revelado.view; const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey || !e.shiftKey) {
-        const z = Math.min(32, Math.max(0.05, v.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.003)))); const k = z / v.zoom;
+      if (e.ctrlKey || e.metaKey || !sideways(e)) {
+        const z = Math.min(32, Math.max(0.05, v.zoom * zoomFactor(e))); const k = z / v.zoom;
         const cx = e.clientX - r.left, cy = e.clientY - r.top;
         st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
-      } else st.setView({ panX: v.panX - e.deltaY, panY: v.panY - e.deltaX, fitted: false });
+      } else { const [dx, dy] = wheelDelta(e); st.setView({ panX: v.panX - dx, panY: v.panY - dy, fitted: false }); }
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
@@ -136,17 +148,19 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
       {mode === "split" && (
         <div className="rv-split" onPointerDown={(e) => e.stopPropagation()}><input type="range" min={2} max={98} value={split} onChange={(e) => setSplit(+e.target.value)} aria-label="Posición del antes y después" /></div>
       )}
-      <div className="statusbar">
+      <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{W} × {H} px</span><span className="grow" />
         <button className="link" onClick={fit}>Ajustar</button>
         <button className="link" onClick={() => { const el = vp.current!; setView({ zoom: 1, panX: (el.clientWidth - W) / 2, panY: (el.clientHeight - H) / 2, fitted: false }); }}>100%</button>
+        <button className="link" onClick={() => vp.current && zoomAroundCenter(vp.current, "out")}>−</button>
         <b>{Math.round(view.zoom * 100)}%</b>
+        <button className="link" onClick={() => vp.current && zoomAroundCenter(vp.current, "in")}>+</button>
       </div>
     </div>
   );
 }
 
-function Thumb({ layer, active, onClick }: { layer: RasterLayer; active: boolean; onClick(): void }) {
+function Thumb({ layer, active, selected, onClick }: { layer: RasterLayer; active: boolean; selected: boolean; onClick(e: React.MouseEvent): void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [, bump] = useState(0);
   useEffect(() => onBitmapLoaded(() => bump((n) => n + 1)), []);
@@ -161,9 +175,17 @@ function Thumb({ layer, active, onClick }: { layer: RasterLayer; active: boolean
     c.width = out.width; c.height = out.height; c.getContext("2d")!.drawImage(out, 0, 0);
   }, [bmp, key]);  
   const edited = !!layer.adjustments && !isNeutral(layer.adjustments);
+  const meta = metaOf(layer);
   return (
-    <button className={"film-thumb" + (active ? " on" : "")} onClick={onClick} title={layer.name} data-layer={layer.id}>
+    <button className={"film-thumb" + (active ? " on" : "") + (selected ? " sel" : "") + (meta.flag === "reject" ? " rej" : "")} onClick={onClick} title={layer.name} data-layer={layer.id} data-rating={meta.rating ?? 0} data-flag={meta.flag ?? ""} aria-pressed={selected}>
       <canvas ref={ref} />{edited && <i className="film-dot" title="Con ajustes de revelado" />}
+      {(meta.rating || meta.flag || meta.label) && (
+        <b className="film-meta">
+          {meta.flag === "pick" && <i title="Elegida">⚑</i>}{meta.flag === "reject" && <i title="Rechazada">✕</i>}
+          {meta.rating ? <i className="stars">{"★".repeat(meta.rating)}</i> : null}
+          {meta.label && <i className="lbl" style={{ background: CATALOG_LABELS.find((l) => l.id === meta.label)?.color }} />}
+        </b>
+      )}
       <span>{layer.name}</span>
     </button>
   );
@@ -174,8 +196,31 @@ export function RevealWorkspace() {
   const compare = useDevelop((s) => s.compare); const setCompare = useDevelop((s) => s.setCompare);
   const clipboard = useDevelop((s) => s.clipboard);
   const [hist, setHist] = useState<Histogram | null>(null);
+  const filter = useDevelop((s) => s.filter); const catSel = useDevelop((s) => s.catSel);
   const images = useMemo(() => (doc ? doc.layers.filter(isImageLayer) : []), [doc]);
   const layer = images.find((l) => l.id === activeId) ?? images.at(-1);
+  // La tira muestra las que pasan el filtro; la foto activa se ve siempre para no perder el lugar.
+  const shown = useMemo(() => { const ok = new Set(filterPhotos(catalogPhotos(doc ?? { layers: [] } as never), filter).map((l) => l.id)); return images.filter((l) => ok.has(l.id) || l.id === layer?.id); }, [images, filter, doc, layer?.id]);
+  const anchor = useRef<string | null>(null);
+  const clickThumb = (e: React.MouseEvent, l: RasterLayer) => {
+    const st = useDevelop.getState(); const cur = st.catSel;
+    if (e.shiftKey && layer) {
+      const a = shown.findIndex((x) => x.id === (anchor.current ?? layer.id)), b = shown.findIndex((x) => x.id === l.id);
+      st.setCatSel(shown.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id));
+    } else if (e.metaKey || e.ctrlKey) {
+      const base = cur.length ? cur : layer ? [layer.id] : [];
+      st.setCatSel(base.includes(l.id) ? base.filter((x) => x !== l.id) : [...base, l.id]); anchor.current = l.id;
+    } else { anchor.current = l.id; st.setCatSel([]); useApp.setState({ activeLayerId: l.id }); }
+    if (e.shiftKey || e.metaKey || e.ctrlKey) useApp.setState({ activeLayerId: l.id });
+  };
+  useEffect(() => { // atajos del catálogo: 0–5 valoran, P elegida, X rechazada, U sin marca
+    const on = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.matches?.("input,textarea,select,[contenteditable=true]")) return;
+      for (let n = 0; n <= 5; n++) if (matches(e, String(n))) { e.preventDefault(); rate(n || null); return; }
+      if (matches(e, "p")) { e.preventDefault(); flag("pick"); } else if (matches(e, "x")) { e.preventDefault(); flag("reject"); } else if (matches(e, "u")) { e.preventDefault(); flag(null); }
+    };
+    window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
+  }, []);
 
   useEffect(() => { if (doc) void ensureAssets(doc); }, [doc]);
   useEffect(() => { if (layer && layer.id !== activeId) useApp.setState({ activeLayerId: layer.id }); }, [layer?.id]);  
@@ -190,7 +235,7 @@ export function RevealWorkspace() {
     app.commit("Aplicar ajustes a todas", (d) => images.reduce((acc, l) => setLayerAdjustments(acc, l.id, a), d));
     app.toast(`Ajustes aplicados a ${images.length} foto${images.length === 1 ? "" : "s"}`);
   };
-  const importPhoto = async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); };
+  const importPhoto = async () => { const f = await pickFiles("image/*," + RAW_ACCEPT, true); for (const x of f) await useApp.getState().importImage(x); };
   const edited = !!layer?.adjustments && !isNeutral(layer.adjustments);
 
   return (
@@ -225,7 +270,7 @@ export function RevealWorkspace() {
             </div>
           )}
           <div className="filmstrip" aria-label="Fotos del proyecto">
-            {images.map((l) => <Thumb key={l.id} layer={l} active={l.id === layer?.id} onClick={() => useApp.setState({ activeLayerId: l.id })} />)}
+            {shown.map((l) => <Thumb key={l.id} layer={l} active={l.id === layer?.id} selected={catSel.includes(l.id)} onClick={(e) => clickThumb(e, l)} />)}
             <button className="film-add" onClick={importPhoto} title="Importar fotos"><Icon name="plus" size={20} /></button>
           </div>
         </div>

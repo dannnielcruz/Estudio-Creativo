@@ -1,0 +1,41 @@
+# Estudio en Android (tablet con S Pen)
+
+Pensado para la Galaxy Tab S9 Ultra (arm64). Decisiones en [ADR 0053](adr/0053-android-tablet-s-pen.md).
+
+## Qué hace en la tablet
+
+- **S Pen**: presión en el pincel; **botón lateral = mover la vista** (Foto, Vector, UI/Web); extremo borrador (si el lápiz lo tiene) borra; **inclinación**: con el botón «✎∠» del dock, el trazo se ensancha con el lápiz tumbado.
+- **Rechazo de palma**: mientras el lápiz está cerca de la pantalla (y 0,7 s después) los toques se ignoran; también los contactos muy anchos.
+- **Dedos**: un dedo mueve la vista (o usa la herramienta si cambias «Dedo: herramienta» en el dock); dos dedos mueven y hacen zoom con pellizco; **toque con dos dedos = deshacer, con tres = rehacer**.
+- Botones y controles más grandes cuando la pantalla es táctil; sin selección de texto ni menú de pulsación larga sobre el lienzo.
+- Teclado Bluetooth: los atajos funcionan igual que en escritorio.
+
+## Compilar el APK
+
+Requisitos: JDK 17, Android SDK y NDK (`ANDROID_HOME`, `NDK_HOME`), Rust y pnpm.
+
+```bash
+pnpm android:build            # APK de depuración arm64 (firmado con la llave de depuración, solo para instalar a mano)
+adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite «orígenes desconocidos»)
+```
+
+`pnpm android:setup` solo prepara el proyecto Gradle (`src-tauri/gen/android`).
+
+**Sin instalar nada**: Actions → «APK de Android (prueba)» → Run workflow (≈ 15–25 min de Linux, unos US$0,10–0,20) y descarga el artefacto `estudio-android-debug`.
+
+**Release firmado** (Play Store o distribución propia): crea tu llave con `keytool -genkey -v -keystore estudio.jks -alias estudio -keyalg RSA -keysize 2048 -validity 10000`, guarda `keystore.properties` en `gen/android` (fuera de git) y corre `pnpm android:build --release`. La llave es tuya: sin ella no se pueden publicar actualizaciones.
+
+## Límites de la primera versión
+
+- Sin cuentas de nube por OAuth (el navegador por bucle local no existe en Android): abre y guarda con el selector de archivos del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app.
+- Las llaves de IA se guardan solo mientras la app está abierta.
+- Abrir un `.estudio` desde el explorador con un toque no está conectado todavía.
+- Motion y Video no tienen gestos propios en la línea de tiempo (sí el lápiz y el dedo como puntero).
+
+## Actualizaciones automáticas ([ADR 0058](adr/0058-actualizacion-automatica-android.md))
+
+Cada release (`Publicar versión`) compila también el APK firmado y lo publica junto a los instaladores de Mac y Windows, con `android-latest.json`. La app en la tablet busca 8 s después de abrir, descarga en segundo plano y muestra «Versión X disponible · Instalar». Al tocar Instalar guarda el proyecto y Android instala encima (sin pantalla extra en Android 12+ si la app instaló la versión anterior; si no, confirma una vez). También: buscador → «Buscar actualizaciones».
+
+**Una sola vez (Dani):** crear la llave con `bash scripts/android/make-keystore.sh` (necesita Java; deja `~/estudio-android-firma/secretos.txt`) y pegar sus 4 líneas como secretos del repositorio (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. **Guarda copia del `.jks` y las contraseñas**: sin ellas no hay actualizaciones. Usa la variable `RELEASES_REPO` y el token `RELEASES_REPO_TOKEN` ya configurados para Mac y Windows.
+
+**Primera vez:** el APK de depuración (llave distinta) no puede actualizarse a uno firmado: desinstálalo e instala el primero firmado (exporta antes tus proyectos). Desde entonces, todo es automático.

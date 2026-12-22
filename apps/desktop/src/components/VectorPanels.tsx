@@ -1,16 +1,20 @@
-import { useState } from "react";
+import { xferDragEnd } from "../multiwin/xfer";
+import { BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
+import { bounceRow } from "../chrome/bounce";
+import { copyOnDrop } from "../dragMods";
+import { useRef, useState } from "react";
 import {
-  addArtboard, defaultGradient, isGradient, setPathStyle, updateArtboard, removeArtboard,
-  updateLayer, type Gradient, type Paint, type PathLayer,
+  addArtboard, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  updateLayer, type Gradient, type Pattern, type PatternKind, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
-import { FxSection, Section, TextControls } from "./Panels";
+import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
-  alignSelection, distributeSelection, duplicateSelection, deleteSelection, exportSvgFile, flipSelection, moveSelectionTo, reorderSelection,
+  alignSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, exportPdfFile, flipSelection, moveSelectionTo, reorderSelection,
   resizeSelection, rotateSelection, selectIds, selectionBox, selectedLayers,
 } from "../vectorActions";
 
@@ -20,6 +24,7 @@ export function VectorLayers() {
   const doc = useApp((s) => s.doc); const patchLayer = useApp((s) => s.patchLayer);
   const sel = useVector((s) => s.sel);
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
+  const dragId = useRef<string | null>(null);
   if (!doc) return null;
   const list = [...doc.layers].reverse();
   const click = (e: React.MouseEvent, id: string) => {
@@ -39,13 +44,15 @@ export function VectorLayers() {
       <ul className="layers" data-testid="vector-layers" ref={flip}>
         {list.length === 0 && <li className="empty">Aún no hay objetos. Dibuja con la pluma (P) o con una forma (U), o importa un SVG.</li>}
         {list.map((l) => (
-          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)}>
+          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable
+            onDragStart={() => { dragId.current = l.id; }} onDragEnd={(e) => void xferDragEnd(e, sel.includes(l.id) ? sel : [l.id])} onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { const from = dragId.current; dragId.current = null; if (from) { dropLayer(from, l.id, copyOnDrop(e)); bounceRow(from); } }}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>
             <span className={"kind " + l.kind}>{KIND_GLYPH[l.kind]}</span>
             <span className="lname">{l.name}</span>
-            {l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
+            {l.kind === "path" && l.symbol ? <span className="tag" title="Instancia de un símbolo">símbolo</span> : l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
             <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear"); }}>
               <Icon name="lock" size={14} />
             </button>
@@ -66,8 +73,10 @@ const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "d
 function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
 }) {
-  const mode = paint === null ? "none" : isGradient(paint) ? "gradient" : "solid";
+  const pat = paint && typeof paint !== "string" && paint.type === "pattern" ? paint : null;
+  const mode = paint === null ? "none" : pat ? "pattern" : isGradient(paint) ? "gradient" : "solid";
   const g = isGradient(paint) ? paint : null;
+  const setP = (patch: Partial<Pattern>, live = true) => onChange({ ...(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color)), ...patch }, live);
   const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
   return (
     <div className="paint" data-paint={label}>
@@ -77,6 +86,7 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
           <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
           <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g?.stops[0].color ?? "#6d5efc", false)}>Sólido</button>
           {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
+          {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
         </div>
       </div>
       {mode === "solid" && (
@@ -85,14 +95,29 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
           <BrandDots current={paint as string} onPick={(c) => { onChange(c, false); }} />
         </>
       )}
+      {pat && (
+        <div className="grad" data-testid="pattern-editor">
+          <div className="grad-bar" style={{ background: pat.bg ?? "transparent", backgroundImage: `repeating-linear-gradient(${pat.angle + 45}deg, ${pat.fg} 0 3px, transparent 3px 8px)` }} />
+          <div className="row">
+            <select value={pat.kind} onChange={(e) => setP({ kind: e.target.value as PatternKind }, false)} aria-label="Tipo de motivo">
+              {PATTERN_KINDS.map((k) => <option key={k} value={k}>{PATTERN_LABELS[k]}</option>)}
+            </select>
+          </div>
+          <label className="opt">Color<input type="color" value={pat.fg} onChange={(e) => setP({ fg: e.target.value })} onBlur={onDone} aria-label="Color del motivo" /></label>
+          <label className="opt">Fondo<input type="color" value={pat.bg ?? "#ffffff"} onChange={(e) => setP({ bg: e.target.value })} onBlur={onDone} aria-label="Color de fondo del motivo" />
+            <button className="btn sm" onClick={() => setP({ bg: pat.bg ? null : "#ffffff" }, false)}>{pat.bg ? "Transparente" : "Con fondo"}</button></label>
+          <label className="opt grow">Tamaño<input type="range" min={4} max={160} value={pat.size} onChange={(e) => setP({ size: +e.target.value })} onPointerUp={onDone} aria-label="Tamaño del motivo" /><b>{pat.size}px</b></label>
+          <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={pat.angle} onChange={(e) => setP({ angle: +e.target.value })} onPointerUp={onDone} aria-label="Ángulo del motivo" /><b>{pat.angle}°</b></label>
+        </div>
+      )}
       {g && (
         <div className="grad">
           <div className="grad-bar" style={{ background: gradCss(g) }} />
           <div className="row">
             <select value={g.type} onChange={(e) => setG({ type: e.target.value as Gradient["type"] }, false)} aria-label="Tipo de degradado">
-              <option value="linear">Lineal</option><option value="radial">Radial</option>
+              <option value="linear">Lineal</option><option value="radial">Radial</option><option value="conic">Cónico</option>
             </select>
-            {g.type === "linear" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
+            {g.type !== "radial" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
           </div>
           {g.stops.map((s, i) => (
             <div className="row stop" key={i}>
@@ -108,9 +133,36 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   );
 }
 
+const PATTERN_LABELS: Record<PatternKind, string> = { dots: "Puntos", stripes: "Rayas", grid: "Cuadrícula", checker: "Ajedrez", zigzag: "Zigzag", diamonds: "Rombos" };
+
 function gradCss(g: Gradient): string {
   const stops = [...g.stops].sort((a, b) => a.offset - b.offset).map((s) => `${s.color} ${Math.round(s.offset * 100)}%`).join(", ");
+  if (g.type === "conic") return `conic-gradient(from ${g.angle}deg, ${stops})`;
   return g.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(${g.angle + 90}deg, ${stops})`;
+}
+
+function BrushControls({ brush, apply, done }: { brush?: PathBrush; apply: (p: Partial<PathLayer>, label: string, live: boolean) => void; done: (l: string) => () => void }) {
+  const set = (patch: Partial<PathBrush>, live = true) => apply({ brush: { ...(brush ?? defaultBrush()), ...patch } }, "Pincel", live);
+  if (!brush) return <div className="opt-line"><span>Pincel</span><div className="seg sm"><button data-act="brush-on" onClick={() => apply({ brush: defaultBrush() }, "Pincel de arte", false)}>Pincel de arte…</button></div></div>;
+  const slider = (label: string, key: "size" | "spacing" | "scatter" | "sizeJitter" | "rotateJitter", min: number, max: number, unit: string) => (
+    <label className="opt">{label}<input type="range" min={min} max={max} value={brush[key]} onChange={(e) => set({ [key]: +e.target.value })} onPointerUp={done("Pincel")} /><b>{brush[key]}{unit}</b></label>
+  );
+  return (
+    <>
+      <div className="opt-line"><span>Pincel</span><div className="seg sm"><button data-act="brush-off" onClick={() => apply({ brush: undefined }, "Quitar pincel", false)}>Quitar</button>
+        <button onClick={() => set({ seed: Math.floor(Math.random() * 99999) }, false)}>Otra tirada</button></div></div>
+      <div className="seg sm" data-testid="brush-shapes">{BRUSH_SHAPES.map((b) => <button key={b.id} className={brush.shape === b.id ? "on" : ""} onClick={() => set({ shape: b.id }, false)}>{b.label}</button>)}</div>
+      {slider("Tamaño", "size", 2, 80, "px")}
+      {slider("Separación", "spacing", 10, 400, "%")}
+      {slider("Dispersión", "scatter", 0, 60, "px")}
+      {slider("Variar tamaño", "sizeJitter", 0, 100, "%")}
+      {slider("Variar giro", "rotateJitter", 0, 180, "°")}
+      <div className="opt-line"><span>Giro</span><div className="seg sm">
+        <button className={brush.follow ? "on" : ""} onClick={() => set({ follow: true }, false)}>Sigue el trazo</button>
+        <button className={!brush.follow ? "on" : ""} onClick={() => set({ follow: false }, false)}>Fijo</button></div></div>
+      <div className="opt-line"><span>Afinado</span><div className="seg sm">{([["none", "Ninguno"], ["end", "Al final"], ["both", "Ambos"]] as const).map(([id, t]) => <button key={id} className={brush.taper === id ? "on" : ""} onClick={() => set({ taper: id }, false)}>{t}</button>)}</div></div>
+    </>
+  );
 }
 
 export function VectorAppearance() {
@@ -129,9 +181,13 @@ export function VectorAppearance() {
     if (live) preview((d) => setPathStyle(d, ids, patch)); else commit(label, (d) => setPathStyle(d, ids, patch));
   };
   const done = (label: string) => () => { if (ids.length) endPreview(label); };
+  // La opacidad vale para cualquier objeto seleccionado (trazados, formas y texto).
+  const allSel = doc ? selectedLayers(doc, v.sel) : [];
+  const opNow = allSel.length ? allSel[allSel.length - 1].opacity : cur.opacity;
+  const setOpacity = (o: number) => { if (allSel.length) preview((d) => allSel.reduce((acc, l) => updateLayer(acc, l.id, { opacity: o }), d)); };
   if (!doc) return null;
   return (
-    <Section title={ids.length ? "Apariencia" : "Estilo de objetos nuevos"}>
+    <Section title={allSel.length ? "Apariencia" : "Estilo de objetos nuevos"}>
       <PaintEditor label="Relleno" paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
       <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
       {cur.stroke && (
@@ -144,14 +200,17 @@ export function VectorAppearance() {
           {cur.join === "miter" && <label className="opt">Límite de punta<input type="range" min={1} max={20} value={cur.miterLimit} onChange={(e) => apply({ miterLimit: +e.target.value }, "Límite de punta", true)} onPointerUp={done("Límite de punta")} /><b>{cur.miterLimit}</b></label>}
         </>
       )}
+      {allSel.length > 0 && (
+        <label className="opt">Opacidad<input type="range" min={0} max={100} data-testid="vec-opacity" value={Math.round(opNow * 100)} onChange={(e) => setOpacity(+e.target.value / 100)} onPointerUp={() => { if (allSel.length) endPreview("Opacidad"); }} /><b>{Math.round(opNow * 100)}%</b></label>
+      )}
       {ids.length > 0 && (
         <>
           <div className="opt-line"><span>Relleno de huecos</span><div className="seg sm">
             <button className={cur.fillRule === "nonzero" ? "on" : ""} onClick={() => apply({ fillRule: "nonzero" }, "Regla de relleno", false)}>Todo</button>
             <button className={cur.fillRule === "evenodd" ? "on" : ""} onClick={() => apply({ fillRule: "evenodd" }, "Regla de relleno", false)}>Con huecos</button></div></div>
-          <label className="opt">Opacidad<input type="range" min={0} max={100} value={Math.round(cur.opacity * 100)} onChange={(e) => apply({ opacity: +e.target.value / 100 }, "Opacidad", true)} onPointerUp={done("Opacidad")} /><b>{Math.round(cur.opacity * 100)}%</b></label>
         </>
       )}
+      {main && cur.stroke && <BrushControls brush={main.brush} apply={apply} done={done} />}
       {!ids.length && <p className="hint">Se aplica a lo que dibujes después. Selecciona un objeto para editar el suyo.</p>}
     </Section>
   );
@@ -183,6 +242,7 @@ export function VectorEffects() {
         <p className="hint">El objeto solo se ve dentro de la forma del que tiene debajo. Se exporta a PNG y JPG; el SVG no la incluye todavía.</p>
       </Section>
       <FxSection l={l} />
+      <RepeaterSection l={l} />
     </>
   );
 }
@@ -273,6 +333,7 @@ export function VectorArtboards() {
           </div>
           <div className="btn-row">
             <button className="btn sm" onClick={() => exportSvgFile(ab.id)}><Icon name="download" size={14} /> SVG de esta mesa</button>
+            <button className="btn sm" onClick={() => exportPdfFile(ab.id)}><Icon name="download" size={14} /> PDF de esta mesa</button>
             <button className="btn sm" disabled={doc.artboards.length <= 1} onClick={() => { commit("Eliminar mesa", (d) => removeArtboard(d, ab.id)); setArtboard(null); }}><Icon name="trash" size={14} /> Eliminar</button>
           </div>
         </>

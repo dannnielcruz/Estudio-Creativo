@@ -1,20 +1,42 @@
-import { useEffect, useRef } from "react";
-import { formatTimecode, getVideo, projectDuration } from "@estudio/document";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { computeScopes, formatTimecode, getVideo, projectDuration, type ScopeData } from "@estudio/document";
 import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
 import { Icon } from "../components/Icon";
+import { useTouchNav, type NavAdapter, type View } from "../touch/touchNav";
+import { useTouchGestures } from "../touch/gestures";
 
 export function Preview() {
   const doc = useApp((s) => s.doc)!;
   const ref = useRef<HTMLCanvasElement>(null);
   const v = getVideo(doc);
+  const [scopesOn, setScopesOn] = useState(false);
   const empty = v.tracks.every((t) => t.clips.length === 0);
+  // Gestos de la vista previa: pellizco = zoom, dos dedos o un dedo = desplazar, doble toque = ajustar, 2/3 dedos = deshacer/rehacer.
+  const screen = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<View>({ zoom: 1, panX: 0, panY: 0 });
+  const [view, setView] = useState<View>(viewRef.current);
+  const adapter = useMemo<NavAdapter>(() => ({
+    get: () => viewRef.current,
+    set: (n) => {
+      const z = Math.min(8, Math.max(1, n.zoom));
+      const el = screen.current; const w = el?.clientWidth ?? 0, h = el?.clientHeight ?? 0;
+      // Sin zoom no hay desplazamiento; con zoom, la imagen no puede salirse del marco.
+      const v = z <= 1 ? { zoom: 1, panX: 0, panY: 0 } : { zoom: z, panX: Math.min(0, Math.max(w - w * z, n.panX)), panY: Math.min(0, Math.max(h - h * z, n.panY)) };
+      viewRef.current = v; setView(v);
+    },
+    onTap: (n) => { const s = useApp.getState(); if (n === 2) s.undo(); else if (n === 3) s.redo(); },
+  }), []);
+  useTouchNav(screen, adapter);
+  useTouchGestures(screen, useMemo(() => ({ onDouble: () => adapter.set({ zoom: 1, panX: 0, panY: 0 }) }), [adapter]));
   useEffect(() => { player.attach(ref.current); player.refresh(); return () => player.attach(null); }, []);
   // Cambios de documento (deshacer/rehacer u otros espacios) redibujan el cuadro actual.
   useEffect(() => { if (!player.playing) player.refresh(); }, [doc.timeline.tracks, doc.width, doc.height]);
   return (
     <div className="vid-preview">
-      <div className="vid-screen" style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
+      <button className={`vbtn vid-scopes-btn${scopesOn ? " on" : ""}`} data-testid="scopes-toggle" title="Instrumentos: forma de onda, histograma y vectorscopio" onClick={() => setScopesOn(!scopesOn)}>Scopes</button>
+      <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
+        <div className="vid-zoom" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
         {empty && (
           <div className="vid-empty">
@@ -23,9 +45,72 @@ export function Preview() {
             <span>Importa clips en “Medios” o arrástralos a esta ventana.</span>
           </div>
         )}
+        </div>
       </div>
+      {scopesOn && <Scopes source={ref} />}
     </div>
   );
+}
+
+const HIST_COLORS = { r: "#ff5a5a", g: "#4cd964", b: "#5ab0ff", y: "#d0d0d0" } as const;
+
+function Scopes({ source }: { source: React.RefObject<HTMLCanvasElement | null> }) {
+  const time = useVideo((s) => s.time);
+  const doc = useApp((s) => s.doc);
+  const wave = useRef<HTMLCanvasElement>(null), hist = useRef<HTMLCanvasElement>(null), vec = useRef<HTMLCanvasElement>(null);
+  const [stats, setStats] = useState<ScopeData["stats"] | null>(null);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const src = source.current; if (!src || !src.width) return;
+      const w = 192, h = Math.max(1, Math.round((192 * src.height) / src.width));
+      const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
+      const tc = tmp.getContext("2d", { willReadFrequently: true })!; tc.drawImage(src, 0, 0, w, h);
+      const d = computeScopes(tc.getImageData(0, 0, w, h).data, w, h);
+      setStats(d.stats);
+      paint(wave.current, d.cols, 256, (img) => {
+        for (let c = 0; c < d.cols; c++)
+          for (let y = 0; y < 256; y++) {
+            const v = d.waveform[c * 256 + y];
+            if (v <= 0) continue;
+            for (let k = -2; k <= 2; k++) {
+              const yy = Math.min(255, Math.max(0, y + k));
+              const o = ((255 - yy) * d.cols + c) * 4;
+              img[o] = 90; img[o + 1] = Math.max(img[o + 1], 140 + 115 * v); img[o + 2] = 130; img[o + 3] = 255;
+            }
+          }
+      });
+      paint(vec.current, d.size, d.size, (img) => {
+        for (let i = 0; i < d.vector.length; i++) {
+          const v = d.vector[i];
+          if (v <= 0) continue;
+          const k = 0.45 + 0.55 * v, x0 = i % d.size, y0 = Math.floor(i / d.size);
+          for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+            const x = Math.min(d.size - 1, x0 + dx), y = Math.min(d.size - 1, y0 + dy), o = (y * d.size + x) * 4;
+            img[o] = 255 * k; img[o + 1] = 210 * k; img[o + 2] = 255 * k; img[o + 3] = 255;
+          }
+        }
+      });
+      const hc = hist.current;
+      if (hc) {
+        hc.width = 256; hc.height = 100; const x = hc.getContext("2d")!; x.clearRect(0, 0, 256, 100); x.globalCompositeOperation = "lighter";
+        for (const k of ["r", "g", "b"] as const) { x.fillStyle = HIST_COLORS[k] + "99"; for (let i = 0; i < 256; i++) x.fillRect(i - 1, 100 - d.hist[k][i] * 100, 3, d.hist[k][i] * 100); }
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [time, doc?.timeline, source]);
+  return (
+    <div className="vid-scopes" data-testid="scopes">
+      <figure><canvas ref={wave} data-testid="scope-wave" /><figcaption>Forma de onda</figcaption></figure>
+      <figure><canvas ref={hist} data-testid="scope-hist" /><figcaption>Histograma RGB</figcaption></figure>
+      <figure><canvas ref={vec} data-testid="scope-vec" /><figcaption>Vectorscopio</figcaption></figure>
+      {stats && <div className="scope-stats" data-testid="scope-stats">Luma {Math.round(stats.min)}–{Math.round(stats.max)} · media {Math.round(stats.mean)} · fuera de rango {stats.clipped.toFixed(1)}%</div>}
+    </div>
+  );
+}
+
+function paint(c: HTMLCanvasElement | null, w: number, h: number, fill: (img: Uint8ClampedArray) => void) {
+  if (!c) return; c.width = w; c.height = h;
+  const x = c.getContext("2d")!; const img = x.createImageData(w, h); fill(img.data); x.putImageData(img, 0, 0);
 }
 
 export function Transport() {

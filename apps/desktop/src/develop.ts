@@ -21,6 +21,7 @@ uniform float uRadius;
 uniform float uExposure, uContrast, uHighlights, uShadows, uWhites, uBlacks;
 uniform float uTemp, uTint, uVibrance, uSaturation, uClarity, uSharpen, uVignette;
 uniform float uDehaze, uTexture, uGrain, uDenoise, uShH, uShS, uHiH, uHiS;
+uniform float uLensK, uLensCa, uLensVig;
 uniform float uHasHsl;
 uniform vec3 uHsl[8];
 uniform float uBandHue[8];
@@ -81,9 +82,15 @@ vec3 denoise3(vec2 uv, vec3 c0, float dn){
 float hash21(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void main(){
-  vec4 src4 = texture2D(uTex, vUv);
-  vec3 src = uDenoise > 0.0 ? denoise3(vUv, src4.rgb, uDenoise / 100.0) : src4.rgb;
-  float gain = pow(2.0, uExposure), tk = uTemp / 100.0, nk = uTint / 100.0;
+  // corrección de lente: de dónde leer (misma fórmula que lensSource del paquete de documento)
+  vec2 dl = vUv - 0.5; float lr2 = dot(dl, dl) / 0.5;
+  float lf = (1.0 + uLensK * lr2) / (1.0 + uLensK);
+  vec2 uv = 0.5 + dl * lf;
+  float lca = uLensCa * sqrt(lr2);
+  vec4 src4 = texture2D(uTex, uv);
+  if (uLensCa != 0.0) { src4.r = texture2D(uTex, 0.5 + dl * lf * (1.0 + lca * 4.0)).r; src4.b = texture2D(uTex, 0.5 + dl * lf * (1.0 - lca * 4.0)).b; }
+  vec3 src = uDenoise > 0.0 ? denoise3(uv, src4.rgb, uDenoise / 100.0) : src4.rgb;
+  float gain = pow(2.0, uExposure) * (1.0 + uLensVig * 1.2 * lr2 * lr2), tk = uTemp / 100.0, nk = uTint / 100.0;
   vec3 lin = toLin(src) * gain * vec3(1.0 + 0.3 * tk, 1.0 - 0.2 * nk, 1.0 - 0.3 * tk);
   vec3 c = clamp(toSrgb(clamp(lin, 0.0, 16.0)), 0.0, 1.0);
   // niveles
@@ -122,12 +129,12 @@ void main(){
   float g2 = lum(c);
   c = clamp(vec3(g2) + (c - vec3(g2)) * (1.0 + uSaturation / 100.0), 0.0, 1.0);
   // nitidez y claridad (detalle local)
-  if (uTexture != 0.0) c += (src - blur3(vUv, uRadius * 0.6)) * (uTexture / 100.0) * 1.2;
+  if (uTexture != 0.0) c += (src - blur3(uv, uRadius * 0.6)) * (uTexture / 100.0) * 1.2;
   if (uSharpen > 0.0 || uClarity != 0.0 || uTexture != 0.0) {
-    if (uSharpen > 0.0) c += (src - blur3(vUv, uRadius)) * (uSharpen / 100.0) * 1.5;
+    if (uSharpen > 0.0) c += (src - blur3(uv, uRadius)) * (uSharpen / 100.0) * 1.5;
     if (uClarity != 0.0) {
       float mid = 1.0 - pow(2.0 * clamp(lum(c), 0.0, 1.0) - 1.0, 2.0);
-      c += (src - blur3(vUv, uRadius * 4.0)) * (uClarity / 100.0) * 0.8 * mid;
+      c += (src - blur3(uv, uRadius * 4.0)) * (uClarity / 100.0) * 0.8 * mid;
     }
     c = clamp(c, 0.0, 1.0);
   }
@@ -180,7 +187,7 @@ function init(): Gpu | null {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, "aPos"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const names = ["uTex", "uLut", "uTexel", "uRadius", "uExposure", "uContrast", "uHighlights", "uShadows", "uWhites", "uBlacks", "uTemp", "uTint",
-      "uVibrance", "uSaturation", "uClarity", "uSharpen", "uVignette", "uDehaze", "uTexture", "uGrain", "uDenoise", "uShH", "uShS", "uHiH", "uHiS", "uHasHsl", "uHsl", "uBandHue"];
+      "uVibrance", "uSaturation", "uClarity", "uSharpen", "uVignette", "uDehaze", "uTexture", "uGrain", "uDenoise", "uShH", "uShS", "uHiH", "uHiS", "uLensK", "uLensCa", "uLensVig", "uHasHsl", "uHsl", "uBandHue"];
     const u: Record<string, WebGLUniformLocation | null> = {};
     for (const n of names) u[n] = gl.getUniformLocation(prog, n);
     const lut = gl.createTexture()!;
@@ -275,6 +282,7 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   gl.uniform1f(u.uClarity, adj.clarity); gl.uniform1f(u.uSharpen, adj.sharpen); gl.uniform1f(u.uVignette, adj.vignette);
   gl.uniform1f(u.uDehaze, adj.dehaze); gl.uniform1f(u.uTexture, adj.texture); gl.uniform1f(u.uGrain, adj.grain); gl.uniform1f(u.uDenoise, adj.denoise);
   gl.uniform1f(u.uShH, adj.toneShadowHue); gl.uniform1f(u.uShS, adj.toneShadowSat); gl.uniform1f(u.uHiH, adj.toneHighHue); gl.uniform1f(u.uHiS, adj.toneHighSat);
+  gl.uniform1f(u.uLensK, (adj.lensDistortion / 100) * 0.3); gl.uniform1f(u.uLensCa, (adj.lensCa / 100) * 0.004); gl.uniform1f(u.uLensVig, adj.lensVignette / 100);
   gl.uniform1f(u.uHasHsl, adj.hsl.some((b) => b.h || b.s || b.l) ? 1 : 0);
   gl.uniform3fv(u.uHsl, new Float32Array(adj.hsl.flatMap((b) => [b.h, b.s, b.l])));
   gl.uniform1fv(u.uBandHue, new Float32Array(BAND_HUES));

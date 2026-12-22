@@ -29,3 +29,12 @@ Colores con rol (principal, secundario, acento, claro, oscuro), tipografía de t
 - Modelo y lógica: `packages/document/src/content/` (`brand`, `formats`, `templates`, `social`, `icons`, `zip`, `text`). Pruebas: `packages/document/src/content.test.ts`.
 - Interfaz: `apps/desktop/src/content/` (`ContentWorkspace`, `SocialView`, `IconView`, `export.ts`, `artboardRender.tsx`, `contentStore.ts`, `content.css`) y `workspaces/BrandKit.tsx`.
 - E2E: `e2e/contenido.spec.ts` (exporta, descomprime y comprueba dimensiones, transparencia y cabeceras `.ico`/`.icns`) y la auditoría de estados en `e2e/estados.spec.ts`.
+
+## Documento multipágina (ADR 0051)
+
+La pestaña **Documento** de Contenido arma textos largos y folletos con las mismas mesas y capas del proyecto:
+
+- **Páginas**: cada página es una mesa; se agregan, duplican, reordenan y quitan desde el panel derecho. El PDF exporta todas (o solo la actual) en un solo archivo, con texto real.
+- **Maestras**: una mesa marcada como maestra se dibuja detrás de las páginas. `{pagina}` y `{paginas}` en un texto de la maestra se sustituyen por el número y el total; el número inicial es configurable. Cada página puede usar otra maestra o ninguna.
+- **Estilos de párrafo**: «Crear estilos básicos» los toma de la tipografía y los colores del kit de marca. Un texto vinculado cambia cuando cambia el estilo.
+- **Tablas**: filas y columnas, encabezado, filas alternas y pegar datos desde una hoja de cálculo. La tabla se guarda como datos y se dibuja con capas agrupadas.

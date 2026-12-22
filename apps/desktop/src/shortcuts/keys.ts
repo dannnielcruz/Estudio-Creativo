@@ -19,7 +19,7 @@ export function matches(e: KeyboardEvent, combo: string): boolean {
 }
 
 const MAC_SYM: Record<string, string> = { mod: "⌘", shift: "⇧", alt: "⌥" };
-const KEY_LABEL: Record<string, string> = { del: "Supr", esc: "Esc", space: "Espacio", left: "←", right: "→", up: "↑", down: "↓", home: "Inicio", end: "Fin", enter: "Intro", backspace: "⌫", tab: "Tab", drag: "Arrastrar" };
+const KEY_LABEL: Record<string, string> = { del: "Supr", esc: "Esc", space: "Espacio", left: "←", right: "→", up: "↑", down: "↓", home: "Inicio", end: "Fin", enter: "Intro", backspace: "⌫", tab: "Tab", drag: "Arrastrar", drop: "Soltar", wheel: "Rueda" };
 
 /** Texto para mostrar: "⇧⌘Z" en Mac, "Ctrl+Mayús+Z" en Windows. */
 export function formatKeys(combo: string): string {

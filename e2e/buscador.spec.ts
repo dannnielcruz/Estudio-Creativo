@@ -42,7 +42,7 @@ test.describe("buscador inteligente", () => {
     await page.getByTestId("palette-input").fill("lazo");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("palette")).toBeHidden();
-    await expect(page.getByRole("button", { name: /Lazo/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('.toolbar [data-tool="lasso"]')).toHaveAttribute("aria-pressed", "true");
 
     await page.keyboard.press("Control+k");
     await page.getByTestId("palette-input").fill("pluma bezier");

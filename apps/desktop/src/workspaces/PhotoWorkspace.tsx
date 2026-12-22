@@ -2,6 +2,7 @@ import { Toolbar } from "../components/Toolbar";
 import { PhotoMenus } from "../components/PhotoMenus";
 import { OptionsBar } from "../components/OptionsBar";
 import { CanvasView } from "../components/CanvasView";
+import { ChannelsPanel } from "../components/ChannelsPanel";
 import { HistoryPanel, LayersPanel, PropertiesPanel } from "../components/Panels";
 
 export function PhotoWorkspace() {
@@ -9,11 +10,14 @@ export function PhotoWorkspace() {
     <div className="ws ws-photo">
       <PhotoMenus />
       <div className="ws-body">
-        <OptionsBar />
         <Toolbar />
-        <CanvasView />
+        <div className="photo-center">
+          <div className="optionsbar-slot"><OptionsBar /></div>
+          <CanvasView />
+        </div>
         <aside className="sidepanel">
           <LayersPanel />
+          <ChannelsPanel />
           <PropertiesPanel />
           <HistoryPanel />
         </aside>

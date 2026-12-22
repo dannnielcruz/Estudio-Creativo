@@ -457,3 +457,6 @@ button[aria-disabled="true"]:hover { background: inherit; }
 .switcher .ws-tab > svg, .switcher .ws-tab.active > svg, .ws-picker [role="menuitem"] svg { color: var(--ws-s); }
 :root[data-theme="dark"] .switcher .ws-tab > svg, :root[data-theme="dark"] .switcher .ws-tab.active > svg, :root[data-theme="dark"] .ws-picker [role="menuitem"] svg { color: var(--ws); }
 .switcher .ws-tab.ws-more > svg { color: var(--muted); }
+
+/* Sin líneas rectas entre grupos: el separador queda como hueco. */
+.optionsbar .vsep, .tl-toolbar .vsep { background: transparent; }

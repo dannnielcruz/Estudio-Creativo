@@ -74,8 +74,10 @@ export function ctxItemsFor(ws: WorkspaceId): CtxItem[] {
 
 /** Sin nada seleccionado, el clic secundario ofrece lo del menú «Seleccionar» del espacio (p. ej. Todo). */
 function emptyItems(ws: WorkspaceId): CtxItem[] {
-  const sel = modeMenus(ws).find((m) => m.id === "select");
-  return (sel?.items ?? []).flatMap((it, i) => (it === "sep" || it.disabled ? [] : [{ id: `sel-${i}`, label: it.label, icon: "select", run: it.run }])).slice(0, 3);
+  // Sin nada elegido: las primeras acciones de Seleccionar; en los modos sin ese menú, las de Vista.
+  const menus = modeMenus(ws);
+  const menu = menus.find((m) => m.id === "select") ?? menus.find((m) => m.id === "view");
+  return (menu?.items ?? []).flatMap((it, i) => (it === "sep" || it.disabled ? [] : [{ id: `${menu!.id}-${i}`, label: it.label, icon: menu!.id === "select" ? "select" : "fit", run: it.run }])).slice(0, 3);
 }
 
 /** Clic secundario del ratón sobre el área de trabajo, capas o línea de tiempo. Devuelve si abrió un menú. */

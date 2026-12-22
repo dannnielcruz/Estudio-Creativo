@@ -66,7 +66,7 @@ export function ToolModes() {
   const fam = list.find((f) => f.members.includes(tool));
   if (!fam || fam.members.length < 2) return null;
   const toolById = (id: ToolId) => defs.find((t) => t.id === id)!;
-  const short: Partial<Record<ToolId, string>> = { pen: "Pluma", pencil: "Lápiz", shape: "Formas", builder: "Constructor", zoom: "Zoom", hand: "Mano", eraser: "Normal", bgEraser: "De fondo", magicEraser: "Mágico", marquee: "Marco", lasso: "Lazo", wand: "Varita", clone: "Clonar", spot: "Puntual", heal: "Corrector", redeye: "Ojos rojos", smudge: "Dedo", dodge: "Esquivar", gradient: "Degradado", bucket: "Bote", eyedropper: "Cuentagotas", ruler: "Regla", zoom: "Zoom", hand: "Mano" };
+  const short: Partial<Record<ToolId, string>> = { pen: "Pluma", pencil: "Lápiz", shape: "Formas", builder: "Constructor", eraser: "Normal", bgEraser: "De fondo", magicEraser: "Mágico", marquee: "Marco", lasso: "Lazo", wand: "Varita", clone: "Clonar", spot: "Puntual", heal: "Corrector", redeye: "Ojos rojos", smudge: "Dedo", dodge: "Esquivar", gradient: "Degradado", bucket: "Bote", eyedropper: "Cuentagotas", ruler: "Regla", zoom: "Zoom", hand: "Mano" };
   return (
     <div className="seg sm tool-modes" role="group" aria-label={`Modo de ${fam.label}`} data-testid="tool-modes">
       {fam.members.map((m) => (

@@ -67,6 +67,28 @@ for (const [name, t] of Object.entries(themes)) {
     add(`--${k}`, hex(t[k]), glass, "--glass sobre --bg", 4.5);
     add(`--${k}`, hex(t[k]), s2, "--surface2", 4.5);
   }
+  // Material teñido: acento del modo mezclado sobre el cristal (menús/barras: --tint-small; paneles grandes: --tint-large).
+  const mix = (a, b, pct) => [0, 1, 2].map((i) => Math.round(a[i] * pct + b[i] * (1 - pct)));
+  const pctOf = (v) => parseFloat(v) / 100;
+  const strongBase = over(t["glass-strong"], t.bg);
+  for (const [ws, v] of Object.entries(accents)) {
+    const acc = root[`ws-${ws}`] ? hex(root[`ws-${ws}`]) : null;
+    if (!acc) continue;
+    for (const k of ["text", "text-2", "muted"]) {
+      add(`--${k} sobre menú teñido · ${ws}`, hex(t[k]), mix(acc, strongBase, pctOf(t["tint-small"])), "--glass-strong-t", 4.5);
+      add(`--${k} sobre panel teñido · ${ws}`, hex(t[k]), mix(acc, glass, pctOf(t["tint-large"])), "--glass-panel-t", 4.5);
+    }
+    const txt = name === "claro" ? v["accent-strong"] : (v["accent-dark"] ?? v.accent);
+    if (txt && !txt.startsWith("var")) {
+      const active = name === "claro" ? hex("#fffefc") : mix(acc, over("rgba(255,244,230,.06)", t.bg).concat([1]), 0.18);
+      if (name === "claro") add(`modo activo del rail · ${ws} (texto de acento)`, hex(txt), active, "--rail-active", 4.5);
+      else {
+        // En oscuro el nombre del modo activo va en --text; el acento queda en el ícono y el borde (≥ 3:1).
+        add(`modo activo del rail · ${ws} (nombre en --text)`, hex(t.text), active, "--rail-active", 4.5);
+        add(`modo activo del rail · ${ws} (ícono de acento)`, hex(txt), active, "--rail-active", 3);
+      }
+    }
+  }
   const brandMin = (c) => Math.min(ratio([255, 255, 255], hex(t.brand)), ratio([255, 255, 255], hex("#e0559f")));
   rows.push(
     `| texto blanco sobre degradado de marca (peor extremo) | violeta→rosa | ${brandMin().toFixed(2)} | 3 (texto en negrita ≥ 14px) | ${brandMin() >= 3 ? "✅" : "❌"} |`,

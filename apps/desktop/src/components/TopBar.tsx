@@ -23,7 +23,7 @@ import { TouchDock } from "../touch/TouchDock";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
 
 /** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
-function useSwitcherPill(activeId: string | null) {
+function useSwitcherPill(activeId: string | null, layoutKey = "") {
   const nav = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const prev = useRef<{ x: number; w: number } | null>(null);
@@ -42,8 +42,42 @@ function useSwitcherPill(activeId: string | null) {
     place(true);
     const re = () => place(false); window.addEventListener("resize", re);
     return () => window.removeEventListener("resize", re);
-  }, [activeId]);
+  }, [activeId, layoutKey]);
   return { nav, pill };
+}
+
+type Rail = { mode: "full" | "compact" | "more"; n: number };
+const RAIL_FULL: Rail = { mode: "full", n: WORKSPACES.length };
+
+/**
+ * Rail de modos: con espacio muestra los ocho nombres; si no cabe, solo el activo lleva nombre (los demás, ícono + globo con nombre);
+ * si aun así no cabe, los sobrantes pasan al menú «Más». Nunca hay pestañas recortadas ni scroll oculto.
+ * Mide el desborde real de la barra (scrollWidth) y baja de nivel antes de pintar.
+ */
+/** ¿Se pisan el rail y las acciones de la derecha? (el contenido que se sale por la izquierda no suma a scrollWidth). */
+function railOverflows(h: HTMLElement) {
+  if (h.scrollWidth > h.clientWidth + 1) return true;
+  const nav = h.querySelector<HTMLElement>("nav.switcher"), right = h.querySelector<HTMLElement>(".topbar-right");
+  const first = right ? (Array.from(right.children) as HTMLElement[]).find((c) => c.offsetWidth > 0) : null;
+  if (nav && first && nav.getBoundingClientRect().right > first.getBoundingClientRect().left + 1) return true;
+  return false;
+}
+
+function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) {
+  const [rail, setRail] = useState<Rail>(RAIL_FULL);
+  useLayoutEffect(() => {
+    const h = head.current; if (!h) return;
+    if (!railOverflows(h)) return;
+    setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1 } : r.n > 1 ? { mode: "more", n: r.n - 1 } : r));
+  });
+  useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const h = head.current; if (!h || typeof ResizeObserver === "undefined") return;
+    let w = h.clientWidth;
+    const ro = new ResizeObserver(() => { if (h.clientWidth !== w) { w = h.clientWidth; setRail(RAIL_FULL); } });
+    ro.observe(h); return () => ro.disconnect();
+  }, [head]);
+  return rail;
 }
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg" | "tiff" | "pdf"): void }) {
@@ -51,7 +85,12 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const setDialog = useFile((s) => s.setDialog);
   const { panelCollapsed, togglePanel, setFocus } = useChrome();
   const inEditor = screen === "editor" && !!doc;
-  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null);
+  const head = useRef<HTMLElement>(null);
+  const windowsOpen = useSession((s) => s.windows);
+  const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name]);
+  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n);
+  const shown = rail.mode === "more" ? (() => { const ids = new Set<string>(); if (inEditor) ids.add(workspace); for (const w of WORKSPACES) if (ids.size < rail.n) ids.add(w.id); return WORKSPACES.filter((w) => ids.has(w.id)); })() : WORKSPACES;
+  const hidden = WORKSPACES.filter((w) => !shown.includes(w));
   // Clic en la pestaña ya activa: abre el selector de modos (en vez de no hacer nada).
   const [picker, setPicker] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
@@ -84,19 +123,23 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const setPenRole = usePen((s) => s.setRole);
   const others = useXfer((s) => s.others).filter((o) => o.docId && o.docId !== doc?.id);
   return (
-    <header className="topbar">
+    <header className="topbar" ref={head} data-rail={rail.mode}>
       <button className="brand" onClick={goHome} title="Inicio">
         <span className="logo" /> <span className="brand-name">Estudio</span>
       </button>
-      <nav className={"switcher" + (inEditor ? " has-active" : "")} aria-label="Espacios de trabajo" ref={nav}>
+      <nav className={"switcher" + (inEditor ? " has-active" : "")} data-rail={rail.mode} aria-label="Espacios de trabajo" ref={nav}>
         <span className="ws-pill" ref={pill} aria-hidden />
-        {WORKSPACES.map((w) => (
+        {shown.map((w) => (
           <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
             style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => onTab(w.id, e.currentTarget)} aria-haspopup={inEditor && workspace === w.id ? "menu" : undefined} aria-expanded={inEditor && workspace === w.id ? !!picker : undefined}
-            title={w.tagline + (doc ? "" : " (crea o abre un proyecto primero)")}>
+            title={`${w.label}: ${w.tagline}` + (doc ? "" : " (crea o abre un proyecto primero)")}>
             <Icon name={w.icon} size={17} /> <span>{w.label}</span>
           </button>
         ))}
+        {hidden.length > 0 && (
+          <Menu testid="ws-more" className="ws-tab ws-more" trigger={<><Icon name="more" size={17} /><span className="sr-only">Más espacios</span></>}
+            items={hidden.map((w) => ({ label: w.label, testid: `ws-more-${w.id}`, onClick: () => { play("switch"); switchWorkspace(w.id); } }))} />
+        )}
       </nav>
       {picker && (
         <div className="ws-picker menu-pop" role="menu" data-open="true" data-testid="ws-picker" style={{ position: "fixed", left: picker.left, top: picker.top, right: "auto", transformOrigin: "top left" }}>

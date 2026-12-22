@@ -17,7 +17,7 @@ for (const [w, h] of [
       await page.waitForTimeout(300);
       const r = await page.evaluate(() => {
         const top = document.querySelector("header.topbar") as HTMLElement;
-        const tabs = Array.from(top.querySelectorAll<HTMLElement>(".ws-tab")).map((t) => {
+        const tabs = Array.from(top.querySelectorAll<HTMLElement>(".ws-tab:not(.ws-more)")).map((t) => {
           const b = t.getBoundingClientRect();
           return { w: b.width, left: b.left, right: b.right };
         });
@@ -32,7 +32,14 @@ for (const [w, h] of [
           doc: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
-      expect(r.tabs).toHaveLength(8);
+      // Los ocho modos siguen al alcance: los que no caben pasan al menú «Más», nunca se recortan.
+      const more = page.getByTestId("ws-more");
+      if (r.tabs.length < 8) {
+        await expect(more).toBeVisible();
+        await more.click();
+        await expect(page.locator('[data-testid^="ws-more-"]')).toHaveCount(8 - r.tabs.length);
+        await page.keyboard.press("Escape");
+      } else await expect(more).toHaveCount(0);
       for (const t of r.tabs) {
         expect(t.w).toBeGreaterThanOrEqual(28);
         expect(t.right).toBeLessThanOrEqual(r.swRight + 1);

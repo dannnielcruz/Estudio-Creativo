@@ -94,6 +94,7 @@ const P: Record<string, string> = {
   onion: "M12 3c3 3 5 6 5 9a5 5 0 0 1-10 0c0-3 2-6 5-9z M12 3v18",
   easeCurve: "M3 20C9 20 8 4 21 4",
   list: "M4 6h16 M4 12h16 M4 18h16",
+  more: "M6 12h.01 M12 12h.01 M18 12h.01",
   square: "M5 5h14v14H5z",
   circle: "M12 4a8 8 0 1 0 .01 0",
   minus: "M5 12h14",

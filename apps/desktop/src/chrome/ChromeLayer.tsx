@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { watchFloating } from "./contain";
 
 /** Separa "Nombre (Ctrl/⌘+Z)" en etiqueta y teclas. */
 export function splitTip(text: string): { label: string; keys: string[] } {
@@ -18,6 +19,16 @@ export function ChromeLayer() {
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number } | null>(null);
   const [vis, setVis] = useState(false);
   const timer = useRef<number>(0);
+  const tipEl = useRef<HTMLDivElement>(null);
+  useEffect(() => watchFloating(), []);
+  // El globo nunca se sale de la ventana: se mide su ancho real y se desplaza (el texto largo pasa a otra línea).
+  useLayoutEffect(() => {
+    const el = tipEl.current; if (!el || !tip) return;
+    el.style.marginLeft = "0px";
+    const w = el.offsetWidth, left = tip.x - w / 2, M = 8;
+    const dx = left < M ? M - left : left + w > innerWidth - M ? innerWidth - M - (left + w) : 0;
+    el.style.marginLeft = `${Math.round(dx)}px`;
+  }, [tip]);
   const lastShown = useRef(0);
 
   useEffect(() => {
@@ -32,7 +43,7 @@ export function ChromeLayer() {
       const show = () => {
         const r = el.getBoundingClientRect(); const { label, keys } = splitTip(text!);
         const above = r.bottom + 48 > innerHeight;
-        setTip({ label, keys, x: Math.min(Math.max(r.left + r.width / 2, 80), innerWidth - 80), y: above ? r.top - 8 : r.bottom + 8, above });
+        setTip({ label, keys, x: r.left + r.width / 2, y: above ? r.top - 8 : r.bottom + 8, above });
         setVis(true); lastShown.current = Date.now();
       };
       clearTimeout(timer.current);
@@ -67,7 +78,7 @@ export function ChromeLayer() {
 
   return (
     <>
-      <div className={"tip" + (vis ? " show" : "") + (tip?.above ? " above" : "")} role="tooltip" style={tip ? { left: tip.x, top: tip.y } : undefined} aria-hidden>
+      <div ref={tipEl} className={"tip" + (vis ? " show" : "") + (tip?.above ? " above" : "")} role="tooltip" style={tip ? { left: tip.x, top: tip.y } : undefined} aria-hidden>
         {tip && <><span>{tip.label}</span>{tip.keys.map((k, i) => <kbd key={i}>{k}</kbd>)}</>}
       </div>
       <div className={"range-bubble" + (bubble ? " show" : "")} style={bubble ? { left: bubble.x, top: bubble.y } : undefined} aria-hidden>{bubble?.text}</div>

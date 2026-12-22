@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { updateLayer, type TextLayer } from "@estudio/document";
 import { useApp } from "../store";
+import { viewDelta, viewPoint } from "../viewRotate";
 import { fontString, textMetrics } from "../render";
 import { useTransform } from "../transformOps";
 import { finishTextEdit, resizeTextBox, scaleTextBox, setEditingText, useTextEdit } from "../textOps";
 
-interface View { zoom: number; panX: number; panY: number }
+interface View { zoom: number; panX: number; panY: number; rot?: number }
 
 /**
  * Escritura de texto directamente sobre el lienzo + marco con tiradores para cambiar el ancho del cuadro.
@@ -19,7 +20,7 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const transforming = useTransform((s) => s.active);
   /** Termina de escribir y pasa a Mover para poder girar, mover o transformar el texto recién creado. */
   const done = (keepEmpty = false) => { finishTextEdit(keepEmpty); const st = useApp.getState(); if (st.wsUi[st.workspace].tool === "text") st.setTool("move"); };
-  const resizing = useRef<{ side: "l" | "r"; x0: number; start: TextLayer } | null>(null);
+  const resizing = useRef<{ side: "l" | "r"; x0: number; y0: number; start: TextLayer } | null>(null);
   const scaling = useRef<{ hx: -1 | 0 | 1; hy: -1 | 1; start: TextLayer } | null>(null);
 
   // Cerrar la edición si el componente desaparece (cambio de espacio, pantalla, etc.).
@@ -43,12 +44,12 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
 
   const startResize = (side: "l" | "r") => (e: React.PointerEvent) => {
     e.stopPropagation(); e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    resizing.current = { side, x0: e.clientX, start: layer };
+    resizing.current = { side, x0: e.clientX, y0: e.clientY, start: layer };
   };
   const moveResize = (e: React.PointerEvent) => {
     const r = resizing.current; if (!r) return; e.stopPropagation();
     const th = ((r.start.rotation ?? 0) * Math.PI) / 180;
-    const dx = ((e.clientX - r.x0) * Math.cos(th)) / view.zoom; // solo la parte a lo largo del texto
+    const dx = (viewDelta(e.clientX - r.x0, e.clientY - r.y0, view.rot).x * Math.cos(th)) / view.zoom; // solo la parte a lo largo del texto
     const w0 = textMetrics(r.start).width;
     const patch = resizeTextBox(r.start, r.side, w0 + (r.side === "r" ? dx : -dx));
     useApp.getState().preview((d) => updateLayer(d, r.start.id, patch as Partial<TextLayer>));
@@ -65,8 +66,9 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   };
   const moveScale = (e: React.PointerEvent) => {
     const r = scaling.current; if (!r) return; e.stopPropagation();
-    const vp = (e.currentTarget as HTMLElement).closest(".viewport")?.getBoundingClientRect(); if (!vp) return;
-    const p = { x: (e.clientX - vp.left - view.panX) / view.zoom, y: (e.clientY - vp.top - view.panY) / view.zoom };
+    const vp = (e.currentTarget as HTMLElement).closest(".viewport"); if (!vp) return;
+    const q = viewPoint(e, vp, view.rot);
+    const p = { x: (q.x - view.panX) / view.zoom, y: (q.y - view.panY) / view.zoom };
     useApp.getState().preview((d) => updateLayer(d, r.start.id, scaleTextBox(r.start, r.hx, r.hy, p) as Partial<TextLayer>));
   };
   const endScale = (e: React.PointerEvent) => {

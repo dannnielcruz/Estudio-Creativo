@@ -33,4 +33,27 @@ describe("TouchNav", () => {
   it("un solo dedo tampoco es toque de gesto", () => {
     const n = new TouchNav(); n.down(1, 0, 0, v0, 0); expect(n.up(1, v0, 50)).toBeNull();
   });
+
+  const rv = { zoom: 1, panX: 0, panY: 0, rot: 0 };
+  /** Dos dedos a 200 px alrededor de (400,300), girados `deg` grados. */
+  const twist = (deg: number, from = rv, spread = 200) => {
+    const n = new TouchNav(); n.center = { x: 400, y: 300 };
+    const at = (a: number, r: number, s: number) => [400 + (s * r * Math.cos((a * Math.PI) / 180)) / 2, 300 + (s * r * Math.sin((a * Math.PI) / 180)) / 2] as const;
+    n.down(1, ...at(0, spread, -1), from, 0); n.down(2, ...at(0, spread, 1), from, 0);
+    n.move(1, ...at(deg, spread, -1)); return n.move(2, ...at(deg, spread, 1))!;
+  };
+  it("girar poco no tuerce la vista (un pellizco normal)", () => {
+    expect(twist(8).rot).toBe(0);
+  });
+  it("girar de verdad gira, descontando el umbral, y el centro no se mueve", () => {
+    const v = twist(40);
+    expect(v.rot).toBeCloseTo(30);
+    expect(v.panX).toBeCloseTo(0); expect(v.panY).toBeCloseTo(0);
+  });
+  it("imán a 0°", () => {
+    expect(twist(-27, { ...rv, rot: 20 }).rot).toBe(0);
+  });
+  it("los lienzos sin giro no lo reciben", () => {
+    expect(twist(40, v0 as typeof rv)).not.toHaveProperty("rot");
+  });
 });

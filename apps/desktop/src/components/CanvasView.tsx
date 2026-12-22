@@ -1,3 +1,5 @@
+import { viewDelta, viewPoint } from "../viewRotate";
+import { RotationChip } from "./RotationChip";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { wheelDelta, zoomFactor } from "../wheel";
 import { dragBox, fromCenter, snap45 } from "../dragMods";
@@ -141,7 +143,7 @@ export function CanvasView() {
     const vp = viewport.current; const d = useApp.getState().doc;
     if (!vp || !d) return;
     const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 96) / d.height, 1);
-    useApp.getState().setView({ zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - 48 - d.height * zoom) / 2, fitted: true });
+    useApp.getState().setView({ rot: 0, zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - 48 - d.height * zoom) / 2, fitted: true });
   }, []);
   useEffect(() => {
     if (!doc) return;
@@ -155,8 +157,8 @@ export function CanvasView() {
   }, [fit]);
 
   const toDoc = (e: { clientX: number; clientY: number }) => {
-    const r = viewport.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left - view.panX) / view.zoom, y: (e.clientY - r.top - view.panY) / view.zoom };
+    const q = viewPoint(e, viewport.current!, view.rot);
+    return { x: (q.x - view.panX) / view.zoom, y: (q.y - view.panY) / view.zoom };
   };
 
   useViewCommands((op) => { if (op === "fit") fit(); else if (viewport.current) zoomAroundCenter(viewport.current, op); });
@@ -171,13 +173,12 @@ export function CanvasView() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const st = useApp.getState(); const v = st.wsUi[st.workspace].view;
-      const r = vp.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
         const f = zoomFactor(e);
         const z = Math.min(32, Math.max(0.02, v.zoom * f)); const k = z / v.zoom;
-        const cx = e.clientX - r.left, cy = e.clientY - r.top;
+        const { x: cx, y: cy } = viewPoint(e, vp, v.rot);
         st.setView({ zoom: z, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k, fitted: false });
-      } else { const [dx, dy] = wheelDelta(e); st.setView({ panX: v.panX - dx, panY: v.panY - dy, fitted: false }); }
+      } else { const [dx, dy] = wheelDelta(e); const q = viewDelta(dx, dy, v.rot); st.setView({ panX: v.panX - q.x, panY: v.panY - q.y, fitted: false }); }
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
@@ -324,8 +325,8 @@ export function CanvasView() {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
 
     if (tool === "zoom") {
-      const r = viewport.current!.getBoundingClientRect();
-      zoomAt(e.altKey ? 1 / 1.5 : 1.5, e.clientX - r.left, e.clientY - r.top); return;
+      const q = viewPoint(e, viewport.current!, view.rot);
+      zoomAt(e.altKey ? 1 / 1.5 : 1.5, q.x, q.y); return;
     }
     if (tool === "move") {
       let id = st.activeLayerId;
@@ -419,7 +420,7 @@ export function CanvasView() {
       d.raw = d.axis === "x" ? p.x : p.y;
       const doc0 = st.doc!, ext = d.axis === "x" ? doc0.width : doc0.height;
       st.preview((x) => moveGuide(x, d.id, d.raw < 0 || d.raw > ext ? (d.raw < 0 ? 0 : ext) : d.raw)); force((n) => n + 1);
-    } else if (d.kind === "pan") st.setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy, fitted: false });
+    } else if (d.kind === "pan") { const q = viewDelta(e.clientX - d.sx, e.clientY - d.sy, view.rot); st.setView({ panX: d.px + q.x, panY: d.py + q.y, fitted: false }); }
     else if (d.kind === "textbox") {
       if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
       d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
@@ -565,6 +566,7 @@ export function CanvasView() {
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursor(null)}
       onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") editText(activeLayer.id); }}>
+      <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
@@ -600,7 +602,9 @@ export function CanvasView() {
         <FreeTransform zoom={view.zoom} toDoc={toDoc} />
       </div>
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
-      {s.showRulers && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
+      </div>
+      <RotationChip rot={view.rot} />
+      {s.showRulers && !view.rot && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.width} × {doc.height} px</span>
         {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}

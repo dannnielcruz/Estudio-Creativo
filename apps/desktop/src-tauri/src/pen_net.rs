@@ -145,6 +145,11 @@ pub async fn pen_net_connect(app: AppHandle, state: State<'_, PenNet>, addr: Str
         .map_err(|e| e.to_string())?;
     let (mut tx, mut rx) = ws.split();
     tx.send(Message::Text(format!("{{\"t\":\"hello\",\"code\":\"{}\"}}", code.trim()))).await.map_err(|e| e.to_string())?;
+    // El receptor contesta «ready» si el código es correcto; si no, cierra. Sin esto el fallo no se vería.
+    match tokio::time::timeout(Duration::from_secs(HANDSHAKE_SECS), rx.next()).await {
+        Ok(Some(Ok(Message::Text(t)))) if t.as_str().contains("\"ready\"") => {}
+        _ => return Err("El código no coincide. Copia el que muestra el otro equipo.".into()),
+    }
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
     let task = tauri::async_runtime::spawn(async move {
         loop {

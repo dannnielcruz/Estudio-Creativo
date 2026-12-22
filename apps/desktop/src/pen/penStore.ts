@@ -29,6 +29,18 @@ interface PenState {
   send(ev: PenEvent): void;
 }
 
+/**
+ * Deja el papel anterior antes de abrir otra conexión, sin cerrar el diálogo. La parada en Rust se espera aquí:
+ * si quedara pendiente, podría llegar después y cortar la conexión nueva.
+ */
+async function release(invoke: (cmd: string) => Promise<unknown>) {
+  if (usePen.getState().net) {
+    await invoke("pen_net_stop").catch(() => undefined);
+    usePen.setState({ net: false });
+  }
+  usePen.getState().setRole("off");
+}
+
 const me = Math.random().toString(36).slice(2, 8);
 let ch: Channel | null = null;
 let injector: PenInjector | null = null;
@@ -40,8 +52,10 @@ export const usePen = create<PenState>((set, get) => ({
   role: "off", net: false, netInfo: null, netState: "idle", dialog: "none",
   setDialog(d) { set({ dialog: d }); },
   async listenNet() {
+    // Ya se está escuchando: se conserva la misma dirección y código (y la tablet conectada).
+    if (get().role === "canvas" && get().net && get().netInfo) return;
     const { invoke } = await import("@tauri-apps/api/core");
-    get().setRole("off");
+    await release(invoke);
     const info = await invoke<NetInfo>("pen_net_listen");
     set({ netInfo: info, net: true, netState: "listening" });
     get().setRole("canvas", true);
@@ -49,7 +63,7 @@ export const usePen = create<PenState>((set, get) => ({
   },
   async connectNet(addr, code) {
     const { invoke } = await import("@tauri-apps/api/core");
-    get().setRole("off");
+    await release(invoke);
     await invoke("pen_net_connect", { addr, code });
     set({ net: true });
     get().setRole("pad", true);
@@ -63,7 +77,7 @@ export const usePen = create<PenState>((set, get) => ({
     if (r === "off") {
       ch?.close(); ch = null;
       if (get().net) void import("@tauri-apps/api/core").then(({ invoke }) => invoke("pen_net_stop")).catch(() => undefined);
-      set({ role: "off", linked: false, net: false, netInfo: null, netState: "idle", dialog: "none" });
+      set({ role: "off", linked: false, net: false, netInfo: null, netState: "idle" });
       return;
     }
     if (!ch) {

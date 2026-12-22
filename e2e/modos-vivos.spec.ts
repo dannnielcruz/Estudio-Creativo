@@ -68,8 +68,10 @@ test("temas de acento: se aplican, se recuerdan y los sonidos están apagados po
   await page.getByTestId("accent-pastel").click();
   expect(await page.evaluate(() => document.documentElement.dataset.accent)).toBe("pastel");
   const accent = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!).getPropertyValue("--accent").trim());
+  await page.waitForTimeout(600); // el acento se interpola ~360 ms
   const pastel = await accent();
   await page.getByTestId("accent-neon").click();
+  await page.waitForTimeout(600);
   expect(await accent()).not.toBe(pastel);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__studio);

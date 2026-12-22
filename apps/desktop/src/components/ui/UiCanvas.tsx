@@ -1,3 +1,4 @@
+import { guideTargets } from "@estudio/document";
 import { useMods } from "../../touch/modifiers";
 import { useViewCommands } from "../../viewBus";
 import { wheelDelta, zoomFactor } from "../../wheel";
@@ -74,6 +75,7 @@ export function UiCanvas() {
   const [size, setSize] = useState({ w: 800, h: 600 });
 
   const layouts = useMemo(() => (ui && pageId ? layoutPage(ui, pageId) : []), [ui, pageId]);
+  const screenTargets = () => guideTargets(layouts.map((l) => ({ x: l.ax, y: l.ay, width: l.w, height: l.h })));
   const markup = useMemo(() => renderLayouts(layouts, { assets: doc?.assets, showGrids: showGrids && mode === "design", idPrefix: "c" }), [layouts, doc?.assets, showGrids, mode]);
 
   // ---- tamaño del lienzo y ajuste de vista ----
@@ -138,7 +140,7 @@ export function UiCanvas() {
     const p = toDoc(e);
     if (e.button === 1 || isPenBarrel(e) || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
     if (e.button !== 0) return;
-    if (showRulers) { const g = guideDragFromTarget(e.target, p, true); if (g) { drag.current = g; return; } }
+    if (showRulers) { const g = guideDragFromTarget(e.target, p, true, screenTargets(), zoom); if (g) { drag.current = g; return; } }
     if (mode === "design" && ["frame", "rect", "ellipse", "text"].includes(tool)) {
       const hit = hitTest(layouts, p.x, p.y, { deep: true });
       const container = hit ? frameAt(layouts, p.x, p.y) : null;
@@ -391,7 +393,7 @@ export function UiCanvas() {
           {rubber && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} fill="var(--accent-soft)" stroke={accent} strokeWidth={1 * k} pointerEvents="none" />}
         </g>
       </svg>
-      {showRulers && <div className="ui-rulers" onPointerDown={(e) => { if (e.button !== 0) return; const g = guideDragFromTarget(e.target, toDoc(e), true); if (!g) return; svgRef.current?.setPointerCapture(e.pointerId); drag.current = g; }}><Rulers zoom={zoom} panX={panX} panY={panY} width={0} height={0} free /></div>}
+      {showRulers && <div className="ui-rulers" onPointerDown={(e) => { if (e.button !== 0) return; const g = guideDragFromTarget(e.target, toDoc(e), true, screenTargets(), zoom); if (!g) return; svgRef.current?.setPointerCapture(e.pointerId); drag.current = g; }}><Rulers zoom={zoom} panX={panX} panY={panY} width={0} height={0} free /></div>}
       {editL && <TextEditor l={editL} zoom={zoom} panX={panX} panY={panY} />}
       {layouts.length === 0 && <div className="ui-empty"><b>Esta página está vacía</b><span>Elige la herramienta Frame (F) y dibuja una pantalla, o inserta un dispositivo desde el panel derecho.</span></div>}
     </div>

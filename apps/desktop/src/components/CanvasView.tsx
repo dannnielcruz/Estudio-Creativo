@@ -9,7 +9,7 @@ import {
   type RasterLayer,
 } from "@estudio/document";
 import { useApp, selectedLayerIds, type Rect } from "../store";
-import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect } from "@estudio/document";
+import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect, guideTargets, snapGuidePos } from "@estudio/document";
 import { Rulers, GuideLines } from "./Rulers";
 import { snapDoc } from "../guideStore";
 import { MeasureOverlay } from "./MeasureOverlay";
@@ -74,6 +74,13 @@ const giveStrokeCanvas = (c: HTMLCanvasElement, dirty: Rect | null) => {
 
 
 const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
+
+/** Imán de las guías en Foto: bordes y centro del lienzo, de las mesas y de cada capa visible. */
+const targetsFor = (doc: StudioDocument) => guideTargets([
+  { x: 0, y: 0, width: doc.width, height: doc.height },
+  ...doc.artboards,
+  ...doc.layers.filter((l) => l.visible).map((l) => layerBounds(l)),
+]);
 
 export function CanvasView() {
   const s = useApp();
@@ -314,7 +321,7 @@ export function CanvasView() {
     if ((rulerAxis || guideId) && st.doc) {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
       if (rulerAxis) {
-        const raw = rulerAxis === "x" ? p.x : p.y; const r = addGuide(st.doc, rulerAxis, raw);
+        const raw = rulerAxis === "x" ? p.x : p.y; const r = addGuide(st.doc, rulerAxis, snapGuidePos(raw, targetsFor(st.doc)[rulerAxis], 6 / view.zoom));
         if (!r.id) { st.toast("Máximo de guías alcanzado.", "error"); return; }
         st.preview(() => r.doc); drag.current = { kind: "guide", id: r.id, axis: rulerAxis, raw };
       } else {
@@ -420,7 +427,8 @@ export function CanvasView() {
     if (d.kind === "guide") {
       d.raw = d.axis === "x" ? p.x : p.y;
       const doc0 = st.doc!, ext = d.axis === "x" ? doc0.width : doc0.height;
-      st.preview((x) => moveGuide(x, d.id, d.raw < 0 || d.raw > ext ? (d.raw < 0 ? 0 : ext) : d.raw)); force((n) => n + 1);
+      const at = snapGuidePos(d.raw, targetsFor(doc0)[d.axis], 6 / view.zoom);
+      st.preview((x) => moveGuide(x, d.id, at < 0 ? 0 : Math.min(at, ext))); force((n) => n + 1);
     } else if (d.kind === "pan") { const q = viewDelta(e.clientX - d.sx, e.clientY - d.sy, view.rot); st.setView({ panX: d.px + q.x, panY: d.py + q.y, fitted: false }); }
     else if (d.kind === "textbox") {
       if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;

@@ -1,6 +1,7 @@
 import { useSidewaysWheel } from "../wheel";
 import { snapDoc } from "../guideStore";
 import { Rulers, GuideLines } from "./Rulers";
+import { guideTargets } from "@estudio/document";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { snapRect } from "@estudio/document";
 import { snap45 } from "../dragMods";
@@ -104,7 +105,7 @@ export function MotionCanvas() {
   /** Arrastre desde una regla o una guía existente. */
   const onGuideDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    const g = guideDragFromTarget(e.target, toDoc(e), false); if (!g) return;
+    const g = guideDragFromTarget(e.target, toDoc(e), false, guideTargets([{ x: 0, y: 0, width: doc.width, height: doc.height }]), zoom); if (!g) return;
     e.stopPropagation(); svgRef.current?.setPointerCapture(e.pointerId); drag.current = g;
   };
   const onDown = (e: React.PointerEvent) => {

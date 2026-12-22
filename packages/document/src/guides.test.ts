@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addGuide, clearGuides, createDocument, moveGuide, removeGuide, snapRect, validateDocument, FILE_VERSION } from "./index";
+import { addGuide, clearGuides, createDocument, moveGuide, removeGuide, snapRect, snapGuidePos, guideTargets, validateDocument, FILE_VERSION } from "./index";
 
 describe("guías", () => {
   const base = createDocument({ width: 1000, height: 800 });
@@ -59,5 +59,14 @@ describe("giro de capa de pintura", () => {
     };
     expect((validateDocument(mk(33), FILE_VERSION).layers[0] as any).rotation).toBe(33);
     expect((validateDocument(mk(360), FILE_VERSION).layers[0] as any).rotation).toBeUndefined();
+  });
+});
+
+describe("imán de guías", () => {
+  const t = guideTargets([{ x: 0, y: 0, width: 1000, height: 600 }]);
+  it("bordes y centro", () => { expect(t.x).toEqual([0, 500, 1000]); expect(t.y).toEqual([0, 300, 600]); });
+  it("se pega cerca y se suelta lejos", () => {
+    expect(snapGuidePos(504, t.x, 6)).toBe(500);
+    expect(snapGuidePos(520, t.x, 6)).toBe(520);
   });
 });

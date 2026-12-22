@@ -19,7 +19,7 @@ export const PRESET_GROUPS: PresetGroup[] = [
     { id: "banner", name: "Banner", width: 1920, height: 600 },
   ]},
   { id: "app", label: "App", presets: [
-    { id: "iphone", name: "iPhone", width: 393, height: 852 },
+    { id: "iphone", name: "iPhone", width: 402, height: 874 },
     { id: "android", name: "Android", width: 360, height: 800 },
     { id: "ipad", name: "iPad", width: 820, height: 1180 },
     { id: "icon", name: "Ícono de app", width: 1024, height: 1024 },

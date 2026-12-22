@@ -11,6 +11,14 @@ const M = 8;
 
 export function containFloating(el: HTMLElement) {
   if (el.hidden || !el.isConnected) return;
+  // Quitar el límite de alto para medir devuelve el scroll al inicio: se guarda y se repone.
+  const top = el.scrollTop, left = el.scrollLeft;
+  place(el);
+  if (el.scrollTop !== top) el.scrollTop = top;
+  if (el.scrollLeft !== left) el.scrollLeft = left;
+}
+
+function place(el: HTMLElement) {
   el.style.translate = ""; el.style.maxHeight = ""; el.removeAttribute("data-flip");
   const vw = document.documentElement.clientWidth, vh = window.innerHeight;
   const fixed = getComputedStyle(el).position === "fixed";
@@ -40,7 +48,7 @@ export function containFloating(el: HTMLElement) {
 /** Observa el documento y contiene cada superficie flotante cuando se abre, cambia de tamaño o la ventana se redimensiona. */
 export function watchFloating(): () => void {
   let raf = 0;
-  const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(FLOATING).forEach(containFloating)); };
+  const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { document.querySelectorAll<HTMLElement>(FLOATING).forEach(containFloating); mo.takeRecords(); }); }; // sus propios cambios de estilo no lo vuelven a disparar
   const mo = new MutationObserver(run);
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "data-open", "style"] });
   window.addEventListener("resize", run);

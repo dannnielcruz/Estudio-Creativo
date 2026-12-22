@@ -33,3 +33,16 @@ Objetivo de Dani: no una app de escritorio instalada en una tablet, sino una int
 5. **Menús y Inicio** (hecho, ADR 0057): botón ☰ con hoja de menús, doble toque = editar, pulsación larga = menú contextual, gestos en Motion y en la vista previa de Video, pestañas compactas e Inicio táctil.
 
 Cada bloque lleva su E2E y su captura a 1480×924 (Galaxy Tab S9 Ultra).
+
+## Sistema nuevo en tablet y DeX
+
+- **Barra superior:** cuando no caben, los ocho modos van en su propia fila; en vertical, en dos filas de cuatro. Ninguno queda oculto ni se desplaza.
+- **Cajones:** islas opacas con cada sección en su ventana. En Contenido, los paneles de la izquierda tienen su propio cajón.
+- **Menú ☰:** isla redondeada, sin líneas divisorias.
+- **Zonas táctiles:** 48 px en tablet. La pestaña del borde se ve angosta pero responde en 48 px.
+- **Sin hover:** mantener presionado un botón muestra su nombre y al soltar no lo ejecuta.
+- **DeX (Android con la interfaz de escritorio, `data-dex`):** objetivos de 44 px aunque el puntero se reporte fino; Mac y Windows no cambian.
+
+Comprobado solo en emulación (E2E `e2e/tablet-diseno.spec.ts`). Falta probar en la tablet: presión e inclinación reales del S Pen, rechazo de la palma, pulsación larga del sistema y el paso a DeX.
+
+Tras la revisión: «⋯» queda fijo al final del riel, intercambiar colores tiene su propia zona, el riel de UI/Web se aparta del tirador, el cronómetro de Motion tiene aire y ☰ ofrece las mismas exportaciones que el escritorio. Inventario y contraste: [diseno/inventario-tablet.md](diseno/inventario-tablet.md).

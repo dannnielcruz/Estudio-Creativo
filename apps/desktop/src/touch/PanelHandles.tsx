@@ -14,7 +14,7 @@ export function PanelHandles() {
     const down = (e: PointerEvent) => {
       const t = useTouch.getState(); const w = window.innerWidth; const el = e.target as HTMLElement;
       const panel = el.closest?.(".sidepanel"); const inHandle = !!el.closest?.(".panel-handle");
-      const inDrawer = panel ? (panel.classList.contains("narrow") || panel.classList.contains("vid-left") || panel.classList.contains("motion-left") ? "left" : "right") : null;
+      const inDrawer = panel ? (panel.classList.contains("narrow") || panel.classList.contains("vid-left") || panel.classList.contains("motion-left") || panel.classList.contains("ct-left") ? "left" : "right") : null;
       if (t.drawer && !panel && !inHandle && !el.closest?.(".menu-pop,[role=dialog]")) { t.setDrawer(null); return; } // tocar fuera cierra
       start = { x: e.clientX, y: e.clientY, id: e.pointerId, edge: e.clientX > w - 24 ? "right" : e.clientX < 24 ? "left" : null, inDrawer };
     };

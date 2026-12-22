@@ -1,4 +1,5 @@
 import { useTouch } from "./touchStore";
+import { Icon } from "../components/Icon";
 
 /** Controles de entrada de la tablet, dentro de la barra superior: qué hace un dedo y sombreado por inclinación. Con interfaz de tablet o con pantalla táctil (también en el escritorio de DeX). */
 export function TouchDock() {
@@ -11,10 +12,10 @@ export function TouchDock() {
       <button className="icon-btn td-btn" aria-pressed={mode === "tool"} data-testid="finger-mode" aria-label={mode === "pan" ? "Un dedo mueve la vista" : "Un dedo usa la herramienta"}
         onClick={() => useTouch.getState().setFingerMode(mode === "pan" ? "tool" : "pan")}
         title={(mode === "pan" ? "Dedo: mover la vista" : "Dedo: usar la herramienta") + ". Con dos dedos siempre se mueve y se hace zoom; con dos toques deshaces y con tres rehaces."}>
-        {mode === "pan" ? "☝ Mover" : "☝ Herramienta"}
+        <Icon name={mode === "pan" ? "hand" : "brush"} size={18} /> {mode === "pan" ? "Mover" : "Herramienta"}
       </button>
       <button className="icon-btn td-btn" aria-pressed={tilt} data-testid="tilt-shading" aria-label="Sombreado por inclinación del lápiz"
-        onClick={() => useTouch.getState().setTiltShading(!tilt)} title="Inclinación del lápiz: con el lápiz tumbado el trazo se ensancha">✎∠</button>
+        onClick={() => useTouch.getState().setTiltShading(!tilt)} title="Inclinación del lápiz: con el lápiz tumbado el trazo se ensancha"><Icon name="pen" size={18} />∠</button>
     </div>
   );
 }

@@ -50,15 +50,29 @@ export function ChromeLayer() {
       if (Date.now() - lastShown.current < 600) show(); else timer.current = window.setTimeout(show, 420);
     };
     const over = (e: Event) => { const el = (e.target as HTMLElement | null)?.closest?.("[title],[data-tip]") as HTMLElement | null; if (el) arm(el); else hide(); };
+    // Sin hover: con dedo o lápiz, mantener presionado muestra el nombre; al soltar no ejecuta la acción.
+    let hold = 0, held = false, from = { x: 0, y: 0 };
+    const holdStart = (e: PointerEvent) => {
+      clearTimeout(hold); held = false;
+      if (e.pointerType === "mouse") return;
+      const el = (e.target as HTMLElement | null)?.closest?.("button[title],button[data-tip]") as HTMLElement | null;
+      // Las familias de herramientas y los botones de menú ya usan la pulsación larga para desplegarse.
+      if (!el || el.hasAttribute("aria-haspopup")) return;
+      from = { x: e.clientX, y: e.clientY };
+      hold = window.setTimeout(() => { held = true; lastShown.current = Date.now(); arm(el); }, 500);
+    };
+    const holdMove = (e: PointerEvent) => { if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) clearTimeout(hold); };
+    const holdEnd = () => { clearTimeout(hold); if (held) window.setTimeout(() => { held = false; }, 50); };
+    const swallow = (e: Event) => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } };
     const out = (e: Event) => { if ((e.target as HTMLElement | null)?.closest?.("[data-tip],[title]")) hide(); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") hide(); };
     document.addEventListener("pointerover", over); document.addEventListener("focusin", over);
     document.addEventListener("pointerout", out); document.addEventListener("focusout", out);
-    document.addEventListener("pointerdown", hide, true); document.addEventListener("keydown", key); window.addEventListener("scroll", hide, true);
+    document.addEventListener("pointerdown", hide, true); document.addEventListener("pointerdown", holdStart, true); document.addEventListener("pointermove", holdMove, true); document.addEventListener("pointerup", holdEnd, true); document.addEventListener("pointercancel", holdEnd, true); document.addEventListener("click", swallow, true); document.addEventListener("keydown", key); window.addEventListener("scroll", hide, true);
     return () => {
       document.removeEventListener("pointerover", over); document.removeEventListener("focusin", over);
       document.removeEventListener("pointerout", out); document.removeEventListener("focusout", out);
-      document.removeEventListener("pointerdown", hide, true); document.removeEventListener("keydown", key); window.removeEventListener("scroll", hide, true);
+      document.removeEventListener("pointerdown", hide, true); document.removeEventListener("pointerdown", holdStart, true); document.removeEventListener("pointermove", holdMove, true); document.removeEventListener("pointerup", holdEnd, true); document.removeEventListener("pointercancel", holdEnd, true); document.removeEventListener("click", swallow, true); clearTimeout(hold); document.removeEventListener("keydown", key); window.removeEventListener("scroll", hide, true);
     };
   }, []);
 

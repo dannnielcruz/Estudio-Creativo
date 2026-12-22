@@ -292,7 +292,7 @@ export default function App() {
       <Palette />
       <ShortcutsDialog />
       <UpdateCard />
-      <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.text}</div>)}</div>
+      <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.kind === "info" && /exportad/i.test(t.text) && <svg className="toast-check" viewBox="0 0 24 24" aria-hidden><path d="M4 12.5 9.5 18 20 6.5" /></svg>}{t.text}</div>)}</div>
     </div>
   );
 }

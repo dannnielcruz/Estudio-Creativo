@@ -61,6 +61,8 @@ test.describe("buscador inteligente", () => {
     await page.keyboard.press("Control+k");
     await page.getByTestId("palette-input").fill("blur");
     await expect(page.locator(".palette-item.off").first()).toBeVisible();
+    // La paleta crece desde el botón: se pulsa cuando la lista ya está a la vista.
+    await page.waitForFunction(() => !document.querySelector(".palette")!.getAnimations().length);
     await page.locator(".palette-item.off").first().click({ force: true });
     await expect(page.locator(".toast")).toContainText("proyecto");
     await page.keyboard.press("Control+k");

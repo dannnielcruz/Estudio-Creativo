@@ -62,3 +62,18 @@ test("En Android, Ctrl+N y Ctrl+S los atiende la app (no hay menú nativo)", asy
   expect(await app<string>(page, "s.screen")).toBe("home");
   await context.close();
 });
+
+test("Ctrl+Z de un teclado que no dice la letra o no dice la tecla física", async ({ page }) => {
+  await start(page);
+  await addRectLayer(page);
+  const layers = await app<number>(page, "s.doc.layers.length");
+  const cdp = await page.context().newCDPSession(page);
+  const ctrlZ = async (key: string, code: string) => {
+    await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", modifiers: 2, key, code });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", modifiers: 2, key, code });
+  };
+  await ctrlZ("Unidentified", "KeyZ");
+  await expect.poll(() => app<number>(page, "s.doc.layers.length")).toBe(layers - 1);
+  await ctrlZ("y", "");
+  await expect.poll(() => app<number>(page, "s.doc.layers.length")).toBe(layers);
+});

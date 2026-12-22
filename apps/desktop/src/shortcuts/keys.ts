@@ -65,3 +65,13 @@ export function releaseFieldFocus(e: Event) {
   if (!target?.closest?.(".ws") || target.closest("input,select,textarea,label,button,[contenteditable=true],.optionsbar,.sidepanel,[role=dialog]")) return;
   active.blur();
 }
+
+/**
+ * Algunos teclados en Android mandan las combinaciones con Ctrl sin decir qué letra es (`key` = "Unidentified"):
+ * la sacamos de la tecla física, antes de que la lea ningún atajo.
+ */
+export function repairKey(e: KeyboardEvent) {
+  if (e.key && e.key !== "Unidentified") return;
+  const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
+  if (m) Object.defineProperty(e, "key", { configurable: true, value: m[1]?.toLowerCase() ?? m[2] });
+}

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useApp } from "../store";
 import { usePalette } from "../search/paletteStore";
 import { SHORTCUTS } from "./defs";
-import { matches, releaseFieldFocus, typing } from "./keys";
+import { matches, releaseFieldFocus, repairKey, typing } from "./keys";
 import { useShortcuts } from "./dialogStore";
 import { runCommandKey } from "./commandKeys";
 
@@ -22,7 +22,7 @@ export function useShortcutDispatch() {
         if (s.keys.split(" / ").some((k) => matches(e, k))) { e.preventDefault(); s.run(); return; }
       }
     };
-    window.addEventListener("keydown", h); window.addEventListener("pointerdown", releaseFieldFocus, true);
-    return () => { window.removeEventListener("keydown", h); window.removeEventListener("pointerdown", releaseFieldFocus, true); };
+    window.addEventListener("keydown", repairKey, true); window.addEventListener("keydown", h); window.addEventListener("pointerdown", releaseFieldFocus, true);
+    return () => { window.removeEventListener("keydown", repairKey, true); window.removeEventListener("keydown", h); window.removeEventListener("pointerdown", releaseFieldFocus, true); };
   }, []);
 }

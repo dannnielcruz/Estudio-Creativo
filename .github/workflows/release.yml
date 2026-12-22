@@ -8,12 +8,18 @@ on:
         description: "Etiqueta a publicar (vX.Y.Z, igual a la versión de tauri.conf.json). Vacío = solo compilar, sin release."
         required: false
         default: ""
+      solo_android:
+        description: "Compilar solo el APK y subirlo a un release que ya tiene los instaladores (requiere la etiqueta)."
+        type: boolean
+        required: false
+        default: false
   push:
     tags: ["v*"]
 permissions:
   contents: write
 jobs:
   release:
+    if: ${{ !inputs.solo_android }}
     strategy:
       fail-fast: false
       matrix:
@@ -131,7 +137,10 @@ jobs:
   # Linux: ≈ 20 min (unos US$0,15). Sin los secretos ANDROID_* se omite sin romper el release.
   android:
     needs: release
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    # Corre tras los instaladores de escritorio, o solo cuando se pidió únicamente el APK.
+    if: >-
+      ${{ !cancelled() && (needs.release.result == 'success' || (inputs.solo_android && needs.release.result == 'skipped'))
+      && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -159,6 +168,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
         if: steps.key.outputs.ok == 'true'
+        # El valor por defecto pide "tools", paquete que Google retiró del SDK.
+        with: { packages: platform-tools }
       - name: NDK
         if: steps.key.outputs.ok == 'true'
         run: |

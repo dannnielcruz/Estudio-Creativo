@@ -35,7 +35,7 @@
 .school-card p { margin:0 0 var(--sp-2); line-height:var(--lh-normal); max-width:75ch; }
 .school-card .tip { color:var(--muted); }
 .school-steps { margin:0; padding-left:20px; display:grid; gap:4px; }
-.teacher { position:fixed; bottom:var(--sp-4); z-index:55; width:320px; max-width:calc(100vw - 32px); display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-3) var(--sp-4); background:var(--panel); border:1px solid var(--line, rgba(128,128,128,.25)); border-left:3px solid var(--ws, var(--accent)); border-radius:var(--r-lg); box-shadow:0 12px 36px rgba(0,0,0,.28); backdrop-filter:var(--blur); }
+.teacher { position:fixed; bottom:var(--sp-4); z-index:55; width:320px; max-width:calc(100vw - 32px); display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-3) var(--sp-4); background:var(--panel); border:1px solid var(--line, rgba(128,128,128,.25)); border-left:3px solid var(--ws, var(--accent)); border-radius:var(--r-card); box-shadow:0 12px 36px rgba(0,0,0,.28); backdrop-filter:var(--blur); }
 .teacher.left, .teacher-pill.left { left:calc(var(--toolbar-w) + var(--sp-4)); }
 .teacher.right, .teacher-pill.right { right:calc(var(--sidepanel-w) + var(--sp-4)); }
 .teacher header { display:flex; justify-content:space-between; align-items:center; gap:var(--sp-2); }
@@ -45,12 +45,12 @@
 .teacher .say { margin:0; font-size:var(--fs-lg); font-weight:var(--fw-semibold); line-height:var(--lh-normal); }
 .teacher .why, .teacher .muted { margin:0; color:var(--muted); font-size:var(--fs-md); }
 .teacher .warn { margin:0; color:#d97706; font-size:var(--fs-md); }
-.teacher .hint-box { margin:0; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-sm); background:var(--hover, rgba(128,128,128,.12)); font-size:var(--fs-md); }
+.teacher .hint-box { margin:0; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-control); background:var(--hover, rgba(128,128,128,.12)); font-size:var(--fs-md); }
 .teacher .ok { margin:0; color:#16a34a; display:flex; align-items:center; gap:6px; font-weight:var(--fw-semibold); }
 .teacher ul { margin:0; padding-left:18px; }
 .teacher .row { display:flex; gap:var(--sp-2); flex-wrap:wrap; }
 .teacher .dots { display:flex; gap:4px; }
-.teacher .dots i { flex:1; height:4px; border-radius:2px; background:rgba(128,128,128,.25); }
+.teacher .dots i { flex:1; height:4px; border-radius:var(--r-control); background:rgba(128,128,128,.25); }
 .teacher .dots i.done { background:var(--ws, var(--accent)); }
 .teacher .dots i.now { background:var(--ws, var(--accent)); opacity:.55; }
 .teacher-pill { position:fixed; bottom:var(--sp-4); z-index:55; display:flex; gap:6px; align-items:center; min-height:var(--h-md); padding:0 var(--sp-3); border-radius:var(--r-pill); border:1px solid var(--line, rgba(128,128,128,.25)); background:var(--panel); color:inherit; cursor:pointer; box-shadow:0 6px 20px rgba(0,0,0,.2); }

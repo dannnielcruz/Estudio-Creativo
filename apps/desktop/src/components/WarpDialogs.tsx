@@ -56,7 +56,7 @@ export function SkewDialog() {
   return (
     <Shell title="Sesgar y perspectiva" id="skew-title" onCancel={close} onOk={() => { skewActive(p); close(); }}>
       <div className="photo-fields">
-        <canvas ref={cv} width={300} height={220} data-testid="skew-preview" style={{ background: "var(--surface-2, #0001)", borderRadius: 8, maxWidth: "100%" }} />
+        <canvas ref={cv} width={300} height={220} data-testid="skew-preview" style={{ background: "var(--surface-2, #0001)", borderRadius: "var(--r-box)", maxWidth: "100%" }} />
         <Range label="Sesgar horizontal" id="skew-x" value={p.skewX} min={-60} max={60} unit="°" onChange={set("skewX")} />
         <Range label="Sesgar vertical" id="skew-y" value={p.skewY} min={-60} max={60} unit="°" onChange={set("skewY")} />
         <Range label="Perspectiva horizontal" id="persp-h" value={Math.round(p.perspH * 100)} min={-80} max={80} unit=" %" onChange={(n) => set("perspH")(n / 100)} />
@@ -119,7 +119,7 @@ export function LiquifyDialog() {
         <div className="seg sm" data-testid="liq-modes" role="group" aria-label="Pincel">
           {MODES.map((m) => <button key={m.id} className={mode === m.id ? "on" : ""} aria-pressed={mode === m.id} data-testid={"liq-" + m.id} onClick={() => setMode(m.id)}>{m.label}</button>)}
         </div>
-        <canvas ref={cv} width={dims.w} height={dims.h} data-testid="liq-canvas" style={{ maxWidth: "100%", maxHeight: 360, objectFit: "contain", cursor: "crosshair", touchAction: "none", background: "repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0/16px 16px", borderRadius: 8 }}
+        <canvas ref={cv} width={dims.w} height={dims.h} data-testid="liq-canvas" style={{ maxWidth: "100%", maxHeight: 360, objectFit: "contain", cursor: "crosshair", touchAction: "none", background: "repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0/16px 16px", borderRadius: "var(--r-box)" }}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         <Range label="Tamaño del pincel" id="liq-radius" value={radius} min={10} max={240} unit=" px" onChange={setRadius} />
         <Range label="Intensidad" id="liq-strength" value={Math.round(strength * 100)} min={5} max={100} unit=" %" onChange={(n) => setStrength(n / 100)} />

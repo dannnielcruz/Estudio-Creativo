@@ -19,8 +19,7 @@
   --gap-island: 12px;
 
   /* Radios: 10 / 14 / 18 (+ pastilla) */
-  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
-  --radius: var(--r-md);
+  --r-pill: 999px;
   /* Forma: capa de controles en píldora (radio = mitad de la altura); superficies de contenido con esquinas amplias.
      Radios concéntricos: radio interior = radio exterior − relleno (ver --r-in()). */
   --r-control: var(--r-pill);   /* barras, rail, botones, chips, selectores, campos, íconos (círculo) */
@@ -28,6 +27,9 @@
   --r-card: 24px;               /* paneles, tarjetas, diálogos */
   --r-tile: 26px;               /* tarjetas grandes del bento */
   --pad-island: 6px;            /* relleno de un menú/isla: los ítems usan --r-island − 6 = 16 */
+  --r-box: 18px;                  /* cajas de varias líneas, tarjetas pequeñas y miniaturas grandes */
+  --r-thumb: 12px;                /* miniaturas pequeñas dentro de una caja (18 − 6) */
+  --r-clip: 8px;                  /* clips de la línea de tiempo: se redondean sin esconder dónde empiezan y acaban */
   --r-in-island: calc(var(--r-island) - var(--pad-island));
   --r-in-card: calc(var(--r-card) - var(--sp-3)); /* ventanas anidadas en un panel: 24 − 12 = 12 */
 

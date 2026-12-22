@@ -15,8 +15,8 @@
 .panel-handle { display:none; }
 .app[data-input="touch"] { --toolbar-w: 64px; --topbar-h: 60px; --optionsbar-h: 52px; --sidepanel-w: min(380px, 46vw); }
 .app[data-input="touch"] .panel-handle { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:28px; height:96px; z-index:55; border:0; color:var(--text); font-size:22px; background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); opacity:.85; }
-.app[data-input="touch"] .panel-handle.right { right:0; border-radius:var(--r-xl) 0 0 var(--r-xl); }
-.app[data-input="touch"] .panel-handle.left { left:0; border-radius:0 var(--r-xl) var(--r-xl) 0; }
+.app[data-input="touch"] .panel-handle.right { right:0; border-radius:var(--r-control) 0 0 var(--r-control); }
+.app[data-input="touch"] .panel-handle.left { left:0; border-radius:0 var(--r-control) var(--r-control) 0; }
 .app[data-input="touch"] .panel-handle[aria-expanded="true"] { opacity:0; pointer-events:none; }
 .app[data-input="touch"]:not(:has(.ws :is(.sidepanel.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.left { display:none; }
 .app[data-input="touch"]:not(:has(.ws .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.right { display:none; }
@@ -35,7 +35,7 @@
 /* Barra de herramientas compacta: columna con scroll, objetivos de 52 px. */
 .app[data-input="touch"] .toolbar { overflow-y:auto; scrollbar-width:none; padding:var(--sp-2) 0; gap:6px; overscroll-behavior:contain; }
 .app[data-input="touch"] .toolbar::-webkit-scrollbar { display:none; }
-.app[data-input="touch"] .tool { width:52px; height:52px; flex:none; border-radius:14px; }
+.app[data-input="touch"] .tool { width:52px; height:52px; flex:none; border-radius:var(--r-control); }
 .app[data-input="touch"] .tool svg { width:24px; height:24px; }
 .app[data-input="touch"] .colors { flex:none; width:52px; height:84px; }
 .app[data-input="touch"] .swatch { width:36px; height:36px; }
@@ -68,8 +68,8 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .app[data-input="touch"] .hline { stroke-width:2; }
 
 /* Barra de acciones de la selección. */
-.context-bar { position:fixed; left:50%; bottom:68px; translate:-50% 0; z-index:45; display:flex; gap:4px; padding:6px; border-radius:var(--r-xl); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); border:1px solid var(--border); }
-.context-bar .cb-btn { min-width:72px; height:56px; display:grid; place-items:center; gap:2px; padding:4px 10px; border:0; border-radius:var(--r-md); background:transparent; color:var(--text); font-size:12px; cursor:pointer; }
+.context-bar { position:fixed; left:50%; bottom:68px; translate:-50% 0; z-index:45; display:flex; gap:4px; padding:6px; border-radius:var(--r-control); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); border:1px solid var(--border); }
+.context-bar .cb-btn { min-width:72px; height:56px; display:grid; place-items:center; gap:2px; padding:4px 10px; border:0; border-radius:var(--r-control); background:transparent; color:var(--text); font-size:12px; cursor:pointer; }
 .context-bar .cb-btn:active { background:var(--surface3); }
 .context-bar .cb-btn.danger { color:var(--danger); }
 
@@ -101,15 +101,15 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .ms-head .ms-caret { margin-left:auto; display:inline-flex; transition:transform var(--t-panel) var(--ease-out); }
 .ms-sec[data-open="true"] .ms-caret { transform:rotate(90deg); }
 .ms-items { display:flex; flex-direction:column; padding-bottom:var(--sp-2); }
-.ms-item { min-height:52px; display:flex; align-items:center; padding:0 var(--sp-5); border:0; border-radius:var(--r-md); background:transparent; color:var(--text); font-size:15px; text-align:left; }
+.ms-item { min-height:52px; display:flex; align-items:center; padding:0 var(--sp-5); border:0; border-radius:var(--r-control); background:transparent; color:var(--text); font-size:15px; text-align:left; }
 .ms-item:active:not(:disabled) { background:var(--accent-soft); color:var(--accent-text); }
 .ms-item:disabled { opacity:.4; }
 .ms-sep { height:1px; margin:var(--sp-1) var(--sp-3); background:var(--border); }
 @keyframes ms-in { from { transform:translateX(24px); opacity:0; } to { transform:none; opacity:1; } }
 @keyframes ms-fade { from { opacity:0; } to { opacity:1; } }
 
-.touch-ctx { position:fixed; z-index:95; padding:6px; display:flex; flex-direction:column; border-radius:var(--r-xl); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); border:1px solid var(--border); animation:ms-fade var(--t-fast, 120ms) var(--ease-out); }
-.touch-ctx .tc-item { min-height:52px; display:flex; align-items:center; gap:var(--sp-3); padding:0 var(--sp-4); border:0; border-radius:var(--r-md); background:transparent; color:var(--text); font-size:15px; text-align:left; }
+.touch-ctx { position:fixed; z-index:95; padding:6px; display:flex; flex-direction:column; border-radius:var(--r-island); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); border:1px solid var(--border); animation:ms-fade var(--t-fast, 120ms) var(--ease-out); }
+.touch-ctx .tc-item { min-height:52px; display:flex; align-items:center; gap:var(--sp-3); padding:0 var(--sp-4); border:0; border-radius:var(--r-control); background:transparent; color:var(--text); font-size:15px; text-align:left; }
 .touch-ctx .tc-item:active { background:var(--accent-soft); color:var(--accent-text); }
 .touch-ctx .tc-item.danger { color:var(--danger); }
 
@@ -123,7 +123,7 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .app[data-input="touch"] .hero h1 { font-size:clamp(28px,4vw,40px); }
 /* Con ratón (clic secundario) el menú es compacto, como un menú de escritorio. */
 .touch-ctx.mouse { border-radius:var(--r-island); padding:var(--pad-island); }
-.touch-ctx.mouse .tc-item { min-height:30px; font-size:var(--fs-md); gap:var(--sp-2); padding:0 var(--sp-3); border-radius:var(--r-in-island); }
+.touch-ctx.mouse .tc-item { min-height:30px; font-size:var(--fs-md); gap:var(--sp-2); padding:0 var(--sp-3); border-radius:var(--r-control); }
 .touch-ctx.mouse .tc-item:hover { background:var(--accent-soft); color:var(--accent-text); }
 
 /* ===== Tablet: sistema nuevo (islas opacas, barra en dos filas, objetivos de 48 px) ===== */
@@ -175,8 +175,8 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 
 /* La barra de acciones y el botón de imagen no se pisan entre sí ni con la barra de estado. */
 .app[data-input="touch"] .fab { right:var(--sp-6); bottom:132px; }
-.context-bar { border-radius:var(--r-island); }
-.context-bar .cb-btn { border-radius:var(--r-in-island); }
+.context-bar { border-radius:var(--r-control); }
+.context-bar .cb-btn { border-radius:var(--r-control); }
 .app[data-input="touch"] .ws-ui :is(.optionsbar,.ui-options) { flex-wrap:wrap; height:auto; }
 .touch-dock .td-btn { display:inline-flex; align-items:center; gap:var(--sp-1); }
 
@@ -184,7 +184,7 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .menu-sheet { top:var(--gap-island); right:var(--gap-island); bottom:var(--gap-island); border:0; border-radius:var(--r-tile); background:color-mix(in srgb, var(--accent) var(--tint-large), var(--bg)); backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:var(--island-shadow), var(--shadow-lg); }
 .menu-sheet .ms-body { padding:0 var(--sp-2) var(--sp-2); display:flex; flex-direction:column; gap:var(--sp-2); }
 .ms-sec { border:0; flex:none; border-radius:calc(var(--r-tile) - var(--sp-2)); background:var(--surface); box-shadow:var(--shadow-sm); padding:var(--sp-1); }
-.ms-head { border-radius:calc(var(--r-tile) - var(--sp-2) - var(--sp-1)); }
+.ms-head { border-radius:var(--r-control); }
 .ms-item { border-radius:var(--r-pill); flex:none; }
 .ms-sep { height:var(--sp-2); margin:0; background:none; }
 

@@ -202,7 +202,7 @@ function LevelMeter({ id }: { id: string }) {
   return (
     <div className="opt-line" data-testid="level-meter" title="Nivel de pico del clip">
       <span>Nivel</span>
-      <div style={{ flex: 1, height: 8, background: "var(--bg-3, #2a2a33)", borderRadius: 4, overflow: "hidden" }}>
+      <div style={{ flex: 1, height: 8, background: "var(--bg-3, #2a2a33)", borderRadius: "var(--r-control)", overflow: "hidden" }}>
         <div data-testid="level-bar" style={{ width: `${Math.round(Math.min(1, lvl) * 100)}%`, height: "100%", background: lvl > 0.9 ? "#ef4444" : lvl > 0.6 ? "#f59e0b" : "#22c55e" }} />
       </div>
       <b>{db <= -60 ? "−∞" : `${db} dB`}</b>

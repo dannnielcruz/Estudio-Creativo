@@ -15,7 +15,7 @@ Sistema visual de la app (Fase 6). Es solo capa visual: **no toca `packages/docu
 | Grupo       | Tokens                                                                                                                                                          |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tipografía  | `--font` (`-apple-system` en Mac, `"Segoe UI Variable"` en Windows), `--font-doc` (Inter Variable empaquetada, solo lienzo/documento). Mínimo 12px (`--fs-sm`). |
-| Radios      | `--r-md 10`, `--r-lg 14`, `--r-xl 18` (+ `--r-pill`).                                                                                                           |
+| Radios      | Solo los tokens de forma (ver «Forma»).                                                                                                                         |
 | Superficies | `--bg`, `--surface`, `--glass`, `--glass-strong`, `--surface2/3`, `--canvas`, `--border` (hairline).                                                            |
 | Movimiento  | `--ease-out: cubic-bezier(.32,.72,0,1)`, `--t-press 90ms`, `--t-hover 120ms`, `--t-select 200ms`, `--t-panel 260ms`, `--t-space 280ms`.                         |
 | Acierto     | `--hit-min 28px`.                                                                                                                                               |
@@ -70,6 +70,9 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Capa de controles en píldora** (`--r-control: 999px`): barra superior, barra de opciones, barra de herramientas, pestañas de documento, botones, íconos (círculo), chips, segmentados, selectores y campos. Rectángulo con esquinas redondeadas no cumple.
 - **Superficies de contenido con esquinas amplias:** `--r-card` 24 (paneles, tarjetas, diálogos), `--r-tile` 26 (tarjetas de Inicio), `--r-island` 22 (menús y popovers).
 - **Concéntricos:** radio interior = radio exterior − relleno. Menús: 22 − 6 = 16 (`--r-in-island`); ventanas anidadas en un panel: 24 − 12 = 12 (`--r-in-card`). Ningún radio suelto por componente: usar estos tokens.
+- **Cajas y miniaturas:** `--r-box` 18 (cajas de varias líneas, tarjetas pequeñas, miniaturas), `--r-thumb` 12 (miniatura dentro de una caja), `--r-clip` 8 (clips de la línea de tiempo, sin esconder inicio y fin). Muestras de color y casillas, redondas.
+- **Rectos a propósito:** el contenido del usuario (lienzo, mesas, imágenes, fotogramas) y las asas de transformación.
+- **Vigilancia:** `apps/desktop/src/shapes.test.ts` falla con cualquier radio fuera de estos tokens y `& a la vista que no sea cápsula o círculo.
 
 ## Rail de modos y contención
 

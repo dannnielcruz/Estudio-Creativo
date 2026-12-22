@@ -20,22 +20,22 @@
 
 /* Panel derecho */
 .mo-form { display: flex; flex-direction: column; gap: var(--sp-2); }
-.mo-form select, .mo-form input[type=text] { height: var(--h-sm); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-xs); padding: 0 var(--sp-2); color: var(--text); max-width: 168px; min-width: 0; }
+.mo-form select, .mo-form input[type=text] { height: var(--h-sm); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-control); padding: 0 var(--sp-2); color: var(--text); max-width: 168px; min-width: 0; }
 .mo-form > select { max-width: none; width: 100%; }
 .mo-form .opt-line { min-height: var(--h-sm); }
 .mo-props { display: flex; flex-direction: column; gap: var(--sp-1); }
 .mo-prop { display: grid; grid-template-columns: 26px 1fr auto 22px; align-items: center; gap: var(--sp-1); min-height: var(--h-sm); }
 .mo-prop .lbl { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mo-num { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: var(--fs-sm); }
-.mo-num input { height: 28px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-xs); padding: 0 var(--sp-1); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.mo-num input { height: 28px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-control); padding: 0 var(--sp-1); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .mo-num input:focus { outline: 2px solid var(--accent-ring); border-color: var(--accent); }
 .mo-num i { font-style: normal; min-width: 14px; }
 .mo-colorrow { display: inline-flex; align-items: center; gap: var(--sp-2); justify-content: flex-end; }
-.mo-colorrow input[type=color], .mt-color { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--r-xs); background: none; }
-.mo-watch { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--muted); }
+.mo-colorrow input[type=color], .mt-color { width: 28px; height: 28px; flex: none; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: none; }
+.mo-watch { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-control); color: var(--muted); }
 .mo-watch:hover { background: var(--surface2); color: var(--text); }
 .mo-watch.on { color: var(--accent-text); background: var(--accent-soft); }
-.mo-keybtn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-xs); }
+.mo-keybtn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-control); }
 .mo-keybtn i { width: 9px; height: 9px; transform: rotate(45deg); border: 1.5px solid var(--muted); border-radius: 2px; display: block; }
 .mo-keybtn:disabled { opacity: .3; cursor: default; }
 .mo-keybtn.on i { background: var(--accent); border-color: var(--accent); }
@@ -47,14 +47,14 @@
 .mo-chip:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .mo-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .mo-chip:disabled { opacity: .4; cursor: default; }
-.mo-bezier { background: var(--surface2); border-radius: var(--r-md); border: 1px solid var(--border); touch-action: none; max-width: 240px; align-self: center; }
+.mo-bezier { background: var(--surface2); border-radius: var(--r-box); border: 1px solid var(--border); touch-action: none; max-width: 240px; align-self: center; }
 .bz-box { fill: var(--surface); stroke: var(--border-strong); }
 .bz-diag { stroke: var(--border-strong); stroke-dasharray: 3 3; }
 .bz-arm { stroke: var(--muted); }
 .bz-curve { fill: none; stroke: var(--accent); stroke-width: 2.5; }
 .bz-handle { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; cursor: grab; }
 .mo-bezier.hold .bz-curve { stroke-dasharray: 5 3; }
-.mo-progress { position: relative; height: var(--h-md); border-radius: var(--r-sm); background: var(--surface2); overflow: hidden; display: flex; align-items: center; justify-content: flex-end; padding: 0 var(--sp-1); }
+.mo-progress { position: relative; height: var(--h-md); border-radius: var(--r-control); background: var(--surface2); overflow: hidden; display: flex; align-items: center; justify-content: flex-end; padding: 0 var(--sp-1); }
 .mo-progress > div { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); border-right: 2px solid var(--accent); transition: width var(--t-fast); }
 .mo-progress .btn { position: relative; }
 
@@ -88,7 +88,7 @@
 .mt-twirl.open { transform: rotate(90deg); }
 .mt-eye { width: 28px; height: 28px; display: grid; place-items: center; color: var(--muted); }
 .mt-eye:hover { color: var(--text); }
-.mt-kind { width: 8px; height: 8px; border-radius: 2px; background: var(--muted); flex: none; }
+.mt-kind { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .mt-kind.text { background: var(--ws-foto); } .mt-kind.shape { background: var(--ws-motion); } .mt-kind.path { background: var(--ws-vector); } .mt-kind.raster { background: var(--ws-revelado); }
 .mt-track { position: relative; flex: none; background-image: linear-gradient(to right, var(--border) 1px, transparent 1px); background-size: calc(100% / 1) 100%; background-size: 120px 100%; }
 .mt-ruler { position: relative; flex: none; height: 24px; background: var(--surface2); cursor: ew-resize; touch-action: none; }
@@ -96,10 +96,10 @@
 .tick.major { height: 24px; background: var(--border); }
 .tick.major span { position: absolute; top: 3px; left: 4px; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .tick.frame { height: 4px; opacity: .6; }
-.mt-life { position: absolute; top: 6px; height: 14px; border-radius: var(--r-xs); background: var(--accent-soft); border: 1px solid var(--accent-ring); cursor: grab; }
+.mt-life { position: absolute; top: 6px; height: 14px; border-radius: var(--r-clip); background: var(--accent-soft); border: 1px solid var(--accent-ring); cursor: grab; }
 .mt-life .h { position: absolute; top: -1px; bottom: -1px; width: 7px; cursor: ew-resize; }
-.mt-life .h.in { left: -2px; border-left: 3px solid var(--accent); border-radius: var(--r-xs) 0 0 var(--r-xs); }
-.mt-life .h.out { right: -2px; border-right: 3px solid var(--accent); border-radius: 0 var(--r-xs) var(--r-xs) 0; }
+.mt-life .h.in { left: -2px; border-left: 3px solid var(--accent); border-radius: var(--r-clip) 0 0 var(--r-clip); }
+.mt-life .h.out { right: -2px; border-right: 3px solid var(--accent); border-radius: 0 var(--r-clip) var(--r-clip) 0; }
 .kf-sum { position: absolute; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: var(--accent); transform: rotate(45deg); opacity: .7; pointer-events: none; }
 .kf { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--accent); border: 1.5px solid var(--surface); box-shadow: 0 0 0 1px var(--accent-strong); cursor: grab; z-index: 1; box-sizing: border-box; }
 .kf.lin { transform: rotate(45deg); border-radius: 2px; }
@@ -112,7 +112,7 @@
 .mt-empty { padding: var(--sp-6); color: var(--muted); max-width: 560px; line-height: var(--lh-normal); }
 .mt-graph { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mt-graph-bar { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); color: var(--muted); }
-.mt-graph-bar select { height: var(--h-sm); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-xs); color: var(--text); padding: 0 var(--sp-2); }
+.mt-graph-bar select { height: var(--h-sm); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-control); color: var(--text); padding: 0 var(--sp-2); }
 .mt-graph-plot { flex: 1; min-height: 0; position: relative; }
 .mt-graph-plot svg { position: absolute; inset: 0; touch-action: none; cursor: ew-resize; }
 .g-grid { stroke: var(--border); } .g-grid.v { stroke-dasharray: 2 4; }

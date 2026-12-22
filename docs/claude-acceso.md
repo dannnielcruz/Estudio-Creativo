@@ -8,6 +8,9 @@ Para detectar fallos hay un recorrido automático (`node tools/automatizacion/re
 
 Límites: es la versión web, no la instalada. No prueba lo que depende del escritorio (abrir y guardar en disco, fuentes del equipo, actualizador, instalador, varias ventanas reales). El recorrido usa proyectos vacíos y no juzga si algo se ve bien; eso sigue siendo revisar capturas.
 
+Para crear y editar proyectos `.estudio` de principio a fin, sin clics a ciegas, hay además un servidor MCP:
+ver [mcp.md](mcp.md).
+
 ## Viable con condiciones: la app instalada en tu Mac
 
 Claude puede ver y manejar la app instalada mediante el uso de computadora, solo si:

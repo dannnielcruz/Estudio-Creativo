@@ -1,0 +1,4 @@
+{
+  "extends": "../../apps/desktop/tsconfig.json",
+  "include": ["bridge", "../../apps/desktop/src/lcms-wasm.d.ts"]
+}

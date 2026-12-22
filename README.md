@@ -62,6 +62,9 @@ pnpm tauri:build    # instalador del sistema actual (.dmg / .exe)
 ```
 Instaladores para Mac y Windows: workflow **Instaladores de escritorio** (Actions → Run workflow, o al subir una etiqueta `v*`).
 
+**Claude sin tu equipo:** `tools/mcp` es un servidor MCP local para que Claude cree y edite `.estudio`
+(solo desarrollo, no va en la app). Ver [docs/mcp.md](docs/mcp.md).
+
 ## Atajos (Vector)
 V selección · A selección directa · P pluma · U formas · T texto · O mesas · Ctrl/⌘+G agrupar (⇧ desagrupar) · Ctrl/⌘+J duplicar · flechas mover · Supr borrar.
 

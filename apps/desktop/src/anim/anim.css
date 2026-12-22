@@ -89,7 +89,7 @@ input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
 /* §11.2 Una sola cápsula de avisos, abajo y al centro: no tapa menús ni modos. */
 .toasts { top: auto; bottom: 72px; }
 .app[data-input="touch"] .toasts { bottom: 148px; }
-.toast { border-radius: 22px; overflow: hidden; animation: capsule-in var(--spring-standard-t) var(--spring-standard); }
+.toast { border-radius: var(--r-island); overflow: hidden; animation: capsule-in var(--spring-standard-t) var(--spring-standard); }
 .toast.error { animation: capsule-in var(--spring-standard-t) var(--spring-standard), shake 360ms 200ms; }
 .toast-text { display: block; transition: opacity var(--t-fade); }
 @starting-style { .toast-text { opacity: 0; } }

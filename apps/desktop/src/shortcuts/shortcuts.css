@@ -1,5 +1,5 @@
 .sc-backdrop { position:fixed; inset:0; z-index:90; display:grid; place-items:center; background:color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
-.sc-dialog { width:min(720px, calc(100vw - 48px)); max-height:min(640px, calc(100vh - 64px)); display:flex; flex-direction:column; background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-lg); box-shadow:var(--island-shadow), var(--shadow-lg); overflow:hidden; }
+.sc-dialog { width:min(720px, calc(100vw - 48px)); max-height:min(640px, calc(100vh - 64px)); display:flex; flex-direction:column; background:var(--glass-strong); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-card); box-shadow:var(--island-shadow), var(--shadow-lg); overflow:hidden; }
 .sc-head { display:flex; align-items:center; justify-content:space-between; padding:var(--sp-3) var(--sp-4); }
 .sc-head h2 { margin:0; font-size:var(--fs-lg, 16px); }
 .sc-search { display:flex; align-items:center; gap:var(--sp-2); margin:0 var(--sp-4); padding:0 var(--sp-3); min-height:var(--h-md); border-radius:var(--r-pill); background:var(--surface2); color:var(--muted); }

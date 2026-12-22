@@ -64,6 +64,8 @@ test.describe("Motion: recortar trazo y oscilación", () => {
       const D: any = await import(/* @vite-ignore */ DOC);
       const s = (window as any).__studio.useApp.getState();
       const r = D.newShapeLayer({ x: 300, y: 300, width: 100, height: 100, fill: "#00aa00", name: "Caja" });
+      // La semilla del ruido sale del id de la capa: con un id aleatorio, ~2 % de las veces los dos instantes caen casi juntos.
+      r.id = "caja-oscilacion";
       s.commit("Capa", (d: any) => D.addLayer(d, r, null));
       s.commit("Oscilar", (d: any) => D.setPropValue(D.setPropValue(d, null, r.id, "wiggleX", 200, 0), null, r.id, "wiggleSpeed", 1, 0));
     }, DOC);

@@ -152,3 +152,51 @@ test.describe("escuela: diseño y marca", () => {
     await expect(page.getByTestId("teacher-say")).toContainText("forma pequeña");
   });
 });
+
+test.describe("escuela: avanzado", () => {
+  const start = async (page: any, id: string) => {
+    await page.getByTestId("school-open").click();
+    await page.getByTestId(`lesson-${id}`).click();
+    await page.getByTestId("school-start").click();
+  };
+
+  test("Capa de ajuste y transformación libre", async ({ page }) => {
+    const errors = await boot(page);
+    await start(page, "foto-ajuste");
+    await expect(page.getByTestId("teacher-say")).toContainText("capa de ajuste");
+    await page.evaluate(async () => {
+      const m: any = await import(/* @vite-ignore */ "/src/maskOps.ts");
+      m.addAdjustLayer();
+    });
+    await expect(page.getByTestId("teacher-say")).toContainText("exposición", { timeout: 5000 });
+    await page.getByTestId("school-open").click();
+    await page.getByTestId("lesson-foto-transformar").click();
+    await page.getByTestId("school-start").click();
+    await expect(page.getByTestId("teacher-say")).toContainText("Ctrl/⌘ T");
+    await page.keyboard.press("Control+t");
+    await expect(page.getByTestId("teacher-say")).toContainText("esquina", { timeout: 5000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("Atajos detecta el diálogo y el video trae medios de práctica", async ({ page }) => {
+    await boot(page);
+    await start(page, "atajos-modos");
+    await expect(page.getByTestId("teacher-say")).toContainText("lista de atajos");
+    await page.evaluate(async () => {
+      const m: any = await import(/* @vite-ignore */ "/src/shortcuts/dialogStore.ts");
+      m.useShortcuts.getState().show();
+    });
+    await expect(page.getByTestId("teacher-say")).toContainText("Esc", { timeout: 5000 });
+    await page.evaluate(async () => {
+      const m: any = await import(/* @vite-ignore */ "/src/shortcuts/dialogStore.ts");
+      m.useShortcuts.getState().hide();
+    });
+    await expect(page.getByTestId("teacher-say")).toContainText("Pluma");
+    await page.getByRole("button", { name: "Salir de la lección" }).click();
+    await start(page, "video-color");
+    await expect(page.getByTestId("teacher-say")).toContainText("dos clips");
+    expect(
+      await page.evaluate(() => (window as any).__studio.useApp.getState().doc.timeline.tracks.flatMap((t: any) => t.clips).length),
+    ).toBe(2);
+  });
+});

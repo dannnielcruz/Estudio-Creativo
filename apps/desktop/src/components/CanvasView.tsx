@@ -532,6 +532,16 @@ export function CanvasView() {
     }
   };
 
+  /** El sistema o la tableta gráfica anulan el puntero (p. ej. la palma antes del lápiz): el trazo se descarta. */
+  const onPointerCancel = () => {
+    const d = drag.current; if (!d) return;
+    if (d.kind !== "paint") { onPointerUp(); return; }
+    drag.current = null;
+    live.current.delete(d.layerId); liveMask.current.delete(d.layerId); paintState.active = false;
+    giveStrokeCanvas(d.stroke, d.dirty);
+    draw();
+  };
+
   const previewAngle = (deg: number) => {
     const st = useApp.getState(); const r = st.cropRect; if (!st.doc || !r) return;
     if (!cropStart.current) cropStart.current = st.doc;
@@ -564,7 +574,7 @@ export function CanvasView() {
 
   return (
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
-      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursor(null)}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={() => setCursor(null)}
       onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") editText(activeLayer.id); }}>
       <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>

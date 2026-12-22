@@ -70,7 +70,8 @@
   --shadow-lg: 0 2px 6px rgba(40,30,20,.06), 0 20px 48px rgba(40,30,20,.16);
   --island-shadow: 0 0 0 .5px rgba(54,44,34,.10), 0 1px 2px rgba(40,30,20,.05), 0 10px 30px rgba(40,30,20,.08);
   --stage-shadow: 0 2px 6px rgba(40,30,20,.10), 0 18px 50px rgba(40,30,20,.18);
-  --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.10), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.08), transparent 70%);
+  --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.08), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.06), transparent 70%);
+  --tint-small: 8%; --tint-large: 6%;       /* acento del modo mezclado sobre el cristal: menús/botones y paneles grandes */
 }
 /* Tema oscuro */
 :root[data-theme="dark"] {
@@ -84,8 +85,19 @@
   --shadow-lg: 0 2px 6px rgba(0,0,0,.3), 0 20px 48px rgba(0,0,0,.5);
   --island-shadow: 0 0 0 .5px rgba(255,244,230,.10), 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.4);
   --stage-shadow: 0 2px 6px rgba(0,0,0,.4), 0 18px 50px rgba(0,0,0,.55);
-  --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.16), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.11), transparent 70%);
+  --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.14), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.10), transparent 70%);
+  --tint-small: 11%; --tint-large: 8%;
 }
+
+/* Acento registrado como color: al cambiar de modo se interpola (sin cortes ni destellos). */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #7a5cf0; }
+@property --accent-strong { syntax: "<color>"; inherits: true; initial-value: #5b3fd6; }
+@property --accent-dark { syntax: "<color>"; inherits: true; initial-value: #a28df5; }
+.app { --aurora-k: .5; transition: --accent 360ms var(--ease-out), --accent-strong 360ms var(--ease-out), --accent-dark 360ms var(--ease-out);
+  /* Material con límite: cristal regular solo en la capa funcional, teñido con el acento del modo (nunca sólido). */
+  --glass-t: color-mix(in srgb, var(--accent) var(--tint-small), var(--glass));
+  --glass-strong-t: color-mix(in srgb, var(--accent) var(--tint-small), var(--glass-strong));
+  --glass-panel-t: color-mix(in srgb, var(--accent) var(--tint-large), var(--glass)); }
 
 /* Acento por espacio: SOLO pestaña activa, selección y foco.
    --accent        color de selección/indicadores (desaturado)

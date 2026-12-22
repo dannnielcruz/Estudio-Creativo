@@ -232,18 +232,16 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .ws-tab:not(.active):hover { background: color-mix(in srgb, var(--ws) 18%, transparent); }
 .ws-tab:not(.active):hover > svg { transform: scale(1.2) rotate(-10deg); }
 
-/* Tinte tenue del modo en toda la interfaz (detrás de las islas de vidrio, no sobre el lienzo). */
-.app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; --ws-tint: var(--accent); --tint-a: 15%; --tint-b: 6%;
-  background: radial-gradient(1300px 720px at 50% -12%, color-mix(in srgb, var(--ws-tint) var(--tint-a), transparent), transparent 72%),
-              linear-gradient(180deg, color-mix(in srgb, var(--ws-tint) var(--tint-b), transparent), color-mix(in srgb, var(--ws-tint) 2%, transparent));
-  transition: --ws-tint 380ms var(--ease-out), opacity 380ms var(--ease-out); }
-:root[data-theme="dark"] .app::after { --tint-a: 20%; --tint-b: 8%; }
-.app[data-workspace="home"]::after { opacity: 0; }
+/* Aurora de marca constante (no cambia con el modo): presente en Inicio, más tenue tras el editor.
+   El modo solo tiñe menús y botones (--glass-t / --glass-strong-t) con una transición de tokens de ~360 ms. */
+.app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--aurora); opacity: var(--aurora-k); transition: opacity 360ms var(--ease-out); }
+.app[data-workspace="home"] { --aurora-k: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .card[data-ws]::before { transform: translateY(0); opacity: 0; transition: opacity 120ms; }
   .card[data-ws]:is(:hover, :focus-visible)::before { opacity: 1; }
   .card[data-ws]:is(:hover, :focus-visible) .card-icon, .ws-tab:not(.active):hover > svg { transform: none; }
+  .app { transition-duration: 120ms; }
   .app::after { transition: none; }
 }
 
@@ -251,21 +249,11 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
    G. Más vida (ola de color, saludo, temas de acento, cursor, microinteracciones, recientes vivos)
    ====================================================================== */
 /* El tinte puede apagarse en Apariencia */
-:root[data-tint="off"] .app::after { opacity: 0; }
+:root[data-tint="off"] .app { --tint-small: 0%; --tint-large: 0%; }
 
-/* 1. Ola de color desde la pestaña pulsada */
-.mode-wave { position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; transform: scale(0); opacity: 0;
-  background: radial-gradient(circle, color-mix(in srgb, var(--wave) 30%, transparent) 0%, color-mix(in srgb, var(--wave) 14%, transparent) 55%, transparent 72%);
-  animation: mode-wave 640ms var(--ease-out) forwards; will-change: transform, opacity; }
-@keyframes mode-wave { 0% { transform: scale(0); opacity: .9; } 70% { opacity: .7; } 100% { transform: scale(1); opacity: 0; } }
-
-/* 5. Saludo y fondo de Inicio según la hora */
+/* 5. Saludo de Inicio según la hora */
 .hero .greeting { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding: 2px var(--sp-3) 2px var(--sp-2); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--text-2); font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .hero .greeting svg { color: var(--accent-text); }
-:root[data-theme="light"][data-daypart="manana"] .app[data-workspace="home"] { --aurora: radial-gradient(900px 520px at 8% -10%, rgba(255,190,110,.22), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(240,120,150,.12), transparent 70%); }
-:root[data-theme="light"][data-daypart="noche"] .app[data-workspace="home"] { --aurora: radial-gradient(900px 520px at 8% -10%, rgba(80,92,210,.16), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(150,90,210,.12), transparent 70%); }
-:root[data-theme="dark"][data-daypart="manana"] .app[data-workspace="home"] { --aurora: radial-gradient(900px 520px at 8% -10%, rgba(240,160,80,.15), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,130,.10), transparent 70%); }
-:root[data-theme="dark"][data-daypart="noche"] .app[data-workspace="home"] { --aurora: radial-gradient(900px 520px at 8% -10%, rgba(60,80,220,.22), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(120,70,200,.16), transparent 70%); }
 
 /* 7. Menú de apariencia */
 .appearance-pop { right: 0; left: auto; width: 300px; padding: var(--sp-3); gap: var(--sp-2); }
@@ -303,7 +291,6 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 @keyframes tour-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mode-wave { display: none; }
   .beat-ico.on, .layers li.dropped, .layer-group.dropped { animation: none; }
   .thumb-modes i.on { transform: none; }
 }

@@ -37,8 +37,9 @@ test("Video: invertir, remapeo de tiempo con curva y envolvente de volumen", asy
   await expect.poll(async () => (await clip()).curve?.length).toBe(2);
   const h = page.getByTestId("curve-handle-0");
   await expect(h).toBeVisible();
+  // hover() espera a que el tirador deje de moverse (el panel se anima al abrir) y a que nada lo tape.
+  await h.hover();
   const b = (await h.boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 30, { steps: 4 });
   await page.mouse.up();

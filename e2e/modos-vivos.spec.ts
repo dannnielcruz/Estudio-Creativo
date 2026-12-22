@@ -18,30 +18,46 @@ test("Inicio: saludo según la hora y tarjetas que se llenan con el color del mo
   expect(r.icon, "el ícono crece y gira").not.toBe("none");
 });
 
-test("tinte del modo: apagado en Inicio, encendido al trabajar y desactivable", async ({ page }) => {
-  await boot(page);
-  const op = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!, "::after").opacity);
-  expect(await op()).toBe("0");
-  await createFromHome(page, "Vector");
-  await page.waitForTimeout(600);
-  expect(await op()).toBe("1");
-  await page.getByTestId("appearance-open").click();
-  await page.getByTestId("tint-toggle").click();
-  await page.waitForTimeout(500);
-  expect(await op()).toBe("0");
-});
-
-test("cambiar de modo lanza la ola de color desde la pestaña", async ({ page }) => {
+test("Aurora constante y tinte sutil: el fondo no cambia con el modo, menús y botones sí (y se desactiva)", async ({ page }) => {
   await boot(page);
   await createFromHome(page, "Foto");
-  await page.evaluate(() => {
-    (window as any).__waves = 0;
-    new MutationObserver((ms) =>
-      ms.forEach((m) => m.addedNodes.forEach((n) => (n as HTMLElement).classList?.contains("mode-wave") && (window as any).__waves++)),
-    ).observe(document.querySelector(".app")!, { childList: true });
-  });
+  await page.waitForTimeout(600);
+  const aurora = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!, "::after").backgroundImage);
+  const bar = () => page.evaluate(() => getComputedStyle(document.querySelector(".topbar")!).backgroundColor);
+  const accent = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!).getPropertyValue("--accent").trim());
+  const a1 = await aurora(),
+    b1 = await bar(),
+    c1 = await accent();
   await page.locator('nav.switcher button[data-ws="video"]').click();
-  await expect.poll(() => page.evaluate(() => (window as any).__waves)).toBeGreaterThan(0);
+  await page.waitForTimeout(700);
+  expect(await aurora(), "la aurora es la misma en todos los modos").toBe(a1);
+  expect(await bar(), "la barra toma un tinte distinto del modo").not.toBe(b1);
+  expect(await accent()).not.toBe(c1);
+  await page.getByTestId("appearance-open").click();
+  await page.getByTestId("tint-toggle").click();
+  await page.waitForTimeout(700);
+  const off = await bar();
+  await page.locator('nav.switcher button[data-ws="foto"]').click();
+  await page.waitForTimeout(700);
+  expect(await bar(), "sin tinte, la barra es igual en todos los modos").toBe(off);
+});
+
+test("cambiar de modo interpola el acento sin saltos ni elementos extra", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Foto");
+  await page.waitForTimeout(600);
+  const samples = await page.evaluate(async () => {
+    const app = document.querySelector(".app") as HTMLElement;
+    const out: string[] = [];
+    (document.querySelector('nav.switcher button[data-ws="video"]') as HTMLElement).click();
+    for (let i = 0; i < 8; i++) {
+      out.push(getComputedStyle(app).getPropertyValue("--accent").trim());
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return { out, extra: document.querySelectorAll(".mode-wave").length };
+  });
+  expect(samples.extra).toBe(0);
+  expect(new Set(samples.out).size, "hay colores intermedios (transición, no corte)").toBeGreaterThan(2);
 });
 
 test("temas de acento: se aplican, se recuerdan y los sonidos están apagados por defecto", async ({ page }) => {
@@ -52,8 +68,10 @@ test("temas de acento: se aplican, se recuerdan y los sonidos están apagados po
   await page.getByTestId("accent-pastel").click();
   expect(await page.evaluate(() => document.documentElement.dataset.accent)).toBe("pastel");
   const accent = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!).getPropertyValue("--accent").trim());
+  await page.waitForTimeout(600); // el acento se interpola ~360 ms
   const pastel = await accent();
   await page.getByTestId("accent-neon").click();
+  await page.waitForTimeout(600);
   expect(await accent()).not.toBe(pastel);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__studio);

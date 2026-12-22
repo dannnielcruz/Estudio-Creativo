@@ -9,6 +9,16 @@
 export const FLOATING = ".menu-pop,.appearance-pop,[data-floating]";
 const M = 8;
 
+/** El rectángulo como quedará al terminar de entrar: mientras crece (`scale`), getBoundingClientRect mide de menos. */
+function restingRect(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  const width = el.offsetWidth, height = el.offsetHeight;
+  const s = width ? r.width / width : 1;
+  if (!width || Math.abs(s - 1) < 0.001) return r;
+  const [ox, oy] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
+  return new DOMRect(r.left - ox * (1 - s), r.top - oy * (1 - s), width, height);
+}
+
 export function containFloating(el: HTMLElement) {
   if (el.hidden || !el.isConnected) return;
   // Quitar el límite de alto para medir devuelve el scroll al inicio: se guarda y se repone.
@@ -22,7 +32,7 @@ function place(el: HTMLElement) {
   el.style.translate = ""; el.style.maxHeight = ""; el.removeAttribute("data-flip");
   const vw = document.documentElement.clientWidth, vh = window.innerHeight;
   const fixed = getComputedStyle(el).position === "fixed";
-  let r = el.getBoundingClientRect();
+  let r = restingRect(el);
   if (r.width === 0 && r.height === 0) return;
   let dx = 0;
   if (r.width > vw - 2 * M) dx = M - r.left; else if (r.left < M) dx = M - r.left; else if (r.right > vw - M) dx = vw - M - r.right;
@@ -34,7 +44,7 @@ function place(el: HTMLElement) {
       const above = anchor ? anchor.top - M - 8 : r.top - M;
       if (above > below && above >= Math.min(r.height, 220)) {
         el.setAttribute("data-flip", "up");
-        r = el.getBoundingClientRect();
+        r = restingRect(el);
         if (r.top < M) el.style.maxHeight = `${Math.max(120, above)}px`;
       } else el.style.maxHeight = `${Math.max(120, below)}px`;
     } else {

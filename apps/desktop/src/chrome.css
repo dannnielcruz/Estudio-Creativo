@@ -15,7 +15,7 @@ input[type=range]:focus-visible { box-shadow:none; outline:var(--focus-w) solid 
 :where(button,[role=button],[role=tab],[role=menuitem],summary,select,label.swatch,.layers li,.history li,.tree-row,.media-card,.clip,.cloud-entry,.chipbtn,[data-clickable]) {
   cursor:pointer; --press:.97;
   transition:background-color var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out),border-color var(--t-hover) var(--ease-out),
-    box-shadow var(--t-select) var(--ease-out),scale var(--t-press) var(--ease-out),opacity var(--t-hover) var(--ease-out),filter var(--t-hover) var(--ease-out);
+    box-shadow var(--t-select) var(--ease-out),scale var(--spring-press-t) var(--spring-press),opacity var(--t-hover) var(--ease-out),filter var(--t-hover) var(--ease-out);
 }
 :where(button:disabled,select:disabled) { cursor:default; }
 :where(button,[role=button],[role=tab],[role=menuitem],select,label.swatch,.layers li,.history li,.tree-row,.media-card,.cloud-entry,.chipbtn,[data-clickable]):active:not(:disabled) { scale:var(--press); }

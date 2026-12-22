@@ -29,7 +29,7 @@ export function AppearanceMenu() {
       <button className="icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} data-testid="appearance-open" title={open ? undefined : "Apariencia: colores, tinte, sonidos y movimiento"} aria-label="Apariencia" onClick={() => setOpen(!open)}>
         <Icon name="palette" />
       </button>
-      <div className="menu-pop appearance-pop" id={id} role="dialog" aria-label="Apariencia" data-open={open} hidden={!open}>
+      <div className="menu-pop appearance-pop" id={id} role="dialog" aria-label="Apariencia" data-open={open} hidden={!open} inert={!open}>
         <h3>Colores de los modos</h3>
         <div className="accent-options" role="radiogroup" aria-label="Tema de acento">
           {ACCENT_THEMES.map((t) => (

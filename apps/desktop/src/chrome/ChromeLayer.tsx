@@ -21,6 +21,16 @@ export function ChromeLayer() {
   const timer = useRef<number>(0);
   const tipEl = useRef<HTMLDivElement>(null);
   useEffect(() => watchFloating(), []);
+  // Punto del toque, para el brillo bajo el dedo (anim/anim.css).
+  useEffect(() => {
+    const at = (e: PointerEvent) => {
+      const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".topbar button, .optionsbar button"); if (!b) return;
+      const r = b.getBoundingClientRect();
+      b.style.setProperty("--px", `${e.clientX - r.left}px`); b.style.setProperty("--py", `${e.clientY - r.top}px`);
+    };
+    document.addEventListener("pointerdown", at, true);
+    return () => document.removeEventListener("pointerdown", at, true);
+  }, []);
   // El globo nunca se sale de la ventana: se mide su ancho real y se desplaza (el texto largo pasa a otra línea).
   useLayoutEffect(() => {
     const el = tipEl.current; if (!el || !tip) return;

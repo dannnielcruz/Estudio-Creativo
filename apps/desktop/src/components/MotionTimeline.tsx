@@ -11,6 +11,7 @@ import { Icon } from "./Icon";
 import { isDexLayout, useTouch } from "../touch/touchStore";
 import { compOf, setProps, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { NumField, fmtTime } from "./MotionPanels";
+import { ColorControl } from "../color";
 
 const ROW_H = 26, TOUCH_ROW_H = 48, DEX_ROW_H = 44;
 const sameRef = (a: KeyRef, b: KeyRef) => a.id === b.id;
@@ -140,7 +141,7 @@ export function MotionTimeline() {
               <button className={"mo-watch" + (animated ? " on" : "")} title={animated ? "Quitar animación" : "Animar"} aria-pressed={animated} onClick={() => useApp.getState().commit("Animar " + info.label, (d) => toggleAnimated(d, null, l.id, p, t))}><Icon name="stopwatch" size={14} /></button>
               <button className={"mt-propname" + (graphSel ? " on" : "")} title="Ver la curva de esta propiedad" onClick={() => { setActive(l.id); mo().setGraphProp({ layerId: l.id, prop: p }); }}>{info.label}</button>
               {p === "color"
-                ? <input type="color" className="mt-color" value={String(valueAt(a, "color", t) || "#6d5efc")} onChange={(e) => setProps(l.id, [["color", e.target.value]], "Color", true)} onPointerUp={() => useApp.getState().endPreview("Color")} onBlur={() => useApp.getState().endPreview("Color")} />
+                ? <ColorControl label="Color" className="color-trigger mt-color" value={String(valueAt(a, "color", t) || "#6d5efc")} onChange={(c) => setProps(l.id, [["color", c]], "Color", true)} onCommit={() => useApp.getState().endPreview("Color")} />
                 : <NumField value={numAt(a, p, t)} width={58} step={info.step} min={info.min} max={info.max} decimals={p === "x" || p === "y" ? 0 : 1} onCommit={(v) => setProps(l.id, [[p, v]], info.label)} />}
               <button className={"mo-keybtn" + (onKey ? " on" : "")} disabled={!animated} title={onKey ? "Quitar fotograma" : "Agregar fotograma en el cabezal"} onClick={() => useApp.getState().commit("Fotograma", (d) => toggleKeyframe(d, null, l.id, p, t))}><i /></button>
             </div>

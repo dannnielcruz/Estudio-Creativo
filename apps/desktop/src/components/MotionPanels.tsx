@@ -12,6 +12,7 @@ import { RepeaterSection, Section } from "./Panels";
 import { Icon } from "./Icon";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO, exportMotion } from "../motion/motionExport";
+import { ColorControl } from "../color";
 
 // ---------- Campo numérico (confirma con Enter o al salir) ----------
 export function NumField({ value, onCommit, step = 1, min, max, width = 64, suffix, decimals = 0, title }: {
@@ -112,7 +113,7 @@ export function PropertiesSection() {
           if (p === "color") {
             const v = String(valueAt(a, "color", t) || "");
             return row(p, <span className="mo-colorrow">
-              <input type="color" value={v || layerColor(layer)} aria-label="Color" onChange={(e) => setProps(layer.id, [["color", e.target.value]], "Color", true)} onBlur={() => useApp.getState().endPreview("Color")} onPointerUp={() => useApp.getState().endPreview("Color")} />
+              <ColorControl label="Color" value={v || layerColor(layer)} onChange={(c) => setProps(layer.id, [["color", c]], "Color", true)} onCommit={() => useApp.getState().endPreview("Color")} />
               {v ? <button className="btn sm" onClick={() => commit("Quitar color animado", (d) => { let x = d; if (isAnimated(a, "color")) x = toggleAnimated(x, null, layer.id, "color", t); return setPropValue(x, null, layer.id, "color", "", t); })}>Quitar</button> : <span className="hint small" style={{ margin: 0 }}>sin cambio</span>}
             </span>);
           }

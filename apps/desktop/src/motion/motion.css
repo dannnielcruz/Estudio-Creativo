@@ -31,7 +31,7 @@
 .mo-num input:focus { outline: 2px solid var(--accent-ring); border-color: var(--accent); }
 .mo-num i { font-style: normal; min-width: 14px; }
 .mo-colorrow { display: inline-flex; align-items: center; gap: var(--sp-2); justify-content: flex-end; }
-.mo-colorrow input[type=color], .mt-color { width: 28px; height: 28px; flex: none; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: none; }
+.mo-colorrow .color-trigger, .mt-color { width: 28px; height: 28px; }
 .mo-watch { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-control); color: var(--muted); }
 .mo-watch:hover { background: var(--surface2); color: var(--text); }
 .mo-watch.on { color: var(--accent-text); background: var(--accent-soft); }

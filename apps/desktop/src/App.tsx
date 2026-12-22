@@ -43,6 +43,7 @@ import { FilterDialog } from "./components/FilterDialog";
 import { RawDialog } from "./components/RawDialog";
 import { RAW_ACCEPT, RAW_EXTENSIONS } from "./rawExt";
 import { useAi } from "./ai/aiStore";
+import { ColorRequestHost } from "./color";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
 import { Icon } from "./components/Icon";
@@ -276,6 +277,7 @@ export default function App() {
       )}
       <button className="btn focus-exit" onClick={() => useChrome.getState().setFocus(false)} tabIndex={focus ? 0 : -1} title="Salir del modo enfoque (Esc)"><Icon name="fit" size={16} /> Salir del enfoque</button>
       <ChromeLayer />
+      <ColorRequestHost />
       <CloudDialog />
       <ConflictDialog />
       <AiDialog />

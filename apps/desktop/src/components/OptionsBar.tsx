@@ -85,7 +85,7 @@ function OptionsBarInner() {
       ruler: "Arrastra para medir distancia y ángulo.",
     });
   return (
-    <div className="optionsbar">
+    <div className="optionsbar" ref={scrollCue}>
       <ToolModes />
       {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
       {tool === "move" && activeLayerObj && <Slider label="Opacidad de la capa" value={Math.round(activeLayerObj.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => patchLayer(activeLayerObj.id, { opacity: v / 100 }, "Opacidad", true)} onDone={() => useApp.getState().endPreview("Opacidad")} />}
@@ -145,8 +145,8 @@ function OptionsBarInner() {
         <div className="seg sm">
           {(["rect", "ellipse", "line"] as const).map((t) => <button key={t} className={o.shapeType === t ? "on" : ""} onClick={() => setOptions({ shapeType: t })}>{t === "rect" ? "Rectángulo" : t === "ellipse" ? "Elipse" : "Línea"}</button>)}
         </div>
-        <label className="opt">Relleno <input type="color" value={o.shapeFill} onChange={(e) => setOptions({ shapeFill: e.target.value })} /></label>
-        <label className="opt">Borde <input type="color" value={o.shapeStroke} onChange={(e) => setOptions({ shapeStroke: e.target.value })} /></label>
+        <div className="opt">Relleno <ColorControl label="Relleno de la forma" value={o.shapeFill} onChange={(c) => setOptions({ shapeFill: c })} /></div>
+        <div className="opt">Borde <ColorControl label="Borde de la forma" value={o.shapeStroke} onChange={(c) => setOptions({ shapeStroke: c })} /></div>
         <Slider label="Grosor" value={o.shapeStrokeWidth} min={0} max={60} unit=" px" onChange={(v) => setOptions({ shapeStrokeWidth: v })} />
         {(o.shapeType === "rect" || selRect) && (
           <Slider label="Esquinas" value={selRect ? selRect.radius : o.shapeRadius} min={0} max={200} unit=" px"
@@ -183,6 +183,8 @@ import { createCanvas, getBitmap } from "../render";
 import { maskCanvas } from "../selectionOps";
 import { commitVersion } from "../raster";
 import { blockSmart } from "../smartOps";
+import { ColorControl } from "../color";
+import { scrollCue } from "../chrome/scrollCue";
 
 export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
   const st = useApp.getState();

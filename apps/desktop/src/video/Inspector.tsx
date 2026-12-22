@@ -10,6 +10,7 @@ import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
 import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { ColorControl } from "../color";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
@@ -149,8 +150,8 @@ function CompositeSection({ clip }: { clip: VClip }) {
         <input type="checkbox" checked={!!ch} data-testid="chroma-on" onChange={(e) => setChroma(e.target.checked ? {} : null)} /></label>
       {ch && (
         <>
-          <label className="opt-line"><span>Color a quitar</span>
-            <input type="color" value={ch.color} data-testid="chroma-color" onChange={(e) => setChroma({ color: e.target.value }, true)} onBlur={() => endPatch("Croma")} /></label>
+          <div className="opt-line"><span>Color a quitar</span>
+            <ColorControl label="Color a quitar" testid="chroma-color" value={ch.color} onChange={(c) => setChroma({ color: c }, true)} onCommit={() => endPatch("Croma")} /></div>
           <Slider id="chroma-tol" label="Tolerancia" value={Math.round(ch.tolerance * 100)} min={0} max={100} onChange={(n) => setChroma({ tolerance: n / 100 }, true)} onDone={() => endPatch("Croma")} />
           <Slider id="chroma-soft" label="Suavizado" value={Math.round(ch.softness * 100)} min={0} max={100} onChange={(n) => setChroma({ softness: n / 100 }, true)} onDone={() => endPatch("Croma")} />
         </>
@@ -238,7 +239,7 @@ function TitleSection({ clip }: { clip: VClip }) {
         <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
       <div className="grid2">
         <label className="opt">Tamaño <input type="number" min={8} max={600} value={t.fontSize} onChange={(e) => patchTitle(clip.id, { fontSize: Math.max(8, +e.target.value || 8) })} /></label>
-        <label className="opt">Color <input type="color" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(e) => patchTitle(clip.id, { color: e.target.value })} /></label>
+        <div className="opt">Color <ColorControl label="Color del título" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(c) => patchTitle(clip.id, { color: c }, true)} onCommit={() => endPatch("Editar título")} /></div>
       </div>
       <div className="row">
         <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold })}><b>N</b></button>

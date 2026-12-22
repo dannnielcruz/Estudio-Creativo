@@ -5,6 +5,7 @@ import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { setDocColorMode } from "../colorMode";
 import { Icon } from "./Icon";
+import { ColorControl } from "../color";
 
 /** Calidad = multiplicador de píxeles sobre el tamaño elegido (no cambia el modelo del documento). */
 const QUALITY = [
@@ -113,7 +114,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
                       <button key={id} role="radio" aria-checked={bg === id} className={bg === id ? "on" : ""} onClick={() => setBg(id)} data-testid={`np-bg-${id}`}>{l}</button>
                     ))}
                   </span>
-                  {bg === "color" && <input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} aria-label="Color de fondo" />}
+                  {bg === "color" && <ColorControl label="Color de fondo" value={bgColor} onChange={setBgColor} />}
                 </div>
                 <label className="opt"><input type="checkbox" checked={cmyk} onChange={(e) => setCmyk(e.target.checked)} data-testid="np-cmyk" /> Modo de color CMYK (para imprenta)</label>
                 <p className="hint">Después, dentro del proyecto (Foto): el tamaño se cambia en Imagen y el modo de color en Editar. El fondo no tiene ajuste posterior todavía.</p>

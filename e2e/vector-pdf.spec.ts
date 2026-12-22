@@ -36,7 +36,13 @@ test("Vector: el PDF exportado lleva curvas reales y rasteriza solo lo que no es
     const t = D.newTextLayer({ x: 40, y: 300, text: "Hola", fontSize: 48 });
     s.commit("Capas", (d: any) => D.addLayer(D.addLayer(D.addLayer(d, a, null), b, null), t, null));
   }, DOC);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator('[data-act="export-pdf"]').click()]);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page
+      .getByTestId("vector-file-menu")
+      .click()
+      .then(() => page.getByTestId("vopt-export-pdf").click()),
+  ]);
   expect(download.suggestedFilename()).toMatch(/\.pdf$/);
   const buf = await readFile((await download.path())!);
   const s = buf.toString("latin1");

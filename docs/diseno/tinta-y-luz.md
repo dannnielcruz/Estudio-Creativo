@@ -85,3 +85,10 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Secciones.** Cada sección del panel derecho es su propia ventana redondeada (`--r-card`); las subsecciones (Relleno, Borde) son ventanas anidadas (`--r-in-card`). Sin divisores rectos.
 - **Texto.** La caja se transforma por ancho, alto y vértices (`scaleTextBox`); la lista de tipografías muestra cada nombre en su fuente y, para símbolos o alfabetos no latinos, nombre + muestra real en la misma línea.
 - **Formas.** «Esquinas» edita la forma rectangular seleccionada (con deshacer).
+
+## Inicio bento y Vector (Fase 2b)
+
+- **Bento** de 12 columnas con tamaños variados: Crear proyecto (grande, 5×4), Foto y Vector (L), Revelado y Video (M), Motion/UI-Web/Contenido/Marca (S). Sin huecos a 1280 y 1600; bajo 1100 px pasa a dos columnas. Recientes sale del bento: franja horizontal propia debajo.
+- **Crear proyecto** abre un diálogo con secciones en ventanas redondeadas: modo, tamaño (rápidos por grupo o personalizado), calidad (1×/2×/4× sobre los píxeles, sin tocar el modelo) y ajustes profesionales (nombre, fondo, CMYK). Dentro del proyecto (Foto) el tamaño se cambia en Imagen y el modo de color en Editar; el fondo aún no tiene ajuste posterior.
+- **Barra superior flotante** en Inicio: solo la barra queda fija; el contenido pasa por debajo y la barra refuerza su cristal al hacer scroll (`data-home-scrolled`).
+- **Vector** usa `FamilyRail` (el mismo patrón de familias que Foto): Selección fija, Nodos, Dibujo (Pluma/Lápiz), Formas (Formas/Constructor), Texto, Mesas, Medir, Vista; el Constructor ya no repite el ícono de Formas. La barra de opciones es una sola fila y solo muestra lo que aplica a la selección (combinar con 2+, trazado con 1+, agrupar con 2+, tijeras con Nodos); Importar/Exportar SVG y PDF viven en un menú «Archivo SVG/PDF» y también en el menú Archivo.

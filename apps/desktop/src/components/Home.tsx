@@ -8,6 +8,7 @@ import { useTouch } from "../touch/touchStore";
 import { Collapse } from "../chrome/Collapse";
 import { useSchool } from "../school/schoolStore";
 import { fileActions, useFile } from "../fileStore";
+import { NewProjectDialog } from "./NewProjectDialog";
 import { cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
 
 interface CloudProject extends Entry { provider: CloudFolder["label"] }
@@ -66,6 +67,14 @@ function RecentThumb({ r, onOpen }: { r: RecentItem; onOpen(): void }) {
   );
 }
 
+/** Tamaños del bento: XL = Crear proyecto (aparte), L = Foto/Vector, M = Revelado/Video, S = el resto. */
+const SIZE: Record<WorkspaceId, "l" | "m" | "s"> = { foto: "l", vector: "l", revelado: "m", video: "m", motion: "s", ui: "s", contenido: "s", marca: "s" };
+const QUICK: { label: string; w: number; h: number; ws: WorkspaceId }[] = [
+  { label: "Post 1080²", w: 1080, h: 1080, ws: "foto" },
+  { label: "Video HD", w: 1920, h: 1080, ws: "video" },
+  { label: "A4", w: 2480, h: 3508, ws: "revelado" },
+];
+
 export function Home({ onOpen }: { onOpen(): void }) {
   const { newProject, recents, openRecent } = useApp();
   const [group, setGroup] = useState(PRESET_GROUPS[0].id);
@@ -74,6 +83,15 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const cloud = useCloudRecents();
   const setDialog = useFile((s) => s.setDialog);
   const isTouch = useTouch((s) => s.isTouch);
+  const [dialog, setNewDialog] = useState<WorkspaceId | null | false>(false);
+  const scroller = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = scroller.current; const app = el?.closest<HTMLElement>(".app");
+    if (!el || !app) return;
+    const on = () => { app.dataset.homeScrolled = el.scrollTop > 8 ? "true" : "false"; };
+    on(); el.addEventListener("scroll", on, { passive: true });
+    return () => { el.removeEventListener("scroll", on); delete app.dataset.homeScrolled; };
+  }, []);
 
   const create = (name: string, width: number, height: number, ws: WorkspaceId = "foto") =>
     newProject({ name, width, height, background: ws === "foto" || ws === "marca" ? "#ffffff" : "#ffffff" }, ws);
@@ -87,14 +105,36 @@ export function Home({ onOpen }: { onOpen(): void }) {
     return () => { window.clearInterval(t); delete document.documentElement.dataset.daypart; };
   }, [daypart]);
   return (
-    <main className="home">
+    <main className="home" ref={scroller}>
       <section className="hero">
         <p className="greeting" data-testid="greeting"><Icon name={daypart === "noche" ? "moon" : "sun"} size={16} /> {GREETING[daypart]}</p>
         <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
         <p>Un solo proyecto, ocho espacios. Cambia entre ellos con {isTouch ? "un toque" : "un clic"} sin cerrar nada.</p>
       </section>
 
-      <section className="panel-block first">
+      <section className="bento" aria-label="Espacios de trabajo" data-testid="bento">
+        <div className="bento-create" data-testid="home-create">
+          <span className="eyebrow"><Icon name="plus" size={14} /> Nuevo</span>
+          <h2>Crear proyecto</h2>
+          <p>Elige el espacio, el tamaño y la calidad. Todo se puede cambiar después.</p>
+          <button className="btn primary big" onClick={() => setNewDialog(null)} data-testid="home-create-open"><Icon name="plus" size={18} /> Crear proyecto</button>
+          <div className="bento-chips" aria-label="Tamaños frecuentes">
+            {QUICK.map((q) => <button key={q.label} className="chip" onClick={() => create(q.label, q.w, q.h, q.ws)} data-testid={`quick-${q.ws}`}>{q.label}</button>)}
+          </div>
+        </div>
+        {WORKSPACES.map((w) => {
+          const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
+          return (
+            <button key={w.id} className="card" data-ws={w.id} data-size={SIZE[w.id]} style={{ ["--ws" as string]: `var(--ws-${w.id})` }} title={w.tagline}
+              onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
+              <span className="card-icon"><Icon name={w.icon} size={SIZE[w.id] === "s" ? 20 : 26} /></span>
+              <span className="card-body"><strong>{w.label}</strong><small>{SIZE[w.id] === "s" ? w.tagline : w.createTitle}</small></span>
+            </button>
+          );
+        })}
+      </section>
+
+      <section className="panel-block recents-strip" data-testid="recents-strip">
         <div className="block-head">
           <h2>Recientes</h2>
           <div className="row">
@@ -149,22 +189,6 @@ export function Home({ onOpen }: { onOpen(): void }) {
         )}
       </section>
 
-      <section className="panel-block">
-        <div className="block-head"><h2>Empieza algo nuevo</h2><p className="hint">Cada espacio abre el mismo proyecto con herramientas distintas.</p></div>
-        <div className="cards">
-          {WORKSPACES.map((w) => {
-            const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
-            return (
-              <button key={w.id} className="card" data-ws={w.id} style={{ ["--ws" as string]: `var(--ws-${w.id})` }} title={w.tagline}
-                onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
-                <span className="card-icon"><Icon name={w.icon} size={22} /></span>
-                <span className="card-body"><strong>{w.label}</strong><small>{w.createTitle}</small></span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
       <Collapse title="Tamaños rápidos" hint="Medidas listas para cada plataforma">
         <div className="size-zone">
           <div className="block-head">
@@ -200,6 +224,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
         <div className="block-head"><h2>Aprende en la Escuela</h2><p className="hint">Lecciones prácticas con un maestro dentro de la app.</p></div>
         <div className="row"><button className="btn primary" onClick={() => useSchool.getState().openCatalog()} data-testid="home-school"><Icon name="title" size={16} /> Abrir la Escuela</button></div>
       </section>
+      {dialog !== false && <NewProjectDialog initial={dialog ?? undefined} onClose={() => setNewDialog(false)} />}
     </main>
   );
 }

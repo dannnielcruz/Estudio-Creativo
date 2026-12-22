@@ -356,3 +356,73 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .optionsbar-slot:has(.transform-fields) { height: auto; min-height: var(--optionsbar-h); }
 .ws-photo .optionsbar.transform-fields { flex-wrap: wrap; overflow: visible; justify-content: center; row-gap: var(--sp-1); }
 .paint .seg { flex-wrap: nowrap; max-width: 100%; padding: 2px; gap: 0; } .paint .seg button { flex: 1 1 auto; min-width: 0; padding: 0 4px; white-space: nowrap; font-size: var(--fs-sm, 12px); }
+
+/* Vector: una sola fila; solo se muestra lo que aplica a la selección y el resto vive en los menús. */
+.ws-vector .optionsbar.vector-opts { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
+.ws-vector .optionsbar.vector-opts > * { flex: none; }
+.ws-vector .optionsbar.vector-opts > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
+.ws-vector .optionsbar.vector-opts > .grow { flex: 1 1 0; min-width: 0; }
+.ws-vector .optionsbar.vector-opts .btn-row { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; }
+
+/* ───── Inicio · bento (Fase 2b) ───── */
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(88px, auto); gap: var(--sp-3); margin-top: var(--sp-5); }
+.bento .card { align-items: flex-start; flex-direction: column; justify-content: flex-end; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-card); }
+.bento .card-body { gap: 2px; }
+.bento .card strong { font-size: var(--fs-xl); }
+.bento .card[data-size="s"] { flex-direction: row; align-items: center; justify-content: flex-start; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-tile); }
+.bento .card[data-size="s"] strong { font-size: var(--fs-lg); }
+.bento .card[data-size="l"] .card-icon, .bento .card[data-size="m"] .card-icon { width: 52px; height: 52px; border-radius: var(--r-in-card); }
+.bento .card[data-size="l"] { grid-row: span 2; }
+.bento .card[data-size="m"] { grid-row: span 2; }
+.bento-create { grid-column: span 5; grid-row: span 4; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-3); padding: var(--sp-6); border-radius: var(--r-card); position: relative; overflow: hidden; isolation: isolate; color: var(--text);
+  background: var(--surface); box-shadow: var(--island-shadow); }
+.bento-create::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--brand-grad); opacity: .16; }
+.bento-create .eyebrow { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start; padding: 2px var(--sp-3) 2px var(--sp-2); border-radius: var(--r-pill); background: var(--ctl-bg); color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.bento-create h2 { margin: 0; font-size: 34px; letter-spacing: -.03em; line-height: var(--lh-tight); }
+.bento-create p { margin: 0; color: var(--muted); max-width: 36ch; }
+.bento-create .btn.big { align-self: flex-start; height: 52px; padding: 0 var(--sp-6); font-size: var(--fs-lg); border-radius: var(--r-pill); }
+.bento-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bento .card[data-ws="foto"] { grid-column: span 4; } .bento .card[data-ws="vector"] { grid-column: span 3; }
+.bento .card[data-ws="revelado"] { grid-column: span 3; } .bento .card[data-ws="video"] { grid-column: span 4; }
+.bento .card[data-size="s"] { grid-column: span 3; }
+@media (max-width: 1100px) {
+  .bento-create { grid-column: 1 / -1; grid-row: auto; padding: var(--sp-5); }
+  .bento .card[data-size="l"], .bento .card[data-size="m"] { grid-column: span 6; grid-row: span 1; flex-direction: row; align-items: center; }
+  .bento .card[data-size="s"] { grid-column: span 6; }
+}
+@media (max-width: 640px) { .bento .card[data-size] { grid-column: 1 / -1; } }
+
+/* Recientes: franja propia debajo del bento. */
+.recents-strip { margin-top: var(--sp-8); }
+.recents-strip .recents { display: flex; gap: var(--sp-4); overflow-x: auto; padding: var(--sp-1) var(--sp-1) var(--sp-3); scroll-snap-type: x proximity; scrollbar-width: thin; }
+.recents-strip .recent { flex: none; width: 190px; scroll-snap-align: start; }
+.recents-strip .thumb { border-radius: var(--r-tile); }
+
+/* Inicio compacto: el bento entra completo en el primer vistazo. */
+.home .hero { padding: var(--sp-4) 0 0; }
+.home .hero h1 { font-size: 34px; margin-bottom: var(--sp-1); }
+.home .hero p:not(.greeting) { font-size: var(--fs-md); }
+
+/* Barra flotante sobre el contenido: lo único fijo es la barra; el cristal se refuerza al hacer scroll. */
+.app[data-workspace="home"] > .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 40; margin: var(--gap-island); transition: background-color var(--t-select) var(--ease-out), box-shadow var(--t-select) var(--ease-out), opacity var(--t-panel) var(--ease-out), transform var(--t-panel) var(--ease-out); }
+.app[data-workspace="home"] .home { padding-top: calc(var(--topbar-h) + var(--gap-island) * 2 + var(--sp-2)); }
+.app[data-workspace="home"][data-home-scrolled="true"] > .topbar { background: var(--glass-strong-t); box-shadow: var(--island-shadow), var(--shadow); }
+
+/* Diálogo Crear proyecto: cada sección en su ventana redondeada. */
+.modal.newproj { width: min(820px, 100%); max-height: min(760px, 92vh); }
+.newproj-body { display: flex; flex-direction: column; gap: var(--sp-3); overflow: auto; min-height: 0; padding: 2px; }
+.np-win { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-in-card, 18px); background: var(--ctl-bg); }
+.np-win h3 { margin: 0; font-size: var(--fs-md); }
+.np-modes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.np-mode { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--hit-min); padding: 0 var(--sp-4); border-radius: var(--r-pill); background: var(--surface); font-weight: var(--fw-semibold); }
+.np-mode.on { background: color-mix(in srgb, var(--ws) 16%, var(--surface)); box-shadow: inset 0 0 0 2px var(--ws); }
+.np-mode svg { color: var(--ws); }
+.np-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-2); }
+.np-size { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-3); border-radius: var(--r-in-card, 18px); background: var(--surface); text-align: left; }
+.np-size small { color: var(--muted); font-size: var(--fs-sm); }
+.np-size.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.np-custom .row { gap: var(--sp-2); } .np-custom input { width: 84px; text-align: center; }
+.np-pro-head { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-semibold); align-self: flex-start; }
+.np-pro-head svg { transition: rotate var(--t-select) var(--ease-out); } .np-pro-head[aria-expanded="true"] svg { rotate: 90deg; }
+.np-pro { display: flex; flex-direction: column; gap: var(--sp-3); }
+.np-pro .opt { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }

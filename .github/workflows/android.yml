@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
+        # El valor por defecto pide "tools", paquete que Google retiró del SDK.
+        with: { packages: platform-tools }
       - name: NDK
         run: |
           sdkmanager "ndk;27.0.12077973" "platforms;android-35" "build-tools;35.0.0"

@@ -29,7 +29,8 @@ cat >> "$GRADLE" <<'KTS'
 
 // estudio-release-signing: firma el release con keystore.properties (lo escribe scripts/android/release.sh).
 run {
-    val props = java.util.Properties()
+    // Properties ya viene importado por la plantilla de Tauri; "java.util" aquí choca con la extensión java de Gradle.
+    val props = Properties()
     val f = rootProject.file("keystore.properties")
     if (f.exists()) {
         f.inputStream().use { props.load(it) }

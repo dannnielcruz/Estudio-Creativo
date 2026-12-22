@@ -36,6 +36,8 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 
 Cada release (`Publicar versión`) compila también el APK firmado y lo publica junto a los instaladores de Mac y Windows, con `android-latest.json`. La app en la tablet busca 8 s después de abrir, descarga en segundo plano y muestra «Versión X disponible · Instalar». Al tocar Instalar guarda el proyecto y Android instala encima (sin pantalla extra en Android 12+ si la app instaló la versión anterior; si no, confirma una vez). También: buscador → «Buscar actualizaciones».
 
+Si los instaladores de Mac y Windows ya se publicaron y solo falló el APK, lanza `Publicar versión` con la misma etiqueta y marca **solo_android**: compila y sube únicamente la tablet.
+
 **Una sola vez (Dani):** crear la llave con `bash scripts/android/make-keystore.sh` (necesita Java; deja `~/estudio-android-firma/secretos.txt`) y pegar sus 4 líneas como secretos del repositorio (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. **Guarda copia del `.jks` y las contraseñas**: sin ellas no hay actualizaciones. Usa la variable `RELEASES_REPO` y el token `RELEASES_REPO_TOKEN` ya configurados para Mac y Windows.
 
 **Primera vez:** el APK de depuración (llave distinta) no puede actualizarse a uno firmado: desinstálalo e instala el primero firmado (exporta antes tus proyectos). Desde entonces, todo es automático.

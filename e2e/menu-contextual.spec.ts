@@ -27,7 +27,7 @@ test.describe("clic secundario en escritorio", () => {
     expect(b.x + b.width).toBeLessThanOrEqual(1024);
     expect(b.y + b.height).toBeLessThanOrEqual(600);
     await page.keyboard.press("Escape");
-    await page.locator(".toolbar [data-tool=\"move\"]").click({ button: "right" });
+    await page.locator('.toolbar [data-tool="move"]').click({ button: "right" });
     await expect(page.getByTestId("touch-ctx")).toHaveCount(0);
   });
 });

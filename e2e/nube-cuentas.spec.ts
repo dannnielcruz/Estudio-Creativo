@@ -199,10 +199,11 @@ test.describe("tipografías del sistema (app de escritorio)", () => {
   test("la lista de fuentes sale de Rust (system_fonts) y llega al selector de texto", async ({ page }) => {
     const errors = await start(page, []);
     await page.keyboard.press("t");
-    const sel = page.locator(".font-select select").first();
+    const sel = page.locator(".font-select .font-trigger").first();
     await expect(sel).toBeVisible();
-    await expect(sel.locator("option", { hasText: "Ábaco Display" })).toHaveCount(1);
-    await expect(sel.locator("option", { hasText: "Zapfino Test Sans" })).toHaveCount(1);
+    await sel.click();
+    await expect(page.locator('.font-pop [role="option"]', { hasText: "Ábaco Display" })).toHaveCount(1);
+    await expect(page.locator('.font-pop [role="option"]', { hasText: "Zapfino Test Sans" })).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 });

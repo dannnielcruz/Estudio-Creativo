@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { updateLayer, type TextLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { fontString, textMetrics } from "../render";
-import { finishTextEdit, resizeTextBox, setEditingText, useTextEdit } from "../textOps";
+import { useTransform } from "../transformOps";
+import { finishTextEdit, resizeTextBox, scaleTextBox, setEditingText, useTextEdit } from "../textOps";
 
 interface View { zoom: number; panX: number; panY: number }
 
@@ -15,9 +16,11 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const activeId = useApp((s) => frameId !== undefined ? frameId : s.activeLayerId);
   const layer = useApp((s) => { const id = useTextEdit.getState().id ?? (frameId !== undefined ? frameId : s.activeLayerId); const l = s.doc?.layers.find((x) => x.id === id); return l && l.kind === "text" ? l : null; });
   const ta = useRef<HTMLTextAreaElement>(null);
+  const transforming = useTransform((s) => s.active);
   /** Termina de escribir y pasa a Mover para poder girar, mover o transformar el texto recién creado. */
   const done = (keepEmpty = false) => { finishTextEdit(keepEmpty); const st = useApp.getState(); if (st.wsUi[st.workspace].tool === "text") st.setTool("move"); };
   const resizing = useRef<{ side: "l" | "r"; x0: number; start: TextLayer } | null>(null);
+  const scaling = useRef<{ hx: -1 | 0 | 1; hy: -1 | 1; start: TextLayer } | null>(null);
 
   // Cerrar la edición si el componente desaparece (cambio de espacio, pantalla, etc.).
   useEffect(() => () => finishTextEdit(), []);
@@ -55,6 +58,23 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
     useApp.getState().endPreview("Tamaño del cuadro de texto");
   };
 
+  // Esquinas y bordes superior/inferior: escalan el texto (tamaño de letra y cuadro) con el punto opuesto fijo.
+  const startScale = (hx: -1 | 0 | 1, hy: -1 | 1) => (e: React.PointerEvent) => {
+    e.stopPropagation(); e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    scaling.current = { hx, hy, start: layer };
+  };
+  const moveScale = (e: React.PointerEvent) => {
+    const r = scaling.current; if (!r) return; e.stopPropagation();
+    const vp = (e.currentTarget as HTMLElement).closest(".viewport")?.getBoundingClientRect(); if (!vp) return;
+    const p = { x: (e.clientX - vp.left - view.panX) / view.zoom, y: (e.clientY - vp.top - view.panY) / view.zoom };
+    useApp.getState().preview((d) => updateLayer(d, r.start.id, scaleTextBox(r.start, r.hx, r.hy, p) as Partial<TextLayer>));
+  };
+  const endScale = (e: React.PointerEvent) => {
+    if (!scaling.current) return; e.stopPropagation(); scaling.current = null;
+    useApp.getState().endPreview("Escalar texto");
+  };
+  const corner = (hx: -1 | 0 | 1, hy: -1 | 1): React.CSSProperties => ({ position: "absolute", left: hx === 0 ? "50%" : hx < 0 ? -5 : undefined, right: hx > 0 ? -5 : undefined, top: hy < 0 ? -5 : undefined, bottom: hy > 0 ? -5 : undefined, marginLeft: hx === 0 ? -11 : 0, width: hx === 0 ? 22 : 10, height: hx === 0 ? 10 : 10, background: "#fff", border: `1.5px solid ${accent}`, borderRadius: hx === 0 ? 4 : 5, cursor: hx === 0 ? "ns-resize" : hx === hy ? "nwse-resize" : "nesw-resize", touchAction: "none", pointerEvents: "auto", boxSizing: "border-box" });
+
   const handle = (side: "l" | "r"): React.CSSProperties => ({ position: "absolute", top: "50%", [side === "l" ? "left" : "right"]: -5, width: 10, height: 22, marginTop: -11, background: "#fff", border: `1.5px solid ${accent}`, borderRadius: 4, cursor: "ew-resize", touchAction: "none", pointerEvents: "auto", boxSizing: "border-box" });
 
   return (<>
@@ -73,6 +93,10 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
       ) : (
         <div style={{ position: "absolute", inset: -2, border: `1px dashed ${accent}`, pointerEvents: "none" }} />
       )}
+      {!editId && !transforming && ([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]] as const).map(([hx, hy]) => (
+        <div key={`${hx},${hy}`} style={corner(hx, hy)} data-testid={`text-scale-${hx},${hy}`} title="Arrastra para escalar el texto (esquinas: tamaño y cuadro; arriba/abajo: tamaño)"
+          onPointerDown={startScale(hx, hy)} onPointerMove={moveScale} onPointerUp={endScale} onPointerCancel={endScale} />
+      ))}
       {(["l", "r"] as const).map((side) => (
         <div key={side} style={handle(side)} data-testid={`text-handle-${side}`} title="Arrastra para cambiar el ancho del cuadro"
           onPointerDown={startResize(side)} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} />

@@ -10,9 +10,11 @@ export function PhotoWorkspace() {
     <div className="ws ws-photo">
       <PhotoMenus />
       <div className="ws-body">
-        <OptionsBar />
         <Toolbar />
-        <CanvasView />
+        <div className="photo-center">
+          <div className="optionsbar-slot"><OptionsBar /></div>
+          <CanvasView />
+        </div>
         <aside className="sidepanel">
           <LayersPanel />
           <ChannelsPanel />

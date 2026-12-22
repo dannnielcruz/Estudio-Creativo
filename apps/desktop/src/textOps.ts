@@ -75,3 +75,30 @@ export function resizeTextBox(start: TextLayer, side: "l" | "r", newWidth: numbe
   const c1 = { x: fixed.x - sgn * (w / 2) * ux, y: fixed.y - sgn * (w / 2) * uy };
   return { boxWidth: w, x: Math.round(c1.x - w / 2), y: Math.round(c1.y - m1.height / 2) };
 }
+
+/**
+ * Transformación del cuadro de texto desde una esquina o el borde superior/inferior: escala el tamaño de letra
+ * (y el ancho del cuadro con las esquinas) manteniendo fijo el punto opuesto, también con la capa girada.
+ * `hx`/`hy` son el lado que se arrastra (−1, 0, 1); `p` es el puntero en coordenadas de documento.
+ */
+export function scaleTextBox(start: TextLayer, hx: -1 | 0 | 1, hy: -1 | 1, p: { x: number; y: number }): Partial<TextLayer> {
+  const m0 = textMetrics(start); const w0 = m0.width, h0 = m0.height;
+  const th = ((start.rotation ?? 0) * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+  const R = (v: { x: number; y: number }) => ({ x: v.x * c - v.y * s, y: v.x * s + v.y * c });
+  const Ri = (v: { x: number; y: number }) => ({ x: v.x * c + v.y * s, y: -v.x * s + v.y * c });
+  const C0 = { x: start.x + w0 / 2, y: start.y + h0 / 2 };
+  const ra = R({ x: -hx * w0 / 2, y: -hy * h0 / 2 });
+  const A = { x: C0.x + ra.x, y: C0.y + ra.y }; // punto opuesto: queda fijo
+  const q = Ri({ x: p.x - A.x, y: p.y - A.y });
+  const d0 = { x: hx * w0, y: hy * h0 };
+  const k = Math.min(50, Math.max(0.05, (q.x * d0.x + q.y * d0.y) / (d0.x * d0.x + d0.y * d0.y)));
+  const fontSize = Math.min(1000, Math.max(4, Math.round(start.fontSize * k)));
+  const kk = fontSize / start.fontSize;
+  const patch: Partial<TextLayer> = { fontSize };
+  if (start.letterSpacing) patch.letterSpacing = Math.round(start.letterSpacing * kk * 100) / 100;
+  if (hx !== 0 && start.boxWidth) patch.boxWidth = Math.max(MIN_BOX, Math.round(start.boxWidth * kk));
+  const m1 = textMetrics({ ...start, ...patch } as TextLayer);
+  const rb = R({ x: -hx * m1.width / 2, y: -hy * m1.height / 2 });
+  const C1 = { x: A.x - rb.x, y: A.y - rb.y };
+  return { ...patch, x: Math.round(C1.x - m1.width / 2), y: Math.round(C1.y - m1.height / 2) };
+}

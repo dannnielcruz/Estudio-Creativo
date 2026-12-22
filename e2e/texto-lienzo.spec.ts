@@ -82,8 +82,14 @@ test.describe("Texto en el lienzo (Foto)", () => {
     await page.keyboard.press("Escape");
     const sel = page.getByTestId("text-font");
     await expect(sel).toBeVisible();
-    expect(await sel.locator("option").count()).toBeGreaterThan(5);
-    await sel.selectOption("Georgia, serif");
+    await sel.click();
+    expect(await page.locator('.font-pop [role="option"]').count()).toBeGreaterThan(5);
+    // Cada nombre se ve en su propia tipografía (no todos en la seleccionada).
+    const fams = await page
+      .locator('.font-pop [role="option"]')
+      .evaluateAll((els) => els.map((e) => getComputedStyle(e.querySelector("span")!).fontFamily));
+    expect(new Set(fams).size, "tipografías distintas en la lista").toBeGreaterThan(3);
+    await page.locator('.font-pop [data-font="Georgia"]').click();
     expect((await activeText(page))!.font).toBe("Georgia, serif");
     expect(errors).toEqual([]);
   });

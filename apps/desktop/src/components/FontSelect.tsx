@@ -1,22 +1,66 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "../store";
 import { BASE_FONTS, cssFamily, familyLabel, useFonts } from "../fonts";
 
-/** Selector de tipografía: las de la marca, las básicas y todas las instaladas en el equipo. */
+/** Nombres con alfabeto no latino o fuentes de símbolos: se leen mal en su propia tipografía, así que llevan el nombre normal y una muestra real. */
+const SYMBOLIC = /wingdings|webdings|symbol|dingbats|ornament|emoji|icons?\b|glyph|marlett|bookshelf|zapf/i;
+export const needsSample = (name: string) => /[^\u0020-\u024F\u1E00-\u1EFF\u2000-\u206F\s]/.test(name) || SYMBOLIC.test(name);
+
+/**
+ * Selector de tipografía: las de la marca, las básicas y todas las instaladas en el equipo.
+ * Lista propia (no el menú nativo, que en macOS ignora la fuente de cada opción): cada nombre se ve en su tipografía real;
+ * las simbólicas y de alfabetos no latinos muestran el nombre en la fuente de la interfaz y, en la misma línea, el mismo nombre en la suya.
+ */
 export function FontSelect({ value, onChange, label = "Tipografía", testId }: { value: string; onChange(css: string): void; label?: string; testId?: string }) {
   const { families, canQuery, load, queryAll } = useFonts();
   const brand = useApp((s) => s.doc?.brand ?? null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!pos) return;
+    const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.(".font-pop,.font-trigger")) setPos(null); };
+    document.addEventListener("pointerdown", away);
+    requestAnimationFrame(() => pop.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "center" }));
+    return () => document.removeEventListener("pointerdown", away);
+  }, [pos]);
   const brandFonts = brand ? [...new Set([brand.fonts.heading, brand.fonts.body])] : [];
   const have = new Set([...BASE_FONTS, ...brandFonts, ...families.map(cssFamily)]);
+  const pick = (css: string) => { setPos(null); trigger.current?.focus(); onChange(css); };
+  const row = (css: string, name: string, key: string) => (
+    <button key={key} type="button" role="option" aria-selected={css === value} className={"font-opt" + (needsSample(name) ? " has-sample" : "")} data-font={name} onClick={() => pick(css)}>
+      {needsSample(name)
+        ? (<><span className="fo-name">{name}</span><span className="fo-sample" style={{ fontFamily: css }}>{name}</span></>)
+        : <span className="fo-name" style={{ fontFamily: css }}>{name}</span>}
+    </button>
+  );
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); setPos(null); trigger.current?.focus(); return; }
+    const items = Array.from(pop.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(items.length - 1, i + 1)]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(0, i - 1)]?.focus(); }
+  };
   return (
     <span className="font-select">
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} data-testid={testId} style={{ fontFamily: value, maxWidth: 190 }}>
-        {!have.has(value) && <option value={value}>{familyLabel(value)}</option>}
-        {brandFonts.length > 0 && <optgroup label="Marca">{brandFonts.map((f) => <option key={"b" + f} value={f}>{familyLabel(f)}</option>)}</optgroup>}
-        <optgroup label="Básicas">{BASE_FONTS.map((f) => <option key={f} value={f}>{familyLabel(f)}</option>)}</optgroup>
-        {families.length > 0 && <optgroup label={`En este equipo (${families.length})`}>{families.map((f) => <option key={f} value={cssFamily(f)} style={{ fontFamily: cssFamily(f) }}>{f}</option>)}</optgroup>}
-      </select>
+      <button ref={trigger} type="button" className="font-trigger btn sm" aria-haspopup="listbox" aria-expanded={!!pos} aria-label={`${label}: ${familyLabel(value)}`} data-testid={testId}
+        style={{ fontFamily: value }} onClick={() => { const r = trigger.current!.getBoundingClientRect(); setPos(pos ? null : { left: r.left, top: r.bottom + 6 }); }}
+        onKeyDown={(e) => { if (e.key === "ArrowDown" && !pos) { e.preventDefault(); trigger.current!.click(); } }}>
+        <span className="ft-name">{familyLabel(value)}</span><span aria-hidden className="ft-caret">▾</span>
+      </button>
+      {pos && createPortal(
+        <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating onKeyDown={onKey}
+          style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", transformOrigin: "top left" }}>
+          {!have.has(value) && row(value, familyLabel(value), "cur")}
+          {brandFonts.length > 0 && <><div className="font-group">Marca</div>{brandFonts.map((f) => row(f, familyLabel(f), "b" + f))}</>}
+          <div className="font-group">Básicas</div>
+          {BASE_FONTS.map((f) => row(f, familyLabel(f), f))}
+          {families.length > 0 && <><div className="font-group">En este equipo ({families.length})</div>{families.map((f) => row(cssFamily(f), f, "s" + f))}</>}
+        </div>,
+        document.querySelector(".app") ?? document.body,
+      )}
       {canQuery && <button className="chip" type="button" title="Leer todas las tipografías instaladas en este equipo" onClick={() => void queryAll()}>Todas</button>}
     </span>
   );

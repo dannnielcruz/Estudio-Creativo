@@ -20,7 +20,7 @@ export function ContentWorkspace() {
         {tab === "redes" ? <SocialLeft /> : tab === "iconos" ? <IconLeft /> : <BookLeft />}
         <main className="ct-center">
           <div className="ct-tabs seg" role="tablist" aria-label="Qué quieres crear">
-            <button role="tab" aria-selected={tab === "redes"} className={tab === "redes" ? "on" : ""} data-testid="tab-redes" onClick={() => set({ tab: "redes" })}><Icon name="share" size={15} /> Redes sociales</button>
+            <button role="tab" aria-selected={tab === "redes"} className={tab === "redes" ? "on" : ""} data-testid="tab-redes" onClick={() => set({ tab: "redes" })}><Icon name="post" size={15} /> Redes sociales</button>
             <button role="tab" aria-selected={tab === "iconos"} className={tab === "iconos" ? "on" : ""} data-testid="tab-iconos" onClick={() => set({ tab: "iconos" })}><Icon name="grid" size={15} /> Íconos</button>
             <button role="tab" aria-selected={tab === "documento"} className={tab === "documento" ? "on" : ""} data-testid="tab-documento" onClick={() => set({ tab: "documento" })}><Icon name="file" size={15} /> Documento</button>
           </div>

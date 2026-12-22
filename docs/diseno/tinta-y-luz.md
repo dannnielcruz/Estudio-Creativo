@@ -100,3 +100,11 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Fondo del lienzo** editable después de crear: Imagen → «Fondo del lienzo» (blanco, transparente o color). Usa el campo `background` que ya existía; no cambia el modelo.
 - **Botones apagados con motivo**: se usan `aria-disabled` (no `disabled`) para que el tooltip aparezca al pasar el cursor o enfocar.
 - **Bento**: las tarjetas grandes (Foto, Vector, Revelado, Video) llevan una muestra sobria dibujada con el color del espacio.
+
+## Cierre de la Fase 2: resto de modos
+
+- **Aurora reforzado**: se percibe en Inicio y, más tenue, detrás del editor; el lienzo no se tiñe. `--muted` es más oscuro en claro (y más claro en oscuro) para mantener el contraste sobre las manchas.
+- **Inicio**: «Crear proyecto» es el único bloque de color pleno; cada modo tiene una ficha con degradado y brillo de su color, y el mismo color en la barra superior.
+- **Sin líneas rectas** en Buscador, atajos (cada grupo es su propia ventana redondeada), pestañas de UI/Web (segmentado en píldora), cabecera de selección y separadores de barras. Las pistas de las líneas de tiempo conservan su rejilla: es contenido, no menú.
+- **Clic secundario** en los ocho modos: acciones de la selección; sin selección, Seleccionar o Vista.
+- **Inventario**: [inventario.md](inventario.md) dice dónde vive cada función.

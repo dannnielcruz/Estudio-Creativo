@@ -13,8 +13,8 @@
 .btn.wide { width: 100%; }
 
 /* Panel izquierdo */
-.vid-left { width: 292px; border-left: 0; border-right: 1px solid var(--border); }
-.vid-tabs { display: flex; gap: 2px; padding: var(--sp-2); border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 2; }
+.vid-left { width: 292px; border-left: 0; border-right: 0; }
+.vid-tabs { display: flex; gap: 2px; padding: var(--sp-2); background: var(--surface); position: sticky; top: 0; z-index: 2; }
 .vid-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--h-md); border-radius: var(--r-sm); color: var(--muted); font-weight: var(--fw-semibold); font-size: var(--fs-sm); white-space: nowrap; transition: background var(--t-fast), color var(--t-fast); }
 .vid-tabs button:hover { color: var(--text); background: var(--surface2); }
 .vid-tabs button.on { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }

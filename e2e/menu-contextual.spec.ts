@@ -31,3 +31,14 @@ test.describe("clic secundario en escritorio", () => {
     await expect(page.getByTestId("touch-ctx")).toHaveCount(0);
   });
 });
+
+test("cada modo tiene menú de clic secundario aunque no haya nada seleccionado", async ({ page }) => {
+  for (const space of ["Foto", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Contenido", "Marca"]) {
+    await page.goto("/");
+    await page.waitForFunction(() => !!(window as any).__studio);
+    await page.locator("button.card", { hasText: space }).first().click();
+    await expect(page.locator("header.topbar .ws-tab.active")).toContainText(space);
+    await page.locator(".ws").first().click({ button: "right" });
+    await expect(page.locator(".touch-ctx"), space).toBeVisible();
+  }
+});

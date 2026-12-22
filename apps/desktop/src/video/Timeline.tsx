@@ -229,23 +229,23 @@ export function Timeline() {
     <div className="vid-timeline" data-testid="timeline">
       <div className="tl-toolbar">
         <div className="seg sm">
-          <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)"><Icon name="cursor" size={14} /><span className="tl-lbl"> Seleccionar</span></button>
-          <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" data-testid="razor"><Icon name="razor" size={14} /><span className="tl-lbl"> Cuchilla</span></button>
+          <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)" aria-label="Seleccionar"><Icon name="cursor" size={14} /><span className="tl-lbl"> Seleccionar</span></button>
+          <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" aria-label="Cuchilla" data-testid="razor"><Icon name="razor" size={14} /><span className="tl-lbl"> Cuchilla</span></button>
         </div>
-        <button className="btn sm" onClick={toggleMarker} title="Poner o quitar un marcador en el cabezal (M)" data-testid="marker-add"><Icon name="flag" size={14} /><span className="tl-lbl"> Marcador</span></button>
+        <button className="btn sm" onClick={toggleMarker} title="Poner o quitar un marcador en el cabezal (M)" aria-label="Marcador" data-testid="marker-add"><Icon name="flag" size={14} /><span className="tl-lbl"> Marcador</span></button>
         <span className="vsep" />
-        <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" data-testid="split"><Icon name="scissors" size={14} /><span className="tl-lbl"> Cortar</span></button>
-        <button className="btn sm" onClick={() => void freezeAtPlayhead()} title="Congelar el fotograma bajo el cabezal durante 2 s (F)" data-testid="freeze"><Icon name="image" size={14} /><span className="tl-lbl"> Congelar</span></button>
-        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" data-testid="delete"><Icon name="trash" size={14} /><span className="tl-lbl"> Borrar</span></button>
-        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" data-testid="ripple"><Icon name="ripple" size={14} /><span className="tl-lbl"> Borrar y unir</span></button>
-        <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)"><Icon name="copy" size={14} /><span className="tl-lbl"> Duplicar</span></button>
+        <button className="btn sm" onClick={splitAtPlayhead} title="Cortar en el cabezal (S)" aria-label="Cortar" data-testid="split"><Icon name="scissors" size={14} /><span className="tl-lbl"> Cortar</span></button>
+        <button className="btn sm" onClick={() => void freezeAtPlayhead()} title="Congelar el fotograma bajo el cabezal durante 2 s (F)" aria-label="Congelar" data-testid="freeze"><Icon name="image" size={14} /><span className="tl-lbl"> Congelar</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" aria-label="Borrar" data-testid="delete"><Icon name="trash" size={14} /><span className="tl-lbl"> Borrar</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" aria-label="Borrar y unir" data-testid="ripple"><Icon name="ripple" size={14} /><span className="tl-lbl"> Borrar y unir</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)" aria-label="Duplicar"><Icon name="copy" size={14} /><span className="tl-lbl"> Duplicar</span></button>
         <span className="vsep" />
-        <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" data-testid="snap"><Icon name="magnet" size={14} /><span className="tl-lbl"> Imán</span></button>
+        <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" aria-label="Imán" data-testid="snap"><Icon name="magnet" size={14} /><span className="tl-lbl"> Imán</span></button>
         <span className="grow" />
-        <button className="vbtn sm" onClick={() => setZoom(pps / 1.4)} title="Alejar"><Icon name="zoomOut" size={16} /></button>
+        <button className="vbtn sm" onClick={() => setZoom(pps / 1.4)} title="Alejar" aria-label="Alejar"><Icon name="zoomOut" size={16} /></button>
         <input type="range" className="tl-zoom" min={Math.log(4)} max={Math.log(400)} step={0.01} value={Math.log(pps)} onChange={(e) => setZoom(Math.exp(+e.target.value))} aria-label="Zoom de la línea de tiempo" data-testid="zoom" />
-        <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)"><Icon name="zoom" size={16} /></button>
-        <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana"><Icon name="fit" size={14} /><span className="tl-lbl"> Ajustar</span></button>
+        <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)" aria-label="Acercar"><Icon name="zoom" size={16} /></button>
+        <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana" aria-label="Ajustar"><Icon name="fit" size={14} /><span className="tl-lbl"> Ajustar</span></button>
       </div>
       <div className="tl-scroll" ref={scroller} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".clip,.tl-head,.tl-ruler")) return; set({ selected: [] }); }}>
         <div className="tl-content" style={{ width: HEAD_W + contentW }}>

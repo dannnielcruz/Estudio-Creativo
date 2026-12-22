@@ -52,6 +52,7 @@ function othersOf(layouts: LNode[], exclude: Set<string>, guides: { axis: "x" | 
 export function UiCanvas() {
   const doc = useApp((s) => s.doc); const ui = doc?.ui; const showRulers = useApp((s) => s.showRulers);
   const { mode, tool, sel, pageId, zoom, panX, panY, fitTick, showGrids, editing, hover } = useUi();
+  const [nameHover, setNameHover] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null); const svgRef = useRef<SVGSVGElement>(null);
   useTouchNav(ref, uiViewAdapter);
   useTouchGestures(ref, uiGestures);
@@ -305,10 +306,10 @@ export function UiCanvas() {
             // El nombre no pasa del ancho de su marco (≈6,8 px por letra en pantalla), así no se encima con el vecino.
             const max = Math.floor(l.w / (6.8 * k));
             return (
-              <g key={"lb" + l.id} className="frame-label" onPointerDown={(e) => { e.stopPropagation(); if (tool === "move") setSel([l.id]); }} style={{ cursor: "pointer" }}>
+              <g key={"lb" + l.id} className="frame-label" onPointerEnter={() => setNameHover(l.id)} onPointerLeave={() => setNameHover(null)} onPointerDown={(e) => { e.stopPropagation(); if (tool === "move") setSel([l.id]); }} style={{ cursor: "pointer" }}>
                 <title>{full}</title>
                 <text x={l.ax} y={l.ay - 8 * k} fontSize={12 * k} fontWeight={600} fill={sel.includes(l.id) ? accent : "var(--muted)"}>
-                  {full.length <= max ? full : max > 3 ? full.slice(0, max - 1).trimEnd() + "…" : l.node.componentId ? "◆" : ""}
+                  {full.length <= max || sel.includes(l.id) || hover === l.id || nameHover === l.id ? full : max > 3 ? full.slice(0, max - 1).trimEnd() + "…" : l.node.componentId ? "◆" : ""}
                 </text>
               </g>
             );

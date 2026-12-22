@@ -67,6 +67,19 @@ function RecentThumb({ r, onOpen }: { r: RecentItem; onOpen(): void }) {
   );
 }
 
+/** Muestra visual sobria de cada espacio (formas genéricas, sin copiar interfaces de otros productos). */
+function ModePreview({ id }: { id: WorkspaceId }) {
+  const c = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const body = {
+    foto: (<><rect x="18" y="14" width="84" height="56" rx="10" {...c} opacity=".35" /><rect x="30" y="24" width="84" height="56" rx="10" {...c} opacity=".6" /><rect x="42" y="34" width="84" height="56" rx="10" {...c} /><path d="M50 82l22-22 16 16 10-10 20 20" {...c} /><circle cx="108" cy="50" r="6" {...c} /></>),
+    vector: (<><path d="M22 80C40 20 80 20 98 60S130 90 140 40" {...c} /><rect x="17" y="75" width="10" height="10" rx="2" fill="currentColor" /><rect x="135" y="35" width="10" height="10" rx="2" fill="currentColor" /><circle cx="98" cy="60" r="5" {...c} /><path d="M98 60L120 38" {...c} opacity=".5" /><circle cx="120" cy="38" r="4" fill="currentColor" opacity=".6" /></>),
+    revelado: (<><path d="M24 30h112M24 60h112M24 90h112" {...c} opacity=".35" /><circle cx="56" cy="30" r="8" {...c} /><circle cx="104" cy="60" r="8" {...c} /><circle cx="76" cy="90" r="8" {...c} /></>),
+    video: (<><rect x="18" y="20" width="124" height="46" rx="10" {...c} opacity=".35" /><path d="M72 32l22 11-22 11z" {...c} /><rect x="18" y="78" width="52" height="14" rx="7" {...c} /><rect x="76" y="78" width="40" height="14" rx="7" {...c} opacity=".6" /><rect x="122" y="78" width="20" height="14" rx="7" {...c} opacity=".35" /></>),
+  } as Partial<Record<WorkspaceId, React.ReactNode>>;
+  if (!body[id]) return null;
+  return <svg className="card-art" viewBox="0 0 160 100" aria-hidden="true" focusable="false">{body[id]}</svg>;
+}
+
 /** Tamaños del bento: XL = Crear proyecto (aparte), L = Foto/Vector, M = Revelado/Video, S = el resto. */
 const SIZE: Record<WorkspaceId, "l" | "m" | "s"> = { foto: "l", vector: "l", revelado: "m", video: "m", motion: "s", ui: "s", contenido: "s", marca: "s" };
 const QUICK: { label: string; w: number; h: number; ws: WorkspaceId }[] = [
@@ -127,6 +140,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
           return (
             <button key={w.id} className="card" data-ws={w.id} data-size={SIZE[w.id]} style={{ ["--ws" as string]: `var(--ws-${w.id})` }} title={w.tagline}
               onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
+              {SIZE[w.id] !== "s" && <ModePreview id={w.id} />}
               <span className="card-icon"><Icon name={w.icon} size={SIZE[w.id] === "s" ? 20 : 26} /></span>
               <span className="card-body"><strong>{w.label}</strong><small>{SIZE[w.id] === "s" ? w.tagline : w.createTitle}</small></span>
             </button>
@@ -139,7 +153,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <h2>Recientes</h2>
           <div className="row">
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
-            <button className="btn" disabled={!desktopFiles()} onClick={() => setDialog("open")} data-testid="home-cloud"
+            <button className="btn" aria-disabled={!desktopFiles()} onClick={() => { if (desktopFiles()) setDialog("open"); }} data-testid="home-cloud"
               title={desktopFiles() ? "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive" : "Disponible en la app de escritorio"}>
               <Icon name="cloud" size={16} /> Abrir desde la nube
             </button>

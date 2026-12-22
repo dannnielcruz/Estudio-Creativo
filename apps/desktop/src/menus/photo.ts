@@ -17,6 +17,21 @@ import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import type { MenuDef } from "./types";
 
 /** Menús de Foto (Capa, Filtro, Seleccionar, Editar, Imagen). Lee el estado al momento: se recalcula cuando cambia. */
+/** El fondo del lienzo ya existe en el documento (`background`); solo faltaba poder cambiarlo después de crear el proyecto. */
+function setCanvasBackground(color: string | null) {
+  const st = useApp.getState();
+  if (!st.doc) return;
+  st.commit("Fondo del lienzo", (d) => ({ ...d, background: color }));
+}
+function pickCanvasBackground() {
+  const cur = useApp.getState().doc?.background ?? "#ffffff";
+  const input = document.createElement("input");
+  input.type = "color"; input.value = cur; input.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+  input.addEventListener("change", () => { setCanvasBackground(input.value); input.remove(); });
+  input.addEventListener("blur", () => setTimeout(() => input.remove(), 0));
+  document.body.append(input); input.click();
+}
+
 export function photoMenus(): MenuDef[] {
   const s = useApp.getState(); const doc = s.doc; if (!doc) return [];
   const lay = doc.layers.find((x) => x.id === s.activeLayerId);
@@ -76,6 +91,9 @@ export function photoMenus(): MenuDef[] {
       { label: "Sesgar y perspectiva…", run: () => usePhotoDialog.getState().open("skew"), testid: "img-skew" },
       { label: "Licuar…", run: () => usePhotoDialog.getState().open("liquify"), testid: "img-liquify" },
       { label: "Tamaño de imagen…", run: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size", keys: "mod+alt+i" },
+      { label: "Fondo del lienzo: blanco", run: () => setCanvasBackground("#ffffff"), testid: "img-bg-white" },
+      { label: "Fondo del lienzo: transparente", run: () => setCanvasBackground(null), testid: "img-bg-clear" },
+      { label: "Fondo del lienzo: color…", run: () => pickCanvasBackground(), testid: "img-bg-color" },
       { label: "Escalar imagen ×2 (con nitidez)", run: () => upscaleImage(2), testid: "img-up2" },
       { label: "Escalar imagen ×4 (con nitidez)", run: () => upscaleImage(4), testid: "img-up4" },
       { label: "Tamaño de lienzo…", run: () => usePhotoDialog.getState().open("canvasSize"), testid: "img-canvas", keys: "mod+alt+c" },

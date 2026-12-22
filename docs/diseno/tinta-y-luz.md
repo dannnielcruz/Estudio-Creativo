@@ -92,3 +92,11 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Crear proyecto** abre un diálogo con secciones en ventanas redondeadas: modo, tamaño (rápidos por grupo o personalizado), calidad (1×/2×/4× sobre los píxeles, sin tocar el modelo) y ajustes profesionales (nombre, fondo, CMYK). Dentro del proyecto (Foto) el tamaño se cambia en Imagen y el modo de color en Editar; el fondo aún no tiene ajuste posterior.
 - **Barra superior flotante** en Inicio: solo la barra queda fija; el contenido pasa por debajo y la barra refuerza su cristal al hacer scroll (`data-home-scrolled`).
 - **Vector** usa `FamilyRail` (el mismo patrón de familias que Foto): Selección fija, Nodos, Dibujo (Pluma/Lápiz), Formas (Formas/Constructor), Texto, Mesas, Medir, Vista; el Constructor ya no repite el ícono de Formas. La barra de opciones es una sola fila y solo muestra lo que aplica a la selección (combinar con 2+, trazado con 1+, agrupar con 2+, tijeras con Nodos); Importar/Exportar SVG y PDF viven en un menú «Archivo SVG/PDF» y también en el menú Archivo.
+
+## Escuela y ajustes de Inicio (Fase 2c)
+
+- **Escuela** es una isla redondeada (`--r-card`) bajo la barra principal, que queda completa y por encima de un velo suave. Fondo propio: gradient mesh en colores de la app (14 % en claro, 22 % en oscuro), distinto del Aurora de los espacios de creación. Tarjetas de curso en material mate (sin cristal).
+- **Diálogos abiertos desde Inicio** se montan en `.app` (portal): el velo cubre toda la ventana. Antes `.home > *` los limitaba a 1180 px y dejaba franjas sin tapar.
+- **Fondo del lienzo** editable después de crear: Imagen → «Fondo del lienzo» (blanco, transparente o color). Usa el campo `background` que ya existía; no cambia el modelo.
+- **Botones apagados con motivo**: se usan `aria-disabled` (no `disabled`) para que el tooltip aparezca al pasar el cursor o enfocar.
+- **Bento**: las tarjetas grandes (Foto, Vector, Revelado, Video) llevan una muestra sobria dibujada con el color del espacio.

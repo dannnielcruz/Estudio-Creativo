@@ -21,6 +21,15 @@
   /* Radios: 10 / 14 / 18 (+ pastilla) */
   --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
   --radius: var(--r-md);
+  /* Forma: capa de controles en píldora (radio = mitad de la altura); superficies de contenido con esquinas amplias.
+     Radios concéntricos: radio interior = radio exterior − relleno (ver --r-in()). */
+  --r-control: var(--r-pill);   /* barras, rail, botones, chips, selectores, campos, íconos (círculo) */
+  --r-island: 22px;             /* menús, popovers, diálogos pequeños */
+  --r-card: 24px;               /* paneles, tarjetas, diálogos */
+  --r-tile: 26px;               /* tarjetas grandes del bento */
+  --pad-island: 6px;            /* relleno de un menú/isla: los ítems usan --r-island − 6 = 16 */
+  --r-in-island: calc(var(--r-island) - var(--pad-island));
+  --r-in-card: calc(var(--r-card) - var(--sp-3)); /* ventanas anidadas en un panel: 24 − 12 = 12 */
 
   /* Áreas de acierto: mínimo 28px */
   --hit-min: 28px; --h-sm: 28px; --h-md: 34px; --h-lg: 40px;
@@ -71,6 +80,7 @@
   --island-shadow: 0 0 0 .5px rgba(54,44,34,.10), 0 1px 2px rgba(40,30,20,.05), 0 10px 30px rgba(40,30,20,.08);
   --stage-shadow: 0 2px 6px rgba(40,30,20,.10), 0 18px 50px rgba(40,30,20,.18);
   --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.08), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.06), transparent 70%);
+  --rail-bg: rgba(54,44,34,.06); --rail-active: #fffefc;   /* rail de modos: fondo propio y activo elevado */
   --tint-small: 8%; --tint-large: 6%;       /* acento del modo mezclado sobre el cristal: menús/botones y paneles grandes */
 }
 /* Tema oscuro */
@@ -86,6 +96,7 @@
   --island-shadow: 0 0 0 .5px rgba(255,244,230,.10), 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.4);
   --stage-shadow: 0 2px 6px rgba(0,0,0,.4), 0 18px 50px rgba(0,0,0,.55);
   --aurora: radial-gradient(900px 520px at 8% -10%, rgba(122,92,240,.14), transparent 70%), radial-gradient(800px 480px at 100% 0%, rgba(224,85,159,.10), transparent 70%);
+  --rail-bg: rgba(255,244,230,.06);
   --tint-small: 11%; --tint-large: 8%;
 }
 
@@ -116,3 +127,6 @@
 :root[data-theme="light"] .app { --accent-text: var(--accent-strong); }
 :root[data-theme="dark"]  .app { --accent-text: var(--accent-dark, var(--accent)); }
 .app { --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); --accent-ring: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* Oscuro: el modo activo del rail es una superficie translúcida con borde, no blanco sólido. */
+:root[data-theme="dark"] .app { --rail-active: color-mix(in srgb, var(--accent) 18%, rgba(255,244,230,.12)); }

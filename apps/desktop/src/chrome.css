@@ -94,10 +94,8 @@ select:active { background-color:var(--surface3); }
 }
 
 /* ---- Barra superior compacta: en ventanas estrechas solo la pestaña activa muestra su nombre ---- */
-@media (max-width:1720px) {
-  .switcher.has-active .ws-tab:not(.active) > span { display:none; }
-  .ws-tab { padding:0 var(--sp-3); }
-}
+.switcher[data-rail="compact"] .ws-tab:not(.active) > span, .switcher[data-rail="more"] .ws-tab:not(.active):not(.ws-more) > span { display:none; }
+.switcher[data-rail="more"] .ws-tab.active > span { display:inline; }
 
 /* ---- Sliders: pista fina, thumb que escala (ver arriba) ---- */
 input[type=range] { -webkit-appearance:none; appearance:none; height:var(--hit-min); background:transparent; }
@@ -108,7 +106,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 
 /* ---- Áreas centrales de cada espacio: isla redondeada (el contenido de la obra queda dentro) ---- */
 .mo-main,.reveal-main,.vid-center { border-radius:var(--r-xl); overflow:hidden; box-shadow:var(--island-shadow); }
-.brand-main { border-radius:var(--r-xl); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
+.brand-main { border-radius:var(--r-card); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
 .ws-brand .ws-body { background:transparent; }
 .vid-timeline,.reveal-film { border-top:0; }
 
@@ -147,7 +145,6 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .topbar-right > * { flex: none; }
 .topbar-right > .doc-name { flex: 0 1 auto; min-width: 72px; }
 @media (max-width: 1480px) {
-  .switcher .ws-tab:not(.active) > span { display: none; }
   .topbar-right [data-testid="school-open"] > span,
   .topbar-right .search-btn > span, .topbar-right .search-btn > kbd { display: none; }
   .save-status:not(.error) { width: 9px; height: 9px; padding: 0; overflow: hidden; text-indent: -9999px; color: transparent; border-radius: 50%; background: var(--muted); opacity: .6; }
@@ -181,7 +178,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 
 /* C. Menús opacos y transformación libre en una fila. */
 .menu-pop { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.menu-pop button { white-space: nowrap; }
+.menu-pop button { white-space: normal; text-align: left; line-height: var(--lh-tight); padding-block: var(--sp-2); }
 @media (max-width: 1480px) {
   .optionsbar.transform-fields > b, .optionsbar.transform-fields .hint { display: none; }
   .optionsbar.transform-fields input[type="number"] { width: 64px; }
@@ -300,3 +297,21 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .pad-surface { position: fixed; inset: 0; z-index: 9999; background: #0b0b0d; touch-action: none; cursor: crosshair; }
 .pad-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pad-hud { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; font-size: 13px; }
+
+/* Rail de modos: cápsula con fondo propio, borde sutil y relleno uniforme; el activo es una superficie elevada con acento sutil (sin halo). */
+.switcher { overflow: visible; gap: 2px; padding: var(--sp-1); background: var(--rail-bg); box-shadow: inset 0 0 0 1px var(--border); border-radius: var(--r-control); }
+.switcher .ws-tab { height: var(--h-md); padding: 0 var(--sp-3); }
+.switcher .ws-tab > svg { flex: none; width: 17px; height: 17px; }
+.switcher[data-rail="compact"] .ws-tab:not(.active), .switcher[data-rail="more"] .ws-tab:not(.active) { padding: 0 9px; }
+.ws-pill { top: var(--sp-1); bottom: var(--sp-1); background: var(--rail-active); box-shadow: var(--shadow-sm), inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.ws-more { min-width: var(--h-md); justify-content: center; }
+.switcher .menu-pop { right: 0; left: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Con scroll táctil (cuando lo hay) los bordes se desvanecen para avisar que hay más modos. */
+.app[data-input="touch"] .switcher { overflow-x: auto; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
+
+/* Contención: ancho máximo según la ventana, texto que envuelve y scroll interno (la altura la limita chrome/contain.ts). */
+.menu-pop, .appearance-pop, [data-floating] { max-width: min(380px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.menu-pop[data-flip="up"] { top: auto; bottom: calc(100% + 8px); transform-origin: bottom right; }
+.tip { max-width: min(320px, calc(100vw - 16px)); white-space: normal; text-align: left; }
+:root[data-theme="dark"] .switcher .ws-tab.active { color: var(--text); }

@@ -18,6 +18,62 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | --muted                                                   | --surface          | 5.60  | 4.5                         | ✅  |
 | --muted                                                   | --glass sobre --bg | 5.46  | 4.5                         | ✅  |
 | --muted                                                   | --surface2         | 4.83  | 4.5                         | ✅  |
+| --text sobre menú teñido · foto                           | --glass-strong-t   | 15.02 | 4.5                         | ✅  |
+| --text sobre panel teñido · foto                          | --glass-panel-t    | 15.07 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · foto                         | --glass-strong-t   | 8.45  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · foto                        | --glass-panel-t    | 8.48  | 4.5                         | ✅  |
+| --muted sobre menú teñido · foto                          | --glass-strong-t   | 5.11  | 4.5                         | ✅  |
+| --muted sobre panel teñido · foto                         | --glass-panel-t    | 5.13  | 4.5                         | ✅  |
+| modo activo del rail · foto (texto de acento)             | --rail-active      | 4.88  | 4.5                         | ✅  |
+| --text sobre menú teñido · vector                         | --glass-strong-t   | 15.32 | 4.5                         | ✅  |
+| --text sobre panel teñido · vector                        | --glass-panel-t    | 15.28 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · vector                       | --glass-strong-t   | 8.62  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · vector                      | --glass-panel-t    | 8.60  | 4.5                         | ✅  |
+| --muted sobre menú teñido · vector                        | --glass-strong-t   | 5.22  | 4.5                         | ✅  |
+| --muted sobre panel teñido · vector                       | --glass-panel-t    | 5.20  | 4.5                         | ✅  |
+| modo activo del rail · vector (texto de acento)           | --rail-active      | 4.84  | 4.5                         | ✅  |
+| --text sobre menú teñido · revelado                       | --glass-strong-t   | 15.18 | 4.5                         | ✅  |
+| --text sobre panel teñido · revelado                      | --glass-panel-t    | 15.14 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · revelado                     | --glass-strong-t   | 8.54  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · revelado                    | --glass-panel-t    | 8.52  | 4.5                         | ✅  |
+| --muted sobre menú teñido · revelado                      | --glass-strong-t   | 5.17  | 4.5                         | ✅  |
+| --muted sobre panel teñido · revelado                     | --glass-panel-t    | 5.15  | 4.5                         | ✅  |
+| modo activo del rail · revelado (texto de acento)         | --rail-active      | 4.87  | 4.5                         | ✅  |
+| --text sobre menú teñido · video                          | --glass-strong-t   | 14.95 | 4.5                         | ✅  |
+| --text sobre panel teñido · video                         | --glass-panel-t    | 15.02 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · video                        | --glass-strong-t   | 8.41  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · video                       | --glass-panel-t    | 8.45  | 4.5                         | ✅  |
+| --muted sobre menú teñido · video                         | --glass-strong-t   | 5.09  | 4.5                         | ✅  |
+| --muted sobre panel teñido · video                        | --glass-panel-t    | 5.11  | 4.5                         | ✅  |
+| modo activo del rail · video (texto de acento)            | --rail-active      | 4.88  | 4.5                         | ✅  |
+| --text sobre menú teñido · motion                         | --glass-strong-t   | 14.94 | 4.5                         | ✅  |
+| --text sobre panel teñido · motion                        | --glass-panel-t    | 14.97 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · motion                       | --glass-strong-t   | 8.40  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · motion                      | --glass-panel-t    | 8.42  | 4.5                         | ✅  |
+| --muted sobre menú teñido · motion                        | --glass-strong-t   | 5.08  | 4.5                         | ✅  |
+| --muted sobre panel teñido · motion                       | --glass-panel-t    | 5.10  | 4.5                         | ✅  |
+| modo activo del rail · motion (texto de acento)           | --rail-active      | 4.80  | 4.5                         | ✅  |
+| --text sobre menú teñido · ui                             | --glass-strong-t   | 15.26 | 4.5                         | ✅  |
+| --text sobre panel teñido · ui                            | --glass-panel-t    | 15.22 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · ui                           | --glass-strong-t   | 8.58  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · ui                          | --glass-panel-t    | 8.56  | 4.5                         | ✅  |
+| --muted sobre menú teñido · ui                            | --glass-strong-t   | 5.19  | 4.5                         | ✅  |
+| --muted sobre panel teñido · ui                           | --glass-panel-t    | 5.18  | 4.5                         | ✅  |
+| modo activo del rail · ui (texto de acento)               | --rail-active      | 4.84  | 4.5                         | ✅  |
+| --text sobre menú teñido · marca                          | --glass-strong-t   | 15.14 | 4.5                         | ✅  |
+| --text sobre panel teñido · marca                         | --glass-panel-t    | 15.13 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · marca                        | --glass-strong-t   | 8.52  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · marca                       | --glass-panel-t    | 8.51  | 4.5                         | ✅  |
+| --muted sobre menú teñido · marca                         | --glass-strong-t   | 5.15  | 4.5                         | ✅  |
+| --muted sobre panel teñido · marca                        | --glass-panel-t    | 5.15  | 4.5                         | ✅  |
+| modo activo del rail · marca (texto de acento)            | --rail-active      | 4.79  | 4.5                         | ✅  |
+| --text sobre menú teñido · contenido                      | --glass-strong-t   | 14.89 | 4.5                         | ✅  |
+| --text sobre panel teñido · contenido                     | --glass-panel-t    | 15.03 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · contenido                    | --glass-strong-t   | 8.38  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · contenido                   | --glass-panel-t    | 8.46  | 4.5                         | ✅  |
+| --muted sobre menú teñido · contenido                     | --glass-strong-t   | 5.07  | 4.5                         | ✅  |
+| --muted sobre panel teñido · contenido                    | --glass-panel-t    | 5.12  | 4.5                         | ✅  |
+| modo activo del rail · contenido (texto de acento)        | --rail-active      | 5.56  | 4.5                         | ✅  |
 | texto blanco sobre degradado de marca (peor extremo)      | violeta→rosa       | 3.52  | 3 (texto en negrita ≥ 14px) | ✅  |
 | --danger                                                  | --surface          | 5.22  | 4.5                         | ✅  |
 | acento foto (texto)                                       | --surface          | 4.71  | 4.5                         | ✅  |
@@ -85,6 +141,70 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | --muted                                              | --surface          | 5.80  | 4.5                         | ✅  |
 | --muted                                              | --glass sobre --bg | 5.88  | 4.5                         | ✅  |
 | --muted                                              | --surface2         | 5.08  | 4.5                         | ✅  |
+| --text sobre menú teñido · foto                      | --glass-strong-t   | 12.11 | 4.5                         | ✅  |
+| --text sobre panel teñido · foto                     | --glass-panel-t    | 13.46 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · foto                    | --glass-strong-t   | 8.23  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · foto                   | --glass-panel-t    | 9.15  | 4.5                         | ✅  |
+| --muted sobre menú teñido · foto                     | --glass-strong-t   | 4.83  | 4.5                         | ✅  |
+| --muted sobre panel teñido · foto                    | --glass-panel-t    | 5.37  | 4.5                         | ✅  |
+| modo activo del rail · foto (nombre en --text)       | --rail-active      | 11.18 | 4.5                         | ✅  |
+| modo activo del rail · foto (ícono de acento)        | --rail-active      | 3.59  | 3                           | ✅  |
+| --text sobre menú teñido · vector                    | --glass-strong-t   | 11.52 | 4.5                         | ✅  |
+| --text sobre panel teñido · vector                   | --glass-panel-t    | 12.99 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · vector                  | --glass-strong-t   | 7.83  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · vector                 | --glass-panel-t    | 8.83  | 4.5                         | ✅  |
+| --muted sobre menú teñido · vector                   | --glass-strong-t   | 4.59  | 4.5                         | ✅  |
+| --muted sobre panel teñido · vector                  | --glass-panel-t    | 5.18  | 4.5                         | ✅  |
+| modo activo del rail · vector (nombre en --text)     | --rail-active      | 10.18 | 4.5                         | ✅  |
+| modo activo del rail · vector (ícono de acento)      | --rail-active      | 4.83  | 3                           | ✅  |
+| --text sobre menú teñido · revelado                  | --glass-strong-t   | 11.88 | 4.5                         | ✅  |
+| --text sobre panel teñido · revelado                 | --glass-panel-t    | 13.26 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · revelado                | --glass-strong-t   | 8.08  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · revelado               | --glass-panel-t    | 9.02  | 4.5                         | ✅  |
+| --muted sobre menú teñido · revelado                 | --glass-strong-t   | 4.74  | 4.5                         | ✅  |
+| --muted sobre panel teñido · revelado                | --glass-panel-t    | 5.29  | 4.5                         | ✅  |
+| modo activo del rail · revelado (nombre en --text)   | --rail-active      | 10.80 | 4.5                         | ✅  |
+| modo activo del rail · revelado (ícono de acento)    | --rail-active      | 4.24  | 3                           | ✅  |
+| --text sobre menú teñido · video                     | --glass-strong-t   | 12.20 | 4.5                         | ✅  |
+| --text sobre panel teñido · video                    | --glass-panel-t    | 13.44 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · video                   | --glass-strong-t   | 8.29  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · video                  | --glass-panel-t    | 9.14  | 4.5                         | ✅  |
+| --muted sobre menú teñido · video                    | --glass-strong-t   | 4.86  | 4.5                         | ✅  |
+| --muted sobre panel teñido · video                   | --glass-panel-t    | 5.36  | 4.5                         | ✅  |
+| modo activo del rail · video (nombre en --text)      | --rail-active      | 11.27 | 4.5                         | ✅  |
+| modo activo del rail · video (ícono de acento)       | --rail-active      | 3.67  | 3                           | ✅  |
+| --text sobre menú teñido · motion                    | --glass-strong-t   | 12.21 | 4.5                         | ✅  |
+| --text sobre panel teñido · motion                   | --glass-panel-t    | 13.47 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · motion                  | --glass-strong-t   | 8.30  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · motion                 | --glass-panel-t    | 9.16  | 4.5                         | ✅  |
+| --muted sobre menú teñido · motion                   | --glass-strong-t   | 4.87  | 4.5                         | ✅  |
+| --muted sobre panel teñido · motion                  | --glass-panel-t    | 5.37  | 4.5                         | ✅  |
+| modo activo del rail · motion (nombre en --text)     | --rail-active      | 11.23 | 4.5                         | ✅  |
+| modo activo del rail · motion (ícono de acento)      | --rail-active      | 3.64  | 3                           | ✅  |
+| --text sobre menú teñido · ui                        | --glass-strong-t   | 11.76 | 4.5                         | ✅  |
+| --text sobre panel teñido · ui                       | --glass-panel-t    | 13.15 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · ui                      | --glass-strong-t   | 8.00  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · ui                     | --glass-panel-t    | 8.94  | 4.5                         | ✅  |
+| --muted sobre menú teñido · ui                       | --glass-strong-t   | 4.69  | 4.5                         | ✅  |
+| --muted sobre panel teñido · ui                      | --glass-panel-t    | 5.24  | 4.5                         | ✅  |
+| modo activo del rail · ui (nombre en --text)         | --rail-active      | 10.49 | 4.5                         | ✅  |
+| modo activo del rail · ui (ícono de acento)          | --rail-active      | 4.57  | 3                           | ✅  |
+| --text sobre menú teñido · marca                     | --glass-strong-t   | 11.95 | 4.5                         | ✅  |
+| --text sobre panel teñido · marca                    | --glass-panel-t    | 13.28 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · marca                   | --glass-strong-t   | 8.12  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · marca                  | --glass-panel-t    | 9.03  | 4.5                         | ✅  |
+| --muted sobre menú teñido · marca                    | --glass-strong-t   | 4.77  | 4.5                         | ✅  |
+| --muted sobre panel teñido · marca                   | --glass-panel-t    | 5.30  | 4.5                         | ✅  |
+| modo activo del rail · marca (nombre en --text)      | --rail-active      | 10.76 | 4.5                         | ✅  |
+| modo activo del rail · marca (ícono de acento)       | --rail-active      | 4.09  | 3                           | ✅  |
+| --text sobre menú teñido · contenido                 | --glass-strong-t   | 12.28 | 4.5                         | ✅  |
+| --text sobre panel teñido · contenido                | --glass-panel-t    | 13.51 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · contenido               | --glass-strong-t   | 8.35  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · contenido              | --glass-panel-t    | 9.19  | 4.5                         | ✅  |
+| --muted sobre menú teñido · contenido                | --glass-strong-t   | 4.90  | 4.5                         | ✅  |
+| --muted sobre panel teñido · contenido               | --glass-panel-t    | 5.39  | 4.5                         | ✅  |
+| modo activo del rail · contenido (nombre en --text)  | --rail-active      | 11.34 | 4.5                         | ✅  |
+| modo activo del rail · contenido (ícono de acento)   | --rail-active      | 4.34  | 3                           | ✅  |
 | texto blanco sobre degradado de marca (peor extremo) | violeta→rosa       | 3.52  | 3 (texto en negrita ≥ 14px) | ✅  |
 | --danger                                             | --surface          | 6.73  | 4.5                         | ✅  |
 | acento foto (texto)                                  | --surface          | 4.68  | 4.5                         | ✅  |

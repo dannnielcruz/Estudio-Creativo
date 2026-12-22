@@ -158,3 +158,56 @@ test("Tablet en Vector girado: la forma se dibuja donde se arrastra", async ({ p
   expect(await alpha(55, 36)).toBe(fill);
   expect(await alpha(90, 60)).not.toBe(fill);
 });
+
+test("Tablet en Foto girado: transformar libre y guías siguen al lápiz", async ({ page }) => {
+  const cdp = await tablet(page, "Foto");
+  await page.evaluate(
+    async ({ DOC }) => {
+      const D: any = await import(/* @vite-ignore */ DOC);
+      const ops: any = await import(/* @vite-ignore */ "/src/transformOps.ts");
+      const S = (window as any).__studio.useApp;
+      await S.getState().openDocument(D.createDocument({ width: 800, height: 600, name: "Guías" }), "foto");
+      const layer = D.newTextLayer({ x: 250, y: 260, text: "Transformar", fontSize: 60, color: "#7a5cf0" });
+      S.getState().commit("Forma", (d: any) => D.addGuide(D.addLayer(d, layer, null), "x", 400).doc);
+      S.setState({ activeLayerId: layer.id, showRulers: true });
+      ops.beginTransform();
+    },
+    { DOC },
+  );
+  await twoFingers(page, cdp, 100);
+  const v = await view(page);
+  const a = (v.rot! * Math.PI) / 180;
+  await expect(page.locator(".ruler-x, [data-ruler]")).toHaveCount(0);
+  const box = () =>
+    page.evaluate(async () => {
+      const t: any = await import(/* @vite-ignore */ "/src/transformOps.ts");
+      return t.useTransform.getState().box as { cx: number; cy: number };
+    });
+  const before = await box();
+  const c = await center(page);
+  await pen(page, cdp, [c, { x: c.x, y: c.y + 30 }, { x: c.x, y: c.y + 60 }]);
+  const after = await box();
+  expect(after.cx - before.cx).toBeCloseTo((60 * Math.sin(a)) / v.zoom, -1);
+  expect(after.cy - before.cy).toBeCloseTo((60 * Math.cos(a)) / v.zoom, -1);
+
+  // La guía vertical del documento gira con la vista: se agarra donde se ve y se mueve en su eje.
+  await page.evaluate(async () => {
+    const t: any = await import(/* @vite-ignore */ "/src/transformOps.ts");
+    t.cancelTransform();
+    (window as any).__studio.useApp.getState().setTool("move");
+  });
+  await page.waitForTimeout(300);
+  const grab = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;left:400px;top:80px;width:0;height:0";
+    document.querySelector(".stage")!.appendChild(probe);
+    const r = probe.getBoundingClientRect();
+    probe.remove();
+    return { x: r.left, y: r.top };
+  });
+  // 50 px del documento hacia la derecha, medidos en pantalla con el giro.
+  const end = { x: grab.x + 50 * v.zoom * Math.cos(a), y: grab.y + 50 * v.zoom * Math.sin(a) };
+  await pen(page, cdp, [grab, end]);
+  const guide = await page.evaluate(() => (window as any).__studio.useApp.getState().doc.guides[0].pos as number);
+  expect(Math.abs(guide - 450)).toBeLessThan(4);
+});

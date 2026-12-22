@@ -358,7 +358,8 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .paint .seg { flex-wrap: nowrap; max-width: 100%; padding: 2px; gap: 0; } .paint .seg button { flex: 1 1 auto; min-width: 0; padding: 0 4px; white-space: nowrap; font-size: var(--fs-sm, 12px); }
 
 /* Vector: una sola fila; solo se muestra lo que aplica a la selección y el resto vive en los menús. */
-.optionsbar.one-row { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
+/* Por debajo de la barra superior (30) y de los menús del espacio (20): sus desplegables nunca quedan tapados. */
+.optionsbar.one-row { position: relative; z-index: 15; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
 .optionsbar.one-row > * { flex: none; }
 .optionsbar.one-row > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
 .optionsbar.one-row > .grow { flex: 1 1 0; min-width: 0; }

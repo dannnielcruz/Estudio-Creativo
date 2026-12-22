@@ -78,7 +78,7 @@ function EmptySelection() {
       <Section title="Agregar pantalla">
         {(["phone", "tablet", "desktop", "other"] as const).map((k) => (
           <div key={k} className="dev-group"><span className="hint small">{DEVICE_KIND_LABEL[k]}</span>
-            <div className="dev-list">{DEVICES.filter((d) => d.kind === k).map((d) => <button key={d.id} className="btn sm" onClick={() => add(d.id)} title={`${d.w} × ${d.h}`} data-device={d.id}><UiIcon name="device" size={14} /> {d.name}</button>)}</div>
+            <div className="dev-list">{DEVICES.filter((d) => d.kind === k && !d.legacy).map((d) => <button key={d.id} className="btn sm" onClick={() => add(d.id)} title={`${d.w} × ${d.h}`} data-device={d.id}><UiIcon name="device" size={14} /> {d.name}</button>)}</div>
           </div>
         ))}
         <button className="btn sm" onClick={() => { commitUi("Agregar pantalla", (u) => addScreen(u, pageId, { w: 800, h: 600, name: "Frame personalizado" }).ui); useUi.getState().fit(); }}>Tamaño personalizado</button>
@@ -137,7 +137,7 @@ function DeviceSection() {
       <label className="opt">Dispositivo
         <select value={n.device ?? ""} onChange={(e) => e.target.value && commitUi("Cambiar dispositivo", (u) => setDevice(u, id, e.target.value))} data-testid="device-select">
           <option value="">Personalizado</option>
-          {(["phone", "tablet", "desktop", "other"] as const).map((k) => <optgroup key={k} label={DEVICE_KIND_LABEL[k]}>{DEVICES.filter((d) => d.kind === k).map((d) => <option key={d.id} value={d.id}>{d.name} · {d.w}×{d.h}</option>)}</optgroup>)}
+          {(["phone", "tablet", "desktop", "other"] as const).map((k) => <optgroup key={k} label={DEVICE_KIND_LABEL[k]}>{DEVICES.filter((d) => d.kind === k && (!d.legacy || d.id === n.device)).map((d) => <option key={d.id} value={d.id}>{d.name} · {d.w}×{d.h}</option>)}</optgroup>)}
         </select>
       </label>
       <div className="btn-row">

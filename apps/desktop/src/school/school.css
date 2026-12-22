@@ -1,9 +1,17 @@
-.school { --mesh-k:14%; position:fixed; inset:calc(var(--topbar-h) + var(--gap-island) * 2) var(--gap-island) var(--gap-island) var(--gap-island); z-index:60; border-radius:var(--r-card); box-shadow:0 0 0 100vmax color-mix(in srgb, var(--bg) 82%, transparent), var(--island-shadow), var(--shadow); overflow:auto; padding:var(--sp-8) var(--sp-6);
-  background: radial-gradient(60% 55% at 8% 0%, color-mix(in srgb, var(--ws-foto) var(--mesh-k), transparent), transparent 72%), radial-gradient(50% 50% at 96% 8%, color-mix(in srgb, var(--ws-motion) var(--mesh-k), transparent), transparent 72%), radial-gradient(55% 55% at 84% 100%, color-mix(in srgb, var(--ws-revelado) var(--mesh-k), transparent), transparent 72%), radial-gradient(45% 45% at 0% 92%, color-mix(in srgb, var(--ws-video) var(--mesh-k), transparent), transparent 72%), var(--bg); }
-:root[data-theme="dark"] .school { --mesh-k:22%; }
+.school { --mesh-k:42%; position:fixed; inset:calc(var(--topbar-h) + var(--gap-island) * 2) var(--gap-island) var(--gap-island) var(--gap-island); z-index:60; border-radius:var(--r-card); box-shadow:0 0 0 100vmax color-mix(in srgb, var(--bg) 82%, transparent), var(--island-shadow), var(--shadow); overflow:auto; padding:var(--sp-8) var(--sp-6);
+  background:
+    radial-gradient(52% 58% at 4% 2%, color-mix(in srgb, var(--ws-foto) var(--mesh-k), transparent), transparent 70%),
+    radial-gradient(44% 46% at 46% -6%, color-mix(in srgb, var(--ws-video) var(--mesh-k), transparent), transparent 72%),
+    radial-gradient(48% 56% at 100% 4%, color-mix(in srgb, var(--ws-motion) var(--mesh-k), transparent), transparent 70%),
+    radial-gradient(42% 50% at 100% 58%, color-mix(in srgb, var(--ws-vector) var(--mesh-k), transparent), transparent 72%),
+    radial-gradient(54% 58% at 82% 104%, color-mix(in srgb, var(--ws-revelado) var(--mesh-k), transparent), transparent 70%),
+    radial-gradient(46% 52% at 34% 108%, color-mix(in srgb, var(--ws-ui) var(--mesh-k), transparent), transparent 72%),
+    radial-gradient(44% 52% at -4% 70%, color-mix(in srgb, var(--ws-video) var(--mesh-k), transparent), transparent 72%),
+    var(--bg); }
+:root[data-theme="dark"] .school { --mesh-k:46%; }
 .school-inner { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:var(--sp-4); }
 .school h1 { margin:0; font-size:var(--fs-3xl); letter-spacing:-.03em; }
-.school-sub { margin:0; color:var(--muted); font-size:var(--fs-lg); max-width:70ch; }
+.school-sub { margin:0; color:var(--text); font-size:var(--fs-lg); max-width:70ch; }
 .school .row { display:flex; gap:var(--sp-2); align-items:center; flex-wrap:wrap; }
 .school .row.spread { justify-content:space-between; }
 .school-bar { height:6px; border-radius:var(--r-pill); background:var(--ctl-bg); overflow:hidden; }
@@ -21,7 +29,7 @@
 .lesson .nm { flex:1; }
 .lesson .chk { width:16px; height:16px; border-radius:50%; border:1.5px solid var(--muted); display:grid; place-items:center; }
 .lesson .chk.on { background:var(--ws); border-color:var(--ws); color:#fff; }
-.school-head p { margin:var(--sp-2) 0 0; color:var(--muted); font-size:var(--fs-lg); max-width:70ch; }
+.school-head p { margin:var(--sp-2) 0 0; color:var(--text); font-size:var(--fs-lg); max-width:70ch; }
 .school-theory { display:grid; gap:var(--sp-3); }
 .school-card h3 { margin:0 0 var(--sp-2); }
 .school-card p { margin:0 0 var(--sp-2); line-height:var(--lh-normal); max-width:75ch; }

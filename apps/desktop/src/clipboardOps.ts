@@ -3,6 +3,7 @@ import { useApp } from "./store";
 import { createCanvas, getBitmap, setBitmap } from "./render";
 import { currentMask, maskInto } from "./selectionOps";
 import { clearSelection } from "./components/OptionsBar";
+import { typing } from "./shortcuts/keys";
 
 /** Portapapeles interno de Foto: conserva la posición para pegar en el mismo sitio. */
 let clip: { canvas: HTMLCanvasElement; x: number; y: number } | null = null;
@@ -53,7 +54,7 @@ export async function onPasteEvent(e: ClipboardEvent) {
   const st = useApp.getState();
   if (st.screen !== "editor" || st.workspace !== "foto" || !st.doc) return;
   const t = e.target as HTMLElement | null;
-  if (t && ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+  if (typing(t)) return;
   e.preventDefault();
   const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
   const file = item?.getAsFile();

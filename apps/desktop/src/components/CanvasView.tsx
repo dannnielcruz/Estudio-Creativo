@@ -35,6 +35,7 @@ import { TextEditor } from "./TextEditor";
 import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
 import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
+import { typing } from "../shortcuts/keys";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
@@ -662,10 +663,7 @@ function cmykAt(c: HTMLCanvasElement | null, x: number, y: number): string {
   return a < 8 ? "" : cmykLabel(iccReady() ? iccPixelCmyk(r, g, b) : rgbToCmyk(r, g, b));
 }
 
-function isTyping(e: KeyboardEvent) {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-}
+const isTyping = (e: KeyboardEvent) => typing(e.target, e);
 
 function clampRect(r: Rect, w: number, h: number): Rect {
   const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y);

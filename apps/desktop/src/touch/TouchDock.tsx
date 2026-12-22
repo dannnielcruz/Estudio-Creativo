@@ -11,7 +11,7 @@ export function TouchDock() {
     <div className="touch-dock" role="group" aria-label="Entrada táctil" data-testid="touch-dock" onContextMenu={(e) => e.preventDefault()}>
       <button className="icon-btn td-btn" aria-pressed={mode === "tool"} data-testid="finger-mode" aria-label={mode === "pan" ? "Un dedo mueve la vista" : "Un dedo usa la herramienta"}
         onClick={() => useTouch.getState().setFingerMode(mode === "pan" ? "tool" : "pan")}
-        title={(mode === "pan" ? "Dedo: mover la vista" : "Dedo: usar la herramienta") + ". Con dos dedos siempre se mueve y se hace zoom; con dos toques deshaces y con tres rehaces."}>
+        title={(mode === "pan" ? "Dedo: mover la vista" : "Dedo: usar la herramienta") + ". Con dos dedos siempre se mueve y se hace zoom; toca con dos dedos para deshacer y con tres para rehacer."}>
         <Icon name={mode === "pan" ? "hand" : "brush"} size={18} /> {mode === "pan" ? "Mover" : "Herramienta"}
       </button>
       <button className="icon-btn td-btn" aria-pressed={tilt} data-testid="tilt-shading" aria-label="Sombreado por inclinación del lápiz"

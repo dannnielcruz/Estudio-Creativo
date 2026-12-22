@@ -65,12 +65,14 @@ function railOverflows(h: HTMLElement) {
 
 function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) {
   const [rail, setRail] = useState<Rail>(RAIL_FULL);
+  // El reinicio va ANTES de la medición: si fuera después, su valor pisaría el ajuste de la misma pasada
+  // y el riel quedaba completo, montado sobre las acciones (Video, Motion…).
+  useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const h = head.current; if (!h) return;
     if (!railOverflows(h)) return;
     setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1 } : r.n > 1 ? { mode: "more", n: r.n - 1 } : r));
   });
-  useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = head.current; if (!h || typeof ResizeObserver === "undefined") return;
     let w = h.clientWidth;

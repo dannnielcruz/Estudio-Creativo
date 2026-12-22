@@ -1,3 +1,4 @@
+import { useMods } from "../../touch/modifiers";
 import { useViewCommands } from "../../viewBus";
 import { wheelDelta, zoomFactor } from "../../wheel";
 import { isPenBarrel } from "../../touch/penInput";
@@ -60,6 +61,9 @@ export function UiCanvas() {
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
   const [altDown, setAltDown] = useState(false);
+  // Tablet, «Medir distancias»: sin cursor, se toca la otra capa en vez de pasar por encima.
+  const measureMod = useMods((s) => s.active.some((x) => x.id === "measure"));
+  useEffect(() => setAltDown(measureMod), [measureMod]);
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === "Alt") setAltDown(e.type === "keydown"); };
     const off = () => setAltDown(false);
@@ -141,6 +145,7 @@ export function UiCanvas() {
       if (!container && tool !== "frame") { useApp.getState().toast("Dibuja dentro de una pantalla (frame).", "error"); return; }
       drag.current = { kind: "create", type: tool as UiNodeType, start: p, container }; setRubber({ x: p.x, y: p.y, w: 0, h: 0 }); return;
     }
+    if (measureMod && sel.length === 1) { useUi.getState().setHover(pick(p, true, false)); return; }
     const id = pick(p, e.ctrlKey || e.metaKey, e.shiftKey);
     if (!id) { if (!e.shiftKey) setSel([]); drag.current = { kind: "marquee", start: p }; return; }
     let next = sel;
@@ -158,7 +163,8 @@ export function UiCanvas() {
 
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; const p = toDoc(e);
-    if (e.altKey !== altDown) setAltDown(e.altKey);
+    const measuring = useMods.getState().active.some((x) => x.id === "measure");
+    if (!measuring && e.altKey !== altDown) setAltDown(e.altKey);
     if (!d) { const h = hitTest(layouts, p.x, p.y, { deep: mode === "inspect", skipLocked: false })?.id ?? null; if (h !== hover) useUi.getState().setHover(h); return; }
     if (d.kind === "guide") { const scr = { x: e.clientX - svgRef.current!.getBoundingClientRect().left, y: e.clientY - svgRef.current!.getBoundingClientRect().top }; moveGuideDrag(d, p, d.axis === "x" ? scr.x < RULER : scr.y < RULER); return; }
     if (d.kind === "pan") { useUi.getState().setView({ panX: d.px + e.clientX - d.sx, panY: d.py + e.clientY - d.sy }); return; }

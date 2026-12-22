@@ -91,7 +91,7 @@ export function CatalogPanel() {
         <button className="btn sm" disabled={!active || ids.length < 2 || !groups.length} data-act="sync" title="Copia los ajustes marcados de la foto activa a las demás de la selección" onClick={sync}>Sincronizar con la selección</button>
         <button className="btn sm" disabled={!ids.length || !groups.length} data-act="reset-batch" onClick={reset}>Restablecer selección</button>
       </div>
-      <span className="hint small">Ctrl/⌘+clic o Mayús+clic en la tira para elegir varias fotos.</span>
+      <span className="hint small kbd-hint">Ctrl/⌘+clic o Mayús+clic en la tira para elegir varias fotos.</span>
     </div>
   );
 }

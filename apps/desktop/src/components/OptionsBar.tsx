@@ -1,3 +1,4 @@
+import { useTouch } from "../touch/touchStore";
 import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
@@ -31,7 +32,7 @@ function TransformBar() {
       <button className="btn sm" onClick={() => { pushTransformStep(); setTransformBox(scaleBox(startBox, 1, 1, true)); }} title="Volver a las medidas de partida">Restablecer</button>
       <button className="btn sm" onClick={cancelTransform} data-testid="tf-cancel" title="Esc">Cancelar</button>
       <button className="btn sm primary" onClick={applyTransform} data-testid="tf-apply" title="Enter">Aplicar</button>
-      <span className="hint small">Mayús: proporción · Alt: desde el centro · fuera de una esquina: girar</span>
+      <span className="hint small kbd-hint">Mayús: proporción · Alt: desde el centro · fuera de una esquina: girar</span>
     </div>
   );
 }
@@ -51,6 +52,7 @@ function OptionsBarInner() {
   const activeTextL = activeLayerObj;
   const activeText = activeTextL?.kind === "text" ? activeTextL : null;
   const selRect = activeLayerObj?.kind === "shape" && activeLayerObj.shape === "rect" ? activeLayerObj : null;
+  const isTouch = useTouch((s) => s.isTouch);
   const hints: Record<string, string> = {
     move: "Arrastra para mover la capa.",
     marquee: "Arrastra para seleccionar. Mayús suma, Alt resta, Mayús+Alt interseca. Supr borra lo seleccionado.",
@@ -71,6 +73,17 @@ function OptionsBarInner() {
     dodge: "Arrastra para aclarar (esquivar) u oscurecer (quemar) la capa.",
     crop: "Arrastra el área a conservar y pulsa Enter.",
   };
+  if (isTouch)
+    Object.assign(hints, {
+      marquee: "Arrastra para seleccionar. Abajo: sumar, restar, cuadrado o desde el centro.",
+      lasso: "Dibuja el contorno de la selección. Abajo: sumar o restar.",
+      wand: "Toca para elegir la zona de color parecido. Abajo: sumar o restar.",
+      zoom: "Toca para acercar; con «Alejar», para alejar. También con dos dedos.",
+      eyedropper: "Toca para tomar el color; con «Color de fondo», como fondo.",
+      clone: "Toca «Elegir origen», marca el punto y luego pinta para copiar esa zona.",
+      heal: "Toca «Elegir origen», marca el punto y pinta: copia la textura y conserva la luz.",
+      ruler: "Arrastra para medir distancia y ángulo.",
+    });
   return (
     <div className="optionsbar">
       <ToolModes />

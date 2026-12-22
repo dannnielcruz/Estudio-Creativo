@@ -360,3 +360,7 @@ label.opt { min-height:var(--hit-min); }
 /* Vista girada (dos dedos): capa que gira alrededor del centro del visor y botón para volver a 0°. */
 .view-rot { position:absolute; inset:0; }
 .rotation-chip { position:absolute; left:50%; translate:-50% 0; top:var(--sp-3); z-index:40; display:inline-flex; align-items:center; gap:var(--sp-2); min-height:var(--hit-min); padding:0 var(--sp-4); border:0; border-radius:999px; background:var(--glass-strong-t); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--island-shadow); color:var(--text); font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
+
+/* Origen del Sello de clonar y del Pincel corrector. */
+.clone-mark path, .clone-mark circle { fill:none; stroke:#fff; stroke-width:1.5; }
+.clone-mark .halo { stroke:rgba(0,0,0,.65); stroke-width:4; }

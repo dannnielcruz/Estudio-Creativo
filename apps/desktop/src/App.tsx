@@ -58,6 +58,7 @@ import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { startNativeMenus } from "./menus/native";
 import { isDexLayout, useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
+import { ModBar } from "./touch/ModBar";
 import { ContextBar } from "./touch/ContextBar";
 import { TouchContextMenu, openMouseCtx } from "./touch/ctxMenu";
 
@@ -241,6 +242,7 @@ export default function App() {
       <RecordingPill />
       {editor && <PanelHandles />}
       {editor && <ContextBar />}
+      {editor && <ModBar />}
       <TouchContextMenu />
       {doc && readOnly && screen === "editor" && (
         <div className="readonly-banner" role="alert" data-testid="readonly-banner">

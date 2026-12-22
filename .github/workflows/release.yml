@@ -106,6 +106,7 @@ jobs:
             Novedades de esta versión:
             - Diseño nuevo en toda la app: controles en cápsula y círculo, islas flotantes y fondo Aurora con el tinte de cada modo, en claro y oscuro.
             - Tablet: interfaz táctil con los ocho modos a la vista, cajones, objetivos grandes y giro del lienzo con dos dedos en Foto y Vector.
+            - Tablet sin teclado: botones para sumar, restar, duplicar, mantener la proporción y elegir el origen del Sello, y cambio del nombre del proyecto desde la barra.
             - Samsung DeX: interfaz de escritorio con objetivos más amplios.
 
             Instaladores de Mac y Windows. Si no están firmados, consulta docs/desktop/instalar-sin-firma.md.

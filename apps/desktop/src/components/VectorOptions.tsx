@@ -37,15 +37,15 @@ export function VectorOptions() {
           {v.shape === "rect" && slider("Esquinas", "radius", 0, 120)}
           {v.shape === "polygon" && slider("Lados", "sides", 3, 16)}
           {v.shape === "star" && (<>{slider("Puntas", "points", 3, 16)}{slider("Profundidad", "innerRatio", 0.1, 0.9, 0.05, (n) => `${Math.round(n * 100)}%`)}</>)}
-          <span className="hint small">Arrastra · Mayús = proporcional · Alt o Ctrl/⌘ = desde el centro</span>
+          <span className="hint small kbd-hint">Arrastra · Mayús = proporcional · Alt o Ctrl/⌘ = desde el centro</span>
         </>
       )}
       {tool === "pen" && <span className="hint small" style={{ marginLeft: 0 }}>Clic = esquina · Arrastrar = curva · Clic en el primer punto = cerrar · Enter = terminar</span>}
-      {tool === "builder" && <span className="hint small" style={{ marginLeft: 0 }}>Selecciona 2 o más formas · Arrastra sobre las regiones para unirlas · Alt + clic o arrastre = borrar regiones · Esc = salir</span>}
-      {tool === "ruler" && <span className="hint small" style={{ marginLeft: 0 }}>Arrastra para medir: distancia, ángulo y desplazamientos (Mayús = ángulos de 45°).</span>}
-      {tool === "pencil" && <span className="hint small" style={{ marginLeft: 0 }}>Dibuja a mano alzada: se convierte en una curva con pocos nodos. Con Alt cierra la forma.</span>}
+      {tool === "builder" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Selecciona 2 o más formas · Arrastra sobre las regiones para unirlas · Alt + clic o arrastre = borrar regiones · Esc = salir</span>}
+      {tool === "ruler" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Arrastra para medir: distancia, ángulo y desplazamientos (Mayús = ángulos de 45°).</span>}
+      {tool === "pencil" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Dibuja a mano alzada: se convierte en una curva con pocos nodos. Con Alt cierra la forma.</span>}
       {tool === "direct" && <span className="hint small" style={{ marginLeft: 0 }}>Clic en un trazado y luego en sus nodos · Doble clic en la línea = agregar nodo · Doble clic en un nodo = suave/esquina · Supr = borrar nodo</span>}
-      {tool === "move" && <span className="hint small" style={{ marginLeft: 0 }}>Clic o arrastra para seleccionar · Mayús = sumar · Esquinas = cambiar tamaño</span>}
+      {tool === "move" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Clic o arrastra para seleccionar · Mayús = sumar · Esquinas = cambiar tamaño</span>}
       {tool === "artboard" && <span className="hint small" style={{ marginLeft: 0 }}>Arrastra para crear una mesa · Clic en una mesa para elegirla o moverla</span>}
       {(nSel >= 2 || tool === "builder") && (
         <div className="btn-row" aria-label="Combinar formas">

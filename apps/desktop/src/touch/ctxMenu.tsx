@@ -84,7 +84,9 @@ function emptyItems(ws: WorkspaceId): CtxItem[] {
 export function openMouseCtx(e: MouseEvent): boolean {
   const { screen, doc, workspace } = useApp.getState(); if (screen !== "editor" || !doc) return false;
   const t = e.target as Element;
-  if (e.defaultPrevented || (e as PointerEvent).pointerType === "touch") return false;
+  // Con el dedo, la pulsación larga solo se atiende aquí en las filas (capas, árbol); los lienzos tienen su propio gesto.
+  const touch = (e as PointerEvent).pointerType === "touch";
+  if (e.defaultPrevented || (touch && !t.closest?.(".layers li,.tree-row"))) return false;
   if (!t.closest?.(".ws") || t.closest("input,textarea,select,[contenteditable=true],.touch-ctx,.toolbar,.menu-pop,.tool-fly")) return false;
   const row = t.closest<HTMLElement>(".layers li,.clip,.tree-row");
   row?.click(); // el menú actúa sobre lo que está bajo el cursor
@@ -92,7 +94,7 @@ export function openMouseCtx(e: MouseEvent): boolean {
   if (!items.length) items = emptyItems(workspace);
   if (!items.length) return false;
   e.preventDefault();
-  useCtx.getState().show(e.clientX, e.clientY, items, true);
+  useCtx.getState().show(e.clientX, e.clientY, items, !touch);
   return true;
 }
 

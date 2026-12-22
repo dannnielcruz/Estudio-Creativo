@@ -252,3 +252,36 @@ test.describe("escuela: cursos avanzados por modo", () => {
     await expect(page.getByTestId("teacher")).toContainText("Lección completa!", { timeout: 5000 });
   });
 });
+
+test.describe("escuela: RAW y texto en el lienzo", () => {
+  const start = async (page: any, id: string) => {
+    await page.getByTestId("school-open").click();
+    await page.getByTestId(`lesson-${id}`).click();
+    await page.getByTestId("school-start").click();
+  };
+
+  test("La lección de RAW abre el archivo de práctica y lo revela", async ({ page }) => {
+    const errors = await boot(page);
+    await start(page, "rev-raw");
+    await page.getByTestId("raw-open").click();
+    await expect(page.getByTestId("teacher-say")).toContainText("Exposición", { timeout: 20000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("Texto en el lienzo detecta el cuadro escrito", async ({ page }) => {
+    const errors = await boot(page);
+    await start(page, "foto-cuadro");
+    await expect(page.getByTestId("teacher-say")).toContainText("Texto");
+    await page.keyboard.press("t");
+    await expect(page.getByTestId("teacher-say")).toContainText("cuadro", { timeout: 5000 });
+    const box = (await page.locator("canvas").first().boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.35);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.55, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.type("Hola mundo");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("teacher-say")).toContainText("tamaño", { timeout: 5000 });
+    expect(errors).toEqual([]);
+  });
+});

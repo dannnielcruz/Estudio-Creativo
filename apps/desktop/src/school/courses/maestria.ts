@@ -2,6 +2,8 @@ import type { Course, StepCtx } from "../types";
 import { added, changed, J } from "../checks";
 import { sunsetCanvas, withPicture, withSunset } from "../practice";
 import { useTouch } from "../../touch/touchStore";
+import { useRaw } from "../../rawImport";
+import practicaDng from "../assets/practica.dng?url";
 import { addLayer, newShapeFromDrag, type PathLayer, type RasterLayer, type StudioDocument } from "@estudio/document";
 
 const P = (name: string, w = 1200, h = 800) => ({ name: `Práctica: ${name}`, width: w, height: h, background: "#ffffff" });
@@ -12,6 +14,13 @@ const meta = (d: StudioDocument) => rasters(d).map((l) => l.meta ?? {});
 const motionAnims = (d: StudioDocument) => Object.values(d.timeline.comps.find((c) => c.id === d.timeline.activeComp)?.anims ?? {});
 const keys = (d: StudioDocument) =>
   motionAnims(d).reduce((n, a) => n + Object.values(a.tracks).reduce((m, t) => m + (t?.length ?? 0), 0), 0);
+
+const adjustments = (d: StudioDocument) => J(rasters(d).map((l) => l.adjustments ?? null));
+/** Abre el diálogo de RAW con el archivo de práctica incluido en la app. */
+const askPracticeRaw = async () => {
+  const blob = await (await fetch(practicaDng)).blob();
+  useRaw.getState().ask(new File([blob], "atardecer-practica.dng"));
+};
 
 const circles = (d: StudioDocument): StudioDocument => {
   let out = d;
@@ -189,6 +198,30 @@ export const revelado2: Course = {
         },
       ],
       recap: ["Primero se elige, después se edita.", "Estrellas, marcas y palabras clave permiten filtrar."],
+    },
+    {
+      id: "rev-raw",
+      title: "Abrir una foto RAW",
+      minutes: 5,
+      space: "revelado",
+      goal: "Abrir un archivo de cámara y recuperar una foto oscura.",
+      theory: [
+        {
+          title: "Qué tiene de especial un RAW",
+          body: [
+            "Un RAW guarda lo que midió el sensor, sin procesar. Tiene más margen que un JPG para aclarar sombras, recuperar luces y cambiar el balance de blancos.",
+            "Al abrirlo eliges el balance de blancos, el tamaño y la corrección de lente. El archivo original no se modifica.",
+          ],
+        },
+      ],
+      project: P("RAW"),
+      after: askPracticeRaw,
+      steps: [
+        { id: "open", say: "En la ventana «Abrir foto RAW», revisa las opciones y pulsa «Abrir».", hint: "Si cerraste la ventana, sal de la lección y pulsa «Repetir».", done: (c) => rasters(c.doc).length > rasters(c.base).length },
+        { id: "exp", say: "La foto está oscura: sube la «Exposición».", hint: "Panel derecho → «Luz» → «Exposición» hacia la derecha.", via: "right", touch: "Panel derecho → «Luz» → «Exposición».", done: (c) => adjustments(c.doc) !== adjustments(c.base) },
+        { id: "sh", say: "Ajusta «Sombras» o «Luces altas» para recuperar detalle.", hint: "En «Luz», sube Sombras o baja Luces altas.", via: "right", touch: "Panel derecho → «Luz» → «Sombras».", done: (c) => adjustments(c.doc) !== adjustments(c.base) },
+      ],
+      recap: ["El RAW da más margen que un JPG.", "Primero la exposición, después sombras y luces."],
     },
     {
       id: "rev-locales",

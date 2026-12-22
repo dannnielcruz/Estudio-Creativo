@@ -35,26 +35,26 @@ Comandos `escuela.*`: abrir la escuela, continuar, y un comando por lección («
 
 ## Plan de cursos
 
-| Curso                | Estado      | Lecciones                                                  |
-| -------------------- | ----------- | ---------------------------------------------------------- |
-| Empieza aquí         | ✅ bloque 1 | espacios y proyecto, buscador y atajos, guardar y exportar |
-| Editar fotos (Foto)  | ✅ bloque 1 | capas, selección, texto, máscaras y estilos                |
-| Dibujar con vectores | ✅ bloque 1 | formas y color, pluma y nodos, alinear y agrupar, texto    |
-| Revelado             | ✅ bloque 1 | luz, color, mirada de conjunto con curvas                  |
-| Vectorizar           | ✅ bloque 2 | de imagen a trazado                                        |
-| Video                | ✅ bloque 2 | cortar y unir, transiciones, color, exportar               |
-| Motion               | ✅ bloque 2 | keyframes, suavizado, exportar GIF/Lottie                  |
-| UI / Web             | ✅ bloque 3 | marcos y auto layout, componentes, prototipo               |
-| Marca y Contenido    | ✅ bloque 3 | paleta y tipografía, kit de marca, publicaciones           |
-| Diseño: teoría       | ✅ bloque 3 | composición, color, tipografía con ejercicios              |
-| Foto avanzado        | ✅ bloque 4 | filtros, retoque, capas de ajuste, transformación libre    |
-| Video: color         | ✅ bloque 4 | color con imágenes de práctica incluidas                   |
-| Atajos por modo      | ✅ bloque 4 | lista de atajos y teclas que cambian con el modo           |
-| Vector avanzado      | ✅ bloque 5 | Constructor de formas, símbolos                            |
-| Revelado avanzado    | ✅ bloque 5 | catálogo (estrellas, marcas, palabras), ajustes locales    |
-| Animación avanzada   | ✅ bloque 5 | animaciones prediseñadas                                   |
-| Varias páginas       | ✅ bloque 5 | crear y duplicar páginas                                   |
-| Tablet y S Pen       | ✅ bloque 5 | pincel, deshacer con dos dedos, control de un dedo         |
+| Curso                | Estado      | Lecciones                                                    |
+| -------------------- | ----------- | ------------------------------------------------------------ |
+| Empieza aquí         | ✅ bloque 1 | espacios y proyecto, buscador y atajos, guardar y exportar   |
+| Editar fotos (Foto)  | ✅ bloque 1 | capas, selección, texto, máscaras y estilos                  |
+| Dibujar con vectores | ✅ bloque 1 | formas y color, pluma y nodos, alinear y agrupar, texto      |
+| Revelado             | ✅ bloque 1 | luz, color, mirada de conjunto con curvas                    |
+| Vectorizar           | ✅ bloque 2 | de imagen a trazado                                          |
+| Video                | ✅ bloque 2 | cortar y unir, transiciones, color, exportar                 |
+| Motion               | ✅ bloque 2 | keyframes, suavizado, exportar GIF/Lottie                    |
+| UI / Web             | ✅ bloque 3 | marcos y auto layout, componentes, prototipo                 |
+| Marca y Contenido    | ✅ bloque 3 | paleta y tipografía, kit de marca, publicaciones             |
+| Diseño: teoría       | ✅ bloque 3 | composición, color, tipografía con ejercicios                |
+| Foto avanzado        | ✅ bloque 4 | texto en el lienzo, filtros, retoque, ajustes, transformar   |
+| Video: color         | ✅ bloque 4 | color con imágenes de práctica incluidas                     |
+| Atajos por modo      | ✅ bloque 4 | lista de atajos y teclas que cambian con el modo             |
+| Vector avanzado      | ✅ bloque 5 | Constructor de formas, símbolos                              |
+| Revelado avanzado    | ✅ bloque 5 | RAW, catálogo (estrellas, marcas, palabras), ajustes locales |
+| Animación avanzada   | ✅ bloque 5 | animaciones prediseñadas                                     |
+| Varias páginas       | ✅ bloque 5 | crear y duplicar páginas                                     |
+| Tablet y S Pen       | ✅ bloque 5 | pincel, deshacer con dos dedos, control de un dedo           |
 
 ## Límites conocidos
 

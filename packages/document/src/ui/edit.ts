@@ -7,7 +7,7 @@ import type { AutoLayout, LayoutGrid, UiData, UiNode } from "./types";
 /** Crea un frame (pantalla) a la derecha del último de la página. */
 export function addScreen(ui: UiData, pageId: string, opts: { deviceId?: string; w?: number; h?: number; name?: string; x?: number; y?: number } = {}): { ui: UiData; id: string } {
   const dev = deviceById(opts.deviceId);
-  const w = opts.w ?? dev?.w ?? 393, h = opts.h ?? dev?.h ?? 852;
+  const w = opts.w ?? dev?.w ?? 402, h = opts.h ?? dev?.h ?? 874;
   const frames = framesOf(ui, pageId);
   const x = opts.x ?? (frames.length ? Math.max(...frames.map((f) => f.x + f.w)) + 80 : 0);
   const y = opts.y ?? (frames.length ? frames[0].y : 0);

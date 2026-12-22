@@ -26,6 +26,7 @@ import { useMeasure } from "../measureStore";
 import { snap45 } from "../dragMods";
 import { snapDoc } from "../guideStore";
 import { Rulers, GuideLines, RULER } from "./Rulers";
+import { guideTargets } from "@estudio/document";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
 import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
@@ -271,7 +272,7 @@ export function VectorCanvas() {
     }
     if (e.button !== 0) return;
     const p = toDoc(e); const scr = scrOf(e); const doc0 = st.doc!;
-    if (st.showRulers) { const g = guideDragFromTarget(e.target, p, true); if (g) { drag.current = g; return; } }
+    if (st.showRulers) { const g = guideDragFromTarget(e.target, p, true, guideTargets([{ x: 0, y: 0, width: st.doc!.width, height: st.doc!.height }, ...st.doc!.artboards]), view.zoom); if (g) { drag.current = g; return; } }
     const tol = 6 / view.zoom;
 
     if (tool === "zoom") { zoomAt(e.altKey ? 1 / 1.5 : 1.5, scr.x, scr.y); return; }

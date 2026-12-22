@@ -60,3 +60,25 @@ test("Marca: la paleta se muestra como fila de muestras y no hereda el estilo de
   const ys = await sw.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(ys).size, "las muestras comparten fila").toBe(1);
 });
+
+test("Video: la barra de la línea de tiempo llega entera a todos los anchos de 1280 a 1920", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__studio);
+  await createFromHome(page, "Video");
+  for (let width = 1280; width <= 1920; width += 40) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    const cut = await page.locator(".tl-toolbar").evaluate((bar) => {
+      const b = bar.getBoundingClientRect();
+      return [...bar.querySelectorAll("button, input")].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width) return [];
+        const inside = r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return inside && (el.contains(hit) || (el as HTMLButtonElement).disabled) ? [] : [el.getAttribute("aria-label") || el.textContent];
+      });
+    });
+    expect(cut, `${width} px`).toEqual([]);
+  }
+});

@@ -463,3 +463,5 @@ button[aria-disabled="true"]:hover { background: inherit; }
 
 /* ---- Forma por defecto: ningún control nuevo nace cuadrado (especificidad 0: cualquier clase puede elegir otro token). ---- */
 :where(button, select, summary, input, [role="button"], [role="tab"], [role="menuitem"]) { border-radius: var(--r-control); }
+/* La esquina donde se cruzan dos barras de desplazamiento no se pinta: asomaba en negro fuera de las esquinas redondeadas. */
+::-webkit-scrollbar-corner { background: transparent; }

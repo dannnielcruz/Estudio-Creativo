@@ -72,7 +72,7 @@
 .tl-zoom { width: 84px; }
 .tl-toolbar .seg button { display: inline-flex; align-items: center; gap: 5px; }
 .th-btns .rm { opacity: 0; } .tl-head:hover .rm { opacity: 1; }
-.tl-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--bg); }
+.tl-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--bg); border-radius: 0 0 var(--r-card) var(--r-card); }
 .tl-content { position: relative; min-height: 100%; }
 .tl-rulerrow { position: sticky; top: 0; z-index: 5; display: flex; background: var(--surface); border-bottom: 1px solid var(--border); }
 .tl-corner { position: sticky; left: 0; z-index: 6; flex: none; display: flex; align-items: center; padding: 0 var(--sp-3); background: var(--surface); border-right: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
@@ -159,8 +159,8 @@
 .app[data-input="touch"] .vid-screen { touch-action: none; }
 
 /* Sin espacio para los rótulos, la barra deja solo iconos (con tooltip) y, si hace falta, pasa a dos filas: nada queda cortado. */
-@container vidcenter (max-width: 940px) {
-  .tl-toolbar { flex-wrap: wrap; }
+.tl-toolbar { flex-wrap: wrap; row-gap: var(--sp-1); }
+@container vidcenter (max-width: 1200px) {
   .tl-toolbar .tl-lbl { display: none; }
   .tl-toolbar .btn, .tl-toolbar .seg button { min-width: 32px; justify-content: center; }
 }

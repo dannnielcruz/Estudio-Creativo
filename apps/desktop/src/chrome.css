@@ -358,11 +358,11 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .paint .seg { flex-wrap: nowrap; max-width: 100%; padding: 2px; gap: 0; } .paint .seg button { flex: 1 1 auto; min-width: 0; padding: 0 4px; white-space: nowrap; font-size: var(--fs-sm, 12px); }
 
 /* Vector: una sola fila; solo se muestra lo que aplica a la selección y el resto vive en los menús. */
-.ws-vector .optionsbar.vector-opts { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
-.ws-vector .optionsbar.vector-opts > * { flex: none; }
-.ws-vector .optionsbar.vector-opts > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
-.ws-vector .optionsbar.vector-opts > .grow { flex: 1 1 0; min-width: 0; }
-.ws-vector .optionsbar.vector-opts .btn-row { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; }
+.optionsbar.one-row { position: relative; z-index: 30; flex-wrap: nowrap; overflow: visible; border-radius: var(--r-control); height: var(--optionsbar-h); }
+.optionsbar.one-row > * { flex: none; }
+.optionsbar.one-row > .hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
+.optionsbar.one-row > .grow { flex: 1 1 0; min-width: 0; }
+.optionsbar.one-row .btn-row { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; }
 
 /* ───── Inicio · bento (Fase 2b) ───── */
 .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(88px, auto); gap: var(--sp-3); margin-top: var(--sp-5); }
@@ -376,7 +376,6 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .bento .card[data-size="m"] { grid-row: span 2; }
 .bento-create { grid-column: span 5; grid-row: span 4; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-3); padding: var(--sp-6); border-radius: var(--r-card); position: relative; overflow: hidden; isolation: isolate; color: var(--text);
   background: var(--surface); box-shadow: var(--island-shadow); }
-.bento-create::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--brand-grad); opacity: .16; }
 .bento-create .eyebrow { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start; padding: 2px var(--sp-3) 2px var(--sp-2); border-radius: var(--r-pill); background: var(--ctl-bg); color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 .bento-create h2 { margin: 0; font-size: 34px; letter-spacing: -.03em; line-height: var(--lh-tight); }
 .bento-create p { margin: 0; color: var(--muted); max-width: 36ch; }
@@ -426,3 +425,35 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .np-pro-head svg { transition: rotate var(--t-select) var(--ease-out); } .np-pro-head[aria-expanded="true"] svg { rotate: 90deg; }
 .np-pro { display: flex; flex-direction: column; gap: var(--sp-3); }
 .np-pro .opt { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+
+/* Muestra visual en las tarjetas grandes del bento. */
+.bento .card .card-art { position: absolute; inset: var(--sp-4) var(--sp-4) auto var(--sp-4); width: calc(100% - var(--sp-8)); height: calc(100% - 104px); color: var(--ws); opacity: .55; transition: opacity 260ms var(--ease-out), transform 360ms var(--ease-out); pointer-events: none; }
+.bento .card:is(:hover, :focus-visible) .card-art { opacity: .95; transform: translateY(-2px) scale(1.02); }
+.bento .card[data-ws]:is(:hover, :focus-visible) .card-art { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .bento .card .card-art { transition: none; } }
+button[aria-disabled="true"] { opacity: .4; cursor: default; }
+button[aria-disabled="true"]:hover { background: inherit; }
+
+/* Crear proyecto: el único bloque de color pleno del bento, para que se distinga de los modos. */
+.bento-create { isolation: isolate; color: #fff; background:
+  radial-gradient(90% 70% at 12% 0%, rgba(255,255,255,.18), transparent 60%),
+  linear-gradient(145deg, #6c4cf0 0%, #9d3fd2 52%, #cf2f7c 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 14px 32px -14px rgba(157,63,210,.65); }
+.bento-create h2, .bento-create p { color: #fff; }
+.bento-create .eyebrow, .bento-create .chip { background: rgba(0,0,0,.18); color: #fff; border-color: transparent; }
+.bento-create .chip:hover { background: rgba(0,0,0,.3); color: #fff; }
+.bento-create .btn.primary { background: #fff; color: #5b2fc4; }
+.bento-create :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Iconos de modo en el bento: ficha con degradado y brillo en el color de cada modo. */
+.bento .card[data-ws] .card-icon { color: #fff; background:
+  radial-gradient(120% 80% at 50% -10%, rgba(255,255,255,.42), transparent 58%),
+  linear-gradient(180deg, color-mix(in srgb, var(--ws) 82%, #fff) 0%, var(--ws) 55%, color-mix(in srgb, var(--ws) 45%, var(--ws-s)) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 2px rgba(0,0,0,.2), 0 6px 12px -5px color-mix(in srgb, var(--ws-s) 75%, transparent); }
+.bento .card[data-ws] .card-icon svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.bento .card[data-ws]:is(:hover, :focus-visible) .card-icon { background: rgba(255,255,255,.22); }
+
+/* Barra superior: cada modo con su color. */
+.switcher .ws-tab > svg, .switcher .ws-tab.active > svg, .ws-picker [role="menuitem"] svg { color: var(--ws-s); }
+:root[data-theme="dark"] .switcher .ws-tab > svg, :root[data-theme="dark"] .switcher .ws-tab.active > svg, :root[data-theme="dark"] .ws-picker [role="menuitem"] svg { color: var(--ws); }
+.switcher .ws-tab.ws-more > svg { color: var(--muted); }

@@ -12,13 +12,13 @@ export function UiOptions() {
   const has = sel.length > 0; void useApp;
   const zoomBy = (f: number) => { const s = useUi.getState(); const z = Math.min(8, Math.max(0.05, s.zoom * f)); const el = document.querySelector(".ui-viewport") as HTMLElement | null; const cx = (el?.clientWidth ?? 800) / 2, cy = (el?.clientHeight ?? 600) / 2; setView({ zoom: z, panX: cx - ((cx - s.panX) / s.zoom) * z, panY: cy - ((cy - s.panY) / s.zoom) * z }); };
   return (
-    <div className="optionsbar wrap" role="toolbar" aria-label="Opciones de UI / Web">
+    <div className="optionsbar one-row" role="toolbar" aria-label="Opciones de UI / Web">
       <div className="seg" data-testid="ui-modes">{MODES.map((m) => <button key={m.id} className={mode === m.id ? "on" : ""} onClick={() => setMode(m.id)} data-mode={m.id}><UiIcon name={m.icon} size={14} /> {m.label}</button>)}</div>
       <span className="vsep" />
-      {mode === "design" && <div className="btn-row">
-        <button className="btn sm" disabled={!has} onClick={groupSelection} title="Agrupar en un frame (Ctrl/⌘+G)"><UiIcon name="group" size={14} /> Agrupar</button>
-        <button className="btn sm" disabled={!has} onClick={toggleAutoLayout} title="Auto layout (Mayús+A)" data-act="autolayout-top"><UiIcon name="autolayout" size={14} /> Auto layout</button>
-        <button className="btn sm" disabled={!has} onClick={createComponentFromSelection} title="Crear componente (Ctrl/⌘+Alt+K)"><UiIcon name="component" size={14} /> Componente</button>
+      {mode === "design" && has && <div className="btn-row">
+        <button className="btn sm" onClick={groupSelection} title="Agrupar en un frame (Ctrl/⌘+G)"><UiIcon name="group" size={14} /> Agrupar</button>
+        <button className="btn sm" onClick={toggleAutoLayout} title="Auto layout (Mayús+A)" data-act="autolayout-top"><UiIcon name="autolayout" size={14} /> Auto layout</button>
+        <button className="btn sm" onClick={createComponentFromSelection} title="Crear componente (Ctrl/⌘+Alt+K)"><UiIcon name="component" size={14} /> Componente</button>
       </div>}
       {mode === "prototype" && <span className="hint small" style={{ marginLeft: 0 }}>Selecciona un elemento y arrastra el círculo de su borde derecho hasta otra pantalla para conectarlas.</span>}
       {mode === "inspect" && <span className="hint small" style={{ marginLeft: 0 }}>Haz clic en cualquier elemento para ver sus medidas y su CSS.</span>}

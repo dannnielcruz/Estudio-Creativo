@@ -59,7 +59,7 @@ import { startNativeMenus } from "./menus/native";
 import { useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
 import { ContextBar } from "./touch/ContextBar";
-import { TouchContextMenu } from "./touch/ctxMenu";
+import { TouchContextMenu, openMouseCtx } from "./touch/ctxMenu";
 
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 
@@ -220,6 +220,10 @@ export default function App() {
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
   }, []);
 
+  useEffect(() => {
+    document.addEventListener("contextmenu", openMouseCtx, true);
+    return () => document.removeEventListener("contextmenu", openMouseCtx, true);
+  }, []);
   const editor = screen === "editor" && doc;
   return (
     <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-panel={panelCollapsed ? "collapsed" : "open"}>

@@ -21,12 +21,13 @@ export function VectorOptions() {
   const tool = useApp((s) => s.wsUi.vector.tool);
   const v = useVector();
   const nSel = v.sel.length;
+  const hasGroup = useApp((st) => !!st.doc?.layers.some((l) => v.sel.includes(l.id) && (l as { groupId?: string }).groupId));
   const [offset, setOffset] = useState(8);
   const slider = (label: string, key: "sides" | "points" | "innerRatio" | "radius", min: number, max: number, step = 1, fmt = (n: number) => String(n)) => (
     <label className="opt">{label}<input type="range" min={min} max={max} step={step} value={v.shapeOpts[key]} onChange={(e) => v.setShapeOpts({ [key]: +e.target.value })} /><b>{fmt(v.shapeOpts[key])}</b></label>
   );
   return (
-    <div className="optionsbar vector-opts" role="toolbar" aria-label="Opciones de vector">
+    <div className="optionsbar vector-opts one-row" role="toolbar" aria-label="Opciones de vector">
       <ToolModes />
       {tool === "shape" && (
         <>
@@ -62,10 +63,10 @@ export function VectorOptions() {
       {(tool === "direct" || nSel >= 1) && (
         <button className="btn sm" onClick={cutSelectedNodes} title="Corta el trazado en los nodos seleccionados (Selección directa)" data-act="cut-nodes">Tijeras</button>
       )}
-      {nSel >= 1 && (
+      {(nSel >= 2 || hasGroup) && (
         <div className="btn-row">
           {nSel >= 2 && <button className="btn sm" onClick={groupSelection} title="Agrupar (Ctrl/⌘+G)" data-act="group"><Icon name="group" size={15} /> Agrupar</button>}
-          <button className="btn sm" onClick={ungroupSelection} title="Desagrupar (Ctrl/⌘+Mayús+G)"><Icon name="ungroup" size={15} /> Desagrupar</button>
+          {hasGroup && <button className="btn sm" onClick={ungroupSelection} title="Desagrupar (Ctrl/⌘+Mayús+G)"><Icon name="ungroup" size={15} /> Desagrupar</button>}
         </div>
       )}
       <span className="grow" />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
@@ -49,7 +50,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
     onClose();
   };
 
-  return (
+  return createPortal(
     <div className="modal-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal newproj" role="dialog" aria-modal="true" aria-labelledby="newproj-title" data-testid="new-project" tabIndex={-1} ref={box}
         onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
@@ -125,6 +126,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
           <button className="btn" onClick={onClose}>Cancelar</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.querySelector(".app") ?? document.body,
   );
 }

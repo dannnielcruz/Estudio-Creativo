@@ -10,12 +10,13 @@ import * as vec from "../vectorActions";
 import * as ui from "../uiActions";
 import { duplicateSelected, deleteSelected, freezeAtPlayhead, splitAtPlayhead, toggleMarker } from "../video/videoStore";
 import type { WorkspaceId } from "../workspaces";
+import { modeMenus } from "../menus/modes";
 
 export interface CtxItem { id: string; label: string; icon: string; run(): void; danger?: boolean; sep?: boolean }
 
-interface CtxState { open: { x: number; y: number; items: CtxItem[] } | null; show(x: number, y: number, items: CtxItem[]): void; hide(): void }
-/** Menú contextual táctil (pulsación larga). Solo interfaz; no forma parte del documento. */
-export const useCtx = create<CtxState>((set) => ({ open: null, show: (x, y, items) => items.length && set({ open: { x, y, items } }), hide: () => set({ open: null }) }));
+interface CtxState { open: { x: number; y: number; items: CtxItem[]; mouse?: boolean } | null; show(x: number, y: number, items: CtxItem[], mouse?: boolean): void; hide(): void }
+/** Menú contextual: pulsación larga (táctil) o clic secundario (ratón). Solo interfaz; no forma parte del documento. */
+export const useCtx = create<CtxState>((set) => ({ open: null, show: (x, y, items, mouse) => items.length && set({ open: { x, y, items, mouse } }), hide: () => set({ open: null }) }));
 
 /** Acciones de la selección de cada espacio, las mismas que la barra de acciones más las de orden y copia. */
 export function ctxItemsFor(ws: WorkspaceId): CtxItem[] {
@@ -71,6 +72,28 @@ export function ctxItemsFor(ws: WorkspaceId): CtxItem[] {
   return [];
 }
 
+/** Sin nada seleccionado, el clic secundario ofrece lo del menú «Seleccionar» del espacio (p. ej. Todo). */
+function emptyItems(ws: WorkspaceId): CtxItem[] {
+  const sel = modeMenus(ws).find((m) => m.id === "select");
+  return (sel?.items ?? []).flatMap((it, i) => (it === "sep" || it.disabled ? [] : [{ id: `sel-${i}`, label: it.label, icon: "select", run: it.run }])).slice(0, 3);
+}
+
+/** Clic secundario del ratón sobre el área de trabajo, capas o línea de tiempo. Devuelve si abrió un menú. */
+export function openMouseCtx(e: MouseEvent): boolean {
+  const { screen, doc, workspace } = useApp.getState(); if (screen !== "editor" || !doc) return false;
+  const t = e.target as Element;
+  if (e.defaultPrevented || (e as PointerEvent).pointerType === "touch") return false;
+  if (!t.closest?.(".ws") || t.closest("input,textarea,select,[contenteditable=true],.touch-ctx,.toolbar,.menu-pop,.tool-fly")) return false;
+  const row = t.closest<HTMLElement>(".layers li,.clip,.tree-row");
+  row?.click(); // el menú actúa sobre lo que está bajo el cursor
+  let items = ctxItemsFor(workspace);
+  if (!items.length) items = emptyItems(workspace);
+  if (!items.length) return false;
+  e.preventDefault();
+  useCtx.getState().show(e.clientX, e.clientY, items, true);
+  return true;
+}
+
 /** Abre el menú contextual del espacio activo junto al punto tocado. */
 export function openCtxAt(x: number, y: number) {
   const { screen, doc, workspace } = useApp.getState(); if (screen !== "editor" || !doc) return;
@@ -90,14 +113,14 @@ export function TouchContextMenu() {
     return () => { window.clearTimeout(t); document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc); };
   }, [open]);
   if (!open) return null;
-  const W = 232, H = open.items.length * 52 + 12;
-  const left = Math.max(8, Math.min(open.x - W / 2, window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(open.y + 12, window.innerHeight - H - 8));
+  const W = 232, H = open.items.length * (open.mouse ? 32 : 52) + 12;
+  const left = Math.max(8, Math.min(open.mouse ? open.x : open.x - W / 2, window.innerWidth - W - 8));
+  const top = Math.max(8, Math.min(open.mouse ? open.y : open.y + 12, window.innerHeight - H - 8));
   return (
-    <div ref={ref} className="touch-ctx" role="menu" aria-label="Acciones" data-testid="touch-ctx" style={{ left, top, width: W }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className={"touch-ctx" + (open.mouse ? " mouse" : "")} role="menu" aria-label="Acciones" data-testid="touch-ctx" style={{ left, top, width: W }} onContextMenu={(e) => e.preventDefault()}>
       {open.items.map((it) => (
         <button key={it.id} role="menuitem" className={"tc-item" + (it.danger ? " danger" : "")} data-testid={`ctx-${it.id}`} onClick={() => { useCtx.getState().hide(); it.run(); }}>
-          <Icon name={it.icon} size={20} /> <span>{it.label}</span>
+          <Icon name={it.icon} size={open.mouse ? 16 : 20} /> <span>{it.label}</span>
         </button>
       ))}
     </div>

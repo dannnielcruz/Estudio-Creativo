@@ -65,12 +65,14 @@ function railOverflows(h: HTMLElement) {
 
 function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) {
   const [rail, setRail] = useState<Rail>(RAIL_FULL);
+  // El reinicio va ANTES de la medición: si fuera después, su valor pisaría el ajuste de la misma pasada
+  // y el riel quedaba completo, montado sobre las acciones (Video, Motion…).
+  useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const h = head.current; if (!h) return;
     if (!railOverflows(h)) return;
     setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1 } : r.n > 1 ? { mode: "more", n: r.n - 1 } : r));
   });
-  useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = head.current; if (!h || typeof ResizeObserver === "undefined") return;
     let w = h.clientWidth;
@@ -131,7 +133,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         <span className="ws-pill" ref={pill} aria-hidden />
         {shown.map((w) => (
           <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
-            style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => onTab(w.id, e.currentTarget)} aria-haspopup={inEditor && workspace === w.id ? "menu" : undefined} aria-expanded={inEditor && workspace === w.id ? !!picker : undefined}
+            style={{ ["--ws" as string]: `var(--ws-${w.id})`, ["--ws-s" as string]: `var(--ws-strong-${w.id})` }} onClick={(e) => onTab(w.id, e.currentTarget)} aria-haspopup={inEditor && workspace === w.id ? "menu" : undefined} aria-expanded={inEditor && workspace === w.id ? !!picker : undefined}
             title={`${w.label}: ${w.tagline}` + (doc ? "" : " (crea o abre un proyecto primero)")}>
             <Icon name={w.icon} size={17} /> <span>{w.label}</span>
           </button>
@@ -145,7 +147,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         <div className="ws-picker menu-pop" role="menu" data-open="true" data-testid="ws-picker" style={{ position: "fixed", left: picker.left, top: picker.top, right: "auto", transformOrigin: "top left" }}>
           {WORKSPACES.map((w) => (
             <button key={w.id} role="menuitem" data-testid={`ws-pick-${w.id}`} aria-current={w.id === workspace ? "true" : undefined}
-              style={{ ["--ws" as string]: `var(--ws-${w.id})` }} onClick={(e) => { setPicker(null); play("switch"); switchWorkspace(w.id); }}>
+              style={{ ["--ws" as string]: `var(--ws-${w.id})`, ["--ws-s" as string]: `var(--ws-strong-${w.id})` }} onClick={(e) => { setPicker(null); play("switch"); switchWorkspace(w.id); }}>
               <Icon name={w.icon} size={17} /> <span style={{ marginLeft: 8, fontWeight: 600 }}>{w.label}</span> <small style={{ marginLeft: "auto", color: "var(--muted)" }}>{w.tagline}</small>
             </button>
           ))}

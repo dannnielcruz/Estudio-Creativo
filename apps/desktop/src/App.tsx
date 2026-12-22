@@ -1,3 +1,4 @@
+import { StatusCapsule } from "./components/StatusCapsule";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
 import { copySelection, onPasteEvent } from "./clipboardOps";
 import { useCallback, useEffect, useRef } from "react";
@@ -68,7 +69,7 @@ const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 /** Compresión zlib del navegador (la que espera FlateDecode en PDF). */
 
 export default function App() {
-  const { screen, workspace, theme, doc, toasts, readOnly } = useApp();
+  const { screen, workspace, theme, doc, readOnly } = useApp();
   const disk = useFile((s) => s.disk);
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed } = useChrome();
@@ -292,7 +293,7 @@ export default function App() {
       <Palette />
       <ShortcutsDialog />
       <UpdateCard />
-      <div className="toasts">{toasts.map((t) => <div key={t.id} role="status" className={"toast " + t.kind} onClick={() => useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) })}>{t.kind === "info" && /exportad/i.test(t.text) && <svg className="toast-check" viewBox="0 0 24 24" aria-hidden><path d="M4 12.5 9.5 18 20 6.5" /></svg>}{t.text}</div>)}</div>
+      <StatusCapsule />
     </div>
   );
 }

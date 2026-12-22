@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
+import { installExitMotion } from "./anim/exit";
+import { installHero } from "./anim/hero";
 import { installMotionTokens } from "./anim/tokens";
 import "./tokens.css";
 import "./accent-themes.css";
@@ -22,6 +24,8 @@ import "./touch/touch.css";
 import "./anim/anim.css";
 
 installMotionTokens();
+installExitMotion();
+installHero();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 
 // Solo en desarrollo: facilita pruebas automáticas desde el navegador.

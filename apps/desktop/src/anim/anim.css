@@ -54,3 +54,59 @@ input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
 :root[data-motion="reduced"] :is(.menu-pop, .ico-swap, .win-count) { scale: 1; }
 :root[data-motion="reduced"] .toast.error, :root[data-motion="reduced"] input:user-invalid { animation: none; }
 :root[data-motion="reduced"] .toast-check path { animation: none; }
+
+/* ======================================================================
+   Bloque 4: paneles, hojas, listas, diálogos y pantallas
+   ====================================================================== */
+
+/* §3.3 Diálogos: el velo se funde y la tarjeta asienta. Una alerta llega desde un poco más grande. */
+.modal-scrim:not(.palette-scrim), .vid-modal { transition: opacity var(--t-fade) ease-out; }
+.modal, .vid-dialog { animation: none; transition: scale var(--spring-snappy-t) var(--spring-snappy); }
+@starting-style {
+  .modal-scrim:not(.palette-scrim), .vid-modal { opacity: 0; }
+  .modal, .vid-dialog { scale: .95; }
+  .modal.conflict-dialog { scale: 1.06; }
+}
+
+/* §3.2 Hoja de la tablet y cajones: entran por su borde. */
+.menu-sheet { animation: ms-in var(--spring-sheet-t) var(--spring-sheet); }
+@keyframes ms-in { from { translate: 100% 0; } }
+.app[data-input="touch"] .ws-body .sidepanel { transition: transform var(--spring-sheet-t) var(--spring-sheet), box-shadow var(--t-panel) var(--ease-out); }
+
+/* §3.9 Paneles de escritorio (colapsar y enfocar) y secciones plegables. */
+.sidepanel, .toolbar { transition: opacity var(--t-fade) ease-out, transform var(--spring-standard-t) var(--spring-standard), display var(--spring-standard-t) allow-discrete; }
+.side-collapse { transition: grid-template-rows var(--spring-smooth-t) var(--spring-smooth), opacity var(--t-fade), visibility 0s linear var(--spring-smooth-t); }
+.side-section h3 svg, .collapse-head svg, .ms-head .ms-caret { transition: rotate var(--spring-tap-state-t) var(--spring-tap-state), transform var(--spring-tap-state-t) var(--spring-tap-state); }
+
+/* §3.1 Escuela: la lección entra por la derecha y al volver el catálogo regresa por la izquierda. */
+.school { transition: opacity var(--t-fade) ease-out; }
+@starting-style { .school { opacity: 0; } }
+.school-inner[data-view="intro"] { animation: push-in var(--spring-standard-t) var(--spring-standard); }
+.school-inner[data-view="catalog"] { animation: pop-in var(--spring-standard-t) var(--spring-standard); }
+@keyframes push-in { from { translate: 48px 0; opacity: 0; } }
+@keyframes pop-in { from { translate: -32px 0; opacity: 0; } }
+
+/* §11.2 Una sola cápsula de avisos, abajo y al centro: no tapa menús ni modos. */
+.toasts { top: auto; bottom: 72px; }
+.app[data-input="touch"] .toasts { bottom: 148px; }
+.toast { border-radius: 22px; overflow: hidden; animation: capsule-in var(--spring-standard-t) var(--spring-standard); }
+.toast.error { animation: capsule-in var(--spring-standard-t) var(--spring-standard), shake 360ms 200ms; }
+.toast-text { display: block; transition: opacity var(--t-fade); }
+@starting-style { .toast-text { opacity: 0; } }
+@keyframes capsule-in { from { translate: 0 16px; scale: .9; opacity: 0; } }
+
+/* §3.5 Miniatura que viaja al lienzo. */
+.hero-ghost { position: fixed; z-index: 120; object-fit: contain; transform-origin: top left; pointer-events: none; border-radius: var(--r-thumb); }
+
+/* §4.9 El contenido se desvanece al pasar bajo el borde, en vez de una raya divisoria (donde el navegador lo permite). */
+@supports (animation-timeline: scroll()) {
+  @property --edge-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+  .ms-body, .palette-list { mask-image: linear-gradient(to bottom, transparent, #000 var(--edge-top), #000); animation: edge-top linear both; animation-timeline: scroll(self); animation-range: 0 32px; }
+  @keyframes edge-top { to { --edge-top: 24px; } }
+}
+
+/* La copia que sale no repite entradas. */
+[data-ghost], [data-ghost] * { animation: none !important; transition: none !important; }
+
+:root[data-motion="reduced"] :is(.modal, .vid-dialog) { scale: 1; }
+:root[data-motion="reduced"] :is(.menu-sheet, .school-inner, .toast, .toast.error) { animation-name: ws-in-fade; }

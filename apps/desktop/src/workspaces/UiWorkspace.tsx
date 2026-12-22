@@ -12,6 +12,7 @@ import { UiProtoPanel } from "../components/ui/UiProto";
 import { UiInspectPanel } from "../components/ui/UiInspect";
 import { UiPlayer } from "../components/ui/UiPlayer";
 import { commitUi, createComponentFromSelection, deleteSelection, duplicateSelection, ensureUi, getUi, groupSelection, patchSelection, reorder, toggleAutoLayout, ungroupSelection } from "../uiActions";
+import { typing } from "../shortcuts/keys";
 
 export function UiWorkspace() {
   const doc = useApp((s) => s.doc); const mode = useUi((s) => s.mode); const playing = useUi((s) => s.playing);
@@ -32,7 +33,7 @@ export function UiWorkspace() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      const t = e.target as HTMLElement; if (typing(t, e)) return;
       const u = useUi.getState(); if (u.playing || u.editing) return;
       const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && e.altKey && k === "k") { e.preventDefault(); createComponentFromSelection(); return; }

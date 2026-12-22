@@ -30,6 +30,7 @@ import { guideTargets } from "@estudio/document";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
 import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
+import { typing } from "../shortcuts/keys";
 
 type Pt = { x: number; y: number };
 type Handle = { hx: 0 | 0.5 | 1; hy: 0 | 0.5 | 1 };
@@ -57,10 +58,7 @@ const HANDLES: Handle[] = [
 ];
 const CURSORS: Record<string, string> = { "0,0": "nwse-resize", "1,1": "nwse-resize", "1,0": "nesw-resize", "0,1": "nesw-resize", "0.5,0": "ns-resize", "0.5,1": "ns-resize", "0,0.5": "ew-resize", "1,0.5": "ew-resize" };
 
-const isTyping = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-};
+const isTyping = (e: KeyboardEvent) => typing(e.target, e);
 const pathLayers = (d: StudioDocument, ids: string[]) => d.layers.filter((l): l is PathLayer => l.kind === "path" && ids.includes(l.id));
 const abs = (l: PathLayer, a: Anchor): Pt => ({ x: l.x + a.x, y: l.y + a.y });
 

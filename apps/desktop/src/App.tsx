@@ -57,6 +57,7 @@ import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
+import { typing } from "./shortcuts/keys";
 import { startNativeMenus } from "./menus/native";
 import { isDexLayout, useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
@@ -166,16 +167,20 @@ export default function App() {
       if (mod0 && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y") && useTransform.getState().active && !(t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"))) {
         e.preventDefault(); (e.key.toLowerCase() === "y" || e.shiftKey) ? redoTransformStep() : undoTransformStep(); return;
       }
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const st = useApp.getState(); const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+      // Archivo: en escritorio lo atiende el menú nativo; en la tablet y en el navegador, aquí (también desde un campo).
+      if (mod && !hasNativeMenu() && (k === "s" || k === "o" || (k === "n" && !e.shiftKey))) {
+        e.preventDefault();
+        if (k === "n") st.goHome(); else void (k === "o" ? onOpen() : e.shiftKey ? fileActions.saveAs() : onSave());
+        return;
+      }
+      if (typing(t, e)) return;
       if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
       if (mod && e.key === "\\") { e.preventDefault(); useChrome.setState((c) => ({ focus: !c.focus })); return; }
       if (e.key === "Escape" && useChrome.getState().focus) { useChrome.getState().setFocus(false); return; }
       if (mod && e.shiftKey && k === "i" && st.screen === "editor" && st.doc) { e.preventDefault(); useAi.getState().openDialog(); return; }
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
-      if (mod && k === "s" && !hasNativeMenu()) { e.preventDefault(); void (e.shiftKey ? fileActions.saveAs() : onSave()); return; }
-      if (mod && k === "o" && !hasNativeMenu()) { e.preventDefault(); void onOpen(); return; }
       if (mod && k === "j") { e.preventDefault(); st.duplicateActive(); return; }
       if (mod && k === "a" && st.doc) { e.preventDefault(); st.setSelection({ x: 0, y: 0, width: st.doc.width, height: st.doc.height }); return; }
       if (mod && (k === "c" || k === "x") && st.screen === "editor" && st.workspace === "foto") { e.preventDefault(); copySelection(k === "x"); return; }

@@ -10,6 +10,7 @@ import { Icon } from "../components/Icon";
 import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO } from "../motion/motionExport";
 import "../motion/motion.css";
+import { typing } from "../shortcuts/keys";
 
 function MotionOptions() {
   const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit); const activeId = useApp((s) => s.activeLayerId);
@@ -74,7 +75,7 @@ export function MotionWorkspace() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      const el = e.target as HTMLElement; if (typing(el, e)) return;
       const st = useApp.getState(); if (st.screen !== "editor" || st.workspace !== "motion") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const m = useMotion.getState(); const c = compOf(st.doc);

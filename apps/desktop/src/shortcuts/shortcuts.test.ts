@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { formatKeys, matches } from "./keys";
+import { formatKeys, matches, typing } from "./keys";
 
 const mem = new Map<string, string>();
 vi.stubGlobal("document", { createElement: () => ({ getContext: () => null, style: {} }), documentElement: { dataset: {} }, addEventListener() {} });
@@ -55,5 +55,24 @@ describe("lista de atajos", () => {
   });
   it("todos los modos con herramientas están cubiertos", () => {
     for (const ws of ["foto", "vector", "video", "motion", "ui", "revelado"]) expect(SHORTCUTS.some((s) => s.ws === ws)).toBe(true);
+  });
+});
+
+describe("qué teclas se queda el control con el foco", () => {
+  const el = (tagName: string, type = "") => ({ tagName, type, isContentEditable: false }) as unknown as EventTarget;
+  const key = (k: string, ctrlKey = false, code = "") => ({ key: k, code, ctrlKey, metaKey: false, shiftKey: false, altKey: false }) as KeyboardEvent;
+
+  it("un campo donde se escribe se queda con todo", () => {
+    expect(typing(el("INPUT", "number"), key("z", true))).toBe(true);
+    expect(typing(el("TEXTAREA"), key("z", true))).toBe(true);
+  });
+  it("un deslizador, una casilla o una lista no tapan los atajos", () => {
+    for (const t of [el("INPUT", "range"), el("INPUT", "checkbox"), el("SELECT")]) expect(typing(t, key("z", true))).toBe(false);
+    expect(typing(el("INPUT", "range"), key("b"))).toBe(false);
+    expect(typing(el("INPUT", "range"), key("ArrowLeft"))).toBe(true);
+    expect(typing(el("SELECT"), key("b"))).toBe(true);
+  });
+  it("acepta teclados que no mandan `code`", () => {
+    expect(matches(key(".", true), "mod+.")).toBe(true);
   });
 });

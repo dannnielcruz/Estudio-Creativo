@@ -100,6 +100,8 @@ function OptionsBarInner() {
         <Slider label="Espaciado" value={o.brushSpacing} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushSpacing: v })} />
         <Slider label="Estabilizador" value={o.brushSmoothing} min={0} max={95} unit="%" onChange={(v) => setOptions({ brushSmoothing: v })} />
         <label className="opt"><input type="checkbox" checked={o.brushPressure} onChange={(e) => setOptions({ brushPressure: e.target.checked })} data-testid="brush-pressure" /> Presión del lápiz</label>
+        <label className="opt"><input type="checkbox" checked={o.brushPressureOpacity} onChange={(e) => setOptions({ brushPressureOpacity: e.target.checked })} data-testid="brush-pressure-opacity" /> Presión en la opacidad</label>
+        {(o.brushPressure || o.brushPressureOpacity) && <Slider label="Curva de presión" value={o.brushCurve} min={-100} max={100} onChange={(v) => setOptions({ brushCurve: v })} />}
       </>)}
       {tool === "eraser" && (<>
         <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />

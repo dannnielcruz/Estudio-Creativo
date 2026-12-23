@@ -23,7 +23,8 @@ import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
-import { pressureSize, smoothStep } from "../brushPresets";
+import { trackStroke } from "../draw/latency";
+import { pressureCurve, pressureSize, smoothStep, stampAlpha } from "../brushPresets";
 import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
 import { useTouch } from "../touch/touchStore";
 import { useTouchNav } from "../touch/touchNav";
@@ -279,15 +280,17 @@ export function CanvasView() {
       const target: { x: number; y: number } = d.erase || final || first ? { x: pt.x, y: pt.y } : smoothStep(d.sm, pt, o.brushSmoothing, points.length);
       d.raw = { x: pt.x, y: pt.y }; d.sm = target; d.pressure = pt.pressure; d.tilt = pt.tilt;
       const lx: number = target.x, ly: number = target.y;
-      const size = d.erase ? o.eraserSize : (() => { const b = pressureSize(o.brushSize, d.pressure, o.brushPressure); return useTouch.getState().tiltShading ? tiltSize(b, d.tilt) : b; })();
+      const size = d.erase ? o.eraserSize : (() => { const b = pressureSize(o.brushSize, pressureCurve(d.pressure, o.brushCurve), o.brushPressure); return useTouch.getState().tiltShading ? tiltSize(b, d.tilt) : b; })();
       const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
       const step = Math.max(1, size * (d.erase ? 12 : o.brushSpacing) / 100); const n = Math.max(1, Math.ceil(dist / step));
+      sctx.globalAlpha = !d.erase && o.brushPressureOpacity ? stampAlpha(pressureCurve(d.pressure, o.brushCurve), o.brushSpacing) : 1;
       for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
       const pad = Math.ceil(size / 2) + 2;
       const seg: { x0: number; y0: number; x1: number; y1: number } = { x0: Math.min(d.last.x, lx) - pad, y0: Math.min(d.last.y, ly) - pad, x1: Math.max(d.last.x, lx) + pad, y1: Math.max(d.last.y, ly) + pad };
       box = box ? { x0: Math.min(box.x0, seg.x0), y0: Math.min(box.y0, seg.y0), x1: Math.max(box.x1, seg.x1), y1: Math.max(box.y1, seg.y1) } : seg;
       d.last = { x: lx, y: ly };
     }
+    sctx.globalAlpha = 1;
     if (!box) return;
     // Zona tocada por estos movimientos (segmentos + radio del pincel), limitada a la capa.
     const W = d.work.width, H = d.work.height;
@@ -483,6 +486,7 @@ export function CanvasView() {
     } else if (d.kind === "paint") {
       // Android entrega varios puntos del S Pen en un solo evento; sin ellos el trazo rápido se ve en tramos rectos.
       const grouped = e.nativeEvent.getCoalescedEvents?.() ?? [];
+      trackStroke(e.timeStamp);
       paintTo(d, (grouped.length ? grouped : [e.nativeEvent]).map((c) => {
         const q = toDoc(c);
         return { x: q.x - d.ox, y: q.y - d.oy, pressure: penPressure(c), tilt: tiltAmount(c) };

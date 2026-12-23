@@ -209,3 +209,55 @@ test("modo de dibujo: el color abre el selector propio y cambia el color del pin
   await expect.poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().fg)).toBe("#12ab34");
   await page.screenshot({ path: "/tmp/draw-color.png" });
 });
+
+test("modo de dibujo: con presión en la opacidad, apretar poco pinta translúcido, y se mide el retraso", async ({ page }) => {
+  await enter(page);
+  await page.evaluate(() =>
+    (window as any).__studio.useApp.getState().setOptions({ brushPressure: false, brushPressureOpacity: true, brushHardness: 100 }),
+  );
+  const darkness = (y: number, pressure: number) =>
+    page.evaluate(
+      async ({ y, pressure }) => {
+        Element.prototype.setPointerCapture = () => {};
+        const stage = document.querySelector(".viewport .stage")!;
+        const canvas = stage.querySelector("canvas")!;
+        const r = canvas.getBoundingClientRect();
+        const cy = r.top + r.height * y;
+        const send = (type: string, x: number) =>
+          stage.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              pointerType: "pen",
+              pointerId: 5,
+              isPrimary: true,
+              button: type === "pointermove" ? -1 : 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              clientX: x,
+              clientY: cy,
+              pressure: type === "pointerup" ? 0 : pressure,
+            }),
+          );
+        send("pointerdown", r.left + r.width * 0.3);
+        for (let i = 1; i <= 10; i++) {
+          await new Promise((res) => requestAnimationFrame(res));
+          send("pointermove", r.left + r.width * (0.3 + i * 0.04));
+        }
+        send("pointerup", r.left + r.width * 0.7);
+        await new Promise((res) => setTimeout(res, 300));
+        const c = document.createElement("canvas");
+        c.width = canvas.width;
+        c.height = canvas.height;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(canvas, 0, 0);
+        return 255 - ctx.getImageData(Math.round(canvas.width * 0.5), Math.round(canvas.height * y), 1, 1).data[0];
+      },
+      { y, pressure },
+    );
+  const soft = await darkness(0.3, 0.2);
+  const hard = await darkness(0.7, 1);
+  expect(soft).toBeGreaterThan(10);
+  expect(hard).toBeGreaterThan(soft + 60);
+  await page.getByTestId("draw-hands").click();
+  await expect(page.getByTestId("draw-latency")).toContainText(" ms");
+});

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { strokeLatency } from "./latency";
 import { ColorControl } from "../color";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "../components/Icon";
@@ -55,6 +56,12 @@ function ClipToggle() {
       Recortar a la capa de abajo
     </button>
   );
+}
+
+/** Se lee al abrir el panel: sirve para comparar en la tableta antes de decidir si hace falta predecir el trazo. */
+function Latency() {
+  const l = strokeLatency();
+  return <p className="draw-hint" data-testid="draw-latency">{l ? `Retraso del trazo: ${l.median} ms (casi siempre menos de ${l.p95} ms), sin contar la pantalla.` : "Retraso del trazo: dibuja un poco para medirlo."}</p>;
 }
 
 const HINT_KEY = "estudio.draw.hint";
@@ -196,6 +203,7 @@ export function DrawMode() {
               <button className={"draw-item" + (hands === "pen" ? " on" : "")} role="switch" aria-checked={hands === "pen"} data-testid="draw-pen-only" onClick={() => setHands(hands === "pen" ? "gestures" : "pen")}>Solo lápiz</button>
               <button className={"draw-item" + (hands === "finger" ? " on" : "")} role="switch" aria-checked={hands === "finger"} data-testid="draw-finger" onClick={() => setHands(hands === "finger" ? "gestures" : "finger")}>Dibujar con el dedo</button>
               <button className="draw-item" data-testid="draw-fit" onClick={() => { useApp.getState().setView({ fitted: true, rot: 0 }); setPop(null); }}>Ajustar el lienzo a la pantalla</button>
+              <Latency />
             </div>
           )}
         </div>

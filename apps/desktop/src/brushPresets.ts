@@ -14,7 +14,7 @@ export const BRUSH_PRESETS: BrushPreset[] = [
   preset("marcador", "Marcador", "Trazo ancho y translúcido", "Básicos", { brushSize: 40, brushHardness: 90, brushOpacity: 60, brushSpacing: 10, brushSmoothing: 30, brushPressure: false }),
   preset("lapiz", "Lápiz", "Trazo fino", "Boceto", { brushSize: 4, brushHardness: 95, brushOpacity: 90, brushSpacing: 6, brushSmoothing: 10, brushPressureOpacity: true }),
   preset("grafito", "Grafito", "Grano de lápiz sobre papel", "Boceto", { brushSize: 14, brushHardness: 30, brushSpacing: 6, brushPressureOpacity: true, brushTexture: "paper" }),
-  preset("carbon", "Carboncillo", "Manchas de boceto", "Boceto", { brushSize: 36, brushHardness: 45, brushOpacity: 92, brushSpacing: 6, brushPressureOpacity: true, brushTexture: "chalk" }),
+  preset("carbon", "Carboncillo", "Manchas de boceto", "Boceto", { brushSize: 36, brushHardness: 10, brushOpacity: 92, brushSpacing: 6, brushPressureOpacity: true, brushTexture: "charcoal" }),
   preset("tinta", "Tinta (estabilizada)", "Líneas limpias a pulso", "Tinta", { brushSize: 8, brushHardness: 100, brushSpacing: 6, brushSmoothing: 70 }),
   preset("pluma", "Pluma plana", "Caligrafía con ángulo", "Tinta", { brushSize: 22, brushHardness: 100, brushSpacing: 4, brushSmoothing: 40, brushPressure: false, brushTip: "flat", brushAngle: -40 }),
   preset("tecnico", "Rotulador técnico", "Grosor constante", "Tinta", { brushSize: 5, brushHardness: 100, brushSpacing: 6, brushSmoothing: 50, brushPressure: false }),

@@ -1,9 +1,9 @@
 /** Puntas y texturas de pincel. Cada punta se dibuja una vez y se sella como imagen, para no frenar el trazo. */
 export type BrushTip = "round" | "square" | "flat" | "bristle" | "grain" | "leaf" | "splat";
-export type BrushTexture = "none" | "paper" | "canvas" | "chalk" | "wash";
+export type BrushTexture = "none" | "paper" | "canvas" | "chalk" | "wash" | "charcoal";
 
 export const TIP_NAMES: Record<BrushTip, string> = { round: "Redonda", square: "Cinta", flat: "Plana", bristle: "Cerdas", grain: "Grano", leaf: "Hoja", splat: "Gota" };
-export const TEXTURE_NAMES: Record<BrushTexture, string> = { none: "Sin textura", paper: "Papel", canvas: "Lienzo", chalk: "Tiza", wash: "Aguada" };
+export const TEXTURE_NAMES: Record<BrushTexture, string> = { none: "Sin textura", paper: "Papel", canvas: "Lienzo", chalk: "Tiza", wash: "Aguada", charcoal: "Carbón" };
 
 /** Generador pequeño y repetible (mulberry32): el mismo trazo se ve igual cada vez. */
 export function random(seed: number) {
@@ -58,11 +58,13 @@ export function tipImage(tip: BrushTip, px: number, hard: number, color: string,
     g.globalCompositeOperation = "source-over";
   } else if (tip === "splat") {
     // Gota irregular: el radio cambia alrededor y a veces suelta una salpicadura.
-    const n = 14, radii = Array.from({ length: n }, () => r * (0.55 + rnd() * 0.4));
-    const at = (i: number) => { const a = (i / n) * Math.PI * 2; return [r + Math.cos(a) * radii[i % n], r + Math.sin(a) * radii[i % n]]; };
+    // Contorno redondeado con ondas suaves: sin esquinas a ningún tamaño.
+    const k = [2, 3, 5].map((f) => ({ f, amp: (0.05 + rnd() * 0.08) * (f === 5 ? 0.5 : 1), ph: rnd() * Math.PI * 2 }));
     g.beginPath();
-    const [ax, ay] = at(0), [bx, by] = at(n - 1); g.moveTo((ax + bx) / 2, (ay + by) / 2);
-    for (let i = 0; i < n; i++) { const [x, y] = at(i), [nx, ny] = at(i + 1); g.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2); }
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2, rr = r * (0.72 + k.reduce((t, w) => t + Math.sin(a * w.f + w.ph) * w.amp, 0));
+      g.lineTo(r + Math.cos(a) * rr, r + Math.sin(a) * rr);
+    }
     g.fill();
   }
   else if (tip === "flat") { g.beginPath(); g.ellipse(r, r, r, Math.max(0.5, r * 0.22), 0, 0, Math.PI * 2); g.fill(); }
@@ -118,7 +120,7 @@ const heights = new Map<BrushTexture, Float32Array>();
 export function heightTile(kind: Exclude<BrushTexture, "none">): Float32Array {
   const hit = heights.get(kind);
   if (hit) return hit;
-  const cells = kind === "paper" ? [150, 256, 360, 40] : kind === "canvas" ? [96, 192, 256, 32] : kind === "chalk" ? [110, 190, 300, 36] : [24, 64, 128];
+  const cells = kind === "paper" ? [150, 256, 360, 40] : kind === "canvas" ? [96, 192, 256, 32] : kind === "chalk" ? [140, 230, 320, 56] : kind === "charcoal" ? [100, 180, 280, 24] : [24, 64, 128];
   const field = noiseField(TILE, kind.length * 7, cells);
   const order = Array.from(field.keys()).sort((a, b) => field[a] - field[b]);
   const out = new Float32Array(field.length);
@@ -132,10 +134,13 @@ export function grainAlpha(kind: BrushTexture, s: number, h: number): number {
   if (kind === "none" || s <= 0) return s;
   if (kind === "canvas") return s * (0.82 + 0.18 * smooth(0.2, 0.8, h));
   if (kind === "wash") return s * (0.93 + 0.07 * h);
-  // Papel y tiza: con poca presión solo marcan las crestas; al apretar se llena el grano. La transición es suave.
-  const [floor, soft] = kind === "paper" ? [0.3, 0.32] : [0.12, 0.24];
-  const t = 1 - s * 1.2;
-  return s * (floor + (1 - floor) * smooth(t - soft, t + soft, h));
+  // Grafito (papel): grano fino y gris, nunca negro pleno.
+  if (kind === "paper") return Math.min(0.78, s * 0.8) * (0.55 + 0.45 * smooth(0.7 - s * 0.7, 1.15 - s * 0.7, h));
+  // Tiza: opaca, pero el papel asoma aun apretando a fondo.
+  if (kind === "chalk") { const lo = Math.max(0.12, 0.8 - s * 0.8); return Math.min(1, s * 1.6) * smooth(lo, lo + 0.22, h); }
+  // Carboncillo (ceniza): oscuro y de borde difuso.
+  const t = 1 - s * 1.3;
+  return Math.min(1, s * 1.2) * (0.35 + 0.65 * smooth(t - 0.4, t + 0.4, h));
 }
 
 /** Aplica la textura a `ctx`, que representa la zona de la capa que empieza en (ox, oy): el grano no se mueve entre trozos. */
@@ -177,6 +182,12 @@ export function bristles(count = 24): Bristle[] {
 }
 const BRISTLES = bristles();
 
+/** Carga de una cerda (0..1) a `run` píxeles del inicio: baja poco a poco hasta quedarse seca. */
+export function bristleLoad(b: Bristle, run: number, flow: number): number {
+  const wave = Math.sin(run / b.every + b.dry) + Math.sin(run / (b.every * 0.37) + b.dry * 3) * 0.5;
+  return Math.min(1, Math.max(0, (0.55 + flow * 0.6 - Math.abs(b.at) - wave) / 0.6));
+}
+
 /** Tramo continuo entre dos cantos (cinta) o dos abanicos de cerdas: sin escalones en las curvas. */
 export function sweep(ctx: CanvasRenderingContext2D, tip: "square" | "bristle", a: Edge, z: Edge, sizeA: number, sizeZ: number, color: string, flow: number, run = 0) {
   const p = (e: Edge, k: number, size: number): [number, number] => [e.x + e.nx * k * size, e.y + e.ny * k * size];
@@ -193,9 +204,11 @@ export function sweep(ctx: CanvasRenderingContext2D, tip: "square" | "bristle", 
     ctx.lineCap = "butt";
     for (const b of BRISTLES) {
       // Las cerdas de los bordes se secan antes; al apretar, todas pintan más.
-      if (Math.sin(run / b.every + b.dry) + Math.sin(run / (b.every * 0.37) + b.dry * 3) * 0.5 > 0.55 + flow * 0.6 - Math.abs(b.at)) continue;
-      ctx.globalAlpha = b.alpha * flow;
-      ctx.lineWidth = Math.max(0.7, b.width * sizeZ);
+      // Al secarse y al volver a cargar, la cerda se afina y se desvanece en vez de cortarse.
+      const load = bristleLoad(b, run, flow);
+      if (load <= 0) continue;
+      ctx.globalAlpha = b.alpha * flow * (0.25 + 0.75 * load);
+      ctx.lineWidth = Math.max(0.5, b.width * sizeZ * (0.2 + 0.8 * load));
       ctx.beginPath(); ctx.moveTo(...p(a, b.at, sizeA)); ctx.lineTo(...p(z, b.at, sizeZ)); ctx.stroke();
     }
   }

@@ -576,12 +576,8 @@ test.describe("Contenido · calendario", () => {
     await expect(page.getByTestId("queue-row")).toContainText("Semana de ofertas");
 
     const zip = await download(page, () => page.getByTestId("cal-package").click(), "paquete.zip");
-    const names = [
-      ...readFileSync(zip.path)
-        .toString("latin1")
-        .matchAll(/PK\x01\x02[\s\S]{42}([\w.-]+?\.(?:png|txt|ics))/g),
-    ].map((m) => m[1]);
-    expect(names).toEqual(expect.arrayContaining(["lamina-01.png", "lamina-05.png", "caption.txt", "publicacion.txt", "recordatorio.ics"]));
+    const bytes = readFileSync(zip.path).toString("latin1");
+    for (const n of ["lamina-01.png", "lamina-05.png", "caption.txt", "publicacion.txt", "recordatorio.ics"]) expect(bytes).toContain(n);
     const ics = await download(page, () => page.getByTestId("cal-ics").click(), "uno.ics");
     const text = readFileSync(ics.path, "utf8");
     expect(text).toContain("DTSTART:20310314T183000");

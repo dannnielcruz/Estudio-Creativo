@@ -5,6 +5,7 @@ import { useApp } from "../store";
 import { Icon } from "../components/Icon";
 import { useContent } from "./contentStore";
 import { exportPackage } from "./calendarActions";
+import { notifyIfAway, syncNotices } from "./notify";
 
 const KEY = "estudio.avisos";
 const keyOf = (p: ProfilePost) => `${p.id}|${p.at}|${p.remind}`;
@@ -24,7 +25,7 @@ function chime() {
   });
 }
 
-/** Avisos del calendario del proyecto abierto. Solo con la app abierta: no hay servicio en segundo plano. */
+/** Avisos del calendario del proyecto abierto (dentro de la app) y, en Android, los que quedan programados en el sistema. */
 export function Reminders() {
   const doc = useApp((s) => s.doc);
   const [tick, setTick] = useState(0);
@@ -35,11 +36,20 @@ export function Reminders() {
     window.addEventListener("keydown", unlock, { once: true });
     return () => { window.clearInterval(t); window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
   }, []);
+  // se agrupan las ediciones antes de tocar las alarmas del sistema
+  useEffect(() => {
+    if (!doc) return;
+    const t = window.setTimeout(() => syncNotices(doc), 1500);
+    return () => window.clearTimeout(t);
+  }, [doc?.id, doc?.content?.profile, doc?.content?.carousels]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!doc) return;
     const done = seen();
-    const fresh = dueReminders(doc, new Date()).map(keyOf).filter((k) => !done.includes(k) && !shown.includes(k));
-    if (fresh.length) { setShown((s) => [...s, ...fresh]); chime(); }
+    const due = dueReminders(doc, new Date()).filter((p) => !done.includes(keyOf(p)) && !shown.includes(keyOf(p)));
+    if (!due.length) return;
+    setShown((s) => [...s, ...due.map(keyOf)]);
+    chime();
+    for (const p of due) void notifyIfAway(postTitle(doc, p), `Publicar en ${platformLabel(p.network ?? "instagram")} a las ${p.at!.slice(11)}`);
   }, [doc, tick, shown]);
 
   if (!doc) return null;
@@ -54,7 +64,7 @@ export function Reminders() {
   };
   return createPortal(
     <div className="cal-alerts" aria-live="assertive">
-      {open.map((p) => (
+      {open.slice(0, 3).map((p) => (
         <div key={p.id} className="cal-alert" role="alert" data-testid="reminder">
           <Icon name="bell" size={18} />
           <div><strong>{postTitle(doc, p)}</strong><small>Publicar en {platformLabel(p.network ?? "instagram")} a las {p.at!.slice(11)}</small></div>

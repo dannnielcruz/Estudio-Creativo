@@ -9,12 +9,17 @@ import { Icon } from "../components/Icon";
 import { useContent } from "./contentStore";
 import { KIND_LABEL, Media } from "./ProfileView";
 import { importPosts } from "./profileActions";
-import { exportIcs, exportPackage, scheduleDraftOn, scheduleOn, today, unscheduleSelected } from "./calendarActions";
+import { noticeTarget, type NoticeTarget } from "./notify";
+import { DEFAULT_TIME, exportIcs, exportPackage, scheduleDraftOn, scheduleOn, today, unscheduleSelected } from "./calendarActions";
 
 export const STATUS_LABEL: Record<PostStatus, string> = { borrador: "Borrador", lista: "Lista", programada: "Programada", publicada: "Publicada" };
 const REMINDERS = [["", "Sin recordatorio"], ["0", "A la hora"], ["10", "10 minutos antes"], ["60", "1 hora antes"], ["1440", "1 día antes"]] as const;
 /** Cuándo suena y qué no hace: se muestra junto al selector. */
-export const REMINDER_HELP = "Suena un tono y sale un aviso dentro de Estudio, solo con la app y este proyecto abiertos. Con la app cerrada no suena en Mac, Windows ni tablet: añádelo a tu calendario y te avisa el calendario del equipo.";
+export const REMINDER_HELP: Record<NoticeTarget, string> = {
+  web: "Suena un tono y sale un aviso dentro de Estudio, solo con la app y este proyecto abiertos. Con la app cerrada no suena: añádelo a tu calendario y te avisa el calendario del equipo.",
+  desktop: "Con Estudio y este proyecto abiertos suena un tono y sale un aviso; si la ventana está en segundo plano, también una notificación del sistema. Con la app cerrada no suena en Mac ni Windows: añádelo a tu calendario.",
+  android: "Queda programado como notificación de Android y suena aunque Estudio esté cerrado; puede atrasarse unos minutos por el ahorro de batería. Hace falta permitir las notificaciones. Si fuerzas la detención de la app, Android lo borra.",
+};
 
 const WEEK = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const monthName = (m: string) => { const [y, mm] = m.split("-").map(Number); const s = new Date(y, mm - 1, 1).toLocaleDateString("es", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -37,7 +42,7 @@ function Month({ doc, month }: { doc: StudioDocument; month: string }) {
   for (const p of scheduledPosts(doc)) { const d = p.at!.slice(0, 10); byDay.set(d, [...(byDay.get(d) ?? []), p]); }
   const now = today(); const chosen = calDay ?? now;
   const touch = document.querySelector('.app[data-input="touch"]') !== null;
-  const chip = touch ? 40 : 22;
+  const chip = touch ? 32 : 22;
   return (
     <div className="cal-month" data-testid="cal-month">
       {WEEK.map((w) => <span key={w} className="cal-week" aria-hidden>{w}</span>)}
@@ -115,13 +120,16 @@ export function CalendarStage() {
 export function CalendarLeft() {
   const doc = useApp((s) => s.doc)!; const { calDay } = useContent();
   const day = calDay ?? today();
+  const now = useNow();
+  const past = day < today() ? "Ese día ya pasó" : atDate(`${day}T${DEFAULT_TIME}`) < now ? "Esa hora ya pasó" : null;
   const label = longDate(`${day}T00:00`);
   const undated = visiblePosts(doc).filter((p) => !p.at);
   const drafts = projectDrafts(doc).filter((d) => !d.postId);
   return (
     <aside className="sidepanel ct-left" aria-label="Por programar">
       <Section title="Por programar">
-        <p className="hint small">Elige un día y toca una publicación: queda el {label} a las 10:00.</p>
+        <p className="hint small">Elige un día y toca una publicación: queda el {label} a las {DEFAULT_TIME}.</p>
+        {past && <p className="cal-warn" role="status" data-testid="past-day">{past}: no habrá recordatorio a tiempo.</p>}
         <div className="ct-list">
           {undated.map((p) => <button key={p.id} className="ct-row cal-add" data-testid="unscheduled" onClick={() => scheduleOn(p.id, day)}><Thumb doc={doc} post={p} size={32} /><span className="ct-row-name">{postTitle(doc, p)}</span><small>{KIND_LABEL[p.kind]}</small><Icon name="plus" size={14} /></button>)}
           {drafts.map((d) => <button key={d.key} className="ct-row cal-add" data-testid="cal-draft" onClick={() => scheduleDraftOn(d, day)}><Thumb doc={doc} post={{ id: d.key, kind: d.kind, ...d.source }} size={32} /><span className="ct-row-name">{d.label}</span><small>{KIND_LABEL[d.kind]}</small><Icon name="plus" size={14} /></button>)}
@@ -161,12 +169,15 @@ export function CalendarRight() {
               <select value={post.status ?? "borrador"} data-testid="cal-status" onChange={(e) => patch("Estado de la publicación", { status: e.target.value as PostStatus })}>
                 {POST_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
               </select></label>
+            {isOverdue(post, now) && <p className="cal-warn" role="status" data-testid="past-warning">La fecha ya pasó. Cambia la fecha o márcala como publicada.</p>}
+            {post.status === "publicada" ? <p className="hint small" data-testid="no-reminder">Ya publicada: sin recordatorio.</p> : <>
             <label className="ct-area"><span>Recordatorio</span>
               <select value={post.remind === undefined ? "" : String(post.remind)} disabled={!post.at} data-testid="cal-remind" onChange={(e) => patch("Recordatorio", { remind: e.target.value === "" ? undefined : Number(e.target.value) })}>
                 {REMINDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 {post.remind !== undefined && !REMINDERS.some(([v]) => v === String(post.remind)) && <option value={post.remind}>{post.remind} minutos antes</option>}
               </select></label>
-            <p className="hint small" data-testid="reminder-help">{REMINDER_HELP}</p>
+            <p className="hint small" data-testid="reminder-help">{REMINDER_HELP[noticeTarget()]}</p>
+            </>}
             <label className="ct-area"><span>Texto de la publicación</span><textarea rows={4} maxLength={2200} value={text.caption} data-testid="cal-caption" onChange={(e) => preview((d) => setPostText(d, post.id, { caption: e.target.value }))} onBlur={() => endPreview("Texto de la publicación")} /></label>
             <label className="ct-area"><span>Hashtags</span><input type="text" maxLength={600} value={text.hashtags} data-testid="cal-hashtags" onChange={(e) => preview((d) => setPostText(d, post.id, { hashtags: e.target.value }))} onBlur={() => endPreview("Hashtags")} /></label>
             <button className="btn primary ct-wide" data-testid="cal-package" onClick={() => void exportPackage(post.id)}><Icon name="download" size={16} />Exportar paquete para publicar</button>

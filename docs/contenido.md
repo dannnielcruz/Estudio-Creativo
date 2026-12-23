@@ -28,7 +28,7 @@ Botón **Perfil**, junto a «Crear». Foto, nombre, usuario y biografía; cuadr�
 
 Botón **Calendario**. Vista de mes y de cola. Las publicaciones son las mismas del perfil; cada una tiene red, fecha, hora, estado (borrador, lista, programada, publicada), texto y recordatorio. Desde «Por programar» se toca un borrador para ponerlo en el día elegido.
 
-El recordatorio suena a la hora elegida (o 10 min, 1 h o 1 día antes) **solo con Estudio y el proyecto abiertos**. Con la app cerrada no suena en Mac, Windows ni tablet: «Añadir a mi calendario (.ics)» deja el aviso en el calendario del sistema. Los avisos con más de un día de atraso no suenan; salen como «Atrasada» en la cola. «Exportar paquete para publicar» genera las imágenes, el texto y una ficha en un `.zip`. Estudio no publica en ninguna red.
+El recordatorio suena a la hora elegida (o 10 min, 1 h o 1 día antes). En Mac y Windows necesita Estudio y el proyecto abiertos (en segundo plano sale además como notificación del sistema). En Android queda programado y suena con la app cerrada, con posible atraso de unos minutos. «Añadir a mi calendario (.ics)» deja el aviso en el calendario del sistema. Los avisos con más de un día de atraso no suenan; salen como «Atrasada» en la cola. «Exportar paquete para publicar» genera las imágenes, el texto y una ficha en un `.zip`. Estudio no publica en ninguna red.
 
 ## Íconos
 

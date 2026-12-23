@@ -295,7 +295,7 @@ export const marca: Course = {
           title: "Constancia antes que cantidad",
           body: [
             "Decide pocos días fijos y prepara las publicaciones con tiempo.",
-            "Estudio no publica por ti: te avisa a la hora, si la app está abierta, y te deja el paquete con las imágenes y el texto.",
+            "Estudio no publica por ti: te avisa a la hora y te deja el paquete con las imágenes y el texto.",
           ],
         },
       ],
@@ -326,7 +326,7 @@ export const marca: Course = {
           done: (c) => !!(c.doc.content?.profile?.posts.some((p) => p.caption) || c.doc.content?.carousels.some((x) => x.caption)),
         },
       ],
-      recap: ["Con la app cerrada, el aviso lo da tu calendario: añade el archivo .ics.", "El paquete trae las imágenes, el texto y la ficha."],
+      recap: ["En Mac y Windows, con la app cerrada avisa tu calendario: añade el archivo .ics.", "El paquete trae las imágenes, el texto y la ficha."],
     },
   ],
 };

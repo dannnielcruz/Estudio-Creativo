@@ -565,6 +565,14 @@ test.describe("Contenido · calendario", () => {
     await page.getByTestId("cal-hashtags").fill("diseño oferta");
     await page.getByTestId("cal-hashtags").blur();
     await expect(page.getByTestId("reminder-help")).toContainText("Con la app cerrada no suena");
+    // publicada: sin recordatorio; fecha pasada: se avisa
+    await page.getByTestId("cal-status").selectOption("publicada");
+    await expect(page.getByTestId("cal-remind")).toHaveCount(0);
+    await page.getByTestId("cal-status").selectOption("programada");
+    await page.getByTestId("cal-date").fill("2020-01-02");
+    await expect(page.getByTestId("past-warning")).toBeVisible();
+    await page.getByTestId("cal-date").fill("2031-03-14");
+    await expect(page.getByTestId("past-warning")).toHaveCount(0);
     const d = await doc(page);
     // una sola publicación y el texto vive en el carrusel
     expect(d.content.profile.posts).toHaveLength(1);

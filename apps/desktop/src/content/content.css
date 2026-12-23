@@ -200,14 +200,19 @@
 .cal-add { justify-content:flex-start; min-height:44px; } .cal-add .ct-row-name { flex:1; min-width:0; }
 .cal-head { display:flex; align-items:center; gap:var(--sp-3); } .cal-head > div { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; } .cal-head small { color:var(--muted); }
 .cal-when { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--sp-2); } .cal-when input { width:100%; padding-inline:var(--sp-2); }
-.cal-alerts { position:fixed; right:var(--sp-4); bottom:var(--sp-5); z-index:130; display:flex; flex-direction:column; gap:var(--sp-2); max-width:min(440px,calc(100vw - 2 * var(--sp-4))); max-height:60vh; overflow:auto; }
+.cal-alerts { position:fixed; right:var(--sp-4); bottom:var(--sp-5); z-index:130; display:flex; flex-direction:column; gap:var(--sp-2); max-width:min(440px,calc(100vw - 2 * var(--sp-4))); }
 .cal-alert { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2) var(--sp-3); padding:var(--sp-3) var(--sp-4); border-radius:var(--r-card); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--shadow-lg); color:var(--text); }
 .cal-alert > div:not(.cal-alert-actions) { display:flex; flex-direction:column; flex:1; min-width:0; overflow-wrap:anywhere; } .cal-alert small { color:var(--muted); }
 .cal-alert-actions { display:flex; gap:var(--sp-1); margin-left:auto; }
-/* Con el dedo, la casilla entera es el objetivo del día; las publicaciones son miniaturas de 48 px una junto a otra. */
+/* Con el dedo, la casilla entera es el objetivo del día; cada publicación es miniatura y hora (al menos 48 px). */
+.app[data-input="touch"] .cal-body { container-type:inline-size; padding-inline:30px; }  /* deja libres las pestañas de los cajones */
 .app[data-input="touch"] .cal-month .cal-day { flex-direction:row; flex-wrap:wrap; align-content:flex-start; }
 .app[data-input="touch"] .cal-month .cal-day button.cal-num { width:100%; height:24px; min-height:24px; min-width:24px; text-align:left; }
 .app[data-input="touch"] .cal-month .cal-day.today button.cal-num { width:24px; margin-right:calc(100% - 24px); text-align:center; }
-.app[data-input="touch"] .cal-month .cal-day button.cal-chip { width:48px; height:48px; justify-content:center; padding:0; border-radius:50%; }
-.app[data-input="touch"] .cal-month .cal-day button.cal-chip > span:not(.cal-thumb) { display:none; }
+.app[data-input="touch"] .cal-month .cal-day button.cal-chip { min-width:48px; min-height:48px; justify-content:center; padding:2px 8px 2px 2px; }
 .app[data-input="touch"] .cal-month .cal-day button.cal-more { min-height:24px; min-width:24px; }
+/* Casillas estrechas (vertical o con un cajón abierto): la hora va debajo de la miniatura. */
+@container (max-width:1250px) {
+  .app[data-input="touch"] .cal-month .cal-day button.cal-chip { flex-direction:column; gap:0; padding:2px; border-radius:var(--r-thumb); line-height:1.2; }
+}
+.cal-warn { margin:0; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-box); background:var(--danger-soft); color:var(--danger); font-size:var(--fs-sm); font-weight:var(--fw-semibold); }

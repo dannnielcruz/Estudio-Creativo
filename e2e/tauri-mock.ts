@@ -291,7 +291,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return { status: 200, content_type: "application/json", body: btoa(JSON.stringify({ data: [{ b64_json: aiPng }] })) };
           // Voz a texto (simula src-tauri/src/speech.rs). `__speech.hold` deja el trabajo en espera.
           case "speech_models":
-            return Object.entries({ base: 57, small: 181, turbo: 547 }).map(([id, n]) => ({
+            return Object.entries({ base: 60, small: 190, turbo: 574 }).map(([id, n]) => ({
               id,
               bytes: n * 1_000_000,
               downloaded: speech.have.has(id),

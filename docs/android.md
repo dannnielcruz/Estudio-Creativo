@@ -14,6 +14,9 @@ Pensado para la Galaxy Tab S9 Ultra (arm64). Decisiones en [ADR 0053](adr/0053-a
 
 Requisitos: JDK 17, Android SDK y NDK (`ANDROID_HOME`, `NDK_HOME`), Rust y pnpm.
 
+El motor de subtítulos (whisper.cpp) además necesita CMake y libclang; las variables están en
+`scripts/android/native-env.sh` (las cargan `build.sh` y `release.sh`).
+
 ```bash
 pnpm android:build            # APK de depuración arm64 (firmado con la llave de depuración, solo para instalar a mano)
 adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite «orígenes desconocidos»)

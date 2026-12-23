@@ -146,7 +146,7 @@ test("Video: subtitular automáticamente (motor simulado): descarga, cancelar, c
   });
 
   await page.click('[data-testid="tab-subs"]');
-  await expect(page.getByTestId("subs-download")).toContainText("181 MB");
+  await expect(page.getByTestId("subs-download")).toContainText("190 MB");
 
   // Descarga cancelada: no queda el modelo.
   await page.evaluate(() => ((window as any).__speech.hold = true));

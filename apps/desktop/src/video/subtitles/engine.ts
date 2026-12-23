@@ -8,7 +8,7 @@ export interface ModelState { id: ModelId; bytes: number; downloaded: boolean }
 export const MODEL_INFO: Record<ModelId, { name: string; hint: string }> = {
   base: { name: "Rápido", hint: "Para borradores y equipos modestos; se equivoca más." },
   small: { name: "Equilibrado", hint: "Buena precisión en español. Recomendado." },
-  turbo: { name: "Preciso", hint: "El mejor resultado; pide más memoria y tarda más, sobre todo en la tablet." },
+  turbo: { name: "Preciso", hint: "El mejor oído para audios difíciles; pide más memoria y tarda varias veces más, sobre todo en la tablet." },
 };
 
 export const engineAvailable = () => runningInTauri();

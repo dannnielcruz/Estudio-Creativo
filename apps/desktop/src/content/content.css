@@ -76,8 +76,7 @@
 .kit-name { display:flex; flex-direction:column; gap:var(--sp-1); max-width:380px; } .kit-name span, .kit-font label span { color:var(--muted); font-size:var(--fs-sm); font-weight:var(--fw-semibold); }
 .kit-colors { display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:var(--sp-3); }
 .kit-color, .kit-logo { display:flex; flex-direction:column; gap:var(--sp-2); }
-.kit-chip { position:relative; height:84px; border-radius:var(--r-control); display:flex; align-items:flex-end; padding:var(--sp-2) var(--sp-3); font-weight:var(--fw-bold); font-variant-numeric:tabular-nums; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); cursor:pointer; }
-.kit-chip input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.kit-chip { position:relative; height:84px; border-radius:var(--r-control); display:flex; align-items:flex-end; padding:var(--sp-2) var(--sp-3); font-weight:var(--fw-bold); font-variant-numeric:tabular-nums; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); cursor:pointer; width:100%; border:0; text-align:left; }
 .kit-color select, .kit-logo select { flex:1; min-width:0; }
 .kit-fonts { display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-4); } .kit-font { display:flex; flex-direction:column; gap:var(--sp-2); } .kit-font label { display:flex; flex-direction:column; gap:var(--sp-1); }
 .kit-sample { margin:0; color:var(--text); line-height:1.25; }

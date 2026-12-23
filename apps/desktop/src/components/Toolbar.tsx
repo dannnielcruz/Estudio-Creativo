@@ -5,6 +5,7 @@ import { useEffectiveKeys } from "../shortcuts/toolKeys";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "./Icon";
 import { VECTOR_FAMILIES, VECTOR_TOOL_DEFS } from "../vectorTools";
+import { ColorControl } from "../color";
 
 export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] = [
   { id: "move", icon: "move", label: "Mover", key: "V" },
@@ -143,8 +144,8 @@ export function Toolbar() {
   return (
     <FamilyRail ws="foto" tools={TOOLS} families={FAMILIES} aria="Herramientas" colors={
       <div className="colors">
-        <label className="swatch bg" title="Color de fondo"><input type="color" value={bg} onChange={(e) => setColors({ bg: e.target.value })} /><i style={{ background: bg }} /></label>
-        <label className="swatch fg" title="Color principal"><input type="color" value={fg} onChange={(e) => setColors({ fg: e.target.value })} /><i style={{ background: fg }} /></label>
+        <ColorControl label="Color de fondo" className="swatch bg" testid="swatch-bg" value={bg} onChange={(c) => setColors({ bg: c })}><i style={{ background: bg }} /></ColorControl>
+        <ColorControl label="Color principal" className="swatch fg" testid="swatch-fg" value={fg} onChange={(c) => setColors({ fg: c })}><i style={{ background: fg }} /></ColorControl>
         <button className="tool tiny" onClick={swapColors} title="Intercambiar (X)"><Icon name="swap" size={14} /></button>
       </div>
     } />

@@ -17,6 +17,7 @@ import {
   alignSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, exportPdfFile, flipSelection, moveSelectionTo, reorderSelection,
   resizeSelection, rotateSelection, selectIds, selectionBox, selectedLayers,
 } from "../vectorActions";
+import { ColorControl } from "../color";
 
 const KIND_GLYPH: Record<string, string> = { raster: "▦", text: "T", shape: "◆", path: "✒" };
 
@@ -91,7 +92,7 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
       </div>
       {mode === "solid" && (
         <>
-          <label className="opt">Color<input type="color" value={paint as string} onChange={(e) => onChange(e.target.value, true)} onBlur={onDone} /></label>
+          <div className="opt">Color<ColorControl label={`Color: ${label}`} value={paint as string} onChange={(c) => onChange(c, true)} onCommit={onDone} /></div>
           <BrandDots current={paint as string} onPick={(c) => { onChange(c, false); }} />
         </>
       )}
@@ -103,9 +104,9 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
               {PATTERN_KINDS.map((k) => <option key={k} value={k}>{PATTERN_LABELS[k]}</option>)}
             </select>
           </div>
-          <label className="opt">Color<input type="color" value={pat.fg} onChange={(e) => setP({ fg: e.target.value })} onBlur={onDone} aria-label="Color del motivo" /></label>
-          <label className="opt">Fondo<input type="color" value={pat.bg ?? "#ffffff"} onChange={(e) => setP({ bg: e.target.value })} onBlur={onDone} aria-label="Color de fondo del motivo" />
-            <button className="btn sm" onClick={() => setP({ bg: pat.bg ? null : "#ffffff" }, false)}>{pat.bg ? "Transparente" : "Con fondo"}</button></label>
+          <div className="opt">Color<ColorControl label="Color del motivo" value={pat.fg} onChange={(c) => setP({ fg: c })} onCommit={onDone} /></div>
+          <div className="opt">Fondo<ColorControl label="Color de fondo del motivo" value={pat.bg ?? "#ffffff"} onChange={(c) => setP({ bg: c })} onCommit={onDone} />
+            <button className="btn sm" onClick={() => setP({ bg: pat.bg ? null : "#ffffff" }, false)}>{pat.bg ? "Transparente" : "Con fondo"}</button></div>
           <label className="opt grow">Tamaño<input type="range" min={4} max={160} value={pat.size} onChange={(e) => setP({ size: +e.target.value })} onPointerUp={onDone} aria-label="Tamaño del motivo" /><b>{pat.size}px</b></label>
           <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={pat.angle} onChange={(e) => setP({ angle: +e.target.value })} onPointerUp={onDone} aria-label="Ángulo del motivo" /><b>{pat.angle}°</b></label>
         </div>
@@ -121,7 +122,7 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
           </div>
           {g.stops.map((s, i) => (
             <div className="row stop" key={i}>
-              <input type="color" value={s.color} onChange={(e) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)) })} onBlur={onDone} aria-label={`Color ${i + 1}`} />
+              <ColorControl label={`Color ${i + 1}`} value={s.color} onChange={(c) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, color: c } : x)) })} onCommit={onDone} />
               <input type="range" min={0} max={100} value={Math.round(s.offset * 100)} onChange={(e) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, offset: +e.target.value / 100 } : x)) })} onPointerUp={onDone} aria-label={`Posición ${i + 1}`} />
               <button className="icon-btn sm" disabled={g.stops.length <= 2} title="Quitar color" onClick={() => setG({ stops: g.stops.filter((_, k) => k !== i) }, false)}><Icon name="x" size={13} /></button>
             </div>

@@ -57,6 +57,8 @@ test("escritorio: pinceles, simetría y guías desde el pincel de Foto, sin entr
   await expect(page.getByTestId("draw-shape-assist")).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("photo-pop-guides")).toHaveCount(0);
+  await expect(page.getByTestId("photo-library")).toContainText("Tinta");
+  await expect(page.getByTestId("brush-preset")).toHaveCount(0);
   await expect(page.locator(".draw-axis")).toHaveCount(1);
   await stroke(page);
   await expect.poll(async () => (await painted(page)).right).toBeGreaterThan(20);

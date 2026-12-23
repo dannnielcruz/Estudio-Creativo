@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon";
-import { BrushPresets } from "./BrushPresets";
+import { activePreset, BrushPresets, Sample } from "./BrushPresets";
+import { useApp } from "../store";
 import { AssistPanel } from "./DrawMode";
 import { useDraw } from "./drawStore";
 
@@ -12,6 +13,7 @@ export function BrushMenus({ brush }: { brush: boolean }) {
   const drawing = useDraw((s) => s.active);
   const assisting = useDraw((s) => s.symmetry !== "off" || s.perspective !== "off" || s.shapePhoto);
   const [open, setOpen] = useState<Open>(null);
+  const preset = useApp((s) => activePreset(s.options));
   const anchor = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -41,7 +43,13 @@ export function BrushMenus({ brush }: { brush: boolean }) {
   );
   return (
     <>
-      {brush && button("library", "brush", "Pinceles", false)}
+      {brush && (
+        <button type="button" className="btn photo-brush-btn photo-brush-current" data-testid="photo-library" aria-expanded={open === "library"}
+          title="Biblioteca de pinceles" aria-label={`Biblioteca de pinceles. En uso: ${preset?.name ?? "pincel personalizado"}`}
+          onClick={(e) => { anchor.current = e.currentTarget; setOpen(open === "library" ? null : "library"); }}>
+          {preset ? <Sample preset={preset} /> : <Icon name="brush" size={16} />} <span>{preset?.name.replace(" (estabilizada)", "") ?? "Personalizado"}</span>
+        </button>
+      )}
       {button("guides", "symmetry", "Simetría y guías", assisting)}
       {open && createPortal(
         <div ref={panel} className={"draw-pop draw-pop-" + (open === "library" ? "tool" : "assist")} data-testid={`photo-pop-${open}`}>

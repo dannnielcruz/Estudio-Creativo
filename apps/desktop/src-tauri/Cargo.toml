@@ -35,6 +35,9 @@ ttf-parser = "0.25"
 # Llavero del sistema (llaves de proveedores de IA y permisos de cuentas de nube).
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
+# Presión de tabletas gráficas (ver src/tablet_mac.rs).
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "block2"] }
+block2 = "0.6"
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
 [target.'cfg(target_os = "linux")'.dependencies]

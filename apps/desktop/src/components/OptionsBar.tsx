@@ -4,7 +4,6 @@ import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
 import { ToolModes } from "./Toolbar";
-import { BRUSH_PRESETS } from "../brushPresets";
 import { BrushMenus } from "../draw/BrushMenus";
 import { applyTransform, cancelTransform, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 import { scaleBox } from "../transformMath";
@@ -93,10 +92,6 @@ function OptionsBarInner() {
       {tool === "move" && activeLayerObj && <Slider label="Opacidad de la capa" value={Math.round(activeLayerObj.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => patchLayer(activeLayerObj.id, { opacity: v / 100 }, "Opacidad", true)} onDone={() => useApp.getState().endPreview("Opacidad")} />}
       {(tool === "brush" || tool === "eraser") && <BrushMenus brush={tool === "brush"} />}
       {tool === "brush" && (<>
-        <label className="opt">Preajuste
-          <select value="" data-testid="brush-preset" onChange={(e) => { const p = BRUSH_PRESETS.find((x) => x.id === e.target.value); if (p) setOptions(p.opts); }}>
-            <option value="">Elegir…</option>{BRUSH_PRESETS.map((p) => <option key={p.id} value={p.id} title={p.hint}>{p.name}</option>)}
-          </select></label>
         <Slider label="Tamaño" value={o.brushSize} min={1} max={400} unit=" px" onChange={(v) => setOptions({ brushSize: v })} />
         <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
         <label className="opt">Punta

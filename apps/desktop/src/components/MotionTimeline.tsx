@@ -161,7 +161,7 @@ export function MotionTimeline() {
         <div className="mt-transport" role="group" aria-label="Reproducción">
           <button className="icon-btn" title="Ir al inicio (Inicio)" onClick={() => { mo().setPlaying(false); mo().setT(0); }}><Icon name="skipStart" size={16} /></button>
           <button className="icon-btn" title="Fotograma anterior (←)" onClick={() => stepFrames(-1)}><Icon name="stepBack" size={16} /></button>
-          <button className="icon-btn play" title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"} aria-pressed={playing} onClick={togglePlay} data-act="play"><Icon name={playing ? "pause" : "play"} size={17} /></button>
+          <button className="icon-btn play" title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"} aria-pressed={playing} onClick={togglePlay} data-act="play"><span key={String(playing)} className="ico-swap"><Icon name={playing ? "pause" : "play"} size={17} /></span></button>
           <button className="icon-btn" title="Fotograma siguiente (→)" onClick={() => stepFrames(1)}><Icon name="stepFwd" size={16} /></button>
           <button className="icon-btn" title="Ir al final (Fin)" onClick={() => { mo().setPlaying(false); mo().setT(comp.duration); }}><Icon name="skipEnd" size={16} /></button>
           <button className={"icon-btn" + (loop ? " on" : "")} title="Repetir" aria-pressed={loop} onClick={() => mo().setLoop(!loop)}><Icon name="loop" size={16} /></button>

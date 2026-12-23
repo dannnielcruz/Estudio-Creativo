@@ -9,7 +9,7 @@ import { desktopFiles } from "../fileio";
 import { SaveStatus } from "./SaveStatus";
 import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
-import { reducedMotion } from "../chrome/flip";
+import { springValue, type SpringHandle } from "../anim/animate";
 import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
 import { usePalette } from "../search/paletteStore";
@@ -26,22 +26,28 @@ import { NameButton } from "../touch/NameButton";
 import { TouchDock } from "../touch/TouchDock";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
 
-/** Píldora deslizante del switcher de espacios: se anima con FLIP (solo transform) entre pestañas. */
+/** Píldora deslizante del switcher de espacios: un resorte que, si cambias de idea a medio camino, sigue desde donde va. */
 function useSwitcherPill(activeId: string | null, layoutKey = "") {
   const nav = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
-  const prev = useRef<{ x: number; w: number } | null>(null);
+  const springs = useRef<{ x: SpringHandle; w: SpringHandle; shown: boolean } | null>(null);
   useLayoutEffect(() => {
+    if (!springs.current) {
+      const at = { x: 0, w: 1 };
+      const draw = () => {
+        const p = pill.current; if (!p) return;
+        const full = parseFloat(p.style.width) || at.w;
+        p.style.transform = `translateX(${at.x}px) scaleX(${at.w / full})`;
+      };
+      springs.current = { shown: false, x: springValue({ spring: "tapState", onUpdate: (v) => { at.x = v; draw(); } }), w: springValue({ spring: "tapState", from: 1, onUpdate: (v) => { at.w = v; draw(); } }) };
+    }
     const place = (animate: boolean) => {
-      const n = nav.current, p = pill.current; if (!n || !p) return;
+      const n = nav.current, p = pill.current, s = springs.current; if (!n || !p || !s) return;
       const tab = activeId ? n.querySelector<HTMLElement>(`[data-ws="${activeId}"]`) : null;
-      if (!tab) { p.style.opacity = "0"; prev.current = null; return; }
-      const x = tab.offsetLeft, w = tab.offsetWidth;
-      p.style.width = w + "px"; p.style.transform = `translateX(${x}px)`; p.style.opacity = "1";
-      if (animate && prev.current && !reducedMotion() && (prev.current.x !== x || prev.current.w !== w)) {
-        p.animate([{ transform: `translateX(${prev.current.x}px) scaleX(${prev.current.w / w})` }, { transform: `translateX(${x}px) scaleX(1)` }], { duration: 280, easing: "cubic-bezier(.32,.72,0,1)" });
-      }
-      prev.current = { x, w };
+      if (!tab) { p.style.opacity = "0"; s.shown = false; return; }
+      p.style.width = tab.offsetWidth + "px"; p.style.opacity = "1";
+      if (animate && s.shown) { s.x.to(tab.offsetLeft); s.w.to(tab.offsetWidth); } else { s.x.set(tab.offsetLeft); s.w.set(tab.offsetWidth); }
+      s.shown = true;
     };
     place(true);
     const re = () => place(false); window.addEventListener("resize", re);
@@ -175,7 +181,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <button className="btn tb-file" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
-            <Menu testid="window-menu" label="Ventanas y pantallas" className="icon-btn" trigger={<span title="Ventanas y pantallas" aria-label="Ventanas y pantallas" style={{ display: "inline-flex", alignItems: "center" }}><Icon name="layout" size={18} />{windows > 1 && <span className="win-count" data-testid="win-count">{windows}</span>}</span>}
+            <Menu testid="window-menu" label="Ventanas y pantallas" className="icon-btn" trigger={<span title="Ventanas y pantallas" aria-label="Ventanas y pantallas" style={{ display: "inline-flex", alignItems: "center" }}><Icon name="layout" size={18} />{windows > 1 && <span key={windows} className="win-count" data-testid="win-count">{windows}</span>}</span>}
               items={[
                 ...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })),
                 { label: "", sep: true, onClick: () => {} },

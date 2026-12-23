@@ -1,0 +1,56 @@
+/* ==========================================================================
+   Movimiento de controles, menús y popovers (docs/diseno/animaciones.md, bloque 3).
+   Las curvas --spring-* salen de anim/tokens.ts. Con movimiento reducido (chrome.css) quedan solo fundidos.
+   ========================================================================== */
+
+/* §2.10 · §3.4 Menús y popovers: nacen en su ancla y salen por el mismo camino, más rápido.
+   Se mueve `scale` (no `transform`) para no pelear con chrome/contain.ts. */
+.menu-pop { opacity: 1; scale: 1;
+  transition: opacity var(--t-fade) ease-out, scale var(--spring-snappy-t) var(--spring-snappy), display var(--spring-snappy-t) allow-discrete; }
+.menu-pop[data-open="true"] { animation: none; }
+.menu-pop[data-open="false"] { opacity: 0; scale: .96; pointer-events: none;
+  transition: opacity 120ms ease-in, scale 120ms ease-in, display 120ms allow-discrete; }
+@starting-style { .menu-pop[data-open="true"] { opacity: 0; scale: .96; } }
+
+/* §2.3 Interruptor: la perilla viaja con resorte y se estira mientras se aprieta. */
+.switch::after { transition: transform var(--spring-tap-state-t) var(--spring-tap-state), width var(--spring-tap-state-t) var(--spring-tap-state); }
+.switch-row:active > .switch::after { width: 20px; }
+.switch-row[aria-checked="true"]:active > .switch::after { transform: translateX(12px); }
+
+/* §2.9 La palomita se dibuja al marcar (y se recoge al desmarcar). */
+input[type=checkbox]::before { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; rotate: 45deg;
+  opacity: 0; clip-path: inset(0 100% 100% 0); transition: clip-path var(--t-fade) ease-out, opacity 80ms; }
+input[type=checkbox]:checked::before { opacity: 1; clip-path: inset(-2px); }
+input[type=checkbox] { transition: scale var(--spring-press-t) var(--spring-press), background-color var(--t-hover) var(--ease-out); }
+
+/* §2.4 La perilla del slider crece con resorte al agarrarla. */
+input[type=range]::-webkit-slider-thumb { transition: scale var(--spring-tap-state-t) var(--spring-tap-state), box-shadow var(--t-select) var(--ease-out); }
+
+/* §9.2 Brillo bajo el dedo, solo en la capa funcional (--px/--py los pone ChromeLayer al tocar). */
+:is(.topbar, .optionsbar) :is(.btn:not(.primary), .icon-btn):active:not(:disabled) {
+  background-image: radial-gradient(circle at var(--px, 50%) var(--py, 50%), color-mix(in srgb, #fff 45%, transparent), transparent 70%); }
+
+/* §3.8 Cambio de ícono (reproducir/pausa). */
+.ico-swap { display: inline-flex; opacity: 1; scale: 1; transition: opacity var(--t-fade), scale var(--spring-bouncy-t) var(--spring-bouncy); }
+@starting-style { .ico-swap { opacity: 0; scale: .6; } }
+
+/* §6.5 El contador hace un pop al cambiar. */
+.win-count { display: inline-block; scale: 1; transition: scale var(--spring-bouncy-t) var(--spring-bouncy); }
+@starting-style { .win-count { scale: .4; } }
+
+/* §6.2 Palomita de éxito al exportar: se dibuja una vez. */
+.toast-check { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.toast-check path { stroke-dasharray: 24; animation: draw-check 360ms 120ms var(--ease-out) both; }
+@keyframes draw-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+/* §6.3 Error: sacudida corta que se apaga. */
+.toast.error { animation: toast-in .2s var(--ease), shake 360ms 200ms; }
+input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
+@keyframes shake { 15% { translate: -8px 0; } 35% { translate: 6px 0; } 55% { translate: -4px 0; } 75% { translate: 2px 0; } }
+
+/* §2.13 El avance de las barras de progreso asienta sin saltos. */
+.vid-progress > div, .mo-progress > div { transition: width var(--spring-smooth-t) var(--spring-smooth); }
+
+:root[data-motion="reduced"] :is(.menu-pop, .ico-swap, .win-count) { scale: 1; }
+:root[data-motion="reduced"] .toast.error, :root[data-motion="reduced"] input:user-invalid { animation: none; }
+:root[data-motion="reduced"] .toast-check path { animation: none; }

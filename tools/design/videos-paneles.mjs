@@ -32,6 +32,8 @@ async function record(theme, device) {
     page
       .evaluate(async (side) => (await import("/src/touch/touchStore.ts")).useTouch.getState().setDrawer(side), side)
       .then(() => wait(900));
+  // El primer movimiento del ratón cierra los cajones (detecta DeX): se hace antes de abrirlos.
+  await page.mouse.move(5, 5);
   if (tablet) await drawer("right");
   // Capas: aparecen y las demás hacen sitio; el historial crece.
   const add = (name, fill, x) =>

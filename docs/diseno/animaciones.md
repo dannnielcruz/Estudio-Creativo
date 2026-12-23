@@ -148,3 +148,11 @@ Bloques: **B2** motor · **B3** controles, menús, popovers y buscador · **B4**
 - Por cada bloque visual: capturas y videos cortos en claro, oscuro, escritorio y tablet (`tools/design/videos.mjs`).
 - Bloques 4 y 5: `pnpm perf` antes y después; el trazo y el desplazamiento del lienzo no pueden empeorar.
 - En equipo real (pendiente de Dani): la fluidez en la tablet solo se puede juzgar ahí.
+
+## Lo que quedó sin hacer al cerrar el bloque 5
+
+- 4.4: el pellizco no tiene resistencia elástica en los límites de zoom (están muy lejos) ni hay doble toque nuevo.
+- 4.5: el giro con imán entra al ángulo sin suavizado.
+- 4.1–4.2: las capas del lienzo no se «levantan» al arrastrarlas, para no alterar cómo se ve la obra.
+- 11.3, 4.9 en paneles laterales y FLIP de páginas de UI / Web (bloque 4).
+- Nada se probó en una tablet real.

@@ -197,7 +197,7 @@ export function CalendarRight() {
           {warnings.map((w) => <p key={w} className="cal-warn" role="status" data-testid="pub-expiry">{w}</p>)}
           <button className="btn ct-wide" data-testid="cal-accounts" onClick={() => usePublish.getState().openAccounts()}>Cuentas para publicar</button>
           <p className="hint small">Nada se publica solo: a la hora elegida te avisa y tú confirmas cada publicación.</p>
-        </> : <p className="hint small">Estudio no publica desde aquí: a la hora elegida te avisa y tú subes el paquete.</p>}
+        </> : <p className="hint small" data-testid="pub-unavailable">Publicar directo solo está en la app de Mac y Windows: aquí no hay un llavero donde guardar el permiso de tus cuentas. A la hora elegida te avisa y tú subes el paquete.</p>}
       </Section>
     </aside>
   );

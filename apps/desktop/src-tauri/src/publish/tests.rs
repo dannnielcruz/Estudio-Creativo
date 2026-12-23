@@ -19,7 +19,7 @@ fn tmp(name: &str) -> PathBuf {
 
 fn endpoints(m: &Mock) -> Endpoints {
     let b = m.base.clone();
-    Endpoints { graph: b.clone(), google_auth: "https://accounts.example/auth".into(), google_token: format!("{b}/token"), youtube_api: format!("{b}/yt"), youtube_upload: format!("{b}/up") }
+    Endpoints { graph: b.clone(), google_auth: "https://accounts.example/auth".into(), google_token: format!("{b}/token"), youtube_api: format!("{b}/yt"), youtube_upload: format!("{b}/up"), linkedin: format!("{b}/li"), poll: Duration::from_millis(1) }
 }
 
 /// Un «navegador» que acepta el permiso y vuelve al puerto local.
@@ -70,7 +70,7 @@ async fn facebook_conecta_guarda_solo_el_token_de_pagina_y_avisa_vencimiento() {
     assert_eq!(fb.expires_in_days, Some(3));
     assert!(!std::fs::read_to_string(tmp_path(&p)).unwrap().contains("PAGINA"));
     assert!(facebook::connect(&p, "corto", "P1").await.is_err());
-    assert_eq!(s.iter().filter(|s| s.enabled).count(), 2);
+    assert_eq!(s.iter().filter(|s| s.enabled).count(), 4);
 }
 
 fn tmp_path(p: &Publisher) -> &PathBuf {
@@ -249,8 +249,127 @@ async fn youtube_exige_titulo_privacidad_y_respuesta_sobre_ninos() {
 async fn redes_desactivadas_no_envian() {
     let m = serve(|_, _| Resp::json(500, json!({}))).await;
     let p = publisher(&m, "off");
-    for n in ["x", "tiktok", "pinterest", "instagram", "linkedin"] {
+    for n in ["x", "tiktok", "pinterest"] {
         assert!(p.publish(n, "a", Content::default(), false).await.is_err(), "{n}");
     }
     assert!(m.requests().is_empty());
+}
+
+#[test]
+fn solo_abre_las_direcciones_de_las_guias() {
+    assert!(guide_url("https://developers.facebook.com/tools/explorer/").is_ok());
+    for bad in ["http://developers.facebook.com/", "https://evil.com/", "https://developers.facebook.com.evil.com/", "https://x@developers.facebook.com/", "file:///etc/passwd"] {
+        assert!(guide_url(bad).is_err(), "{bad}");
+    }
+}
+
+/// Instagram simulado: `status` es lo que responde el contenedor en cada consulta (la última se repite).
+fn instagram_server(status: &'static [&'static str], publish_fails: usize) -> impl Fn(&Req, &str) -> Resp + Send + Sync + 'static {
+    let (asked, published) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    move |r, base| {
+        fb_common(r).unwrap_or_else(|| match (r.method.as_str(), r.path()) {
+            ("GET", "/P1") => Resp::json(200, json!({"instagram_business_account": {"id": "IG1", "username": "marea"}})),
+            ("POST", "/IG1/media") => {
+                assert_eq!(r.json()["media_type"], "REELS");
+                Resp::json(200, json!({"id": "C1", "uri": format!("{base}/rupload/C1")}))
+            }
+            ("POST", "/rupload/C1") => Resp::json(200, json!({"success": true})),
+            ("GET", "/C1") => Resp::json(200, json!({"status_code": status[asked.fetch_add(1, Ordering::SeqCst).min(status.len() - 1)]})),
+            ("POST", "/IG1/media_publish") => {
+                if published.fetch_add(1, Ordering::SeqCst) < publish_fails { Resp::json(500, json!({})) } else { Resp::json(200, json!({"id": "M1"})) }
+            }
+            ("GET", "/M1") => Resp::json(200, json!({"permalink": "https://www.instagram.com/reel/abc/"})),
+            _ => Resp::json(404, json!({})),
+        })
+    }
+}
+
+async fn instagram_connected(m: &Mock, name: &str) -> (Publisher, Content) {
+    let p = publisher(m, name);
+    instagram::connect(&p, TOKEN, "P1").await.unwrap();
+    let c = Content { message: "reel".into(), video: Some(p.stage(vec![3; 8]).unwrap()), ..Content::default() };
+    (p, c)
+}
+
+#[tokio::test]
+async fn instagram_espera_el_video_y_publica_una_vez() {
+    let m = serve(instagram_server(&["IN_PROGRESS", "FINISHED"], 0)).await;
+    let (p, c) = instagram_connected(&m, "ig").await;
+    let r = p.publish("instagram", "r", c.clone(), false).await.unwrap();
+    assert_eq!(r, Outcome::Published { url: Some("https://www.instagram.com/reel/abc/".into()), already: false });
+    assert!(matches!(p.publish("instagram", "r", c, false).await.unwrap(), Outcome::Published { already: true, .. }));
+    assert_eq!(m.count("POST", "/IG1/media_publish"), 1);
+}
+
+#[tokio::test]
+async fn instagram_tras_un_corte_pregunta_al_contenedor() {
+    // El corte ocurrió al publicar, pero Instagram dice que sí salió.
+    let m = serve(instagram_server(&["FINISHED", "PUBLISHED"], 1)).await;
+    let (p, c) = instagram_connected(&m, "ig-salio").await;
+    assert!(matches!(p.publish("instagram", "r", c.clone(), false).await.unwrap(), Outcome::Unknown { .. }));
+    assert!(matches!(p.publish("instagram", "r", c, false).await.unwrap(), Outcome::Published { already: true, .. }));
+    assert_eq!(m.count("POST", "/IG1/media_publish"), 1);
+}
+
+#[tokio::test]
+async fn instagram_si_no_salio_reusa_el_video_subido_y_las_imagenes_van_a_mano() {
+    let m = serve(instagram_server(&["FINISHED"], 1)).await;
+    let (p, c) = instagram_connected(&m, "ig-reusa").await;
+    assert!(matches!(p.publish("instagram", "r", c.clone(), false).await.unwrap(), Outcome::Unknown { .. }));
+    assert!(matches!(p.publish("instagram", "r", c, false).await.unwrap(), Outcome::Published { already: false, .. }));
+    assert_eq!(m.count("POST", "/IG1/media"), 1 + m.count("POST", "/IG1/media_publish"), "una sola subida (el prefijo cuenta también media_publish)");
+    let e = p.publish("instagram", "foto", photo_content(&p, 1), false).await.unwrap_err();
+    assert!(e.contains("paquete"), "{e}");
+}
+
+fn linkedin_server(post_status: u16) -> impl Fn(&Req, &str) -> Resp + Send + Sync + 'static {
+    move |r, base| match (r.method.as_str(), r.path()) {
+        ("GET", "/li/v2/userinfo") => Resp::json(200, json!({"sub": "abc", "name": "Dani"})),
+        ("POST", "/li/rest/images") => {
+            assert_eq!(r.header("x-restli-protocol-version"), "2.0.0");
+            Resp::json(200, json!({"value": {"image": "urn:li:image:1", "uploadUrl": format!("{base}/li/up/1")}}))
+        }
+        ("POST", "/li/rest/videos") if r.query("action").as_deref() == Some("initializeUpload") => Resp::json(
+            200,
+            json!({"value": {"video": "urn:li:video:1", "uploadToken": "", "uploadInstructions": [
+                {"uploadUrl": format!("{base}/li/up/a"), "firstByte": 0, "lastByte": 3},
+                {"uploadUrl": format!("{base}/li/up/b"), "firstByte": 4, "lastByte": 5}]}}),
+        ),
+        ("POST", "/li/rest/videos") => {
+            assert_eq!(r.json()["finalizeUploadRequest"]["uploadedPartIds"], json!(["e", "e"]));
+            Resp::json(200, json!({}))
+        }
+        ("PUT", _) => Resp::json(201, json!({})).with("ETag", "e"),
+        ("POST", "/li/rest/posts") => Resp::json(post_status, json!({})).with("x-restli-id", "urn:li:share:7"),
+        _ => Resp::json(404, json!({})),
+    }
+}
+
+async fn linkedin_connected(m: &Mock, name: &str) -> Publisher {
+    let p = publisher(m, name);
+    linkedin::connect(&p, TOKEN).await.unwrap();
+    p
+}
+
+#[tokio::test]
+async fn linkedin_publica_varias_imagenes_y_un_video_por_partes() {
+    let m = serve(linkedin_server(201)).await;
+    let p = linkedin_connected(&m, "li").await;
+    let r = p.publish("linkedin", "a", photo_content(&p, 2), false).await.unwrap();
+    assert_eq!(r, Outcome::Published { url: Some("https://www.linkedin.com/feed/update/urn:li:share:7/".into()), already: false });
+    let video = Content { message: "v".into(), video: Some(p.stage(vec![1; 6]).unwrap()), ..Content::default() };
+    assert!(matches!(p.publish("linkedin", "b", video, false).await.unwrap(), Outcome::Published { .. }));
+    let sizes: Vec<usize> = m.requests().iter().filter(|r| r.method == "PUT").map(|r| r.body.len()).collect();
+    assert_eq!(sizes, [10, 10, 4, 2]);
+    assert_eq!(linkedin::escape("Mar (hoy) #playa a_b"), "Mar \\(hoy\\) #playa a\\_b");
+}
+
+#[tokio::test]
+async fn linkedin_tras_un_corte_solo_pregunta() {
+    let m = serve(linkedin_server(503)).await;
+    let p = linkedin_connected(&m, "li-corte").await;
+    let content = photo_content(&p, 1);
+    assert!(matches!(p.publish("linkedin", "a", content.clone(), false).await.unwrap(), Outcome::Unknown { .. }));
+    assert!(matches!(p.publish("linkedin", "a", content, false).await.unwrap(), Outcome::Unknown { .. }));
+    assert_eq!(m.count("POST", "/li/rest/posts"), 1);
 }

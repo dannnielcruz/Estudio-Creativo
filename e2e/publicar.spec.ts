@@ -30,6 +30,9 @@ test("guía, conexión, prueba y confirmación antes de publicar en Facebook", a
   const errors = await scheduled(page);
   await page.getByTestId("cal-accounts").click();
   await expect(page.getByTestId("pub-guide")).toContainText("política de privacidad");
+  await expect(page.getByTestId("pub-copy-text")).toHaveText("Copiar texto base");
+  await page.getByTestId("pub-open").first().click();
+  await expect.poll(() => page.evaluate(() => (window as any).__publish.opened)).toEqual(["https://developers.facebook.com/"]);
   await page.getByTestId("pub-net-x").click();
   await expect(page.getByTestId("pub-disabled")).toContainText("cobra");
   await page.getByRole("button", { name: "Cerrar", exact: true }).click();
@@ -85,8 +88,43 @@ test("YouTube pide video, título y público infantil, y empieza en privado", as
   await expect(page.getByTestId("pub-send")).toBeDisabled();
   await page.getByTestId("pub-video").setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("video de prueba") });
   await expect(page.getByTestId("pub-send")).toBeDisabled();
-  await page.getByTestId("pub-kids-no").check();
+  await expect(page.getByRole("radiogroup").getByRole("radio", { checked: true })).toHaveCount(0);
+  await page.getByTestId("pub-kids-no").click();
   await page.getByTestId("pub-send").click();
   await expect(page.getByTestId("pub-done")).toBeVisible();
   expect((await sends(page))[0].content).toMatchObject({ privacy: "private", made_for_kids: false, video: "s1" });
+});
+
+test("Instagram deja las imágenes para el paquete manual y LinkedIn se conecta con un token", async ({ page }) => {
+  await scheduled(page);
+  await page.getByTestId("cal-accounts").click();
+  await page.getByTestId("pub-net-instagram").click();
+  await page.getByTestId("pub-fb-token").fill("EAAtoken-de-prueba-largo-123456");
+  await page.getByTestId("pub-fb-pages").click();
+  await page.getByTestId("pub-fb-page").click();
+  await expect(page.getByTestId("pub-account")).toContainText("@marea");
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await page.getByTestId("cal-publish").click();
+  await expect(page.getByTestId("pub-manual")).toBeVisible();
+  await expect(page.getByTestId("pub-send")).toBeDisabled();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByTestId("cal-accounts").click();
+  await page.getByTestId("pub-net-linkedin").click();
+  await page.getByTestId("pub-fb-token").fill("AQtoken-de-prueba-largo-123456");
+  await page.getByTestId("pub-li-connect").click();
+  await expect(page.getByTestId("pub-account")).toContainText("Dani");
+});
+
+test.describe("en la tablet", () => {
+  test.use({
+    userAgent: "Mozilla/5.0 (Linux; Android 15; SM-X910) AppleWebKit/537.36 Chrome/130 Safari/537.36",
+    hasTouch: true,
+    viewport: { width: 1480, height: 924 },
+  });
+  test("no ofrece publicar directo y explica por qué", async ({ page }) => {
+    await scheduled(page);
+    await expect(page.getByTestId("pub-unavailable")).toContainText("Mac y Windows");
+    await expect(page.getByTestId("cal-publish")).toHaveCount(0);
+    await expect(page.getByTestId("cal-accounts")).toHaveCount(0);
+  });
 });

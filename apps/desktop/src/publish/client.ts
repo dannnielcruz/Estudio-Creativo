@@ -26,11 +26,14 @@ async function call<T>(cmd: string, args?: Record<string, unknown> | Uint8Array)
 }
 
 export const api = {
+  open: (url: string) => call<void>("publish_open", { url }),
   status: () => call<NetworkStatus[]>("publish_status"),
   stage: (bytes: Uint8Array) => call<string>("publish_stage", bytes),
   send: (network: NetworkId, post: string, content: PublishContent, notThere: boolean) => call<Outcome>("publish_send", { network, post, content, notThere }),
   facebookPages: (token: string) => call<{ id: string; name: string }[]>("publish_facebook_pages", { token }),
   facebookConnect: (token: string, page: string) => call<Connection>("publish_facebook_connect", { token, page }),
+  instagramConnect: (token: string, page: string) => call<Connection>("publish_instagram_connect", { token, page }),
+  linkedinConnect: (token: string) => call<Connection>("publish_linkedin_connect", { token }),
   youtubeConnect: (clientId: string, clientSecret: string) => call<Connection>("publish_youtube_connect", { clientId, clientSecret }),
   cancelConnect: () => call<void>("publish_cancel_connect"),
   test: (network: NetworkId) => call<Connection>("publish_test", { network }),
@@ -59,6 +62,9 @@ export const usePublish = create<PublishState>((set) => ({
 export const expiryWarning = (n: NetworkStatus): string | null => {
   const d = n.expires_in_days;
   if (d === null || !n.account) return null;
-  if (d < 0) return `El permiso de ${n.label} venció. Vuelve a conectar la cuenta.`;
-  return `El permiso de ${n.label} vence ${d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`}. Vuelve a conectar la cuenta.`;
+  const when = d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`;
+  // El token de página no vence; lo que Meta puede cortar es el acceso a datos, 90 días después.
+  if (n.network === "facebook" || n.network === "instagram")
+    return d < 0 ? `Puede que Meta ya haya cortado el acceso de ${n.label}. Vuelve a conectar la cuenta.` : `Meta puede cortar el acceso de ${n.label} ${when}. Vuelve a conectar la cuenta para renovarlo.`;
+  return d < 0 ? `El permiso de ${n.label} venció. Vuelve a conectar la cuenta.` : `El permiso de ${n.label} vence ${when}. Vuelve a conectar la cuenta.`;
 };

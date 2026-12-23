@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { postCaptionFile, postTitle, updateProfilePost, visiblePosts, type ProfilePost, type StudioDocument } from "@estudio/document";
 import { useApp } from "../store";
-import { postImages } from "../content/calendarActions";
+import { exportPackage, postImages } from "../content/calendarActions";
 import { api, expiryWarning, usePublish, type NetworkId, type Outcome, type PublishError } from "./client";
 
 const PRIVACY = [["private", "Privado (solo tú)"], ["unlisted", "No listado (quien tenga el enlace)"], ["public", "Público"]] as const;
@@ -25,6 +25,8 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
   const [error, setError] = useState<PublishError | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const needsVideo = net?.network === "youtube" || post.kind === "reel";
+  // Instagram pide las imágenes desde una dirección pública: sin alojamiento, van a mano.
+  const manual = net?.network === "instagram" && post.kind !== "reel";
   // YouTube empieza en privado hasta comprobar una primera subida.
   const visibility = privacy ?? (net?.first_upload ? "private" : "public");
 
@@ -46,7 +48,7 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
     </>
   );
 
-  const ready = (needsVideo ? !!video : !!images?.length) && (net.network !== "youtube" || (!!title.trim() && kids !== null));
+  const ready = !manual && (needsVideo ? !!video : !!images?.length) && (net.network !== "youtube" || (!!title.trim() && kids !== null));
   const send = async (notThere: boolean) => {
     setBusy(true); setError(null);
     try {
@@ -62,7 +64,7 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
   };
 
   if (outcome?.kind === "published") return (
-    <div data-testid="pub-done">
+    <div className="pub-confirm" data-testid="pub-done">
       <p className="pub-ok" role="status">{outcome.already ? "Ya estaba publicada: no se envió otra vez." : `Publicada en ${net.label}.`}</p>
       {outcome.url && <p className="pub-copy"><code>{outcome.url}</code><button className="btn sm" onClick={() => void navigator.clipboard.writeText(outcome.url!)}>Copiar</button></p>}
       {!outcome.already && net.network === "youtube" && visibility === "private" && <p className="hint">Revisa en YouTube Studio que el video esté completo y en privado. Desde ahí puedes hacerlo público.</p>}
@@ -70,7 +72,7 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
     </div>
   );
   if (outcome?.kind === "unknown") return (
-    <div data-testid="pub-unknown">
+    <div className="pub-confirm" data-testid="pub-unknown">
       <p className="cal-warn" role="alert">{outcome.message}</p>
       <p className="hint">Mira tu cuenta de {net.label} antes de decidir. Estudio no la vuelve a enviar por su cuenta.</p>
       <div className="modal-actions">
@@ -93,6 +95,8 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
         <dt>Cuándo</dt><dd>Ahora mismo</dd>
       </dl>
       {expiryWarning(net) && <p className="cal-warn">{expiryWarning(net)}</p>}
+      {manual && <div className="pub-off" data-testid="pub-manual"><p>Instagram solo recibe imágenes desde una dirección pública. Exporta el paquete y súbelas desde la app.</p>
+        <button className="btn primary" onClick={() => { usePublish.getState().close(); void exportPackage(post.id); }}>Exportar paquete para publicar</button></div>}
       {needsVideo ? (
         <div className="ct-area"><span>Video exportado desde Video (MP4)</span>
           <label className="btn pub-file">{video ? video.name : "Elegir video"}<input type="file" className="pub-file-input" accept="video/mp4,video/quicktime,video/webm" data-testid="pub-video" disabled={busy} onChange={(e) => setVideo(e.target.files?.[0] ?? null)} /></label>
@@ -106,10 +110,12 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
         <label className="ct-area"><span>Título</span><input type="text" maxLength={100} value={title} data-testid="pub-title" disabled={busy} onChange={(e) => setTitle(e.target.value.replace(/[<>]/g, ""))} /></label>
         <label className="ct-area"><span>Quién puede verlo</span><select value={visibility} data-testid="pub-privacy" disabled={busy} onChange={(e) => setPrivacy(e.target.value)}>{PRIVACY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         {net.first_upload && <p className="hint small">Tu primera subida va en privado para que compruebes cómo quedó.</p>}
-        <fieldset className="pub-kids"><legend>¿Es contenido para niños? YouTube obliga a responder.</legend>
-          <label><input type="radio" name="kids" checked={kids === false} disabled={busy} data-testid="pub-kids-no" onChange={() => setKids(false)} />No</label>
-          <label><input type="radio" name="kids" checked={kids === true} disabled={busy} onChange={() => setKids(true)} />Sí</label>
-        </fieldset>
+        <div className="pub-kids">
+          <span id="pub-kids-q">¿Es contenido para niños? YouTube obliga a responder.</span>
+          <div className="seg sm" role="radiogroup" aria-labelledby="pub-kids-q">
+            {([[false, "No", "pub-kids-no"], [true, "Sí", "pub-kids-yes"]] as const).map(([v, label, id]) => <button key={id} role="radio" aria-checked={kids === v} className={kids === v ? "on" : ""} disabled={busy} data-testid={id} onClick={() => setKids(v)}>{label}</button>)}
+          </div>
+        </div>
       </>}
       <label className="ct-area"><span>Texto</span><textarea rows={4} maxLength={2200} value={message} data-testid="pub-message" disabled={busy} onChange={(e) => setMessage(e.target.value)} /></label>
       {error && <p className="cal-warn" role="alert" data-testid="pub-error">{error.message} {error.reauth && <button className="btn sm" onClick={() => { usePublish.getState().close(); usePublish.getState().openAccounts(net.network); }}>Reconectar</button>}</p>}

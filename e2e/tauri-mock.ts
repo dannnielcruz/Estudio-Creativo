@@ -94,14 +94,15 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
         sends: [] as any[],
         staged: 0,
         outcomes: [] as any[],
+        opened: [] as string[],
         expiresInDays: null as number | null,
       });
       const publishCmd = async (cmd: string, args: any) => {
         const nets = [
           ["facebook", "Facebook", true],
           ["youtube", "YouTube", true],
-          ["instagram", "Instagram", false],
-          ["linkedin", "LinkedIn", false],
+          ["instagram", "Instagram", true],
+          ["linkedin", "LinkedIn", true],
           ["tiktok", "TikTok", false],
           ["pinterest", "Pinterest", false],
           ["x", "X", false],
@@ -123,6 +124,13 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return [{ id: "P1", name: "Marea Estudio" }];
           case "publish_facebook_connect":
             return connect("facebook", "P1", "Marea Estudio");
+          case "publish_instagram_connect":
+            return connect("instagram", "IG1", "@marea");
+          case "publish_linkedin_connect":
+            return connect("linkedin", "abc", "Dani");
+          case "publish_open":
+            pub.opened.push(args.url);
+            return null;
           case "publish_youtube_connect":
             return connect("youtube", "C1", "Canal de Marea");
           case "publish_cancel_connect":

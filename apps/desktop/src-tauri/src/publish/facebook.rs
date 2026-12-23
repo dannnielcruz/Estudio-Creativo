@@ -36,7 +36,7 @@ async fn fetch_pages(p: &Publisher, token: &str) -> Result<Vec<FullPage>, String
     Ok(pages)
 }
 
-fn plain(e: SendError) -> String {
+pub(super) fn plain(e: SendError) -> String {
     match e {
         SendError::Failed(m) | SendError::Unsure(m) => m,
         SendError::Reauth => "Facebook no acepta ese token: venció o está incompleto. Genera uno nuevo.".into(),
@@ -55,14 +55,20 @@ async fn expiry(p: &Publisher, token: &str) -> Option<(i64, i64)> {
     Some((d["expires_at"].as_i64().unwrap_or(0), d["data_access_expires_at"].as_i64().unwrap_or(0)))
 }
 
-pub async fn connect(p: &Publisher, token: &str, page: &str) -> Result<Connection, String> {
+/// Token de la página (el que se guarda) y cuándo habrá que renovar el acceso.
+pub(super) async fn page_token(p: &Publisher, token: &str, page: &str) -> Result<(String, String, Option<i64>), String> {
     let found = fetch_pages(p, token).await?.into_iter().find(|f| f.page.id == page).ok_or("Esa página no está en el token.")?;
     let (expires, data_access) = expiry(p, token).await.unwrap_or((0, 0));
     if expires != 0 && expires - now_secs() < 2 * 86400 {
-        return Err("Ese token dura muy poco. Extiéndelo a 60 días (paso 5 de la guía) y pega el nuevo.".into());
+        return Err("Ese token dura muy poco. Amplíalo (último paso antes de pegar) y usa el nuevo.".into());
     }
-    let c = Connection { id: found.page.id, name: found.page.name, expires_at: (data_access > 0).then_some(data_access) };
-    p.store.set(&secret_name("facebook"), &found.token)?;
+    Ok((found.token, found.page.name, (data_access > 0).then_some(data_access)))
+}
+
+pub async fn connect(p: &Publisher, token: &str, page: &str) -> Result<Connection, String> {
+    let (page_token, name, expires_at) = page_token(p, token, page).await?;
+    let c = Connection { id: page.into(), name, expires_at };
+    p.store.set(&secret_name("facebook"), &page_token)?;
     p.set_connection("facebook", c.clone())?;
     Ok(c)
 }

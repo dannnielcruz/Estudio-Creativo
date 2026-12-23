@@ -8,7 +8,8 @@
 - Nada se publica sin confirmar cuenta, red, visibilidad y contenido.
 - `publicaciones.json` anota cada envío. Tras un corte se comprueba antes de repetir; si no se puede
   saber, se pregunta. En YouTube se retoma la misma sesión de subida, que no puede duplicar.
-- Facebook y YouTube primero; Instagram y LinkedIn después. TikTok, Pinterest y X quedan desactivadas.
+- Facebook, YouTube, Instagram (solo reels) y LinkedIn. TikTok, Pinterest y X quedan desactivadas.
+- Instagram y LinkedIn se conectan pegando un token: no se guarda ningún secreto de app.
 
 ## Consecuencias
 

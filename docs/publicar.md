@@ -3,10 +3,12 @@
 Calendario → elige una publicación → **Publicar ahora…**. Las cuentas se conectan en **Cuentas para
 publicar**, con una guía paso a paso dentro de la app. Decisiones en `docs/adr/0066-publicar-en-redes.md`.
 
-| Red               | Qué publica              | Permiso                                             |
-| ----------------- | ------------------------ | --------------------------------------------------- |
-| Facebook (página) | Foto, varias fotos, reel | Avisa 7 días antes de que venza el acceso a datos   |
-| YouTube           | Video                    | Con la app de Google en «prueba» vence a los 7 días |
+| Red               | Qué publica                                | Permiso                                             |
+| ----------------- | ------------------------------------------ | --------------------------------------------------- |
+| Facebook (página) | Foto, varias fotos, reel                   | Avisa 7 días antes de que venza el acceso a datos   |
+| YouTube           | Video                                      | Con la app de Google en «prueba» vence a los 7 días |
+| Instagram         | Reel (las imágenes, con el paquete manual) | Como Facebook                                       |
+| LinkedIn (perfil) | Foto, varias fotos, video                  | 60 días                                             |
 
 ## Política de privacidad para Meta
 

@@ -3,9 +3,11 @@
 //! * Los tokens viven en el llavero del sistema; la interfaz nunca los recibe.
 //! * Antes de cada envío se anota en `publicaciones.json`. Un reintento consulta primero qué pasó:
 //!   si ya salió no se repite, y si no se puede saber se le pregunta a la persona.
-//! * Instagram y LinkedIn llegan después; TikTok, Pinterest y X quedan desactivadas.
+//! * TikTok, Pinterest y X quedan desactivadas.
 
 mod facebook;
+mod instagram;
+mod linkedin;
 mod youtube;
 
 use std::collections::{HashMap, HashSet};
@@ -32,6 +34,9 @@ pub struct Endpoints {
     pub google_token: String,
     pub youtube_api: String,
     pub youtube_upload: String,
+    pub linkedin: String,
+    /// Pausa entre consultas mientras Instagram procesa un video.
+    pub poll: Duration,
 }
 
 impl Endpoints {
@@ -42,6 +47,8 @@ impl Endpoints {
             google_token: "https://oauth2.googleapis.com/token".into(),
             youtube_api: "https://www.googleapis.com/youtube/v3".into(),
             youtube_upload: "https://www.googleapis.com/upload/youtube/v3".into(),
+            linkedin: "https://api.linkedin.com".into(),
+            poll: Duration::from_secs(5),
         }
     }
 }
@@ -152,8 +159,8 @@ pub struct NetworkStatus {
 const NETWORKS: [(&str, &str, bool); 7] = [
     ("facebook", "Facebook", true),
     ("youtube", "YouTube", true),
-    ("instagram", "Instagram", false),
-    ("linkedin", "LinkedIn", false),
+    ("instagram", "Instagram", true),
+    ("linkedin", "LinkedIn", true),
     ("tiktok", "TikTok", false),
     ("pinterest", "Pinterest", false),
     ("x", "X", false),
@@ -293,7 +300,9 @@ impl Publisher {
             if e.committed && e.state != SendState::Failed && !not_there {
                 let check = match network {
                     "facebook" => facebook::check(self, e).await,
-                    _ => youtube::check(self, e).await,
+                    "instagram" => instagram::check(self, e).await,
+                    "youtube" => youtube::check(self, e).await,
+                    _ => Ok(Check::CantTell("No se sabe si el intento anterior llegó a publicarse. Míralo en tu perfil antes de enviarla otra vez.".into())),
                 };
                 match check.map_err(|e| self.message(network, e))? {
                     Check::Published(url) => {
@@ -310,12 +319,14 @@ impl Publisher {
         }
 
         // Una sesión de subida a medias se retoma; lo demás empieza de cero.
-        let resume = previous.filter(|_| !not_there).and_then(|e| e.handle.map(|h| (h, e.size)));
+        let resume = previous.filter(|_| !not_there).and_then(|e| e.handle.map(|h| (h, e.size, e.message)));
         self.update(&key, |e| *e = Entry { started_at: now_secs(), message: content.message.clone(), ..Entry::default() })?;
 
         let sent = match network {
             "facebook" => facebook::send(self, &key, &content).await,
-            _ => youtube::send(self, &key, &content, resume).await,
+            "instagram" => instagram::send(self, &key, &content, resume).await,
+            "linkedin" => linkedin::send(self, &key, &content).await,
+            _ => youtube::send(self, &key, &content, resume.map(|(h, size, _)| (h, size))).await,
         };
         match sent {
             Ok(url) => {
@@ -353,7 +364,7 @@ pub(crate) fn secret_name(network: &str) -> String {
 /// Mensaje de error de Meta y Google: `{"error": {"message": …}}`.
 pub(crate) fn api_message(body: &str) -> String {
     let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
-    let m = v["error"]["message"].as_str().or_else(|| v["error_description"].as_str()).unwrap_or("");
+    let m = v["error"]["message"].as_str().or_else(|| v["error_description"].as_str()).or_else(|| v["message"].as_str()).unwrap_or("");
     m.chars().take(300).collect()
 }
 
@@ -376,6 +387,16 @@ pub(crate) async fn read_json(r: Result<reqwest::Response, reqwest::Error>, publ
     Err(if status.is_server_error() { unsure(m) } else { SendError::Failed(m) })
 }
 
+/// Sitios a los que llevan las guías: la interfaz no puede abrir ninguna otra dirección.
+const GUIDE_HOSTS: [&str; 6] = ["developers.facebook.com", "console.cloud.google.com", "sites.google.com", "www.linkedin.com", "developer.linkedin.com", "www.instagram.com"];
+
+pub fn guide_url(raw: &str) -> Result<url::Url, String> {
+    url::Url::parse(raw)
+        .ok()
+        .filter(|u| u.scheme() == "https" && u.username().is_empty() && u.host_str().is_some_and(|h| GUIDE_HOSTS.contains(&h)))
+        .ok_or_else(|| "Esa dirección no es de una guía.".to_string())
+}
+
 // ---------------------------------------------------------------------------------------------
 // Comandos
 // ---------------------------------------------------------------------------------------------
@@ -389,6 +410,11 @@ pub fn init(app: &tauri::AppHandle) -> Result<Publisher, String> {
         open::that(u).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
     });
     Ok(Publisher::new(dir.join("publicaciones.json"), default_store(), Endpoints::real(), open_url))
+}
+
+#[tauri::command]
+pub fn publish_open(url: String) -> Result<(), String> {
+    open::that(guide_url(&url)?.as_str()).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
 }
 
 #[tauri::command]
@@ -419,6 +445,16 @@ pub async fn publish_facebook_connect(s: State<'_, Publisher>, token: String, pa
 }
 
 #[tauri::command]
+pub async fn publish_instagram_connect(s: State<'_, Publisher>, token: String, page: String) -> Result<Connection, String> {
+    instagram::connect(&s, token.trim(), &page).await
+}
+
+#[tauri::command]
+pub async fn publish_linkedin_connect(s: State<'_, Publisher>, token: String) -> Result<Connection, String> {
+    linkedin::connect(&s, token.trim()).await
+}
+
+#[tauri::command]
 pub async fn publish_youtube_connect(s: State<'_, Publisher>, client_id: String, client_secret: String) -> Result<Connection, String> {
     youtube::connect(&s, client_id.trim(), client_secret.trim()).await
 }
@@ -435,6 +471,8 @@ pub async fn publish_test(s: State<'_, Publisher>, network: String) -> Result<Co
     let r = match network.as_str() {
         "facebook" => facebook::test(&s).await,
         "youtube" => youtube::test(&s).await,
+        "instagram" => instagram::test(&s).await,
+        "linkedin" => linkedin::test(&s).await,
         _ => return Err("La publicación en esa red está desactivada.".into()),
     };
     r.map_err(|e| s.message(&network, e))

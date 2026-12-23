@@ -158,7 +158,7 @@ pub fn samples(bytes: &[u8]) -> Result<Vec<f32>, String> {
     if !bytes.len().is_multiple_of(4) || bytes.len() / 4 > MAX_SAMPLES || bytes.is_empty() {
         return Err("Audio no válido.".into());
     }
-    Ok(bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
+    Ok(bytes.as_chunks::<4>().0.iter().map(|&b| f32::from_le_bytes(b)).collect())
 }
 
 /// Quita marcas que no son palabras habladas («[MÚSICA]», «(risas)», «♪»).

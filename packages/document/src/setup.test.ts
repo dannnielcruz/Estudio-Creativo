@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FILE_VERSION, NTSC_23976, NTSC_2997, NTSC_5994, buildProject, createDocument, fpsLabel, fpsRational, formatTimecode, frameCountFor, frameTime, marginGuides,
-  openProject, pxToUnit, setJpegDensity, setPngDensity, unitToPx, writeProjectPackage, serializeDocument, parseDocument, encodeApng, type ProjectSpec,
+  openProject, pxToUnit, PRESET_GROUPS, formatById, deviceById, setJpegDensity, setPngDensity, unitToPx, writeProjectPackage, serializeDocument, parseDocument, encodeApng, type ProjectSpec,
 } from "./index";
 
 const spec = (p: Partial<ProjectSpec>): ProjectSpec => ({
@@ -111,7 +111,7 @@ describe("crear proyecto", () => {
     const car = buildProject(spec({ workspace: "contenido", content: { ...spec({}).content, kind: "carousel", formatId: "ig-carousel", slides: 4 } }));
     expect(car.artboards).toHaveLength(4);
     expect(car.content!.carousels[0].slideIds).toHaveLength(4);
-    const icon = buildProject(spec({ workspace: "contenido", content: { ...spec({}).content, kind: "icon", iconTemplate: "app-ios" } }));
+    const icon = buildProject(spec({ workspace: "contenido", width: 1024, height: 1024, content: { ...spec({}).content, kind: "icon", iconTemplate: "app-ios" } }));
     expect(icon.content!.icons).toHaveLength(1);
     expect(icon.width).toBe(1024);
     const doc = buildProject(spec({ workspace: "contenido", width: 794, height: 1123, content: { ...spec({}).content, kind: "document", pages: 5 } }));
@@ -137,5 +137,35 @@ describe("proyectos anteriores", () => {
     const legacy = parseDocument(serializeDocument(old));
     expect(legacy.setup).toBeUndefined();
     expect(FILE_VERSION).toBe(36);
+  });
+});
+
+describe("medidas y Contenido personalizado", () => {
+  it("cada medida de redes y dispositivos coincide en todos los modos", () => {
+    const by = (id: string) => PRESET_GROUPS.flatMap((g) => g.presets).find((p) => p.id === id)!;
+    for (const [preset, format] of [["ig-post", "ig-post"], ["ig-square", "ig-square"], ["story", "ig-story"], ["yt-thumb", "yt-thumb"], ["fb-cover", "fb-cover"], ["linkedin", "li-post"], ["x-post", "x-post"], ["og", "fb-post"]])
+      expect([by(preset).width, by(preset).height]).toEqual([formatById(format)!.width, formatById(format)!.height]);
+    for (const [preset, device] of [["web-desktop", "desktop"], ["web-hd", "desktop-hd"], ["web-tablet", "ipad-pro-11"], ["iphone", "iphone-18-pro"], ["android", "android-compact"], ["ipad", "ipad"]])
+      expect([by(preset).width, by(preset).height]).toEqual([deviceById(device)!.w, deviceById(device)!.h]);
+  });
+
+  const contenido = (content: object, width: number, height: number) => {
+    const base = spec({ workspace: "contenido", width, height });
+    return buildProject({ ...base, content: { ...base.content, ...content } });
+  };
+
+  it("publicación, carrusel e ícono respetan el tamaño elegido", () => {
+    expect(contenido({ kind: "post" }, 900, 700).artboards[0]).toMatchObject({ width: 900, height: 700, name: "Publicación" });
+    const car = contenido({ kind: "carousel", formatId: "ig-carousel", slides: 3 }, 1000, 800);
+    expect(car.artboards.map((a) => [a.width, a.height])).toEqual([[1000, 800], [1000, 800], [1000, 800]]);
+    expect(contenido({ kind: "icon" }, 512, 512).artboards[0]).toMatchObject({ width: 512, height: 512 });
+  });
+
+  it("el fondo elegido repinta o quita la capa de la plantilla", () => {
+    const car = contenido({ kind: "carousel", formatId: "ig-carousel", slides: 3, fill: "#000000" }, 1080, 1350);
+    expect(car.layers.filter((l) => l.name === "Fondo").map((l) => (l as { fill: string }).fill)).toEqual(["#000000", "#000000", "#000000"]);
+    const clear = contenido({ kind: "icon", fill: null }, 1024, 1024);
+    expect(clear.background).toBeNull();
+    expect(clear.layers.some((l) => l.name === "Fondo")).toBe(false);
   });
 });

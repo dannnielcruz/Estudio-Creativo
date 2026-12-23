@@ -1,15 +1,22 @@
+import { formatById } from "./content/formats";
+import { deviceById } from "./ui/devices";
+
 export interface Preset { id: string; name: string; width: number; height: number; note?: string }
 export interface PresetGroup { id: "social" | "photo" | "web" | "app" | "print" | "video"; label: string; presets: Preset[] }
 
+// Las medidas de redes y de dispositivos salen de una sola lista cada una, para que ningún modo las contradiga.
+const social = (id: string, formatId: string, name: string, note?: string): Preset => { const f = formatById(formatId)!; return { id, name, width: f.width, height: f.height, ...(note ? { note } : {}) }; };
+const device = (id: string, deviceId: string, name: string): Preset => { const d = deviceById(deviceId)!; return { id, name, width: d.w, height: d.h }; };
+
 export const PRESET_GROUPS: PresetGroup[] = [
   { id: "social", label: "Redes sociales", presets: [
-    { id: "ig-post", name: "Post de Instagram", width: 1080, height: 1350, note: "4:5" },
-    { id: "ig-square", name: "Post cuadrado", width: 1080, height: 1080, note: "1:1" },
-    { id: "story", name: "Historia / Reel / TikTok", width: 1080, height: 1920, note: "9:16" },
-    { id: "yt-thumb", name: "Miniatura de YouTube", width: 1280, height: 720, note: "16:9" },
-    { id: "fb-cover", name: "Portada de Facebook", width: 1640, height: 624 },
-    { id: "linkedin", name: "Publicación de LinkedIn", width: 1200, height: 627 },
-    { id: "x-post", name: "Imagen para X", width: 1600, height: 900 },
+    social("ig-post", "ig-post", "Post de Instagram", "4:5"),
+    social("ig-square", "ig-square", "Post cuadrado", "1:1"),
+    social("story", "ig-story", "Historia / Reel / TikTok", "9:16"),
+    social("yt-thumb", "yt-thumb", "Miniatura de YouTube", "16:9"),
+    social("fb-cover", "fb-cover", "Portada de Facebook"),
+    social("linkedin", "li-post", "Publicación de LinkedIn"),
+    social("x-post", "x-post", "Imagen para X"),
   ]},
   { id: "photo", label: "Foto", presets: [
     { id: "photo-4x6", name: "Foto 10×15 cm", width: 1181, height: 1772, note: "300 ppp" },
@@ -19,16 +26,16 @@ export const PRESET_GROUPS: PresetGroup[] = [
     { id: "photo-12mp", name: "Celular 12 MP", width: 4032, height: 3024, note: "4:3" },
   ]},
   { id: "web", label: "Web", presets: [
-    { id: "web-desktop", name: "Escritorio", width: 1440, height: 900 },
-    { id: "web-hd", name: "Full HD", width: 1920, height: 1080 },
-    { id: "web-tablet", name: "Tablet", width: 834, height: 1194 },
-    { id: "og", name: "Imagen para compartir (OG)", width: 1200, height: 630 },
+    device("web-desktop", "desktop", "Escritorio"),
+    device("web-hd", "desktop-hd", "Full HD"),
+    device("web-tablet", "ipad-pro-11", "Tablet"),
+    social("og", "fb-post", "Imagen para compartir (OG)"),
     { id: "banner", name: "Banner", width: 1920, height: 600 },
   ]},
   { id: "app", label: "App", presets: [
-    { id: "iphone", name: "iPhone", width: 402, height: 874 },
-    { id: "android", name: "Android", width: 360, height: 800 },
-    { id: "ipad", name: "iPad", width: 820, height: 1180 },
+    device("iphone", "iphone-18-pro", "iPhone"),
+    device("android", "android-compact", "Android"),
+    device("ipad", "ipad", "iPad"),
     { id: "icon", name: "Ícono de app", width: 1024, height: 1024 },
   ]},
   { id: "print", label: "Impresión", presets: [

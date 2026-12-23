@@ -45,15 +45,18 @@ export function defaultSpec(workspace: ProjectKind): ProjectSpec {
 /** Cambia el tipo de contenido y ajusta el tamaño que le corresponde. */
 export function withContent(s: ProjectSpec, patch: Partial<ProjectSpec["content"]>): ProjectSpec {
   const content = { ...s.content, ...patch };
-  if (content.kind === "carousel" && formatById(content.formatId)?.kind !== "post") content.formatId = "ig-carousel";
+  const toCarousel = patch.kind === "carousel" && s.content.kind !== "carousel";
+  if (content.kind === "carousel" && (toCarousel || formatById(content.formatId)?.kind !== "post")) content.formatId = "ig-carousel";
+  if (content.kind === "post" && s.content.kind === "carousel" && content.formatId === "ig-carousel") content.formatId = "ig-post";
+  if (patch.kind !== undefined && patch.kind !== s.content.kind) delete content.fill;
   const next = { ...s, content };
+  // Cambiar solo láminas, páginas o fondo no debe deshacer el tamaño elegido.
+  if (s.content.kind === content.kind && patch.kind === undefined && patch.formatId === undefined && patch.iconTemplate === undefined && Object.keys(patch).length) return next;
   if (content.kind === "icon") {
     const t = iconTemplateById(content.iconTemplate)!;
     return { ...next, width: t.size, height: t.size, unit: "px", dpi: 72, keepDpi: false };
   }
   if (content.kind === "document") {
-    // Cambiar solo las páginas no debe deshacer el tamaño elegido.
-    if (s.content.kind === "document" && patch.kind === undefined) return next;
     return { ...next, width: 794, height: 1123, unit: "mm", dpi: 96, keepDpi: true };
   }
   const f = formatById(content.formatId)!;

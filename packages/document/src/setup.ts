@@ -9,7 +9,7 @@ import { newComposition } from "./motion";
 import { normalizeFps } from "./timebase";
 import { MAX_GUIDES } from "./guides";
 import { createUiData, newGrid, updateNode, addScreen, brandPalette, hex2hsl, hsl2hex, type Harmony } from "./ui";
-import { DEFAULT_BRAND, createCarousel, createIconProject, addBookPage, formatById, iconTemplateById, platformLabel, setBrandPalette } from "./content";
+import { DEFAULT_BRAND, createCarousel, createIconProject, addBookPage, formatById, iconTemplateById, platformLabel, setBrandPalette, textOn } from "./content";
 import { setColorMode } from "./cmyk";
 import type { Artboard, DocGuide, DocSetup, DocUnit, StudioDocument } from "./types";
 
@@ -100,7 +100,7 @@ export interface ProjectSpec {
   /** Mesas de trabajo (Vector). */
   artboards: number;
   ui: { deviceId: string | null; screens: number; columns: number; gutter: number; margin: number };
-  content: { kind: ContentKind; formatId: string; slides: number; iconTemplate: string; pages: number };
+  content: { kind: ContentKind; formatId: string; slides: number; iconTemplate: string; pages: number; /** Fondo de carrusel e ícono; sin valor = colores de la plantilla. */ fill?: string | null };
   brand: { base: string; harmony: Harmony; heading: string; body: string };
 }
 
@@ -108,6 +108,25 @@ const count = (v: number, max: number) => Math.max(1, Math.min(max, Math.round(v
 /** Modos cuyo resultado puede ir a imprenta: admiten CMYK, sangrado y márgenes. */
 export const isPrintable = (s: Pick<ProjectSpec, "workspace" | "content">) =>
   s.workspace === "foto" || s.workspace === "vector" || (s.workspace === "contenido" && s.content.kind === "document");
+
+/**
+ * Fondo elegido para carrusel e ícono, que nacen con una capa «Fondo» de la plantilla: se repinta esa capa (o se quita
+ * si es transparente) y el texto pasa a un color que se lea. `undefined` deja los colores de la marca.
+ */
+function paintBackground(doc: StudioDocument, fill: string | null | undefined): StudioDocument {
+  if (fill === undefined) return doc;
+  if (!doc.layers.some((l) => l.name === "Fondo")) return { ...doc, background: fill };
+  if (fill === null) return { ...doc, background: null, layers: doc.layers.filter((l) => l.name !== "Fondo") };
+  const ink = textOn(fill);
+  return {
+    ...doc,
+    layers: doc.layers.map((l) => {
+      if (l.name === "Fondo") return { ...l, fill } as typeof l;
+      if (l.kind === "text" && l.name !== "Llamada a la acción") return { ...l, color: ink };
+      return l.name === "Forma" ? ({ ...l, fill: ink } as typeof l) : l;
+    }),
+  };
+}
 
 export function buildProject(spec: ProjectSpec): StudioDocument {
   const ws = spec.workspace;
@@ -140,14 +159,18 @@ export function buildProject(spec: ProjectSpec): StudioDocument {
 
   if (ws === "contenido") {
     const c = spec.content;
+    const size = { width: doc.width, height: doc.height };
     if (c.kind === "icon") {
       const t = iconTemplateById(c.iconTemplate);
-      if (t) doc = createIconProject(doc, t.id, spec.name.trim() || undefined).doc;
+      if (t) doc = paintBackground(createIconProject(doc, t.id, spec.name.trim() || undefined, size.width).doc, c.fill);
     } else if (c.kind === "carousel") {
-      doc = createCarousel(doc, { formatId: c.formatId, slides: c.slides }).doc;
+      doc = paintBackground(createCarousel(doc, { formatId: c.formatId, slides: c.slides, size }).doc, c.fill);
     } else if (c.kind === "post") {
       const f = formatById(c.formatId);
-      if (f) doc = { ...doc, width: f.width, height: f.height, artboards: [{ ...doc.artboards[0], name: `${platformLabel(f.platform)} · ${f.name}`, width: f.width, height: f.height }] };
+      if (f) {
+        const name = f.width === size.width && f.height === size.height ? `${platformLabel(f.platform)} · ${f.name}` : "Publicación";
+        doc = { ...doc, artboards: [{ ...doc.artboards[0], name, ...size }] };
+      }
     } else {
       doc = { ...doc, artboards: [{ ...doc.artboards[0], name: "Página 1" }] };
       for (let i = 1; i < count(c.pages, 200); i++) doc = addBookPage(doc).doc;

@@ -30,7 +30,7 @@ export const SOCIAL_FORMATS: SocialFormat[] = [
     avoid: [{ label: "Botones laterales", x: 0.84, y: 0.45, width: 0.16, height: 0.4 }, { label: "Descripción y música", x: 0, y: 0.78, width: 1, height: 0.22 }] },
   { id: "fb-post", platform: "facebook", name: "Publicación", width: 1200, height: 630, kind: "post", safe: inset(0.06, 0.06), avoid: [] },
   { id: "fb-story", platform: "facebook", name: "Historia", width: 1080, height: 1920, kind: "story", safe: inset(0.14, 0.06, 0.2), avoid: STORY_AVOID },
-  { id: "fb-cover", platform: "facebook", name: "Portada de página", width: 1640, height: 924, kind: "cover", safe: inset(0.12, 0.12), avoid: [], note: "En el celular se muestra centrada y recortada." },
+  { id: "fb-cover", platform: "facebook", name: "Portada de página", width: 1702, height: 630, kind: "cover", safe: inset(0.06, 0.18), avoid: [], note: "Doble de 851×315, la medida que pide Facebook. En el celular se recortan los lados." },
   { id: "li-post", platform: "linkedin", name: "Publicación", width: 1200, height: 627, kind: "post", safe: inset(0.07, 0.06), avoid: [] },
   { id: "li-banner", platform: "linkedin", name: "Banner de perfil", width: 1584, height: 396, kind: "banner", safe: inset(0.12, 0.05),
     avoid: [{ label: "Foto de perfil", x: 0.02, y: 0.3, width: 0.2, height: 0.7 }] },

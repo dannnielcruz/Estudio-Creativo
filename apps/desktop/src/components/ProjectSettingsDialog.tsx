@@ -90,7 +90,7 @@ function Dialog() {
             {oneCanvas ? <SizeFields width={f.width} height={f.height} unit={f.unit} dpi={f.dpi} units onSize={(width, height) => set({ width, height })} onUnit={(unit) => set({ unit })} />
               : <p className="hint np-field wide">Este proyecto tiene varias mesas o pantallas: el tamaño de cada una se cambia en su modo.</p>}
             <Field label="Resolución"><Num label="Resolución en píxeles por pulgada" testid="ps-dpi" value={f.dpi} min={1} max={2400} suffix="ppp" onChange={(dpi) => set({ dpi, dpiTouched: true })} /></Field>
-            <Background value={f.background} onChange={(background) => set({ background })} />
+            <Background value={f.background} onChange={(background) => set({ background: background ?? null })} />
             <Field label="Modo de color" wide><Segmented label="Modo de color" testid="ps-cmyk" value={f.cmyk ? 1 : 0} options={[[0, "RGB (pantalla)"], [1, "CMYK (imprenta)"]]} onChange={(v) => set({ cmyk: v === 1 })} /></Field>
           </Block>
           <Block title="Imprenta" scope="Todo el proyecto">
@@ -107,8 +107,8 @@ function Dialog() {
           </Block>
         </div>
         <div className="modal-actions">
-          <button className="btn primary" data-testid="ps-ok" onClick={ok}>Aplicar</button>
           <button className="btn" onClick={close}>Cancelar</button>
+          <button className="btn primary" data-testid="ps-ok" onClick={ok}>Aplicar</button>
         </div>
       </div>
     </div>,

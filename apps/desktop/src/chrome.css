@@ -460,6 +460,16 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .np-summary { flex: 1 1 220px; margin: 0; font-weight: var(--fw-semibold); }
 .np-save-form { display: flex; gap: var(--sp-2); }
 .modal.project-settings { width: min(560px, 100%); }
+/* Formularios largos: fondo liso, para que el lienzo de detrás no cruce los campos. */
+.modal.newproj, .modal.project-settings { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.np-auto { height: var(--h-md); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--surface); font-weight: var(--fw-semibold); }
+.np-auto.on { box-shadow: 0 0 0 2px var(--accent); }
+.app[data-input="touch"] .np-auto { min-height: 48px; }
+/* Tablet en vertical: los ocho modos en dos filas iguales. */
+@media (orientation: portrait) and (min-width: 861px) {
+  .np-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .np-mode { justify-content: center; }
+}
 .project-settings .np-details { flex: 1; }
 .app[data-input="touch"] .np-mode, .app[data-input="touch"] .np-dot, .app[data-input="touch"] .np-pro-head { min-height: 48px; }
 .app[data-input="touch"] .np-dot { width: 48px; }

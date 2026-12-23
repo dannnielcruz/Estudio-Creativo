@@ -178,3 +178,25 @@ test("Video a 29,97 fps con audio mono de 44,1 kHz: el archivo exportado cuadra 
   expect(out.rate).toBe(out.codec === "opus" ? 48000 : 44100); // Opus (sin AAC en el equipo) siempre trabaja a 48 kHz
   expect(errors).toEqual([]);
 });
+
+test("Contenido: medidas, orientación y fondo propios en publicación e ícono", async ({ page }) => {
+  const errors = await openDialog(page);
+  await page.getByTestId("np-mode-contenido").click();
+  await page.getByTestId("np-w").fill("900");
+  await page.getByTestId("np-h").fill("600");
+  await page.getByTestId("np-portrait").click();
+  await page.getByTestId("np-bg-black").click();
+  await page.getByTestId("np-create").click();
+  let d = await doc(page);
+  expect([d.artboards[0].width, d.artboards[0].height, d.background]).toEqual([600, 900, "#000000"]);
+
+  await page.locator("header.topbar .brand").click();
+  await page.getByTestId("home-create-open").click();
+  await page.getByTestId("np-mode-contenido").click();
+  await page.getByTestId("np-kind-icon").click();
+  await page.getByTestId("np-side").fill("512");
+  await page.getByTestId("np-create").click();
+  d = await doc(page);
+  expect([d.artboards[0].width, d.artboards[0].height]).toEqual([512, 512]);
+  expect(errors).toEqual([]);
+});

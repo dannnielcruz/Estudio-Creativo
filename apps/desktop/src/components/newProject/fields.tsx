@@ -65,19 +65,21 @@ export function SizeFields({ width, height, unit, dpi, units, onSize, onUnit }: 
   );
 }
 
-export function Background({ value, onChange }: { value: string | null; onChange(v: string | null): void }) {
-  const kind = value === null ? "transparent" : value === "#ffffff" ? "white" : value === "#000000" ? "black" : "color";
-  const dot = (id: string, label: string, v: string | null, cls: string) => (
+/** `auto` añade una opción «sin elegir» (valor `undefined`): los colores que trae la plantilla o la marca. */
+export function Background({ value, onChange, auto }: { value: string | null | undefined; onChange(v: string | null | undefined): void; auto?: string }) {
+  const kind = value === undefined ? "auto" : value === null ? "transparent" : value === "#ffffff" ? "white" : value === "#000000" ? "black" : "color";
+  const dot = (id: string, label: string, v: string | null | undefined, cls: string) => (
     <button type="button" className={"np-dot" + (kind === id ? " on" : "")} role="radio" aria-checked={kind === id} aria-label={label} title={label} data-testid={`np-bg-${id}`} onClick={() => onChange(v)}><i className={cls} /></button>
   );
   return (
     <Field label="Fondo" wide>
       <span className="np-dots" role="radiogroup" aria-label="Fondo">
+        {auto && <button type="button" className={"np-auto" + (kind === "auto" ? " on" : "")} role="radio" aria-checked={kind === "auto"} data-testid="np-bg-auto" onClick={() => onChange(undefined)}>{auto}</button>}
         {dot("white", "Blanco", "#ffffff", "np-white")}
         {dot("black", "Negro", "#000000", "np-black")}
         {dot("transparent", "Transparente", null, "np-checker")}
       </span>
-      <span className={"np-bg-color" + (kind === "color" ? " on" : "")} data-testid="np-bg-color"><ColorControl label="Color de fondo" value={value ?? "#ffffff"} onChange={onChange} /></span>
+      <span className={"np-bg-color" + (kind === "color" ? " on" : "")} data-testid="np-bg-color"><ColorControl label="Color de fondo" value={value || "#ffffff"} onChange={onChange} /></span>
     </Field>
   );
 }

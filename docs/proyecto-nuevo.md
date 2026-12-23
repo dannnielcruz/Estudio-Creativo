@@ -32,3 +32,5 @@ Además: nombre, recientes y preajustes propios (se guardan en este equipo).
 Todo lo del proyecto se cambia después en **Ajustes del proyecto** (botón junto al nombre, ☰ en tablet, o el buscador).
 
 Fuera a propósito: ver [brechas](brechas.md). La duración en Video sale de los clips.
+
+Las medidas de redes salen de `content/formats.ts` y las de dispositivos de `ui/devices.ts`. La portada de Facebook es 1702 × 630, el doble de los [851 × 315 que pide Facebook](https://www.facebook.com/help/125379114252045).

@@ -71,7 +71,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
   const tooBig = spec.width * q > 16384.5 || spec.height * q > 16384.5;
   const printable = isPrintable(spec);
   const doc = ws === "contenido" && spec.content.kind === "document";
-  const hasSize = ws === "foto" || ws === "vector" || ws === "video" || ws === "motion" || doc || (ws === "revelado" && !photos.length);
+  const hasSize = ws === "foto" || ws === "vector" || ws === "video" || ws === "motion" || ws === "contenido" || (ws === "revelado" && !photos.length);
   const units = ws === "foto" || ws === "vector" || ws === "revelado" || doc;
 
   const label = spec.name.trim() || (presetId ? presetById(presetId)?.name : undefined) || "Sin título";
@@ -124,6 +124,8 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
   };
 
   const size = (w: number, h: number) => custom({ width: w, height: h });
+  const icon = ws === "contenido" && spec.content.kind === "icon";
+  const fill = (v: string | null | undefined) => set({ content: { ...spec.content, fill: v } });
   const colorSet = (
     <Field label="Modo de color" wide>
       <span className="seg sm np-seg" role="radiogroup" aria-label="Modo de color">
@@ -211,7 +213,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
                   <div key={pl.id} className="np-group">
                     <h4>{pl.label}</h4>
                     <div className="np-sizes">
-                      {list.map((f) => <PresetCard key={f.id} testid={`np-format-${f.id}`} on={spec.content.formatId === f.id} title={f.name} sub={`${f.width} × ${f.height}`} w={f.width} h={f.height} onClick={() => setSpec((s) => withContent(s, { formatId: f.id }))} />)}
+                      {list.map((f) => <PresetCard key={f.id} testid={`np-format-${f.id}`} on={spec.content.formatId === f.id && spec.width === f.width && spec.height === f.height} title={f.name} sub={`${f.width} × ${f.height}`} w={f.width} h={f.height} onClick={() => setSpec((s) => withContent(s, { formatId: f.id }))} />)}
                     </div>
                   </div>
                 );
@@ -252,10 +254,14 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
             )}
 
             {hasSize && (
-              <Block title={ws === "video" || ws === "motion" ? "Imagen" : doc ? "Página" : "Tamaño"} scope="Todo el proyecto">
-                <SizeFields width={spec.width} height={spec.height} unit={units ? spec.unit : "px"} dpi={spec.dpi} units={units} onSize={size} onUnit={(unit) => set({ unit })} />
+              <Block title={ws === "video" || ws === "motion" ? "Imagen" : doc ? "Página" : "Tamaño"} scope={ws === "contenido" && !doc ? "Contenido" : "Todo el proyecto"}>
+                {icon
+                  ? <Field label="Lado (es cuadrado)"><Num label="Lado del ícono" testid="np-side" value={spec.width} min={64} max={4096} suffix="px" onChange={(v) => size(Math.round(v), Math.round(v))} /></Field>
+                  : <SizeFields width={spec.width} height={spec.height} unit={units ? spec.unit : "px"} dpi={spec.dpi} units={units} onSize={size} onUnit={(unit) => set({ unit })} />}
                 {units && resolution}
-                {(ws === "foto" || ws === "vector" || ws === "motion" || doc) && <Background value={spec.background} onChange={(background) => set({ background })} />}
+                {(ws === "foto" || ws === "vector" || ws === "motion" || doc || (ws === "contenido" && spec.content.kind === "post")) && <Background value={spec.background} onChange={(background) => set({ background: background ?? null })} />}
+                {icon && <Background value={spec.content.fill} auto="De la marca" onChange={fill} />}
+                {ws === "contenido" && spec.content.kind === "carousel" && <Background value={spec.content.fill} auto="De la plantilla" onChange={fill} />}
                 {printable && colorSet}
               </Block>
             )}
@@ -278,7 +284,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
                 <Block title="Pantallas" scope="UI / Web">
                   <SizeFields width={spec.width} height={spec.height} unit="px" dpi={72} units={false} onUnit={() => {}} onSize={(w, h) => set({ width: w, height: h, ui: { ...spec.ui, deviceId: (() => { const d = deviceById(spec.ui.deviceId ?? undefined); return d && ((d.w === w && d.h === h) || (d.w === h && d.h === w)) ? d.id : null; })() } })} />
                   <Field label="Cuántas"><Num label="Cantidad de pantallas" testid="np-screens" value={spec.ui.screens} min={1} max={20} onChange={(v) => set({ ui: { ...spec.ui, screens: Math.round(v) } })} /></Field>
-                  <Background value={spec.background} onChange={(background) => set({ background })} />
+                  <Background value={spec.background} onChange={(background) => set({ background: background ?? null })} />
                 </Block>
                 <Block title="Retícula" scope="UI / Web">
                   <Field label="Columnas" wide><Segmented label="Columnas de la retícula" testid="np-columns" value={spec.ui.columns} options={[[0, "Sin retícula"], [4, "4"], [8, "8"], [12, "12"]]} onChange={(columns) => set({ ui: { ...spec.ui, columns } })} /></Field>

@@ -16,8 +16,8 @@ dedos mueven, acercan y giran solo con el lápiz lejos; opciones «Solo lápiz»
 | -------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | --------- |
 | Latencia y suavidad del trazo    | Canvas 2D en la WebView; puntos agrupados y retraso medido (sin predicción) | Android documenta predicción de movimiento y dibujo de baja latencia [9] | Usar los puntos agrupados (`getCoalescedEvents`), predicción y medir en la Tab | **1**     |
 | Curvas de presión                | Presión en tamaño y opacidad, curva de suave a firme (bloque 1)             | Procreate: curva de presión editable y por parámetro [1]                 | Presión a opacidad y flujo, curva editable, calibrar el S Pen                  | **1**     |
-| Alfa bloqueado                   | No                                                                          | Procreate [2], Clip Studio [5]                                           | Bloquear píxeles transparentes por capa                                        | **1**     |
-| Capa de referencia para rellenar | El bote solo mira la capa activa                                            | Procreate [2], Clip Studio [5]                                           | Rellenar usando la línea de otra capa, cerrar huecos                           | **1**     |
+| Alfa bloqueado                   | Sí, por capa de pintura (bloque 2)                                          | Procreate [2], Clip Studio [5]                                           | Bloquear píxeles transparentes por capa                                        | **1**     |
+| Capa de referencia para rellenar | Capa de referencia y «Cerrar huecos» (bloque 2)                             | Procreate [2], Clip Studio [5]                                           | Rellenar usando la línea de otra capa, cerrar huecos                           | **1**     |
 
 | Motor y biblioteca de pinceles | Sello redondo; en Vector hay pinceles de arte | Procreate: grano, mezcla húmeda, inclinación [1] | Forma de punta, textura, dispersión, biblioteca y favoritos, importar `.abr` (más adelante) | 2 |
 | Inclinación | Ensancha el trazo (opcional) | Procreate: varios parámetros por inclinación [1] | Opacidad y gradación por inclinación | 2 |
@@ -41,7 +41,7 @@ dedos mueven, acercan y giran solo con el lápiz lejos; opciones «Solo lápiz»
 ## Plan por bloques
 
 1. **Trazo** (M–L): puntos agrupados y predicción, curva de presión, presión a opacidad y flujo, medición de latencia en la Tab.
-2. **Capas para dibujar** (M): alfa bloqueado, máscara de recorte y capa de referencia en la cápsula, bote que cierra huecos.
+2. **Capas para dibujar** (M): alfa bloqueado, máscara de recorte y capa de referencia en la cápsula, bote que cierra huecos. Hecho: en la cápsula (Capas), en el menú Capa y en el buscador.
 3. **Ayudas** (M): simetría, mantener para corregir formas, «terminar la línea».
 4. **Pinceles** (L): punta, textura y dispersión; biblioteca con favoritos.
 5. **Extras** (M): perspectiva, transformar selección, gestos de tres dedos, grabación del proceso.

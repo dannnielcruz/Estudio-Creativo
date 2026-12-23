@@ -1,7 +1,7 @@
 import { FILTERS } from "@estudio/document";
 import { useApp } from "../../store";
 import { useAi } from "../../ai/aiStore";
-import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../../maskOps";
+import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleAlphaLock, toggleClip, toggleMask, toggleReference } from "../../maskOps";
 import { rasterizeActive, useFilterDialog } from "../../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../../photoOps";
 import { convertToSmart, releaseSmart, replaceSmartContent } from "../../smartOps";
@@ -59,6 +59,8 @@ defineCommands(<Command[]>[
   { id: "capa.mascara-aplicar", title: "Aplicar máscara", hint: "Borra de verdad lo oculto", group: "Capa", ...base, keywords: "apply mask hornear fusionar", run: applyLayerMask },
   { id: "capa.mascara-eliminar", title: "Eliminar máscara", group: "Capa", ...base, keywords: "delete mask quitar mascara", run: deleteMask },
   { id: "capa.recorte", title: "Recortar a la capa inferior", hint: "Máscara de recorte", group: "Capa", ...base, keywords: "clipping mask recortar capa contenido dentro de forma", run: toggleClip },
+  { id: "capa.alfa", title: "Bloquear píxeles transparentes", hint: "Pintar solo sobre lo ya pintado", group: "Capa", ...base, keywords: "alpha lock alfa bloqueado transparencia sombrear", run: toggleAlphaLock },
+  { id: "capa.referencia", title: "Usar como referencia del bote", hint: "Rellenar según la línea", group: "Capa", ...base, keywords: "reference layer relleno linea colorear bote", run: toggleReference },
   { id: "capa.vectorizar", title: "Vectorizar capa…", hint: "Convierte una imagen en trazados", group: "Capa", ...base, keywords: "trace image trace vectorizar logo calcar bitmap a vector autotrace convertir imagen a svg", run: pd("vectorize") },
   { id: "capa.rasterizar", title: "Rasterizar capa", hint: "Texto, forma o giro a píxeles", group: "Capa", ...base, keywords: "rasterize aplanar convertir texto en pixeles", run: rasterizeActive },
   { id: "capa.duplicar", title: "Duplicar capa", group: "Capa", needsDoc: true, shortcut: "Ctrl/⌘ J", keywords: "duplicate copiar capa clonar", run: () => useApp.getState().duplicateActive() },

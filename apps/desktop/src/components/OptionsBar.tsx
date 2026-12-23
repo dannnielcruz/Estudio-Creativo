@@ -120,6 +120,7 @@ function OptionsBarInner() {
       </>)}
       {tool === "bucket" && (<>
         <Slider label="Tolerancia" value={o.bucketTolerance} min={0} max={128} onChange={(v) => setOptions({ bucketTolerance: v })} />
+        <Slider label="Cerrar huecos" value={o.bucketGap} min={0} max={20} unit=" px" onChange={(v) => setOptions({ bucketGap: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
       {(tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") && (<>

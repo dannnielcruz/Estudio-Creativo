@@ -18,7 +18,7 @@ import { proofPixels } from "../colorMode";
 import { iccPixelCmyk, iccReady, useIcc } from "../icc";
 import { record } from "../perf";
 import { commitVersion, paintState } from "../raster";
-import { bucketFill, eyedrop, magicErase, paintGradient } from "../photoTools";
+import { bucketFill, eyedrop, magicErase, paintGradient, keepAlpha } from "../photoTools";
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
@@ -54,7 +54,7 @@ type Drag =
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -309,6 +309,7 @@ export function CanvasView() {
       if (sel && !sm) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
       w.globalAlpha = o.brushOpacity / 100;
       if (d.erase) w.globalCompositeOperation = "destination-out";
+      else if (d.lock) w.globalCompositeOperation = "source-atop";
       if (sm) {
         // Selección con forma: el trazo de esta zona se recorta con la máscara antes de componerse.
         const tmp = createCanvas(r.width, r.height); const tctx = tmp.getContext("2d")!;
@@ -385,7 +386,9 @@ export function CanvasView() {
       paintState.active = true;
       // En la máscara: pincel oscuro oculta, claro muestra; el borrador siempre oculta.
       const erase = tool === "eraser" || isPenEraser(e) || (layer.mask && maskValueOf(st.fg) < 128);
-      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase,
+      const lock = !layer.mask && !!st.doc!.layers.find((l) => l.id === layer.layerId)?.alphaLock;
+      if (lock && erase) { paintState.active = false; st.toast("Los píxeles transparentes están bloqueados: desbloquéalos para borrar.", "info"); return; }
+      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase: !!erase, lock,
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e) };
       drag.current = d; paintTo(d, [{ x: p.x - layer.ox, y: p.y - layer.oy, pressure: d.pressure, tilt: d.tilt }]);
       record("stroke:down", performance.now() - tDown);
@@ -501,6 +504,7 @@ export function CanvasView() {
       if (!d.moved && Math.hypot(p1.x - d.p0.x, p1.y - d.p0.y) < 3) return;
       d.moved = true;
       paintGradient(d.work, d.base, { x: d.ox, y: d.oy }, d.p0, p1, d.mask);
+      if (!d.mask && st.doc!.layers.find((l) => l.id === d.layerId)?.alphaLock) keepAlpha(d.work, d.base);
       (d.mask ? liveMask : live).current.set(d.layerId, d.work);
       draw({ x: d.ox, y: d.oy, width: d.work.width, height: d.work.height });
     }
@@ -541,6 +545,7 @@ export function CanvasView() {
     } else if (d.kind === "retouch") {
       live.current.delete(d.layerId); paintState.active = false;
       if (d.s.dirty) {
+        if (st.doc!.layers.find((l) => l.id === d.layerId)?.alphaLock) keepAlpha(d.s.work, getBitmap(d.parentAsset!) ?? null);
         const asset = commitVersion(d.parentAsset, d.s.work, d.s.dirty);
         st.commit(d.label, (doc0) => updateLayer(addAsset(doc0, asset), d.layerId, { assetId: asset.id } as any));
       }

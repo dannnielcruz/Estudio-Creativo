@@ -46,6 +46,10 @@ export interface LayerBase {
   mask?: LayerMask;
   /** Recortar a la capa inferior: la capa solo se ve donde la capa base de debajo tiene contenido. */
   clip?: boolean;
+  /** Píxeles transparentes bloqueados: pintar y rellenar solo cambian el color de lo ya pintado. */
+  alphaLock?: boolean;
+  /** Capa de referencia: el bote rellena las otras capas siguiendo sus líneas. */
+  reference?: boolean;
   /** Estilos de capa (sombra, brillo, trazo). Ausente = sin estilos. */
   fx?: LayerFx;
   /** Repetidor; ausente = una sola copia. */

@@ -8,7 +8,7 @@ import { LayersPanel } from "../components/Panels";
 import { undoTransformStep } from "../transformOps";
 import { useDraw } from "./drawStore";
 import { BrushPresets } from "./BrushPresets";
-import { toggleClip } from "../maskOps";
+import { toggleAlphaLock, toggleClip, toggleReference } from "../maskOps";
 import { usePalmSafeButtons } from "./useDrawHands";
 
 type Pop = "tool" | "select" | "layers" | "hands" | null;
@@ -62,6 +62,21 @@ function ClipToggle() {
 function Latency() {
   const l = strokeLatency();
   return <p className="draw-hint" data-testid="draw-latency">{l ? `Retraso del trazo: ${l.median} ms (casi siempre menos de ${l.p95} ms), sin contar la pantalla.` : "Retraso del trazo: dibuja un poco para medirlo."}</p>;
+}
+
+function LayerToggles() {
+  const layer = useApp((s) => s.doc?.layers.find((l) => l.id === s.activeLayerId));
+  const raster = layer?.kind === "raster";
+  return (
+    <>
+      <button className={"draw-item" + (layer?.alphaLock ? " on" : "")} role="switch" aria-checked={!!layer?.alphaLock} data-testid="draw-alpha" disabled={!raster} onClick={toggleAlphaLock}>
+        Pintar solo sobre lo pintado
+      </button>
+      <button className={"draw-item" + (layer?.reference ? " on" : "")} role="switch" aria-checked={!!layer?.reference} data-testid="draw-reference" disabled={!raster} onClick={toggleReference}>
+        Referencia para rellenar
+      </button>
+    </>
+  );
 }
 
 const HINT_KEY = "estudio.draw.hint";
@@ -186,7 +201,7 @@ export function DrawMode() {
       {pop && !collapsed && (
         <div ref={popRef} className={"draw-pop draw-pop-" + pop} data-testid={`draw-pop-${pop}`}>
           {pop === "tool" && (<>{tool === "brush" && <BrushPresets />}<OptionsBar /></>)}
-          {pop === "layers" && (<><ClipToggle /><LayersPanel /></>)}
+          {pop === "layers" && (<><ClipToggle /><LayerToggles /><LayersPanel /></>)}
           {pop === "select" && (
             <div className="draw-list">
               {SELECT.map((t) => (

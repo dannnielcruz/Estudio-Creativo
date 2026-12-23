@@ -30,7 +30,7 @@ export interface ToolOptions {
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
   marqueeShape: "rect" | "ellipse"; wandTolerance: number;
-  bucketTolerance: number; gradientType: "linear" | "radial";
+  bucketTolerance: number; bucketGap: number; gradientType: "linear" | "radial";
   retouchSize: number; retouchStrength: number; dodgeMode: "dodge" | "burn";
   autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
 }
@@ -248,7 +248,7 @@ export const useApp = create<AppState>((set, get) => {
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
-      bucketTolerance: 32, gradientType: "linear",
+      bucketTolerance: 32, bucketGap: 0, gradientType: "linear",
       retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge",
       autoSelect: true, cropRatio: "free",
     },

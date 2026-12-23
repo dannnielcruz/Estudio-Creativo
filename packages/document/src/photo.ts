@@ -90,6 +90,61 @@ export function floodFill(
   return { mask, bounds: { x: bx0, y: by0, width: bx1 - bx0 + 1, height: by1 - by0 + 1 } };
 }
 
+/**
+ * Bote que no se escapa por huecos pequeños de la línea. `gap` es el ancho máximo del hueco en píxeles;
+ * `grow` mete el relleno unos píxeles bajo el borde de la línea para que no quede un halo.
+ */
+export function floodFillClosed(
+  data: Uint8ClampedArray, w: number, h: number, sx: number, sy: number, tolerance: number,
+  limit: { x: number; y: number; width: number; height: number } | null, gap: number, grow: number,
+): FloodResult {
+  sx = Math.floor(sx); sy = Math.floor(sy);
+  let out = floodFill(data, w, h, sx, sy, tolerance, limit);
+  if (!out.bounds || (gap <= 0 && grow <= 0)) return out;
+  const x0 = limit ? Math.max(0, Math.floor(limit.x)) : 0, y0 = limit ? Math.max(0, Math.floor(limit.y)) : 0;
+  const x1 = limit ? Math.min(w, Math.ceil(limit.x + limit.width)) : w, y1 = limit ? Math.min(h, Math.ceil(limit.y + limit.height)) : h;
+  const seed = sy * w + sx;
+  const t = [data[seed * 4], data[seed * 4 + 1], data[seed * 4 + 2], data[seed * 4 + 3]];
+  const near = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) near[p] = px(data, p * 4, t) <= tolerance ? 1 : 0;
+  /** Extiende `mask` `steps` píxeles (8 vecinos), solo hacia donde `ok` lo permite. */
+  const dilate = (mask: Uint8Array, steps: number, ok: (p: number) => boolean) => {
+    let front: number[] = [];
+    for (let p = 0; p < w * h; p++) if (mask[p]) front.push(p);
+    for (let s = 0; s < steps && front.length; s++) {
+      const next: number[] = [];
+      for (const p of front) {
+        const x = p % w, y = (p - x) / w;
+        for (let yy = Math.max(y0, y - 1); yy <= Math.min(y1 - 1, y + 1); yy++)
+          for (let xx = Math.max(x0, x - 1); xx <= Math.min(x1 - 1, x + 1); xx++) {
+            const q = yy * w + xx;
+            if (!mask[q] && ok(q)) { mask[q] = 1; next.push(q); }
+          }
+      }
+      front = next;
+    }
+  };
+  let mask = out.mask;
+  const r = Math.ceil(Math.max(0, gap) / 2);
+  if (r > 0) {
+    // Se engorda la línea `r` píxeles, se rellena lo que queda y se recupera el margen.
+    const barrier = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) barrier[p] = near[p] ? 0 : 1;
+    dilate(barrier, r, () => true);
+    if (!barrier[seed]) {
+      const open = new Uint8ClampedArray(w * h * 4);
+      for (let p = 0; p < w * h; p++) open[p * 4] = barrier[p] ? 255 : 0;
+      mask = floodFill(open, w, h, sx, sy, 0, limit).mask;
+      dilate(mask, r, (p) => !!near[p]);
+    }
+  }
+  if (grow > 0) dilate(mask, grow, () => true);
+  let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  out = { mask, bounds: { x: bx0, y: by0, width: bx1 - bx0 + 1, height: by1 - by0 + 1 } };
+  return out;
+}
+
 /** Distancia de color entre dos píxeles RGBA (mayor diferencia por canal, alfa incluido). */
 const px = (d: Uint8ClampedArray, i: number, t: number[]) => Math.max(Math.abs(d[i] - t[0]), Math.abs(d[i + 1] - t[1]), Math.abs(d[i + 2] - t[2]), Math.abs(d[i + 3] - t[3]));
 

@@ -88,6 +88,20 @@ export function toggleClip() {
   st.commit(l.clip ? "Liberar recorte" : "Recortar a la capa inferior", (d) => updateLayer(d, l.id, { clip: l.clip ? undefined : true }));
 }
 
+export function toggleAlphaLock() {
+  const st = useApp.getState(); const l = needLayer(); if (!l) return;
+  if (l.kind !== "raster") { st.toast("Solo en capas de pintura.", "info"); return; }
+  st.commit(l.alphaLock ? "Desbloquear transparencia" : "Bloquear transparencia", (d) => updateLayer(d, l.id, { alphaLock: l.alphaLock ? undefined : true }));
+}
+
+/** Solo una capa es la de referencia; marcar otra desmarca la anterior. */
+export function toggleReference() {
+  const st = useApp.getState(); const l = activeLayer();
+  if (!l) { st.toast("Selecciona una capa.", "info"); return; }
+  if (l.kind !== "raster") { st.toast("Solo en capas de pintura.", "info"); return; }
+  st.commit(l.reference ? "Quitar referencia" : "Usar como referencia", (d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, reference: l.reference ? undefined : true } : x.reference ? { ...x, reference: undefined } : x)) }));
+}
+
 /** Cobertura de la máscara de una capa en un punto del documento (para pruebas y para pintar). */
 export function layerMaskAt(l: Layer, x: number, y: number): number {
   const m = l.mask; if (!m) return 255;

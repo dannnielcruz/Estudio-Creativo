@@ -198,3 +198,14 @@ test("modo de dibujo: los puntos agrupados del lápiz se pintan todos y la capa 
   await page.getByTestId("draw-clip").tap();
   await expect(page.getByTestId("draw-clip")).toHaveAttribute("aria-checked", "true");
 });
+
+test("modo de dibujo: el color abre el selector propio y cambia el color del pincel", async ({ page }) => {
+  await enter(page);
+  await page.getByTestId("draw-bar").getByRole("button", { name: "Color principal" }).click();
+  const win = page.getByTestId("color-window");
+  await expect(win).toBeVisible();
+  await win.getByTestId("color-hex").fill("#12ab34");
+  await win.getByTestId("color-hex").press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().fg)).toBe("#12ab34");
+  await page.screenshot({ path: "/tmp/draw-color.png" });
+});

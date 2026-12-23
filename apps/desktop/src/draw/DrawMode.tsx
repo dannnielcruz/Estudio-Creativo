@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ColorControl } from "../color";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "../components/Icon";
 import { OptionsBar } from "../components/OptionsBar";
@@ -32,10 +33,9 @@ function DrawColor() {
   const { fg, bg, setColors, swapColors } = useApp();
   return (
     <>
-      <label className="draw-btn draw-color" title="Color principal">
-        <input type="color" aria-label="Color principal" value={fg} onChange={(e) => setColors({ fg: e.target.value })} />
+      <ColorControl label="Color principal" className="draw-btn draw-color" value={fg} onChange={(c) => setColors({ fg: c })}>
         <i style={{ background: fg }} />
-      </label>
+      </ColorControl>
       <button className="draw-btn" data-testid="draw-swap" title={`Intercambiar con el color de fondo (${bg})`} aria-label="Intercambiar colores" onClick={swapColors}>
         <Icon name="swap" size={18} />
       </button>

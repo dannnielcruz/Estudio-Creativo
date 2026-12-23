@@ -13,7 +13,6 @@
 .draw-btn[aria-expanded="true"]:not(.on) { background: var(--hover, rgba(127, 127, 127, .18)); }
 .draw-btn:disabled { opacity: .35; }
 .draw-grip { cursor: grab; touch-action: none; color: var(--muted); }
-.draw-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .draw-color i { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 2px var(--glass-strong-t), 0 0 0 3px var(--muted); pointer-events: none; }
 .draw-sep { flex: none; width: 6px; height: 6px; }
 

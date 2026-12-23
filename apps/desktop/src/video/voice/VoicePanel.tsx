@@ -4,6 +4,7 @@ import { useApp } from "../../store";
 import { pickFiles } from "../../platform";
 import { Icon } from "../../components/Icon";
 import { transport } from "../videoStore";
+import { VoiceLicenses } from "./Licenses";
 import { onTablet, voiceBackend, voiceEngine, type InstallProgress, type VoiceStatus } from "./engine";
 import { addLine, addVoice, cancelVoice, generate, importLineAudio, installVoice, refreshStatus, uninstallVoice, moveLine, removeLine, removeVoice, setDuck, setVoiceFlag, subtitlesFromScript, updateLine, useVoice, voiceData } from "./voiceStore";
 
@@ -70,6 +71,7 @@ export function VoicePanel() {
       <button className="btn sm" data-testid="voice-subtitles" onClick={subtitlesFromScript}><Icon name="captions" size={14} /> Subtítulos del guion</button>
       <Voices voices={data.voices} />
       {backend && status?.installed && !busy && <button className="btn sm" data-testid="voice-uninstall" onClick={() => void uninstallVoice()}>Quitar la voz de este equipo</button>}
+      <VoiceLicenses />
     </div>
   );
 }
@@ -145,7 +147,7 @@ const gb = (b: number) => `${(b / 1e9).toFixed(1)} GB`;
 
 /** La voz no viene en el instalador: aquí se descarga, una vez, si el equipo puede con ella. */
 function Install({ status, installing }: { status: VoiceStatus; installing: InstallProgress | null }) {
-  if (!status.supported) return <p className="vid-help" data-testid="voice-unavailable">La voz generada no está disponible en Mac con procesador Intel. Puedes importar la grabación de cada frase.</p>;
+  if (!status.supported) return <p className="vid-help" data-testid="voice-unavailable">En una Mac con procesador Intel no se puede generar voz. Genérala en una Mac con chip Apple o en Windows y abre aquí el mismo proyecto para escucharla y editarla, o importa la grabación de cada frase.</p>;
   return (
     <div className="subs-auto" data-testid="voice-install">
       <b className="voice-title">Voz en tu equipo</b>

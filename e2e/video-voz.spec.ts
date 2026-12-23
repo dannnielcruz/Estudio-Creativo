@@ -163,6 +163,8 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
   await page.click('[data-testid="tab-voice"]');
   await page.click('[data-testid="voice-install-start"]');
   await expect(page.locator('[data-testid="voice-install"]')).toHaveCount(0);
+  await page.locator('[data-testid="voice-licenses"] summary').click();
+  await expect(page.locator('[data-testid="voice-licenses"]')).toContainText("soxr");
 
   await page.click('[data-testid="voice-new"]');
   await page.fill('[data-testid="voice-person"]', "Dani");
@@ -179,6 +181,21 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
   expect(await page.evaluate(() => (window as any).__asked)).toEqual(["Hola a todos"]);
   const s = await state(page);
   expect(s.clips[0].cloned).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("Video: en una Mac con Intel se explica que ahí no se genera voz", async ({ page }) => {
+  const errors = await boot(page);
+  await page.evaluate(async (DOC) => {
+    (window as any).__voiceBackend = { status: async () => ({ supported: false, installed: false, enoughMemory: true, totalMemory: 16e9, availableMemory: 8e9 }) };
+    const D: any = await import(/* @vite-ignore */ DOC);
+    await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
+  }, DOC);
+  await page.click('[data-testid="tab-voice"]');
+  await page.click('[data-testid="voice-add-line"]');
+  await expect(page.locator('[data-testid="voice-unavailable"]')).toContainText("Mac con procesador Intel");
+  await expect(page.locator('[data-testid="voice-install-start"], [data-testid="voice-generate"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="voice-import"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

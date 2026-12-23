@@ -6,7 +6,7 @@ import { useApp } from "../store";
 const W = 120, H = 34;
 
 /** Trazo de muestra: una onda con la dureza, opacidad y presión del preajuste, a escala. */
-function Sample({ preset }: { preset: BrushPreset }) {
+export function Sample({ preset }: { preset: BrushPreset }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useApp((s) => s.theme);
   useEffect(() => {
@@ -49,6 +49,12 @@ function Sample({ preset }: { preset: BrushPreset }) {
 const isActive = (p: BrushPreset, o: ReturnType<typeof useApp.getState>["options"]) =>
   Object.entries(p.opts).every(([k, v]) => o[k as keyof BrushPreset["opts"]] === v);
 
+/** El pincel en uso: coincidencia exacta o, si solo se cambió el tamaño o la opacidad, el mismo pincel. */
+export function activePreset(o: ReturnType<typeof useApp.getState>["options"]): BrushPreset | undefined {
+  return BRUSH_PRESETS.find((p) => isActive(p, o))
+    ?? BRUSH_PRESETS.find((p) => Object.entries(p.opts).every(([k, v]) => k === "brushSize" || k === "brushOpacity" || o[k as keyof BrushPreset["opts"]] === v));
+}
+
 const FAVS = "estudio.draw.favs";
 const loadFavs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FAVS) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const GROUPS = ["Favoritos", "Básicos", "Boceto", "Tinta", "Pintura", "Efectos"] as const;
@@ -58,7 +64,12 @@ export function BrushPresets() {
   const options = useApp((s) => s.options);
   const setOptions = useApp((s) => s.setOptions);
   const [favs, setFavs] = useState(loadFavs);
-  const [group, setGroup] = useState<(typeof GROUPS)[number]>(() => (loadFavs().length ? "Favoritos" : "Básicos"));
+  const [group, setGroup] = useState<(typeof GROUPS)[number]>(() => {
+    const current = activePreset(useApp.getState().options);
+    const mine = loadFavs();
+    if (mine.length && (!current || mine.includes(current.id))) return "Favoritos";
+    return current?.group ?? "Básicos";
+  });
   const toggle = (id: string) => {
     const next = favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
     setFavs(next);

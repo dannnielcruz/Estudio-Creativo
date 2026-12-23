@@ -211,8 +211,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             ]} /></span>
             <MenuButton />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
-            {workspace === "foto" && touchCapable && (
-              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> Dibujar</button>
+            {workspace === "foto" && (
+              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa (Mayús+D)" aria-label="Dibujar" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> <span className="draw-enter-label">Dibujar</span></button>
             )}
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>

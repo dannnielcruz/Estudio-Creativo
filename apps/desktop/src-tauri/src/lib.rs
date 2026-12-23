@@ -3,6 +3,8 @@ mod ai;
 mod cloud;
 mod fonts;
 mod external;
+#[cfg(target_os = "macos")]
+mod tablet_mac;
 mod immersive;
 mod links;
 #[cfg(desktop)]
@@ -122,6 +124,14 @@ pub fn run() {
             speech::speech_delete
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::Emitter;
+                let handle = app.handle().clone();
+                tablet_mac::install(move |sample| {
+                    let _ = handle.emit("tablet-sample", sample);
+                });
+            }
             app.manage(accounts::init(app.handle())?);
             // Windows/Linux: el archivo llega como argumento al arrancar.
             let args: Vec<String> = std::env::args().skip(1).collect();

@@ -1002,11 +1002,13 @@ name = "estudio-creativo"
 version = "0.1.4"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "futures-util",
  "getrandom 0.2.17",
  "jni 0.21.1",
  "keyring",
  "ndk-context",
+ "objc2-app-kit",
  "open",
  "percent-encoding",
  "reqwest 0.12.28",

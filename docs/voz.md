@@ -1,0 +1,49 @@
+# Voz local: licencias y procedencia
+
+Revisado el 23 de diciembre de 2026. Nada de esto se empaqueta todavía.
+
+| Componente | Licencia | Procedencia | Estado |
+| --- | --- | --- | --- |
+| Piper `es_MX-claude-high` | La ficha dice Apache-2.0 | Destilada de un modelo cerrado sin nombre, a partir de grabaciones de una persona cuyo permiso el autor no tiene por escrito [1] | **En pausa. No empaquetar.** |
+| Piper `es_MX-ald-medium` (reentrenada en nov. 2026) | Datos: Unlicense [2] | Ajuste sobre `nl_BE-rdh` (CC0, entrenada desde cero) [3][4] | **No empaquetar.** El permiso del locutor no se puede comprobar (ver abajo). |
+| Chatterbox `es-mx-latam` | MIT [5] | Resemble AI; datos de entrenamiento no publicados | Candidato para escritorio. Sin probar. |
+| Qwen3-TTS 0.6B | Apache-2.0 | — | Solo si se pide como experimento. |
+| ONNX Runtime | MIT | Microsoft | Elegido para Piper. |
+| sherpa-onnx | Apache-2.0 | La 1.x incluye espeak-ng (GPL); la 2.x lo quitó [6] | No se usa. |
+
+Cadena de `es_MX-ald-medium`:
+
+1. Base `nl_BE-rdh`, entrenada desde cero [4]. Grabaciones de una persona, publicadas en CC0 1.0 [7].
+   No pasa por Lessac.
+2. La versión vigente es un ajuste directo sobre `rdh` (commit `4a409e3`, 17 nov. 2026) [8].
+   La anterior partía de la voz `davefx` antigua, derivada de Lessac, y no debe usarse. La copia de
+   `csukuangfj` que usa sherpa-onnx sigue siendo la anterior.
+3. Grabaciones: las transcripciones muestran que son audio de videos de YouTube de «Aldo» (pasado por
+   un mejorador de audio). Las publicó otra persona (`rmcpantoja`) con licencia Unlicense [2], y no hay
+   constancia de que el locutor lo autorizara. **Eslabón sin comprobar.**
+
+Posible salida: entrenar una voz propia sobre `rdh` con grabaciones de una persona que dé su permiso
+por escrito (grabadas, o sintetizadas a partir de su referencia con Chatterbox).
+
+Otras fuentes revisadas: `es_MX-laura` (CC BY-NC, excluida); voces de HirCoir en Hugging Face (sin
+procedencia); M-AILABS en español (licencia tipo BSD; su autor dice que la locutora «karen» es
+mexicana [9], falta escucharla y habría que entrenarla).
+
+Notas:
+
+- `ald`: usar solo el archivo actual de `rhasspy/piper-voices`
+  (SHA-256 `6ca4b9bc22b3fa19792c212822186fa0f34cb73c1bdced6be83e4038aa946e10`). Las versiones
+  anteriores derivaban de voces entrenadas sobre Lessac, y las copias de terceros pueden ser de esas.
+- Chatterbox: el paquete de Python declara `pykakasi` (GPL-3.0, solo para japonés). Debe instalarse
+  sin esa dependencia. La marca de agua PerTh (MIT) se mantiene.
+- Excluidos por licencia no comercial: XTTS-v2, F5-TTS, Phonon.
+
+1. https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish/discussions/12
+2. https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset
+3. https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_MX/ald/medium/MODEL_CARD
+4. https://huggingface.co/rhasspy/piper-voices/blob/main/nl/nl_BE/rdh/medium/MODEL_CARD
+5. https://huggingface.co/ResembleAI/Chatterbox-Multilingual-es-mx-latam
+6. https://github.com/k2-fsa/sherpa-onnx/issues/3731
+7. https://github.com/r-dh/dutch-vl-tts
+8. https://huggingface.co/rhasspy/piper-voices/commit/4a409e3cbfd0a189930b38f127a38e107677e8ac
+9. https://github.com/i-celeste-aurora/m-ailabs-dataset

@@ -8,6 +8,7 @@ import { ui, marca, teoria } from "./diseno";
 import { fotoAvanzado, atajos, videoColor } from "./avanzado";
 import { vectorAvanzado, revelado2, documento, motion2, tableta } from "./maestria";
 
+import { dibujo4, dibujo5, dibujo6 } from "./dibujoAvanzado";
 import { fundamentos } from "./fundamentos";
 import { fotografia1 } from "./fotografia";
 import { dibujo1, dibujo2, dibujo3 } from "./dibujo";
@@ -21,7 +22,12 @@ export const TRACKS: { id: string; title: string; blurb: string; courses: Course
     blurb: "Lo que sirve para todo: color, tipografía y composición.",
     courses: [fundamentos, teoria],
   },
-  { id: "dibujo", title: "Dibujo", blurb: "Desde la primera línea hasta volumen y luz.", courses: [dibujo1, dibujo2, dibujo3] },
+  {
+    id: "dibujo",
+    title: "Dibujo",
+    blurb: "Desde la primera línea hasta una ilustración completa.",
+    courses: [dibujo1, dibujo2, dibujo3, dibujo4, dibujo5, dibujo6],
+  },
   {
     id: "foto",
     title: "Fotografía y revelado",

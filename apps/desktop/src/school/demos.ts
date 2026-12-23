@@ -1,3 +1,5 @@
+import { DEMOS2 } from "./demos2";
+
 /** Demostraciones de dibujo por etapas (lienzo 320×220) y errores comunes lado a lado. */
 
 export interface Stage {
@@ -63,6 +65,7 @@ const mk = (badText: string, badArt: string, goodText: string, goodArt: string):
 });
 
 export const DEMOS: Record<string, Demo> = {
+  ...DEMOS2,
   "color-rueda": {
     stages: [
       { t: "Primarios de la rueda: rojo, verde y azul están repartidos en tres puntos.", d: [], art: wheel([0, 4, 8]) },

@@ -331,7 +331,7 @@
 }
 
 /* «← Cursos» en su propia franja: el contenido se desplaza debajo, no por encima. */
-.school.lesson {
+.school.school-lesson {
   display: flex;
   flex-direction: column;
   overflow: hidden;

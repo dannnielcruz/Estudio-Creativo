@@ -46,7 +46,7 @@ export function School() {
     const { course, lesson } = f;
     return (
       <div
-        className="school lesson"
+        className="school school-lesson"
         role="dialog"
         aria-label={`Lección: ${lesson.title}`}
         data-testid="school-intro"
@@ -74,8 +74,8 @@ export function School() {
                   <Fragment key={t.title}>
                     <article className={"school-card" + (art ? " has-art" : "")}>
                       <h3>{t.title}</h3>
-                      {demo && <DemoPlayer demo={demo} />}
-                      {t.sim === "exposure" && <ExposureSim />}
+                      {demo && <DemoPlayer key={lesson.id} demo={demo} />}
+                      {t.sim === "exposure" && <ExposureSim key={lesson.id} />}
                       {t.figure && <div className="school-fig" dangerouslySetInnerHTML={{ __html: t.figure }} />}
                       <div className="school-text">
                         {t.body.map((p, i) => (

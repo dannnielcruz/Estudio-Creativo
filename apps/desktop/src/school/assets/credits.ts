@@ -82,20 +82,6 @@ export const CREDITS: Credit[] = [
     "Gerard Dou - An Old Woman by a Window - KMS662 - Statens Museum for Kunst.jpg",
   ),
   c(
-    "sim-fondo.jpg",
-    "Ámsterdam de noche con nieve",
-    "Fons Heijnsbroek",
-    "CC0",
-    "Amsterdam by night in snow evening - at the street Kattenburgergracht.jpg",
-  ),
-  c(
-    "sim-ciclista.webp",
-    "Pala Pitta Cycling Park",
-    "Syced",
-    "CC0",
-    "PALA PITTA CYCLING PARK, TELANGANA FOREST DEVELOPMENT CORPORATION.jpg",
-  ),
-  c(
     "noche.jpg",
     "Ámsterdam de noche con nieve",
     "Fons Heijnsbroek",

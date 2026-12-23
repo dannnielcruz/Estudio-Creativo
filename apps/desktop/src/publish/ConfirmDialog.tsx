@@ -76,9 +76,10 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
       <p className="cal-warn" role="alert">{outcome.message}</p>
       <p className="hint">Mira tu cuenta de {net.label} antes de decidir. Estudio no la vuelve a enviar por su cuenta.</p>
       <div className="modal-actions">
-        <button className="btn" data-testid="pub-recheck" disabled={busy} onClick={() => void send(false)}>{busy ? "Comprobando…" : "Comprobar otra vez"}</button>
+        <button className="btn" data-testid="pub-leave" disabled={busy} onClick={() => usePublish.getState().close()}>Cerrar sin decidir</button>
+        <button className="btn" data-testid="pub-not-there" disabled={busy} onClick={() => void send(true)}>Ya miré, no salió: enviar</button>
         <button className="btn" data-testid="pub-it-is-there" disabled={busy} onClick={() => { markPublished(post.id); usePublish.getState().close(); }}>Sí salió</button>
-        <button className="btn primary" data-testid="pub-not-there" disabled={busy} onClick={() => void send(true)}>Ya miré, no salió: enviar</button>
+        <button className="btn primary" data-testid="pub-recheck" disabled={busy} onClick={() => void send(false)}>{busy ? "Comprobando…" : "Comprobar otra vez"}</button>
       </div>
     </div>
   );
@@ -112,8 +113,8 @@ function Body({ doc, post }: { doc: StudioDocument; post: ProfilePost }) {
         {net.first_upload && <p className="hint small">Tu primera subida va en privado para que compruebes cómo quedó.</p>}
         <div className="pub-kids">
           <span id="pub-kids-q">¿Es contenido para niños? YouTube obliga a responder.</span>
-          <div className="seg sm" role="radiogroup" aria-labelledby="pub-kids-q">
-            {([[false, "No", "pub-kids-no"], [true, "Sí", "pub-kids-yes"]] as const).map(([v, label, id]) => <button key={id} role="radio" aria-checked={kids === v} className={kids === v ? "on" : ""} disabled={busy} data-testid={id} onClick={() => setKids(v)}>{label}</button>)}
+          <div className="pub-row" role="radiogroup" aria-labelledby="pub-kids-q">
+            {([[false, "No", "pub-kids-no"], [true, "Sí", "pub-kids-yes"]] as const).map(([v, label, id]) => <button key={id} role="radio" aria-checked={kids === v} className={"btn pub-choice" + (kids === v ? " primary" : "")} disabled={busy} data-testid={id} onClick={() => setKids(v)}>{label}</button>)}
           </div>
         </div>
       </>}

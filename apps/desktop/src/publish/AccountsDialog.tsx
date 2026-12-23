@@ -13,8 +13,8 @@ const GuideStep = ({ step }: { step: Step }) => (
     <span>{step.text}</span>
     {step.link && (
       <span className="pub-copy"><code>{step.link}</code>
-        <button className="btn sm" data-testid="pub-open" onClick={() => void api.open(step.link!).catch((e: Error) => useApp.getState().toast(e.message, "error"))}>Abrir</button>
-        <button className="btn sm" onClick={() => void copy(step.link!)}>Copiar</button></span>
+        <span className="pub-actions"><button className="btn sm" data-testid="pub-open" onClick={() => void api.open(step.link!).catch((e: Error) => useApp.getState().toast(e.message, "error"))}>Abrir</button>
+        <button className="btn sm" onClick={() => void copy(step.link!)}>Copiar</button></span></span>
     )}
     {step.copy && (
       <span className="pub-copy">{step.copyLabel ? <button className="btn sm" data-testid="pub-copy-text" onClick={() => void copy(step.copy!)}>{step.copyLabel}</button>

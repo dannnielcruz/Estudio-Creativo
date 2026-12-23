@@ -68,10 +68,19 @@ test("si no se sabe si salió, se pregunta y no se reenvía solo", async ({ page
   await page.getByTestId("cal-publish").click();
   await page.getByTestId("pub-send").click();
   await expect(page.getByTestId("pub-unknown")).toBeVisible();
-  expect(await sends(page)).toHaveLength(1);
+  await expect(page.getByTestId("pub-recheck")).toHaveClass(/primary/);
+  await expect(page.getByTestId("pub-not-there")).not.toHaveClass(/primary/);
+  await page.getByTestId("pub-leave").click();
+  await expect(page.getByTestId("pub-confirm")).toHaveCount(0);
+  await expect(page.getByTestId("cal-status")).not.toHaveValue("publicada");
+  await page.evaluate(() => (window as any).__publish.outcomes.push({ kind: "unknown", message: "Sigue sin saberse." }));
+  await page.getByTestId("cal-publish").click();
+  await page.getByTestId("pub-send").click();
+  await expect(page.getByTestId("pub-unknown")).toContainText("Sigue sin saberse.");
+  expect(await sends(page)).toHaveLength(2);
   await page.getByTestId("pub-not-there").click();
   await expect(page.getByTestId("pub-done")).toBeVisible();
-  expect((await sends(page))[1].notThere).toBe(true);
+  expect((await sends(page))[2].notThere).toBe(true);
 });
 
 test("YouTube pide video, título y público infantil, y empieza en privado", async ({ page }) => {

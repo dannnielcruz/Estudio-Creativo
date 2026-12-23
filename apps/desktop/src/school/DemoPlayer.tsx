@@ -49,7 +49,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
       </svg>
       <p className="school-demo-text" aria-live="polite">
         {extra ? (
-          <b>Otro ejemplo: fíjate en el pelaje y el volumen.</b>
+          <b>Otro ejemplo: {extra.note}</b>
         ) : final ? (
           <b>Ejemplo terminado: compara con el tuyo.</b>
         ) : (

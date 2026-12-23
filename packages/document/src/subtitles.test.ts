@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { subtitleCues } from "./srt";
-import { addCue, addSubtitleTrack, charsPerLine, cueClips, defaultCueStyle, mergeCue, setCueTimes, setCues, splitCue, styleCues, wordsToCues, wrapCue } from "./subtitles";
-import { createVideoProject } from "./video";
+import { addCue, addSubtitleTrack, charsPerLine, cueClips, defaultCueStyle, mergeCue, setCueText, setCueTimes, setCues, splitCue, styleCues, wordsToCues, wrapCue } from "./subtitles";
+import { createVideoProject, normalizeTracks, splitClip, trimClip } from "./video";
 
 const w = (start: number, end: number, text: string) => ({ start, end, text });
 const style = defaultCueStyle(1920, 1080);
@@ -63,5 +63,33 @@ describe("editar líneas", () => {
     const locked = { ...v, tracks: v.tracks.map((t) => (t.id === id ? { ...t, locked: true } : t)) };
     expect(addCue(locked, id, 8, style).id).toBeNull();
     expect(setCueTimes(locked, ids(v, id)[0], 0, 1)).toBe(locked);
+  });
+});
+
+describe("tiempos por palabra", () => {
+  const made = () => {
+    const a = addSubtitleTrack(createVideoProject());
+    const cues = wordsToCues([w(2, 2.4, "uno"), w(2.5, 2.9, "dos"), w(3, 3.4, "tres"), w(3.5, 3.9, "cuatro")], { maxChars: 42, fps: 30 });
+    return { id: a.id, v: setCues(a.video, a.id, cues, style) };
+  };
+  const clips = (v: ReturnType<typeof made>["v"], id: string) => cueClips(v.tracks.find((t) => t.id === id)!);
+  const words = (v: ReturnType<typeof made>["v"], id: string) => clips(v, id).map((c) => c.words?.map((x) => [x.text, Math.round((c.start + x.start) * 10) / 10]));
+
+  it("se guardan relativos al clip y sobreviven a dividir, unir, mover bordes y cortar", () => {
+    const { v, id } = made();
+    expect(clips(v, id)[0].words![0]).toEqual({ text: "uno", start: 0, end: 0.4 });
+    const s = splitCue(v, clips(v, id)[0].id);
+    expect(words(s, id)).toEqual([[["uno", 2], ["dos", 2.5]], [["tres", 3], ["cuatro", 3.5]]]);
+    expect(words(mergeCue(s, clips(s, id)[0].id), id)).toEqual(words(v, id));
+    expect(words(setCueTimes(v, clips(v, id)[0].id, 1, 3.4), id)).toEqual([[["uno", 2], ["dos", 2.5], ["tres", 3]]]);
+    expect(words(splitClip(v, clips(v, id)[0].id, 2.95).video, id)).toEqual([[["uno", 2], ["dos", 2.5]], [["tres", 3], ["cuatro", 3.5]]]);
+    expect(words(trimClip(v, clips(v, id)[0].id, "start", 2.45), id)).toEqual([[["dos", 2.5], ["tres", 3], ["cuatro", 3.5]]]);
+  });
+  it("corregir una palabra los conserva; añadir palabras los descarta; se leen del archivo", () => {
+    const { v, id } = made();
+    const c = clips(v, id)[0];
+    expect(clips(setCueText(v, c.id, "uno DOS tres cuatro"), id)[0].words![1].text).toBe("DOS");
+    expect(clips(setCueText(v, c.id, "uno dos"), id)[0].words).toBeUndefined();
+    expect(cueClips(normalizeTracks(v).find((t) => t.id === id)!)[0].words).toEqual(c.words);
   });
 });

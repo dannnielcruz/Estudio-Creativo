@@ -8,3 +8,7 @@ import "./presets";
 import "./escuela";
 import "./acciones";
 import "./catalogo";
+import "./carrusel";
+import "./perfil";
+import "./calendario";
+import "./reel";

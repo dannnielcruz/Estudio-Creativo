@@ -1,6 +1,7 @@
 import { StatusCapsule } from "./components/StatusCapsule";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
 import { copySelection, onPasteEvent } from "./clipboardOps";
+import { Reminders } from "./content/Reminders";
 import { useCallback, useEffect, useRef } from "react";
 import { joinFromUrl, useSession } from "./multiwin/session";
 import { startXfer } from "./multiwin/xfer";
@@ -281,6 +282,7 @@ export default function App() {
         {editor && workspace === "foto" && <PhotoWorkspace />}
         {editor && workspace === "marca" && <BrandWorkspace />}
         {editor && workspace === "contenido" && <ContentWorkspace />}
+      {editor && <Reminders />}
         {editor && workspace === "vector" && <VectorWorkspace />}
         {editor && workspace === "revelado" && <RevealWorkspace />}
         {editor && workspace === "video" && <VideoWorkspace />}

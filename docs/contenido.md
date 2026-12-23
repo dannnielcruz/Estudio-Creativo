@@ -8,8 +8,27 @@ Decisión y límites en [ADR 0007](adr/0007-contenido-y-kit-de-marca.md). Aquí,
 2. **Textos**: edita cada texto de la mesa en el panel derecho (tamaño y color, con los colores de marca a un clic). Para mover o dibujar, «Afinar en Vector».
 3. **Zonas seguras**: la superposición marca los márgenes seguros y lo que la interfaz de la plataforma tapa (perfil y botones en historias, duración en YouTube, foto de perfil en banners). No se exporta.
 4. **Todos los tamaños**: marca los formatos y «Crear versiones»; cada uno es una mesa nueva con las mismas capas reacomodadas. Revísalas y afina.
-5. **Carrusel**: 2–20 diapositivas (portada, contenido, cierre) con indicador n/N; duplicar, reordenar y quitar renumeran solos.
+5. **Carrusel**: ver abajo.
 6. **Exportar**: esta mesa, todas o el carrusel; 1× o 2×; PNG o JPG. Una mesa sale como imagen; varias, en un `.zip` con carpetas por plataforma (`instagram/verano-1080x1350.png`).
+
+## Carrusel ([ADR 0060](adr/0060-carrusel-como-tira.md))
+
+- **Láminas** (2–20) pegadas en una tira dentro del mismo proyecto. Se reordenan arrastrando la miniatura (con el dedo, desde el asa), y se duplican o quitan desde la tira o el panel. El indicador n/N se renumera solo.
+- **Cruza entre láminas**: banda, círculo, texto o logotipo, o cualquier capa marcada «Hacer que cruce». Se arrastra sobre la lámina y se ve en todas las que toca. Está anclado a la tira: no se mueve al reordenar.
+- **Maestra y estilos**: una mesa común que se dibuja en cada lámina (se puede apagar en alguna), y los estilos de párrafo del proyecto para que los textos cambien juntos.
+- **Publicación**: texto, hashtags y texto alternativo por lámina; se guardan en el `.estudio`.
+- **Vista previa** (tecla `P`): se desliza con inercia y ajuste, con indicadores, en un marco genérico.
+- **Exportar carrusel**: `nombre-01.jpg`, `nombre-02.jpg`… en PNG o JPG, en un `.zip` o archivo por archivo, y `nombre-caption.txt`.
+
+## Perfil ([ADR 0062](adr/0062-perfil-maqueta.md))
+
+Botón **Perfil**, junto a «Crear». Foto, nombre, usuario y biografía; cuadrícula de 3 columnas con imágenes importadas y borradores del proyecto (mesas y carruseles), que se reordena arrastrando (con el dedo, tras mantener pulsado) o con `Alt+←/→`. Cada publicación tiene tipo (foto, carrusel o reel) y recorte en la cuadrícula. Vistas Perfil, Feed y Vertical en un marco de teléfono propio, clara u oscura. «Exportar cuadrícula» genera un PNG de 1080 px de ancho.
+
+## Calendario ([ADR 0063](adr/0063-calendario-de-contenido.md))
+
+Botón **Calendario**. Vista de mes y de cola. Las publicaciones son las mismas del perfil; cada una tiene red, fecha, hora, estado (borrador, lista, programada, publicada), texto y recordatorio. Desde «Por programar» se toca un borrador para ponerlo en el día elegido.
+
+El recordatorio suena a la hora elegida (o 10 min, 1 h o 1 día antes). En Mac y Windows necesita Estudio y el proyecto abiertos (en segundo plano sale además como notificación del sistema). En Android queda programado y suena con la app cerrada, con posible atraso de unos minutos. «Añadir a mi calendario (.ics)» deja el aviso en el calendario del sistema. Los avisos con más de un día de atraso no suenan; salen como «Atrasada» en la cola. «Exportar paquete para publicar» genera las imágenes, el texto y una ficha en un `.zip`. Estudio no publica en ninguna red.
 
 ## Íconos
 

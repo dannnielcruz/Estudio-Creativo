@@ -7,7 +7,7 @@ import { normalizeLoudness, frameCountFor, frameTime, audioSettings, audioGain, 
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
-import { decodeBlob, loadImageFor, mediaBlob } from "./mediaStore";
+import { decodeBlob, imageFor, loadImageFor, mediaBlob } from "./mediaStore";
 
 export interface ExportOptions {
   /** alto de salida en px (el ancho conserva la proporción); 0 = igual que el proyecto */
@@ -122,7 +122,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
   if (asrc && audio) { await asrc.add(audio); asrc.close(); }
 
   const pool = new MediaPool(() => null);
-  const src: DrawSource = { video: (c) => (pool.entry(c.id)?.el as HTMLVideoElement) ?? null, image: (id) => images.get(id) ?? null };
+  const src: DrawSource = { video: (c) => (pool.entry(c.id)?.el as HTMLVideoElement) ?? null, image: (id, t) => (images.has(id) ? imageFor(id, t) : null) };
   const images = new Map<string, HTMLImageElement>();
   try {
     const total = frameCountFor(dur, fps);

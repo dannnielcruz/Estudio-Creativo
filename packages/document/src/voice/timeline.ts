@@ -1,5 +1,5 @@
 /** El guion en la línea de tiempo: la pista de voz, sus clips y las palabras con tiempos. */
-import { clipEnd, clipSpeed, findClip, newMediaClip, newTrack, type MediaItem, type VClip, type VideoProject, type VTrack } from "../video";
+import { clipEnd, findClip, newMediaClip, newTrack, type MediaItem, type VClip, type VideoProject, type VTrack } from "../video";
 import { voiceCacheKey, layoutLines, type VoiceLine } from "./script";
 import type { ClipSpeech } from "./project";
 import type { Word } from "./types";
@@ -67,8 +67,8 @@ export function removeLineAudio(v: VideoProject, lineId: string): VideoProject {
 /** Palabras de todas las pistas de voz, en tiempos de la línea de tiempo (para los subtítulos). */
 export function timelineWords(v: VideoProject): Word[] {
   return v.tracks.filter((t) => t.voice && !t.muted).flatMap((t) => t.clips.flatMap((c) => (c.words ?? []).flatMap((w) => {
-    const sp = clipSpeed(c), start = c.start + (w.start - c.in) / sp, end = c.start + (w.end - c.in) / sp;
-    return end > c.start && start < clipEnd(c) ? [{ start: Math.max(start, c.start), end: Math.min(end, clipEnd(c)), text: w.text }] : [];
+    const start = c.start + w.start, end = c.start + w.end;
+    return end > c.start && start < clipEnd(c) ? [{ start, end: Math.min(end, clipEnd(c)), text: w.text }] : [];
   }))).sort((a, b) => a.start - b.start);
 }
 

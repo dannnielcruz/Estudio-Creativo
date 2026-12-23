@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { fxChains } from "./audioFx";
 import {
   VIDEO_FPS, fpsLabel, presetsFromJson, presetsToJson, BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
-  setAdjustment, shakeAmount, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
+  setAdjustment, shakeAmount, RAMP_PRESETS, addRampPoint, moveRampPoint, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type VTransitionType, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles, saveFile } from "../platform";
@@ -12,6 +12,8 @@ import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
 import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 import { ColorControl } from "../color";
+import { BeatSection, CaptionSection, MotionSection, ZoomSection } from "./ReelPanels";
+import { TRANSITIONS } from "./transitions";
 
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
@@ -35,39 +37,38 @@ function AnimSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, sca
   );
 }
 
-const CURVE_PRESETS: { id: string; label: string; curve: TimeCurve | null }[] = [
-  { id: "linear", label: "Constante", curve: null },
-  { id: "ramp-up", label: "Lento → rápido", curve: [[1 / 3, 0.08], [2 / 3, 0.4]] },
-  { id: "ramp-down", label: "Rápido → lento", curve: [[1 / 3, 0.6], [2 / 3, 0.92]] },
-  { id: "slow-mid", label: "Lento al medio", curve: [[1 / 3, 0.45], [2 / 3, 0.55]] },
-  { id: "fast-mid", label: "Rápido al medio", curve: [[1 / 3, 0.1], [2 / 3, 0.9]] },
-];
+const sameCurve = (a: TimeCurve | undefined, b: TimeCurve | null) => (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((p, i) => Math.abs(p[0] - b![i][0]) < 0.01 && Math.abs(p[1] - b![i][1]) < 0.01);
 
-/** Editor de la curva de tiempo: la diagonal es velocidad constante; arrastra los dos puntos para hacer rampas. */
+/** Editor de la curva de tiempo: la diagonal es velocidad constante; arrastra los puntos para hacer rampas. */
 function TimeCurveEditor({ clip }: { clip: VClip }) {
-  const W = 168, H = 96, P = 8;
-  const xs = [1 / 3, 2 / 3];
-  const ys = xs.map((x) => curveValue(clip.curve, x));
+  const W = 200, H = 120, P = 12;
+  const pts = clip.curve!;
   const px = (x: number) => P + x * (W - 2 * P), py = (y: number) => H - P - y * (H - 2 * P);
-  const path = Array.from({ length: 41 }, (_, i) => { const x = i / 40; return `${i ? "L" : "M"}${px(x).toFixed(1)},${py(curveValue(clip.curve, x)).toFixed(1)}`; }).join(" ");
+  const path = Array.from({ length: 61 }, (_, i) => { const x = i / 60; return `${i ? "L" : "M"}${px(x).toFixed(1)},${py(curveValue(pts, x)).toFixed(1)}`; }).join(" ");
   const drag = (idx: number) => (e: React.PointerEvent<SVGCircleElement>) => {
     const svg = e.currentTarget.ownerSVGElement!; e.currentTarget.setPointerCapture(e.pointerId);
-    const cur = [...ys];
+    let cur = pts;
     const move = (ev: PointerEvent) => {
-      const r = svg.getBoundingClientRect(); const y = Math.min(1, Math.max(0, 1 - ((ev.clientY - r.top) / r.height * H - P) / (H - 2 * P)));
-      cur[idx] = y; if (idx === 0) cur[1] = Math.max(cur[1], y); else cur[0] = Math.min(cur[0], y);
-      setSpeedCurve(clip.id, [[xs[0], cur[0]], [xs[1], cur[1]]], true);
+      const r = svg.getBoundingClientRect();
+      cur = moveRampPoint(cur, idx, (((ev.clientX - r.left) / r.width) * W - P) / (W - 2 * P), 1 - (((ev.clientY - r.top) / r.height) * H - P) / (H - 2 * P));
+      setSpeedCurve(clip.id, cur, true);
     };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); endPatch("Remapeo de tiempo"); };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
   return (
-    <svg className="time-curve" width={W} height={H} viewBox={`0 0 ${W} ${H}`} data-testid="time-curve" role="img" aria-label="Curva de remapeo de tiempo">
-      <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--line, #888)" strokeOpacity={0.4} />
-      <line x1={px(0)} y1={py(0)} x2={px(1)} y2={py(1)} stroke="var(--line, #888)" strokeOpacity={0.5} strokeDasharray="3 3" />
-      <path d={path} fill="none" stroke="var(--accent, #6aa)" strokeWidth={2} />
-      {xs.map((x, i) => <circle key={i} cx={px(x)} cy={py(ys[i])} r={5} fill="var(--accent, #6aa)" stroke="#fff" strokeWidth={1.5} style={{ cursor: "ns-resize", touchAction: "none" }} data-testid={"curve-handle-" + i} onPointerDown={drag(i)} />)}
-    </svg>
+    <>
+      <svg className="time-curve" width={W} height={H} viewBox={`0 0 ${W} ${H}`} data-testid="time-curve" role="img" aria-label="Curva de remapeo de tiempo">
+        <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--line, #888)" strokeOpacity={0.4} />
+        <line x1={px(0)} y1={py(0)} x2={px(1)} y2={py(1)} stroke="var(--line, #888)" strokeOpacity={0.5} strokeDasharray="3 3" />
+        <path d={path} fill="none" stroke="var(--accent, #6aa)" strokeWidth={2} />
+        {pts.map((p, i) => <circle key={i} cx={px(p[0])} cy={py(p[1])} r={7} fill="var(--accent, #6aa)" stroke="#fff" strokeWidth={1.5} style={{ cursor: "move", touchAction: "none" }} data-testid={"curve-handle-" + i} onPointerDown={drag(i)} />)}
+      </svg>
+      <div className="row">
+        <button className="btn sm" data-testid="curve-add" disabled={pts.length >= 6} onClick={() => setSpeedCurve(clip.id, addRampPoint(pts, (x) => curveValue(pts, x)))}>Añadir punto</button>
+        <button className="btn sm" data-testid="curve-remove" disabled={pts.length <= 1} onClick={() => setSpeedCurve(clip.id, pts.slice(0, -1))}>Quitar punto</button>
+      </div>
+    </>
   );
 }
 
@@ -382,7 +383,7 @@ export function Inspector() {
             <button className={"btn sm" + (clip.reverse ? " on" : "")} aria-pressed={!!clip.reverse} data-testid="reverse" title="Reproducir el tramo al revés (R)" onClick={() => reverseSelected(clip.id)}>⟲ Invertir</button>
           </div>
           <div className="seg sm" data-testid="curve-presets" style={{ flexWrap: "wrap" }}>
-            {CURVE_PRESETS.map((c) => <button key={c.id} data-testid={"curve-" + c.id} className={(c.curve ? clip.curve?.length : !clip.curve?.length) && (!c.curve || (clip.curve?.length === 2 && Math.abs(clip.curve[0][1] - c.curve[0][1]) < 0.01 && Math.abs(clip.curve[1][1] - c.curve[1][1]) < 0.01)) ? "on" : ""} onClick={() => setSpeedCurve(clip.id, c.curve)}>{c.label}</button>)}
+            {RAMP_PRESETS.map((c) => <button key={c.id} data-testid={"curve-" + c.id} className={sameCurve(clip.curve, c.curve) ? "on" : ""} onClick={() => setSpeedCurve(clip.id, c.curve)}>{c.label}</button>)}
           </div>
           {clip.curve?.length ? <TimeCurveEditor clip={clip} /> : null}
           <p className="vid-help">Rampas: la curva por debajo de la diagonal va en cámara lenta y por encima, rápido; el clip dura lo mismo.</p>
@@ -404,7 +405,10 @@ export function Inspector() {
         <Section title="Transición" defaultOpen={!!dissolveFrom}>
           {dissolveFrom ? (
             <>
-              <div className="seg sm">{(["dissolve", "wipe", "slide"] as const).map((t) => <button key={t} className={dissolveFrom.type === t ? "on" : ""} onClick={() => setTransition(clip.id, t, dissolveFrom.duration)}>{t === "dissolve" ? "Disolver" : t === "wipe" ? "Barrido" : "Deslizar"}</button>)}</div>
+              <label className="opt-line"><span>Tipo</span>
+                <select aria-label="Tipo de transición" data-testid="tr-type" value={dissolveFrom.type} onChange={(e) => setTransition(clip.id, e.target.value as VTransitionType, dissolveFrom.duration)}>
+                  {TRANSITIONS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select></label>
               <TrDuration key={clip.id + dissolveFrom.duration} clip={clip} />
               <div className="row"><button className="btn sm" onClick={() => setTransition(clip.id, null)}>Quitar</button></div>
             </>
@@ -414,6 +418,10 @@ export function Inspector() {
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
       {m && m.kind === "video" && <StabilizeSection clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
+      {clip.kind === "title" && <CaptionSection clip={clip} />}
+      {visual && <MotionSection clip={clip} />}
+      {m && (m.kind === "video" || m.kind === "image") && <ZoomSection clip={clip} />}
+      {sound && <BeatSection key={clip.id} clip={clip} open={m?.kind === "audio"} />}
       {m && (m.kind === "video" || m.kind === "image") && <ColorSection clip={clip} />}
     </>
   );

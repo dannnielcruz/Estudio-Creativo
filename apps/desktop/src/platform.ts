@@ -29,6 +29,27 @@ export async function saveFile(opts: {
   return true;
 }
 
+/**
+ * Guarda varios archivos sueltos. En escritorio pide una carpeta una sola vez; en el navegador los descarga
+ * uno tras otro; en Android (sin selector de carpeta) pide dónde guardar cada uno.
+ */
+export async function saveFiles(files: { name: string; blob: Blob }[]): Promise<boolean> {
+  if (isTauri() && !/Android/i.test(navigator.userAgent)) {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    const dir = await open({ directory: true, title: "Carpeta donde guardar las láminas" });
+    if (typeof dir !== "string") return false;
+    for (const f of files) await writeFile(`${dir}/${f.name}`, new Uint8Array(await f.blob.arrayBuffer()));
+    return true;
+  }
+  for (const f of files) {
+    const ext = f.name.split(".").pop()!;
+    if (!(await saveFile({ blob: f.blob, defaultName: f.name, filterName: ext.toUpperCase(), extensions: [ext] }))) return false;
+    if (!isTauri()) await new Promise((r) => setTimeout(r, 120));
+  }
+  return true;
+}
+
 export interface PickedFile { name: string; file: File }
 
 /** Selector de archivos nativo del navegador (también funciona dentro de Tauri). */

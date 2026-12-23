@@ -1,6 +1,5 @@
 /** Guion de voz que viaja en el proyecto (`doc.voice`), con el consentimiento de cada voz clonada. */
 import type { VoiceLine } from "./script";
-import type { Word } from "./types";
 
 export interface VoicePerson {
   id: string;
@@ -51,16 +50,6 @@ export function normalizeVoiceData(raw: unknown): VoiceData | null {
     date: num(p.date, 0, 0, 1e15), statement: text(p.statement, 1000), referenceMediaId: text(p.referenceMediaId, 200),
   }));
   return lines.length || voices.length ? { lines, voices } : null;
-}
-
-export function normalizeWords(raw: unknown): Word[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const out = raw.slice(0, 5000).flatMap((w) => {
-    const o = rec(w);
-    return o && typeof o.text === "string" && typeof o.start === "number" && typeof o.end === "number" && Number.isFinite(o.start) && o.end >= o.start
-      ? [{ start: o.start, end: o.end, text: o.text.slice(0, 200) }] : [];
-  });
-  return out.length ? out : undefined;
 }
 
 export function normalizeClipSpeech(raw: unknown): ClipSpeech | undefined {

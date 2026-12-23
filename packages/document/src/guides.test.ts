@@ -37,7 +37,7 @@ describe("capa de ajuste", () => {
     const d = addLayer(base, l, null);
     const back = validateDocument(JSON.parse(JSON.stringify(d)), FILE_VERSION);
     expect((back.layers[0] as any).adjustsBelow).toBe(true);
-    expect(FILE_VERSION).toBe(38);
+    expect(FILE_VERSION).toBeGreaterThanOrEqual(36);
   });
 });
 

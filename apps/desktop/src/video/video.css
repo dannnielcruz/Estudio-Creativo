@@ -15,7 +15,7 @@
 /* Panel izquierdo */
 .vid-left { width: 292px; border-left: 0; border-right: 0; }
 .vid-tabs { display: flex; gap: 2px; padding: var(--sp-2); flex: none; background: var(--surface); position: sticky; top: 0; z-index: 2; }
-.vid-tabs button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 48px; flex-direction: column; min-width: 0; border-radius: var(--r-control); color: var(--muted); font-weight: var(--fw-semibold); font-size: var(--fs-xs); white-space: nowrap; transition: background var(--t-fast), color var(--t-fast); }
+.vid-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 48px; flex-direction: column; min-width: 0; border-radius: var(--r-control); color: var(--muted); font-weight: var(--fw-semibold); font-size: var(--fs-xs); white-space: nowrap; transition: background var(--t-fast), color var(--t-fast); }
 .vid-tabs button:hover { color: var(--text); background: var(--surface2); }
 .vid-tabs button.on { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
 .vid-leftbody { padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -177,6 +177,27 @@
 .cue textarea { width: 100%; resize: vertical; font: inherit; font-size: var(--fs-sm); line-height: var(--lh-normal); }
 .cue-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
 
+/* Efectos de reel */
+.vid-guides { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.vg-avoid { position: absolute; background: rgba(255, 61, 110, 0.22); border: 1px solid rgba(255, 61, 110, 0.7); box-sizing: border-box; }
+.vg-avoid span { position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: #fff; text-shadow: 0 1px 2px #000; }
+.vg-safe { position: absolute; border: 1px dashed rgba(255, 255, 255, 0.85); }
+.vid-guides-select { position: absolute; top: 8px; left: 8px; z-index: 3; max-width: 230px; }
+.clip-beat { position: absolute; top: 2px; width: 2px; height: 9px; margin-left: -1px; border-radius: var(--r-pill); background: #ffd84d; pointer-events: none; }
+.sticker-card img { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; }
+/* Cinco pestañas: en dos filas para que ningún nombre se monte. */
+.vid-tabs { display: grid; grid-template-columns: repeat(6, 1fr); }
+.vid-tabs button { grid-column: span 2; }
+/* Con cinco, las dos de abajo se reparten la fila; con seis quedan 3 y 3. */
+.vid-tabs button:nth-child(4):nth-last-child(2), .vid-tabs button:nth-child(5):last-child { grid-column: span 3; }
+.vid-guides { container-type: inline-size; }
+@container (max-width: 240px) { .vg-avoid span { display: none; } }
+/* Con un panel abierto en táctil, el centro se aparta: el video se ve entero mientras se edita. */
+.app[data-input="touch"][data-drawer="right"] .ws-video .vid-center { margin-right: var(--sidepanel-w); }
+.app[data-input="touch"][data-drawer="left"] .ws-video .vid-center { margin-left: var(--sidepanel-w); }
+/* En vertical, la guía tiene su franja: no tapa el video. */
+.vid-preview:has(> .vid-guides-select) { padding-top: 46px; }
+.app[data-input="touch"] .vid-preview:has(> .vid-guides-select) { padding-top: 66px; }
 .vid-userpresets input {
   flex: 1;
   min-width: 0;

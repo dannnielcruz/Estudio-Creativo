@@ -116,6 +116,7 @@ export const dibujo4: Course = {
   ],
 };
 
+/** Sin publicar: faltan láminas de dominio público; los diagramas hechos por código no alcanzan para enseñar rostro, figura y manos. */
 export const dibujo5: Course = {
   id: "dibujo5",
   title: "Dibujo 5: seres",

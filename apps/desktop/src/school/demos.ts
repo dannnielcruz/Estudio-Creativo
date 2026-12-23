@@ -1,4 +1,6 @@
 import { DEMOS2 } from "./demos2";
+import { DEMOS_FOTO } from "./demosFoto";
+import { mk, sw, tx } from "./demoKit";
 
 /** Demostraciones de dibujo por etapas (lienzo 320×220) y errores comunes lado a lado. */
 
@@ -25,6 +27,8 @@ export interface Mistake {
 }
 export interface Demo {
   stages: Stage[];
+  /** Cada etapa sustituye a la anterior en vez de sumarse. */
+  swap?: boolean;
   mistakes: Mistake[];
   /** Nombres de las zonas sobre el ejemplo terminado (marcado SVG). */
   zones?: string;
@@ -51,21 +55,9 @@ const wedge = (i: number, r = 90, inner = 40) => {
 };
 const wheel = (ids: number[]) => ids.map((i) => wedge(i)).join("");
 const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const sw = (x: number, y: number, fill: string, w = 46, h = 46) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}"/>`;
-const tx = (x: number, y: number, t: string, size: number, extra = "") =>
-  `<text x="${x}" y="${y}" font-size="${size}" fill="currentColor" font-family="system-ui, sans-serif" ${extra}>${t}</text>`;
-const mk = (badText: string, badArt: string, goodText: string, goodArt: string): Mistake => ({
-  badText,
-  bad: "",
-  badArt,
-  goodText,
-  good: "",
-  goodArt,
-});
-
 export const DEMOS: Record<string, Demo> = {
   ...DEMOS2,
+  ...DEMOS_FOTO,
   "color-rueda": {
     stages: [
       { t: "Primarios de la rueda: rojo, verde y azul están repartidos en tres puntos.", d: [], art: wheel([0, 4, 8]) },

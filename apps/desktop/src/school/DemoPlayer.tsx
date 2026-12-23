@@ -22,7 +22,9 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
     setFinal(false);
     setStep(s);
   };
-  const shown = final ? demo.stages : demo.stages.slice(0, step + 1);
+  const all = final ? demo.stages : demo.stages.slice(0, step + 1);
+  // En fotografía cada etapa es una foto distinta: no se apilan.
+  const shown = demo.swap ? all.slice(-1) : all;
   return (
     <div className="school-demo" data-testid="demo">
       <svg viewBox="0 0 320 220" role="img" aria-label={final ? "Ejemplo terminado" : demo.stages[step].t}>

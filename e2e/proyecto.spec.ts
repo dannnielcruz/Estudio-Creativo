@@ -181,12 +181,12 @@ test.describe("proyecto .estudio (paquete)", () => {
 
   test("una versión más nueva abre en solo lectura: sin cambios, sin autoguardado, solo copia", async ({ browser }) => {
     const newer = rezip(saved, tmpFile("nuevo.estudio"), (f) => {
-      editJson(f, "manifest.json", (m) => (m.version = 36));
+      editJson(f, "manifest.json", (m) => (m.version = 999));
       editJson(f, "document.json", (j) => (j.campoFuturo = { x: 1 }));
     });
     const { ctx, page } = await cleanPage(browser);
     await openFile(page, newer);
-    await expect.poll(async () => (await state(page)).readOnly?.fileVersion).toBe(36);
+    await expect.poll(async () => (await state(page)).readOnly?.fileVersion).toBe(999);
     await expect(page.locator('[data-testid="readonly-banner"]')).toBeVisible();
     await page.evaluate(() => (window as any).__studio.useApp.getState().addPaintLayer());
     await page.waitForTimeout(2200); // más que el debounce del autoguardado

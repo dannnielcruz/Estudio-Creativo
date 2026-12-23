@@ -124,7 +124,7 @@ export function Transport() {
       <div className="vt-btns">
         <button className="vbtn" title="Ir al inicio (Inicio)" onClick={() => transport.goto(0)}><Icon name="skipStart" size={18} /></button>
         <button className="vbtn" title="Un fotograma atrás (←)" onClick={() => transport.step(-1)}><Icon name="stepBack" size={18} /></button>
-        <button className="vbtn play" data-testid="play" title={playing ? "Pausa (Espacio)" : "Reproducir (Espacio)"} onClick={transport.toggle}><Icon name={playing ? "pause" : "play"} size={22} /></button>
+        <button className="vbtn play" data-testid="play" title={playing ? "Pausa (Espacio)" : "Reproducir (Espacio)"} onClick={transport.toggle}><span key={String(playing)} className="ico-swap"><Icon name={playing ? "pause" : "play"} size={22} /></span></button>
         <button className="vbtn" title="Un fotograma adelante (→)" onClick={() => transport.step(1)}><Icon name="stepFwd" size={18} /></button>
         <button className="vbtn" title="Ir al final (Fin)" onClick={transport.end}><Icon name="skipEnd" size={18} /></button>
       </div>

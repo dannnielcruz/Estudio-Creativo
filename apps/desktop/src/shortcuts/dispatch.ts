@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useApp } from "../store";
 import { usePalette } from "../search/paletteStore";
 import { SHORTCUTS } from "./defs";
-import { matches, typing } from "./keys";
+import { matches, releaseFieldFocus, repairKey, typing } from "./keys";
 import { useShortcuts } from "./dialogStore";
 import { runCommandKey } from "./commandKeys";
 
@@ -12,7 +12,7 @@ export function useShortcutDispatch() {
     const h = (e: KeyboardEvent) => {
       const dlg = useShortcuts.getState().open; const pal = usePalette.getState().open;
       const st = useApp.getState(); const inEditor = st.screen === "editor" && !!st.doc;
-      const isText = typing(e.target);
+      const isText = typing(e.target, e);
       if (!dlg && !pal && !isText && runCommandKey(e, inEditor)) return;
       for (const s of SHORTCUTS) {
         if (!s.run) continue;
@@ -22,6 +22,7 @@ export function useShortcutDispatch() {
         if (s.keys.split(" / ").some((k) => matches(e, k))) { e.preventDefault(); s.run(); return; }
       }
     };
-    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+    window.addEventListener("keydown", repairKey, true); window.addEventListener("keydown", h); window.addEventListener("pointerdown", releaseFieldFocus, true);
+    return () => { window.removeEventListener("keydown", repairKey, true); window.removeEventListener("keydown", h); window.removeEventListener("pointerdown", releaseFieldFocus, true); };
   }, []);
 }

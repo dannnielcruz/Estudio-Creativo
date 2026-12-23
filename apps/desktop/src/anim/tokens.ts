@@ -40,7 +40,15 @@ export function motionVars(supportsLinear: boolean): Record<string, string> {
   return vars;
 }
 
+const supportsLinear = () => typeof CSS !== "undefined" && CSS.supports("transition-timing-function", "linear(0, 1)");
+
+/** Curva y duración de un token para `element.animate()`. */
+export function springTiming(name: MotionName): { easing: string; duration: number } {
+  const spec = MOTION[name], lin = linearEasing(spec);
+  return supportsLinear() ? { easing: lin.easing, duration: lin.ms } : { easing: fallback(spec), duration: spec.duration * 1000 };
+}
+
 export function installMotionTokens() {
-  const ok = typeof CSS !== "undefined" && CSS.supports("transition-timing-function", "linear(0, 1)");
+  const ok = supportsLinear();
   for (const [k, v] of Object.entries(motionVars(ok))) document.documentElement.style.setProperty(k, v);
 }

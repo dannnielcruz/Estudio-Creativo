@@ -19,8 +19,8 @@ export interface DesktopHandlers {
   fail(message: string): void;
 }
 
-/** `true` en escritorio: el menú nativo atiende ⌘/Ctrl+N, O y S (el teclado de la web no debe repetirlos). */
-export const hasNativeMenu = runningInTauri;
+/** `true` en escritorio: el menú nativo atiende ⌘/Ctrl+N, O y S (el teclado de la web no debe repetirlos). Android no tiene menú nativo. */
+export const hasNativeMenu = () => runningInTauri() && !/Android/i.test(navigator.userAgent);
 
 const MENU: Record<string, keyof Pick<DesktopHandlers, "newProject" | "open" | "save" | "saveAs" | "cloudOpen" | "cloudSave" | "undo" | "redo">> = {
   "file-new": "newProject", "file-open": "open", "file-save": "save", "file-save-as": "saveAs",

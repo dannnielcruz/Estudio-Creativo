@@ -104,7 +104,7 @@ test.describe("escuela: cursos de medios", () => {
     await boot(page);
     await start(page, "video-titulos");
     await expect(page.getByTestId("teacher-say")).toContainText("Títulos");
-    await page.getByRole("tab", { name: "Títulos" }).click();
+    await page.getByRole("tab", { name: "Títulos", exact: true }).click();
     await page.getByText("Título grande").first().click();
     await expect(page.getByTestId("teacher-say")).toContainText("segundo título", { timeout: 5000 });
   });
@@ -312,7 +312,7 @@ test.describe("escuela: rutas", () => {
     await page.getByTestId("lesson-dib-trazo").click();
     await page.getByTestId("school-start").click();
     await expect(page.getByTestId("teacher-say")).toContainText("puntos", { timeout: 5000 });
-    const box = (await page.locator("canvas").first().boundingBox())!;
+    const box = (await page.locator(".viewport .stage canvas").first().boundingBox())!;
     for (let i = 0; i < 5; i++) {
       await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * (0.25 + i * 0.1));
       await page.mouse.down();

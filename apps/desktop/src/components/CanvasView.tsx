@@ -23,6 +23,9 @@ import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
+import { mirrors, perspectiveDirs, pickDir, project, recognizeShape } from "../draw/assist";
+import { useDraw, vanishingPoints } from "../draw/drawStore";
+import { DrawGuides } from "../draw/DrawGuides";
 import { trackStroke } from "../draw/latency";
 import { pressureCurve, pressureSize, smoothStep, stampAlpha } from "../brushPresets";
 import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
@@ -42,6 +45,9 @@ import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
 
+type Box = { x0: number; y0: number; x1: number; y1: number };
+type StrokePoint = { x: number; y: number; pressure: number; tilt: number };
+type PaintDrag = Extract<Drag, { kind: "paint" }>;
 type Drag =
   | { kind: "textbox"; x0: number; y0: number; moved: boolean }
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
@@ -54,7 +60,7 @@ type Drag =
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number; mirrors: ((p: { x: number; y: number }) => { x: number; y: number })[]; path: { x: number; y: number; pressure: number }[]; assist: boolean; frozen?: boolean; hold?: { x: number; y: number; timer: number }; persp: { start: { x: number; y: number }; dirs: { x: number; y: number }[]; dir?: { x: number; y: number } } | null };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -266,16 +272,48 @@ export function CanvasView() {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   };
 
-  /** Un punto del trazo: posición en la capa, presión e inclinación. */
-  const paintTo = (d: Extract<Drag, { kind: "paint" }>, points: { x: number; y: number; pressure: number; tilt: number }[], final = false) => {
+  /** Rehace en la copia de trabajo la zona `b` (coordenadas de la capa): base + trazo, con selección y opciones. */
+  const compose = (d: PaintDrag, b: Box) => {
+    const st = useApp.getState(); const o = st.options;
+    const W = d.work.width, H = d.work.height;
+    const x0 = Math.max(0, Math.floor(b.x0)), y0 = Math.max(0, Math.floor(b.y0));
+    const x1 = Math.min(W, Math.ceil(b.x1)), y1 = Math.min(H, Math.ceil(b.y1));
+    if (x1 <= x0 || y1 <= y0) return;
+    const r = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    d.dirty = union(d.dirty, r);
+    const w = d.work.getContext("2d")!;
+    const layer = { x: d.ox, y: d.oy };
+    w.save(); w.globalCompositeOperation = "source-over"; w.globalAlpha = 1;
+    w.beginPath(); w.rect(r.x, r.y, r.width, r.height); w.clip();
+    w.clearRect(r.x, r.y, r.width, r.height);
+    if (d.base) w.drawImage(d.base, 0, 0, W, H);
+    const sel = st.selection, sm = st.selMask;
+    if (sel && !sm) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
+    w.globalAlpha = o.brushOpacity / 100;
+    if (d.erase) w.globalCompositeOperation = "destination-out";
+    else if (d.lock) w.globalCompositeOperation = "source-atop";
+    if (sm) {
+      // Selección con forma: el trazo de esta zona se recorta con la máscara antes de componerse.
+      const tmp = createCanvas(r.width, r.height); const tctx = tmp.getContext("2d")!;
+      tctx.drawImage(d.stroke, r.x, r.y, r.width, r.height, 0, 0, r.width, r.height);
+      maskInto(tctx, sm, layer.x + r.x, layer.y + r.y);
+      w.drawImage(tmp, r.x, r.y); tmp.width = 0;
+    } else w.drawImage(d.stroke, 0, 0);
+    w.restore();
+    (d.mask ? liveMask : live).current.set(d.layerId, d.work);
+    draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
+  };
+
+  /** Puntos del trazo (en la capa): posición, presión e inclinación. Con simetría se sellan también sus reflejos. */
+  const paintTo = (d: PaintDrag, points: StrokePoint[], final = false) => {
     const t0 = performance.now();
     const st = useApp.getState(); const o = st.options;
     const sctx = d.stroke.getContext("2d")!;
     const hard = d.erase ? 80 : o.brushHardness;
     // Varios puntos por evento (los que agrupa el sistema): se sellan todos y se compone una sola vez.
-    let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+    const boxes: (Box | null)[] = d.mirrors.map(() => null);
     for (const pt of points) {
-      const first: boolean = d.last.x === pt.x && d.last.y === pt.y && !d.dirty && !box;
+      const first: boolean = d.last.x === pt.x && d.last.y === pt.y && !d.dirty && !boxes[0];
       // El estabilizador se reparte entre los puntos para que su efecto no dependa de cuántos lleguen.
       const target: { x: number; y: number } = d.erase || final || first ? { x: pt.x, y: pt.y } : smoothStep(d.sm, pt, o.brushSmoothing, points.length);
       d.raw = { x: pt.x, y: pt.y }; d.sm = target; d.pressure = pt.pressure; d.tilt = pt.tilt;
@@ -284,44 +322,49 @@ export function CanvasView() {
       const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
       const step = Math.max(1, size * (d.erase ? 12 : o.brushSpacing) / 100); const n = Math.max(1, Math.ceil(dist / step));
       sctx.globalAlpha = !d.erase && o.brushPressureOpacity ? stampAlpha(pressureCurve(d.pressure, o.brushCurve), o.brushSpacing) : 1;
-      for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
       const pad = Math.ceil(size / 2) + 2;
-      const seg: { x0: number; y0: number; x1: number; y1: number } = { x0: Math.min(d.last.x, lx) - pad, y0: Math.min(d.last.y, ly) - pad, x1: Math.max(d.last.x, lx) + pad, y1: Math.max(d.last.y, ly) + pad };
-      box = box ? { x0: Math.min(box.x0, seg.x0), y0: Math.min(box.y0, seg.y0), x1: Math.max(box.x1, seg.x1), y1: Math.max(box.y1, seg.y1) } : seg;
+      const from = d.last;
+      d.mirrors.forEach((m, k) => {
+        const a = m(from), z = m(target);
+        for (let i = 1; i <= n; i++) stamp(sctx, a.x + ((z.x - a.x) * i) / n, a.y + ((z.y - a.y) * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
+        const seg: Box = { x0: Math.min(a.x, z.x) - pad, y0: Math.min(a.y, z.y) - pad, x1: Math.max(a.x, z.x) + pad, y1: Math.max(a.y, z.y) + pad };
+        const bx = boxes[k];
+        boxes[k] = bx ? { x0: Math.min(bx.x0, seg.x0), y0: Math.min(bx.y0, seg.y0), x1: Math.max(bx.x1, seg.x1), y1: Math.max(bx.y1, seg.y1) } : seg;
+      });
       d.last = { x: lx, y: ly };
+      d.path.push({ x: lx, y: ly, pressure: pt.pressure });
     }
     sctx.globalAlpha = 1;
-    if (!box) return;
-    // Zona tocada por estos movimientos (segmentos + radio del pincel), limitada a la capa.
-    const W = d.work.width, H = d.work.height;
-    const x0 = Math.max(0, Math.floor(box.x0)), y0 = Math.max(0, Math.floor(box.y0));
-    const x1 = Math.min(W, Math.ceil(box.x1)), y1 = Math.min(H, Math.ceil(box.y1));
-    if (x1 > x0 && y1 > y0) {
-      const r = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-      d.dirty = union(d.dirty, r);
-      const w = d.work.getContext("2d")!;
-      const layer = { x: d.ox, y: d.oy };
-      w.save(); w.globalCompositeOperation = "source-over"; w.globalAlpha = 1;
-      w.beginPath(); w.rect(r.x, r.y, r.width, r.height); w.clip();
-      w.clearRect(r.x, r.y, r.width, r.height);
-      if (d.base) w.drawImage(d.base, 0, 0, W, H);
-      const sel = st.selection, sm = st.selMask;
-      if (sel && !sm) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
-      w.globalAlpha = o.brushOpacity / 100;
-      if (d.erase) w.globalCompositeOperation = "destination-out";
-      else if (d.lock) w.globalCompositeOperation = "source-atop";
-      if (sm) {
-        // Selección con forma: el trazo de esta zona se recorta con la máscara antes de componerse.
-        const tmp = createCanvas(r.width, r.height); const tctx = tmp.getContext("2d")!;
-        tctx.drawImage(d.stroke, r.x, r.y, r.width, r.height, 0, 0, r.width, r.height);
-        maskInto(tctx, sm, layer.x + r.x, layer.y + r.y);
-        w.drawImage(tmp, r.x, r.y); tmp.width = 0;
-      } else w.drawImage(d.stroke, 0, 0);
-      w.restore();
-      (d.mask ? liveMask : live).current.set(d.layerId, d.work);
-      draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
-    }
+    for (const b of boxes) if (b) compose(d, b);
     record("stroke:move", performance.now() - t0);
+  };
+
+  /** Mantener el lápiz quieto al final del trazo endereza la línea o la forma dibujada. */
+  const armHold = (d: PaintDrag, at: { x: number; y: number }) => {
+    if (!d.assist) return;
+    if (d.hold && Math.hypot(at.x - d.hold.x, at.y - d.hold.y) < 5 / view.zoom) return;
+    clearTimeout(d.hold?.timer);
+    d.hold = { x: at.x, y: at.y, timer: window.setTimeout(() => {
+      if (drag.current !== d) return;
+      const shape = recognizeShape(d.path);
+      if (!shape) return;
+      const pressure = d.path.map((p) => p.pressure).sort((a, b) => a - b)[Math.floor(d.path.length / 2)];
+      d.stroke.getContext("2d")!.clearRect(0, 0, d.stroke.width, d.stroke.height);
+      if (d.dirty) compose(d, { x0: d.dirty.x, y0: d.dirty.y, x1: d.dirty.x + d.dirty.width, y1: d.dirty.y + d.dirty.height });
+      d.frozen = true;
+      d.last = d.sm = shape.points[0]; d.path = [];
+      paintTo(d, shape.points.map((p) => ({ x: p.x, y: p.y, pressure, tilt: 0 })), true);
+      navigator.vibrate?.(15);
+    }, 600) };
+  };
+
+  /** Con guías de perspectiva, el trazo se pega a la dirección que marque su arranque. */
+  const snapPerspective = (d: PaintDrag, pts: StrokePoint[]): StrokePoint[] => {
+    const g = d.persp; if (!g) return pts;
+    return pts.flatMap((p) => {
+      if (!g.dir) { if (Math.hypot(p.x - g.start.x, p.y - g.start.y) < 8 / view.zoom) return []; g.dir = pickDir(g.dirs, g.start, p); }
+      return [{ ...p, ...project(g.start, g.dir, p) }];
+    });
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -388,8 +431,13 @@ export function CanvasView() {
       const erase = tool === "eraser" || isPenEraser(e) || (layer.mask && maskValueOf(st.fg) < 128);
       const lock = !layer.mask && !!st.doc!.layers.find((l) => l.id === layer.layerId)?.alphaLock;
       if (lock && erase) { paintState.active = false; st.toast("Los píxeles transparentes están bloqueados: desbloquéalos para borrar.", "info"); return; }
+      const dr = useDraw.getState(); const assisting = dr.active;
+      const center = { x: st.doc!.width / 2 - layer.ox, y: st.doc!.height / 2 - layer.oy };
+      const start = { x: p.x - layer.ox, y: p.y - layer.oy };
+      const persp = assisting && dr.perspective !== "off" ? { start, dirs: perspectiveDirs(dr.perspective, vanishingPoints(dr, st.doc!.width, st.doc!.height).map((v) => ({ x: v.x - layer.ox, y: v.y - layer.oy })), start) } : null;
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase: !!erase, lock,
-        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e) };
+        stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e),
+        mirrors: assisting ? mirrors(dr.symmetry, center, dr.spokes) : mirrors("off", center), path: [], assist: assisting && dr.shapeAssist && !erase && !persp, persp };
       drag.current = d; paintTo(d, [{ x: p.x - layer.ox, y: p.y - layer.oy, pressure: d.pressure, tilt: d.tilt }]);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "magicEraser") {
@@ -489,11 +537,13 @@ export function CanvasView() {
     } else if (d.kind === "paint") {
       // Android entrega varios puntos del S Pen en un solo evento; sin ellos el trazo rápido se ve en tramos rectos.
       const grouped = e.nativeEvent.getCoalescedEvents?.() ?? [];
+      if (d.frozen) return;
       trackStroke(e.timeStamp);
-      paintTo(d, (grouped.length ? grouped : [e.nativeEvent]).map((c) => {
+      const pts = snapPerspective(d, (grouped.length ? grouped : [e.nativeEvent]).map((c) => {
         const q = toDoc(c);
         return { x: q.x - d.ox, y: q.y - d.oy, pressure: penPressure(c), tilt: tiltAmount(c) };
       }));
+      if (pts.length) { paintTo(d, pts); armHold(d, pts[pts.length - 1]); }
     } else if (d.kind === "retouch") {
       const lay = st.doc!.layers.find((l) => l.id === d.layerId);
       if (!lay) return;
@@ -530,7 +580,8 @@ export function CanvasView() {
       st.endPreview("Forma");
     } else if (d.kind === "paint") {
       const tUp = performance.now();
-      if (st.options.brushSmoothing > 0 && !d.erase) paintTo(d, [{ ...d.raw, pressure: d.pressure, tilt: d.tilt }], true);
+      clearTimeout(d.hold?.timer);
+      if (st.options.brushSmoothing > 0 && !d.erase && !d.frozen) paintTo(d, [{ ...d.raw, pressure: d.pressure, tilt: d.tilt }], true);
       const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
       live.current.delete(d.layerId); liveMask.current.delete(d.layerId);
       paintState.active = false;
@@ -623,6 +674,7 @@ export function CanvasView() {
             <defs><pattern id="photo-grid" width={s.gridSize} height={s.gridSize} patternUnits="userSpaceOnUse"><path d={`M${s.gridSize} 0H0V${s.gridSize}`} fill="none" stroke="rgba(120,120,120,.45)" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern></defs>
             <rect data-testid="photo-grid" x={0} y={0} width={doc.width} height={doc.height} fill="url(#photo-grid)" />
           </>)}
+          <DrawGuides width={doc.width} height={doc.height} zoom={view.zoom} toDoc={toDoc} />
           {tool === "ruler" && <MeasureOverlay zoom={view.zoom} />}
           {(tool === "clone" || tool === "heal") && cloneSource.set && (
             <g className="clone-mark" data-testid="clone-source" transform={`translate(${cloneSource.x} ${cloneSource.y}) scale(${1 / view.zoom})`} pointerEvents="none">

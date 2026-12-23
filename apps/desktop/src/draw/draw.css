@@ -42,3 +42,11 @@
 .app[data-input] .draw-preset canvas { color: var(--text); max-width: 100%; }
 .draw-first { position: fixed; z-index: 62; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 20px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); font-size: var(--fs-sm); }
 .draw-first .draw-item { flex: none; }
+.draw-axis { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 6; opacity: .7; pointer-events: none; }
+.draw-ray { stroke: var(--accent); stroke-width: 1; opacity: .28; pointer-events: none; }
+.draw-vp { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 2; pointer-events: all; touch-action: none; cursor: grab; }
+.draw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.draw-chip { border: 0; border-radius: var(--r-pill); min-height: 40px; padding: 0 14px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: inherit; cursor: pointer; }
+.draw-chip.on { background: var(--brand-grad); color: var(--on-brand); }
+.draw-range { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.draw-range input { flex: 1; min-width: 0; }

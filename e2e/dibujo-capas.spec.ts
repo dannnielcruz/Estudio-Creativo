@@ -74,6 +74,7 @@ test("capa de referencia: el bote rellena otra capa siguiendo la línea y cierra
   await stroke(page, [0.7, 0.7], [0.3, 0.7]);
   await stroke(page, [0.3, 0.7], [0.3, 0.32]); // queda un hueco pequeño en la esquina
   await run(page, "Usar como referencia del bote");
+  await expect(page.getByText("Referencia", { exact: true })).toBeVisible();
   await addLayer(page);
   await set(page, "#00ff00", { bucketGap: 20 });
   await page.keyboard.press("k");

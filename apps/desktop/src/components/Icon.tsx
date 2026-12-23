@@ -102,6 +102,7 @@ const P: Record<string, string> = {
   circle: "M12 4a8 8 0 1 0 .01 0",
   minus: "M5 12h14",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+  symmetry: "M12 3v3 M12 9v3 M12 15v3 M12 21v0.01 M9 7L3 17h6z M15 7l6 10h-6z",
   layers: "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5",
   fit: "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
   wand: "M5 19L17 7 M15 5l4 4 M6 5v3 M4.5 6.5h3 M18 15v3 M16.5 16.5h3",

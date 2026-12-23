@@ -22,7 +22,7 @@ describe("español de México", () => {
     expect(ipa("caro carro rosa honra")).toBe("kˈaɾo kˈaro rˈosa ˈonra");
     expect(ipa("los dedos")).toBe("los ðˈeðos");
     expect(ipa("un barco")).toBe("ˈum bˈaɾko");
-    expect(ipa("gente guitarra pingüino huevo hielo")).toBe("xˈɛnte ɣitˈara piŋɡwˈino wˈeβo jˈelo");
+    expect(ipa("gente guitarra pingüino huevo hielo")).toBe("xˈente ɣitˈara piŋɡwˈino wˈeβo jˈelo");
   });
   it("acentúa y forma diptongos", () => {
     expect(ipa("país día ciudad bueno")).toBe("paˈis ðˈia sjuðˈað βwˈeno");

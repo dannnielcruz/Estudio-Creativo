@@ -130,6 +130,7 @@ export async function generate(id?: string) {
     if (message(e) !== "cancelado") useVoice.getState().set({ error: message(e) });
   } finally {
     useVoice.getState().set({ busy: null, progress: "" });
+    void refreshStatus(); // memoria libre y ritmo
   }
 }
 

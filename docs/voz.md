@@ -77,9 +77,33 @@ Mac con Intel no se admite: PyTorch ya no publica para ese procesador.
 | Pesos en 8 bits | 4.6 GB | 2.6 s | 23 % (descartado) |
 | **16 bits, carga mapeada (el de la app)** | **3.1 GB** | 4.7 s | 2.9 % |
 
-Sin instrucciones de 16 bits en el procesador (simulado) sube a 6.7 s. La app pide 8 GB de equipo, 4 libres
-y 9 GB de disco. La instalación completa y dos frases se probaron en Linux (`cargo test --lib motor_real
--- --ignored`, con `ESTUDIO_VOZ_DIR` y `ESTUDIO_VOZ_REF`). **No se ha probado en Mac ni en Windows.**
+### Equipos de 8 GB
+
+El motor corre limitado con cgroups en Linux, sin intercambio salvo donde se indica (una frase):
+
+| Memoria para el motor | Tiempo | Resultado |
+| --- | --- | --- |
+| 6, 3 y 2.5 GB | 31 a 33 s | velocidad normal |
+| 2 y 1.6 GB | unos 225 s (44 s con intercambio) | termina, despacio |
+| 1.2 GB | | el sistema cierra el motor; la app sigue abierta |
+
+La mayor parte de lo que ocupa son los pesos leídos del archivo, que el sistema puede soltar y releer; lo que
+no puede soltar ronda 1.3 GB. La app ocupa unos 0.7 GB con un proyecto de video (medido en Chromium sin
+pantalla, no en la app instalada). La app exige 1.5 GB disponibles, avisa de que irá lento bajo 2.5 GB y
+cierra el motor si quedan menos de 200 MB varios segundos. «Disponible» es lo recuperable: en Windows
+`ullAvailPhys`; en Mac, total menos memoria de apps, fija y comprimida. En equipos de 8 GB el motor se
+cierra 30 s después de generar.
+
+### Modo según el procesador
+
+Al instalar, `motor.py` mide una multiplicación de matrices en 16 y 32 bits y guarda el modo. 16 bits salvo
+que 32 sea al menos 1.5 veces más rápido. El M1 no tiene bf16 en el procesador, así que se espera que elija
+32 bits (pesos de 2.1 GB leídos del archivo). La GPU del Mac (MPS) no se usa: en memoria compartida sus
+pesos (2 a 3 GB) quedarían fijos, sin poder soltarse, en un equipo de 8 GB, y no se puede probar sin un Mac.
+El panel enseña el tiempo medido en cada equipo, no una cifra de fábrica.
+
+**Sin medir hasta probar en la Mac M1 y en la Windows:** qué modo elige, cuánto tarda cada segundo de voz,
+si el cálculo de memoria libre acierta, cuánta queda libre de verdad con la app abierta y si MPS convendría.
 
 Licencias de lo que se descarga: todo es permisivo salvo `soxr` (LGPL-2.1, biblioteca aparte que instala
 pip en el equipo), `certifi` y `tqdm` (MPL-2.0). No se instala `pykakasi` (GPL; solo sirve para japonés).

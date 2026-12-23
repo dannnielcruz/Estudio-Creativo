@@ -137,11 +137,11 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
   const errors = await boot(page);
   await page.evaluate(async (DOC) => {
     const w = window as any;
-    const state = { installed: false, free: 2e9 };
+    const state = { installed: false, free: 1e9 };
     w.__state = state;
     w.__asked = [] as string[];
     w.__voiceBackend = {
-      status: async () => ({ supported: true, installed: state.installed, enoughMemory: state.free >= 4e9, totalMemory: 16e9, availableMemory: state.free }),
+      status: async () => ({ supported: true, installed: state.installed, enoughMemory: state.free >= 1.5e9, lowMemory: state.free < 2.5e9, mode: "bf16", totalMemory: 8e9, availableMemory: state.free }),
       install: async (progress: any) => { progress({ step: "modelo", bytes: 1.5e9 }); state.installed = true; },
       reference: async () => {},
       generate: async (text: string) => {
@@ -155,14 +155,16 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
     await w.__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
   }, DOC);
   await page.click('[data-testid="tab-voice"]');
-  await expect(page.locator('[data-testid="voice-memory"]')).toContainText("2.0 GB");
+  await expect(page.locator('[data-testid="voice-memory"]')).toContainText("1.0 GB");
   await expect(page.locator('[data-testid="voice-install-start"]')).toBeDisabled();
 
-  await page.evaluate(() => { (window as any).__state.free = 8e9; });
+  await page.evaluate(() => { (window as any).__state.free = 2e9; });
   await page.click('[data-testid="tab-media"]');
   await page.click('[data-testid="tab-voice"]');
+  await expect(page.locator('[data-testid="voice-low"]')).toContainText("más lento");
   await page.click('[data-testid="voice-install-start"]');
   await expect(page.locator('[data-testid="voice-install"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="voice-pace"]')).toContainText("se sabrá");
   await page.locator('[data-testid="voice-licenses"] summary').click();
   await expect(page.locator('[data-testid="voice-licenses"]')).toContainText("soxr");
 

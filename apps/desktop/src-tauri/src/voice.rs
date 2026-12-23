@@ -37,9 +37,13 @@ const UV: Option<(&str, &str)> = if cfg!(all(target_os = "windows", target_arch 
     None // Mac con Intel: PyTorch ya no publica versiones.
 };
 
-/// Medido: pico de 3.1 GB generando. Se pide margen para el sistema y la app.
+/// Medido en Linux limitando la memoria del motor: con 2.5 GB va a la velocidad normal; con 2 o 1.6 GB
+/// termina, pero varias veces más lento; con 1.2 GB el sistema lo cierra (ver docs/voz.md).
 pub const NEED_TOTAL: u64 = 7_500_000_000;
-pub const NEED_AVAILABLE: u64 = 4_000_000_000;
+pub const NEED_AVAILABLE: u64 = 1_500_000_000;
+pub const COMFORT_AVAILABLE: u64 = 2_500_000_000;
+/// Mientras genera: si queda menos que esto varios segundos, se cierra el motor antes de trabar el equipo.
+const FLOOR: u64 = 200_000_000;
 /// Descarga de unos 3.5 GB; durante la preparación conviven el modelo original y el convertido.
 const NEED_DISK: u64 = 9_000_000_000;
 
@@ -61,6 +65,10 @@ pub struct Status {
     supported: bool,
     installed: bool,
     enough_memory: bool,
+    /// Alcanza, pero va a ir despacio.
+    low_memory: bool,
+    /// «bf16» o «fp32»: lo elige `motor.py` midiendo el procesador al instalar.
+    mode: Option<String>,
     total_memory: u64,
     available_memory: u64,
 }
@@ -71,10 +79,34 @@ pub struct Progress {
     bytes: u64,
 }
 
+/// Memoria total y disponible. «Disponible» cuenta lo que el sistema puede recuperar, no solo lo vacío.
 fn memory() -> (u64, u64) {
     let mut s = sysinfo::System::new();
     s.refresh_memory();
-    (s.total_memory(), s.available_memory())
+    let available = s.available_memory();
+    // Windows (`ullAvailPhys`, incluye la caché en espera) y Linux (`MemAvailable`) ya lo cuentan así.
+    #[cfg(target_os = "macos")]
+    let available = mac_available(s.total_memory()).unwrap_or(available);
+    (s.total_memory(), available)
+}
+
+/// Como el Monitor de Actividad: total menos memoria de apps, fija y comprimida. La caché de archivos
+/// cuenta como disponible. (`sysinfo` resta de más las páginas comprimidas.)
+#[cfg(target_os = "macos")]
+#[allow(deprecated)]
+fn mac_available(total: u64) -> Option<u64> {
+    // SAFETY: `host_statistics64` escribe como mucho `count` enteros en la estructura que se le pasa.
+    unsafe {
+        let mut stat: libc::vm_statistics64 = std::mem::zeroed();
+        let mut count = libc::HOST_VM_INFO64_COUNT;
+        let ok = libc::host_statistics64(libc::mach_host_self(), libc::HOST_VM_INFO64, std::ptr::addr_of_mut!(stat).cast(), &mut count);
+        let page = u64::try_from(libc::sysconf(libc::_SC_PAGESIZE)).ok()?;
+        (ok == libc::KERN_SUCCESS).then(|| {
+            let apps = u64::from(stat.internal_page_count).saturating_sub(u64::from(stat.purgeable_count));
+            let used = apps + u64::from(stat.wire_count) + u64::from(stat.compressor_page_count);
+            total.saturating_sub(used.saturating_mul(page))
+        })
+    }
 }
 
 fn gb(b: u64) -> String {
@@ -105,7 +137,15 @@ fn installed(dir: &Path) -> bool {
 
 pub fn status_of(dir: &Path) -> Status {
     let (total, available) = memory();
-    Status { supported: UV.is_some(), installed: installed(dir), enough_memory: check_memory(total, available).is_ok(), total_memory: total, available_memory: available }
+    Status {
+        supported: UV.is_some(),
+        installed: installed(dir),
+        enough_memory: check_memory(total, available).is_ok(),
+        low_memory: available < COMFORT_AVAILABLE,
+        mode: std::fs::read_to_string(dir.join("modelo/modo")).ok(),
+        total_memory: total,
+        available_memory: available,
+    }
 }
 
 fn size_of(path: &Path) -> u64 {
@@ -148,6 +188,15 @@ fn log_tail(dir: &Path) -> String {
 async fn cancelled(cancel: &AtomicBool) {
     while !cancel.load(Ordering::SeqCst) {
         tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Termina cuando la memoria disponible lleva varios segundos casi en cero.
+async fn starved() {
+    let mut low = 0;
+    while low < 10 {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        low = if memory().1 < FLOOR { low + 1 } else { 0 };
     }
 }
 
@@ -230,7 +279,7 @@ pub async fn install(dir: &Path, cancel: &AtomicBool, progress: &(dyn Fn(Progres
 
 impl Engine {
     async fn answer(&mut self, dir: &Path) -> Result<(), String> {
-        let stopped = || format!("El motor de voz se cerró: {}", log_tail(dir));
+        let stopped = || format!("El motor de voz se cerró, casi siempre por falta de memoria. Cierra otras apps e inténtalo de nuevo; tu proyecto sigue igual. {}", log_tail(dir));
         let line = self.output.next_line().await.map_err(|e| e.to_string())?.ok_or_else(stopped)?;
         let v: serde_json::Value = serde_json::from_str(&line).map_err(|_| stopped())?;
         match v.get("error").and_then(|e| e.as_str()) {
@@ -281,6 +330,7 @@ pub async fn generate(dir: &Path, slot: &mut Option<Engine>, cancel: &AtomicBool
     let result = tokio::select! {
         r = work => r,
         _ = cancelled(cancel) => Err("cancelado".into()),
+        _ = starved() => Err("Se detuvo la voz porque el equipo se estaba quedando sin memoria. Cierra otras apps e inténtalo de nuevo; tu proyecto sigue igual.".into()),
     };
     if result.is_err() {
         *slot = None; // un motor a medias no se reutiliza
@@ -355,8 +405,9 @@ mod tests {
     #[test]
     fn pide_memoria_suficiente() {
         assert!(check_memory(4_000_000_000, 3_000_000_000).unwrap_err().contains("8 GB"));
-        assert!(check_memory(16_000_000_000, 2_000_000_000).unwrap_err().contains("libre"));
-        assert!(check_memory(8_500_000_000, 4_500_000_000).is_ok());
+        assert!(check_memory(16_000_000_000, 1_000_000_000).unwrap_err().contains("libre"));
+        // Un equipo de 8 GB con la app abierta: alcanza.
+        assert!(check_memory(8_000_000_000, 1_800_000_000).is_ok());
     }
 
     #[test]

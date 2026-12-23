@@ -5,7 +5,7 @@ import { pickFiles } from "../../platform";
 import { Icon } from "../../components/Icon";
 import { transport } from "../videoStore";
 import { VoiceLicenses } from "./Licenses";
-import { onTablet, voiceBackend, voiceEngine, type InstallProgress, type VoiceStatus } from "./engine";
+import { measuredPace, onTablet, voiceBackend, voiceEngine, type InstallProgress, type VoiceStatus } from "./engine";
 import { addLine, addVoice, cancelVoice, generate, importLineAudio, installVoice, refreshStatus, uninstallVoice, moveLine, removeLine, removeVoice, setDuck, setVoiceFlag, subtitlesFromScript, updateLine, useVoice, voiceData } from "./voiceStore";
 
 const STATE: Record<LineState, string> = { vacia: "Sin audio", lista: "Audio generado", cambio: "Falta regenerar", grabada: "Audio importado" };
@@ -29,7 +29,12 @@ export function VoicePanel() {
         : <p className="vid-help" data-testid="voice-unavailable">{tablet
           ? "La voz se genera en la Mac o en Windows. Abre aquí el mismo proyecto para escucharla y editarla, o importa la grabación de cada frase."
           : "La voz generada está en la app instalada en Mac o Windows. Aquí puedes escribir el guion e importar la grabación de cada frase."}</p>)}
-      {engine && backend && <p className="vid-help">Voz en prueba: falta aprobar que suene mexicana.</p>}
+      {engine && backend && (
+        <p className="vid-help" data-testid="voice-pace">Voz en prueba: falta aprobar que suene mexicana. {measuredPace(status?.mode)
+          ? `En este equipo, cada segundo de voz tarda unos ${Math.max(1, Math.round(measuredPace(status?.mode)!))}.`
+          : "Cuánto tarda en este equipo se sabrá con las primeras frases."}</p>
+      )}
+      {engine && backend && status?.lowMemory && !busy && <p className="vid-help voice-error" data-testid="voice-low">Hay poca memoria libre: generar puede ir varias veces más lento. Cierra otras apps.</p>}
       {data.lines.length > 0 && (
         <ol className="cue-list" data-testid="voice-lines">
           {data.lines.map((l, i) => {
@@ -158,10 +163,11 @@ function Install({ status, installing }: { status: VoiceStatus; installing: Inst
         </>
       ) : (
         <>
-          <p className="vid-help">Se descarga una vez (unos 4 GB; deja 9 GB libres en disco) y después genera sin internet. Necesita 8 GB de memoria, 4 de ellos libres. En una computadora sin tarjeta gráfica, cada segundo de voz tarda unos 5.</p>
+          <p className="vid-help">Se descarga una vez (unos 4 GB; deja 9 GB libres en disco) y después genera sin internet. Necesita un equipo con 8 GB de memoria. Generar toma varias veces lo que dura la voz; el tiempo exacto se mide en tu equipo con las primeras frases.</p>
+          {status.enoughMemory && status.lowMemory && <p className="vid-help" data-testid="voice-low">Hay poca memoria libre ahora: generar irá más lento. Cerrar otras apps ayuda.</p>}
           {!status.enoughMemory && <p className="vid-help voice-error" role="alert" data-testid="voice-memory">{status.totalMemory < 7.5e9
             ? `Este equipo tiene ${gb(status.totalMemory)} de memoria y la voz necesita 8 GB.`
-            : `Ahora hay ${gb(status.availableMemory)} de memoria libre y hacen falta 4 GB. Cierra otras apps y vuelve a abrir este panel.`}</p>}
+            : `Ahora hay ${gb(status.availableMemory)} de memoria libre y hacen falta 1.5 GB. Cierra otras apps y vuelve a abrir este panel.`}</p>}
           <button className="btn primary sm" data-testid="voice-install-start" disabled={!status.enoughMemory} onClick={() => void installVoice()}>Instalar la voz</button>
         </>
       )}

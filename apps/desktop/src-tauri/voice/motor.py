@@ -18,12 +18,44 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 MX = ("ResembleAI/Chatterbox-Multilingual-es-mx-latam", "27e595bf2fe7be0533ca299d9afafcde08b7cca7")
 BASE = ("ResembleAI/chatterbox", "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18")
-T3, TOKENS = "t3_bf16.safetensors", "grapheme_mtl_merged_expanded_v1.json"
+TOKENS = "grapheme_mtl_merged_expanded_v1.json"
+# Pesos del texto en 16 o 32 bits. 16 ocupa la mitad; solo va rápido si el procesador sabe calcular en bf16.
+T3 = {"bf16": "t3_bf16.safetensors", "fp32": "t3_fp32.safetensors"}
 
 
 def say(**msg):
     OUT.write(json.dumps(msg) + "\n")
     OUT.flush()
+
+
+def speed(dtype):
+    """Segundos que tarda este equipo en un cálculo como el que repite el modelo (lo mejor de 5)."""
+    import time
+
+    import torch
+
+    a, b = torch.randn(1024, 4096, dtype=dtype), torch.randn(4096, 1024, dtype=dtype)
+    x = torch.randn(2, 1024, dtype=dtype)
+    best = float("inf")
+    with torch.inference_mode():
+        for _ in range(5):
+            start = time.perf_counter()
+            for _ in range(100):
+                x = torch.nn.functional.normalize((x @ a) @ b, dim=-1)
+            best = min(best, time.perf_counter() - start)
+    return best
+
+
+def choose():
+    """16 bits salvo que 32 sea claramente más rápido (procesadores sin bf16, como el M1)."""
+    import torch
+
+    asked = os.environ.get("ESTUDIO_VOZ_MODO")
+    if asked in T3:
+        return asked
+    half, full = speed(torch.bfloat16), speed(torch.float32)
+    print(f"calibración: bf16 {half:.3f} s, fp32 {full:.3f} s", file=sys.stderr)
+    return "fp32" if full * 1.5 < half else "bf16"
 
 
 def prepare(folder: Path):
@@ -36,16 +68,21 @@ def prepare(folder: Path):
 
     get(MX, TOKENS)
     get(BASE, "ve.pt")
-    if not (folder / T3).exists():
+    mode = (folder / "modo").read_text() if (folder / "modo").exists() else choose()
+    if not (folder / T3[mode]).exists():
         say(paso="modelo")
         big = get(MX, "t3_es_mx_latam.safetensors")
-        sd = load_file(big)
-        if "model" in sd:
-            sd = sd["model"][0]
-        sd = {k: (v.to(torch.bfloat16) if v.is_floating_point() else v).contiguous().clone() for k, v in sd.items()}
-        save_file(sd, folder / "t3.parte")
-        (folder / "t3.parte").rename(folder / T3)
-        big.unlink()
+        if mode == "fp32":
+            big.rename(folder / T3[mode])
+        else:
+            sd = load_file(big)
+            if "model" in sd:
+                sd = sd["model"][0]
+            sd = {k: (v.to(torch.bfloat16) if v.is_floating_point() else v).contiguous().clone() for k, v in sd.items()}
+            save_file(sd, folder / "t3.parte")
+            (folder / "t3.parte").rename(folder / T3[mode])
+            big.unlink()
+    (folder / "modo").write_text(mode)
     if not (folder / "s3gen.pt").exists():
         say(paso="modelo")
         from chatterbox.models.s3gen import S3Gen
@@ -60,6 +97,10 @@ def prepare(folder: Path):
     say(listo=True)
 
 
+def mode_of(folder: Path):
+    return (folder / "modo").read_text() if (folder / "modo").exists() else "bf16"
+
+
 def load(folder: Path):
     """Carga por partes: los pesos se toman del archivo sin copiarlos dos veces."""
     import torch
@@ -68,7 +109,8 @@ def load(folder: Path):
 
     with torch.device("meta"):
         t3 = M.T3(M.T3Config.multilingual())
-    t3.load_state_dict(load_file(folder / T3), assign=True)
+    sd = load_file(folder / T3[mode_of(folder)])
+    t3.load_state_dict(sd["model"][0] if "model" in sd else sd, assign=True)
     rotary = t3.tfmr.rotary_emb
     t3.tfmr.rotary_emb = type(rotary)(config=t3.tfmr.config)  # tabla calculada: no viene en el archivo
     s3 = M.S3Gen()
@@ -85,6 +127,7 @@ def serve(folder: Path):
     import torchaudio
 
     model, voice = load(folder), None
+    dtype = torch.float32 if mode_of(folder) == "fp32" else torch.bfloat16
     say(listo=True)
     for line in sys.stdin:
         try:
@@ -92,8 +135,8 @@ def serve(folder: Path):
             if ask["ref"] != voice:
                 model.prepare_conditionals(ask["ref"])
                 cond = model.conds.t3
-                cond.speaker_emb = cond.speaker_emb.to(torch.bfloat16)
-                cond.emotion_adv = cond.emotion_adv.to(torch.bfloat16)
+                cond.speaker_emb = cond.speaker_emb.to(dtype)
+                cond.emotion_adv = cond.emotion_adv.to(dtype)
                 voice = ask["ref"]
             audio = model.generate(ask["text"], language_id="es")
             torchaudio.save(ask["out"], audio, model.sr, encoding="PCM_S", bits_per_sample=16)

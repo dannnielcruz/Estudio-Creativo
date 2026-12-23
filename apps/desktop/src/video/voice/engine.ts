@@ -8,7 +8,7 @@ export interface VoiceEngine {
   generate(text: string, opts: { voice: string; speed: number; referenceMediaId?: string }): Promise<Speech>;
 }
 
-export interface VoiceStatus { supported: boolean; installed: boolean; enoughMemory: boolean; totalMemory: number; availableMemory: number }
+export interface VoiceStatus { supported: boolean; installed: boolean; enoughMemory: boolean; lowMemory?: boolean; mode?: string | null; totalMemory: number; availableMemory: number }
 export interface InstallProgress { step: "herramienta" | "python" | "bibliotecas" | "modelo"; bytes: number }
 
 /** Lo que hace la app instalada en la computadora. En desarrollo se puede sustituir con `window.__voiceBackend`. */
@@ -69,7 +69,21 @@ async function referenceWav(mediaId: string): Promise<Uint8Array> {
 const sent = new Set<string>();
 let idle: ReturnType<typeof setTimeout> | undefined;
 
-function chatterbox(backend: VoiceBackend): VoiceEngine {
+/** Segundos que tarda cada segundo de voz en este equipo, medido con lo generado (depende del modo elegido). */
+const PACE = "estudio.voz.ritmo";
+let warm = false; // la primera frase carga el modelo: no cuenta para el ritmo
+export function measuredPace(mode: string | null | undefined): number | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PACE) ?? "null");
+    return saved && saved.mode === (mode ?? "") && saved.pace > 0 ? saved.pace : null;
+  } catch { return null; }
+}
+function note(mode: string | null | undefined, pace: number) {
+  const before = measuredPace(mode);
+  localStorage.setItem(PACE, JSON.stringify({ mode: mode ?? "", pace: before ? (before + pace) / 2 : pace }));
+}
+
+function chatterbox(backend: VoiceBackend, status: VoiceStatus): VoiceEngine {
   return {
     id: "chatterbox-es-mx",
     async generate(text, { speed, referenceMediaId }) {
@@ -78,11 +92,15 @@ function chatterbox(backend: VoiceBackend): VoiceEngine {
       if (!sent.has(referenceMediaId)) { await backend.reference(referenceMediaId, await referenceWav(referenceMediaId)); sent.add(referenceMediaId); }
       const parts = [];
       for (const piece of splitSentences(text)) {
+        const from = performance.now();
         let samples: Float32Array = await decode(await backend.generate(piece, referenceMediaId));
+        if (warm && samples.length) note(status.mode, (performance.now() - from) / 1000 / (samples.length / RATE));
+        warm = true;
         samples = timeStretch(samples, RATE, 1 / speed); // el modelo no tiene velocidad propia
         parts.push({ speech: { samples, rate: RATE, words: estimateWords(piece, samples, RATE) }, pauseAfter: 0.15 });
       }
-      idle = setTimeout(() => { sent.clear(); void backend.release(); }, 5 * 60_000);
+      // En un equipo de 8 GB la memoria se devuelve enseguida; con más, se deja listo unos minutos.
+      idle = setTimeout(() => { sent.clear(); warm = false; void backend.release(); }, status.totalMemory < 9e9 ? 30_000 : 5 * 60_000);
       return joinSpeech(parts);
     },
   };
@@ -94,7 +112,7 @@ export function voiceEngine(status?: VoiceStatus | null): VoiceEngine | null {
   const fake = import.meta.env.DEV ? (window as any).__voiceEngine : null;
   if (fake) return fake;
   const backend = voiceBackend();
-  return backend && status?.installed ? chatterbox(backend) : null;
+  return backend && status?.installed ? chatterbox(backend, status) : null;
 }
 
-export function forgetReferences() { sent.clear(); clearTimeout(idle); }
+export function forgetReferences() { sent.clear(); warm = false; clearTimeout(idle); }

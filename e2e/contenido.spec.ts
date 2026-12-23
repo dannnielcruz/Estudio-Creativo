@@ -131,11 +131,11 @@ test.describe("Contenido · redes sociales", () => {
     let d = await doc(page);
     expect(d.artboards).toHaveLength(5);
     expect(d.content.carousels[0].slideIds).toHaveLength(5);
-    await expect(page.getByTestId("carousel-controls")).toContainText("Diapositiva 1 de 5");
+    await expect(page.getByTestId("carousel-controls")).toContainText("Lámina 1 de 5");
     await page.getByTestId("artboard-thumb").nth(2).click();
-    await expect(page.getByTestId("carousel-controls")).toContainText("Diapositiva 3 de 5");
+    await expect(page.getByTestId("carousel-controls")).toContainText("Lámina 3 de 5");
     await page.getByRole("button", { name: "Después →" }).click();
-    await expect(page.getByTestId("carousel-controls")).toContainText("Diapositiva 4 de 5");
+    await expect(page.getByTestId("carousel-controls")).toContainText("Lámina 4 de 5");
     await page.getByTestId("slide-add").click();
     d = await doc(page);
     expect(d.content.carousels[0].slideIds).toHaveLength(6);
@@ -319,5 +319,137 @@ test.describe("Kit de marca", () => {
     const b = (await doc(page)).brand;
     expect(b.colors).toHaveLength(5);
     expect(b.colors.map((c: any) => c.role)).toEqual(["primary", "secondary", "accent", "light", "dark"]);
+  });
+});
+
+test.describe("Contenido · carrusel multipágina", () => {
+  const car = async (page: Page) => (await doc(page)).content.carousels[0];
+  const stripOrder = (page: Page) => car(page).then((c) => c.slideIds as string[]);
+
+  test("tira: reordenar arrastrando, duplicar y quitar; elementos que cruzan, maestra y texto", async ({ page }) => {
+    const errors = await start(page);
+    await page.getByTestId("make-carousel").click();
+    const first = await stripOrder(page);
+    const thumbs = page.getByTestId("carousel-strip").getByTestId("artboard-thumb");
+    await expect(thumbs).toHaveCount(5);
+    const a = (await thumbs.nth(0).boundingBox())!,
+      c = (await thumbs.nth(2).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2 + 10, c.y + 20, { steps: 8 });
+    await page.mouse.up();
+    expect(await stripOrder(page)).toEqual([first[1], first[2], first[0], first[3], first[4]]);
+    // las láminas siguen pegadas, en orden
+    const xs = await page.evaluate(() => {
+      const d = (window as any).__studio.useApp.getState().doc;
+      return d.content.carousels[0].slideIds.map((id: string) => d.artboards.find((a: any) => a.id === id).x);
+    });
+    expect(xs).toEqual([0, 1080, 2160, 3240, 4320]);
+
+    await thumbs.nth(0).click();
+    await page.getByTestId("strip-duplicate").click();
+    await expect(thumbs).toHaveCount(6);
+    await page.getByTestId("strip-remove").click();
+    await expect(thumbs).toHaveCount(5);
+
+    await page.getByText("Cruza entre láminas").click();
+    await page.getByTestId("span-add-banda").click();
+    expect((await car(page)).span).toHaveLength(1);
+    const layerX = () =>
+      page.evaluate(() => {
+        const d = (window as any).__studio.useApp.getState().doc;
+        return d.layers.find((l: any) => l.id === d.content.carousels[0].span[0]).x as number;
+      });
+    const before = await layerX();
+    const h = (await page.getByTestId("span-handle").boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 - 40, h.y + h.height / 2, { steps: 4 });
+    await page.mouse.up();
+    expect(await layerX()).toBeLessThan(before);
+
+    await page.getByText("Maestra y estilos").click();
+    await page.getByTestId("master-add").click();
+    expect((await car(page)).masterId).toBeTruthy();
+    await page.getByTestId("styles-create").click();
+    const style = page.getByTestId("style-pick").first();
+    await style.selectOption({ label: "Título" });
+
+    await page.getByTestId("post-caption").fill("Llegó el verano");
+    await page.getByTestId("post-hashtags").fill("moda, verano");
+    await page.getByTestId("post-alt").fill("Portada");
+    await page.getByTestId("post-alt").blur();
+    expect(await car(page)).toMatchObject({ caption: "Llegó el verano", hashtags: "moda, verano" });
+    expect(errors).toEqual([]);
+  });
+
+  test("vista previa deslizando y exportación ordenada con caption.txt (zip y archivos sueltos)", async ({ page }) => {
+    const errors = await start(page);
+    await page.getByLabel("Número de láminas").fill("3");
+    await page.getByTestId("make-carousel").click();
+    await page.getByTestId("post-caption").fill("Tres pasos");
+    await page.getByTestId("post-hashtags").fill("#guia");
+    await page.getByTestId("post-hashtags").blur();
+
+    await page.getByTestId("stage-preview").click();
+    await expect(page.getByTestId("preview-count")).toHaveText("1/3");
+    await expect(page.getByTestId("preview-caption")).toContainText("Tres pasos");
+    const box = (await page.getByTestId("preview-swipe").boundingBox())!;
+    const swipe = async (from: number, to: number) => {
+      await page.mouse.move(box.x + box.width * from, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * to, box.y + box.height / 2, { steps: 5 });
+      await page.mouse.up();
+    };
+    await swipe(0.8, 0.2);
+    await expect(page.getByTestId("preview-count")).toHaveText("2/3");
+    await swipe(0.2, 0.8);
+    await expect(page.getByTestId("preview-count")).toHaveText("1/3");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("preview-count")).toHaveText("3/3");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("swipe-preview")).toHaveCount(0);
+    await page.keyboard.press("p");
+    await expect(page.getByTestId("swipe-preview")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("car-jpg").click();
+    const zip = await download(page, () => page.getByTestId("export-carousel").click(), "tira.zip");
+    const files = unzipSync(zip.bytes);
+    expect(Object.keys(files)).toEqual(["carrusel-01.jpg", "carrusel-02.jpg", "carrusel-03.jpg", "carrusel-caption.txt"]);
+    expect([...files["carrusel-01.jpg"].subarray(0, 2)]).toEqual([0xff, 0xd8]);
+    expect(new TextDecoder().decode(files["carrusel-caption.txt"])).toBe("Tres pasos\n\n#guia\n");
+
+    await page.getByTestId("car-zip").uncheck();
+    const names: string[] = [];
+    page.on("download", (d) => names.push(d.suggestedFilename()));
+    await page.getByTestId("export-carousel").click();
+    await expect.poll(() => names.length).toBe(4);
+    expect(names).toEqual(["carrusel-01.jpg", "carrusel-02.jpg", "carrusel-03.jpg", "carrusel-caption.txt"]);
+    expect(errors).toEqual([]);
+  });
+
+  test("guardar y reabrir conserva láminas, orden, caption, cruces y maestra", async ({ page, browser }) => {
+    await start(page);
+    await page.getByTestId("make-carousel").click();
+    await page.getByRole("button", { name: "Después →" }).click();
+    await page.getByTestId("post-caption").fill("Se conserva");
+    await page.getByTestId("post-caption").blur();
+    await page.getByText("Cruza entre láminas").click();
+    await page.getByTestId("span-add-circulo").click();
+    await page.getByText("Maestra y estilos").click();
+    await page.getByTestId("master-add").click();
+    const want = await car(page);
+    const saved = await download(page, () => page.getByRole("button", { name: "Guardar" }).dispatchEvent("click"), "tira.estudio");
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx.newPage();
+    const errors = await boot(p2);
+    const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), p2.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await chooser.setFiles(saved.path);
+    await expect.poll(async () => (await doc(p2)).content?.carousels.length).toBe(1);
+    expect(await car(p2)).toEqual(want);
+    expect(errors).toEqual([]);
   });
 });

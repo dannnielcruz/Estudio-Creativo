@@ -12,6 +12,8 @@ import { useShortcuts } from "./dialogStore";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import { toggleGuidesHidden, toggleGuidesLocked } from "../guideStore";
 import { beginTransform } from "../transformOps";
+import { useContent } from "../content/contentStore";
+import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview } from "../content/carouselActions";
 
 export interface Shortcut {
   ws: "global" | WorkspaceId;
@@ -26,6 +28,8 @@ export interface Shortcut {
 }
 
 const app = () => useApp.getState();
+/** Los atajos del carrusel solo actúan en la pestaña de redes. */
+const inSocial = (fn: () => void) => { if (useContent.getState().tab === "redes") fn(); };
 const goTo = (i: number) => { const w = WORKSPACES[i]; const s = app(); if (w && s.screen === "editor" && s.doc) s.switchWorkspace(w.id); };
 
 export const SHORTCUTS: Shortcut[] = [
@@ -154,6 +158,14 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "ui", group: "Vista", label: "Ajustar a la pantalla", keys: "mod+0 / shift+1", run: () => useUi.getState().fit() },
   { ws: "ui", group: "Vista", label: "Reproducir el prototipo", keys: "mod+enter" },
   { ws: "ui", group: "Selección", label: "Quitar la selección", keys: "esc" },
+
+  // ---- Contenido (carrusel) ----
+  { ws: "contenido", group: "Carrusel", label: "Vista previa deslizando", keys: "p", run: () => inSocial(openPreview) },
+  { ws: "contenido", group: "Carrusel", label: "Lámina anterior", keys: "left", run: () => inSocial(() => goToSlide(-1)) },
+  { ws: "contenido", group: "Carrusel", label: "Lámina siguiente", keys: "right", run: () => inSocial(() => goToSlide(1)) },
+  { ws: "contenido", group: "Carrusel", label: "Mover la lámina antes", keys: "alt+left", run: () => inSocial(() => moveCurrentSlide(-1)) },
+  { ws: "contenido", group: "Carrusel", label: "Mover la lámina después", keys: "alt+right", run: () => inSocial(() => moveCurrentSlide(1)) },
+  { ws: "contenido", group: "Carrusel", label: "Duplicar lámina", keys: "mod+j", run: () => inSocial(duplicateCurrentSlide) },
 ];
 
 export const SHORTCUT_SCOPES: { id: "global" | WorkspaceId; label: string }[] = [

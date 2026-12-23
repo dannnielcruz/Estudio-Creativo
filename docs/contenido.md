@@ -8,8 +8,17 @@ Decisión y límites en [ADR 0007](adr/0007-contenido-y-kit-de-marca.md). Aquí,
 2. **Textos**: edita cada texto de la mesa en el panel derecho (tamaño y color, con los colores de marca a un clic). Para mover o dibujar, «Afinar en Vector».
 3. **Zonas seguras**: la superposición marca los márgenes seguros y lo que la interfaz de la plataforma tapa (perfil y botones en historias, duración en YouTube, foto de perfil en banners). No se exporta.
 4. **Todos los tamaños**: marca los formatos y «Crear versiones»; cada uno es una mesa nueva con las mismas capas reacomodadas. Revísalas y afina.
-5. **Carrusel**: 2–20 diapositivas (portada, contenido, cierre) con indicador n/N; duplicar, reordenar y quitar renumeran solos.
+5. **Carrusel**: ver abajo.
 6. **Exportar**: esta mesa, todas o el carrusel; 1× o 2×; PNG o JPG. Una mesa sale como imagen; varias, en un `.zip` con carpetas por plataforma (`instagram/verano-1080x1350.png`).
+
+## Carrusel ([ADR 0060](adr/0060-carrusel-como-tira.md))
+
+- **Láminas** (2–20) pegadas en una tira dentro del mismo proyecto. Se reordenan arrastrando la miniatura (con el dedo, desde el asa), y se duplican o quitan desde la tira o el panel. El indicador n/N se renumera solo.
+- **Cruza entre láminas**: banda, círculo, texto o logotipo, o cualquier capa marcada «Hacer que cruce». Se arrastra sobre la lámina y se ve en todas las que toca. Está anclado a la tira: no se mueve al reordenar.
+- **Maestra y estilos**: una mesa común que se dibuja en cada lámina (se puede apagar en alguna), y los estilos de párrafo del proyecto para que los textos cambien juntos.
+- **Publicación**: texto, hashtags y texto alternativo por lámina; se guardan en el `.estudio`.
+- **Vista previa** (tecla `P`): se desliza con inercia y ajuste, con indicadores, en un marco genérico.
+- **Exportar carrusel**: `nombre-01.jpg`, `nombre-02.jpg`… en PNG o JPG, en un `.zip` o archivo por archivo, y `nombre-caption.txt`.
 
 ## Íconos
 

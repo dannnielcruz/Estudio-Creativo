@@ -12,6 +12,7 @@ import { usePhotoDialog } from "../photoOps";
 import { appActions } from "../search/appActions";
 import { photoMenus } from "./photo";
 import { viewMenuFor } from "./view";
+import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview, removeCurrentSlide } from "../content/carouselActions";
 import type { MenuDef, MenuItemDef } from "./types";
 
 const vecSel = () => useVector.getState().sel.length === 0;
@@ -108,6 +109,13 @@ function uiMenus(): MenuDef[] {
 }
 
 /** Menús del modo activo (los que cambian al pasar de Foto a Video, etc.). */
+const carouselMenu = (): MenuDef => ({ id: "carousel", label: "Carrusel", icon: "post", items: [
+  { label: "Vista previa", keys: "p", run: openPreview },
+  { label: "Lámina anterior", keys: "left", run: () => goToSlide(-1) }, { label: "Lámina siguiente", keys: "right", run: () => goToSlide(1) }, "sep",
+  { label: "Mover lámina antes", keys: "alt+left", run: () => moveCurrentSlide(-1) }, { label: "Mover lámina después", keys: "alt+right", run: () => moveCurrentSlide(1) },
+  { label: "Duplicar lámina", keys: "mod+j", run: duplicateCurrentSlide }, { label: "Quitar lámina", run: removeCurrentSlide },
+] });
+
 export function modeMenus(ws: WorkspaceId): MenuDef[] {
   const view = viewMenuFor(ws);
   const own = ((): MenuDef[] => {
@@ -118,6 +126,7 @@ export function modeMenus(ws: WorkspaceId): MenuDef[] {
       case "motion": return motionMenus();
       case "ui": return uiMenus();
       case "revelado": return [exportMenu(["png", "jpg", "tiff", "pdf"])];
+      case "contenido": return [carouselMenu(), exportMenu(["png", "jpg"])];
       default: return [exportMenu(["png", "jpg"])];
     }
   })();

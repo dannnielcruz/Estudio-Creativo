@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import {
-  GALLERY_TEMPLATES, PLATFORMS, SOCIAL_FORMATS, TEMPLATE_CATEGORIES, addCarouselSlide, addTemplateArtboard, brandOf, brandRoles, buildTemplate, contentOf, createCarousel, createDocument,
-  duplicateArtboard, formatById, formatsOf, layersInArtboard, moveCarouselSlide, newRasterLayer, planBatchExport, removeArtboardWithLayers, removeCarouselSlide, resizeToFormats,
+  GALLERY_TEMPLATES, PLATFORMS, SOCIAL_FORMATS, TEMPLATE_CATEGORIES, addTemplateArtboard, brandOf, brandRoles, buildTemplate, carouselOfSlide, contentOf, createDocument,
+  duplicateArtboard, formatById, formatsOf, layersInArtboard, newRasterLayer, planBatchExport, removeArtboardWithLayers, resizeToFormats,
   safeRect, textLayersIn, updateLayer, addLayer, platformLabel, type Artboard, type SocialFormat, type StudioDocument,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -13,6 +13,11 @@ import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
 import { useContent } from "./contentStore";
 import { exportSocial } from "./export";
 import { ColorControl } from "../color";
+import { ArtboardStrip } from "./CarouselStrip";
+import { CarouselPanel } from "./CarouselPanel";
+import { SwipePreview } from "./SwipePreview";
+import { SpanOverlay } from "./SpanOverlay";
+import { openPreview } from "./carouselActions";
 
 const formatOf = (ab: Pick<Artboard, "width" | "height">): SocialFormat | undefined => SOCIAL_FORMATS.find((f) => f.width === ab.width && f.height === ab.height);
 
@@ -106,33 +111,26 @@ export function SocialStage() {
   if (!sel) return null;
   const { doc, ab } = sel; const fmt = formatOf(ab);
   const fit = fitBox(ab.width, ab.height, Math.max(50, size.width - 48), Math.max(50, size.height - 24), 1.5);
-  const cars = contentOf(doc).carousels;
+  const car = carouselOfSlide(doc, ab.id);
   const empty = layersInArtboard(doc, ab).length === 0;
   return (
     <div className="ct-stage" data-testid="social-stage">
       <div className="ct-stage-top">
         <strong title={ab.name}>{ab.name}</strong><small>{ab.width}×{ab.height}{fmt ? ` · ${platformLabel(fmt.platform)}` : ""}</small>
         <span className="grow" />
+        {car && <button className="btn sm" data-testid="stage-preview" onClick={openPreview}><Icon name="play" size={14} />Vista previa</button>}
         <label className="ct-switch"><input type="checkbox" checked={ui.showSafe} onChange={(e) => ui.set({ showSafe: e.target.checked })} data-testid="toggle-safe" />Zonas seguras</label>
       </div>
       <div className="ct-stage-main" ref={boxRef}>
         <div className="ct-frame" style={{ width: fit.width, height: fit.height }} data-testid="stage-frame">
           <ArtboardCanvas doc={doc} ab={ab} width={fit.width} height={fit.height} />
           {ui.showSafe && <SafeOverlay ab={ab} format={fmt} />}
+          {car && <SpanOverlay doc={doc} car={car} ab={ab} scale={fit.width / ab.width} />}
           {empty && <div className="ct-empty"><Icon name="post" size={22} /><p>Mesa vacía. Elige una plantilla a la izquierda o dibuja en Vector.</p></div>}
         </div>
       </div>
-      <div className="ct-strip" role="listbox" aria-label="Mesas del proyecto">
-        {doc.artboards.map((a) => {
-          const b = fitBox(a.width, a.height, 92, 68, 1); const car = cars.find((c) => c.slideIds.includes(a.id));
-          return (
-            <button key={a.id} role="option" aria-selected={a.id === ab.id} className={"ct-thumb" + (a.id === ab.id ? " on" : "")} data-testid="artboard-thumb" data-name={a.name} onClick={() => ui.set({ selectedId: a.id })} title={`${a.name} · ${a.width}×${a.height}`}>
-              <span className="ct-thumb-art"><ArtboardCanvas doc={doc} ab={a} width={b.width} height={b.height} /></span>
-              <small>{car ? `${car.slideIds.indexOf(a.id) + 1}/${car.slideIds.length} · ` : ""}{a.name}</small>
-            </button>
-          );
-        })}
-      </div>
+      <ArtboardStrip doc={doc} selected={ab.id} />
+      {ui.preview && car && <SwipePreview doc={doc} car={car} start={car.slideIds.indexOf(ab.id)} />}
     </div>
   );
 }
@@ -194,6 +192,7 @@ export function SocialRight() {
   return (
     <aside className="sidepanel ct-right" aria-label="Ajustes de la publicación">
       <Section title="Textos"><TextEditor doc={doc} ab={ab} /></Section>
+      <CarouselPanel doc={doc} ab={ab} />
       <Section title="Todos los tamaños" defaultOpen>
         <p className="hint small">Rehace este diseño en otros formatos: posiciones proporcionales y fondos que cubren la mesa. Luego afina a mano.</p>
         {PLATFORMS.map((p) => {
@@ -206,25 +205,6 @@ export function SocialRight() {
           );
         })}
         <button className="btn primary ct-wide" disabled={!ui.sizePick.length} onClick={make} data-testid="make-sizes">Crear {ui.sizePick.length || ""} versiones</button>
-      </Section>
-      <Section title="Carrusel">
-        <div className="grid2">
-          <label className="opt">Diapositivas<input type="number" min={2} max={20} value={ui.slides} aria-label="Número de diapositivas" onChange={(e) => ui.set({ slides: Math.max(2, Math.min(20, +e.target.value || 2)) })} /></label>
-          <label className="opt">Formato<select value={ui.carouselFormat} aria-label="Formato del carrusel" onChange={(e) => ui.set({ carouselFormat: e.target.value })}>
-            {["ig-carousel", "ig-square", "li-post", "pin"].map((id) => <option key={id} value={id}>{platformLabel(formatById(id)!.platform)} {formatById(id)!.width}×{formatById(id)!.height}</option>)}</select></label>
-        </div>
-        <button className="btn ct-wide" data-testid="make-carousel" onClick={() => { let first = ""; commit("Crear carrusel", (d) => { const r = createCarousel(d, { formatId: ui.carouselFormat, slides: ui.slides, name: "Carrusel" }); first = r.carousel.slideIds[0]; return r.doc; }); ui.set({ selectedId: first }); }}>Crear carrusel</button>
-        {car && (
-          <div className="ct-car" data-testid="carousel-controls">
-            <strong>{car.name}</strong><small>Diapositiva {idx + 1} de {car.slideIds.length}</small>
-            <div className="btn-row">
-              <button className="btn sm" disabled={idx <= 0} onClick={() => commit("Mover diapositiva", (d) => moveCarouselSlide(d, car.id, idx, idx - 1))}>← Antes</button>
-              <button className="btn sm" disabled={idx >= car.slideIds.length - 1} onClick={() => commit("Mover diapositiva", (d) => moveCarouselSlide(d, car.id, idx, idx + 1))}>Después →</button>
-              <button className="btn sm" data-testid="slide-add" onClick={() => { commit("Agregar diapositiva", (d) => addCarouselSlide(d, car.id, ab.id)); }}>Duplicar</button>
-              <button className="btn sm" disabled={car.slideIds.length <= 1} onClick={() => commit("Quitar diapositiva", (d) => removeCarouselSlide(d, car.id, ab.id))}>Quitar</button>
-            </div>
-          </div>
-        )}
       </Section>
       <Section title="Exportar">
         <div className="ct-field"><span>Qué exportar</span>

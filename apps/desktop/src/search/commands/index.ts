@@ -8,3 +8,4 @@ import "./presets";
 import "./escuela";
 import "./acciones";
 import "./catalogo";
+import "./carrusel";

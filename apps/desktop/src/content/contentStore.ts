@@ -12,12 +12,16 @@ interface ContentUi {
   showKeylines: boolean; showLive: boolean; showMask: boolean; previewDark: boolean;
   iconPlatforms: IconPlatform[]; withSprite: boolean;
   busy: string | null;
+  /** Vista previa con deslizamiento abierta. */
+  preview: boolean;
+  /** Exportar el carrusel en un .zip (si no, archivo por archivo). */
+  zip: boolean;
   set(p: Partial<Omit<ContentUi, "set">>): void;
 }
 export const useContent = create<ContentUi>((set) => ({
   tab: "redes", platform: "instagram", formatId: "ig-post", selectedId: null, showSafe: true,
   sizePick: [], slides: 5, carouselFormat: "ig-carousel", scope: "uno", scale: 1, ext: "png",
   iconId: null, iconTemplate: "app-ios", showKeylines: true, showLive: true, showMask: true, previewDark: false,
-  iconPlatforms: ["ios", "macos", "windows", "android", "web"], withSprite: true, busy: null,
+  iconPlatforms: ["ios", "macos", "windows", "android", "web"], withSprite: true, busy: null, preview: false, zip: true,
   set: (p) => set(p),
 }));

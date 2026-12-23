@@ -42,6 +42,10 @@ export interface Theory {
   tip?: string;
   /** Diagrama SVG (contenido fijo de la app) que acompaña la explicación. */
   figure?: string;
+  /** Figura interactiva de la lección. */
+  sim?: "exposure";
+  /** Demostración por etapas y errores comunes (clave en demos.ts). */
+  demo?: string;
 }
 
 export interface Lesson {

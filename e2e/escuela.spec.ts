@@ -285,3 +285,117 @@ test.describe("escuela: RAW y texto en el lienzo", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("escuela: rutas", () => {
+  test("«¿Qué quieres lograr?» lleva a la primera lección y el simulador responde", async ({ page }) => {
+    const errors = await boot(page);
+    await page.getByTestId("school-open").click();
+    await page.getByTestId("goal-fotos").click();
+    await page.getByTestId("goal-start").click();
+    await expect(page.getByTestId("school-intro")).toContainText("triángulo de exposición");
+    const sim = page.getByTestId("exposure-sim");
+    await expect(sim).toContainText("0 EV");
+    await page.getByTestId("sim-iso").fill("6");
+    await expect(sim).toContainText("Sobreexpuesta");
+    expect(errors).toEqual([]);
+  });
+
+  test("Dibujo cuenta los trazos para avanzar", async ({ page }) => {
+    const errors = await boot(page);
+    await page.getByTestId("school-open").click();
+    await page.getByTestId("lesson-dib-trazo").click();
+    await page.getByTestId("school-start").click();
+    await expect(page.getByTestId("teacher-say")).toContainText("Pincel");
+    await page.keyboard.press("b");
+    await expect(page.getByTestId("teacher-say")).toContainText("puntos", { timeout: 5000 });
+    const box = (await page.locator("canvas").first().boundingBox())!;
+    for (let i = 0; i < 5; i++) {
+      await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * (0.25 + i * 0.1));
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * (0.25 + i * 0.1), { steps: 6 });
+      await page.mouse.up();
+    }
+    await expect(page.getByTestId("teacher-say")).toContainText("onduladas", { timeout: 5000 });
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("escuela: dibujo", () => {
+  async function check(page: any) {
+    if (await page.getByTestId("school-open").isVisible()) await page.getByTestId("school-open").click();
+    else
+      await page.evaluate(async () => {
+        const m: any = await import(/* @vite-ignore */ "/src/school/schoolStore.ts");
+        m.useSchool.getState().openCatalog();
+      });
+    await page.getByTestId("lesson-dib-luz").click();
+    await expect(page.getByTestId("demo")).toContainText("Paso 1 de 5");
+    await page.getByTestId("demo-next").click();
+    await expect(page.getByTestId("demo")).toContainText("Paso 2 de 5");
+    await page.getByTestId("demo-final").click();
+    await expect(page.getByTestId("demo")).toContainText("Ejemplo terminado: compara");
+    await expect(page.getByTestId("mistakes")).toContainText("✓");
+    // «← Cursos» visible y de su tamaño, debajo de la barra.
+    const back = (await page.getByTestId("school-back").boundingBox())!;
+    const bar = (await page.locator("header.topbar").boundingBox())!;
+    expect(back.width).toBeLessThan(200);
+    expect(back.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    await page.getByTestId("school-start").click();
+    await expect(page.getByTestId("teacher")).toBeVisible();
+    await page.waitForTimeout(900);
+    // La tarjeta no tapa el documento de práctica.
+    const overlap = await page.evaluate(() => {
+      const app = (window as any).__studio.useApp.getState();
+      const v = document.querySelector(".viewport")!.getBoundingClientRect();
+      const view = app.wsUi[app.workspace].view;
+      const c = document.querySelector('[data-testid="teacher"]')!.getBoundingClientRect();
+      const d = {
+        l: v.left + view.panX,
+        t: v.top + view.panY,
+        r: v.left + view.panX + app.doc.width * view.zoom,
+        b: v.top + view.panY + app.doc.height * view.zoom,
+      };
+      return Math.max(0, Math.min(d.r, c.right) - Math.max(d.l, c.left)) * Math.max(0, Math.min(d.b, c.bottom) - Math.max(d.t, c.top));
+    });
+    expect(overlap).toBe(0);
+    // Legible sobre cualquier lienzo: fondo opaco y contraste suficiente, en claro y oscuro.
+    for (const theme of ["light", "dark"]) {
+      const res = await page.evaluate((t: string) => {
+        document.documentElement.dataset.theme = t;
+        const rgb = (s: string) => {
+          const c = document.createElement("canvas").getContext("2d")!;
+          c.fillStyle = s;
+          c.fillRect(0, 0, 1, 1);
+          return Array.from(c.getImageData(0, 0, 1, 1).data);
+        };
+        const card = document.querySelector<HTMLElement>('[data-testid="teacher"]')!;
+        const bg = rgb(getComputedStyle(card).backgroundColor);
+        const fg = rgb(getComputedStyle(card.querySelector('[data-testid="teacher-say"]')!).color);
+        const lum = ([r, g, b]: number[]) =>
+          [r, g, b]
+            .map((v) => v / 255)
+            .map((v) => (v <= 0.04 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+        return { alpha: bg[3], ratio: (a + 0.05) / (b + 0.05) };
+      }, theme);
+      expect(res.alpha).toBe(255);
+      expect(res.ratio).toBeGreaterThan(7);
+    }
+  }
+
+  test("demostración, «Cursos», tarjeta legible y sin tapar (escritorio)", async ({ page }) => {
+    const errors = await boot(page);
+    await check(page);
+    expect(errors).toEqual([]);
+  });
+
+  test.describe("tablet", () => {
+    test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+    test("demostración, «Cursos», tarjeta legible y sin tapar", async ({ page }) => {
+      await page.goto("/?tablet=1");
+      await page.waitForFunction(() => !!(window as any).__studio);
+      await check(page);
+    });
+  });
+});

@@ -1,3 +1,4 @@
+import { fitBesideTeacher } from "./fitView";
 import { create } from "zustand";
 import { createDocument } from "@estudio/document";
 import { useApp } from "../store";
@@ -106,6 +107,7 @@ export const useSchool = create<SchoolState>((set, get) => {
       });
       persist();
       enter(0);
+      settle();
     },
     next() {
       const r = get().run;
@@ -116,7 +118,10 @@ export const useSchool = create<SchoolState>((set, get) => {
         const done = get().done.includes(r.lessonId) ? get().done : [...get().done, r.lessonId];
         set({ done, run: { ...r, finished: true, stepDone: false } });
         persist();
-      } else enter(r.step + 1);
+      } else {
+        enter(r.step + 1);
+        setTimeout(checkStep, 300);
+      }
     },
     prev() {
       const r = get().run;
@@ -138,6 +143,7 @@ export const useSchool = create<SchoolState>((set, get) => {
     setSide(side) {
       set({ side });
       persist();
+      settle();
     },
     toggleCollapsed() {
       set((s) => ({ run: s.run && { ...s.run, collapsed: !s.run.collapsed } }));
@@ -148,6 +154,14 @@ export const useSchool = create<SchoolState>((set, get) => {
     },
   };
 });
+
+/** Tras abrir el archivo de práctica: encuadra el lienzo fuera de la tarjeta y revisa pasos ya cumplidos. */
+function settle() {
+  setTimeout(() => {
+    fitBesideTeacher();
+    checkStep();
+  }, 350);
+}
 
 /** Evalúa el paso activo contra el estado de la app; si se cumple, lo marca y avanza solo. */
 export function checkStep() {

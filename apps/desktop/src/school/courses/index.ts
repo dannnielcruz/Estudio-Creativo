@@ -8,13 +8,19 @@ import { ui, marca, teoria } from "./diseno";
 import { fotoAvanzado, atajos, videoColor } from "./avanzado";
 import { vectorAvanzado, revelado2, documento, motion2, tableta } from "./maestria";
 
+import { fotografia1 } from "./fotografia";
 import { dibujo1, dibujo2, dibujo3 } from "./dibujo";
 
 /** Rutas de la Escuela. Para añadir un curso: crear `courses/<tema>.ts` y registrarlo en su ruta. */
 export const TRACKS: { id: string; title: string; blurb: string; courses: Course[] }[] = [
   { id: "inicio", title: "Primeros pasos", blurb: "Conoce la app.", courses: [empieza, atajos, tableta] },
   { id: "dibujo", title: "Dibujo", blurb: "Desde la primera línea hasta volumen y luz.", courses: [dibujo1, dibujo2, dibujo3] },
-  { id: "foto", title: "Fotografía y revelado", blurb: "Editar, retocar y revelar.", courses: [foto, fotoAvanzado, revelado, revelado2] },
+  {
+    id: "foto",
+    title: "Fotografía y revelado",
+    blurb: "Editar, retocar y revelar.",
+    courses: [fotografia1, foto, fotoAvanzado, revelado, revelado2],
+  },
   { id: "video", title: "Video y animación", blurb: "Montaje, color y movimiento.", courses: [video, videoColor, motion, motion2] },
   {
     id: "diseno",

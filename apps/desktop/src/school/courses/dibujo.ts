@@ -74,6 +74,7 @@ export const dibujo1: Course = {
       space: "foto",
       goal: "Soltar la mano y trazar líneas largas de un solo movimiento.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-trazo" }),
         t(
           "Dibujar es un movimiento, no un talento",
           [
@@ -116,6 +117,7 @@ export const dibujo1: Course = {
       space: "foto",
       goal: "Trazar óvalos cerrados, la base de casi cualquier objeto y ser vivo.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-ovalos" }),
         t(
           "El óvalo está en todas partes",
           [
@@ -150,6 +152,7 @@ export const dibujo1: Course = {
       space: "foto",
       goal: "Usar el grosor de la línea para dar peso y profundidad.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-presion" }),
         t(
           "La línea también habla",
           [
@@ -201,6 +204,7 @@ export const dibujo2: Course = {
       space: "foto",
       goal: "Descomponer un objeto en círculos, rectángulos y triángulos.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-formas" }),
         t(
           "Mira formas, no nombres",
           [
@@ -244,6 +248,7 @@ export const dibujo2: Course = {
       space: "foto",
       goal: "Comparar tamaños con una unidad para que las partes encajen.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-proporcion" }),
         t(
           "Mide con una unidad",
           [
@@ -291,6 +296,7 @@ export const dibujo2: Course = {
       space: "foto",
       goal: "Construir con masas simples y observar el hueco que rodea la forma.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-negativo" }),
         t(
           "Primero la estructura",
           [
@@ -359,6 +365,7 @@ export const dibujo3: Course = {
       space: "foto",
       goal: "Dar volumen a las formas planas.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-solidos" }),
         t(
           "De plano a sólido",
           [
@@ -402,6 +409,7 @@ export const dibujo3: Course = {
       space: "foto",
       goal: "Sombrear una esfera con una sola fuente de luz.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-luz" }),
         t(
           "Valor antes que color",
           ["El valor es qué tan claro u oscuro es algo. Si los valores están bien, el dibujo funciona aunque el color cambie."],
@@ -447,6 +455,7 @@ export const dibujo3: Course = {
       space: "foto",
       goal: "Juntar línea, formas, proporción y luz en un dibujo completo.",
       theory: [
+        t("Míralo paso a paso", [], { demo: "dib-bodegon" }),
         t(
           "Un orden para cualquier dibujo",
           [

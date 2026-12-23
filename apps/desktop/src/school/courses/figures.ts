@@ -51,21 +51,35 @@ export const figSolids = svg(
 );
 
 export const figValues = svg(
-  ["#f2f2f2", "#c4c4c4", "#8f8f8f", "#585858", "#202020"]
-    .map((c, i) => `<rect x="${20 + i * 56}" y="25" width="56" height="56" fill="${c}" stroke="none"/>`)
-    .join("") + `<rect x="20" y="25" width="280" height="56"/>${text(48, 105, "luz")}${text(160, 105, "medio")}${text(272, 105, "sombra")}`,
-  120,
-  "Escala de cinco valores de claro a oscuro",
+  ["#f4f4f4", "#c6c6c6", "#909090", "#585858", "#1e1e1e"]
+    .map((c, i) => `<rect x="${10 + i * 60}" y="25" width="60" height="56" fill="${c}" stroke="none"/>`)
+    .join("") +
+    `<rect x="10" y="25" width="300" height="56"/>` +
+    ["1 luz", "2 claro", "3 medio", "4 oscuro", "5 negro"].map((t, i) => text(40 + i * 60, 102, t)).join(""),
+  115,
+  "Escala de cinco valores: luz, claro, medio, oscuro y negro",
 );
 
+const lead = (x1: number, y1: number, x2: number, y2: number) =>
+  `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${A}" stroke-width="1.5"/><circle cx="${x2}" cy="${y2}" r="3" fill="${A}" stroke="none"/>`;
+
 export const figLight = svg(
-  `<defs><radialGradient id="sg" cx=".32" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#9a9a9a"/><stop offset=".85" stop-color="#3c3c3c"/><stop offset="1" stop-color="#6a6a6a"/></radialGradient></defs>` +
-    `<ellipse cx="196" cy="128" rx="70" ry="12" fill="#000" opacity=".28" stroke="none"/><circle cx="150" cy="78" r="50" fill="url(#sg)" stroke="none"/>` +
-    `<circle cx="50" cy="28" r="10" fill="#ffd34d" stroke="none"/><path d="M62 36l38 20" stroke="${A}"/>` +
-    `${text(50, 56, "luz")}${text(265, 60, "sombra propia")}${text(285, 128, "sombra", "middle")}${text(285, 143, "proyectada")}`,
-  155,
-  "Esfera con luz, sombra propia y sombra proyectada",
-);
+  `<defs><radialGradient id="sg" cx=".33" cy=".3" r=".78"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#b4b4b4"/><stop offset=".76" stop-color="#363636"/><stop offset="1" stop-color="#777"/></radialGradient></defs>` +
+    `<ellipse cx="190" cy="156" rx="68" ry="13" fill="#000" opacity=".45" stroke="none"/><circle cx="155" cy="100" r="56" fill="url(#sg)" stroke="none"/>` +
+    `<circle cx="96" cy="22" r="9" fill="#ffd34d" stroke="none"/><path d="M104 30l18 20" stroke="#e0a800"/>` +
+    lead(72, 68, 134, 78) +
+    lead(72, 112, 128, 112) +
+    lead(248, 92, 187, 122) +
+    lead(248, 130, 168, 151) +
+    lead(248, 172, 228, 158) +
+    text(68, 72, "1 luz", "end") +
+    text(68, 116, "2 medio tono", "end") +
+    text(252, 96, "3 sombra propia", "start") +
+    text(252, 134, "4 luz reflejada", "start") +
+    text(252, 176, "5 sombra proyectada", "middle"),
+  190,
+  "Esfera con los cinco valores señalados: luz, medio tono, sombra propia, luz reflejada y sombra proyectada",
+).replace('viewBox="0 0 320 190"', 'viewBox="-20 0 370 190"');
 
 export const figNegative = svg(
   `<rect x="60" y="15" width="200" height="130" fill="${A}" opacity=".25" stroke="none"/><path d="M135 145v-40c-24-6-30-60 25-64 55 4 49 58 25 64v40z" fill="currentColor" stroke="none"/>` +

@@ -1,0 +1,249 @@
+/** Demostraciones de dibujo por etapas (lienzo 320×220) y errores comunes lado a lado. */
+
+export interface Stage {
+  /** Qué se hace en esta etapa. */
+  t: string;
+  /** Trazos en orden. */
+  d: string[];
+  /** Trazos de construcción (finos y tenues). */
+  faint?: boolean;
+  /** Manchas de valor. */
+  fill?: { d: string; o: number }[];
+}
+export interface Mistake {
+  bad: string;
+  good: string;
+  badText: string;
+  goodText: string;
+}
+export interface Demo {
+  stages: Stage[];
+  mistakes: Mistake[];
+  /** Ejemplo terminado con sombreado continuo (marcado SVG); si falta, se muestran los trazos. */
+  art?: string;
+}
+
+/** Óvalo como trazo cerrado. */
+export const oval = (cx: number, cy: number, rx: number, ry: number) =>
+  `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0`;
+const rect = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}z`;
+const dot = (x: number, y: number) => oval(x, y, 3, 3);
+
+// Los errores se dibujan en un recuadro de 150×100.
+const m = (badText: string, bad: string, goodText: string, good: string): Mistake => ({ badText, bad, goodText, good });
+
+export const DEMOS: Record<string, Demo> = {
+  "dib-trazo": {
+    stages: [
+      { t: "Marca el punto de salida y el de llegada.", d: [dot(40, 50), dot(280, 50), dot(40, 110), dot(280, 110)] },
+      { t: "Ensaya en el aire y traza de un solo movimiento, mirando la llegada.", d: ["M40 50L280 50"] },
+      { t: "Repite: la segunda suele salir mejor que la primera.", d: ["M40 110L280 110"] },
+      { t: "Ondas: mismo ritmo de principio a fin, sin parar.", d: ["M40 170c20-35 40-35 60 0s40 35 60 0 40-35 60 0 40 35 60 0"] },
+    ],
+    mistakes: [
+      m("Trocitos repasados", "M15 52l25-4m-8 6l30-6m-6 4l28-2m-8-2l30 6m-6-4l32 2", "Un solo trazo", "M15 50L135 50"),
+      m("Mirar la punta: la línea se curva", "M15 70Q55 20 135 45", "Mirar la llegada", "M15 70L135 45"),
+    ],
+  },
+  "dib-ovalos": {
+    stages: [
+      { t: "Dibuja el cuadro que contendrá el óvalo.", d: [rect(60, 40, 200, 130)], faint: true },
+      { t: "Marca el centro de cada lado.", d: [dot(160, 40), dot(260, 105), dot(160, 170), dot(60, 105)] },
+      { t: "Gira la mano en el aire y baja: el óvalo toca las cuatro marcas.", d: [oval(160, 105, 100, 65)] },
+      { t: "Aplasta: el mismo círculo visto cada vez más de lado.", d: [oval(160, 105, 100, 32), oval(160, 105, 100, 10)] },
+    ],
+    mistakes: [
+      m("Con punta, como una hoja", "M20 50Q75 5 130 50Q75 95 20 50", "Extremos redondeados", oval(75, 50, 55, 30)),
+      m("No cierra", "M130 50C130 85 20 85 20 50S105 8 118 30", "Cierra donde empezó", oval(75, 50, 55, 32)),
+    ],
+  },
+  "dib-presion": {
+    stages: [
+      { t: "Traza las dos figuras suaves, del mismo grosor.", d: [oval(100, 100, 55, 55), oval(235, 110, 45, 30)], faint: true },
+      { t: "Lo cercano: repasa con línea gruesa.", d: [oval(100, 100, 55, 55)] },
+      { t: "Lo lejano: línea fina y ligera.", d: [oval(235, 110, 45, 30)], faint: true },
+      { t: "Peso: engrosa donde toca el suelo.", d: ["M62 150q38 16 76 0", "M65 154q35 14 70 0"] },
+    ],
+    mistakes: [
+      m(
+        "Todo igual: se ve plano",
+        oval(50, 50, 28, 28) + oval(105, 50, 28, 28),
+        "Lo cercano más grueso",
+        `${oval(50, 55, 30, 30)}M26 78q24 14 48 0M28 81q22 11 44 0${oval(112, 45, 18, 18)}`,
+      ),
+      m(
+        "Repasar muchas veces",
+        "M20 52q50-30 110 0M22 48q50-22 108 6M18 55q55-35 112-4",
+        "Presionar más en un trazo",
+        "M20 52q55-32 110 0M45 40q30-12 60 0",
+      ),
+    ],
+  },
+  "dib-formas": {
+    stages: [
+      { t: "Encuentra la forma grande: el cuerpo de la taza es un rectángulo.", d: [rect(90, 60, 110, 120)], faint: true },
+      { t: "La boca y la base son óvalos.", d: [oval(145, 60, 55, 16), "M90 180c10 20 100 20 110 0"] },
+      { t: "El asa es medio óvalo al costado.", d: ["M200 90c45-5 45 60 0 58", "M200 103c22 0 22 33 0 32"] },
+      { t: "Define el contorno final sobre las formas.", d: ["M90 60v120c10 20 100 20 110 0V60"] },
+    ],
+    mistakes: [
+      m(
+        "Base plana: la taza no apoya",
+        `${oval(75, 25, 35, 10)}M40 25v55h70V25`,
+        "Base curva como la boca",
+        `${oval(75, 25, 35, 10)}M40 25v55c8 14 62 14 70 0V25`,
+      ),
+      m("Empezar por el detalle", "M95 35c25-4 25 35 0 33", "Empezar por la forma grande", rect(45, 20, 60, 65)),
+    ],
+  },
+  "dib-proporcion": {
+    stages: [
+      { t: "Elige una unidad.", d: [rect(40, 30, 40, 40)] },
+      { t: "Cuenta cuántas caben: 2 de ancho.", d: ["M140 30h80", "M140 24v12M180 24v12M220 24v12"], faint: true },
+      { t: "Y 3 de alto.", d: ["M130 40v120", "M124 40h12M124 80h12M124 120h12M124 160h12"], faint: true },
+      { t: "Une las marcas: la figura sale proporcionada.", d: [rect(140, 40, 80, 120)] },
+    ],
+    mistakes: [
+      m(
+        "A ojo: cada lado mide distinto",
+        "M30 20l70 8-6 62-72-14z",
+        "Puntos primero, líneas después",
+        `${rect(35, 20, 70, 65)}${dot(35, 20)}${dot(105, 20)}${dot(105, 85)}${dot(35, 85)}`,
+      ),
+      m("Los lados se abren", "M55 15L30 90h90L95 15z", "Verticales paralelas", rect(45, 15, 60, 75)),
+    ],
+  },
+  "dib-negativo": {
+    stages: [
+      { t: "Dos masas suaves: cabeza y cuerpo.", d: [oval(130, 65, 30, 30), oval(165, 135, 60, 45)], faint: true },
+      {
+        t: "Añade pico, cola y patas con líneas simples.",
+        d: ["M102 58l-28 8 28 10", "M220 120l50-22-30 46", "M150 180v28M185 178v30"],
+        faint: true,
+      },
+      {
+        t: "Une todo con un contorno.",
+        d: ["M103 55c8-28 52-28 58 2 4 20 34 22 64 42l45-1-35 40c-6 36-42 45-74 42-44-4-62-34-56-60 3-15-6-20-5-35z"],
+      },
+      { t: "Mira los huecos: entre las patas y bajo la cola.", d: [dot(143, 52)], fill: [{ d: "M150 180h35v28h-35z", o: 0.18 }] },
+    ],
+    mistakes: [
+      m("Contorno directo y rígido", "M25 80L35 20l25 30 40-30 30 60z", "Primero las masas", oval(60, 35, 18, 18) + oval(85, 65, 35, 26)),
+      m(
+        "Construcción muy marcada: no se puede corregir",
+        oval(60, 35, 18, 18) + oval(60, 35, 19, 19) + oval(85, 65, 35, 26) + oval(85, 65, 36, 27),
+        "Construcción suave, contorno firme",
+        "M45 30c2-20 32-20 34 0 28 6 45 20 45 40-8 22-50 24-70 8-16-14-2-30-9-48z",
+      ),
+    ],
+  },
+  "dib-solidos": {
+    stages: [
+      { t: "Cubo: dibuja un cuadrado.", d: [rect(30, 80, 70, 70)] },
+      { t: "Otro igual, desplazado hacia arriba y a un lado.", d: [rect(60, 52, 70, 70)], faint: true },
+      { t: "Une las esquinas con aristas paralelas.", d: ["M30 80l30-28M100 80l30-28M100 150l30-28M30 150l30-28"] },
+      { t: "Cilindro: dos óvalos iguales y dos lados rectos.", d: [oval(195, 62, 32, 11), oval(195, 148, 32, 11), "M163 62v86M227 62v86"] },
+      { t: "Esfera: un círculo y dos óvalos que la rodean.", d: [oval(274, 110, 34, 34), oval(274, 110, 34, 10), oval(274, 110, 10, 34)] },
+    ],
+    mistakes: [
+      m(
+        "Base recta en el cilindro",
+        `${oval(75, 22, 30, 10)}M45 22v58h60V22`,
+        "Base curva",
+        `${oval(75, 22, 30, 10)}${oval(75, 80, 30, 10)}M45 22v58M105 22v58`,
+      ),
+      m(
+        "Aristas que se abren",
+        "M30 40h45v45H30zM30 40l10-30M75 40l45-12M75 85l45 2",
+        "Aristas paralelas",
+        "M30 40h45v45H30zM30 40l25-22h45L75 40M100 18v45L75 85",
+      ),
+    ],
+  },
+  "dib-luz": {
+    art:
+      `<defs><radialGradient id="demo-sphere" cx=".33" cy=".3" r=".78"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#b4b4b4"/><stop offset=".76" stop-color="#363636"/><stop offset="1" stop-color="#777"/></radialGradient></defs>` +
+      `<ellipse cx="212" cy="166" rx="72" ry="13" fill="#000" opacity=".3"/><ellipse cx="180" cy="165" rx="34" ry="7" fill="#000" opacity=".45"/>` +
+      `<circle cx="170" cy="100" r="65" fill="url(#demo-sphere)"/><circle cx="50" cy="30" r="9" fill="#ffd34d"/><path d="M58 37l40 26" stroke="#e0a800" stroke-width="2.5" fill="none"/>`,
+    stages: [
+      { t: "Traza el círculo y decide de dónde viene la luz.", d: [oval(170, 100, 65, 65), dot(50, 30), "M58 37l40 26"] },
+      {
+        t: "Medio tono: toda la zona que no recibe luz directa.",
+        d: [],
+        fill: [{ d: "M216 54c35 35 20 95-22 108-40 12-80-10-88-48 40 30 110 10 110-60z", o: 0.25 }],
+      },
+      {
+        t: "Sombra propia: una banda curva, lo más oscuro de la esfera.",
+        d: [],
+        fill: [{ d: "M224 72c14 40-12 84-55 88-22 2-40-6-50-20 55 16 105-18 105-68z", o: 0.4 }],
+      },
+      { t: "Luz reflejada: deja el borde de abajo un poco más claro.", d: ["M135 156q35 14 68-6"], faint: true },
+      {
+        t: "Sombra proyectada: óvalo al lado contrario, más oscuro junto a la base.",
+        d: [],
+        fill: [
+          { d: oval(215, 178, 68, 11), o: 0.3 },
+          { d: oval(182, 169, 30, 5), o: 0.55 },
+        ],
+      },
+    ],
+    mistakes: [
+      m(
+        "Borde oscuro alrededor: parece un aro",
+        `${oval(75, 50, 35, 35)}${oval(75, 50, 31, 31)}${oval(75, 50, 28, 28)}`,
+        "Sombra curva de un solo lado",
+        `${oval(75, 50, 35, 35)}M98 30c12 30-14 55-42 48M94 34c8 24-12 44-34 39`,
+      ),
+      m(
+        "La sombra flota lejos",
+        `${oval(65, 35, 28, 28)}${oval(100, 85, 30, 6)}`,
+        "La sombra toca la base",
+        `${oval(65, 45, 28, 28)}${oval(85, 75, 34, 7)}`,
+      ),
+    ],
+  },
+  "dib-bodegon": {
+    stages: [
+      {
+        t: "Miniaturas: prueba tres acomodos en pequeño.",
+        d: [
+          rect(20, 20, 80, 55),
+          rect(120, 20, 80, 55),
+          rect(220, 20, 80, 55),
+          oval(45, 55, 12, 12) + rect(60, 38, 16, 30),
+          oval(160, 55, 14, 14) + oval(180, 60, 9, 9),
+          rect(235, 35, 14, 33) + oval(275, 58, 11, 11),
+        ],
+      },
+      {
+        t: "Construye los objetos grandes con formas simples.",
+        d: [rect(95, 100, 45, 90), oval(185, 162, 32, 30), oval(232, 176, 20, 17), "M40 192h245"],
+        faint: true,
+      },
+      { t: "Define el contorno.", d: ["M95 190v-60l12-10v-20h20v20l13 10v60z", oval(185, 162, 32, 30), oval(232, 176, 20, 17)] },
+      {
+        t: "Sombras grandes del mismo lado, y sombras en la mesa.",
+        d: [],
+        fill: [
+          { d: "M122 120l18 10v60h-18z", o: 0.3 },
+          { d: "M196 134c28 14 24 52-6 58 18-16 20-40 6-58z", o: 0.35 },
+          { d: oval(215, 193, 48, 5), o: 0.4 },
+        ],
+      },
+    ],
+    mistakes: [
+      m(
+        "Objetos en fila, sin relación",
+        rect(10, 45, 22, 35) + oval(70, 65, 16, 16) + oval(125, 65, 16, 16),
+        "Que se tapen un poco",
+        rect(45, 25, 26, 55) + oval(80, 65, 18, 18) + oval(103, 70, 13, 13),
+      ),
+      m(
+        "Sombras en direcciones distintas",
+        `${oval(45, 45, 22, 22)}${oval(25, 72, 22, 5)}${oval(105, 45, 22, 22)}${oval(125, 72, 22, 5)}`,
+        "Todas hacia el mismo lado",
+        `${oval(45, 45, 22, 22)}${oval(65, 72, 22, 5)}${oval(105, 45, 22, 22)}${oval(125, 72, 22, 5)}`,
+      ),
+    ],
+  },
+};

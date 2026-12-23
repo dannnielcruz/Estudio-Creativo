@@ -1,0 +1,205 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ColorControl } from "../color";
+import { useApp, type ToolId } from "../store";
+import { Icon } from "../components/Icon";
+import { OptionsBar } from "../components/OptionsBar";
+import { LayersPanel } from "../components/Panels";
+import { undoTransformStep } from "../transformOps";
+import { useDraw } from "./drawStore";
+import { BrushPresets } from "./BrushPresets";
+import { toggleClip } from "../maskOps";
+import { usePalmSafeButtons } from "./useDrawHands";
+
+type Pop = "tool" | "select" | "layers" | "hands" | null;
+
+const TOOLS: { id: ToolId; icon: string; label: string }[] = [
+  { id: "brush", icon: "brush", label: "Pincel" },
+  { id: "eraser", icon: "eraser", label: "Borrador" },
+  { id: "smudge", icon: "smudge", label: "Difuminar" },
+  { id: "bucket", icon: "bucket", label: "Relleno" },
+  { id: "gradient", icon: "gradient", label: "Degradado" },
+  { id: "shape", icon: "shape", label: "Líneas y formas" },
+  { id: "eyedropper", icon: "eyedropper", label: "Cuentagotas" },
+];
+const SELECT: { id: ToolId; icon: string; label: string }[] = [
+  { id: "lasso", icon: "lasso", label: "Lazo" },
+  { id: "marquee", icon: "marquee", label: "Selección rectangular" },
+  { id: "wand", icon: "wand", label: "Varita" },
+  { id: "move", icon: "move", label: "Mover capa" },
+];
+
+/** Color principal y de fondo. Aislado para poder cambiarlo por el selector de color de la app. */
+function DrawColor() {
+  const { fg, bg, setColors, swapColors } = useApp();
+  return (
+    <>
+      <ColorControl label="Color principal" className="draw-btn draw-color" value={fg} onChange={(c) => setColors({ fg: c })}>
+        <i style={{ background: fg }} />
+      </ColorControl>
+      <button className="draw-btn" data-testid="draw-swap" title={`Intercambiar con el color de fondo (${bg})`} aria-label="Intercambiar colores" onClick={swapColors}>
+        <Icon name="swap" size={18} />
+      </button>
+    </>
+  );
+}
+
+const sizeOf = (tool: ToolId, o: ReturnType<typeof useApp.getState>["options"]) =>
+  tool === "brush" ? o.brushSize : tool === "eraser" ? o.eraserSize : tool === "smudge" ? o.retouchSize : null;
+
+/** Máscara de recorte de la capa activa: solo se ve donde la capa de debajo tiene contenido. */
+function ClipToggle() {
+  const layer = useApp((s) => s.doc?.layers.find((l) => l.id === s.activeLayerId));
+  const bottom = useApp((s) => s.doc?.layers[0]?.id === s.activeLayerId);
+  return (
+    <button className={"draw-item" + (layer?.clip ? " on" : "")} role="switch" aria-checked={!!layer?.clip} data-testid="draw-clip" disabled={!layer || bottom} onClick={toggleClip}>
+      Recortar a la capa de abajo
+    </button>
+  );
+}
+
+const HINT_KEY = "estudio.draw.hint";
+/** La primera vez se explica qué hacen los dedos aquí; después no vuelve a salir. */
+function FirstHint() {
+  const [show, setShow] = useState(() => { try { return !localStorage.getItem(HINT_KEY); } catch { return false; } });
+  if (!show) return null;
+  return (
+    <div className="draw-first" role="status" data-testid="draw-first-hint">
+      <span>Tu mano no dibuja. Con el lápiz lejos, un toque con dos dedos deshace y al pellizcar acercas y giras.</span>
+      <button className="draw-item on" data-testid="draw-first-ok" onClick={() => { try { localStorage.setItem(HINT_KEY, "1"); } catch { /* sin almacenamiento */ } setShow(false); }}>Entendido</button>
+    </div>
+  );
+}
+
+/** Cápsula única del modo de dibujo: se mueve por el asa y se pliega. */
+export function DrawMode() {
+  const { hands, collapsed, pos, setHands, setCollapsed, setPos, exit } = useDraw();
+  const tool = useApp((s) => s.wsUi.foto.tool);
+  const size = useApp((s) => sizeOf(s.wsUi.foto.tool, s.options));
+  const { setTool, undo, redo, histIndex, histLabels, selection, selMask, setSelection } = useApp();
+  const [pop, setPop] = useState<Pop>(null);
+  const [tall, setTall] = useState(() => window.innerHeight > window.innerWidth);
+  const bar = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ dx: number; dy: number } | null>(null);
+  usePalmSafeButtons();
+
+  useEffect(() => {
+    const onResize = () => setTall(window.innerHeight > window.innerWidth);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (pop) setPop(null); else exit(); } };
+    window.addEventListener("resize", onResize); window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("resize", onResize); window.removeEventListener("keydown", onKey); };
+  }, [pop, exit]);
+
+  // Al empezar a dibujar se cierran los ajustes, para dejar el lienzo libre.
+  useEffect(() => {
+    if (!pop) return;
+    const away = (e: PointerEvent) => { if ((e.target as Element).closest?.(".viewport")) setPop(null); };
+    window.addEventListener("pointerdown", away, true);
+    return () => window.removeEventListener("pointerdown", away, true);
+  }, [pop]);
+
+  // La cápsula y su panel nunca quedan fuera de la pantalla.
+  useLayoutEffect(() => {
+    const b = bar.current; if (!b) return;
+    const clamp = (v: number, max: number) => Math.max(8, Math.min(v, Math.max(8, max - 8)));
+    if (pos) { b.style.left = clamp(pos.x, innerWidth - b.offsetWidth) + "px"; b.style.top = clamp(pos.y, innerHeight - b.offsetHeight) + "px"; }
+    else {
+      b.style.left = (tall ? (innerWidth - b.offsetWidth) / 2 : 12) + "px";
+      b.style.top = (tall ? innerHeight - b.offsetHeight - 12 : (innerHeight - b.offsetHeight) / 2) + "px";
+    }
+    const p = popRef.current; if (!p) return;
+    const r = b.getBoundingClientRect(), gap = 8;
+    const vertical = r.height >= r.width;
+    const x = vertical ? (r.left + r.width / 2 < innerWidth / 2 ? r.right + gap : r.left - p.offsetWidth - gap) : r.left + r.width / 2 - p.offsetWidth / 2;
+    const y = vertical ? r.top : r.top + r.height / 2 > innerHeight / 2 ? r.top - p.offsetHeight - gap : r.bottom + gap;
+    p.style.left = clamp(x, innerWidth - p.offsetWidth) + "px";
+    p.style.top = clamp(y, innerHeight - p.offsetHeight) + "px";
+  });
+
+  const pick = (id: ToolId) => {
+    if (id === tool) setPop(pop === "tool" ? null : "tool");
+    else { setTool(id); setPop(null); }
+  };
+  const btn = (t: { id: ToolId; icon: string; label: string }, onClick: () => void) => (
+    <button key={t.id} className={"draw-btn" + (tool === t.id ? " on" : "")} data-testid={`draw-${t.id}`} title={t.label} aria-label={t.label} aria-pressed={tool === t.id} onClick={onClick}>
+      <Icon name={t.icon} size={20} />
+    </button>
+  );
+  const toggle = (p: Exclude<Pop, null>) => setPop(pop === p ? null : p);
+  const current = [...TOOLS, ...SELECT].find((t) => t.id === tool) ?? TOOLS[0];
+  const undoButton = (
+    <button className="draw-btn" data-testid="draw-undo" title="Deshacer" aria-label="Deshacer" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }}>
+      <Icon name="undo" size={20} />
+    </button>
+  );
+
+  return (
+    <>
+      <FirstHint />
+      <div ref={bar} className={"draw-bar " + (tall ? "row" : "col")} role="toolbar" aria-label="Herramientas de dibujo" data-testid="draw-bar">
+        <button className="draw-btn draw-grip" data-testid="draw-grip" title="Arrastra para mover la cápsula" aria-label="Mover la cápsula"
+          onPointerDown={(e) => { const r = bar.current!.getBoundingClientRect(); grab.current = { dx: e.clientX - r.left, dy: e.clientY - r.top }; e.currentTarget.setPointerCapture(e.pointerId); setPop(null); }}
+          onPointerMove={(e) => { if (grab.current) setPos({ x: e.clientX - grab.current.dx, y: e.clientY - grab.current.dy }); }}
+          onPointerUp={() => (grab.current = null)} onPointerCancel={() => (grab.current = null)}>
+          <Icon name="grip" size={18} />
+        </button>
+        {collapsed ? (
+          <>{btn(current, () => setCollapsed(false))}{undoButton}</>
+        ) : (
+          <>
+            {TOOLS.map((t) => btn(t, () => pick(t.id)))}
+            <button className={"draw-btn" + (SELECT.some((t) => t.id === tool) ? " on" : "")} data-testid="draw-select" title="Selección y mover" aria-label="Selección y mover" aria-expanded={pop === "select"} onClick={() => toggle("select")}>
+              <Icon name={SELECT.find((t) => t.id === tool)?.icon ?? "lasso"} size={20} />
+            </button>
+            <span className="draw-sep" />
+            <DrawColor />
+            <button className="draw-btn draw-size" data-testid="draw-settings" title="Tamaño, opacidad y demás ajustes" aria-label="Ajustes de la herramienta" aria-expanded={pop === "tool"} onClick={() => toggle("tool")}>
+              {size ?? <Icon name="sliders" size={20} />}
+            </button>
+            <button className="draw-btn" data-testid="draw-layers" title="Capas" aria-label="Capas" aria-expanded={pop === "layers"} onClick={() => toggle("layers")}>
+              <Icon name="layers" size={20} />
+            </button>
+            <span className="draw-sep" />
+            {undoButton}
+            <button className="draw-btn" data-testid="draw-redo" title="Rehacer" aria-label="Rehacer" disabled={histIndex >= histLabels.length - 1} onClick={redo}>
+              <Icon name="redo" size={20} />
+            </button>
+            <button className={"draw-btn" + (hands !== "gestures" ? " on" : "")} data-testid="draw-hands" title="Mano y lápiz" aria-label="Mano y lápiz" aria-expanded={pop === "hands"} onClick={() => toggle("hands")}>
+              <Icon name="hand" size={20} />
+            </button>
+          </>
+        )}
+        <button className="draw-btn" data-testid="draw-collapse" title={collapsed ? "Desplegar" : "Plegar"} aria-label={collapsed ? "Desplegar la cápsula" : "Plegar la cápsula"} aria-expanded={!collapsed} onClick={() => { setCollapsed(!collapsed); setPop(null); }}>
+          <Icon name={collapsed ? "plus" : "minus"} size={18} />
+        </button>
+        <button className="draw-btn" data-testid="draw-exit" title="Salir del modo de dibujo" aria-label="Salir del modo de dibujo" onClick={exit}>
+          <Icon name="x" size={20} />
+        </button>
+      </div>
+      {pop && !collapsed && (
+        <div ref={popRef} className={"draw-pop draw-pop-" + pop} data-testid={`draw-pop-${pop}`}>
+          {pop === "tool" && (<>{tool === "brush" && <BrushPresets />}<OptionsBar /></>)}
+          {pop === "layers" && (<><ClipToggle /><LayersPanel /></>)}
+          {pop === "select" && (
+            <div className="draw-list">
+              {SELECT.map((t) => (
+                <button key={t.id} className={"draw-item" + (tool === t.id ? " on" : "")} data-testid={`draw-${t.id}`} onClick={() => { setTool(t.id); setPop(null); }}>
+                  <Icon name={t.icon} size={18} /> {t.label}
+                </button>
+              ))}
+              <button className="draw-item" disabled={!selection && !selMask} data-testid="draw-deselect" onClick={() => { setSelection(null); setPop(null); }}>Quitar selección</button>
+            </div>
+          )}
+          {pop === "hands" && (
+            <div className="draw-list">
+              <p className="draw-hint">{hands === "gestures" ? "La mano no dibuja. Con el lápiz lejos, dos dedos mueven, acercan y giran." : hands === "pen" ? "Ningún toque actúa sobre el lienzo." : "Un dedo dibuja; dos dedos mueven y acercan."}</p>
+              <button className={"draw-item" + (hands === "pen" ? " on" : "")} role="switch" aria-checked={hands === "pen"} data-testid="draw-pen-only" onClick={() => setHands(hands === "pen" ? "gestures" : "pen")}>Solo lápiz</button>
+              <button className={"draw-item" + (hands === "finger" ? " on" : "")} role="switch" aria-checked={hands === "finger"} data-testid="draw-finger" onClick={() => setHands(hands === "finger" ? "gestures" : "finger")}>Dibujar con el dedo</button>
+              <button className="draw-item" data-testid="draw-fit" onClick={() => { useApp.getState().setView({ fitted: true, rot: 0 }); setPop(null); }}>Ajustar el lienzo a la pantalla</button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

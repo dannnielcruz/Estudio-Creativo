@@ -30,6 +30,7 @@ import { useTouchNav } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
 import { photoGestures, vectorGestures } from "../touch/adapters";
 import { appViewAdapter } from "../touch/adapters";
+import { useDrawHands } from "../draw/useDrawHands";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
 import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
@@ -89,6 +90,7 @@ export function CanvasView() {
   const tool = ui.tool, view = ui.view;
   const viewport = useRef<HTMLDivElement>(null);
   useTouchNav(viewport, appViewAdapter);
+  useDrawHands(viewport, appViewAdapter);
   useTouchGestures(viewport, photoGestures);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -263,24 +265,34 @@ export function CanvasView() {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   };
 
-  const paintTo = (d: Extract<Drag, { kind: "paint" }>, rx: number, ry: number, final = false) => {
+  /** Un punto del trazo: posición en la capa, presión e inclinación. */
+  const paintTo = (d: Extract<Drag, { kind: "paint" }>, points: { x: number; y: number; pressure: number; tilt: number }[], final = false) => {
     const t0 = performance.now();
     const st = useApp.getState(); const o = st.options;
-    const first = d.last.x === rx && d.last.y === ry && !d.dirty;
-    const target = d.erase || final || first ? { x: rx, y: ry } : smoothStep(d.sm, { x: rx, y: ry }, o.brushSmoothing);
-    d.raw = { x: rx, y: ry }; d.sm = target; const lx = target.x, ly = target.y;
-    const size = d.erase ? o.eraserSize : (() => { const b = pressureSize(o.brushSize, d.pressure, o.brushPressure); return useTouch.getState().tiltShading ? tiltSize(b, d.tilt) : b; })();
-    const hard = d.erase ? 80 : o.brushHardness;
     const sctx = d.stroke.getContext("2d")!;
-    const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
-    const step = Math.max(1, size * (d.erase ? 12 : o.brushSpacing) / 100); const n = Math.max(1, Math.ceil(dist / step));
-    for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
-    // Zona tocada por este movimiento (segmento + radio del pincel), limitada a la capa.
-    const pad = Math.ceil(size / 2) + 2;
+    const hard = d.erase ? 80 : o.brushHardness;
+    // Varios puntos por evento (los que agrupa el sistema): se sellan todos y se compone una sola vez.
+    let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+    for (const pt of points) {
+      const first: boolean = d.last.x === pt.x && d.last.y === pt.y && !d.dirty && !box;
+      // El estabilizador se reparte entre los puntos para que su efecto no dependa de cuántos lleguen.
+      const target: { x: number; y: number } = d.erase || final || first ? { x: pt.x, y: pt.y } : smoothStep(d.sm, pt, o.brushSmoothing, points.length);
+      d.raw = { x: pt.x, y: pt.y }; d.sm = target; d.pressure = pt.pressure; d.tilt = pt.tilt;
+      const lx: number = target.x, ly: number = target.y;
+      const size = d.erase ? o.eraserSize : (() => { const b = pressureSize(o.brushSize, d.pressure, o.brushPressure); return useTouch.getState().tiltShading ? tiltSize(b, d.tilt) : b; })();
+      const dx = lx - d.last.x, dy = ly - d.last.y; const dist = Math.hypot(dx, dy);
+      const step = Math.max(1, size * (d.erase ? 12 : o.brushSpacing) / 100); const n = Math.max(1, Math.ceil(dist / step));
+      for (let i = 1; i <= n; i++) stamp(sctx, d.last.x + (dx * i) / n, d.last.y + (dy * i) / n, size, hard, d.erase || d.mask ? "#000" : st.fg);
+      const pad = Math.ceil(size / 2) + 2;
+      const seg: { x0: number; y0: number; x1: number; y1: number } = { x0: Math.min(d.last.x, lx) - pad, y0: Math.min(d.last.y, ly) - pad, x1: Math.max(d.last.x, lx) + pad, y1: Math.max(d.last.y, ly) + pad };
+      box = box ? { x0: Math.min(box.x0, seg.x0), y0: Math.min(box.y0, seg.y0), x1: Math.max(box.x1, seg.x1), y1: Math.max(box.y1, seg.y1) } : seg;
+      d.last = { x: lx, y: ly };
+    }
+    if (!box) return;
+    // Zona tocada por estos movimientos (segmentos + radio del pincel), limitada a la capa.
     const W = d.work.width, H = d.work.height;
-    const x0 = Math.max(0, Math.floor(Math.min(d.last.x, lx) - pad)), y0 = Math.max(0, Math.floor(Math.min(d.last.y, ly) - pad));
-    const x1 = Math.min(W, Math.ceil(Math.max(d.last.x, lx) + pad)), y1 = Math.min(H, Math.ceil(Math.max(d.last.y, ly) + pad));
-    d.last = { x: lx, y: ly };
+    const x0 = Math.max(0, Math.floor(box.x0)), y0 = Math.max(0, Math.floor(box.y0));
+    const x1 = Math.min(W, Math.ceil(box.x1)), y1 = Math.min(H, Math.ceil(box.y1));
     if (x1 > x0 && y1 > y0) {
       const r = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
       d.dirty = union(d.dirty, r);
@@ -372,7 +384,7 @@ export function CanvasView() {
       const erase = tool === "eraser" || isPenEraser(e) || (layer.mask && maskValueOf(st.fg) < 128);
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase,
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e) };
-      drag.current = d; paintTo(d, p.x - layer.ox, p.y - layer.oy);
+      drag.current = d; paintTo(d, [{ x: p.x - layer.ox, y: p.y - layer.oy, pressure: d.pressure, tilt: d.tilt }]);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "magicEraser") {
       if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel.", "info"); return; }
@@ -469,8 +481,12 @@ export function CanvasView() {
       const bx = dragBox({ x: d.x0, y: d.y0 }, p, e.shiftKey && !isLine, fromCenter(e));
       st.preview((doc0) => updateLayer(doc0, d.id, { x: Math.round(bx.x0), y: Math.round(bx.y0), width: Math.round(bx.x1 - bx.x0) || 1, height: Math.round(bx.y1 - bx.y0) || 1 } as any));
     } else if (d.kind === "paint") {
-      d.pressure = penPressure(e); d.tilt = tiltAmount(e);
-      paintTo(d, p.x - d.ox, p.y - d.oy);
+      // Android entrega varios puntos del S Pen en un solo evento; sin ellos el trazo rápido se ve en tramos rectos.
+      const grouped = e.nativeEvent.getCoalescedEvents?.() ?? [];
+      paintTo(d, (grouped.length ? grouped : [e.nativeEvent]).map((c) => {
+        const q = toDoc(c);
+        return { x: q.x - d.ox, y: q.y - d.oy, pressure: penPressure(c), tilt: tiltAmount(c) };
+      }));
     } else if (d.kind === "retouch") {
       const lay = st.doc!.layers.find((l) => l.id === d.layerId);
       if (!lay) return;
@@ -506,7 +522,7 @@ export function CanvasView() {
       st.endPreview("Forma");
     } else if (d.kind === "paint") {
       const tUp = performance.now();
-      if (st.options.brushSmoothing > 0 && !d.erase) paintTo(d, d.raw.x, d.raw.y, true);
+      if (st.options.brushSmoothing > 0 && !d.erase) paintTo(d, [{ ...d.raw, pressure: d.pressure, tilt: d.tilt }], true);
       const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
       live.current.delete(d.layerId); liveMask.current.delete(d.layerId);
       paintState.active = false;

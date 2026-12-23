@@ -19,6 +19,7 @@ import { AppearanceMenu } from "./AppearanceMenu";
 import { openInNewWindow, useSession } from "../multiwin/session";
 import { sendSelectionTo, useXfer } from "../multiwin/xfer";
 import { usePen } from "../pen/penStore";
+import { useDraw } from "../draw/drawStore";
 import { runningInTauri } from "../platform";
 import { useTouch } from "../touch/touchStore";
 import { NameButton } from "../touch/NameButton";
@@ -136,6 +137,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const doSave = () => { play("save"); onSave(); };
   const windows = useSession((s) => s.windows);
   const penRole = usePen((s) => s.role);
+  const touchCapable = useTouch((s) => s.touchCapable);
   const setPenRole = usePen((s) => s.setRole);
   const others = useXfer((s) => s.others).filter((o) => o.docId && o.docId !== doc?.id);
   return (
@@ -207,6 +209,9 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             ]} /></span>
             <MenuButton />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
+            {workspace === "foto" && touchCapable && (
+              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> Dibujar</button>
+            )}
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>
         )}

@@ -1,0 +1,82 @@
+# Dibujo: análisis frente a apps profesionales y plan por bloques
+
+Fecha: 2026-12-22. Lo que dice «tenemos» se comprobó en el código. Lo de otras apps sale de su documentación oficial
+(enlaces al final); lo que no pude confirmar en ella está marcado como «sin verificar».
+
+## Qué hay hoy (modo de dibujo, v0.1.4)
+
+Lienzo a pantalla completa con una cápsula: pincel (6 preajustes, tamaño, dureza, opacidad, espaciado, estabilizador,
+presión sobre el tamaño), máscara de recorte, puntos agrupados del lápiz, borrador, difuminar, bote, degradado, líneas y formas, cuentagotas, lazo / rectángulo / varita /
+mover, color, capas (mezcla, opacidad, orden, bloqueo), deshacer y rehacer. La mano no dibuja ni mueve el lienzo; dos
+dedos mueven, acercan y giran solo con el lápiz lejos; opciones «Solo lápiz» y «Dibujar con el dedo».
+
+## Comparación
+
+| Área                             | Tenemos                                             | Referencia profesional                                                   | Falta                                                                          | Prioridad |
+| -------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | --------- |
+| Latencia y suavidad del trazo    | Canvas 2D en la WebView; se usa un punto por evento | Android documenta predicción de movimiento y dibujo de baja latencia [9] | Usar los puntos agrupados (`getCoalescedEvents`), predicción y medir en la Tab | **1**     |
+| Curvas de presión                | Presión solo sobre el tamaño, lineal (25–100 %)     | Procreate: curva de presión editable y por parámetro [1]                 | Presión a opacidad y flujo, curva editable, calibrar el S Pen                  | **1**     |
+| Alfa bloqueado                   | No                                                  | Procreate [2], Clip Studio [5]                                           | Bloquear píxeles transparentes por capa                                        | **1**     |
+| Capa de referencia para rellenar | El bote solo mira la capa activa                    | Procreate [2], Clip Studio [5]                                           | Rellenar usando la línea de otra capa, cerrar huecos                           | **1**     |
+
+| Motor y biblioteca de pinceles | Sello redondo; en Vector hay pinceles de arte | Procreate: grano, mezcla húmeda, inclinación [1] | Forma de punta, textura, dispersión, biblioteca y favoritos, importar `.abr` (más adelante) | 2 |
+| Inclinación | Ensancha el trazo (opcional) | Procreate: varios parámetros por inclinación [1] | Opacidad y gradación por inclinación | 2 |
+| Estabilización | Un control de suavizado | Krita: cuatro modos, con retardo y «terminar línea» [7]; Sketchbook: trazo estable y predictivo [4] | «Terminar la línea» y modo de cuerda | 2 |
+| Simetría | No | Sketchbook: horizontal, vertical, libre y radial de hasta 16 [3] | Espejo y radial | 2 |
+| Corrección de formas | Formas como capa aparte | Procreate QuickShape: dibujar y mantener [6] | Mantener para enderezar línea, elipse y rectángulo en la misma capa | 2 |
+| Guías de perspectiva | Guías rectas | Clip Studio: regla de perspectiva [5]; Krita: asistentes con imán [7] | Perspectiva de 1 a 3 puntos | 3 |
+| Mezcla de pintura | Difuminar | Fresco: acuarela y óleo simulados [8] | Pincel que arrastra color; acuarela y óleo reales no convienen aún | 3 |
+| Gestos | Dos dedos (deshacer, mover, zoom, giro) | Procreate: tres dedos para rehacer, pellizco rápido para ajustar [6] | Tres dedos y pellizco rápido sin perder el rechazo de la mano | 3 |
+| Selección y transformación | Lazo, rectángulo, varita, mover | Transformar la selección desde el lienzo | Escalar y girar la selección dentro del modo | 3 |
+| Color | Selector del sistema | Paletas y rueda | Lo hace el hilo del selector de color | (otro hilo) |
+| Grabar el proceso | No | Krita guarda capturas por trazo [10]; Clip Studio tiene timelapse [5] | Video del proceso con lo que ya exporta Video | 3 |
+
+## Lo que no conviene (por ahora)
+
+- Simulación de acuarela u óleo como la de Fresco: mucho trabajo y muy sensible al rendimiento de la WebView.
+- Copiar la biblioteca de cientos de pinceles: primero el motor; con 15–20 pinceles buenos alcanza.
+- Capas vectoriales de línea dentro de Foto: Vector ya cubre ese caso.
+- Un motor de dibujo nativo aparte: solo si las mediciones del bloque 1 muestran que la WebView no llega.
+
+## Plan por bloques
+
+1. **Trazo** (M–L): puntos agrupados y predicción, curva de presión, presión a opacidad y flujo, medición de latencia en la Tab.
+2. **Capas para dibujar** (M): alfa bloqueado, máscara de recorte y capa de referencia en la cápsula, bote que cierra huecos.
+3. **Ayudas** (M): simetría, mantener para corregir formas, «terminar la línea».
+4. **Pinceles** (L): punta, textura y dispersión; biblioteca con favoritos.
+5. **Extras** (M): perspectiva, transformar selección, gestos de tres dedos, grabación del proceso.
+
+## Qué comprobar en la tableta
+
+1. Apoyar la palma **antes** de acercar el S Pen y dibujar: no debe pintar ni moverse nada.
+2. Dibujar varios trazos seguidos con la mano quieta, y con la mano arrastrándose.
+3. Con el lápiz lejos, pellizcar y girar con dos dedos; con el lápiz cerca, no debe pasar nada.
+4. Con el lápiz lejos, un toque con dos dedos deshace; comprobar que no se dispara solo mientras dibujas.
+5. Al entrar, ¿se ocultan las barras de Android? Al salir, ¿vuelven?
+6. «Solo lápiz» y «Dibujar con el dedo».
+7. ¿Se nota retraso entre la punta y la línea?
+
+## Fuentes
+
+1. Procreate, ajustes de pincel: https://help.procreate.com/procreate/handbook/brushes/brush-studio-settings
+2. Procreate, opciones de capa: https://help.procreate.com/procreate/handbook/layers/layers-options
+3. Sketchbook, simetría: https://help.sketchbook.com/docs/symmetry
+4. Sketchbook, trazo estable y predictivo: https://help.sketchbook.com/steady-and-predictive-stroke
+5. Clip Studio Paint, lista de funciones: https://www.clipstudio.net/en/functional_list/
+6. Procreate, gestos: https://help.procreate.com/procreate/handbook/interface-gestures/gestures
+7. Krita, herramienta de pincel: https://docs.krita.org/en/reference_manual/tools/freehand_brush.html
+8. Fresco, pinceles vivos: https://helpx.adobe.com/fresco/desktop/draw-paint-animate-and-share/live-brushes.html
+9. Android, lápiz: https://developer.android.com/develop/ui/views/touch-and-input/stylus-input/advanced-stylus-features
+10. Krita, grabador: https://docs.krita.org/en/reference_manual/dockers/recorder_docker.html
+
+Photoshop: tiene pintura con simetría [11], pero no pude leer en su página la lista de modos.
+
+11. https://helpx.adobe.com/photoshop/using/paint-symmetry.html
+
+## Aparte: dibujar en la tableta viendo el lienzo en un monitor externo (plan, sin empezar)
+
+- **Sin código:** probar DeX o duplicar pantalla con el modo de dibujo puesto. Sirve para ver en grande; no separa lienzo y controles.
+- **Con código:** una segunda ventana nativa en el monitor (`Presentation` de Android con su WebView) que muestre solo el lienzo,
+  sincronizada como las ventanas de escritorio, y la tableta en modo de dibujo.
+- **Probar antes en la Tab de Dani:** qué monitor y cable se usan, si DeX puede apagarse o convivir, si el S Pen sigue
+  respondiendo igual con la pantalla externa conectada, y el retraso entre lápiz y monitor.

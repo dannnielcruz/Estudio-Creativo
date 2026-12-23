@@ -20,6 +20,10 @@ Decisión y límites en [ADR 0007](adr/0007-contenido-y-kit-de-marca.md). Aquí,
 - **Vista previa** (tecla `P`): se desliza con inercia y ajuste, con indicadores, en un marco genérico.
 - **Exportar carrusel**: `nombre-01.jpg`, `nombre-02.jpg`… en PNG o JPG, en un `.zip` o archivo por archivo, y `nombre-caption.txt`.
 
+## Perfil ([ADR 0062](adr/0062-perfil-maqueta.md))
+
+Botón **Perfil**, junto a «Crear». Foto, nombre, usuario y biografía; cuadrícula de 3 columnas con imágenes importadas y borradores del proyecto (mesas y carruseles), que se reordena arrastrando (con el dedo, tras mantener pulsado) o con `Alt+←/→`. Cada publicación tiene tipo (foto, carrusel o reel) y recorte en la cuadrícula. Vistas Perfil, Feed y Vertical en un marco de teléfono propio, clara u oscura. «Exportar cuadrícula» genera un PNG de 1080 px de ancho.
+
 ## Íconos
 
 1. **Nuevo ícono** desde una plantilla: App iOS/iPadOS, App macOS, Android adaptable, Favicon y Glifo de interfaz 24. Trae cuadrícula (círculo, cuadrados, rectángulos), área segura y máscara de la plataforma.

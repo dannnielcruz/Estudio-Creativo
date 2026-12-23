@@ -43,7 +43,10 @@ if "REQUEST_INSTALL_PACKAGES" not in s:
 open(p, "w", encoding="utf-8").write(s)
 PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
-grep -q ApkInstaller "$PRO" || echo "-keep class app.estudiocreativo.desktop.ApkInstaller { *; }" >> "$PRO"
-grep -q "desktop.Immersive " "$PRO" || echo "-keep class app.estudiocreativo.desktop.Immersive { *; }" >> "$PRO"
-grep -q "desktop.ExternalMonitor " "$PRO" || echo "-keep class app.estudiocreativo.desktop.ExternalMonitor { *; }" >> "$PRO"
+# La plantilla de Tauri termina sin salto de línea: sin esto la primera regla queda dentro de un comentario.
+[ -z "$(tail -c1 "$PRO")" ] || echo >> "$PRO"
+for c in ApkInstaller Immersive ExternalMonitor; do
+  rule="-keep class app.estudiocreativo.desktop.$c { *; }"
+  grep -qxF -- "$rule" "$PRO" || echo "$rule" >> "$PRO"
+done
 echo "Listo. Compila con: pnpm android:build"

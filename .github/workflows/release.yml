@@ -110,15 +110,19 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Modo de dibujo en la tablet: botón «Dibujar» con el lienzo a pantalla completa, herramientas en una cápsula que se mueve y se pliega, pinceles preparados y protección contra la palma.
-            - Selector de color propio en todos los modos: tono, opacidad donde aplica, HEX, RGB, HSL y CMYK, colores recientes, del proyecto y de la marca, armonías y cuentagotas.
-            - Animaciones más suaves en botones, menús y buscador, con un interruptor «Reducir movimiento» en Apariencia.
-            - Tablet como tableta gráfica: ya se muestran la dirección y el código para conectar por red, y la palma no dibuja.
-            - Atajos en la tablet: Ctrl+Z vuelve a funcionar después de usar un deslizador o una casilla, y ya responden Ctrl+N, Ctrl+O y Ctrl+S.
-            - La lista de herramientas conserva su posición al desplazarla y los menús ya no quedan tapados en Vector y UI/Web.
-            - Las guías se pegan a los bordes y al centro del lienzo, y en Foto también a las capas.
-            - UI/Web: medidas de los teléfonos más recientes.
+            - Modo de dibujo en la tablet: botón «Dibujar» con el lienzo a pantalla completa, herramientas en una cápsula que se mueve y se pliega, y protección contra la palma.
+            - Pinceles: biblioteca de 16 con grupos y favoritos, puntas y texturas nuevas, curva de presión y presión en la opacidad.
+            - Ayudas para dibujar: simetría, perspectiva, corrección de líneas y formas al dejar quieto el lápiz, píxeles transparentes bloqueados, capa de referencia para el relleno y cierre de huecos.
+            - Gestos de tres y cuatro dedos, transformar la capa y video del proceso.
+            - Monitor externo (experimental y apagado de inicio): dibuja en la tablet viendo el lienzo en otra pantalla.
+            - Selector de color propio en todos los modos: HEX, RGB, HSL y CMYK, colores recientes, del proyecto y de la marca, armonías y cuentagotas.
+            - Animaciones más suaves en toda la app, con un interruptor «Reducir movimiento» en Apariencia.
+            - Se corrige la pantalla en blanco al abrir Vector después de usar el Cuentagotas en Foto. Si otra cosa falla, la app avisa y conserva el proyecto.
+            - Tableta gráfica: ya se muestran la dirección y el código para conectar por red, y la palma no dibuja.
+            - Atajos en la tablet: Ctrl+Z vuelve a funcionar después de usar un control, y ya responden Ctrl+N, Ctrl+O y Ctrl+S.
+            - La lista de herramientas conserva su posición, los menús ya no quedan tapados, las guías se pegan a bordes y centro, y hay medidas de teléfonos recientes.
 
+            Importante para la tablet: si tienes la versión 0.1.3, instala este APK a mano una vez (encima, sin desinstalar). Su actualización automática no puede instalar.
             Instaladores para Mac, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
           releaseDraft: false

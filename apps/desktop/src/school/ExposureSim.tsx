@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Scene } from "./ExposureScene";
+import { creditLine } from "./assets/credits";
 import { APERTURES, ISOS, SHUTTERS, shot, shutterLabel } from "./exposure";
 
 /** Escena de ejemplo que cambia con apertura, velocidad e ISO. */
@@ -16,13 +17,13 @@ export function ExposureSim() {
   return (
     <div className="school-sim" data-testid="exposure-sim">
       <div className="school-sim-view">
-        <svg viewBox="0 0 320 180" role="img" aria-label="Escena de ejemplo: persona, fondo y pelota en movimiento">
+        <svg viewBox="0 0 320 220" role="img" aria-label="Foto de ejemplo: un ciclista caminando en una plaza, con más gente detrás">
           <filter id="sim-noise">
             <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
             <feColorMatrix type="saturate" values="0" />
           </filter>
           <Scene blur={r.bgBlur} light={light} trail={r.trail} copies={copies} />
-          <rect width="320" height="180" filter="url(#sim-noise)" opacity={r.noise} style={{ mixBlendMode: "overlay" }} />
+          <rect width="320" height="220" filter="url(#sim-noise)" opacity={r.noise} style={{ mixBlendMode: "overlay" }} />
         </svg>
         <p className="school-sim-meter" aria-live="polite">
           <b>
@@ -31,6 +32,7 @@ export function ExposureSim() {
           </b>{" "}
           {r.verdict}
         </p>
+        <p className="school-credit">{creditLine("sim-fondo.jpg")}</p>
       </div>
       <div className="school-sim-controls">
         {(

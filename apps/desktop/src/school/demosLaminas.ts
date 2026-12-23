@@ -9,6 +9,9 @@ import risa from "./assets/risa.jpg";
 import colera from "./assets/colera.jpg";
 import espanto from "./assets/espanto.jpg";
 import calma from "./assets/contemplacion.jpg";
+import figuraImg from "./assets/figura.jpg";
+import ingres from "./assets/ingres.jpg";
+import trenzas from "./assets/trenzas.jpg";
 
 /**
  * Demostraciones sobre láminas reales: la construcción se dibuja encima de la obra.
@@ -119,6 +122,13 @@ const headDemo = demo(
     ),
   ],
   H.art,
+  {
+    other: {
+      art: plate(trenzas, 587, 800).art,
+      credit: creditLine("trenzas.jpg"),
+      note: "otra persona, en tres cuartos y mirando por encima del hombro.",
+    },
+  },
 );
 
 // ---------- Rostros ----------
@@ -304,12 +314,97 @@ const catDemo = demo(
     ),
   ],
   G.art,
-  { other: { art: plate(estampa, 1000, 647).art, credit: creditLine("gatos-estampa.jpg") } },
+  { other: { art: plate(estampa, 1000, 647).art, credit: creditLine("gatos-estampa.jpg"), note: "fíjate en el pelaje y el volumen." } },
+);
+
+// ---------- Figura ----------
+// Dos fotogramas de la misma secuencia de Muybridge: de perfil y de frente.
+const F = plate(figuraImg, 800, 750);
+const figureDemo = demo(
+  "figura.jpg",
+  [
+    { t: "Una persona que camina, de perfil y de frente. Mira primero hacia dónde carga el peso.", d: [], art: F.art },
+    {
+      t: "Línea de acción: un solo gesto de la cabeza al pie que sostiene.",
+      d: [
+        F.curve([236, 66], [190, 165], [185, 290], [222, 400], [266, 540], [270, 705]),
+        F.curve([588, 62], [595, 215], [575, 350], [560, 500], [562, 690]),
+      ],
+    },
+    {
+      t: "Tres masas: cabeza, caja del pecho y pelvis. Fíjate en cómo se inclina cada una.",
+      d: [
+        F.oval(243, 100, 36, 44),
+        F.oval(197, 208, 46, 76),
+        F.oval(200, 355, 52, 50),
+        F.oval(588, 102, 40, 52),
+        F.oval(590, 222, 70, 76),
+        F.oval(588, 340, 72, 50),
+      ],
+    },
+    {
+      t: "Ejes de hombros y caderas, y una plomada desde el cuello: dicen dónde está el peso.",
+      d: [F.line([512, 172], [662, 163]), F.line([522, 338], [656, 322]), F.line([586, 150], [570, 692]), F.line([196, 145], [196, 712])],
+    },
+    {
+      t: "Brazos y piernas como tramos, con un punto en cada articulación.",
+      d: [
+        F.line([185, 170], [190, 295], [218, 420]),
+        F.line([215, 200], [252, 335], [318, 398]),
+        F.line([218, 352], [272, 515], [278, 672], [352, 718]),
+        F.line([188, 362], [195, 535], [85, 658], [108, 712]),
+        F.line([520, 180], [506, 305], [510, 425]),
+        F.line([656, 172], [672, 290], [676, 372]),
+        F.line([552, 355], [563, 510], [574, 645], [562, 690]),
+        F.line([625, 350], [618, 505], [622, 615], [636, 652]),
+        ...(
+          [
+            [185, 170],
+            [190, 295],
+            [252, 335],
+            [218, 352],
+            [272, 515],
+            [278, 672],
+            [195, 535],
+            [85, 658],
+            [520, 180],
+            [506, 305],
+            [656, 172],
+            [672, 290],
+            [563, 510],
+            [574, 645],
+            [618, 505],
+            [622, 615],
+          ] as Pt[]
+        ).map(([x, y]) => F.oval(x, y, 7, 7)),
+      ],
+    },
+  ],
+  [
+    pair(
+      figuraImg,
+      800,
+      750,
+      "Palitos rectos e iguales",
+      (p) => [p.line([590, 100], [590, 400], [560, 690]), p.line([590, 400], [620, 690]), p.line([510, 220], [670, 220])],
+      "Gesto, masas y peso",
+      (p) => [p.curve([588, 62], [595, 215], [575, 350], [560, 500], [562, 690]), p.oval(590, 222, 70, 76), p.oval(588, 340, 72, 50)],
+    ),
+  ],
+  F.art,
+  {
+    other: {
+      art: plate(ingres, 737, 900).art,
+      credit: creditLine("ingres.jpg"),
+      note: "otro cuerpo, sentado: el volumen sale de la luz y la sombra.",
+    },
+  },
 );
 
 export const DEMOS_LAMINAS: Record<string, Demo> = {
   "dib-cabeza": headDemo,
   "dib-rostro": faceDemo,
+  "dib-figura": figureDemo,
   "dib-manos": handDemo,
   "dib-animales": catDemo,
 };

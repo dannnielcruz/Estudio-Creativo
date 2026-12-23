@@ -4,6 +4,12 @@ import { withFlaw, withPhoto, withSunset } from "../practice";
 import noche from "../assets/noche.jpg?inline";
 import { useDevelop } from "../../developStore";
 import { defaultAdjustments, type NumericAdjustment, type StudioDocument } from "@estudio/document";
+import { creditLine } from "../assets/credits";
+import mirecki from "../assets/ventana-mirecki.jpg";
+import dou from "../assets/ventana-dou.jpg";
+
+const figure = (src: string, alt: string, file: string) =>
+  `<figure><img src="${src}" alt="${alt}"/><figcaption>${creditLine(file)}</figcaption></figure>`;
 
 type Set = (doc: StudioDocument) => StudioDocument;
 
@@ -307,6 +313,13 @@ export const fotografia2: Course = {
           "Una fuente pequeña (sol de mediodía, flash directo) da sombras marcadas. Una grande (ventana, cielo nublado) las suaviza.",
           "Antes de mover tu cámara, mueve a la persona respecto a la luz.",
         ),
+        {
+          title: "Junto a la ventana",
+          body: ["Mira de qué lado entra la luz, qué parte de la cara queda en sombra y qué tan suave es el paso entre ambas."],
+          figure:
+            figure(mirecki, "Mujer en la ventana, de Mirecki", "ventana-mirecki.jpg") +
+            figure(dou, "Anciana en una ventana, de Dou", "ventana-dou.jpg"),
+        },
       ],
       flat,
       [

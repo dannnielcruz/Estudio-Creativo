@@ -42,7 +42,7 @@ export interface Demo {
   /** Ejemplo terminado con sombreado continuo (marcado SVG); si falta, se muestran los trazos. */
   art?: string;
   /** Obra aparte que se puede ver junto al ejemplo terminado, con su propio crédito. */
-  other?: { art: string; credit: string };
+  other?: { art: string; credit: string; note: string };
 }
 
 /** Óvalo como trazo cerrado. */

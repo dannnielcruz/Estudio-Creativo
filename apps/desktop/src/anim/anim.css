@@ -88,7 +88,8 @@ input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
 
 /* §11.2 Una sola cápsula de avisos, abajo y al centro: no tapa menús ni modos. */
 .toasts { top: auto; bottom: 72px; }
-.app[data-input="touch"] .toasts { bottom: 148px; }
+/* por encima de la barra de acciones y de la de teclas */
+.app[data-input="touch"] .toasts { bottom: 208px; }
 .toast { border-radius: var(--r-island); overflow: hidden; animation: capsule-in var(--spring-standard-t) var(--spring-standard); }
 .toast.error { animation: capsule-in var(--spring-standard-t) var(--spring-standard), shake 360ms 200ms; }
 .toast-text { display: block; transition: opacity var(--t-fade); }

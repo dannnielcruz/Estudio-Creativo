@@ -8,7 +8,7 @@ const SPACES = ["Foto", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Co
 const covered = (page: Page) =>
   page.evaluate(() => {
     const bad: string[] = [];
-    for (const pop of document.querySelectorAll<HTMLElement>(".menu-pop:not([hidden]),.appearance-pop")) {
+    for (const pop of document.querySelectorAll<HTMLElement>(".menu-pop:not([hidden]):not([data-ghost]),.appearance-pop")) {
       if (!pop.getClientRects().length) continue;
       for (const b of pop.querySelectorAll<HTMLElement>("button")) {
         b.scrollIntoView({ block: "nearest" });

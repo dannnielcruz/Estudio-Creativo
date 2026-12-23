@@ -327,11 +327,12 @@ export function PropertiesPanel() {
 
 export function HistoryPanel() {
   const { histLabels, histIndex, jumpHistory } = useApp();
+  const flip = useFlip<HTMLOListElement>([histLabels.join("|")]);
   return (
     <Section title="Historial">
-      <ol className="history">
+      <ol className="history" ref={flip}>
         {histLabels.map((t, i) => (
-          <li key={i} className={i === histIndex ? "on" : i > histIndex ? "future" : ""} onClick={() => jumpHistory(i)}>{t}</li>
+          <li key={i} data-flip={`${i}:${t}`} className={i === histIndex ? "on" : i > histIndex ? "future" : ""} onClick={() => jumpHistory(i)}>{t}</li>
         ))}
       </ol>
     </Section>

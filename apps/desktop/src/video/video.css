@@ -198,3 +198,7 @@
 /* En vertical, la guía tiene su franja: no tapa el video. */
 .vid-preview:has(> .vid-guides-select) { padding-top: 46px; }
 .app[data-input="touch"] .vid-preview:has(> .vid-guides-select) { padding-top: 66px; }
+.vid-userpresets input {
+  flex: 1;
+  min-width: 0;
+}

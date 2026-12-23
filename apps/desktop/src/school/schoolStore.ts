@@ -1,3 +1,4 @@
+import { fitBesideTeacher } from "./fitView";
 import { create } from "zustand";
 import { createDocument } from "@estudio/document";
 import { useApp } from "../store";
@@ -62,6 +63,7 @@ interface SchoolState extends Saved {
 }
 
 let base: ReturnType<typeof useApp.getState>["doc"] = null;
+let baseHist = 0;
 let advanceTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useSchool = create<SchoolState>((set, get) => {
@@ -71,6 +73,7 @@ export const useSchool = create<SchoolState>((set, get) => {
   };
   const enter = (step: number) => {
     base = useApp.getState().doc;
+    baseHist = useApp.getState().histIndex;
     set((s) => ({ run: s.run && { ...s.run, step, hintShown: false, stepDone: false } }));
   };
   return {
@@ -103,7 +106,13 @@ export const useSchool = create<SchoolState>((set, get) => {
         last: lessonId,
       });
       persist();
+      // Las lecciones de dibujo empiezan con el pincel y sin barras de capa encima del papel.
+      if (courseId.startsWith("dibujo")) {
+        document.documentElement.dataset.lesson = "dibujo";
+        useApp.getState().setTool("brush");
+      } else delete document.documentElement.dataset.lesson;
       enter(0);
+      settle();
     },
     next() {
       const r = get().run;
@@ -114,7 +123,10 @@ export const useSchool = create<SchoolState>((set, get) => {
         const done = get().done.includes(r.lessonId) ? get().done : [...get().done, r.lessonId];
         set({ done, run: { ...r, finished: true, stepDone: false } });
         persist();
-      } else enter(r.step + 1);
+      } else {
+        enter(r.step + 1);
+        setTimeout(checkStep, 300);
+      }
     },
     prev() {
       const r = get().run;
@@ -130,12 +142,14 @@ export const useSchool = create<SchoolState>((set, get) => {
       set((s) => ({ run: s.run && { ...s.run, hintShown: true } }));
     },
     exit() {
+      delete document.documentElement.dataset.lesson;
       clearTimeout(advanceTimer);
       set({ run: null });
     },
     setSide(side) {
       set({ side });
       persist();
+      settle();
     },
     toggleCollapsed() {
       set((s) => ({ run: s.run && { ...s.run, collapsed: !s.run.collapsed } }));
@@ -147,6 +161,14 @@ export const useSchool = create<SchoolState>((set, get) => {
   };
 });
 
+/** Tras abrir el archivo de práctica: encuadra el lienzo fuera de la tarjeta y revisa pasos ya cumplidos. */
+function settle() {
+  setTimeout(() => {
+    fitBesideTeacher();
+    checkStep();
+  }, 350);
+}
+
 /** Evalúa el paso activo contra el estado de la app; si se cumple, lo marca y avanza solo. */
 export function checkStep() {
   const { run, next } = useSchool.getState();
@@ -157,7 +179,7 @@ export function checkStep() {
   if (!step || !app.doc || !base) return;
   let ok = false;
   try {
-    ok = step.done({ app, doc: app.doc, base, tool: app.wsUi[app.workspace].tool } satisfies StepCtx);
+    ok = step.done({ app, doc: app.doc, base, baseHist, tool: app.wsUi[app.workspace].tool } satisfies StepCtx);
   } catch {
     ok = false;
   }

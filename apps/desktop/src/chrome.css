@@ -53,7 +53,10 @@ select:active { background-color:var(--surface3); }
 .side-section { padding:0 0 var(--sp-1); }
 /* Cada sección del panel es su propia ventana redondeada, separada por aire y material (sin líneas rectas entre secciones). */
 .sidepanel:has(> .side-section) { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; border-radius:var(--r-card); gap:var(--gap-island); padding:0; overflow-y:auto; }
-.sidepanel > .side-section { flex:none; padding:var(--sp-1) 0 var(--sp-2); background:var(--glass-panel-t); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-card); box-shadow:var(--island-shadow); }
+.sidepanel > .side-section { flex:none; padding:var(--sp-1) 0 var(--sp-2); background:var(--glass-panel-t); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-card); box-shadow:var(--panel-card-shadow); }
+/* La columna se desplaza, así que recorta lo que sale de ella: la sombra de cada tarjeta es corta y tiene aire a los
+   lados; el margen negativo lo compensa para que las tarjetas no se muevan. Sin esto se veía un fondo al ras. */
+.app:not([data-input="touch"]) .sidepanel:has(> .side-section) { box-sizing:content-box; padding:1px 8px 12px; margin:-1px -8px -12px; }
 .side-section .side-section { background:var(--ctl-bg); border-radius:var(--r-in-card); margin:0 var(--sp-2); box-shadow:none; }
 .side-head { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); padding:0 var(--sp-3) 0 var(--sp-2); min-height:36px; }
 .side-toggle { flex:1; display:flex; align-items:center; min-height:var(--hit-min); padding:0 var(--sp-2); border-radius:var(--r-control); text-align:left; }
@@ -98,6 +101,11 @@ select:active { background-color:var(--surface3); }
 /* ---- Barra superior compacta: en ventanas estrechas solo la pestaña activa muestra su nombre ---- */
 .switcher[data-rail="compact"] .ws-tab:not(.active) > span, .switcher[data-rail="more"] .ws-tab:not(.active):not(.ws-more) > span { display:none; }
 .switcher[data-rail="more"] .ws-tab.active > span { display:inline; }
+/* Antes de esconder un modo en «Más», las acciones de la derecha se quedan en ícono. */
+.topbar[data-tight] .topbar-right :is([data-testid="school-open"], .search-btn, .tb-slim, .draw-enter) > :is(span, kbd) { display:none; }
+.topbar[data-tight] .topbar-right :is(.tb-slim, .draw-enter) { padding-inline:10px; }
+.topbar[data-tight] .save-status:not(.error) { width:9px; height:9px; padding:0; overflow:hidden; text-indent:-9999px; color:transparent; border-radius:50%; background:var(--muted); opacity:.6; }
+.topbar[data-tight] .save-status.pending { background:var(--warn, #d9922b); opacity:1; }
 
 /* ---- Sliders: pista fina, thumb que escala (ver arriba) ---- */
 input[type=range] { -webkit-appearance:none; appearance:none; height:var(--hit-min); background:transparent; }
@@ -235,10 +243,10 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .ws-tab:not(.active):hover { background: color-mix(in srgb, var(--ws) 18%, transparent); }
 .ws-tab:not(.active):hover > svg { transform: scale(1.2) rotate(-10deg); }
 
-/* Aurora de marca constante (no cambia con el modo): presente en Inicio, más tenue tras el editor.
+/* Aurora de marca constante (no cambia con el modo), con la misma presencia en Inicio y dentro de un proyecto.
    El modo solo tiñe menús y botones (--glass-t / --glass-strong-t) con una transición de tokens de ~360 ms. */
 .app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--aurora); opacity: var(--aurora-k); transition: opacity 360ms var(--ease-out); }
-.app[data-workspace="home"] { --aurora-k: 1; }
+:root[data-theme="dark"] .app::after { filter: saturate(1.15); }
 
 :root[data-motion="reduced"] .card[data-ws]::before { transform: translateY(0); opacity: 0; transition: opacity 120ms; }
 :root[data-motion="reduced"] .card[data-ws]:is(:hover, :focus-visible)::before { opacity: 1; }
@@ -404,23 +412,82 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .app[data-workspace="home"][data-home-scrolled="true"] > .topbar { background: var(--glass-strong-t); box-shadow: var(--island-shadow), var(--shadow); }
 
 /* Diálogo Crear proyecto: cada sección en su ventana redondeada. */
-.modal.newproj { width: min(820px, 100%); max-height: min(760px, 92vh); }
-.newproj-body { display: flex; flex-direction: column; gap: var(--sp-3); overflow: auto; min-height: 0; padding: 2px; }
-.np-win { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-box); background: var(--ctl-bg); }
-.np-win h3 { margin: 0; font-size: var(--fs-md); }
+.modal.newproj { width: min(1080px, 100%); height: min(780px, 92vh); max-height: 92vh; }
+@media (orientation: portrait) { .modal.newproj { height: min(1200px, 92vh); } }
+.np-head { flex-direction: column; align-items: stretch; }
 .np-modes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.np-mode { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--hit-min); padding: 0 var(--sp-4); border-radius: var(--r-pill); background: var(--surface); font-weight: var(--fw-semibold); }
+.np-mode { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--h-md); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--ctl-bg); font-weight: var(--fw-semibold); }
 .np-mode.on { background: color-mix(in srgb, var(--ws) 16%, var(--surface)); box-shadow: inset 0 0 0 2px var(--ws); }
 .np-mode svg { color: var(--ws); }
+.newproj-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--sp-3); }
+.newproj-body.single { grid-template-columns: minmax(0, 560px); justify-content: center; }
+.np-presets, .np-details { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; overflow: auto; padding: 2px; }
+.np-presets > *, .np-details > * { flex-shrink: 0; }
+.np-tabs { align-self: flex-start; }
+.np-group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.np-group h4 { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .np-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-2); }
-.np-size { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-3); border-radius: var(--r-box); background: var(--surface); text-align: left; }
+.np-size { display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-box); background: var(--ctl-bg); text-align: left; }
+.np-size.on { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.np-shape { flex: none; display: grid; place-items: center; width: 34px; height: 34px; }
+.np-shape i { display: block; border-radius: var(--r-clip); border: 1.5px solid var(--muted); }
+.np-size.on .np-shape i { border-color: var(--accent); }
+.np-text { display: flex; flex-direction: column; min-width: 0; }
 .np-size small { color: var(--muted); font-size: var(--fs-sm); }
-.np-size.on { box-shadow: inset 0 0 0 2px var(--accent); }
-.np-custom .row { gap: var(--sp-2); } .np-custom input { width: 84px; text-align: center; }
-.np-pro-head { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-semibold); align-self: flex-start; }
+.np-saved { position: relative; display: flex; }
+.np-saved .np-remove { position: absolute; right: var(--sp-2); top: 50%; translate: 0 -50%; }
+.np-name { display: flex; flex-direction: column; gap: var(--sp-1); }
+.np-name input { width: 100%; }
+.np-block { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-card); background: var(--ctl-bg); }
+.np-block h3 { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: 0; font-size: var(--fs-md); }
+.np-scope { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); background: var(--surface); border-radius: var(--r-pill); padding: 2px var(--sp-3); }
+.np-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.np-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.np-field.wide { grid-column: 1 / -1; }
+.np-label { font-size: var(--fs-sm); color: var(--muted); font-weight: var(--fw-semibold); }
+.np-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.np-control > select, .np-num input { width: 100%; }
+.np-num { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-width: 0; }
+.np-num input { min-width: 0; }
+.np-num small { color: var(--muted); }
+.np-seg { flex-wrap: wrap; }
+.np-dots { display: inline-flex; gap: var(--sp-2); }
+.np-dot { display: grid; place-items: center; width: var(--h-md); height: var(--h-md); border-radius: 50%; background: var(--surface); }
+.np-dot.on, .np-bg-color.on { box-shadow: 0 0 0 2px var(--accent); }
+.np-bg-color { display: inline-flex; align-items: center; justify-content: center; padding: 2px; border-radius: var(--r-pill); background: conic-gradient(#f43f5e, #f59e0b, #22c55e, #3b82f6, #a855f7, #f43f5e); }
+.np-dot i { display: block; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 50%, transparent); }
+.np-dot i.np-white { background: #ffffff; }
+.np-dot i.np-black { background: #000000; }
+.np-dot i.np-checker { background: conic-gradient(#c8c8c8 90deg, #ffffff 0 180deg, #c8c8c8 0 270deg, #ffffff 0) 0 0 / 10px 10px; }
+.np-dot i.np-port, .np-dot i.np-land { border-radius: var(--r-clip); box-shadow: inset 0 0 0 2px var(--text); }
+.np-dot i.np-port { width: 13px; height: 19px; }
+.np-dot i.np-land { width: 19px; height: 13px; }
+.np-pro-head { display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--hit-min); font-weight: var(--fw-semibold); align-self: flex-start; border-radius: var(--r-pill); }
 .np-pro-head svg { transition: rotate var(--t-select) var(--ease-out); } .np-pro-head[aria-expanded="true"] svg { rotate: 90deg; }
-.np-pro { display: flex; flex-direction: column; gap: var(--sp-3); }
-.np-pro .opt { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.np-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.np-summary { flex: 1 1 220px; margin: 0; font-weight: var(--fw-semibold); }
+.np-save-form { display: flex; gap: var(--sp-2); }
+.modal.project-settings { width: min(560px, 100%); }
+/* Formularios largos: fondo liso, para que el lienzo de detrás no cruce los campos. */
+.modal.newproj, .modal.project-settings { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.np-auto { height: var(--h-md); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--surface); font-weight: var(--fw-semibold); }
+.np-auto.on { box-shadow: 0 0 0 2px var(--accent); }
+.app[data-input="touch"] .np-auto { min-height: 48px; }
+/* Tablet en vertical: los ocho modos en dos filas iguales. */
+@media (orientation: portrait) and (min-width: 861px) {
+  .np-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .np-mode { justify-content: center; }
+}
+.project-settings .np-details { flex: 1; }
+.app[data-input="touch"] .np-mode, .app[data-input="touch"] .np-dot, .app[data-input="touch"] .np-pro-head { min-height: 48px; }
+.app[data-input="touch"] .np-dot { width: 48px; }
+@media (max-width: 860px) {
+  .np-modes { flex-wrap: nowrap; overflow-x: auto; padding: 2px; }
+  .np-mode { flex: none; }
+  .newproj-body, .newproj-body.single { display: flex; flex-direction: column; overflow: auto; }
+  .np-presets, .np-details { overflow: visible; flex: none; }
+  .np-details { order: -1; }
+}
 
 /* Muestra visual en las tarjetas grandes del bento. */
 .bento .card .card-art { position: absolute; inset: var(--sp-4) var(--sp-4) auto var(--sp-4); width: calc(100% - var(--sp-8)); height: calc(100% - 104px); color: var(--ws); opacity: .55; transition: opacity 260ms var(--ease-out), transform 360ms var(--ease-out); pointer-events: none; }
@@ -471,3 +538,13 @@ button[aria-disabled="true"]:hover { background: inherit; }
 .optionsbar[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 /* Los cajones de la tablet esperan fuera de la pantalla: sin recorte, enfocar o traer a la vista algo de ellos desplazaba toda la app. */
 .app { overflow: clip; }
+
+/* Barras de desplazamiento: solo se ven mientras se desplaza (ChromeLayer marca data-scrolling). */
+* { scrollbar-color: transparent transparent; }
+[data-scrolling], [data-scrolling] > * { scrollbar-color: var(--scroll-thumb) transparent; }
+@supports not (scrollbar-color: auto) {
+  * { scrollbar-width: auto !important; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+  [data-scrolling]::-webkit-scrollbar-thumb, ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb); }
+}

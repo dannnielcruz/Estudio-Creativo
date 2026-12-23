@@ -79,6 +79,8 @@
   --shadow-sm: 0 1px 2px rgba(40,30,20,.06);
   --shadow: 0 1px 2px rgba(40,30,20,.05), 0 8px 24px rgba(40,30,20,.08);
   --shadow-lg: 0 2px 6px rgba(40,30,20,.06), 0 20px 48px rgba(40,30,20,.16);
+  --panel-card-shadow: 0 0 0 .5px rgba(54,44,34,.10), 0 1px 2px rgba(40,30,20,.05), 0 3px 8px rgba(40,30,20,.06);
+  --scroll-thumb: rgba(40,30,20,.28);
   --island-shadow: 0 0 0 .5px rgba(54,44,34,.10), 0 1px 2px rgba(40,30,20,.05), 0 10px 30px rgba(40,30,20,.08);
   --stage-shadow: 0 2px 6px rgba(40,30,20,.10), 0 18px 50px rgba(40,30,20,.18);
   --aurora: radial-gradient(70% 62% at 6% 0%, rgba(122,92,240,.34), transparent 72%), radial-gradient(60% 56% at 98% 4%, rgba(224,85,159,.28), transparent 72%), radial-gradient(64% 60% at 88% 100%, rgba(46,170,196,.26), transparent 72%), radial-gradient(56% 54% at 4% 96%, rgba(247,150,72,.22), transparent 72%);
@@ -97,9 +99,11 @@
   --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
   --shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.35);
   --shadow-lg: 0 2px 6px rgba(0,0,0,.3), 0 20px 48px rgba(0,0,0,.5);
+  --panel-card-shadow: 0 0 0 .5px rgba(255,244,230,.10), 0 1px 2px rgba(0,0,0,.3), 0 3px 8px rgba(0,0,0,.3);
+  --scroll-thumb: rgba(255,244,230,.28);
   --island-shadow: 0 0 0 .5px rgba(255,244,230,.10), 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.4);
   --stage-shadow: 0 2px 6px rgba(0,0,0,.4), 0 18px 50px rgba(0,0,0,.55);
-  --aurora: radial-gradient(70% 62% at 6% 0%, rgba(122,92,240,.42), transparent 72%), radial-gradient(60% 56% at 98% 4%, rgba(224,85,159,.34), transparent 72%), radial-gradient(64% 60% at 88% 100%, rgba(46,170,196,.30), transparent 72%), radial-gradient(56% 54% at 4% 96%, rgba(247,150,72,.20), transparent 72%);
+  --aurora: radial-gradient(70% 62% at 6% 0%, rgba(122,92,240,.54), transparent 72%), radial-gradient(60% 56% at 98% 4%, rgba(224,85,159,.45), transparent 72%), radial-gradient(64% 60% at 88% 100%, rgba(46,170,196,.41), transparent 72%), radial-gradient(56% 54% at 4% 96%, rgba(247,150,72,.28), transparent 72%);
   --ctl-bg: rgba(255,244,230,.07); --ctl-bg-hover: rgba(255,244,230,.13);
   --seg-on: rgba(255,244,230,.24); --seg-on-shadow: inset 0 0 0 1px rgba(255,244,230,.34), var(--shadow-sm);   /* en oscuro, «surface» se funde con el fondo */
   --rail-bg: rgba(255,244,230,.06);
@@ -110,7 +114,7 @@
 @property --accent { syntax: "<color>"; inherits: true; initial-value: #7a5cf0; }
 @property --accent-strong { syntax: "<color>"; inherits: true; initial-value: #5b3fd6; }
 @property --accent-dark { syntax: "<color>"; inherits: true; initial-value: #a28df5; }
-.app { --aurora-k: .55; transition: --accent 360ms var(--ease-out), --accent-strong 360ms var(--ease-out), --accent-dark 360ms var(--ease-out);
+.app { --aurora-k: 1; transition: --accent 360ms var(--ease-out), --accent-strong 360ms var(--ease-out), --accent-dark 360ms var(--ease-out);
   /* Material con límite: cristal regular solo en la capa funcional, teñido con el acento del modo (nunca sólido). */
   --glass-t: color-mix(in srgb, var(--accent) var(--tint-small), var(--glass));
   --glass-strong-t: color-mix(in srgb, var(--accent) var(--tint-small), var(--glass-strong));

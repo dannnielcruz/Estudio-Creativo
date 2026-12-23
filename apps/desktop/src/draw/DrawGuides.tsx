@@ -1,11 +1,11 @@
 import { useApp } from "../store";
 import { useDraw, vanishingPoints } from "./drawStore";
 
-/** Ejes de simetría y puntos de fuga sobre el lienzo, solo en el modo de dibujo. */
+/** Ejes de simetría y puntos de fuga sobre el lienzo, con el pincel o el borrador. */
 export function DrawGuides({ width, height, zoom, toDoc }: { width: number; height: number; zoom: number; toDoc(e: { clientX: number; clientY: number }): { x: number; y: number } }) {
   const s = useDraw();
   const painting = useApp((a) => { const t = a.wsUi[a.workspace].tool; return t === "brush" || t === "eraser"; });
-  if (!s.active || !painting) return null;
+  if (!painting) return null;
   const cx = width / 2, cy = height / 2, r = Math.hypot(width, height) / 2;
   const axes: [number, number, number, number][] = [];
   if (s.symmetry === "vertical" || s.symmetry === "both") axes.push([cx, 0, cx, height]);

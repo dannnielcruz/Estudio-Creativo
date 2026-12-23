@@ -1,3 +1,4 @@
+import { useProjectSettings } from "./ProjectSettingsDialog";
 import { exportItems } from "../menus/exportItems";
 import { undoTransformStep } from "../transformOps";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -56,12 +57,12 @@ function useSwitcherPill(activeId: string | null, layoutKey = "") {
   return { nav, pill };
 }
 
-type Rail = { mode: "full" | "compact" | "more"; n: number };
+type Rail = { mode: "full" | "compact" | "more"; n: number; tight?: boolean };
 const RAIL_FULL: Rail = { mode: "full", n: WORKSPACES.length };
 
 /**
  * Rail de modos: con espacio muestra los ocho nombres; si no cabe, solo el activo lleva nombre (los demás, ícono + globo con nombre);
- * si aun así no cabe, los sobrantes pasan al menú «Más». Nunca hay pestañas recortadas ni scroll oculto.
+ * si aun así no cabe, las acciones de la derecha se quedan en ícono y solo después los sobrantes pasan al menú «Más». Nunca hay pestañas recortadas ni scroll oculto.
  * Mide el desborde real de la barra (scrollWidth) y baja de nivel antes de pintar.
  */
 /** ¿Se pisan el rail y las acciones de la derecha? (el contenido que se sale por la izquierda no suma a scrollWidth). */
@@ -85,7 +86,7 @@ function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) 
   useLayoutEffect(() => {
     const h = head.current; if (!h) return;
     if (!railOverflows(h)) return;
-    setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1 } : r.n > 1 ? { mode: "more", n: r.n - 1 } : r));
+    setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" && !r.tight ? { ...r, tight: true } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1, tight: true } : r.n > 1 ? { ...r, n: r.n - 1 } : r));
   });
   useEffect(() => {
     const h = head.current; if (!h || typeof ResizeObserver === "undefined") return;
@@ -105,7 +106,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
   const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name]);
-  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n);
+  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n + !!rail.tight);
   const shown = rail.mode === "more" ? (() => { const ids = new Set<string>(); if (inEditor) ids.add(workspace); for (const w of WORKSPACES) if (ids.size < rail.n) ids.add(w.id); return WORKSPACES.filter((w) => ids.has(w.id)); })() : WORKSPACES;
   const hidden = WORKSPACES.filter((w) => !shown.includes(w));
   // Clic en la pestaña ya activa: abre el selector de modos (en vez de no hacer nada).
@@ -141,7 +142,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const setPenRole = usePen((s) => s.setRole);
   const others = useXfer((s) => s.others).filter((o) => o.docId && o.docId !== doc?.id);
   return (
-    <header className="topbar" ref={head} data-rail={rail.mode}>
+    <header className="topbar" ref={head} data-rail={rail.mode} data-tight={rail.tight || undefined}>
       <button className="brand" onClick={goHome} title="Inicio">
         <span className="logo" /> <span className="brand-name">Estudio</span>
       </button>
@@ -178,9 +179,10 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
             {isTouch && <NameButton name={doc.name} onRename={rename} />}
+            <button className="icon-btn tb-file" onClick={() => useProjectSettings.getState().set(true)} title="Ajustes del proyecto" aria-label="Ajustes del proyecto" data-testid="project-settings-open"><Icon name="file" /></button>
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
-            <button className="btn tb-file" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
+            <button className="btn tb-file tb-slim" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> <span>IA</span></button>
             <Menu testid="window-menu" label="Ventanas y pantallas" className="icon-btn" trigger={<span title="Ventanas y pantallas" aria-label="Ventanas y pantallas" style={{ display: "inline-flex", alignItems: "center" }}><Icon name="layout" size={18} />{windows > 1 && <span key={windows} className="win-count" data-testid="win-count">{windows}</span>}</span>}
               items={[
                 ...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })),
@@ -195,7 +197,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
                 ...others.map((o) => ({ label: `Enviar capas a «${o.name}»`, testid: `send-to-${o.id}`, onClick: () => void sendSelectionTo(o.id) })),
               ]} />
             <SaveStatus />
-            <button className={"btn tb-file" + (glow ? " glow" : "")} onClick={doSave}><Icon name="save" size={16} /> Guardar</button>
+            <button className={"btn tb-file tb-slim" + (glow ? " glow" : "")} onClick={doSave} aria-label="Guardar" title="Guardar (Ctrl/⌘+S)"><Icon name="save" size={16} /> <span>Guardar</span></button>
             {desktopFiles() && (
               <span className="tb-file tb-wrap"><Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
                 { label: "Abrir desde la nube…", onClick: () => setDialog("open"), testid: "cloud-open-item" },
@@ -209,8 +211,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             ]} /></span>
             <MenuButton />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
-            {workspace === "foto" && touchCapable && (
-              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> Dibujar</button>
+            {workspace === "foto" && (
+              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa (Mayús+D)" aria-label="Dibujar" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> <span className="draw-enter-label">Dibujar</span></button>
             )}
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>

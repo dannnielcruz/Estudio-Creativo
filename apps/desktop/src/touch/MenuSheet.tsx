@@ -1,3 +1,4 @@
+import { useProjectSettings } from "../components/ProjectSettingsDialog";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -34,7 +35,7 @@ function fileMenu(a: Actions, workspace: WorkspaceId): MenuDef {
   const e = (label: string, run: () => void, testid?: string) => ({ label, run, testid });
   return {
     id: "archivo", label: "Archivo", icon: "save", items: [
-      e("Guardar", a.onSave, "sheet-save"), e("Abrir archivo o imagen…", a.onOpen),
+      e("Guardar", a.onSave, "sheet-save"), e("Abrir archivo o imagen…", a.onOpen), e("Ajustes del proyecto…", () => useProjectSettings.getState().set(true), "sheet-settings"),
       ...(desktopFiles() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Importar desde la nube…", () => useFile.getState().setDialog("import")), e("Guardar como…", () => void fileActions.saveAs())] : []),
       "sep",
       ...exportItems(workspace, a.onExport).map((i) => e(`Exportar · ${i.label}`, i.run, i.testid ?? (i.label.startsWith("PNG") ? "sheet-export-png" : undefined))),

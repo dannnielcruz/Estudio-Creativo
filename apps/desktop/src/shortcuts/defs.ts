@@ -1,3 +1,4 @@
+import { useDraw } from "../draw/drawStore";
 import type { WorkspaceId } from "../workspaces";
 import { WORKSPACES } from "../workspaces";
 import { useApp } from "../store";
@@ -76,6 +77,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "foto", group: "Vista", label: "Activar o desactivar el imán al borde del lienzo", keys: "mod+shift+;", run: () => app().setSnapEdges(!app().snapEdges) },
   { ws: "vector", group: "Vista", label: "Activar o desactivar el imán al borde de la mesa", keys: "mod+shift+;", run: () => app().setSnapEdges(!app().snapEdges) },
+  { ws: "foto", group: "Vista", label: "Entrar o salir del modo de dibujo (Esc también sale)", keys: "shift+d", run: () => { const d = useDraw.getState(); if (d.active) d.exit(); else d.enter(); } },
   { ws: "foto", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
   { ws: "foto", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar la cuadrícula", keys: "mod+'", run: () => app().setGridSize(app().gridSize > 0 ? 0 : 50) },

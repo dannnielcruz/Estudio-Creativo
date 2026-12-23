@@ -4,7 +4,7 @@ import { app, boot, createFromHome } from "./helpers";
 /** Pinta un trazo horizontal con el ratón sobre el lienzo (coordenadas relativas 0..1 del documento). */
 async function stroke(page: Page, y: number, x0 = 0.2, x1 = 0.8) {
   const r = await page.evaluate(() => {
-    const b = document.querySelector("canvas")!.getBoundingClientRect();
+    const b = document.querySelector(".viewport .stage canvas")!.getBoundingClientRect();
     return { x: b.x, y: b.y, w: b.width, h: b.height };
   });
   await page.mouse.move(r.x + r.w * x0, r.y + r.h * y);

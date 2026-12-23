@@ -32,7 +32,7 @@ describe("ida y vuelta .estudio v35 (RAW/lente, catálogo, símbolos, estabiliza
     d = addAsset(d, a);
     d = addLayer(d, newRasterLayer(d, "Foto RAW", a.id));
     const src = rich(d);
-    expect(FILE_VERSION).toBeGreaterThanOrEqual(35);
+    expect(FILE_VERSION).toBeGreaterThanOrEqual(36);
     const { bytes } = await writeProjectPackage(src, { media: { m1: MP4 } });
     const back = await openProject(bytes);
     const norm = (x: StudioDocument) => JSON.parse(JSON.stringify(x));

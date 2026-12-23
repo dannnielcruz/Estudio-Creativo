@@ -123,8 +123,8 @@ export function cloneLayers(layers: Layer[], dx = 0, dy = 0): Layer[] {
 const sameSize = (a: { width: number; height: number }, b: { width: number; height: number }) => a.width === b.width && a.height === b.height;
 
 /** Agrega una mesa con una plantilla. Un proyecto vacío (una mesa sin capas) reutiliza esa mesa en lugar de dejarla sobrando. */
-export function addTemplateArtboard(doc: StudioDocument, o: { formatId: string; templateId: string; texts?: Record<string, string>; name?: string; at?: { x: number; y: number } }): { doc: StudioDocument; artboard: Artboard; layers: Layer[] } {
-  const f = formatById(o.formatId); const tpl = templateById(o.templateId);
+export function addTemplateArtboard(doc: StudioDocument, o: { formatId: string; templateId: string; texts?: Record<string, string>; name?: string; at?: { x: number; y: number }; size?: { width: number; height: number } }): { doc: StudioDocument; artboard: Artboard; layers: Layer[] } {
+  const base = formatById(o.formatId); const f = base && o.size ? { ...base, ...o.size } : base; const tpl = templateById(o.templateId);
   if (!f || !tpl) throw new Error("Formato o plantilla desconocidos");
   return addFormatArtboard(doc, f, { ...o, build: (box) => buildTemplate(o.templateId, f.width, f.height, { kit: brandOf(doc), texts: o.texts, safe: safeRect(f), ox: box.x, oy: box.y }),
     name: o.name ?? `${platformLabel(f.platform)} · ${tpl.name}` });
@@ -248,13 +248,13 @@ export function resizeToFormats(doc: StudioDocument, srcId: string, formatIds: s
 // ---------- Carruseles ----------
 
 export interface CarouselSlideText { title?: string; subtitle?: string; cta?: string }
-export function createCarousel(doc: StudioDocument, o: { formatId?: string; slides: number; name?: string; slideTexts?: CarouselSlideText[] }): { doc: StudioDocument; carousel: Carousel } {
+export function createCarousel(doc: StudioDocument, o: { formatId?: string; slides: number; name?: string; slideTexts?: CarouselSlideText[]; size?: { width: number; height: number } }): { doc: StudioDocument; carousel: Carousel } {
   const f = formatById(o.formatId ?? "ig-carousel")!; const n = Math.max(2, Math.min(20, Math.round(o.slides)));
   let d = doc; const ids: string[] = []; let prev: Artboard | null = null;
   for (let i = 0; i < n; i++) {
     const tpl = i === 0 ? "car-portada" : i === n - 1 ? "car-cierre" : "car-contenido";
     const t = o.slideTexts?.[i] ?? {};
-    const r = addTemplateArtboard(d, { formatId: f.id, templateId: tpl, name: `${o.name ?? "Carrusel"} · ${i + 1}`,
+    const r = addTemplateArtboard(d, { formatId: f.id, size: o.size, templateId: tpl, name: `${o.name ?? "Carrusel"} · ${i + 1}`,
       texts: { counter: `${i + 1}/${n}`, ...(tpl === "car-contenido" ? { title: `Paso ${i}` } : {}), ...(t as Record<string, string>) },
       ...(prev ? { at: { x: prev.x + prev.width + 40, y: prev.y } } : {}) });
     d = r.doc; ids.push(r.artboard.id); prev = r.artboard;

@@ -354,3 +354,17 @@ export function lensResample(data: Uint8ClampedArray, width: number, height: num
     data[i + 2] = Math.round(bilinear(src, width, height, s.b[0], s.b[1], 2));
   }
 }
+
+// ---------- Preajustes como archivo ----------
+
+export const presetsToJson = (presets: DevelopPreset[]): string =>
+  JSON.stringify({ type: "estudio-presets", version: 1, presets: presets.map(({ name, adjustments }) => ({ name, adjustments })) }, null, 2);
+
+/** Lee un archivo de preajustes; los valores fuera de rango se limitan. Lanza si el archivo no es de preajustes. */
+export function presetsFromJson(text: string): DevelopPreset[] {
+  const raw = JSON.parse(text) as { type?: unknown; presets?: unknown };
+  if (raw?.type !== "estudio-presets" || !Array.isArray(raw.presets)) throw new Error("No es un archivo de preajustes");
+  return raw.presets
+    .filter((p) => p && typeof p.name === "string" && p.adjustments)
+    .map((p) => makeUserPreset(p.name, normalizeAdjustments(p.adjustments)));
+}

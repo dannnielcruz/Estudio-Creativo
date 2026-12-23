@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getVideo, projectDuration } from "@estudio/document";
+import { fpsLabel, nominalFps, getVideo, projectDuration } from "@estudio/document";
 import { useApp } from "../store";
 import { HistoryPanel } from "../components/Panels";
 import { pickFiles } from "../platform";
@@ -31,8 +31,8 @@ function useVideoKeys() {
       const ui = useVideo.getState();
       switch (e.key) {
         case " ": e.preventDefault(); transport.toggle(); return;
-        case "ArrowLeft": e.preventDefault(); transport.step(e.shiftKey ? -getVideo(st.doc!).fps : -1); return;
-        case "ArrowRight": e.preventDefault(); transport.step(e.shiftKey ? getVideo(st.doc!).fps : 1); return;
+        case "ArrowLeft": e.preventDefault(); transport.step(e.shiftKey ? -nominalFps(getVideo(st.doc!).fps) : -1); return;
+        case "ArrowRight": e.preventDefault(); transport.step(e.shiftKey ? nominalFps(getVideo(st.doc!).fps) : 1); return;
         case "Home": e.preventDefault(); transport.goto(0); return;
         case "End": e.preventDefault(); transport.end(); return;
         case "Delete": case "Backspace": e.preventDefault(); deleteSelected(e.shiftKey); return;
@@ -75,7 +75,7 @@ export function VideoWorkspace() {
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
       <div className="optionsbar vid-options">
-        <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {v.fps} fps</span>
+        <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {fpsLabel(v.fps)} fps</span>
         <span className="hint small kbd-hint">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <button className="btn sm" data-testid="reel-format" onClick={setReelFormat} title="Lienzo vertical 1080 × 1920 para reels"><Icon name="phone" size={14} /> Reel 9:16</button>
         <span className="grow" />

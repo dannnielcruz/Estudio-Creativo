@@ -22,7 +22,9 @@ interface DrawState {
   vps: Pt[] | null;
   /** Mantener quieto el lápiz endereza líneas y formas. */
   shapeAssist: boolean;
-  set(p: Partial<Pick<DrawState, "symmetry" | "spokes" | "perspective" | "vps" | "shapeAssist">>): void;
+  /** Lo mismo con el pincel de Foto, fuera del modo: apagado de inicio para no torcer el trazo de quien no lo pidió. */
+  shapePhoto: boolean;
+  set(p: Partial<Pick<DrawState, "symmetry" | "spokes" | "perspective" | "vps" | "shapeAssist" | "shapePhoto">>): void;
   enter(): void;
   exit(): void;
   setHands(h: HandMode): void;
@@ -34,7 +36,7 @@ const KEY = "estudio.draw.v1";
 const load = (): Partial<DrawState> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 const saved = load();
 const persist = (s: DrawState) => {
-  try { localStorage.setItem(KEY, JSON.stringify({ hands: s.hands, collapsed: s.collapsed, pos: s.pos, shapeAssist: s.shapeAssist })); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ hands: s.hands, collapsed: s.collapsed, pos: s.pos, shapeAssist: s.shapeAssist, shapePhoto: s.shapePhoto })); } catch { /* sin almacenamiento */ }
 };
 
 /** Oculta las barras de Android (necesita código nativo: la WebView no admite pantalla completa). */
@@ -55,6 +57,7 @@ export const useDraw = create<DrawState>((set, get) => ({
   perspective: "off",
   vps: null,
   shapeAssist: saved.shapeAssist !== false,
+  shapePhoto: saved.shapePhoto === true,
   set(p) { set(p); persist(get()); },
   enter() {
     const app = useApp.getState();

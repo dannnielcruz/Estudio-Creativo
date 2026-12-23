@@ -101,6 +101,7 @@ describe("buscador inteligente", () => {
     ["espejo", "imagen.voltear-h"],
     ["imprenta cmyk", "color.cmyk"],
     ["capa de ajuste", "capa.ajuste"],
+    ["ajustes del proyecto", "archivo.ajustes"],
     ["hacer mas grande la foto", "imagen.escalar2"],
     ["borrar objeto de la foto", "ia.rellenar"],
     ["foto muy oscura", "capa.ajuste"],

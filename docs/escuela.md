@@ -74,5 +74,5 @@ Plan completo en `docs/escuela-plan.md`. El catálogo se ordena por rutas (`TRAC
 
 - Cada lección nueva abre con una demostración por etapas y errores comunes (`demos*.ts`); el simulador de exposición está en `ExposureSim.tsx`.
 - Hecho: fundamentos de color y tipografía, Dibujo 1 a 4 y 6, Fotografía 1, 2 y 4, Video (lenguaje, montaje, acabado) con preajustes de color que se exportan e importan, UX/UI con portafolio y Pensar como creativo.
-- **Dibujo 5 (cabeza, rostro, figura, manos, animales) no está registrado**: los diagramas hechos por código no alcanzan. Necesita láminas de dominio público o CC0.
+- **Dibujo 5** (cabeza, rostro, manos, animales) usa láminas de dominio público con créditos (`school/assets/credits.ts`). Falta la lección de figura, a la espera de sus láminas.
 - Fotos de práctica y del simulador: siguen siendo dibujadas; faltan fotos CC0.

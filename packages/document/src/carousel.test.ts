@@ -54,6 +54,16 @@ describe("carrusel como tira", () => {
     expect(rel()).toBe(x);
   });
 
+  it("en el lienzo común el fondo de una lámina duplicada no tapa lo que cruza", () => {
+    let d = make(3).doc;
+    d = addSpanElement(d, car(d).id, slides(d)[0].id, "banda").doc;
+    d = addCarouselSlide(d, car(d).id, slides(d)[0].id);
+    const span = d.layers.findIndex((l) => l.id === car(d).span![0]);
+    const bgs = d.layers.map((l, i) => (l.name === "Fondo" ? i : -1)).filter((i) => i >= 0);
+    expect(bgs).toHaveLength(4);
+    expect(Math.max(...bgs)).toBeLessThan(span);
+  });
+
   it("la maestra se dibuja en cada lámina salvo las que la desactivan", () => {
     let d = make(3).doc;
     d = addCarouselMaster(d, car(d).id).doc;

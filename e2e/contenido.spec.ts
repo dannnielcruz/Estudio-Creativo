@@ -352,7 +352,6 @@ test.describe("Contenido · carrusel multipágina", () => {
     await page.getByTestId("strip-remove").click();
     await expect(thumbs).toHaveCount(5);
 
-    await page.getByText("Cruza entre láminas").click();
     await page.getByTestId("span-add-banda").click();
     expect((await car(page)).span).toHaveLength(1);
     const layerX = () =>
@@ -437,7 +436,6 @@ test.describe("Contenido · carrusel multipágina", () => {
     await page.getByRole("button", { name: "Después →" }).click();
     await page.getByTestId("post-caption").fill("Se conserva");
     await page.getByTestId("post-caption").blur();
-    await page.getByText("Cruza entre láminas").click();
     await page.getByTestId("span-add-circulo").click();
     await page.getByText("Maestra y estilos").click();
     await page.getByTestId("master-add").click();

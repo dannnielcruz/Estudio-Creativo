@@ -75,7 +75,22 @@ export function layoutStrip(doc: StudioDocument, carouselId: string, origin?: { 
     if (i !== undefined) { const m = moved[i]; return { ...l, x: l.x + m.to.x - m.from.x, y: l.y + m.to.y - m.from.y } as Layer; }
     return span.has(l.id) ? ({ ...l, x: l.x + ox - x0, y: l.y + oy - y0 } as Layer) : l;
   });
-  return touch({ ...doc, artboards: doc.artboards.map((a) => byId.get(a.id) ?? a), layers });
+  return touch({ ...doc, artboards: doc.artboards.map((a) => byId.get(a.id) ?? a), layers: backgroundsUnderSpan(layers, span, moved.map((m) => m.to)) });
+}
+
+const covers = (l: Layer, ab: Box) => { const b = approxBox(l); return b.width >= ab.width * 0.98 && b.height >= ab.height * 0.98; };
+
+/** En el lienzo común (Vector, Foto) los fondos de las láminas quedan bajo lo que cruza, aunque la lámina se haya creado después. */
+function backgroundsUnderSpan(layers: Layer[], span: Set<string>, slides: Artboard[]): Layer[] {
+  const first = layers.findIndex((l) => span.has(l.id));
+  if (first < 0) return layers;
+  const isBg = (l: Layer) => !span.has(l.id) && slides.some((s) => covers(l, s) && Math.abs(approxBox(l).x - s.x) < s.width / 2 && Math.abs(approxBox(l).y - s.y) < s.height / 2);
+  const late = layers.slice(first).filter(isBg);
+  if (!late.length) return layers;
+  const moved = new Set(late.map((l) => l.id));
+  const rest = layers.filter((l) => !moved.has(l.id));
+  const at = rest.findIndex((l) => span.has(l.id));
+  return [...rest.slice(0, at), ...late, ...rest.slice(at)];
 }
 
 /** Al insertar o quitar una lámina, corre los elementos que cruzan que estén después de `afterX`. */
@@ -97,9 +112,8 @@ export function visibleLayers(doc: StudioDocument, ab: Artboard): Layer[] {
   const own = layersInArtboard(doc, ab);
   const ownIds = new Set(own.map((l) => l.id));
   const span = new Set(car.span ?? []);
-  const isBackground = (l: Layer) => { const b = approxBox(l); return b.width >= ab.width * 0.98 && b.height >= ab.height * 0.98; };
   let lead = 0;
-  while (lead < own.length && isBackground(own[lead])) lead++;
+  while (lead < own.length && covers(own[lead], ab)) lead++;
   const bg = own.slice(0, lead);
   const bgIds = new Set(bg.map((l) => l.id));
   const rest = doc.layers.filter((l) => (ownIds.has(l.id) && !bgIds.has(l.id)) || (span.has(l.id) && overlaps(approxBox(l), ab)));

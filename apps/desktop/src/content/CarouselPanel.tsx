@@ -38,7 +38,7 @@ function PostSection({ car, ab }: { car: Carousel; ab: Artboard }) {
 
 const KINDS: [SpanKind, string][] = [["banda", "Banda"], ["circulo", "Círculo"], ["texto", "«Desliza»"], ["logo", "Logotipo"]];
 
-function SharedControls({ doc, car, ab }: { doc: StudioDocument; car: Carousel; ab: Artboard }) {
+function SharedControls({ doc, car, ab, onMaster }: { doc: StudioDocument; car: Carousel; ab: Artboard; onMaster: boolean }) {
   const commit = useApp((s) => s.commit); const toast = useApp((s) => s.toast); const switchWorkspace = useApp((s) => s.switchWorkspace); const set = useContent((s) => s.set);
   const master = doc.artboards.find((a) => a.id === car.masterId);
   const crossing = spanLayers(doc, car);
@@ -48,7 +48,7 @@ function SharedControls({ doc, car, ab }: { doc: StudioDocument; car: Carousel; 
   const inVector = () => { useVector.getState().setArtboard(ab.id); switchWorkspace("vector"); };
   return (
     <>
-      <Section title="Cruza entre láminas" defaultOpen={false}>
+      <Section title="Cruza entre láminas" defaultOpen>
         <p className="hint small">Elementos que continúan de una lámina a la siguiente. Arrástralos sobre la lámina; se quedan en su sitio aunque reordenes.</p>
         <div className="btn-row">
           {KINDS.map(([k, label]) => <button key={k} className="btn sm" data-testid={`span-add-${k}`} disabled={k === "logo" && !brandOf(doc).logos.length}
@@ -80,7 +80,7 @@ function SharedControls({ doc, car, ab }: { doc: StudioDocument; car: Carousel; 
           </>
         ) : (
           <>
-            {car.slideIds.includes(ab.id) && <label className="ct-check"><input type="checkbox" data-testid="master-use" checked={!car.noMaster?.includes(ab.id)}
+            {!onMaster && <label className="ct-check"><input type="checkbox" data-testid="master-use" checked={!car.noMaster?.includes(ab.id)}
               onChange={(e) => commit("Usar maestra", (d) => setSlideMaster(d, car.id, ab.id, e.target.checked))} /><span>Mostrarla en esta lámina</span></label>}
             <div className="btn-row">
               <button className="btn sm" data-testid="master-edit" onClick={() => set({ selectedId: master.id })}>Editar textos</button>
@@ -155,7 +155,7 @@ export function CarouselPanel({ doc, ab }: { doc: StudioDocument; ab: Artboard }
         {car && <ExportCarousel doc={doc} car={car} />}
       </Section>
       {car && <PostSection car={car} ab={ab} />}
-      {shared && <SharedControls doc={doc} car={shared} ab={car ? ab : doc.artboards.find((a) => a.id === shared.slideIds[0])!} />}
+      {shared && <SharedControls doc={doc} car={shared} onMaster={!car} ab={car ? ab : doc.artboards.find((a) => a.id === shared.slideIds[0])!} />}
     </>
   );
 }

@@ -3,7 +3,15 @@ import { boot } from "./helpers";
 
 // El maestro señala controles reales: en cada paso, el objetivo (o ☰ / la pestaña del cajón en tablet) existe y se ve.
 // Los pasos que solo muestran su control tras la acción del alumno (p. ej. «Aplicar» de la transformación) van en LATE.
-const LATE = new Set(["foto-transformar/apply", "vec-formas/two", "vec-alinear/group"]);
+const LATE = new Set([
+  "foto-transformar/apply",
+  "vec-formas/two",
+  "vec-alinear/group",
+  // aparecen cuando el alumno ya creó el carrusel
+  "contenido-carrusel/cross",
+  "contenido-carrusel/caption",
+  "contenido-carrusel/preview",
+]);
 
 async function audit(page: Page, touch: boolean) {
   const lessons: { course: string; lesson: string; steps: { id: string; target?: string; via?: string }[] }[] = await page.evaluate(

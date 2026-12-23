@@ -67,7 +67,7 @@ pub struct Status {
     enough_memory: bool,
     /// Alcanza, pero va a ir despacio.
     low_memory: bool,
-    /// «bf16» o «fp32»: lo elige `motor.py` midiendo el procesador al instalar.
+    /// «bf16» o «mixto»: lo elige `motor.py` midiendo el procesador al instalar.
     mode: Option<String>,
     total_memory: u64,
     available_memory: u64,

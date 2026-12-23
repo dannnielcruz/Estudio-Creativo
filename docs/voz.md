@@ -79,13 +79,19 @@ Mac con Intel no se admite: PyTorch ya no publica para ese procesador.
 
 ### Equipos de 8 GB
 
-El motor corre limitado con cgroups en Linux, sin intercambio salvo donde se indica (una frase):
+El motor corre limitado con cgroups en Linux. Tiempo por frase (unos 5 s de audio), sin contar los 11 a 30 s
+de carga, en los dos modos que ofrece la app:
 
-| Memoria para el motor | Tiempo | Resultado |
-| --- | --- | --- |
-| 6, 3 y 2.5 GB | 31 a 33 s | velocidad normal |
-| 2 y 1.6 GB | unos 225 s (44 s con intercambio) | termina, despacio |
-| 1.2 GB | | el sistema cierra el motor; la app sigue abierta |
+| Memoria para el motor | bf16 | mixto | 32 bits (descartado) |
+| --- | --- | --- | --- |
+| 6 GB | 26 s | 33 a 37 s | 30 s (pico 5.2 GB) |
+| 3 y 2.5 GB | 27 a 30 s | 30 a 39 s | unos 200 s |
+| 2 y 1.6 GB, sin intercambio | unos 215 a 265 s | sin medir | sin medir |
+| 2 y 1.6 GB, con 4 GB de intercambio | carga y una frase en unos 45 s | 23 a 27 s | sin medir |
+| 1.2 GB, sin intercambio | el sistema cierra el motor; la app sigue abierta | | |
+
+Mac y Windows usan intercambio a disco, así que lo esperable con poca memoria es la penúltima fila, pero
+depende del disco y no está probado en esos equipos.
 
 La mayor parte de lo que ocupa son los pesos leídos del archivo, que el sistema puede soltar y releer; lo que
 no puede soltar ronda 1.3 GB. La app ocupa unos 0.7 GB con un proyecto de video (medido en Chromium sin
@@ -96,10 +102,15 @@ cierra 30 s después de generar.
 
 ### Modo según el procesador
 
-Al instalar, `motor.py` mide una multiplicación de matrices en 16 y 32 bits y guarda el modo. 16 bits salvo
-que 32 sea al menos 1.5 veces más rápido. El M1 no tiene bf16 en el procesador, así que se espera que elija
-32 bits (pesos de 2.1 GB leídos del archivo). La GPU del Mac (MPS) no se usa: en memoria compartida sus
-pesos (2 a 3 GB) quedarían fijos, sin poder soltarse, en un equipo de 8 GB, y no se puede probar sin un Mac.
+Los pesos del texto se guardan siempre en 16 bits. Al instalar, `motor.py` mide un cálculo como el del
+modelo de dos formas y guarda el modo: **bf16** (calcula en 16 bits) o **mixto** (cada capa se pasa a 32 bits
+al usarla). bf16 salvo que mixto sea al menos 1.5 veces más rápido, que es lo que se espera en el M1, sin
+bf16 en el procesador. Los dos caben en 2.5 GB. Calcular con pesos de 32 bits se descartó: pide 5.2 GB y en un
+equipo de 8 va unas 7 veces más lento. En una muestra de seis frases, el reconocedor falló un 5.8 % de las
+palabras en mixto, 8.7 % en bf16 y 4.3 % con el modelo original; la diferencia entre modos está dentro de lo
+que varía de una toma a otra.
+La GPU del Mac (MPS) no se usa: en memoria compartida sus pesos (2 a 3 GB) quedarían fijos, sin poder
+soltarse, en un equipo de 8 GB, y no se puede probar sin un Mac.
 El panel enseña el tiempo medido en cada equipo, no una cifra de fábrica.
 
 **Sin medir hasta probar en la Mac M1 y en la Windows:** qué modo elige, cuánto tarda cada segundo de voz,

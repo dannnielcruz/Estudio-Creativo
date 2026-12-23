@@ -19,43 +19,44 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 MX = ("ResembleAI/Chatterbox-Multilingual-es-mx-latam", "27e595bf2fe7be0533ca299d9afafcde08b7cca7")
 BASE = ("ResembleAI/chatterbox", "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18")
 TOKENS = "grapheme_mtl_merged_expanded_v1.json"
-# Pesos del texto en 16 o 32 bits. 16 ocupa la mitad; solo va rápido si el procesador sabe calcular en bf16.
-T3 = {"bf16": "t3_bf16.safetensors", "fp32": "t3_fp32.safetensors"}
-
+# Los pesos del texto se guardan en 16 bits (la mitad de memoria). Cómo se calcula depende del procesador:
+# «bf16», directamente; «mixto», cada capa se pasa a 32 bits al usarla (para procesadores sin bf16, como el M1).
+# Calcular todo en 32 bits con pesos de 32 no se ofrece: pide unos 5 GB y en un equipo de 8 va 7 veces más lento.
+T3 = "t3_bf16.safetensors"
+MODES = ("bf16", "mixto")
 
 def say(**msg):
     OUT.write(json.dumps(msg) + "\n")
     OUT.flush()
 
 
-def speed(dtype):
+def speed(mode):
     """Segundos que tarda este equipo en un cálculo como el que repite el modelo (lo mejor de 5)."""
     import time
 
     import torch
 
-    a, b = torch.randn(1024, 4096, dtype=dtype), torch.randn(4096, 1024, dtype=dtype)
-    x = torch.randn(2, 1024, dtype=dtype)
+    a, b = torch.randn(1024, 4096, dtype=torch.bfloat16), torch.randn(4096, 1024, dtype=torch.bfloat16)
+    x = torch.randn(2, 1024, dtype=torch.bfloat16 if mode == "bf16" else torch.float32)
     best = float("inf")
     with torch.inference_mode():
         for _ in range(5):
             start = time.perf_counter()
-            for _ in range(100):
-                x = torch.nn.functional.normalize((x @ a) @ b, dim=-1)
+            for _ in range(20):
+                y = x @ a if mode == "bf16" else x @ a.float()
+                x = torch.nn.functional.normalize(y @ b if mode == "bf16" else y @ b.float(), dim=-1)
             best = min(best, time.perf_counter() - start)
     return best
 
 
 def choose():
-    """16 bits salvo que 32 sea claramente más rápido (procesadores sin bf16, como el M1)."""
-    import torch
-
+    """bf16 salvo que el modo mixto sea claramente más rápido en este procesador."""
     asked = os.environ.get("ESTUDIO_VOZ_MODO")
-    if asked in T3:
+    if asked in MODES:
         return asked
-    half, full = speed(torch.bfloat16), speed(torch.float32)
-    print(f"calibración: bf16 {half:.3f} s, fp32 {full:.3f} s", file=sys.stderr)
-    return "fp32" if full * 1.5 < half else "bf16"
+    half, mixed = speed("bf16"), speed("mixto")
+    print(f"calibración: bf16 {half:.3f} s, mixto {mixed:.3f} s", file=sys.stderr)
+    return "mixto" if mixed * 1.5 < half else "bf16"
 
 
 def prepare(folder: Path):
@@ -68,21 +69,18 @@ def prepare(folder: Path):
 
     get(MX, TOKENS)
     get(BASE, "ve.pt")
-    mode = (folder / "modo").read_text() if (folder / "modo").exists() else choose()
-    if not (folder / T3[mode]).exists():
+    if not (folder / T3).exists():
         say(paso="modelo")
         big = get(MX, "t3_es_mx_latam.safetensors")
-        if mode == "fp32":
-            big.rename(folder / T3[mode])
-        else:
-            sd = load_file(big)
-            if "model" in sd:
-                sd = sd["model"][0]
-            sd = {k: (v.to(torch.bfloat16) if v.is_floating_point() else v).contiguous().clone() for k, v in sd.items()}
-            save_file(sd, folder / "t3.parte")
-            (folder / "t3.parte").rename(folder / T3[mode])
-            big.unlink()
-    (folder / "modo").write_text(mode)
+        sd = load_file(big)
+        if "model" in sd:
+            sd = sd["model"][0]
+        sd = {k: (v.to(torch.bfloat16) if v.is_floating_point() else v).contiguous().clone() for k, v in sd.items()}
+        save_file(sd, folder / "t3.parte")
+        (folder / "t3.parte").rename(folder / T3)
+        big.unlink()
+    if not (folder / "modo").exists():
+        (folder / "modo").write_text(choose())
     if not (folder / "s3gen.pt").exists():
         say(paso="modelo")
         from chatterbox.models.s3gen import S3Gen
@@ -98,7 +96,22 @@ def prepare(folder: Path):
 
 
 def mode_of(folder: Path):
-    return (folder / "modo").read_text() if (folder / "modo").exists() else "bf16"
+    saved = (folder / "modo").read_text() if (folder / "modo").exists() else ""
+    return saved if saved in MODES else "bf16"
+
+
+def widen(model):
+    """Modo «mixto»: los pesos siguen en 16 bits (la mitad de memoria) y cada capa calcula en 32."""
+    import torch.nn.functional as F
+    from torch import nn
+
+    for layer in model.modules():
+        if isinstance(layer, nn.Linear):
+            layer.forward = lambda x, m=layer: F.linear(x.float(), m.weight.float(), None if m.bias is None else m.bias.float())
+        elif isinstance(layer, nn.Embedding):
+            layer.forward = lambda x, m=layer: F.embedding(x, m.weight).float()
+        elif isinstance(layer, nn.LayerNorm):
+            layer.float()  # pesan poco: se ensanchan de una vez
 
 
 def load(folder: Path):
@@ -109,10 +122,11 @@ def load(folder: Path):
 
     with torch.device("meta"):
         t3 = M.T3(M.T3Config.multilingual())
-    sd = load_file(folder / T3[mode_of(folder)])
-    t3.load_state_dict(sd["model"][0] if "model" in sd else sd, assign=True)
+    t3.load_state_dict(load_file(folder / T3), assign=True)
     rotary = t3.tfmr.rotary_emb
     t3.tfmr.rotary_emb = type(rotary)(config=t3.tfmr.config)  # tabla calculada: no viene en el archivo
+    if mode_of(folder) == "mixto":
+        widen(t3)
     s3 = M.S3Gen()
     s3.load_state_dict(torch.load(folder / "s3gen.pt", map_location="cpu", weights_only=True, mmap=True), assign=True)
     ve = M.VoiceEncoder()
@@ -127,7 +141,7 @@ def serve(folder: Path):
     import torchaudio
 
     model, voice = load(folder), None
-    dtype = torch.float32 if mode_of(folder) == "fp32" else torch.bfloat16
+    dtype = torch.bfloat16 if mode_of(folder) == "bf16" else torch.float32
     say(listo=True)
     for line in sys.stdin:
         try:

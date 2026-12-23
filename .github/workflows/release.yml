@@ -110,12 +110,16 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Diseño nuevo en toda la app: controles en cápsula y círculo, islas flotantes y fondo Aurora con el tinte de cada modo, en claro y oscuro.
-            - Tablet: interfaz táctil con los ocho modos a la vista, cajones, objetivos grandes y giro del lienzo con dos dedos en Foto y Vector.
-            - Tablet sin teclado: botones para sumar, restar, duplicar, mantener la proporción y elegir el origen del Sello, y cambio del nombre del proyecto desde la barra.
-            - Samsung DeX: interfaz de escritorio con objetivos más amplios.
+            - Modo de dibujo en la tablet: botón «Dibujar» con el lienzo a pantalla completa, herramientas en una cápsula que se mueve y se pliega, pinceles preparados y protección contra la palma.
+            - Selector de color propio en todos los modos: tono, opacidad donde aplica, HEX, RGB, HSL y CMYK, colores recientes, del proyecto y de la marca, armonías y cuentagotas.
+            - Animaciones más suaves en botones, menús y buscador, con un interruptor «Reducir movimiento» en Apariencia.
+            - Tablet como tableta gráfica: ya se muestran la dirección y el código para conectar por red, y la palma no dibuja.
+            - Atajos en la tablet: Ctrl+Z vuelve a funcionar después de usar un deslizador o una casilla, y ya responden Ctrl+N, Ctrl+O y Ctrl+S.
+            - La lista de herramientas conserva su posición al desplazarla y los menús ya no quedan tapados en Vector y UI/Web.
+            - Las guías se pegan a los bordes y al centro del lienzo, y en Foto también a las capas.
+            - UI/Web: medidas de los teléfonos más recientes.
 
-            Instaladores de Mac y Windows. Si no están firmados, consulta docs/desktop/instalar-sin-firma.md.
+            Instaladores para Mac, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
           releaseDraft: false
           prerelease: false

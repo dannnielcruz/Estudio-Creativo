@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 bash scripts/android/setup.sh
+# shellcheck source=native-env.sh
+source scripts/android/native-env.sh
 MODE="--debug"; [ "${1:-}" = "--release" ] && MODE=""
 # Galaxy Tab S9 Ultra = arm64 (aarch64).
 pnpm --filter @estudio/desktop tauri android build $MODE --apk --target aarch64

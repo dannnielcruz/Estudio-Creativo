@@ -10,6 +10,8 @@ export interface StepCtx {
   base: StudioDocument;
   /** Herramienta activa del espacio actual. */
   tool: string;
+  /** Posición del historial al empezar el paso (para contar trazos). */
+  baseHist: number;
 }
 
 export interface Step {
@@ -38,6 +40,12 @@ export interface Theory {
   title: string;
   body: string[];
   tip?: string;
+  /** Diagrama SVG (contenido fijo de la app) que acompaña la explicación. */
+  figure?: string;
+  /** Figura interactiva de la lección. */
+  sim?: "exposure";
+  /** Demostración por etapas y errores comunes (clave en demos.ts). */
+  demo?: string;
 }
 
 export interface Lesson {

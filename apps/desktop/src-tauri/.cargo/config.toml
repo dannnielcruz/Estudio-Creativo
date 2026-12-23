@@ -1,0 +1,4 @@
+# whisper.cpp no debe optimizarse para el procesador de la máquina que compila: el instalador se ejecutaría en otros.
+[env]
+GGML_NATIVE = "OFF"
+CMAKE_OSX_DEPLOYMENT_TARGET = "11.0"

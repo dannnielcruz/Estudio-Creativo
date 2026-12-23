@@ -30,7 +30,7 @@ export function PhotoDialog() {
   useEffect(() => {
     if (!kind) return;
     setScale(100); setScaleH(100); setTfLock(true); setAngle(0); setLock(true); setAnchor({ col: 1, row: 1 });
-    if (doc) { setW(doc.width); setH(doc.height); }
+    if (doc) { setW(doc.width); setH(doc.height); setBleed(doc.setup?.bleedMm ?? 3); }
     ref.current?.focus();
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);

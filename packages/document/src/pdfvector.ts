@@ -117,7 +117,8 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
   const buildPage = async (doc: StudioDocument, abId: string | undefined) => {
   const ab = abId ? doc.artboards.find((a) => a.id === abId) : undefined;
   const box = ab ?? { x: 0, y: 0, width: doc.width, height: doc.height };
-  const PW = box.width * PT_PER_PX, PH = box.height * PT_PER_PX;
+  const k = doc.setup?.dpi ? 72 / doc.setup.dpi : PT_PER_PX;
+  const PW = box.width * k, PH = box.height * k;
   const gstates = new Map<string, string>(); const xobjects: string[] = []; const shadings: string[] = [];
   const gs = (opacity: number, blend: BlendMode): string | null => {
     if (opacity >= 1 && blend === "normal") return null;
@@ -126,7 +127,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     return gstates.get(key)!;
   };
   const fonts = new Map<TTFont, { name: string; id: number; used: Map<number, number> }>();
-  let c = `${n(PT_PER_PX)} 0 0 ${n(-PT_PER_PX)} ${n(-box.x * PT_PER_PX)} ${n((box.y + box.height) * PT_PER_PX)} cm\n`;
+  let c = `${n(k)} 0 0 ${n(-k)} ${n(-box.x * k)} ${n((box.y + box.height) * k)} cm\n`;
   if (doc.background) c += `q ${rg(doc.background)} rg ${n(box.x)} ${n(box.y)} ${n(box.width)} ${n(box.height)} re f Q\n`;
 
   const effective = (l: Layer): { visible: boolean; opacity: number } => {

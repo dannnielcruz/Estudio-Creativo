@@ -39,6 +39,7 @@ test.describe("Inicio: bento, Crear proyecto y barra flotante", () => {
     await expect(page.getByTestId("new-project")).toBeVisible();
     await page.getByTestId("np-mode-vector").click();
     await page.getByTestId("np-size-icon").click();
+    await page.getByTestId("np-pro").click();
     await page.getByTestId("np-q-2").click();
     const base = await page.getByTestId("np-size-icon").locator("small").innerText();
     const [bw, bh] = base
@@ -46,7 +47,6 @@ test.describe("Inicio: bento, Crear proyecto y barra flotante", () => {
       .split("×")
       .map((n) => parseInt(n.trim(), 10));
     await expect(page.getByTestId("np-result")).toContainText(`${bw * 2} × ${bh * 2} px`);
-    await page.getByTestId("np-pro").click();
     await page.getByTestId("np-name").fill("Mi logo");
     await page.getByTestId("np-bg-transparent").click();
     await page.getByTestId("np-create").click();
@@ -60,8 +60,7 @@ test.describe("Inicio: bento, Crear proyecto y barra flotante", () => {
     await page.getByTestId("home-create-open").click();
     await page.getByTestId("np-w").fill("800");
     await page.getByTestId("np-h").fill("600");
-    await page.getByTestId("np-pro").click();
-    await page.getByTestId("np-cmyk").check();
+    await page.getByTestId("np-cmyk").click();
     await page.getByTestId("np-create").click();
     const d = await page.evaluate(() => (window as any).__studio.useApp.getState().doc);
     expect([d.width, d.height, d.colorMode]).toEqual([800, 600, "cmyk"]);

@@ -5,6 +5,8 @@ import { installExitMotion } from "./anim/exit";
 import { installHero } from "./anim/hero";
 import { installKeyboardAvoidance } from "./touch/keyboard";
 import { installMotionTokens } from "./anim/tokens";
+import { listenTablet } from "./draw/tabletState";
+import { runningInTauri } from "./platform";
 import "./tokens.css";
 import "./accent-themes.css";
 import App from "./App";
@@ -31,6 +33,8 @@ installErrorLog();
 installMotionTokens();
 installExitMotion();
 installHero();
+// En macOS la presión de la tableta gráfica llega por la parte nativa.
+if (runningInTauri() && /Mac/i.test(navigator.userAgent)) void listenTablet().catch(() => undefined);
 installKeyboardAvoidance();
 createRoot(document.getElementById("root")!).render(<StrictMode><Recovery area="app"><App /></Recovery></StrictMode>);
 

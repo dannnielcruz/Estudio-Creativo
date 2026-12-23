@@ -2,7 +2,7 @@ import { ModBar } from "../touch/ModBar";
 import { useSidewaysWheel } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
+import { nominalFps,
   PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
   type Composition, type KeyRef, type Keyframe, type Layer, type PropId, type StudioDocument,
 } from "@estudio/document";
@@ -24,7 +24,7 @@ function Ruler({ comp, pps, onScrub }: { comp: Composition; pps: number; onScrub
     if (s > comp.duration + 1e-6) break;
     if (s % major === 0) ticks.push(<div key={"m" + s} className="tick major" style={{ left: s * pps }}><span>{s}s</span></div>);
     else ticks.push(<div key={"n" + s} className="tick" style={{ left: s * pps }} />);
-    if (showFrames) for (let f = 1; f < comp.fps; f++) { const tt = s + f / comp.fps; if (tt <= comp.duration) ticks.push(<div key={`f${s}_${f}`} className="tick frame" style={{ left: tt * pps }} />); }
+    if (showFrames) for (let f = 1; f < nominalFps(comp.fps); f++) { const tt = s + f / comp.fps; if (tt <= comp.duration) ticks.push(<div key={`f${s}_${f}`} className="tick frame" style={{ left: tt * pps }} />); }
   }
   const down = (e: React.PointerEvent) => {
     const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId);

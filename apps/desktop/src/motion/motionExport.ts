@@ -1,7 +1,7 @@
 import {
   BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import {
+import { frameCountFor, frameTime,
   GifEncoder, buildPalette, encodeApng, exportLottie, type Composition, type StudioDocument,
 } from "@estudio/document";
 import { createCanvas, ensureAssets } from "../render";
@@ -39,7 +39,7 @@ function drawFrame(fc: ReturnType<typeof frameCanvas>, doc: StudioDocument, comp
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-const frameCount = (comp: Composition) => Math.max(1, Math.round(comp.duration * comp.fps));
+const frameCount = (comp: Composition) => frameCountFor(comp.duration, comp.fps);
 const toBlobAsync = (c: HTMLCanvasElement, type = "image/png") => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("No se pudo crear la imagen"))), type));
 
 async function exportVideo(kind: "mp4" | "webm", doc: StudioDocument, comp: Composition, o: ExportOptions): Promise<ExportResult> {
@@ -56,8 +56,8 @@ async function exportVideo(kind: "mp4" | "webm", doc: StudioDocument, comp: Comp
   try {
     for (let i = 0; i < n; i++) {
       if (o.signal?.cancelled) throw new Error("Exportación cancelada");
-      drawFrame(fc, doc, comp, i / fps, true);
-      await src.add(i / fps, 1 / fps);
+      drawFrame(fc, doc, comp, frameTime(i, fps), true);
+      await src.add(frameTime(i, fps), frameTime(1, fps));
       if (i % 4 === 0) { o.onProgress(i / n); await tick(); }
     }
     src.close();

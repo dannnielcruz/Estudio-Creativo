@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer, deleteKeyframes } from "@estudio/document";
+import { fpsLabel, buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer, deleteKeyframes } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { MotionCanvas } from "../components/MotionCanvas";
@@ -39,7 +39,7 @@ function MotionOptions() {
       </div>
       <span className="vsep" />
       <button className={"btn sm" + (onion.on ? " primary" : "")} aria-pressed={onion.on} onClick={() => setOnion({ on: !onion.on })} title="Muestra fotogramas anteriores (rojo) y siguientes (verde)" data-act="onion"><Icon name="onion" size={14} /> Papel cebolla</button>
-      <span className="hint small">{comp.name} · {comp.fps} fps · {comp.duration}s</span>
+      <span className="hint small">{comp.name} · {fpsLabel(comp.fps)} fps · {comp.duration}s</span>
       <span className="grow" />
       <button className="btn sm" disabled={busy !== null} onClick={() => void runExport()}><Icon name="download" size={14} /> {busy !== null ? `Exportando ${Math.round(busy * 100)}%` : `Exportar ${EXPORT_INFO[kind].label}`}</button>
     </div>

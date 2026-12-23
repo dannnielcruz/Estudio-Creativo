@@ -1,6 +1,7 @@
 // Modelo de Motion: composiciones con fotogramas clave sobre las capas del documento compartido.
 // Las composiciones viven en `doc.timeline.comps`, indexadas por id de capa: las capas creadas en Foto o Vector
 // se animan sin copiarlas. Todo son funciones puras (inmutables) para poder deshacer/rehacer.
+import { normalizeFps } from "./timebase";
 import { uid } from "./ids";
 import {
   DEFAULT_EASE, EASE_PRESETS, LINEAR, applyEase, bezierEase, clampNum, mixColor, newKeyframe, snapTime, upsertKey, valueAtTrack, sortKeys,
@@ -131,7 +132,7 @@ export const layerHasKeys = (anim: LayerAnim | undefined) => !!anim && Object.va
 // ---------- Composiciones ----------
 
 export function newComposition(name = "Composición 1", fps = 30, duration = 5): Composition {
-  return { id: uid("comp"), name, fps: clampNum(Math.round(fps), 1, 120), duration: clampNum(duration, 0.1, 600), anims: {} };
+  return { id: uid("comp"), name, fps: normalizeFps(fps, 120), duration: clampNum(duration, 0.1, 600), anims: {} };
 }
 
 export function defaultMotion(fps = 30): Motion {
@@ -211,7 +212,7 @@ export function updateComposition(doc: StudioDocument, id: string, patch: Partia
   return withComp(doc, id, (c) => ({
     ...c, ...patch,
     name: patch.name !== undefined ? (patch.name.trim() || c.name) : c.name,
-    fps: patch.fps !== undefined ? clampNum(Math.round(patch.fps) || c.fps, 1, 120) : c.fps,
+    fps: patch.fps !== undefined && patch.fps >= 1 ? normalizeFps(patch.fps, 120) : c.fps,
     duration: patch.duration !== undefined ? clampNum(patch.duration || c.duration, 0.1, 600) : c.duration,
   }));
 }
@@ -702,7 +703,7 @@ export function sanitizeMotion(raw: unknown): Motion | undefined {
     }
     return {
       id: typeof c?.id === "string" ? c.id : uid("comp"), name: typeof c?.name === "string" ? c.name : "Composición",
-      fps: clampNum(Math.round(num(c?.fps, 30)), 1, 120), duration: clampNum(num(c?.duration, 5), 0.1, 600), anims,
+      fps: normalizeFps(Math.max(1, num(c?.fps, 30)), 120), duration: clampNum(num(c?.duration, 5), 0.1, 600), anims,
     };
   });
   return { version: 1, activeId: comps.some((c) => c.id === r.activeId) ? r.activeId : comps[0].id, comps };

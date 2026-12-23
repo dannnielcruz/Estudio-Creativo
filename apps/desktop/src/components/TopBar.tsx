@@ -1,3 +1,4 @@
+import { useProjectSettings } from "./ProjectSettingsDialog";
 import { exportItems } from "../menus/exportItems";
 import { undoTransformStep } from "../transformOps";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -178,6 +179,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               onBlur={(e) => e.target.value !== doc.name && rename(e.target.value)}
               defaultValue={doc.name} key={doc.id + doc.name} />
             {isTouch && <NameButton name={doc.name} onRename={rename} />}
+            <button className="icon-btn tb-file" onClick={() => useProjectSettings.getState().set(true)} title="Ajustes del proyecto" aria-label="Ajustes del proyecto" data-testid="project-settings-open"><Icon name="file" /></button>
             <button className="icon-btn" disabled={histIndex <= 0} onClick={() => { if (!undoTransformStep()) undo(); }} title="Deshacer (Ctrl/⌘+Z)" aria-label="Deshacer"><Icon name="undo" /></button>
             <button className="icon-btn" disabled={histIndex >= histLabels.length - 1} onClick={redo} title="Rehacer (Ctrl/⌘+Shift+Z)" aria-label="Rehacer"><Icon name="redo" /></button>
             <button className="btn tb-file" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> IA</button>
@@ -209,8 +211,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             ]} /></span>
             <MenuButton />
             <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
-            {workspace === "foto" && touchCapable && (
-              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> Dibujar</button>
+            {workspace === "foto" && (
+              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa (Mayús+D)" aria-label="Dibujar" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> <span className="draw-enter-label">Dibujar</span></button>
             )}
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>

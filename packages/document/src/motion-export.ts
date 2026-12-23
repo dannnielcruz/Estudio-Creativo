@@ -1,5 +1,6 @@
 // Exportadores puros de Motion: Lottie JSON, GIF animado y PNG animado (APNG).
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
+import { fpsRational } from "./timebase";
 import { EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
 import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
@@ -397,6 +398,7 @@ export class GifEncoder {
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 export function crc32(buf: Uint8Array): number { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
+const u16 = (n: number) => [(n >>> 8) & 255, n & 255];
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 
 function chunk(type: string, data: Uint8Array | number[]): Uint8Array {
@@ -437,7 +439,7 @@ export function encodeApng(pngs: Uint8Array[], fps: number, loops = 0): Uint8Arr
   const out: Uint8Array[] = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("acTL", [...u32(parts.length), ...u32(loops)])];
   let seq = 0;
   parts.forEach((p, i) => {
-    out.push(chunk("fcTL", [...u32(seq++), ...u32(width), ...u32(height), ...u32(0), ...u32(0), 0, 1, ...[fps >> 8, fps & 255], 0, 0]));
+    out.push(chunk("fcTL", [...u32(seq++), ...u32(width), ...u32(height), ...u32(0), ...u32(0), ...u16(fpsRational(fps).den), ...u16(fpsRational(fps).num), 0, 0]));
     if (i === 0) out.push(chunk("IDAT", p.idat));
     else out.push(chunk("fdAT", Uint8Array.from([...u32(seq++), ...p.idat])));
   });

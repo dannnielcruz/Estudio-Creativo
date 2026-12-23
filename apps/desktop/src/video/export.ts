@@ -3,7 +3,7 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { audioGain, clipEnd, clipRemapped, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { frameCountFor, frameTime, audioSettings, audioGain, clipEnd, clipRemapped, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
@@ -25,12 +25,12 @@ export interface ExportResult { blob: Blob; ext: "mp4" | "webm" | "wav"; mime: s
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 export class ExportCancelled extends Error { constructor() { super("Exportación cancelada"); } }
 
-/** Mezcla todo el audio del proyecto (volumen, fundidos y cruces) en un AudioBuffer estéreo de 48 kHz. */
+/** Mezcla todo el audio del proyecto (volumen, fundidos y cruces) con la frecuencia y canales del proyecto (48 kHz estéreo si no dice otra cosa). */
 async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, signal?: AbortSignal): Promise<AudioBuffer | null> {
-  const v = getVideo(doc); const dur = projectDuration(v); const rate = 48000;
+  const v = getVideo(doc); const dur = projectDuration(v); const { sampleRate: rate, channels } = audioSettings(doc);
   const jobs = v.tracks.filter((t) => !t.muted).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
   if (!jobs.length || dur <= 0) return null;
-  const ctx = new OfflineAudioContext(2, Math.ceil(dur * rate), rate);
+  const ctx = new OfflineAudioContext(channels, Math.ceil(dur * rate), rate);
   const cache = new Map<string, AudioBuffer | null>();
   let n = 0;
   for (const { t, c } of jobs) {
@@ -109,7 +109,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
   output.addVideoTrack(vsrc, { frameRate: fps });
   let asrc: AudioBufferSource | null = null;
   if (audio) {
-    const ac = await getFirstEncodableAudioCodec(ext === "mp4" ? ["aac", "opus"] : ["opus", "vorbis"], { numberOfChannels: 2, sampleRate: 48000 }).catch(() => null);
+    const ac = await getFirstEncodableAudioCodec(ext === "mp4" ? ["aac", "opus"] : ["opus", "vorbis"], { numberOfChannels: audio.numberOfChannels, sampleRate: audio.sampleRate }).catch(() => null);
     if (ac) { asrc = new AudioBufferSource({ codec: ac, bitrate: QUALITY_HIGH }); output.addAudioTrack(asrc); }
     else note = (note ? note + " " : "") + "Este equipo no puede codificar el audio: el video salió sin sonido.";
   }
@@ -120,10 +120,10 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
   const src: DrawSource = { video: (c) => (pool.entry(c.id)?.el as HTMLVideoElement) ?? null, image: (id) => images.get(id) ?? null };
   const images = new Map<string, HTMLImageElement>();
   try {
-    const total = Math.max(1, Math.round(dur * fps));
+    const total = frameCountFor(dur, fps);
     for (let i = 0; i < total; i++) {
       if (opts.signal?.aborted) throw new ExportCancelled();
-      const t = i / fps; const items = frameAt(v, t);
+      const t = frameTime(i, fps); const items = frameAt(v, t);
       const waits: Promise<void>[] = [];
       for (const it of items) {
         if (it.clip.kind !== "media") continue;
@@ -133,7 +133,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
       }
       await Promise.all(waits);
       drawFrame(ctx, v, doc.width, t, src, items);
-      await vsrc.add(t, 1 / fps);
+      await vsrc.add(t, frameTime(1, fps));
       pool.gc(new Set(items.map((x) => x.clip.id)), 2500);
       if (i % 4 === 0) opts.onProgress?.({ phase: "video", value: i / total });
     }

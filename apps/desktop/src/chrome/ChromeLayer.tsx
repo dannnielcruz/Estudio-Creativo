@@ -21,6 +21,18 @@ export function ChromeLayer() {
   const timer = useRef<number>(0);
   const tipEl = useRef<HTMLDivElement>(null);
   useEffect(() => watchFloating(), []);
+  // La barra de desplazamiento aparece al desplazar y se oculta poco después.
+  useEffect(() => {
+    const timers = new Map<Element, number>();
+    const onScroll = (e: Event) => {
+      const el = e.target instanceof Element ? e.target : document.documentElement;
+      el.setAttribute("data-scrolling", "");
+      clearTimeout(timers.get(el));
+      timers.set(el, window.setTimeout(() => { el.removeAttribute("data-scrolling"); timers.delete(el); }, 900));
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => { document.removeEventListener("scroll", onScroll, true); timers.forEach(clearTimeout); };
+  }, []);
   // Punto del toque, para el brillo bajo el dedo (anim/anim.css).
   useEffect(() => {
     const at = (e: PointerEvent) => {

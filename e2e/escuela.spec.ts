@@ -228,7 +228,8 @@ test.describe("escuela: cursos avanzados por modo", () => {
     await start(page, "doc-paginas");
     await expect(say(page)).toContainText("Documento");
     await page.getByRole("button", { name: "Listo, siguiente" }).click();
-    await page.getByRole("tab", { name: "Documento" }).click();
+    await page.getByTestId("content-kind").click();
+    await page.getByTestId("tab-documento").click();
     await page.getByTestId("page-add").click();
     await expect(say(page)).toContainText("Duplica", { timeout: 5000 });
     await page.getByTestId("page-copy").click();

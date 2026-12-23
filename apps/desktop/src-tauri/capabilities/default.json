@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permisos mínimos de la ventana principal. Sin alcance fijo de archivos: solo se pueden leer/escribir las rutas que el usuario elige en un diálogo del sistema o los .estudio que el sistema entrega al abrir (ver docs/desktop/seguridad.md).",
+  "description": "Permisos mínimos de la ventana principal. Sin alcance fijo de archivos: solo se pueden leer/escribir las rutas que el usuario elige en un diálogo del sistema o los .estudio que el sistema entrega al abrir; las notificaciones son solo los recordatorios del calendario (ver docs/desktop/seguridad.md).",
   "windows": ["main", "win-*"],
   "permissions": [
     "core:default",
     "dialog:allow-save",
     "dialog:allow-open",
     "fs:allow-write-file",
-    "fs:allow-read-file"
+    "fs:allow-read-file",
+    "notification:default"
   ]
 }

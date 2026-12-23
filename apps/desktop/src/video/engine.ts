@@ -1,6 +1,7 @@
 import { RemapAudio } from "./remapAudio";
 import {
   applyChroma, applyLut, audibleAt, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
+  activeWord, captionWords, clipMotion,
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
 import { developInto } from "../develop";
@@ -95,22 +96,79 @@ function keyed(src: CanvasImageSource, sw: number, sh: number, chroma: ClipChrom
   return scratchKey;
 }
 
+const titleFont = (t: NonNullable<VClip["title"]>) => `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
+
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
-  const t = clip.title!; ctx.font = `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
+  const t = clip.title!; ctx.font = titleFont(t);
   const lines = t.text.split("\n"); const lh = t.fontSize * 1.2;
   const widths = lines.map((l) => ctx.measureText(l).width);
   return { lines, lh, widths, width: Math.max(1, ...widths), height: Math.max(lh, lines.length * lh) };
 }
 
-function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip) {
+/** Palabra por palabra: coloca cada palabra por separado para poder animarla (ADR 0065). */
+function drawCaption(ctx: CanvasRenderingContext2D, clip: VClip, local: number) {
+  const t = clip.title!; const cap = clip.caption!; const m = titleSize(ctx, clip);
+  const words = captionWords(clip); const on = activeWord(words, local);
+  ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  if (cap.anim === "una") {
+    const w = words[Math.max(0, on)]; if (!w || on < 0) return;
+    const p = Math.min(1, (local - w.start) / 0.12);
+    ctx.scale(1.35 + 0.25 * p, 1.35 + 0.25 * p); ctx.fillStyle = cap.color;
+    outlined(ctx, w.text, 0, 0, t.fontSize);
+    return;
+  }
+  const space = ctx.measureText(" ").width; let i = 0;
+  m.lines.forEach((line, n) => {
+    const parts = line.split(/\s+/).filter(Boolean); const widths = parts.map((p) => ctx.measureText(p).width);
+    const full = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, parts.length - 1);
+    let x = t.align === "left" ? -m.width / 2 : t.align === "right" ? m.width / 2 - full : -full / 2;
+    const y = -m.height / 2 + m.lh * (n + 0.5);
+    parts.forEach((word, k) => {
+      const idx = i++; const cx = x + widths[k] / 2; x += widths[k] + space;
+      const w = words[idx]; if (!w) return;
+      const active = idx === on;
+      ctx.save(); ctx.translate(cx, y);
+      if (cap.anim === "aparecer") {
+        if (idx > on) { ctx.restore(); return; }
+        const p = Math.min(1, (local - w.start) / 0.12); ctx.globalAlpha *= p; ctx.translate(0, (1 - p) * t.fontSize * 0.3);
+      }
+      if (cap.anim === "rebote" && active) { const s = 1 + 0.25 * Math.min(1, (local - w.start) / 0.1); ctx.scale(s, s); }
+      if (cap.anim === "resaltar" && active) {
+        const pad = t.fontSize * 0.18; ctx.fillStyle = cap.color; ctx.beginPath();
+        ctx.roundRect(-widths[k] / 2 - pad, -t.fontSize * 0.62, widths[k] + pad * 2, t.fontSize * 1.2, t.fontSize * 0.3); ctx.fill();
+        ctx.fillStyle = "#14121a"; ctx.fillText(word, 0, 0);
+      } else {
+        ctx.fillStyle = (cap.anim === "colorear" && idx <= on) || (cap.anim === "rebote" && active) ? cap.color : t.color;
+        outlined(ctx, word, 0, 0, t.fontSize);
+      }
+      ctx.restore();
+    });
+  });
+}
+
+/** Borde oscuro suave para que se lea sobre cualquier video. */
+function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number) {
+  ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(10,8,14,.75)"; ctx.lineWidth = size * 0.12; ctx.strokeText(text, x, y); ctx.fillText(text, x, y);
+}
+
+function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip, local: number, reveal: number) {
+  if (clip.caption) { ctx.font = titleFont(clip.title!); drawCaption(ctx, clip, local); return; }
   const t = clip.title!; const m = titleSize(ctx, clip);
   if (t.background) { const pad = t.fontSize * 0.3; ctx.fillStyle = t.background; ctx.fillRect(-m.width / 2 - pad, -m.height / 2 - pad * 0.6, m.width + pad * 2, m.height + pad * 1.2); }
   ctx.fillStyle = t.color; ctx.textBaseline = "middle"; ctx.textAlign = t.align;
   const x = t.align === "left" ? -m.width / 2 : t.align === "right" ? m.width / 2 : 0;
-  m.lines.forEach((l, i) => ctx.fillText(l, x, -m.height / 2 + m.lh * (i + 0.5)));
+  let left = reveal >= 1 ? Infinity : Math.ceil(t.text.replace(/\n/g, "").length * reveal);
+  m.lines.forEach((l, i) => {
+    const part = l.slice(0, Math.max(0, left)); left -= l.length;
+    // Al escribirse, la línea parte siempre del mismo borde para que no baile.
+    const anchor = reveal < 1 ? (t.align === "right" ? "right" : "left") : t.align;
+    ctx.textAlign = anchor;
+    const at = reveal < 1 && t.align === "center" ? -ctx.measureText(l).width / 2 : x;
+    ctx.fillText(part, at, -m.height / 2 + m.lh * (i + 0.5));
+  });
 }
 
-export interface DrawSource { video(clip: VClip): HTMLVideoElement | null; image(mediaId: string): HTMLImageElement | null }
+export interface DrawSource { video(clip: VClip): HTMLVideoElement | null; image(mediaId: string, t?: number): HTMLImageElement | HTMLCanvasElement | null }
 
 /** Dibuja el fotograma del proyecto en `t`. `projW` es el ancho del proyecto: los px de los clips se escalan a la salida. */
 export function drawFrame(ctx: CanvasRenderingContext2D, project: VideoProject, projW: number, t: number, src: DrawSource, items = frameAt(project, t)) {
@@ -118,16 +176,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: VideoProject, 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
   const k = W / projW;
-  for (const it of items) drawItem(ctx, W, H, k, project, it, src);
+  for (const it of items) drawItem(ctx, W, H, k, project, it, src, t - it.clip.start);
 }
 
-function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number, project: VideoProject, it: FrameItem, src: DrawSource) {
-  const c = it.clip; if (it.alpha <= 0.001) return;
+function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number, project: VideoProject, it: FrameItem, src: DrawSource, local: number) {
+  const c = it.clip; if (it.alpha <= 0.001 && it.transition?.type !== "flash") return;
   let source: CanvasImageSource | null = null, sw = 0, sh = 0;
   if (c.kind === "media") {
     const m = project.media[c.mediaId ?? ""]; if (!m) return;
     if (m.kind === "video") { const v = src.video(c); if (!v || v.readyState < 2 || !v.videoWidth) return; source = v; sw = v.videoWidth; sh = v.videoHeight; }
-    else if (m.kind === "image") { const i = src.image(m.id); if (!i) return; source = i; sw = i.naturalWidth; sh = i.naturalHeight; }
+    else if (m.kind === "image") { const i = src.image(m.id, local); if (!i) return; source = i; sw = "naturalWidth" in i ? i.naturalWidth : i.width; sh = "naturalHeight" in i ? i.naturalHeight : i.height; }
     else return;
     if (c.adjustments && !isNeutral(c.adjustments)) {
       const d = developed(source, sw, sh, c.adjustments, Math.max(W, H) * 1.25);
@@ -142,14 +200,19 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
   if (c.kind === "media" && source && c.chroma) { const d = keyed(source, sw, sh, c.chroma, Math.max(W, H) * 1.25); source = d; sw = d.width; sh = d.height; }
   ctx.save();
   if (c.blend) ctx.globalCompositeOperation = c.blend as GlobalCompositeOperation;
-  const tr = it.transition;
-  if (tr?.type === "wipe") { ctx.beginPath(); ctx.rect(0, 0, W * tr.progress, H); ctx.clip(); }
-  const slide = tr?.type === "slide" ? (1 - tr.progress) * W : 0;
-  ctx.globalAlpha = Math.min(1, it.alpha);
-  ctx.translate(W / 2 + it.xform.x * k + slide, H / 2 + it.xform.y * k);
-  ctx.rotate((it.xform.rotation * Math.PI) / 180);
-  ctx.scale(it.xform.scale * k, it.xform.scale * k);
-  if (c.kind === "title") { drawTitle(ctx, c); }
+  const tr = it.transition; const p = tr?.progress ?? 1;
+  if (tr?.type === "wipe") { ctx.beginPath(); ctx.rect(0, 0, W * p, H); ctx.clip(); }
+  if (tr?.type === "cortina") { ctx.beginPath(); ctx.rect((W * (1 - p)) / 2, 0, W * p, H); ctx.clip(); }
+  if (tr?.type === "iris") { ctx.beginPath(); ctx.arc(W / 2, H / 2, (Math.hypot(W, H) / 2) * p, 0, Math.PI * 2); ctx.clip(); }
+  const slide = tr?.type === "slide" ? (1 - p) * W : 0;
+  const mo = clipMotion(c, local);
+  ctx.globalAlpha = Math.max(0, Math.min(1, it.alpha * mo.alpha));
+  ctx.translate(W / 2 + it.xform.x * k + slide + mo.dx * H, H / 2 + it.xform.y * k + mo.dy * H);
+  const spin = tr?.type === "giro" ? (1 - p) * -90 : 0;
+  const push = tr?.type === "zoom" ? 1 + (1 - p) * 0.45 : tr?.type === "giro" ? 0.55 + 0.45 * p : 1;
+  ctx.rotate(((it.xform.rotation + mo.rotation + spin) * Math.PI) / 180);
+  ctx.scale(it.xform.scale * k * mo.scale * push, it.xform.scale * k * mo.scale * push);
+  if (c.kind === "title") { drawTitle(ctx, c, local, mo.reveal); }
   else if (source) {
     // Ajuste "contener" dentro del cuadro del proyecto (en unidades de proyecto)
     const cr = c.crop ?? { l: 0, t: 0, r: 0, b: 0 };
@@ -159,6 +222,10 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
     ctx.drawImage(source, cr.l * sw, cr.t * sh, cw, ch, (-cw * fit) / 2, (-ch * fit) / 2, cw * fit, ch * fit);
   }
   ctx.restore();
+  // Destello: un golpe de luz que cubre el cambio de un clip al otro.
+  if (tr?.type === "flash") {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.sin(Math.PI * p); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
 }
 
 // ---------- Reproductor (vista previa) ----------
@@ -183,7 +250,7 @@ export class Player {
     try { this.audio = new AudioContext(); } catch { /* sin audio */ }
     this.drawSrc = {
       video: (c) => (this.pool.entry(c.id)?.el as HTMLVideoElement) ?? null,
-      image: (id) => imageFor(id),
+      image: (id, t) => imageFor(id, t),
     };
   }
 

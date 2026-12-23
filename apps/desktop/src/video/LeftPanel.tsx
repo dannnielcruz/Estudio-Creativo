@@ -1,7 +1,9 @@
 import { useRef } from "react";
-import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem, type VTransitionType } from "@estudio/document";
+import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
+import { StickersPanel } from "./ReelPanels";
+import { TRANSITIONS } from "./transitions";
 import { SubtitlesPanel } from "./subtitles/SubtitlesPanel";
 import { addCueAtPlayhead } from "./subtitles/subtitleStore";
 import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore";
@@ -10,7 +12,7 @@ import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
 const TABS: { id: VideoPanel; label: string; icon: string }[] = [
-  { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" },
+  { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" }, { id: "stickers", label: "Stickers", icon: "sticker" },
 ];
 
 export function LeftPanel() {
@@ -25,6 +27,7 @@ export function LeftPanel() {
         {panel === "titles" && <TitlesPanel />}
         {panel === "transitions" && <TransitionsPanel />}
         {panel === "subs" && <SubtitlesPanel />}
+        {panel === "stickers" && <StickersPanel />}
       </div>
     </aside>
   );
@@ -118,12 +121,6 @@ function TitlesPanel() {
     </div>
   );
 }
-
-const TRANSITIONS: { id: VTransitionType; name: string; desc: string }[] = [
-  { id: "dissolve", name: "Disolvencia cruzada", desc: "Un clip se funde con el otro; el audio cruza suavemente." },
-  { id: "wipe", name: "Barrido", desc: "El clip nuevo aparece de izquierda a derecha." },
-  { id: "slide", name: "Deslizar", desc: "El clip nuevo entra desde la derecha." },
-];
 
 function TransitionsPanel() {
   const doc = useApp((s) => s.doc)!; const selected = useVideo((s) => s.selected);

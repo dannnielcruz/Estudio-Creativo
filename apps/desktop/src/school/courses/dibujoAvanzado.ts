@@ -2,6 +2,7 @@ import type { Course, Step } from "../types";
 import { added } from "../checks";
 import { draw, paper, practice, review, t } from "./dibujoBase";
 import { creditLine } from "../assets/credits";
+import durero from "../assets/durero-trenzas.jpg";
 import craneo from "../assets/craneo.jpg";
 import cabeza from "../assets/cabeza.jpg";
 import barba from "../assets/barba.jpg";
@@ -131,7 +132,7 @@ export const dibujo5: Course = {
   title: "Dibujo 5: seres",
   space: "foto",
   level: "Intermedio",
-  blurb: "Cabeza, expresiones, manos y animales. No hay una sola forma correcta: practica con muchos cuerpos y estilos.",
+  blurb: "Cabeza, expresiones, figura, manos y animales. No hay una sola forma correcta: practica con muchos cuerpos y estilos.",
   lessons: [
     {
       id: "dib-cabeza",
@@ -184,6 +185,7 @@ export const dibujo5: Course = {
           figure:
             figure(cabeza, "Hombre joven de Holbein", "cabeza.jpg") +
             figure(barba, "Hombre con barba de Holbein", "barba.jpg") +
+            figure(durero, "Joven con el cabello trenzado, de Durero", "durero-trenzas.jpg") +
             figure(calma, "Mujer de Le Brun", "contemplacion.jpg"),
         },
         t("Las cejas y los ojos cuentan la emoción", [
@@ -207,6 +209,39 @@ export const dibujo5: Course = {
         review("¿se entiende cada emoción tapando la boca?"),
       ],
       recap: ["Cejas, ojos y boca cambian juntos.", "Cada personaje tiene su propia forma de cara."],
+    },
+    {
+      id: "dib-figura",
+      title: "La figura en movimiento",
+      minutes: 16,
+      space: "foto",
+      goal: "Construir un cuerpo con gesto, masas y peso.",
+      theory: [
+        demo("dib-figura"),
+        t("Primero el gesto, después el cuerpo", [
+          "La línea de acción cuenta qué hace la persona. Sobre ella van tres masas: cabeza, caja del pecho y pelvis.",
+          "Cada cuerpo es distinto: cambia anchos, largos y volúmenes según a quién mires. No hay una proporción correcta única.",
+        ]),
+        t("Dónde está el peso", [
+          "Si una pierna sostiene, su cadera sube y el hombro de ese lado suele bajar. La plomada desde el cuello cae cerca del pie de apoyo.",
+        ]),
+      ],
+      project: paper("figura"),
+      setup: practice((x, w, h) => {
+        x.beginPath();
+        x.moveTo(w * 0.1, h * 0.86);
+        x.lineTo(w * 0.9, h * 0.86);
+        x.stroke();
+        x.fillText("Gesto rápido", w * 0.2, h * 0.93);
+        x.fillText("Con masas y peso", w * 0.62, h * 0.93);
+      }),
+      steps: [
+        draw("gesture", "Haz tres líneas de acción de poses distintas.", 3, "Un solo trazo largo cada una."),
+        draw("masses", "Sobre una de ellas añade cabeza, pecho, pelvis y los ejes.", 6, "Inclina cada masa por separado."),
+        draw("limbs", "Completa brazos y piernas y repasa el contorno.", 8, "Marca las articulaciones antes del contorno."),
+        review("¿se entiende hacia dónde carga el peso?"),
+      ],
+      recap: ["Gesto, masas y peso, en ese orden.", "Cada cuerpo tiene sus propias proporciones."],
     },
     {
       id: "dib-manos",

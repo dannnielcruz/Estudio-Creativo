@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { approxBox, layersInArtboard, type Artboard, type StudioDocument } from "@estudio/document";
+import { approxBox, visibleLayers, type Artboard, type StudioDocument } from "@estudio/document";
 import { createCanvas, ensureAssets, onBitmapLoaded, renderDocument } from "../render";
 
 /** Documento reducido a una mesa: sus capas, desplazadas al origen. Así el renderizador común sirve para cualquier mesa. */
 export function artboardDoc(doc: StudioDocument, ab: Artboard, o: { skipFullBleed?: boolean } = {}): StudioDocument {
-  let layers = layersInArtboard(doc, ab);
+  let layers = visibleLayers(doc, ab);
   if (o.skipFullBleed) layers = layers.filter((l) => { const b = approxBox(l); return !(b.width >= ab.width * 0.9 && b.height >= ab.height * 0.9); });
   return { ...doc, width: ab.width, height: ab.height, artboards: [{ ...ab, x: 0, y: 0 }], layers: layers.map((l) => ({ ...l, x: l.x - ab.x, y: l.y - ab.y })) };
 }

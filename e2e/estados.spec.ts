@@ -100,6 +100,7 @@ test("auditoría de estados · Contenido (redes, íconos) y kit de marca", async
   await page.waitForTimeout(300);
   let r = await audit(page);
   expect(r, "redes").toEqual({ noActive: [], small: [], tinyText: [] });
+  await page.getByTestId("content-kind").click();
   await page.getByTestId("tab-iconos").click();
   await page.getByTestId("icon-tpl-app-ios").click();
   await page.waitForTimeout(300);

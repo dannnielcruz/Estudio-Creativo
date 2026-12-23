@@ -1,5 +1,6 @@
 import { STILL_DURATION, type MediaItem, type MediaKind } from "@estudio/document";
 import { uid, matchMediaFiles } from "@estudio/document";
+import { decodeGif, gifFrameAt, type Gif } from "./gif";
 
 /**
  * Archivos de medios del proyecto de video. Los videos pesan demasiado para ir dentro del documento,
@@ -9,6 +10,7 @@ import { uid, matchMediaFiles } from "@estudio/document";
 interface Entry { blob: Blob; url: string }
 const entries = new Map<string, Entry>();
 const images = new Map<string, HTMLImageElement>();
+const gifs = new Map<string, Gif | null>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
 export const subscribeMedia = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -56,7 +58,8 @@ async function readPersisted(id: string): Promise<Blob | null> {
 function register(id: string, blob: Blob) {
   const old = entries.get(id); if (old) URL.revokeObjectURL(old.url);
   entries.set(id, { blob, url: URL.createObjectURL(blob) });
-  images.delete(id); notify();
+  images.delete(id); gifs.delete(id); notify();
+  void loadGif(id);
 }
 
 /** Recupera de IndexedDB los medios que aún no están en memoria. Devuelve los que faltan. */
@@ -90,7 +93,19 @@ export async function adoptPackageMedia(media: Record<string, MediaItem>, files:
   }
 }
 
-export function imageFor(id: string): HTMLImageElement | null {
+/** Los GIF animados se descomponen en cuadros: un `<img>` dibujado en canvas no avanza. */
+async function loadGif(id: string) {
+  if (gifs.has(id)) return;
+  const blob = mediaBlob(id);
+  if (!blob || !/gif/i.test(blob.type || (blob as File).name || "")) return;
+  gifs.set(id, null);
+  gifs.set(id, await decodeGif(await blob.arrayBuffer()).catch(() => null));
+  notify();
+}
+
+export function imageFor(id: string, t = 0): HTMLImageElement | HTMLCanvasElement | null {
+  const gif = gifs.get(id);
+  if (gif) return gifFrameAt(gif, t);
   let img = images.get(id);
   if (img) return img.complete && img.naturalWidth ? img : null;
   const url = mediaUrl(id); if (!url) return null;
@@ -100,6 +115,8 @@ export function imageFor(id: string): HTMLImageElement | null {
 
 /** Como `imageFor`, pero espera a que cargue (para exportar). */
 export async function loadImageFor(id: string): Promise<HTMLImageElement | null> {
+  if (gifs.get(id) === null) gifs.delete(id);
+  await loadGif(id);
   const url = mediaUrl(id); if (!url) return null;
   let img = images.get(id);
   if (!img) { img = new Image(); img.src = url; images.set(id, img); }

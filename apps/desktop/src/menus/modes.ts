@@ -1,3 +1,4 @@
+import { cutOnBeats, setReelFormat, zoomClip } from "../video/reelActions";
 import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
@@ -12,6 +13,9 @@ import { usePhotoDialog } from "../photoOps";
 import { appActions } from "../search/appActions";
 import { photoMenus } from "./photo";
 import { viewMenuFor } from "./view";
+import { exportProfile, importPosts, moveSelectedPost, openProfile, removeSelectedPost } from "../content/profileActions";
+import { exportIcs, exportPackage, openCalendar, unscheduleSelected } from "../content/calendarActions";
+import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview, removeCurrentSlide } from "../content/carouselActions";
 import type { MenuDef, MenuItemDef } from "./types";
 
 const vecSel = () => useVector.getState().sel.length === 0;
@@ -57,6 +61,10 @@ function videoMenus(): MenuDef[] {
       { label: "Cortar en el cabezal", keys: "s", run: splitAtPlayhead }, { label: "Duplicar", keys: "mod+d", run: duplicateSelected }, { label: "Congelar fotograma (2 s)", keys: "f", run: () => void freezeAtPlayhead() },
       { label: "Borrar", keys: "del", run: () => deleteSelected(false) }, { label: "Borrar y cerrar el hueco", keys: "shift+del", run: () => deleteSelected(true) }, "sep",
       { label: "Poner o quitar marcador", keys: "m", run: toggleMarker },
+    ] },
+    { id: "reel", label: "Reel", icon: "phone", items: [
+      { label: "Lienzo vertical 9:16", run: setReelFormat }, { label: "Punch-in en el cabezal", keys: "p", run: () => zoomClip("golpe") },
+      { label: "Cortar video en los golpes", keys: "b", run: () => cutOnBeats(1) }, { label: "Stickers", run: () => v().set({ panel: "stickers" }) },
     ] },
     { id: "play", label: "Reproducción", icon: "play", items: [
       { label: "Reproducir / pausar", keys: "space", run: transport.toggle }, { label: "Atrás (más rápido al repetir)", keys: "j", run: transport.backward },
@@ -108,6 +116,27 @@ function uiMenus(): MenuDef[] {
 }
 
 /** Menús del modo activo (los que cambian al pasar de Foto a Video, etc.). */
+const carouselMenu = (): MenuDef => ({ id: "carousel", label: "Carrusel", icon: "post", items: [
+  { label: "Vista previa", keys: "p", run: openPreview },
+  { label: "Lámina anterior", keys: "left", run: () => goToSlide(-1) }, { label: "Lámina siguiente", keys: "right", run: () => goToSlide(1) }, "sep",
+  { label: "Mover lámina antes", keys: "alt+left", run: () => moveCurrentSlide(-1) }, { label: "Mover lámina después", keys: "alt+right", run: () => moveCurrentSlide(1) },
+  { label: "Duplicar lámina", keys: "mod+j", run: duplicateCurrentSlide }, { label: "Quitar lámina", run: removeCurrentSlide },
+] });
+
+const profileMenu = (): MenuDef => ({ id: "profile", label: "Perfil", icon: "layout", items: [
+  { label: "Ver el perfil", run: openProfile },
+  { label: "Importar publicaciones…", run: () => void importPosts("foto") }, { label: "Importar portada de reel…", run: () => void importPosts("reel") }, "sep",
+  { label: "Mover publicación antes", keys: "alt+left", run: () => moveSelectedPost(-1) }, { label: "Mover publicación después", keys: "alt+right", run: () => moveSelectedPost(1) },
+  { label: "Quitar de la cuadrícula", keys: "del", run: removeSelectedPost }, "sep",
+  { label: "Exportar cuadrícula (PNG)", run: () => void exportProfile() },
+] });
+
+const calendarMenu = (): MenuDef => ({ id: "calendar", label: "Calendario", icon: "calendar", items: [
+  { label: "Ver el mes", run: () => openCalendar("mes") }, { label: "Ver la cola", run: () => openCalendar("cola") }, "sep",
+  { label: "Exportar paquete para publicar", run: () => void exportPackage() }, { label: "Exportar fechas (.ics)", run: () => void exportIcs() },
+  { label: "Quitar la fecha", run: unscheduleSelected },
+] });
+
 export function modeMenus(ws: WorkspaceId): MenuDef[] {
   const view = viewMenuFor(ws);
   const own = ((): MenuDef[] => {
@@ -118,6 +147,7 @@ export function modeMenus(ws: WorkspaceId): MenuDef[] {
       case "motion": return motionMenus();
       case "ui": return uiMenus();
       case "revelado": return [exportMenu(["png", "jpg", "tiff", "pdf"])];
+      case "contenido": return [carouselMenu(), profileMenu(), calendarMenu(), exportMenu(["png", "jpg"])];
       default: return [exportMenu(["png", "jpg"])];
     }
   })();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { computeScopes, formatTimecode, getVideo, projectDuration, type ScopeData } from "@estudio/document";
+import { computeScopes, formatById, formatTimecode, getVideo, projectDuration, type ScopeData } from "@estudio/document";
 import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
 import { Icon } from "../components/Icon";
@@ -14,6 +14,7 @@ export function Preview() {
   const empty = v.tracks.every((t) => t.clips.length === 0);
   // Gestos de la vista previa: pellizco = zoom, dos dedos o un dedo = desplazar, doble toque = ajustar, 2/3 dedos = deshacer/rehacer.
   const screen = useRef<HTMLDivElement>(null);
+  const guides = useVideo((s) => s.guides);
   const viewRef = useRef<View>({ zoom: 1, panX: 0, panY: 0 });
   const [view, setView] = useState<View>(viewRef.current);
   const adapter = useMemo<NavAdapter>(() => ({
@@ -35,9 +36,15 @@ export function Preview() {
   return (
     <div className="vid-preview">
       <button className={`vbtn vid-scopes-btn${scopesOn ? " on" : ""}`} data-testid="scopes-toggle" title="Instrumentos: forma de onda, histograma y vectorscopio" onClick={() => setScopesOn(!scopesOn)}>Scopes</button>
+      {doc.height > doc.width && (
+        <select className="vid-guides-select" data-testid="guides" aria-label="Guía de zonas seguras" title="Zonas que la plataforma tapa (G). No se exportan." value={guides} onChange={(e) => useVideo.setState({ guides: e.target.value })}>
+          {GUIDES.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+      )}
       <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
         <div className="vid-zoom" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
+        {doc.height > doc.width && <SafeGuides id={guides} />}
         {empty && (
           <div className="vid-empty">
             <Icon name="film" size={34} />
@@ -48,6 +55,21 @@ export function Preview() {
         </div>
       </div>
       {scopesOn && <Scopes source={ref} />}
+    </div>
+  );
+}
+
+export const GUIDES = [{ id: "", name: "Sin guía" }, { id: "ig-story", name: "Guía: Reel de Instagram" }, { id: "tt-video", name: "Guía: TikTok" }, { id: "fb-story", name: "Guía: historia de Facebook" }];
+
+/** Zonas seguras de la plataforma, solo en pantalla. */
+function SafeGuides({ id }: { id: string }) {
+  const f = id ? formatById(id) : undefined;
+  if (!f) return null;
+  const pct = (n: number) => `${n * 100}%`;
+  return (
+    <div className="vid-guides" data-testid="safe-guides" aria-hidden="true">
+      {f.avoid.map((a) => <div key={a.label} className="vg-avoid" style={{ left: pct(a.x), top: pct(a.y), width: pct(a.width), height: pct(a.height) }}><span>{a.label}</span></div>)}
+      <div className="vg-safe" style={{ left: pct(f.safe.left), top: pct(f.safe.top), right: pct(f.safe.right), bottom: pct(f.safe.bottom) }} />
     </div>
   );
 }

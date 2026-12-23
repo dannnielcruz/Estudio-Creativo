@@ -4,7 +4,8 @@ import { useApp } from "../store";
 import { HistoryPanel } from "../components/Panels";
 import { pickFiles } from "../platform";
 import { hydrateMedia } from "./mediaStore";
-import { Preview, Transport } from "./Preview";
+import { GUIDES, Preview, Transport } from "./Preview";
+import { cutOnBeats, setReelFormat, zoomClip } from "./reelActions";
 import { Timeline } from "./Timeline";
 import { LeftPanel } from "./LeftPanel";
 import { Inspector } from "./Inspector";
@@ -42,6 +43,9 @@ function useVideoKeys() {
       else if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) void freezeAtPlayhead();
       else if (k === "m") toggleMarker();
       else if (k === "r" && !e.altKey) reverseSelected();
+      else if (k === "p") zoomClip("golpe");
+      else if (k === "b") cutOnBeats(1);
+      else if (k === "g") ui.set({ guides: GUIDES[(GUIDES.findIndex((g) => g.id === ui.guides) + 1) % GUIDES.length].id });
       else if (k === "c") ui.set({ tool: ui.tool === "razor" ? "select" : "razor" });
       else if (k === "v") ui.set({ tool: "select" });
       else if (k === "n") ui.set({ snap: !ui.snap });
@@ -73,6 +77,7 @@ export function VideoWorkspace() {
       <div className="optionsbar vid-options">
         <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {fpsLabel(v.fps)} fps</span>
         <span className="hint small kbd-hint">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
+        <button className="btn sm" data-testid="reel-format" onClick={setReelFormat} title="Lienzo vertical 1080 × 1920 para reels"><Icon name="phone" size={14} /> Reel 9:16</button>
         <span className="grow" />
         <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
         <button className="btn sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>

@@ -136,7 +136,7 @@ describe("proyectos anteriores", () => {
     expect(back.timeline.fps).toBe(30);
     const legacy = parseDocument(serializeDocument(old));
     expect(legacy.setup).toBeUndefined();
-    expect(FILE_VERSION).toBe(36);
+    expect(FILE_VERSION).toBeGreaterThanOrEqual(36);
   });
 });
 

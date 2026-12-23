@@ -111,3 +111,24 @@ input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
 
 :root[data-motion="reduced"] :is(.modal, .vid-dialog) { scale: 1; }
 :root[data-motion="reduced"] :is(.menu-sheet, .school-inner, .toast, .toast.error) { animation-name: ws-in-fade; }
+
+/* ==========================================================================
+   Bloque 5: gestos, lienzo y tablet.
+   ========================================================================== */
+/* §4.7 El menú contextual crece desde el dedo (el origen lo pone ctxMenu.tsx). */
+.touch-ctx { opacity: 1; scale: 1; transition: opacity var(--t-fade) ease-out, scale var(--spring-snappy-t) var(--spring-snappy); animation: none; }
+@starting-style { .touch-ctx { opacity: 0; scale: .7; } }
+/* §4.7 La fila que se mantiene pulsada se levanta. */
+.app[data-input="touch"] :is(.layers li, .tree-row) { transition: scale var(--spring-standard-t) var(--spring-standard), box-shadow var(--t-fade) ease-out; }
+.app[data-input="touch"] :is(.layers li, .tree-row):active { scale: 1.025; box-shadow: var(--shadow-lg); transition-delay: 180ms; }
+/* §3.2 El desplazamiento horizontal del cajón es del gesto, no del navegador. */
+.app[data-input="touch"] .ws-body .sidepanel { touch-action: pan-y; }
+/* §11.1 La cápsula se puede arrastrar. */
+.toast { touch-action: none; transition: translate var(--spring-standard-t) var(--spring-standard); }
+.toast:active { transition: none; }
+/* §8.3 El botón S Pen puede cambiar de herramienta: la que queda activa da un salto corto. */
+.toolbar .tool.active > svg { animation: tool-pop var(--spring-bouncy-t) var(--spring-bouncy); }
+@keyframes tool-pop { from { scale: .8; } }
+:root[data-motion="reduced"] .touch-ctx { scale: 1; }
+:root[data-motion="reduced"] .app[data-input="touch"] :is(.layers li, .tree-row):active { scale: 1; }
+:root[data-motion="reduced"] .toolbar .tool.active > svg { animation: none; }

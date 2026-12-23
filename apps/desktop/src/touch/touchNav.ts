@@ -3,7 +3,9 @@ import { PalmGuard, kindOf } from "./penInput";
 import { useTouch } from "./touchStore";
 import { drawFlag } from "../draw/flag";
 import { isSynthetic } from "./gestures";
-import { ROTATE_THRESHOLD, rotateAbout, snapAngle } from "../viewRotate";
+import { ROTATE_THRESHOLD, rotateAbout, snapAngle, viewDelta } from "../viewRotate";
+import { VelocityTracker } from "../anim/gesture";
+import { fling } from "../anim/fling";
 
 /** `rot` solo llega de los lienzos que admiten girar la vista (Foto y Vector). */
 export interface View { zoom: number; panX: number; panY: number; rot?: number }
@@ -24,6 +26,8 @@ export class TouchNav {
   center: Pt = { x: 0, y: 0 };
   private maxN = 0; private t0 = 0; private travel = 0;
   get count() { return this.pts.size; }
+  /** ¿Este gesto fue un solo dedo que de verdad se movió? (solo ese sigue con inercia al soltar). */
+  get flingable() { return this.maxN === 1 && this.travel > 10; }
   has(id: number) { return this.pts.has(id); }
 
   private centroid(): Pt { let x = 0, y = 0; for (const p of this.pts.values()) { x += p.x; y += p.y; } return { x: x / this.pts.size, y: y / this.pts.size }; }
@@ -87,6 +91,11 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
   useEffect(() => {
     const el = ref.current; if (!el) return;
     const nav = new TouchNav(); const guard = new PalmGuard();
+    const speed = new VelocityTracker(); let coast = () => {};
+    const glide = (dx: number, dy: number) => {
+      const v = adapter.get(); const q = viewDelta(dx, dy, v.rot ?? 0);
+      adapter.set({ ...v, panX: v.panX + q.x, panY: v.panY + q.y });
+    };
     let toolPtr: number | null = null; let lastTool = { x: 0, y: 0 };
     const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); nav.center = { x: r.width / 2, y: r.height / 2 }; return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
@@ -107,7 +116,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
         toolPtr = e.pointerId; lastTool = { x: e.clientX, y: e.clientY };
         nav.down(e.pointerId, l.x, l.y, adapter.get(), now); return; // pasa a la herramienta
       }
-      release(); stop(e);
+      release(); stop(e); speed.reset();
       nav.down(e.pointerId, l.x, l.y, adapter.get(), now);
     };
     const move = (e: PointerEvent) => {
@@ -117,13 +126,16 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
       const l = local(e);
       if (e.pointerId === toolPtr) { lastTool = { x: e.clientX, y: e.clientY }; nav.move(e.pointerId, l.x, l.y); return; }
       stop(e); const v = nav.move(e.pointerId, l.x, l.y); if (v) adapter.set(v);
+      if (nav.count === 1) speed.add(l.x, l.y, e.timeStamp);
     };
     const up = (e: PointerEvent) => {
       if (isSynthetic()) return;
       if (kindOf(e) !== "touch" || !nav.has(e.pointerId)) return;
-      if (e.pointerId === toolPtr) toolPtr = null; else stop(e);
+      const tool = e.pointerId === toolPtr;
+      if (tool) toolPtr = null; else stop(e);
       const r = nav.up(e.pointerId, adapter.get(), performance.now());
       if (r) adapter.onTap?.(r.tap);
+      else if (!tool && e.type === "pointerup" && nav.count === 0 && nav.flingable) coast = fling(speed.get(e.timeStamp), glide);
     };
     // Pulsación larga con el dedo: sin menú contextual del sistema sobre el lienzo.
     const ctx = (e: Event) => e.preventDefault();
@@ -133,7 +145,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
     return () => {
       el.removeEventListener("pointerdown", down, true); el.removeEventListener("pointermove", move, true);
       el.removeEventListener("pointerup", up, true); el.removeEventListener("pointercancel", up, true);
-      el.removeEventListener("contextmenu", ctx); nav.reset();
+      el.removeEventListener("contextmenu", ctx); nav.reset(); coast();
     };
   }, [ref, ref.current, adapter]); // eslint-disable-line react-hooks/exhaustive-deps
 }

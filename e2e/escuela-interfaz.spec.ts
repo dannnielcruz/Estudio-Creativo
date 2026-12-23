@@ -7,6 +7,7 @@ const LATE = new Set([
   // aparece cuando ya hay una publicación elegida
   "contenido-calendario/schedule",
   "contenido-calendario/caption",
+  "contenido-calendario/publish",
   "foto-transformar/apply",
   "vec-formas/two",
   "vec-alinear/group",

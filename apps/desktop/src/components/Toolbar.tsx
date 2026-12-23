@@ -52,7 +52,10 @@ export const FAMILIES: { id: string; label: string; members: ToolId[] }[] = [
 export const familyOf = (tool: ToolId) => FAMILIES.find((f) => f.members.includes(tool));
 const toolById = (id: ToolId) => TOOLS.find((t) => t.id === id)!;
 
-/** Última herramienta usada de cada familia (el botón de la familia muestra esa). */
+/**
+ * Última herramienta usada de cada familia (el botón de la familia muestra esa).
+ * La clave lleva el modo: Foto y Vector tienen familias con el mismo id ("measure", "view"…) y distintas herramientas.
+ */
 const useLast = create<{ last: Record<string, ToolId>; remember(f: string, t: ToolId): void }>((set) => ({
   last: {},
   remember: (f, t) => set((s) => (s.last[f] === t ? s : { last: { ...s.last, [f]: t } })),
@@ -92,7 +95,7 @@ export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: 
   const TOOLS = tools;
   const { last, remember } = useLast();
   const [fly, setFly] = useState<{ kind: "fam" | "all"; fam?: string; top: number; left: number } | null>(null);
-  useEffect(() => { const f = familyOf(tool); if (f) remember(f.id, tool); }, [tool, remember]);
+  useEffect(() => { const f = familyOf(tool); if (f) remember(`${ws}:${f.id}`, tool); }, [ws, tool, remember]);
   useEffect(() => {
     if (!fly) return;
     const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.(".tool-fly,.tool-fam,.tool-more")) setFly(null); };
@@ -111,7 +114,8 @@ export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: 
       </div>
       <div className="tool-scroll" role="group" aria-label="Familias de herramientas">
         {FAMILIES.map((f) => {
-          const cur = toolById(f.members.includes(tool) ? tool : last[f.id] ?? f.members[0]);
+          const prev = last[`${ws}:${f.id}`];
+          const cur = toolById(f.members.includes(tool) ? tool : prev && f.members.includes(prev) ? prev : f.members[0]);
           const many = f.members.length > 1;
           return (
             <button key={f.id} className={"tool tool-fam" + (f.members.includes(tool) ? " on" : "") + (many ? " has-more" : "")} data-tool={cur.id} data-family={f.id}

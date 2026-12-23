@@ -148,7 +148,7 @@ export function Timeline() {
     el.addEventListener("wheel", wheel, { passive: false }); return () => el.removeEventListener("wheel", wheel);
   }, [pps, setZoom]);
 
-  const timeAt = (clientX: number) => { const el = scroller.current!; const r = el.getBoundingClientRect(); return Math.max(0, (clientX - r.left + el.scrollLeft - HEAD_W) / pps); };
+  const timeAt = (clientX: number) => { const el = scroller.current; if (!el) return player.time; const r = el.getBoundingClientRect(); return Math.max(0, (clientX - r.left + el.scrollLeft - HEAD_W) / pps); };
 
   // Mover el cabezal arrastrando la regla
   const scrub = (e: React.PointerEvent) => {

@@ -1,4 +1,4 @@
-//! Subtítulos automáticos: transcripción de voz **en el equipo** con whisper.cpp (ADR 0060).
+//! Subtítulos automáticos: transcripción de voz **en el equipo** con whisper.cpp (ADR 0061).
 //!
 //! * El audio nunca sale del equipo. Lo único que se descarga es el modelo, una vez, desde una
 //!   dirección fija y verificado con SHA-256 antes de usarlo.
@@ -155,7 +155,7 @@ pub fn speech_delete(app: AppHandle, speech: State<'_, Speech>, id: String) -> R
 
 /// Convierte el cuerpo binario (f32 little-endian) en muestras.
 pub fn samples(bytes: &[u8]) -> Result<Vec<f32>, String> {
-    if bytes.len() % 4 != 0 || bytes.len() / 4 > MAX_SAMPLES || bytes.is_empty() {
+    if !bytes.len().is_multiple_of(4) || bytes.len() / 4 > MAX_SAMPLES || bytes.is_empty() {
         return Err("Audio no válido.".into());
     }
     Ok(bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())

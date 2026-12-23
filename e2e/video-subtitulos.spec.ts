@@ -59,13 +59,27 @@ const openVideo = (page: Page) =>
 const subTrack = (page: Page) =>
   page.evaluate(() => (window as any).__studio.useApp.getState().doc.timeline.tracks.find((t: any) => t.subtitles) ?? null);
 const lines = async (page: Page) =>
-  ((await subTrack(page))?.clips ?? []).sort((a: any, b: any) => a.start - b.start).map((c: any) => [c.start, +(c.start + c.duration).toFixed(3), c.title.text]);
+  ((await subTrack(page))?.clips ?? [])
+    .sort((a: any, b: any) => a.start - b.start)
+    .map((c: any) => [c.start, +(c.start + c.duration).toFixed(3), c.title.text]);
 
 /** WAV de 16 bits con un tono: sirve de «voz» para el recorrido (el motor está simulado). */
 function tone(seconds: number): Buffer {
-  const rate = 16000, n = rate * seconds, b = Buffer.alloc(44 + n * 2);
-  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
-  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  const rate = 16000,
+    n = rate * seconds,
+    b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + n * 2, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 5) * 8000), 44 + i * 2);
   return b;
 }
@@ -91,8 +105,12 @@ test("Video: escribir subtítulos a mano, corregirlos, dividir, unir y dar estil
   await expect.poll(async () => (await lines(page)).length).toBe(1);
 
   await page.getByTestId("subs-style").locator("summary").click();
-  await page.getByTestId("subs-color").fill("#ffee00");
-  await expect.poll(async () => (await subTrack(page)).clips[0].title.color).toBe("#ffee00");
+  await page.getByTestId("subs-color").click();
+  const hex = page.getByRole("dialog").getByRole("textbox", { name: /hex/i });
+  await hex.fill("#ffee00");
+  await hex.press("Enter");
+  await expect.poll(async () => (await subTrack(page)).clips[0].title.color.toLowerCase()).toBe("#ffee00");
+  await page.keyboard.press("Escape");
   await page.getByTestId("cue-remove").click();
   await expect(page.getByTestId("cue")).toHaveCount(0);
   await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
@@ -118,7 +136,13 @@ test("Video: subtitular automáticamente (motor simulado): descarga, cancelar, c
   await page.evaluate(() => {
     const w = window as any;
     const clip = w.__studio.useApp.getState().doc.timeline.tracks.flatMap((t: any) => t.clips)[0];
-    w.__video.edit("mover", (v: any) => ({ ...v, tracks: v.tracks.map((t: any) => ({ ...t, clips: t.clips.map((c: any) => (c.id === clip.id ? { ...c, start: 2, in: 2, duration: 6 } : c)) })) }));
+    w.__video.edit("mover", (v: any) => ({
+      ...v,
+      tracks: v.tracks.map((t: any) => ({
+        ...t,
+        clips: t.clips.map((c: any) => (c.id === clip.id ? { ...c, start: 2, in: 2, duration: 6 } : c)),
+      })),
+    }));
   });
 
   await page.click('[data-testid="tab-subs"]');
@@ -144,12 +168,21 @@ test("Video: subtitular automáticamente (motor simulado): descarga, cancelar, c
   await page.evaluate(() => {
     const s = (window as any).__speech;
     s.calls.length = 0;
-    s.words[0] = [{ start: 0.5, end: 0.9, text: "Buenos" }, { start: 0.9, end: 1.4, text: "días." }, { start: 3, end: 3.5, text: "Adiós" }];
+    s.words[0] = [
+      { start: 0.5, end: 0.9, text: "Buenos" },
+      { start: 0.9, end: 1.4, text: "días." },
+      { start: 3, end: 3.5, text: "Adiós" },
+    ];
   });
   await page.getByTestId("subs-generate").click();
   await expect(page.getByTestId("cue")).toHaveCount(2);
   // El tramo empieza donde empieza el clip (2 s), así que los tiempos se desplazan.
-  await expect.poll(() => lines(page)).toEqual([[2.5, 3.4, "Buenos días."], [5, 5.8, "Adiós"]]);
+  await expect
+    .poll(() => lines(page))
+    .toEqual([
+      [2.5, 3.4, "Buenos días."],
+      [5, 5.8, "Adiós"],
+    ]);
   const call = await page.evaluate(() => (window as any).__speech.calls[0]);
   expect(call).toMatchObject({ model: "small", language: "es", samples: 6 * 16000 });
   expect(call.peak).toBeGreaterThan(0.1);

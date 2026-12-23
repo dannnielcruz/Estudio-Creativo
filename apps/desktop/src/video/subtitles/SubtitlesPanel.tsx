@@ -3,6 +3,7 @@ import { clipEnd, cueClips, getVideo, subtitleTracks, trackStyle, type VClip } f
 import { useApp } from "../../store";
 import { pickFiles, saveFile } from "../../platform";
 import { Icon } from "../../components/Icon";
+import { ColorControl } from "../../color";
 import { importSrt, srtBlob, transport, useVideo } from "../videoStore";
 import { engineAvailable, MODEL_INFO, type ModelId } from "./engine";
 import {
@@ -103,7 +104,7 @@ function StyleBox({ trackId }: { trackId: string }) {
     <details className="subs-style" data-testid="subs-style">
       <summary>Estilo de toda la pista</summary>
       <label className="opt-line"><span>Tamaño</span><input type="number" min={12} max={300} value={t.fontSize ?? 54} data-testid="subs-size" onChange={(e) => { const n = +e.target.value; if (n >= 12 && n <= 300) cueActions.style(trackId, { fontSize: n }); }} /></label>
-      <label className="opt-line"><span>Color</span><input type="color" value={t.color ?? "#ffffff"} data-testid="subs-color" onChange={(e) => cueActions.style(trackId, { color: e.target.value })} /></label>
+      <div className="opt-line"><span>Color</span><ColorControl label="Color de los subtítulos" testid="subs-color" value={t.color ?? "#ffffff"} onChange={(color) => cueActions.color(trackId, color)} onCommit={cueActions.endColor} /></div>
       <label className="opt-line"><span>Fondo oscuro</span><input type="checkbox" checked={!!t.background} data-testid="subs-background" onChange={(e) => cueActions.style(trackId, { background: e.target.checked ? "rgba(0,0,0,.6)" : null })} /></label>
       <label className="opt-line"><span>Negrita</span><input type="checkbox" checked={!!t.bold} onChange={(e) => cueActions.style(trackId, { bold: e.target.checked })} /></label>
       <div className="opt-line"><span>Posición</span><div className="seg sm">{POSITIONS.map(([name, f]) => <button key={name} className={st.y === Math.round(doc.height * f) ? "on" : ""} onClick={() => cueActions.style(trackId, {}, Math.round(doc.height * f))}>{name}</button>)}</div></div>

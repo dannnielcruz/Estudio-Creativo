@@ -291,7 +291,11 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return { status: 200, content_type: "application/json", body: btoa(JSON.stringify({ data: [{ b64_json: aiPng }] })) };
           // Voz a texto (simula src-tauri/src/speech.rs). `__speech.hold` deja el trabajo en espera.
           case "speech_models":
-            return Object.entries({ base: 57, small: 181, turbo: 547 }).map(([id, n]) => ({ id, bytes: n * 1_000_000, downloaded: speech.have.has(id) }));
+            return Object.entries({ base: 57, small: 181, turbo: 547 }).map(([id, n]) => ({
+              id,
+              bytes: n * 1_000_000,
+              downloaded: speech.have.has(id),
+            }));
           case "speech_download":
             speech.stop = false;
             args.progress.onmessage(20_000_000);
@@ -311,7 +315,12 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
           case "speech_transcribe": {
             const h = opts?.headers ?? {};
             const audio = new Float32Array(args.buffer, args.byteOffset, args.byteLength / 4);
-            speech.calls.push({ model: h["x-model"], language: h["x-lang"], samples: audio.length, peak: audio.reduce((m, x) => Math.max(m, Math.abs(x)), 0) });
+            speech.calls.push({
+              model: h["x-model"],
+              language: h["x-lang"],
+              samples: audio.length,
+              peak: audio.reduce((m, x) => Math.max(m, Math.abs(x)), 0),
+            });
             while (speech.hold) await new Promise((r) => setTimeout(r, 20));
             if (speech.stop && h["x-first"] !== "1") throw "cancelado";
             return { language: "es", words: speech.words[speech.calls.length - 1] ?? [] };

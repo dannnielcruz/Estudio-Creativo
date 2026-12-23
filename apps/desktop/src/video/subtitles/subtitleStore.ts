@@ -74,6 +74,9 @@ export const cueActions = {
   split: (id: string, at?: number) => edit("Dividir subtítulo", (v) => splitCue(v, id, at, player.time)),
   merge: (id: string) => edit("Unir subtítulos", (v) => mergeCue(v, id, maxChars(activeTrack(v)))),
   remove: (id: string) => edit("Borrar subtítulo", (v) => removeCue(v, id)),
+  /** El selector de color cambia en vivo; todo el arrastre es un solo paso de deshacer. */
+  color: (trackId: string, color: string) => { app().preview((d) => updateVideo(d, (v) => styleCues(v, trackId, { color }))); player.refresh(); },
+  endColor: () => { app().endPreview("Estilo de subtítulos"); setTimeout(() => player.refresh(), 0); },
   style: (trackId: string, title: Partial<Omit<TitleStyle, "text">>, y?: number) => edit("Estilo de subtítulos", (v) => styleCues(v, trackId, title, y)),
 };
 

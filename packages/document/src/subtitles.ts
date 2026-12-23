@@ -3,7 +3,7 @@ import { subtitleTracks, type SrtCue } from "./srt";
 
 /**
  * Subtítulos: convertir palabras con tiempos en líneas legibles y editarlas.
- * Un subtítulo sigue siendo un clip de título en una pista `subtitles` (ADR 0021 y 0060).
+ * Un subtítulo sigue siendo un clip de título en una pista `subtitles` (ADR 0021 y 0061).
  */
 
 export interface Word { start: number; end: number; text: string }

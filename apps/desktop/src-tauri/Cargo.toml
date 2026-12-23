@@ -31,7 +31,7 @@ percent-encoding = "2"
 open = "5"
 # Lee los nombres de familia de las tipografías instaladas (lista del selector de texto).
 ttf-parser = "0.25"
-# Subtítulos automáticos: whisper.cpp compilado dentro de la app (ADR 0060).
+# Subtítulos automáticos: whisper.cpp compilado dentro de la app (ADR 0061).
 whisper-rs = "0.16"
 
 # Llavero del sistema (llaves de proveedores de IA y permisos de cuentas de nube).

@@ -305,3 +305,24 @@
 .app:not([data-workspace="home"]):has(.school) > header.topbar {
   position: relative;
 }
+
+/* Rutas de aprendizaje y diagramas de la teoría */
+.school-track {
+  margin-top: 28px;
+}
+.school-track-title {
+  margin: 0;
+  font-size: var(--fs-xl, 22px);
+}
+.school-track-sub {
+  margin: 4px 0 12px;
+  color: var(--muted);
+}
+.school-fig svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 8px auto;
+  color: var(--text);
+}

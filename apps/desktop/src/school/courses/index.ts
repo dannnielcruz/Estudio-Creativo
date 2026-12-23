@@ -8,27 +8,22 @@ import { ui, marca, teoria } from "./diseno";
 import { fotoAvanzado, atajos, videoColor } from "./avanzado";
 import { vectorAvanzado, revelado2, documento, motion2, tableta } from "./maestria";
 
-/** Para añadir un curso: crear `courses/<tema>.ts` y registrarlo aquí. */
-export const COURSES: Course[] = [
-  empieza,
-  foto,
-  vector,
-  revelado,
-  vectorizar,
-  video,
-  motion,
-  ui,
-  marca,
-  teoria,
-  fotoAvanzado,
-  videoColor,
-  atajos,
-  vectorAvanzado,
-  revelado2,
-  motion2,
-  documento,
-  tableta,
+import { dibujo1, dibujo2, dibujo3 } from "./dibujo";
+
+/** Rutas de la Escuela. Para añadir un curso: crear `courses/<tema>.ts` y registrarlo en su ruta. */
+export const TRACKS: { id: string; title: string; blurb: string; courses: Course[] }[] = [
+  { id: "inicio", title: "Primeros pasos", blurb: "Conoce la app.", courses: [empieza, atajos, tableta] },
+  { id: "dibujo", title: "Dibujo", blurb: "Desde la primera línea hasta volumen y luz.", courses: [dibujo1, dibujo2, dibujo3] },
+  { id: "foto", title: "Fotografía y revelado", blurb: "Editar, retocar y revelar.", courses: [foto, fotoAvanzado, revelado, revelado2] },
+  { id: "video", title: "Video y animación", blurb: "Montaje, color y movimiento.", courses: [video, videoColor, motion, motion2] },
+  {
+    id: "diseno",
+    title: "Diseño, marca y web",
+    blurb: "Fundamentos, vectores, interfaces y publicaciones.",
+    courses: [teoria, vector, vectorAvanzado, vectorizar, ui, marca, documento],
+  },
 ];
+export const COURSES: Course[] = TRACKS.flatMap((t) => t.courses);
 
 export function findLesson(courseId: string, lessonId: string) {
   const course = COURSES.find((c) => c.id === courseId);

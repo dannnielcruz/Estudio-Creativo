@@ -34,15 +34,41 @@ export const fotoAvanzado: Course = {
       theory: [
         {
           title: "Texto libre o en cuadro",
-          body: ["Un clic crea texto libre: la línea crece mientras escribes. Arrastrar crea un cuadro: las palabras saltan de línea al llegar al borde, ideal para párrafos."],
+          body: [
+            "Un clic crea texto libre: la línea crece mientras escribes. Arrastrar crea un cuadro: las palabras saltan de línea al llegar al borde, ideal para párrafos.",
+          ],
           tip: "Esc termina la edición; doble clic vuelve a editar.",
         },
       ],
       project: { name: "Práctica: texto en el lienzo", width: 1200, height: 800, background: "#ffffff" },
       steps: [
-        { id: "tool", say: "Elige la herramienta Texto.", hint: "Barra izquierda → Texto (T).", sayTouch: "Toca la herramienta Texto.", touch: "Barra izquierda → Texto.", target: '[data-family="text"] | [data-tool="text"]', done: (c) => c.tool === "text" },
-        { id: "box", say: "Arrastra sobre el lienzo para dibujar un cuadro, escribe una frase y pulsa Esc.", hint: "Arrastra en diagonal, escribe y pulsa Esc (o haz clic fuera).", sayTouch: "Arrastra para dibujar un cuadro, escribe una frase y toca fuera.", touch: "Arrastra en diagonal y escribe.", done: (c) => c.doc.layers.some((l) => l.kind === "text" && !!l.boxWidth && l.text.trim().length > 3) },
-        { id: "size", say: "Cambia el tamaño de la letra del texto.", hint: "Con la capa de texto elegida, cambia «Tamaño» en la barra de opciones o en el panel.", via: "right", touch: "Panel derecho → «Tamaño» del texto.", done: (c) => J(c.doc.layers.map((l) => (l.kind === "text" ? l.fontSize : 0))) !== J(c.base.layers.map((l) => (l.kind === "text" ? l.fontSize : 0))) },
+        {
+          id: "tool",
+          say: "Elige la herramienta Texto.",
+          hint: "Barra izquierda → Texto (T).",
+          sayTouch: "Toca la herramienta Texto.",
+          touch: "Barra izquierda → Texto.",
+          target: '[data-family="text"] | [data-tool="text"]',
+          done: (c) => c.tool === "text",
+        },
+        {
+          id: "box",
+          say: "Arrastra sobre el lienzo para dibujar un cuadro, escribe una frase y pulsa Esc.",
+          hint: "Arrastra en diagonal, escribe y pulsa Esc (o haz clic fuera).",
+          sayTouch: "Arrastra para dibujar un cuadro, escribe una frase y toca fuera.",
+          touch: "Arrastra en diagonal y escribe.",
+          done: (c) => c.doc.layers.some((l) => l.kind === "text" && !!l.boxWidth && l.text.trim().length > 3),
+        },
+        {
+          id: "size",
+          say: "Cambia el tamaño de la letra del texto.",
+          hint: "Con la capa de texto elegida, cambia «Tamaño» en la barra de opciones o en el panel.",
+          via: "right",
+          touch: "Panel derecho → «Tamaño» del texto.",
+          done: (c) =>
+            J(c.doc.layers.map((l) => (l.kind === "text" ? l.fontSize : 0))) !==
+            J(c.base.layers.map((l) => (l.kind === "text" ? l.fontSize : 0))),
+        },
       ],
       recap: ["Clic: texto libre. Arrastrar: texto en cuadro.", "Esc confirma el texto."],
     },

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { COURSES, findLesson } from "./courses";
+import { COURSES, findLesson, TRACKS } from "./courses";
 import { useSchool } from "./schoolStore";
 import { workspaceById } from "../workspaces";
 import { useTouch } from "../touch/touchStore";
@@ -52,6 +52,7 @@ export function School() {
             {lesson.theory.map((t) => (
               <article key={t.title} className="school-card">
                 <h3>{t.title}</h3>
+                {t.figure && <div className="school-fig" dangerouslySetInnerHTML={{ __html: t.figure }} />}
                 {t.body.map((p, i) => (
                   <p key={i}>{p}</p>
                 ))}
@@ -114,38 +115,49 @@ export function School() {
             )}
           </div>
         )}
-        <div className="school-courses">
-          {COURSES.map((c) => {
-            const n = c.lessons.filter((l) => done.includes(l.id)).length;
-            return (
-              <section key={c.id} className="school-course" data-testid={`course-${c.id}`} style={{ ["--ws" as string]: accent(c.space) }}>
-                <header>
-                  <span className="dot" />
-                  <div>
-                    <h2>{c.title}</h2>
-                    <small>
-                      {c.level} · {n}/{c.lessons.length}
-                    </small>
-                  </div>
-                </header>
-                <p>{c.blurb}</p>
-                <ul>
-                  {c.lessons.map((l) => (
-                    <li key={l.id}>
-                      <button className="lesson" onClick={() => openIntro(c.id, l.id)} data-testid={`lesson-${l.id}`}>
-                        <span className={"chk" + (done.includes(l.id) ? " on" : "")}>
-                          {done.includes(l.id) && <Icon name="check" size={12} />}
-                        </span>
-                        <span className="nm">{l.title}</span>
-                        <small>{l.minutes} min</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        {TRACKS.map((tr) => (
+          <section key={tr.id} className="school-track" aria-label={tr.title} data-testid={`track-${tr.id}`}>
+            <h2 className="school-track-title">{tr.title}</h2>
+            <p className="school-track-sub">{tr.blurb}</p>
+            <div className="school-courses">
+              {tr.courses.map((c) => {
+                const n = c.lessons.filter((l) => done.includes(l.id)).length;
+                return (
+                  <section
+                    key={c.id}
+                    className="school-course"
+                    data-testid={`course-${c.id}`}
+                    style={{ ["--ws" as string]: accent(c.space) }}
+                  >
+                    <header>
+                      <span className="dot" />
+                      <div>
+                        <h2>{c.title}</h2>
+                        <small>
+                          {c.level} · {n}/{c.lessons.length}
+                        </small>
+                      </div>
+                    </header>
+                    <p>{c.blurb}</p>
+                    <ul>
+                      {c.lessons.map((l) => (
+                        <li key={l.id}>
+                          <button className="lesson" onClick={() => openIntro(c.id, l.id)} data-testid={`lesson-${l.id}`}>
+                            <span className={"chk" + (done.includes(l.id) ? " on" : "")}>
+                              {done.includes(l.id) && <Icon name="check" size={12} />}
+                            </span>
+                            <span className="nm">{l.title}</span>
+                            <small>{l.minutes} min</small>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

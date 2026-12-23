@@ -62,6 +62,7 @@ interface SchoolState extends Saved {
 }
 
 let base: ReturnType<typeof useApp.getState>["doc"] = null;
+let baseHist = 0;
 let advanceTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useSchool = create<SchoolState>((set, get) => {
@@ -71,6 +72,7 @@ export const useSchool = create<SchoolState>((set, get) => {
   };
   const enter = (step: number) => {
     base = useApp.getState().doc;
+    baseHist = useApp.getState().histIndex;
     set((s) => ({ run: s.run && { ...s.run, step, hintShown: false, stepDone: false } }));
   };
   return {
@@ -157,7 +159,7 @@ export function checkStep() {
   if (!step || !app.doc || !base) return;
   let ok = false;
   try {
-    ok = step.done({ app, doc: app.doc, base, tool: app.wsUi[app.workspace].tool } satisfies StepCtx);
+    ok = step.done({ app, doc: app.doc, base, baseHist, tool: app.wsUi[app.workspace].tool } satisfies StepCtx);
   } catch {
     ok = false;
   }

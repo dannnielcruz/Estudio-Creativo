@@ -31,9 +31,12 @@ percent-encoding = "2"
 open = "5"
 # Lee los nombres de familia de las tipografías instaladas (lista del selector de texto).
 ttf-parser = "0.25"
+# Subtítulos automáticos: whisper.cpp compilado dentro de la app (ADR 0061).
+whisper-rs = "0.16"
 
 # Llavero del sistema (llaves de proveedores de IA y permisos de cuentas de nube).
 [target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.16", features = ["metal"] }
 keyring = { version = "3", features = ["apple-native"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

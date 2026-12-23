@@ -17,6 +17,7 @@ mod oauth;
 mod opener;
 mod pen_net;
 mod remote;
+mod speech;
 #[cfg(test)]
 mod testmock;
 mod updater;
@@ -74,6 +75,7 @@ pub fn run() {
         .manage(opener::Pending::default())
         .manage(webcrash::Crashed::default())
         .manage(pen_net::PenNet::default())
+        .manage(speech::Speech::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
             windows::open_window,
@@ -111,7 +113,13 @@ pub fn run() {
             ai::ai_key_set,
             ai::ai_key_has,
             ai::ai_key_clear,
-            ai::ai_http
+            ai::ai_http,
+            speech::speech_models,
+            speech::speech_download,
+            speech::speech_transcribe,
+            speech::speech_cancel,
+            speech::speech_release,
+            speech::speech_delete
         ])
         .setup(|app| {
             app.manage(accounts::init(app.handle())?);

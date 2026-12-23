@@ -1,5 +1,6 @@
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
+import { useVideo } from "../../video/videoStore";
 
 /**
  * Funciones de los espacios que no tienen un comando propio (todavía): se llega al espacio correcto buscándolas.
@@ -9,7 +10,7 @@ const topics: { id: string; title: string; hint: string; space: Parameters<typeo
   { id: "video.cortar", title: "Cortar y recortar clips", hint: "Edición de video", space: "video", keywords: "split dividir trim recortar clip video cuchilla premiere final cut" },
   { id: "video.transiciones", title: "Transiciones de video", hint: "Disolvencia y fundidos entre clips", space: "video", keywords: "transition dissolve fade fundido disolvencia corte suave" },
   { id: "video.velocidad", title: "Velocidad del clip", hint: "Cámara lenta o acelerar", space: "video", keywords: "speed slow motion camara lenta rapido acelerar ralentizar retime" },
-  { id: "video.subtitulos", title: "Subtítulos", hint: "Importar o escribir subtítulos", space: "video", keywords: "subtitles captions srt texto en pantalla letras dialogo" },
+  { id: "video.subtitulos", title: "Subtítulos", hint: "Automáticos, a mano o desde un .srt", space: "video", keywords: "subtitles captions srt texto en pantalla letras dialogo subtitular transcribir transcripcion automaticos voz a texto" },
   { id: "video.lut", title: "Color y LUT del video", hint: "Corrección de color de clips", space: "video", keywords: "lut grading etalonaje look color grade cinematico filtro de color" },
   { id: "video.exportar", title: "Exportar video (MP4 / WebM)", space: "video", hint: "Renderiza tu edición", keywords: "render export mp4 webm sacar video final" },
   { id: "motion.keyframes", title: "Animar con fotogramas clave", hint: "Keyframes y curvas de suavizado", space: "motion", keywords: "keyframes animar easing curvas suavizado after effects movimiento propiedades" },
@@ -32,5 +33,5 @@ const topics: { id: string; title: string; hint: string; space: Parameters<typeo
 ];
 
 defineCommands(topics.map((t) => ({
-  id: `tema.${t.id}`, title: t.title, hint: t.hint + " · te lleva al espacio", group: "Espacio" as const, space: t.space, keywords: t.keywords, run: () => goSpace(t.space),
+  id: `tema.${t.id}`, title: t.title, hint: t.hint + " · te lleva al espacio", group: "Espacio" as const, space: t.space, keywords: t.keywords, run: () => { goSpace(t.space); if (t.id === "video.subtitulos") useVideo.getState().set({ panel: "subs" }); },
 })));

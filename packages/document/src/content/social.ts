@@ -7,11 +7,23 @@ import { buildTemplate, templateById } from "./templates";
 import type { Box } from "../path";
 import { approxBox } from "./text";
 import type { BookData, ParagraphStyle, TableSpec } from "./book";
+import { normalizeProfile, type ProfileData } from "./profile";
+import { MAX_SLIDES, carouselOfSlide, layoutStrip, shiftSpan, spanIds, stripOrigin, visibleLayers } from "./carousel";
 
-export interface Carousel { id: string; name: string; formatId: string; slideIds: string[] }
+export interface Carousel {
+  id: string; name: string; formatId: string; slideIds: string[];
+  /** Texto de la publicación y etiquetas. */
+  caption?: string; hashtags?: string;
+  /** Texto alternativo por lámina (id de mesa). */
+  alt?: Record<string, string>;
+  /** Capas que cruzan entre láminas: ancladas a la tira, no a una lámina (ADR 0060). */
+  span?: string[];
+  /** Mesa maestra que comparten las láminas, y láminas que no la usan. */
+  masterId?: string; noMaster?: string[];
+}
 export interface IconProject { id: string; name: string; artboardId: string; template: string }
 /** Datos del espacio Contenido: solo referencias (mesas, plantillas); el dibujo vive en `layers`/`artboards` (ADR 0007). */
-export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[] }
+export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[]; profile?: ProfileData }
 export const emptyContent = (): ContentData => ({ carousels: [], icons: [] });
 export const contentOf = (doc: Pick<StudioDocument, "content">): ContentData => doc.content ?? emptyContent();
 
@@ -19,13 +31,13 @@ const touch = (d: StudioDocument): StudioDocument => ({ ...d, updatedAt: Date.no
 const withContent = (doc: StudioDocument, fn: (c: ContentData) => ContentData): StudioDocument => touch({ ...doc, content: fn(contentOf(doc)) });
 
 /** Valida lo que vino del archivo: descarta referencias a mesas que ya no existen. */
-export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards">): ContentData | undefined {
+export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards"> & { assets?: StudioDocument["assets"] }): ContentData | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const ids = new Set(doc.artboards.map((a) => a.id));
   const s = (v: unknown, max: number, def: string) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : def);
   const carousels: Carousel[] = (Array.isArray(raw.carousels) ? raw.carousels : []).slice(0, 50).filter((c: any) => c && Array.isArray(c.slideIds))
     .map((c: any) => ({ id: s(c.id, 100, uid("car")), name: s(c.name, 100, "Carrusel"), formatId: s(c.formatId, 60, "ig-carousel"),
-      slideIds: (c.slideIds as unknown[]).filter((x): x is string => typeof x === "string" && ids.has(x)).slice(0, 20) }))
+      slideIds: (c.slideIds as unknown[]).filter((x): x is string => typeof x === "string" && ids.has(x)).slice(0, MAX_SLIDES), ...carouselExtras(c, ids) }))
     .filter((c: Carousel) => c.slideIds.length > 0);
   const icons: IconProject[] = (Array.isArray(raw.icons) ? raw.icons : []).slice(0, 200).filter((i: any) => i && typeof i.artboardId === "string" && ids.has(i.artboardId))
     .map((i: any) => ({ id: s(i.id, 100, uid("icon")), name: s(i.name, 100, "Ícono"), artboardId: i.artboardId, template: s(i.template, 40, "app-ios") }));
@@ -33,6 +45,25 @@ export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards"
   const book = normalizeBook(raw.book, ids); if (book) out.book = book;
   const styles = normalizeParagraphStyles(raw.paragraphStyles); if (styles.length) out.paragraphStyles = styles;
   const tables = normalizeTables(raw.tables, ids); if (tables.length) out.tables = tables;
+  const profile = normalizeProfile(raw.profile, { assets: doc.assets ?? {}, artboards: ids }); if (profile) out.profile = profile;
+  return out;
+}
+
+/** Campos opcionales del carrusel: solo entra lo que apunta a algo que existe y tiene un tamaño razonable. */
+function carouselExtras(c: any, ids: Set<string>): Partial<Carousel> {
+  const out: Partial<Carousel> = {};
+  const slides = new Set((c.slideIds as unknown[]).filter((x): x is string => typeof x === "string" && ids.has(x)));
+  if (typeof c.caption === "string" && c.caption) out.caption = c.caption.slice(0, 10_000);
+  if (typeof c.hashtags === "string" && c.hashtags) out.hashtags = c.hashtags.slice(0, 4000);
+  if (c.alt && typeof c.alt === "object") {
+    const alt = Object.fromEntries(Object.entries(c.alt).filter((e): e is [string, string] => slides.has(e[0]) && typeof e[1] === "string" && !!e[1]).map(([k, v]) => [k, v.slice(0, 2000)]));
+    if (Object.keys(alt).length) out.alt = alt;
+  }
+  const span = Array.isArray(c.span) ? c.span.filter((x: unknown): x is string => typeof x === "string" && x.length <= 100).slice(0, 200) : [];
+  if (span.length) out.span = span;
+  if (typeof c.masterId === "string" && ids.has(c.masterId) && !slides.has(c.masterId)) out.masterId = c.masterId;
+  const off = Array.isArray(c.noMaster) ? c.noMaster.filter((x: unknown): x is string => typeof x === "string" && slides.has(x)) : [];
+  if (off.length) out.noMaster = off;
   return out;
 }
 
@@ -69,8 +100,11 @@ function normalizeTables(raw: unknown, ids: Set<string>): TableSpec[] {
 export const artboardRight = (doc: StudioDocument) => Math.max(doc.width, ...doc.artboards.map((a) => a.x + a.width));
 const GAP = 120;
 
+/** Capas propias de una mesa (las que cruzan entre láminas no son de ninguna). */
 export function layersInArtboard(doc: StudioDocument, ab: Pick<Artboard, "x" | "y" | "width" | "height">): Layer[] {
+  const crossing = spanIds(doc);
   return doc.layers.filter((l) => {
+    if (crossing.has(l.id)) return false;
     const b = approxBox(l); const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
     return cx >= ab.x && cx <= ab.x + ab.width && cy >= ab.y && cy <= ab.y + ab.height;
   });
@@ -129,9 +163,23 @@ export function duplicateArtboard(doc: StudioDocument, id: string, at?: { x: num
 export function removeArtboardWithLayers(doc: StudioDocument, id: string): StudioDocument {
   const ab = doc.artboards.find((a) => a.id === id); if (!ab || doc.artboards.length <= 1) return doc;
   const drop = new Set(layersInArtboard(doc, ab).map((l) => l.id));
-  const content = doc.content && { ...doc.content, carousels: doc.content.carousels.map((c) => ({ ...c, slideIds: c.slideIds.filter((s) => s !== id) })).filter((c) => c.slideIds.length),
-    icons: doc.content.icons.filter((i) => i.artboardId !== id) };
-  return touch({ ...doc, artboards: doc.artboards.filter((a) => a.id !== id), layers: doc.layers.filter((l) => !drop.has(l.id)), ...(content ? { content } : {}) });
+  const car = carouselOfSlide(doc, id);
+  // lo que cruzaba más allá de la lámina quitada se corre con las que vienen detrás
+  const base = car ? shiftSpan(doc, car.id, ab.x + ab.width, -ab.width) : doc;
+  const forget = (c: Carousel): Carousel => {
+    const { [id]: _gone, ...alt } = c.alt ?? {};
+    const out: Carousel = { ...c, slideIds: c.slideIds.filter((s) => s !== id) };
+    if (c.alt) out.alt = alt;
+    if (c.noMaster) out.noMaster = c.noMaster.filter((s) => s !== id);
+    if (c.masterId === id) delete out.masterId;
+    return out;
+  };
+  const gone = doc.content?.carousels.filter((c) => c.slideIds.every((s) => s === id)).flatMap((c) => c.span ?? []) ?? [];
+  for (const l of gone) drop.add(l);
+  const content = base.content && { ...base.content, carousels: base.content.carousels.map(forget).filter((c) => c.slideIds.length),
+    icons: base.content.icons.filter((i) => i.artboardId !== id) };
+  const next = touch({ ...base, artboards: base.artboards.filter((a) => a.id !== id), layers: base.layers.filter((l) => !drop.has(l.id)), ...(content ? { content } : {}) });
+  return car ? layoutStrip(next, car.id, stripOrigin(doc, car)) : next;
 }
 
 // ---------- Redimensionar a varios formatos ----------
@@ -184,7 +232,7 @@ const safeBox = (ab: Box): Box => {
 export function resizeToFormats(doc: StudioDocument, srcId: string, formatIds: string[]): { doc: StudioDocument; created: Artboard[] } {
   const src = doc.artboards.find((a) => a.id === srcId);
   if (!src) return { doc, created: [] };
-  const srcLayers = layersInArtboard(doc, src);
+  const srcLayers = visibleLayers(doc, src);
   let x = artboardRight(doc) + GAP; const created: Artboard[] = []; let layers = doc.layers.slice(); const abs = doc.artboards.slice();
   for (const id of formatIds) {
     const f = formatById(id); if (!f) continue;
@@ -212,7 +260,7 @@ export function createCarousel(doc: StudioDocument, o: { formatId?: string; slid
     d = r.doc; ids.push(r.artboard.id); prev = r.artboard;
   }
   const carousel: Carousel = { id: uid("car"), name: o.name ?? "Carrusel", formatId: f.id, slideIds: ids };
-  return { doc: withContent(d, (c) => ({ ...c, carousels: [...c.carousels, carousel] })), carousel };
+  return { doc: layoutStrip(withContent(d, (c) => ({ ...c, carousels: [...c.carousels, carousel] })), carousel.id), carousel };
 }
 
 /** Escribe "n/N" en las capas llamadas «Indicador» de cada diapositiva. */
@@ -226,21 +274,23 @@ export function renumberCarousel(doc: StudioDocument, carouselId: string): Studi
 }
 
 export function addCarouselSlide(doc: StudioDocument, carouselId: string, afterSlideId?: string): StudioDocument {
-  const car = contentOf(doc).carousels.find((c) => c.id === carouselId); if (!car || car.slideIds.length >= 20) return doc;
+  const car = contentOf(doc).carousels.find((c) => c.id === carouselId); if (!car || car.slideIds.length >= MAX_SLIDES) return doc;
   const srcId = afterSlideId ?? car.slideIds[car.slideIds.length - 1];
   const src = doc.artboards.find((a) => a.id === srcId); if (!src) return doc;
-  const { doc: d, artboard } = duplicateArtboard(doc, srcId, { x: artboardRight(doc) + 40, y: src.y });
+  const { doc: d, artboard } = duplicateArtboard(shiftSpan(doc, carouselId, src.x + src.width, src.width), srcId, { x: artboardRight(doc) + 40, y: src.y });
   if (!artboard) return doc;
   const idx = car.slideIds.indexOf(srcId);
   const slideIds = car.slideIds.slice(); slideIds.splice(idx + 1, 0, artboard.id);
-  return renumberCarousel(withContent(d, (c) => ({ ...c, carousels: c.carousels.map((x) => (x.id === carouselId ? { ...x, slideIds } : x)) })), carouselId);
+  const next = withContent(d, (c) => ({ ...c, carousels: c.carousels.map((x) => (x.id === carouselId
+    ? { ...x, slideIds, ...(x.noMaster?.includes(srcId) ? { noMaster: [...x.noMaster, artboard.id] } : {}) } : x)) }));
+  return renumberCarousel(layoutStrip(next, carouselId), carouselId);
 }
 export function moveCarouselSlide(doc: StudioDocument, carouselId: string, from: number, to: number): StudioDocument {
   const car = contentOf(doc).carousels.find((c) => c.id === carouselId); if (!car) return doc;
   if (from < 0 || from >= car.slideIds.length) return doc;
   const t = Math.max(0, Math.min(car.slideIds.length - 1, to)); if (t === from) return doc;
   const slideIds = car.slideIds.slice(); const [id] = slideIds.splice(from, 1); slideIds.splice(t, 0, id);
-  return renumberCarousel(withContent(doc, (c) => ({ ...c, carousels: c.carousels.map((x) => (x.id === carouselId ? { ...x, slideIds } : x)) })), carouselId);
+  return renumberCarousel(layoutStrip(withContent(doc, (c) => ({ ...c, carousels: c.carousels.map((x) => (x.id === carouselId ? { ...x, slideIds } : x)) })), carouselId), carouselId);
 }
 export function removeCarouselSlide(doc: StudioDocument, carouselId: string, slideId: string): StudioDocument {
   const car = contentOf(doc).carousels.find((c) => c.id === carouselId); if (!car || car.slideIds.length <= 1) return doc;

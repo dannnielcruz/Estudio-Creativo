@@ -131,11 +131,11 @@ test.describe("Contenido · redes sociales", () => {
     let d = await doc(page);
     expect(d.artboards).toHaveLength(5);
     expect(d.content.carousels[0].slideIds).toHaveLength(5);
-    await expect(page.getByTestId("carousel-controls")).toContainText("Diapositiva 1 de 5");
+    await expect(page.getByTestId("carousel-controls")).toContainText("Lámina 1 de 5");
     await page.getByTestId("artboard-thumb").nth(2).click();
-    await expect(page.getByTestId("carousel-controls")).toContainText("Diapositiva 3 de 5");
+    await expect(page.getByTestId("carousel-controls")).toContainText("Lámina 3 de 5");
     await page.getByRole("button", { name: "Después →" }).click();
-    await expect(page.getByTestId("carousel-controls")).toContainText("Diapositiva 4 de 5");
+    await expect(page.getByTestId("carousel-controls")).toContainText("Lámina 4 de 5");
     await page.getByTestId("slide-add").click();
     d = await doc(page);
     expect(d.content.carousels[0].slideIds).toHaveLength(6);
@@ -178,6 +178,7 @@ test.describe("Contenido · redes sociales", () => {
 test.describe("Contenido · íconos", () => {
   test("plantilla con cuadrícula, vista de píxeles y conjunto para todas las plataformas", async ({ page }) => {
     const errors = await start(page);
+    await page.getByTestId("content-kind").click();
     await page.getByTestId("tab-iconos").click();
     await page.getByTestId("icon-tpl-app-ios").click();
     expect(await doc(page)).toMatchObject({ artboards: [{ w: 1024, h: 1024 }], content: { icons: [{ template: "app-ios" }] } });
@@ -237,6 +238,7 @@ test.describe("Contenido · íconos", () => {
 
   test("un solo archivo .icns y .ico, y editar el dibujo en Vector", async ({ page }) => {
     await start(page);
+    await page.getByTestId("content-kind").click();
     await page.getByTestId("tab-iconos").click();
     await page.getByTestId("icon-tpl-app-macos").click();
     const icns = await download(page, () => page.getByTestId("export-icns").click(), "a.icns");
@@ -319,5 +321,307 @@ test.describe("Kit de marca", () => {
     const b = (await doc(page)).brand;
     expect(b.colors).toHaveLength(5);
     expect(b.colors.map((c: any) => c.role)).toEqual(["primary", "secondary", "accent", "light", "dark"]);
+  });
+});
+
+test.describe("Contenido · carrusel multipágina", () => {
+  const car = async (page: Page) => (await doc(page)).content.carousels[0];
+  const stripOrder = (page: Page) => car(page).then((c) => c.slideIds as string[]);
+
+  test("tira: reordenar arrastrando, duplicar y quitar; elementos que cruzan, maestra y texto", async ({ page }) => {
+    const errors = await start(page);
+    await page.getByTestId("make-carousel").click();
+    const first = await stripOrder(page);
+    const thumbs = page.getByTestId("carousel-strip").getByTestId("artboard-thumb");
+    await expect(thumbs).toHaveCount(5);
+    const a = (await thumbs.nth(0).boundingBox())!,
+      c = (await thumbs.nth(2).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2 + 10, c.y + 20, { steps: 8 });
+    await page.mouse.up();
+    expect(await stripOrder(page)).toEqual([first[1], first[2], first[0], first[3], first[4]]);
+    // las láminas siguen pegadas, en orden
+    const xs = await page.evaluate(() => {
+      const d = (window as any).__studio.useApp.getState().doc;
+      return d.content.carousels[0].slideIds.map((id: string) => d.artboards.find((a: any) => a.id === id).x);
+    });
+    expect(xs).toEqual([0, 1080, 2160, 3240, 4320]);
+
+    await thumbs.nth(0).click();
+    await page.getByTestId("strip-duplicate").click();
+    await expect(thumbs).toHaveCount(6);
+    await page.getByTestId("strip-remove").click();
+    await expect(thumbs).toHaveCount(5);
+
+    await page.getByTestId("span-add-banda").click();
+    expect((await car(page)).span).toHaveLength(1);
+    const layerX = () =>
+      page.evaluate(() => {
+        const d = (window as any).__studio.useApp.getState().doc;
+        return d.layers.find((l: any) => l.id === d.content.carousels[0].span[0]).x as number;
+      });
+    const before = await layerX();
+    const h = (await page.getByTestId("span-handle").boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 - 40, h.y + h.height / 2, { steps: 4 });
+    await page.mouse.up();
+    expect(await layerX()).toBeLessThan(before);
+
+    await page.getByText("Maestra y estilos").click();
+    await page.getByTestId("master-add").click();
+    expect((await car(page)).masterId).toBeTruthy();
+    await page.getByTestId("styles-create").click();
+    const style = page.getByTestId("style-pick").first();
+    await style.selectOption({ label: "Título" });
+
+    await page.getByTestId("post-caption").fill("Llegó el verano");
+    await page.getByTestId("post-hashtags").fill("moda, verano");
+    await page.getByTestId("post-alt").fill("Portada");
+    await page.getByTestId("post-alt").blur();
+    expect(await car(page)).toMatchObject({ caption: "Llegó el verano", hashtags: "moda, verano" });
+    expect(errors).toEqual([]);
+  });
+
+  test("vista previa deslizando y exportación ordenada con caption.txt (zip y archivos sueltos)", async ({ page }) => {
+    const errors = await start(page);
+    await page.getByLabel("Número de láminas").fill("3");
+    await page.getByTestId("make-carousel").click();
+    await page.getByTestId("post-caption").fill("Tres pasos");
+    await page.getByTestId("post-hashtags").fill("#guia");
+    await page.getByTestId("post-hashtags").blur();
+
+    await page.getByTestId("stage-preview").click();
+    await expect(page.getByTestId("preview-count")).toHaveText("1/3");
+    await expect(page.getByTestId("preview-caption")).toContainText("Tres pasos");
+    const box = (await page.getByTestId("preview-swipe").boundingBox())!;
+    const swipe = async (from: number, to: number) => {
+      await page.mouse.move(box.x + box.width * from, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * to, box.y + box.height / 2, { steps: 5 });
+      await page.mouse.up();
+    };
+    await swipe(0.8, 0.2);
+    await expect(page.getByTestId("preview-count")).toHaveText("2/3");
+    await swipe(0.2, 0.8);
+    await expect(page.getByTestId("preview-count")).toHaveText("1/3");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("preview-count")).toHaveText("3/3");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("swipe-preview")).toHaveCount(0);
+    await page.keyboard.press("p");
+    await expect(page.getByTestId("swipe-preview")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("car-jpg").click();
+    const zip = await download(page, () => page.getByTestId("export-carousel").click(), "tira.zip");
+    const files = unzipSync(zip.bytes);
+    expect(Object.keys(files)).toEqual(["carrusel-01.jpg", "carrusel-02.jpg", "carrusel-03.jpg", "carrusel-caption.txt"]);
+    expect([...files["carrusel-01.jpg"].subarray(0, 2)]).toEqual([0xff, 0xd8]);
+    expect(new TextDecoder().decode(files["carrusel-caption.txt"])).toBe("Tres pasos\n\n#guia\n");
+
+    await page.getByTestId("car-zip").uncheck();
+    const names: string[] = [];
+    page.on("download", (d) => names.push(d.suggestedFilename()));
+    await page.getByTestId("export-carousel").click();
+    await expect.poll(() => names.length).toBe(4);
+    expect(names).toEqual(["carrusel-01.jpg", "carrusel-02.jpg", "carrusel-03.jpg", "carrusel-caption.txt"]);
+    expect(errors).toEqual([]);
+  });
+
+  test("guardar y reabrir conserva láminas, orden, caption, cruces y maestra", async ({ page, browser }) => {
+    await start(page);
+    await page.getByTestId("make-carousel").click();
+    await page.getByRole("button", { name: "Después →" }).click();
+    await page.getByTestId("post-caption").fill("Se conserva");
+    await page.getByTestId("post-caption").blur();
+    await page.getByTestId("span-add-circulo").click();
+    await page.getByText("Maestra y estilos").click();
+    await page.getByTestId("master-add").click();
+    const want = await car(page);
+    const saved = await download(page, () => page.getByRole("button", { name: "Guardar" }).dispatchEvent("click"), "tira.estudio");
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx.newPage();
+    const errors = await boot(p2);
+    const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), p2.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await chooser.setFiles(saved.path);
+    await expect.poll(async () => (await doc(p2)).content?.carousels.length).toBe(1);
+    expect(await car(p2)).toEqual(want);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Contenido · panel del carrusel", () => {
+  test("lo del carrusel va arriba, marca su formato y los colores no se salen del panel", async ({ page }) => {
+    await start(page);
+    await page.getByTestId("make-carousel").click();
+    await expect(page.locator(".ct-row.on")).toContainText("Carrusel 4:5");
+    const titles = await page.locator(".ct-right .side-head h3").allTextContents();
+    expect(titles.slice(0, 3)).toEqual(["Carrusel", "Publicación", "Textos"]);
+    const out = await page.evaluate(() => {
+      const panel = document.querySelector(".ct-right")!.getBoundingClientRect();
+      return [...document.querySelectorAll(".ct-dot, .ct-right select")].filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.width > 0 && r.right > panel.right - 8;
+      }).length;
+    });
+    expect(out).toBe(0);
+  });
+});
+
+test.describe("Contenido · perfil", () => {
+  const profile = async (page: Page) => (await doc(page)).content?.profile;
+
+  test("cuenta, importar, borradores, reordenar, recorte, vistas, exportar y reabrir", async ({ page, browser }) => {
+    const errors = await start(page);
+    await page.getByTestId("make-carousel").click();
+    await page.getByTestId("view-perfil").click();
+    await page.getByTestId("profile-name").fill("Estudio Sol");
+    await page.getByTestId("profile-handle").fill("@estudio sol");
+    await page.getByTestId("profile-bio").fill("Diseño y foto");
+    await page.getByTestId("profile-bio").blur();
+    // imágenes reales, generadas en el navegador
+    const files = await page.evaluate(async () => {
+      const make = async (color: string, w: number, h: number) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const x = c.getContext("2d")!;
+        x.fillStyle = color;
+        x.fillRect(0, 0, w, h);
+        return c.toDataURL("image/png").split(",")[1];
+      };
+      return [await make("#e0103a", 800, 1000), await make("#1040e0", 900, 900)];
+    });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("profile-import").click()]);
+    await chooser.setFiles(files.map((b, i) => ({ name: `f${i}.png`, mimeType: "image/png", buffer: Buffer.from(b, "base64") })));
+    await expect(page.getByTestId("grid-tile")).toHaveCount(2);
+    await page.getByTestId("draft").first().click();
+    await expect(page.getByTestId("grid-tile")).toHaveCount(3);
+    expect((await profile(page)).handle).toBe("estudiosol");
+
+    const kinds = () => page.getByTestId("grid-tile").evaluateAll((n) => n.map((x) => x.getAttribute("data-kind")));
+    expect(await kinds()).toEqual(["carrusel", "foto", "foto"]);
+    const a = (await page.getByTestId("grid-tile").nth(0).boundingBox())!;
+    const c = (await page.getByTestId("grid-tile").nth(2).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 8 });
+    await page.mouse.up();
+    expect(await kinds()).toEqual(["foto", "foto", "carrusel"]);
+    await page.getByTestId("grid-tile").nth(0).click();
+    await page.keyboard.press("Alt+ArrowRight");
+    await page.keyboard.press("Alt+ArrowLeft");
+
+    await page.getByTestId("post-kind").selectOption("reel");
+    await page.getByTestId("crop").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.getByTestId("crop").blur();
+    const first = (await profile(page)).posts[0];
+    expect(first.kind).toBe("reel");
+    expect(first.fx).toBeCloseTo(0.4);
+
+    await page.getByTestId("mock-feed").click();
+    await expect(page.getByTestId("feed-post")).toHaveCount(3);
+    await page.getByTestId("mock-vertical").click();
+    await expect(page.getByTestId("vertical-post")).toHaveCount(1);
+    await page.getByTestId("mock-perfil").click();
+    await page.getByTestId("mock-dark").check();
+    await expect(page.getByTestId("phone")).toHaveAttribute("data-dark", "true");
+
+    const png = await download(page, () => page.getByTestId("export-profile").click(), "perfil.png");
+    expect(dims(png.bytes).w).toBe(1080);
+    expect(dims(png.bytes).h).toBeGreaterThan(700);
+
+    const want = await profile(page);
+    const saved = await download(page, () => page.getByRole("button", { name: "Guardar" }).dispatchEvent("click"), "perfil.estudio");
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx.newPage();
+    const errors2 = await boot(p2);
+    const [open] = await Promise.all([p2.waitForEvent("filechooser"), p2.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await open.setFiles(saved.path);
+    await expect.poll(async () => (await profile(p2))?.posts.length).toBe(3);
+    expect(await profile(p2)).toEqual(want);
+    expect([...errors, ...errors2]).toEqual([]);
+  });
+});
+
+test.describe("Contenido · calendario", () => {
+  test("programar, cola, paquete, .ics, aviso a la hora y reabrir", async ({ page, browser }) => {
+    const errors = await start(page);
+    await page.getByTestId("make-carousel").click();
+    await page.getByTestId("view-calendario").click();
+    await page.getByTestId("cal-draft").first().click();
+    await expect(page.getByTestId("cal-chip")).toHaveCount(1);
+    await page.getByTestId("cal-network").selectOption("linkedin");
+    await page.getByTestId("cal-date").fill("2031-03-14");
+    await page.getByTestId("cal-time").fill("18:30");
+    await page.getByTestId("cal-caption").fill("Semana de ofertas");
+    await page.getByTestId("cal-caption").blur();
+    await page.getByTestId("cal-hashtags").fill("diseño oferta");
+    await page.getByTestId("cal-hashtags").blur();
+    await expect(page.getByTestId("reminder-help")).toContainText("Con la app cerrada no suena");
+    // publicada: sin recordatorio; fecha pasada: se avisa
+    await page.getByTestId("cal-status").selectOption("publicada");
+    await expect(page.getByTestId("cal-remind")).toHaveCount(0);
+    await page.getByTestId("cal-status").selectOption("programada");
+    await page.getByTestId("cal-date").fill("2020-01-02");
+    await expect(page.getByTestId("past-warning")).toBeVisible();
+    await page.getByTestId("cal-date").fill("2031-03-14");
+    await expect(page.getByTestId("past-warning")).toHaveCount(0);
+    const d = await doc(page);
+    // una sola publicación y el texto vive en el carrusel
+    expect(d.content.profile.posts).toHaveLength(1);
+    expect(d.content.profile.posts[0]).toMatchObject({ at: "2031-03-14T18:30", network: "linkedin", status: "programada", remind: 0 });
+    expect(d.content.profile.posts[0].caption).toBeUndefined();
+    expect(d.content.carousels[0].caption).toBe("Semana de ofertas");
+
+    await page.getByTestId("cal-cola").click();
+    await expect(page.getByTestId("queue-row")).toContainText("Semana de ofertas");
+
+    const zip = await download(page, () => page.getByTestId("cal-package").click(), "paquete.zip");
+    const bytes = readFileSync(zip.path).toString("latin1");
+    for (const n of ["lamina-01.png", "lamina-05.png", "caption.txt", "publicacion.txt", "recordatorio.ics"]) expect(bytes).toContain(n);
+    const ics = await download(page, () => page.getByTestId("cal-ics").click(), "uno.ics");
+    const text = readFileSync(ics.path, "utf8");
+    expect(text).toContain("DTSTART:20310314T183000");
+    expect(text).toContain("TRIGGER:-PT0M");
+
+    // aviso: se programa para ahora mismo
+    const now = await page.evaluate(() => {
+      const d = new Date(Date.now() - 60000),
+        p = (n: number) => String(n).padStart(2, "0");
+      return [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`];
+    });
+    await page.getByTestId("cal-date").fill(now[0]);
+    await page.getByTestId("cal-time").fill(now[1]);
+    await expect(page.getByTestId("reminder")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("reminder").getByRole("button", { name: "Cerrar aviso" }).click();
+    await expect(page.getByTestId("reminder")).toHaveCount(0);
+
+    // el perfil y el feed muestran la misma publicación, con su texto y sus láminas
+    await page.getByTestId("view-perfil").click();
+    await expect(page.getByTestId("grid-tile")).toHaveCount(1);
+    await page.getByTestId("mock-feed").click();
+    await expect(page.getByTestId("feed-caption")).toContainText("Semana de ofertas");
+    await expect(page.getByTestId("feed-count")).toHaveText("1/5");
+    await page.getByTestId("feed-carousel").getByRole("button", { name: "Ir a la lámina 3" }).click();
+    await expect(page.getByTestId("feed-count")).toHaveText("3/5");
+
+    const saved = await download(page, () => page.getByRole("button", { name: "Guardar" }).dispatchEvent("click"), "cal.estudio");
+    const want = (await doc(page)).content.profile;
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx.newPage();
+    const errors2 = await boot(p2);
+    const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), p2.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await chooser.setFiles(saved.path);
+    await expect.poll(async () => (await doc(p2)).content?.profile?.posts.length).toBe(1);
+    expect((await doc(p2)).content.profile).toEqual(want);
+    expect([...errors, ...errors2]).toEqual([]);
+    await ctx.close();
   });
 });

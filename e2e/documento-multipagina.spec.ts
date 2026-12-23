@@ -10,6 +10,7 @@ const DIR = mkdtempSync(join(tmpdir(), "estudio-doc-"));
 test("Contenido > Documento: páginas, maestra, estilo, tabla y PDF multipágina", async ({ page }) => {
   const errors = await boot(page);
   await createFromHome(page, "Contenido");
+  await page.getByTestId("content-kind").click();
   await page.getByTestId("tab-documento").click();
   await expect(page.getByTestId("book-stage")).toBeVisible();
 

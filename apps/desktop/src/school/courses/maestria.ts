@@ -294,8 +294,8 @@ export const documento: Course = {
       steps: [
         {
           id: "tab",
-          say: "Abre la pestaña «Documento».",
-          hint: "Arriba del lienzo: Redes sociales, Íconos, Documento.",
+          say: "Elige «Documento» en el selector de arriba.",
+          hint: "Junto a «Crear», arriba del lienzo: Redes sociales, Íconos o Documento.",
           done: () => false,
           manual: true,
         },
@@ -303,14 +303,14 @@ export const documento: Course = {
           id: "add",
           say: "Añade una página nueva.",
           hint: "Botón de nueva página.",
-          target: '[data-testid="page-add"] | [data-testid="tab-documento"]',
+          target: '[data-testid="page-add"] | [data-testid="content-kind"]',
           done: (c) => c.doc.artboards.length > c.base.artboards.length,
         },
         {
           id: "dup",
           say: "Duplica una página.",
           hint: "Botón de duplicar página.",
-          target: '[data-testid="page-copy"] | [data-testid="tab-documento"]',
+          target: '[data-testid="page-copy"] | [data-testid="content-kind"]',
           done: (c) => c.doc.artboards.length > c.base.artboards.length,
         },
       ],

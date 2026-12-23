@@ -20,7 +20,7 @@ export const BRUSH_PRESETS: BrushPreset[] = [
   preset("tecnico", "Rotulador técnico", "Grosor constante", "Tinta", { brushSize: 5, brushHardness: 100, brushSpacing: 6, brushSmoothing: 50, brushPressure: false }),
   preset("oleo", "Óleo seco", "Cerdas que dejan vetas", "Pintura", { brushSize: 46, brushSpacing: 5, brushTip: "bristle", brushTexture: "canvas" }),
   preset("acuarela", "Aguada", "Capas transparentes", "Pintura", { brushSize: 60, brushHardness: 20, brushOpacity: 40, brushSpacing: 8, brushPressureOpacity: true, brushTexture: "paper" }),
-  preset("tiza", "Tiza", "Borde roto y polvoriento", "Pintura", { brushSize: 30, brushSpacing: 12, brushTip: "square", brushScatter: 8, brushTexture: "chalk" }),
+  preset("tiza", "Tiza", "Borde roto y polvoriento", "Pintura", { brushSize: 30, brushSpacing: 8, brushHardness: 92, brushScatter: 6, brushTexture: "chalk" }),
   preset("salpicado", "Salpicado", "Gotas sueltas", "Efectos", { brushSize: 14, brushHardness: 100, brushSpacing: 60, brushScatter: 100, brushPressure: false }),
   preset("follaje", "Follaje", "Puntos para hojas y texturas", "Efectos", { brushSize: 40, brushSpacing: 35, brushScatter: 60, brushTip: "bristle" }),
   preset("cinta", "Cinta", "Trazo recto de canto", "Efectos", { brushSize: 30, brushHardness: 100, brushSpacing: 4, brushPressure: false, brushTip: "square" }),
@@ -40,4 +40,4 @@ export function smoothStep(prev: { x: number; y: number }, target: { x: number; 
 export const pressureCurve = (pressure: number, curve: number): number => Math.pow(Math.min(1, Math.max(0, pressure)), Math.pow(2, -Math.max(-100, Math.min(100, curve)) / 50));
 
 /** Alfa de cada sello para que, sumados los que se solapan, el trazo llegue a `alpha`. */
-export const stampAlpha = (alpha: number, spacing: number): number => (alpha >= 1 ? 1 : 1 - Math.pow(1 - Math.max(0, alpha), Math.min(1, Math.max(0.01, spacing / 100))));
+export const stampAlpha = (alpha: number, spacing: number): number => 1 - Math.pow(1 - Math.min(0.985, Math.max(0, alpha)), Math.min(1, Math.max(0.01, spacing / 100)));

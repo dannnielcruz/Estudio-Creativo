@@ -67,7 +67,9 @@ export function useDrawHands(ref: RefObject<HTMLElement | null>, adapter: NavAda
       stop(e);
       if (step.do === "gesture-end") {
         // Toque de dos dedos = deshacer, solo si fue claro (dos dedos quietos, sin lápiz cerca).
-        if (step.tap && e.type === "pointerup") adapter.onTap?.(fingers);
+        const n = step.fingers ?? fingers;
+        // Cuatro dedos: esconder o mostrar la cápsula. Dos o tres: deshacer o rehacer.
+        if (step.tap && e.type === "pointerup") { if (n === 4) useDraw.getState().setCollapsed(!useDraw.getState().collapsed); else adapter.onTap?.(n); }
         before = null; nav.reset();
       }
     };

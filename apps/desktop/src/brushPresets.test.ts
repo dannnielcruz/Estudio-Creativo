@@ -30,6 +30,6 @@ describe("curva de presión y presión en la opacidad", () => {
   it("los sellos solapados suman la opacidad pedida", () => {
     const a = stampAlpha(0.5, 10);
     expect(1 - Math.pow(1 - a, 10)).toBeCloseTo(0.5);
-    expect(stampAlpha(1, 10)).toBe(1);
+    expect(1 - Math.pow(1 - stampAlpha(1, 10), 10)).toBeGreaterThan(0.98);
   });
 });

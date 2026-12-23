@@ -327,6 +327,10 @@ export function CanvasView() {
       // La punta redonda lisa usa el sellado de siempre; el resto, imágenes de punta.
       const tip: TipStamp | null = d.erase || d.mask || (o.brushTip === "round" && !o.brushScatter) ? null : { tip: o.brushTip, size, hard, color: st.fg, angle: o.brushAngle, scatter: o.brushScatter }; const n = Math.max(1, Math.ceil(dist / step));
       sctx.globalAlpha = !d.erase && o.brushPressureOpacity ? stampAlpha(pressureCurve(d.pressure, o.brushCurve), o.brushSpacing) : 1;
+      // La punta cuadrada sigue la dirección del trazo: así el canto queda limpio en las curvas.
+      if (tip?.tip === "square" && dist > 0.5) tip.angle += (Math.atan2(dy, dx) * 180) / Math.PI;
+      // Sin movimiento aún no hay dirección para la punta cuadrada (salvo un toque suelto).
+      if (tip?.tip === "square" && dist <= 0.5 && !d.dirty) { d.path.push({ x: lx, y: ly, pressure: pt.pressure }); continue; }
       const pad = Math.ceil(size * (tip ? 0.75 + (o.brushScatter / 100) * 1.5 : 0.5)) + 2;
       const from = d.last;
       d.mirrors.forEach((m, k) => {

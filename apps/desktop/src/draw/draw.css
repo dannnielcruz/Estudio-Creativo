@@ -60,3 +60,17 @@
   .app[data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 40px; min-width: 40px; height: 24px; min-height: 24px; }
   .draw-bar.col .draw-sep { height: 2px; }
 }
+.draw-confirm { position: fixed; z-index: 62; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); }
+.draw-title { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--muted); }
+.draw-chip.on.none { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--muted); }
+/* Mismo margen interior para cápsulas, biblioteca y controles. */
+.draw-pop-tool > :is(.draw-chips, .draw-presets, .draw-hint) { padding-inline: var(--sp-2); }
+.draw-pop-tool > .draw-chips { padding-top: var(--sp-2); }
+.draw-pop-assist .draw-list { padding: var(--sp-2); }
+/* Los ajustes que se activan son interruptores, no botones de acción. */
+.app .draw-item[role="switch"] { justify-content: space-between; background: transparent; color: var(--text); }
+.app .draw-item[role="switch"]::after { content: ""; flex: none; width: 44px; height: 26px; border-radius: var(--r-pill); background: radial-gradient(circle 10px at 13px 50%, #fff 98%, transparent) , color-mix(in srgb, var(--text) 30%, transparent); }
+.app .draw-item[role="switch"][aria-checked="true"]::after { background: radial-gradient(circle 10px at 31px 50%, #fff 98%, transparent), var(--brand-grad); }
+.draw-preset { padding-bottom: 6px; }
+.draw-preset > span { min-height: 30px; display: flex; align-items: center; justify-content: center; padding: 0 30px; }
+.draw-fav { top: auto; bottom: 4px; right: 4px; width: 30px; height: 30px; min-height: 30px; }

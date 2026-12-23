@@ -16,6 +16,29 @@ export function random(seed: number) {
   };
 }
 
+/** Ruido suave que se repite sin costuras cada `size` píxeles: varias escalas sumadas, de 0 a 1. */
+export function noiseField(size: number, seed: number, cells: number[]): Float32Array {
+  const out = new Float32Array(size * size);
+  let total = 0;
+  cells.forEach((n, o) => {
+    const rnd = random(seed + o * 101), lat = Float32Array.from({ length: n * n }, rnd), weight = 1 / (o + 1);
+    total += weight;
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    for (let y = 0; y < size; y++) {
+      const fy = (y / size) * n, y0 = Math.floor(fy) % n, y1 = (y0 + 1) % n, ty = ease(fy - Math.floor(fy));
+      for (let x = 0; x < size; x++) {
+        const fx = (x / size) * n, x0 = Math.floor(fx) % n, x1 = (x0 + 1) % n, tx = ease(fx - Math.floor(fx));
+        const a = lat[y0 * n + x0] + (lat[y0 * n + x1] - lat[y0 * n + x0]) * tx, b = lat[y1 * n + x0] + (lat[y1 * n + x1] - lat[y1 * n + x0]) * tx;
+        out[y * size + x] += (a + (b - a) * ty) * weight;
+      }
+    }
+  });
+  for (let i = 0; i < out.length; i++) out[i] /= total;
+  return out;
+}
+
+const smooth = (lo: number, hi: number, v: number) => { const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+
 const canvas = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const cache = new Map<string, HTMLCanvasElement>();
 
@@ -43,10 +66,10 @@ export function tipImage(tip: BrushTip, px: number, hard: number, color: string)
       g.globalCompositeOperation = "source-in"; g.fillStyle = color; g.fillRect(0, 0, px, px); g.globalCompositeOperation = "source-over";
     }
     if (tip === "grain") {
-      g.globalCompositeOperation = "destination-out";
-      const dot = Math.max(1, Math.round(px / 28));
-      for (let y = 0; y < px; y += dot) for (let x = 0; x < px; x += dot) if (rnd() < 0.55) g.fillRect(x, y, dot, dot);
-      g.globalCompositeOperation = "source-over";
+      // Huecos irregulares y de borde suave, como el grafito sobre papel.
+      const img = g.getImageData(0, 0, px, px), field = noiseField(px, 11, [Math.max(2, Math.round(px / 3)), Math.max(3, Math.round(px / 2))]);
+      for (let i = 0; i < field.length; i++) img.data[i * 4 + 3] *= smooth(0.38, 0.66, field[i]);
+      g.putImageData(img, 0, 0);
     }
   }
   if (cache.size > 80) cache.clear();
@@ -63,26 +86,29 @@ export function stampTip(ctx: CanvasRenderingContext2D, x: number, y: number, s:
     const a = rnd() * Math.PI * 2, d = rnd() * (s.scatter / 100) * s.size * 1.5;
     x += Math.cos(a) * d; y += Math.sin(a) * d;
   }
-  const img = tipImage(s.tip, Math.min(256, Math.max(2, Math.ceil(s.size))), s.hard, s.color);
-  const turn = (s.angle * Math.PI) / 180 + (s.tip === "grain" ? rnd() * Math.PI * 2 : 0);
-  if (!turn) { ctx.drawImage(img, x - s.size / 2, y - s.size / 2, s.size, s.size); return; }
-  ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.drawImage(img, -s.size / 2, -s.size / 2, s.size, s.size); ctx.restore();
+  // Con mucha dispersión, gotas y hojas de tamaños distintos.
+  const size = s.scatter >= 50 ? s.size * (0.25 + 0.75 * rnd()) : s.size;
+  const img = tipImage(s.tip, Math.min(256, Math.max(2, Math.ceil(size))), s.hard, s.color);
+  const turn = (s.angle * Math.PI) / 180 + (s.tip === "grain" || (s.tip === "bristle" && s.scatter >= 50) ? rnd() * Math.PI * 2 : 0);
+  if (!turn) { ctx.drawImage(img, x - size / 2, y - size / 2, size, size); return; }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.drawImage(img, -size / 2, -size / 2, size, size); ctx.restore();
 }
 
 const patterns = new Map<BrushTexture, HTMLCanvasElement>();
-const TILE = 128;
+const TILE = 384;
 
 /** Baldosa de la textura: solo importa su transparencia, que deja pasar más o menos pintura. */
 export function textureTile(kind: Exclude<BrushTexture, "none">): HTMLCanvasElement {
   const hit = patterns.get(kind);
   if (hit) return hit;
-  const c = canvas(TILE, TILE), g = c.getContext("2d")!, img = g.createImageData(TILE, TILE), rnd = random(kind.length * 31);
-  for (let y = 0; y < TILE; y++) {
-    for (let x = 0; x < TILE; x++) {
-      const n = rnd();
-      const a = kind === "paper" ? 0.55 + 0.45 * n : kind === "canvas" ? 0.45 + 0.3 * ((x % 4 < 2 ? 1 : 0) + (y % 4 < 2 ? 1 : 0)) * (0.7 + 0.3 * n) : n < 0.35 ? 0.05 : 0.6 + 0.4 * n;
-      img.data[(y * TILE + x) * 4 + 3] = Math.round(255 * Math.min(1, a));
-    }
+  const c = canvas(TILE, TILE), g = c.getContext("2d")!, img = g.createImageData(TILE, TILE);
+  // Papel: grano fino y parejo. Lienzo: fibras algo más grandes. Tiza: manchas con huecos.
+  const fine = noiseField(TILE, 3, kind === "paper" ? [128, 192] : kind === "canvas" ? [96, 192] : [128, 192, 256]);
+  const broad = noiseField(TILE, 29, [12, 24]);
+  for (let i = 0; i < fine.length; i++) {
+    const v = fine[i] * 0.9 + broad[i] * 0.1;
+    const a = kind === "paper" ? 0.6 + 0.4 * smooth(0.3, 0.7, v) : kind === "canvas" ? 0.72 + 0.28 * smooth(0.36, 0.64, v) : 0.12 + 0.88 * smooth(0.36, 0.62, v);
+    img.data[i * 4 + 3] = Math.round(255 * a);
   }
   g.putImageData(img, 0, 0);
   patterns.set(kind, c);

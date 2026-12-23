@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { applyTransform, beginTransform, cancelTransform, useTransform } from "../transformOps";
+import { useTimelapse } from "./timelapse";
 import type { Perspective, Symmetry } from "./assist";
 import { strokeLatency } from "./latency";
 import { ColorControl } from "../color";
@@ -87,12 +89,14 @@ function AssistPanel() {
   const { symmetry, spokes, perspective, shapeAssist, set } = useDraw();
   return (
     <div className="draw-list">
+      <h4 className="draw-title">Simetría</h4>
       <div className="draw-chips" role="group" aria-label="Simetría">
-        {SYMMETRY.map(([id, label]) => <button key={id} className={"draw-chip" + (symmetry === id ? " on" : "")} aria-pressed={symmetry === id} data-testid={`draw-sym-${id}`} onClick={() => set({ symmetry: id })}>{label}</button>)}
+        {SYMMETRY.map(([id, label]) => <button key={id} className={"draw-chip" + (symmetry === id ? (id === "off" ? " on none" : " on") : "")} aria-pressed={symmetry === id} data-testid={`draw-sym-${id}`} onClick={() => set({ symmetry: id })}>{label}</button>)}
       </div>
       {symmetry === "radial" && <label className="draw-range">Divisiones<input type="range" min={3} max={16} value={spokes} data-testid="draw-spokes" onChange={(e) => set({ spokes: Number(e.target.value) })} /><b>{spokes}</b></label>}
+      <h4 className="draw-title">Perspectiva</h4>
       <div className="draw-chips" role="group" aria-label="Perspectiva">
-        {PERSPECTIVE.map(([id, label]) => <button key={id} className={"draw-chip" + (perspective === id ? " on" : "")} aria-pressed={perspective === id} data-testid={`draw-persp-${id}`} onClick={() => set({ perspective: id, vps: null })}>{label}</button>)}
+        {PERSPECTIVE.map(([id, label]) => <button key={id} className={"draw-chip" + (perspective === id ? (id === "off" ? " on none" : " on") : "")} aria-pressed={perspective === id} data-testid={`draw-persp-${id}`} onClick={() => set({ perspective: id, vps: null })}>{label}</button>)}
       </div>
       {perspective !== "off" && <p className="draw-hint">Arrastra los círculos para mover los puntos de fuga. Cada trazo sigue la dirección con la que empieza.</p>}
       <button className={"draw-item" + (shapeAssist ? " on" : "")} role="switch" aria-checked={shapeAssist} data-testid="draw-shape-assist" onClick={() => set({ shapeAssist: !shapeAssist })}>Mantener quieto para corregir formas</button>
@@ -116,6 +120,10 @@ function FirstHint() {
 /** Cápsula única del modo de dibujo: se mueve por el asa y se pliega. */
 export function DrawMode() {
   const { hands, collapsed, pos, setHands, setCollapsed, setPos, exit } = useDraw();
+  const recording = useTimelapse((s) => s.recording);
+  const frames = useTimelapse((s) => s.frames.length);
+  const saving = useTimelapse((s) => s.busy);
+  const transforming = useTransform((s) => s.active);
   const assisting = useDraw((s) => s.symmetry !== "off" || s.perspective !== "off");
   const tool = useApp((s) => s.wsUi.foto.tool);
   const size = useApp((s) => sizeOf(s.wsUi.foto.tool, s.options));
@@ -223,6 +231,12 @@ export function DrawMode() {
           <Icon name="x" size={20} />
         </button>
       </div>
+      {transforming && (
+        <div className="draw-confirm" data-testid="draw-confirm">
+          <button className="draw-item on" data-testid="draw-tf-apply" onClick={() => { applyTransform(); setTool("brush"); }}>Aplicar</button>
+          <button className="draw-item" data-testid="draw-tf-cancel" onClick={() => { cancelTransform(); setTool("brush"); }}>Cancelar</button>
+        </div>
+      )}
       {pop && !collapsed && (
         <div ref={popRef} className={"draw-pop draw-pop-" + pop} data-testid={`draw-pop-${pop}`}>
           {pop === "tool" && (<>{tool === "brush" && <BrushPresets />}<OptionsBar /></>)}
@@ -234,6 +248,7 @@ export function DrawMode() {
                   <Icon name={t.icon} size={18} /> {t.label}
                 </button>
               ))}
+              <button className="draw-item" data-testid="draw-transform" onClick={() => { setTool("move"); beginTransform(); setPop(null); }}>Transformar la capa (escalar y girar)</button>
               <button className="draw-item" disabled={!selection && !selMask} data-testid="draw-deselect" onClick={() => { setSelection(null); setPop(null); }}>Quitar selección</button>
             </div>
           )}
@@ -244,6 +259,8 @@ export function DrawMode() {
               <button className={"draw-item" + (hands === "pen" ? " on" : "")} role="switch" aria-checked={hands === "pen"} data-testid="draw-pen-only" onClick={() => setHands(hands === "pen" ? "gestures" : "pen")}>Solo lápiz</button>
               <button className={"draw-item" + (hands === "finger" ? " on" : "")} role="switch" aria-checked={hands === "finger"} data-testid="draw-finger" onClick={() => setHands(hands === "finger" ? "gestures" : "finger")}>Dibujar con el dedo</button>
               <button className="draw-item" data-testid="draw-fit" onClick={() => { useApp.getState().setView({ fitted: true, rot: 0 }); setPop(null); }}>Ajustar el lienzo a la pantalla</button>
+              <button className={"draw-item" + (recording ? " on" : "")} role="switch" aria-checked={recording} data-testid="draw-record" onClick={() => (recording ? useTimelapse.getState().stop() : useTimelapse.getState().start())}>Grabar el proceso</button>
+              <button className="draw-item" data-testid="draw-save-video" disabled={!frames || saving} onClick={() => void useTimelapse.getState().save()}>{saving ? "Creando el video…" : `Guardar video del proceso${frames ? ` (${frames} cuadros)` : ""}`}</button>
               <Latency />
             </div>
           )}

@@ -37,7 +37,7 @@ export function School() {
         data-testid="school-intro"
         style={{ ["--ws" as string]: accent(course.space) }}
       >
-        <div className="school-inner">
+        <div className="school-inner" key="intro" data-view="intro">
           <button className="btn sm" onClick={() => useSchool.getState().openCatalog()}>
             ← Cursos
           </button>
@@ -86,7 +86,7 @@ export function School() {
   const resume = last ? COURSES.flatMap((c) => c.lessons.map((l) => ({ c, l }))).find((x) => x.l.id === last) : null;
   return (
     <div className="school" role="dialog" aria-label="Escuela" data-testid="school">
-      <div className="school-inner">
+      <div className="school-inner" key="catalog" data-view="catalog">
         <div className="row spread">
           <h1>Escuela</h1>
           <button className="icon-btn" onClick={close} aria-label="Cerrar escuela">

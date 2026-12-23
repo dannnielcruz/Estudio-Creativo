@@ -1,3 +1,4 @@
+import { useFlip } from "../chrome/flip";
 import { useEffect, useRef, useState } from "react";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
@@ -93,6 +94,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const [group, setGroup] = useState(PRESET_GROUPS[0].id);
   const [custom, setCustom] = useState({ w: 1920, h: 1080 });
   const [localRecents, setLocal] = useState(recents);
+  const flip = useFlip<HTMLDivElement>([localRecents.map((r) => r.id).join(",")]);
   const cloud = useCloudRecents();
   const setDialog = useFile((s) => s.setDialog);
   const isTouch = useTouch((s) => s.isTouch);
@@ -186,9 +188,9 @@ export function Home({ onOpen }: { onOpen(): void }) {
             <button className="btn primary" onClick={() => create("Proyecto de foto", 1080, 1080, "foto")}>Crear un proyecto</button>
           </div>
         ) : (
-          <div className="recents">
+          <div className="recents" ref={flip}>
             {localRecents.map((r) => (
-              <div key={r.id} className="recent">
+              <div key={r.id} data-flip={r.id} className="recent">
                 <RecentThumb r={r} onOpen={() => openRecent(r.id, "foto")} />
                 <div className="recent-meta">
                   <strong title={r.name}>{r.name}</strong>

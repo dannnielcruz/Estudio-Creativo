@@ -54,7 +54,8 @@
     ],
     "publisher": "Estudio Creativo",
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
     },
     "android": {
       "minSdkVersion": 26

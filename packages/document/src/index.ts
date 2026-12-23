@@ -30,6 +30,7 @@ export * from "./develop";
 export * from "./localadj";
 export * from "./video";
 export * from "./srt";
+export * from "./subtitles";
 export * from "./lut";
 export * from "./motion";
 export * from "./motion-export";

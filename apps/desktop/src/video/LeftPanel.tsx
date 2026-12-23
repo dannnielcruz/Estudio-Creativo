@@ -1,14 +1,16 @@
 import { useRef } from "react";
 import { findClip, formatDuration, getVideo, overlapWithPrevious, type MediaItem, type VTransitionType } from "@estudio/document";
 import { useApp } from "../store";
-import { pickFiles, saveFile } from "../platform";
+import { pickFiles } from "../platform";
+import { SubtitlesPanel } from "./subtitles/SubtitlesPanel";
+import { addCueAtPlayhead } from "./subtitles/subtitleStore";
 import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore";
-import { addTitle, addToTimeline, insertAtPlayhead, deleteMedia, importFiles, importSrt, player, setTransition, srtBlob, useVideo, type VideoPanel } from "./videoStore";
+import { addTitle, addToTimeline, insertAtPlayhead, deleteMedia, importFiles, player, setTransition, useVideo, type VideoPanel } from "./videoStore";
 import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
 const TABS: { id: VideoPanel; label: string; icon: string }[] = [
-  { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" },
+  { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" },
 ];
 
 export function LeftPanel() {
@@ -22,6 +24,7 @@ export function LeftPanel() {
         {panel === "media" && <MediaBin />}
         {panel === "titles" && <TitlesPanel />}
         {panel === "transitions" && <TransitionsPanel />}
+        {panel === "subs" && <SubtitlesPanel />}
       </div>
     </aside>
   );
@@ -90,30 +93,23 @@ function MediaBin() {
   );
 }
 
-const TITLE_PRESETS: { name: string; sample: string; style: Parameters<typeof addTitle>[0]; over: Parameters<typeof addTitle>[1]; text: string }[] = [
+const TITLE_PRESETS: { name: string; sample: string; style: Parameters<typeof addTitle>[0]; over: Parameters<typeof addTitle>[1]; text: string; subtitle?: boolean }[] = [
   { name: "Título grande", sample: "Aa", text: "Título", style: { fontSize: 140, bold: true }, over: { y: 0 } },
   { name: "Subtítulo", sample: "Aa", text: "Subtítulo", style: { fontSize: 64, bold: false }, over: { y: 0 } },
   { name: "Tercio inferior", sample: "Aa", text: "Nombre Apellido\nCargo o descripción", style: { fontSize: 48, bold: true, align: "left", background: "rgba(0,0,0,.55)" }, over: { x: -380, y: 360 } },
   { name: "Texto dorado", sample: "Aa", text: "Estreno", style: { fontSize: 120, bold: true, italic: true, color: "#fbbf24" }, over: { y: 0 } },
   { name: "Créditos", sample: "Aa", text: "Dirigido por\nTu Nombre", style: { fontSize: 56, bold: false }, over: { y: 0 } },
-  { name: "Subtítulo de diálogo", sample: "Aa", text: "Escribe aquí lo que se dice", style: { fontSize: 52, bold: true, background: "rgba(0,0,0,.6)" }, over: { y: 420 } },
+  { name: "Subtítulo de diálogo", sample: "Aa", text: "Escribe aquí lo que se dice", style: {}, over: {}, subtitle: true },
 ];
 
 function TitlesPanel() {
+  const set = useVideo((s) => s.set);
   return (
     <div className="vid-presets">
       <p className="vid-help">Un título se coloca en el cabezal, en la pista de video libre más alta. Edita texto, tipografía y color en el panel derecho.</p>
-      <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "6px 0" }}>
-        <button className="btn sm" data-testid="srt-import" onClick={async () => { const f = (await pickFiles(".srt,.vtt,text/plain"))[0]; if (f) await importSrt(f); }}>Importar subtítulos (.srt)</button>
-        <button className="btn sm" data-testid="srt-export" onClick={async () => {
-          const b = srtBlob(); const st = useApp.getState();
-          if (!b) { st.toast("No hay subtítulos: importa un .srt para crear la pista."); return; }
-          await saveFile({ blob: b, defaultName: `${st.doc?.name || "subtitulos"}.srt`, filterName: "Subtítulos SRT", extensions: ["srt"] });
-        }}>Exportar .srt</button>
-      </div>
       <div className="preset-grid">
         {TITLE_PRESETS.map((p) => (
-          <button key={p.name} className="preset-card" onClick={() => addTitle(p.style, p.over, p.text)} data-testid="title-preset">
+          <button key={p.name} className="preset-card" onClick={() => (p.subtitle ? (addCueAtPlayhead(p.text, p.style), set({ panel: "subs" })) : addTitle(p.style, p.over, p.text))} data-testid="title-preset">
             <span className="pc-sample" style={{ fontWeight: p.style?.bold ? 800 : 400, fontStyle: p.style?.italic ? "italic" : "normal", color: p.style?.color }}>{p.sample}</span>
             <b>{p.name}</b>
           </button>

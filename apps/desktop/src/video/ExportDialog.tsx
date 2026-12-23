@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { getVideo, projectDuration, formatDuration } from "@estudio/document";
+import { getVideo, projectDuration, formatDuration, subtitleTracks, updateTrack, updateVideo } from "@estudio/document";
 import { useApp } from "../store";
 import { saveFile } from "../platform";
 import { ExportCancelled, exportVideo, type ExportResult } from "./export";
@@ -16,12 +16,16 @@ export function ExportDialog() {
   const [state, setState] = useState<"idle" | "working" | "done" | "error">("idle");
   const [prog, setProg] = useState({ phase: "audio", value: 0 }); const [msg, setMsg] = useState(""); const [res, setRes] = useState<ExportResult | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const subs = subtitleTracks(v).filter((t) => !t.hidden && t.clips.length);
+  const [burn, setBurn] = useState(true);
   const close = () => { abort.current?.abort(); set({ exportOpen: false }); };
 
   const start = async () => {
     transport.pause(); setState("working"); setMsg(""); abort.current = new AbortController();
     try {
-      const r = await exportVideo(doc, { height: h, quality: q, audioOnly, bitrateMbps: mbps || undefined, signal: abort.current.signal, onProgress: (p) => setProg(p) });
+      // Sin quemarlos, las pistas de subtítulos se ocultan solo para esta exportación.
+      const out = burn ? doc : updateVideo(doc, (p) => subs.reduce((acc, t) => updateTrack(acc, t.id, { hidden: true }), p));
+      const r = await exportVideo(out, { height: h, quality: q, audioOnly, bitrateMbps: mbps || undefined, signal: abort.current.signal, onProgress: (p) => setProg(p) });
       setRes(r);
       const saved = await saveFile({ blob: r.blob, defaultName: `${doc.name}.${r.ext}`, filterName: r.ext === "mp4" ? "Video MP4" : r.ext === "wav" ? "Audio WAV" : "Video WebM", extensions: [r.ext] });
       setState("done"); setMsg(saved ? (r.note ?? "") : "Exportación lista. No se guardó el archivo.");
@@ -41,6 +45,7 @@ export function ExportDialog() {
             <label className="opt-line"><span>Tamaño</span><select value={h} disabled={state === "working" || audioOnly} onChange={(e) => setH(+e.target.value)} data-testid="export-size">{SIZES.map((s) => <option key={s.h} value={s.h}>{s.label}</option>)}</select></label>
             <label className="opt-line"><span>Calidad</span><div className="seg sm">{QUALITIES.map((o) => <button key={o.id} className={q === o.id ? "on" : ""} disabled={state === "working"} onClick={() => setQ(o.id)}>{o.label}</button>)}</div></label>
             <label className="opt-line"><span>Tasa de video</span><select value={mbps} disabled={state === "working" || audioOnly} onChange={(e) => setMbps(+e.target.value)} data-testid="export-bitrate"><option value={0}>Automática (según la calidad)</option>{[2, 5, 8, 12, 20, 35, 50].map((m) => <option key={m} value={m}>{m} Mbps</option>)}</select></label>
+            {subs.length > 0 && <label className="opt-line"><span>Subtítulos</span><input type="checkbox" checked={burn && !audioOnly} disabled={state === "working" || audioOnly} onChange={(e) => setBurn(e.target.checked)} data-testid="export-burn-subs" /> <small>Escritos sobre la imagen (el .srt se exporta aparte)</small></label>}
             <label className="opt-line"><span>Solo audio</span><input type="checkbox" checked={audioOnly} disabled={state === "working"} onChange={(e) => setAudioOnly(e.target.checked)} data-testid="export-audio-only" /> <small>WAV sin pérdida</small></label>
           </>
         )}

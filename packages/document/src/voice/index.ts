@@ -4,3 +4,7 @@ export * from "./numbers";
 export * from "./piper";
 export * from "./script";
 export type { Word as VoiceWord } from "./types";
+export * from "./project";
+export * from "./timeline";
+export * from "./duck";
+export * from "./audio";

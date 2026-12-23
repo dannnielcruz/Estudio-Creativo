@@ -188,6 +188,13 @@
 /* Cinco pestañas: en dos filas para que ningún nombre se monte. */
 .vid-tabs { display: grid; grid-template-columns: repeat(6, 1fr); }
 .vid-tabs button { grid-column: span 2; }
-.vid-tabs button:nth-child(n+4) { grid-column: span 3; }
+/* Con cinco, las dos de abajo se reparten la fila; con seis quedan 3 y 3. */
+.vid-tabs button:nth-child(4):nth-last-child(2), .vid-tabs button:nth-child(5):last-child { grid-column: span 3; }
 .vid-guides { container-type: inline-size; }
 @container (max-width: 240px) { .vg-avoid span { display: none; } }
+/* Con un panel abierto en táctil, el centro se aparta: el video se ve entero mientras se edita. */
+.app[data-input="touch"][data-drawer="right"] .ws-video .vid-center { margin-right: var(--sidepanel-w); }
+.app[data-input="touch"][data-drawer="left"] .ws-video .vid-center { margin-left: var(--sidepanel-w); }
+/* En vertical, la guía tiene su franja: no tapa el video. */
+.vid-preview:has(> .vid-guides-select) { padding-top: 46px; }
+.app[data-input="touch"] .vid-preview:has(> .vid-guides-select) { padding-top: 66px; }

@@ -138,3 +138,33 @@ test.describe("Video · reels", () => {
     ]);
   });
 });
+
+test.describe("Video · reels en tablet vertical", () => {
+  test.use({ viewport: { width: 924, height: 1480 }, hasTouch: true });
+  test("con un panel abierto el video se ve entero y las pestañas no se cortan", async ({ page }) => {
+    await page.goto("/?tablet=1");
+    await page.waitForFunction(() => (window as any).__studio);
+    await page.evaluate(() =>
+      (window as any).__studio.useApp.getState().newProject({ name: "Reel", width: 1080, height: 1920, background: "#ffffff" }, "video"),
+    );
+    for (const side of ["right", "left"] as const) {
+      await page.getByTestId("handle-" + side).click();
+      await expect
+        .poll(() =>
+          page.evaluate((s) => {
+            const video = document.querySelector('[data-testid="video-screen"]')!.getBoundingClientRect();
+            const panel = document.querySelector(s === "left" ? ".vid-left" : ".vid-right")!.getBoundingClientRect();
+            return s === "left" ? video.left - panel.right : panel.left - video.right;
+          }, side),
+        )
+        .toBeGreaterThanOrEqual(0);
+      if (side === "left")
+        expect(await page.locator(".vid-tabs button").evaluateAll((b) => b.filter((x) => x.scrollWidth > x.clientWidth + 1).length)).toBe(
+          0,
+        );
+      await page.waitForTimeout(600);
+      // abierto, el asa se oculta (se cierra tocando fuera); aquí se cierra por código
+      await page.getByTestId("handle-" + side).dispatchEvent("click");
+    }
+  });
+});

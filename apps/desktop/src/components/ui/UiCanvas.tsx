@@ -176,6 +176,7 @@ export function UiCanvas() {
     let dx = p.x - d.start.x, dy = p.y - d.start.y;
     if (!d.moved && Math.hypot(dx, dy) * zoom < 3) return; d.moved = true;
     if (d.kind === "move") {
+      svgRef.current!.dataset.lift = "";
       if (e.shiftKey) [dx, dy] = snap45(dx, dy);
       const ids = d.ids;
       // guías inteligentes: imán a bordes y centros de otros objetos (Ctrl/⌘ lo desactiva)
@@ -230,6 +231,7 @@ export function UiCanvas() {
 
   const onUp = (e: React.PointerEvent) => {
     const d = drag.current; drag.current = null; const p = toDoc(e); setGuides([]);
+    delete svgRef.current?.dataset.lift;
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
     if (!d) return;
     if (d.kind === "guide") { endGuideDrag(d); return; }

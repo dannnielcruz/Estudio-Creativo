@@ -524,6 +524,7 @@ export function CanvasView() {
       if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
       d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
     } else if (d.kind === "move") {
+      viewport.current!.dataset.lift = "";
       let mdx = p.x - d.sx, mdy = p.y - d.sy;
       if (e.shiftKey) [mdx, mdy] = snap45(mdx, mdy);
       let nx = Math.round(d.ox + mdx), ny = Math.round(d.oy + mdy);
@@ -586,6 +587,7 @@ export function CanvasView() {
 
   const onPointerUp = () => {
     const d = drag.current; drag.current = null; if (!d) return;
+    delete viewport.current?.dataset.lift;
     const st = useApp.getState();
     if (d.kind === "measure") return;
     if (d.kind === "guide") {

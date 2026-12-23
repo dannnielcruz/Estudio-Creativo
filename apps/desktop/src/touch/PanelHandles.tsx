@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useTouch } from "./touchStore";
 import { useApp } from "../store";
+import { drawerDrag } from "./drawerDrag";
 
 /** Cajones laterales de la tablet: las pestañas del borde abren los paneles; un deslizamiento desde el borde también; tocar el lienzo los cierra. */
 export function PanelHandles() {
@@ -11,6 +12,7 @@ export function PanelHandles() {
   useEffect(() => {
     if (!isTouch) return;
     let start: { x: number; y: number; id: number; edge: "left" | "right" | null; inDrawer: "left" | "right" | null } | null = null;
+    let drag: ReturnType<typeof drawerDrag> = null;
     const down = (e: PointerEvent) => {
       const t = useTouch.getState(); const w = window.innerWidth; const el = e.target as HTMLElement;
       const panel = el.closest?.(".sidepanel"); const inHandle = !!el.closest?.(".panel-handle");
@@ -21,19 +23,29 @@ export function PanelHandles() {
     const move = (e: PointerEvent) => {
       if (!start || e.pointerId !== start.id) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
-      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      const t = useTouch.getState();
-      if (start.edge === "right" && dx < 0 && !t.drawer) t.setDrawer("right");
-      else if (start.edge === "left" && dx > 0 && !t.drawer) t.setDrawer("left");
-      else if (start.inDrawer === "right" && dx > 0 && t.drawer === "right" && e.pointerType === "touch" && !(e.target as HTMLElement).closest?.("input,textarea,.scroll-x,[data-no-swipe]")) t.setDrawer(null);
-      else if (start.inDrawer === "left" && dx < 0 && t.drawer === "left" && e.pointerType === "touch" && !(e.target as HTMLElement).closest?.("input,textarea,.scroll-x,[data-no-swipe]")) t.setDrawer(null);
-      else return;
-      start = null;
+      // Con el cajón en la mano, el lienzo de debajo ya no se desplaza.
+      if (drag) { e.stopPropagation(); return drag.move(e.clientX, e.timeStamp); }
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      // El cajón sigue al dedo: se abre desde su borde y se cierra arrastrándolo de vuelta.
+      const t = useTouch.getState(); const el = e.target as HTMLElement;
+      const swipe = e.pointerType === "touch" && !el.closest?.("input,textarea,.scroll-x,[data-no-swipe]");
+      let side: "left" | "right" | null = null, opening = false;
+      if (!t.drawer && start.edge === "right" && dx < 0) { side = "right"; opening = true; }
+      else if (!t.drawer && start.edge === "left" && dx > 0) { side = "left"; opening = true; }
+      else if (swipe && t.drawer && start.inDrawer === t.drawer && (t.drawer === "right" ? dx > 0 : dx < 0)) side = t.drawer;
+      if (!side) return;
+      drag = drawerDrag(side, opening, start.x, e.timeStamp - 16);
+      drag?.move(e.clientX, e.timeStamp); // 1:1: el recorrido de la holgura no se pierde
+      if (!drag) start = null;
     };
-    const end = () => { start = null; };
+    const end = (e: PointerEvent) => {
+      if (start && e.pointerId !== start.id) return;
+      if (drag) { const open = drag.release(e.type === "pointerup" ? e.timeStamp : null); useTouch.getState().setDrawer(open ? drag.side : null); }
+      drag = null; start = null;
+    };
     document.addEventListener("pointerdown", down, true); document.addEventListener("pointermove", move, true);
     document.addEventListener("pointerup", end, true); document.addEventListener("pointercancel", end, true);
-    return () => { document.removeEventListener("pointerdown", down, true); document.removeEventListener("pointermove", move, true); document.removeEventListener("pointerup", end, true); document.removeEventListener("pointercancel", end, true); };
+    return () => { document.removeEventListener("pointerdown", down, true); document.removeEventListener("pointermove", move, true); document.removeEventListener("pointerup", end, true); document.removeEventListener("pointercancel", end, true); drag?.release(null); };
   }, [isTouch]);
   if (!isTouch) return null;
   const set = useTouch.getState().setDrawer;

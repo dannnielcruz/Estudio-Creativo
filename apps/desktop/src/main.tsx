@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import { installExitMotion } from "./anim/exit";
 import { installHero } from "./anim/hero";
+import { installKeyboardAvoidance } from "./touch/keyboard";
 import { installMotionTokens } from "./anim/tokens";
 import "./tokens.css";
 import "./accent-themes.css";
@@ -27,6 +28,7 @@ import "./anim/anim.css";
 installMotionTokens();
 installExitMotion();
 installHero();
+installKeyboardAvoidance();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 
 // Solo en desarrollo: facilita pruebas automáticas desde el navegador.

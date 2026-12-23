@@ -54,6 +54,8 @@ const CONTENT: Record<string, string> = {
   ".mo-frame": "fotograma",
   ".preview-frame.device": "dispositivo simulado",
   ".player-device": "dispositivo simulado",
+  ".pf-phone": "dispositivo simulado",
+  ".pf-screen": "dispositivo simulado",
   ".preset-shape": "proporción del formato",
   ".ui-text-editor": "texto sobre el lienzo",
   ".kf.lin": "forma del fotograma clave",

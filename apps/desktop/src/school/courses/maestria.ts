@@ -294,8 +294,8 @@ export const documento: Course = {
       steps: [
         {
           id: "tab",
-          say: "Abre la pestaña «Documento».",
-          hint: "Arriba del lienzo: Redes sociales, Íconos, Documento.",
+          say: "Elige «Documento» en el selector de arriba.",
+          hint: "Junto a «Crear», arriba del lienzo: Redes sociales, Íconos o Documento.",
           done: () => false,
           manual: true,
         },

@@ -207,7 +207,6 @@ test("modo de dibujo: el color abre el selector propio y cambia el color del pin
   await win.getByTestId("color-hex").fill("#12ab34");
   await win.getByTestId("color-hex").press("Enter");
   await expect.poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().fg)).toBe("#12ab34");
-  await page.screenshot({ path: "/tmp/draw-color.png" });
 });
 
 test("modo de dibujo: con presión en la opacidad, apretar poco pinta translúcido, y se mide el retraso", async ({ page }) => {

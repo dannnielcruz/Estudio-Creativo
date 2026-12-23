@@ -86,5 +86,4 @@ test("biblioteca de pinceles: familias, favoritos y puntas que pintan sin frenar
     expect(v.ms, name).toBeLessThan(50);
   }
   await page.getByTestId("draw-settings").click();
-  await page.screenshot({ path: "/mnt/project-files/dibujo/capturas/b4-pinceles.png" });
 });

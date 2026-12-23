@@ -26,8 +26,10 @@ test("Tablet: la vista sigue con inercia al soltar y otro toque la detiene", asy
   const box = (await page.locator(".ws-photo canvas").first().boundingBox())!;
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2;
-  await swipe(cdp, x - 100, x + 100, y);
+  // Se mide antes de soltar: en una máquina lenta, leer después ya incluiría buena parte de la inercia.
+  await swipe(cdp, x - 100, x + 100, y, false);
   const released = await pan(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => pan(page)).toBeGreaterThan(released + 30);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   const stopped = await pan(page);

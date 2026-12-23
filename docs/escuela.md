@@ -68,7 +68,7 @@ Cada paso puede llevar `sayTouch`/`touch` (sin teclado, menús en ☰, paneles e
 
 Límites en tablet: el nombre del proyecto no se puede editar desde la barra y el Sello de clonar no tiene forma táctil de elegir origen (Alt+clic).
 
-## Rutas (rama `claude/project-thread-olbnv4`, sin fusionar)
+## Rutas
 
 Plan completo en `docs/escuela-plan.md`. El catálogo se ordena por rutas (`TRACKS` en `courses/index.ts`) y tiene «¿Qué quieres lograr?».
 

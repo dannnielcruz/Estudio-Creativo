@@ -1,15 +1,29 @@
 import type { ToolOptions } from "./store";
 
 /** Preajustes de pincel: cambian tamaño, dureza, opacidad, espaciado y estabilizador de una vez. */
-export interface BrushPreset { id: string; name: string; hint: string; opts: Pick<ToolOptions, "brushSize" | "brushHardness" | "brushOpacity" | "brushSpacing" | "brushSmoothing" | "brushPressure" | "brushPressureOpacity"> }
+export interface BrushPreset { id: string; name: string; hint: string; group: "Básicos" | "Boceto" | "Tinta" | "Pintura" | "Efectos"; opts: Pick<ToolOptions, "brushSize" | "brushHardness" | "brushOpacity" | "brushSpacing" | "brushSmoothing" | "brushPressure" | "brushPressureOpacity" | "brushTip" | "brushAngle" | "brushScatter" | "brushTexture"> }
+
+type Opts = BrushPreset["opts"];
+const BASE: Opts = { brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none" };
+const preset = (id: string, name: string, hint: string, group: BrushPreset["group"], opts: Partial<Opts>): BrushPreset => ({ id, name, hint, group, opts: { ...BASE, ...opts } });
 
 export const BRUSH_PRESETS: BrushPreset[] = [
-  { id: "redondo", name: "Redondo suave", hint: "Uso general", opts: { brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false } },
-  { id: "duro", name: "Redondo duro", hint: "Bordes nítidos, pixel art y recortes", opts: { brushSize: 12, brushHardness: 100, brushOpacity: 100, brushSpacing: 10, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false } },
-  { id: "aerografo", name: "Aerógrafo", hint: "Pasadas suaves y sombras", opts: { brushSize: 80, brushHardness: 0, brushOpacity: 35, brushSpacing: 8, brushSmoothing: 20, brushPressure: true, brushPressureOpacity: false } },
-  { id: "lapiz", name: "Lápiz", hint: "Trazo fino", opts: { brushSize: 4, brushHardness: 95, brushOpacity: 90, brushSpacing: 6, brushSmoothing: 10, brushPressure: true, brushPressureOpacity: true } },
-  { id: "tinta", name: "Tinta (estabilizada)", hint: "Líneas limpias a pulso", opts: { brushSize: 8, brushHardness: 100, brushOpacity: 100, brushSpacing: 6, brushSmoothing: 70, brushPressure: true, brushPressureOpacity: false } },
-  { id: "marcador", name: "Marcador", hint: "Trazo ancho y translúcido", opts: { brushSize: 40, brushHardness: 90, brushOpacity: 60, brushSpacing: 10, brushSmoothing: 30, brushPressure: false, brushPressureOpacity: false } },
+  preset("redondo", "Redondo suave", "Uso general", "Básicos", {}),
+  preset("duro", "Redondo duro", "Bordes nítidos, pixel art y recortes", "Básicos", { brushSize: 12, brushHardness: 100, brushSpacing: 10 }),
+  preset("aerografo", "Aerógrafo", "Pasadas suaves y sombras", "Básicos", { brushSize: 80, brushHardness: 0, brushOpacity: 35, brushSpacing: 8, brushSmoothing: 20 }),
+  preset("marcador", "Marcador", "Trazo ancho y translúcido", "Básicos", { brushSize: 40, brushHardness: 90, brushOpacity: 60, brushSpacing: 10, brushSmoothing: 30, brushPressure: false }),
+  preset("lapiz", "Lápiz", "Trazo fino", "Boceto", { brushSize: 4, brushHardness: 95, brushOpacity: 90, brushSpacing: 6, brushSmoothing: 10, brushPressureOpacity: true }),
+  preset("grafito", "Grafito", "Grano de lápiz sobre papel", "Boceto", { brushSize: 10, brushHardness: 80, brushSpacing: 8, brushPressureOpacity: true, brushTip: "grain", brushTexture: "paper" }),
+  preset("carbon", "Carboncillo", "Manchas de boceto", "Boceto", { brushSize: 36, brushHardness: 60, brushOpacity: 85, brushSpacing: 10, brushScatter: 10, brushPressureOpacity: true, brushTip: "grain", brushTexture: "chalk" }),
+  preset("tinta", "Tinta (estabilizada)", "Líneas limpias a pulso", "Tinta", { brushSize: 8, brushHardness: 100, brushSpacing: 6, brushSmoothing: 70 }),
+  preset("pluma", "Pluma plana", "Caligrafía con ángulo", "Tinta", { brushSize: 22, brushHardness: 100, brushSpacing: 4, brushSmoothing: 40, brushPressure: false, brushTip: "flat", brushAngle: -40 }),
+  preset("tecnico", "Rotulador técnico", "Grosor constante", "Tinta", { brushSize: 5, brushHardness: 100, brushSpacing: 6, brushSmoothing: 50, brushPressure: false }),
+  preset("oleo", "Óleo seco", "Cerdas que dejan vetas", "Pintura", { brushSize: 46, brushSpacing: 5, brushTip: "bristle", brushTexture: "canvas" }),
+  preset("acuarela", "Aguada", "Capas transparentes", "Pintura", { brushSize: 60, brushHardness: 20, brushOpacity: 40, brushSpacing: 8, brushPressureOpacity: true, brushTexture: "paper" }),
+  preset("tiza", "Tiza", "Borde roto y polvoriento", "Pintura", { brushSize: 30, brushSpacing: 12, brushTip: "square", brushScatter: 8, brushTexture: "chalk" }),
+  preset("salpicado", "Salpicado", "Gotas sueltas", "Efectos", { brushSize: 14, brushHardness: 100, brushSpacing: 60, brushScatter: 100, brushPressure: false }),
+  preset("follaje", "Follaje", "Puntos para hojas y texturas", "Efectos", { brushSize: 40, brushSpacing: 35, brushScatter: 60, brushTip: "bristle" }),
+  preset("cinta", "Cinta", "Trazo recto de canto", "Efectos", { brushSize: 30, brushHardness: 100, brushSpacing: 4, brushPressure: false, brushTip: "square" }),
 ];
 
 /** Radio efectivo según la presión (0..1): del 25 % al 100 % del tamaño. */

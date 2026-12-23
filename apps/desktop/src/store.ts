@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { BrushTexture, BrushTip } from "./draw/brushEngine";
 import {
   History, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
@@ -23,7 +24,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface ToolOptions {
   brushSize: number; brushHardness: number; brushOpacity: number;
   /** Separación entre sellos (% del tamaño), estabilizador (0..95) y presión de lápiz sobre el tamaño. */
-  brushSpacing: number; brushSmoothing: number; brushPressure: boolean; brushPressureOpacity: boolean; brushCurve: number;
+  brushSpacing: number; brushSmoothing: number; brushPressure: boolean; brushPressureOpacity: boolean; brushCurve: number; brushTip: BrushTip; brushAngle: number; brushScatter: number; brushTexture: BrushTexture;
   eraserSize: number;
   /** Borrador mágico y de fondo: tolerancia de color (0..128) y, en el mágico, solo píxeles contiguos. */
   magicTolerance: number; magicContiguous: boolean; bgTolerance: number;
@@ -244,7 +245,7 @@ export const useApp = create<AppState>((set, get) => {
     activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
-      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,

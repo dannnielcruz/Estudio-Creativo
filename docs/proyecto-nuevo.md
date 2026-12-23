@@ -14,16 +14,16 @@ Referencia consultada el 2026-12-23 en la documentación de cada app; donde dice
 
 ## Qué ofrece Estudio Creativo
 
-| Modo      | A la vista                                                                | En «Avanzado»                              |
-| --------- | ------------------------------------------------------------------------- | ------------------------------------------ |
-| Foto      | preajustes, medidas y unidad, orientación, ppp, fondo, RGB/CMYK           | sangrado, márgenes, calidad                |
-| Vector    | lo de Foto y mesas de trabajo                                             | sangrado, márgenes, calidad                |
-| Revelado  | elegir fotos ahora (el lienzo toma el tamaño de la primera) o un tamaño   | calidad                                    |
-| Video     | resolución, orientación, fotogramas                                       | audio (48/44,1 kHz, estéreo/mono), calidad |
-| Motion    | resolución, orientación, fondo, fotogramas, duración                      | calidad                                    |
-| UI / Web  | dispositivo, medidas, número de pantallas, fondo, retícula                | no tiene                                   |
-| Contenido | publicación, carrusel, ícono o documento; formato; diapositivas o páginas | sangrado y márgenes (documento)            |
-| Marca     | color principal, armonía, tipografías                                     | no tiene                                   |
+| Modo      | A la vista                                                                                                                         | En «Avanzado»                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Foto      | preajustes, medidas y unidad, orientación, ppp, fondo, RGB/CMYK                                                                    | sangrado, márgenes, calidad                |
+| Vector    | lo de Foto y mesas de trabajo                                                                                                      | sangrado, márgenes, calidad                |
+| Revelado  | elegir fotos ahora (el lienzo toma el tamaño de la primera) o un tamaño                                                            | calidad                                    |
+| Video     | resolución, orientación, fotogramas                                                                                                | audio (48/44,1 kHz, estéreo/mono), calidad |
+| Motion    | resolución, orientación, fondo, fotogramas, duración                                                                               | calidad                                    |
+| UI / Web  | dispositivo, medidas, número de pantallas, fondo, retícula                                                                         | no tiene                                   |
+| Contenido | publicación, carrusel, ícono o documento; formato; ancho, alto, orientación y fondo (el ícono es cuadrado); diapositivas o páginas | sangrado y márgenes (documento)            |
+| Marca     | color principal, armonía, tipografías                                                                                              | no tiene                                   |
 
 Además: nombre, recientes y preajustes propios (se guardan en este equipo).
 

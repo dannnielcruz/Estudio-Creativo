@@ -55,6 +55,16 @@ ESTUDIO_RELEASES_REPO="$RELEASES_REPO" pnpm --filter @estudio/desktop tauri andr
 APK=$(find "$GEN" -path "*release*" -name "*.apk" ! -name "*unsigned*" | head -1)
 [ -n "$APK" ] || { echo "No se encontró el APK firmado (¿falló la firma?)"; find "$GEN" -name "*.apk"; exit 1; }
 
+# Rust llama estos métodos por nombre (JNI): si R8 los quita, el APK compila pero falla en la tablet.
+DEXDUMP=$(ls "$ANDROID_HOME"/build-tools/*/dexdump | tail -1)
+DEX=$(mktemp); "$DEXDUMP" "$APK" > "$DEX"
+for m in ApkInstaller:install Immersive:set ExternalMonitor:run; do
+  awk -v c="'Lapp/estudiocreativo/desktop/${m%:*};'" -v n="'${m#*:}'" \
+    '/Class descriptor/ { on = ($NF == c) } on && /^      name +:/ && $NF == n { found = 1 } END { exit !found }' "$DEX" \
+    || { echo "El APK no conserva ${m%:*}.${m#*:}: revisa las reglas de R8 en scripts/android/setup.sh"; exit 1; }
+done
+rm -f "$DEX"
+
 mkdir -p dist/android
 cp "$APK" dist/android/estudio-creativo-android.apk
 SHA=$(sha256sum dist/android/estudio-creativo-android.apk | cut -d' ' -f1)

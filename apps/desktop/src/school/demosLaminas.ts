@@ -303,7 +303,8 @@ const catDemo = demo(
       (p) => [p.oval(210, 142, 70, 68), p.oval(262, 268, 100, 92), p.oval(455, 372, 122, 88)],
     ),
   ],
-  plate(estampa, 1000, 647).art,
+  G.art,
+  { other: { art: plate(estampa, 1000, 647).art, credit: creditLine("gatos-estampa.jpg") } },
 );
 
 export const DEMOS_LAMINAS: Record<string, Demo> = {

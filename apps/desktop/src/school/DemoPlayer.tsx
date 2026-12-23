@@ -11,13 +11,16 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
   const [playing, setPlaying] = useState(() => !reducedMotion());
   const [final, setFinal] = useState(false);
   const [zones, setZones] = useState(false);
+  const [other, setOther] = useState(false);
   useEffect(() => {
     if (!playing || final) return;
     if (step >= n - 1) return setPlaying(false);
     const id = setTimeout(() => setStep((s) => s + 1), 2600);
     return () => clearTimeout(id);
   }, [playing, step, final, n]);
+  const extra = other ? demo.other : undefined;
   const go = (s: number) => {
+    setOther(false);
     setPlaying(false);
     setFinal(false);
     setStep(s);
@@ -27,10 +30,14 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
   const shown = demo.swap ? all.slice(-1) : all;
   return (
     <div className="school-demo" data-testid="demo">
-      <svg viewBox="0 0 320 220" role="img" aria-label={final ? "Ejemplo terminado" : demo.stages[step].t}>
-        {final && demo.art ? <g dangerouslySetInnerHTML={{ __html: demo.art }} /> : null}
+      <svg viewBox="0 0 320 220" role="img" aria-label={extra ? "Otro ejemplo" : final ? "Ejemplo terminado" : demo.stages[step].t}>
+        {extra ? (
+          <g dangerouslySetInnerHTML={{ __html: extra.art }} />
+        ) : final && demo.art ? (
+          <g dangerouslySetInnerHTML={{ __html: demo.art }} />
+        ) : null}
         {final && zones && demo.zones ? <g data-testid="demo-zones-art" dangerouslySetInnerHTML={{ __html: demo.zones }} /> : null}
-        {(final && demo.art ? [] : shown).map((s, i) => (
+        {(extra || (final && demo.art) ? [] : shown).map((s, i) => (
           <StageArt
             key={`${i}-${!final && i === step ? step : "done"}`}
             stage={s}
@@ -41,7 +48,9 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
         ))}
       </svg>
       <p className="school-demo-text" aria-live="polite">
-        {final ? (
+        {extra ? (
+          <b>Otro ejemplo: fíjate en el pelaje y el volumen.</b>
+        ) : final ? (
           <b>Ejemplo terminado: compara con el tuyo.</b>
         ) : (
           <>
@@ -52,7 +61,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
           </>
         )}
       </p>
-      {demo.credit && <p className="school-credit">{demo.credit}</p>}
+      {demo.credit && <p className="school-credit">{extra ? extra.credit : demo.credit}</p>}
       <div className="row">
         <button className="btn sm" disabled={!final && step === 0} onClick={() => go(final ? n - 1 : step - 1)} data-testid="demo-prev">
           Anterior
@@ -63,6 +72,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
         <button
           className="btn sm"
           onClick={() => {
+            setOther(false);
             setFinal(false);
             setStep(0);
             setPlaying(true);
@@ -72,16 +82,31 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
           Reproducir
         </button>
         <button
-          className={"btn sm" + (final ? " primary" : "")}
-          aria-pressed={final}
+          className={"btn sm" + (final && !other ? " primary" : "")}
+          aria-pressed={final && !other}
           onClick={() => {
             setPlaying(false);
-            setFinal(!final);
+            setOther(false);
+            setFinal(other || !final);
           }}
           data-testid="demo-final"
         >
           Ejemplo terminado
         </button>
+        {demo.other && (
+          <button
+            className={"btn sm" + (other ? " primary" : "")}
+            aria-pressed={other}
+            onClick={() => {
+              setPlaying(false);
+              setFinal(true);
+              setOther(!other);
+            }}
+            data-testid="demo-other"
+          >
+            Otro ejemplo
+          </button>
+        )}
         {final && demo.zones && (
           <button
             className={"btn sm" + (zones ? " primary" : "")}

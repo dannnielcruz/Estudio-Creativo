@@ -64,6 +64,8 @@ describe("buscador inteligente", () => {
     ["portada de reel recorte", "perfil.reel"],
     ["programar mis publicaciones por fecha", "calendario.abrir"],
     ["que me avise para publicar", "calendario.recordatorio"],
+    ["subtitulos que se iluminan palabra por palabra", "reel.subtitulos"],
+    ["cortar al ritmo de la musica", "reel.golpes"],
     ["pie de foto y hashtags", "carrusel.texto"],
     ["elemento continuo entre diapositivas", "carrusel.cruzar"],
     ["descargar diapositivas numeradas en zip", "carrusel.exportar"],

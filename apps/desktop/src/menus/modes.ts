@@ -1,3 +1,4 @@
+import { cutOnBeats, setReelFormat, zoomClip } from "../video/reelActions";
 import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
@@ -60,6 +61,10 @@ function videoMenus(): MenuDef[] {
       { label: "Cortar en el cabezal", keys: "s", run: splitAtPlayhead }, { label: "Duplicar", keys: "mod+d", run: duplicateSelected }, { label: "Congelar fotograma (2 s)", keys: "f", run: () => void freezeAtPlayhead() },
       { label: "Borrar", keys: "del", run: () => deleteSelected(false) }, { label: "Borrar y cerrar el hueco", keys: "shift+del", run: () => deleteSelected(true) }, "sep",
       { label: "Poner o quitar marcador", keys: "m", run: toggleMarker },
+    ] },
+    { id: "reel", label: "Reel", icon: "phone", items: [
+      { label: "Lienzo vertical 9:16", run: setReelFormat }, { label: "Punch-in en el cabezal", keys: "p", run: () => zoomClip("golpe") },
+      { label: "Cortar video en los golpes", keys: "b", run: () => cutOnBeats(1) }, { label: "Stickers", run: () => v().set({ panel: "stickers" }) },
     ] },
     { id: "play", label: "Reproducción", icon: "play", items: [
       { label: "Reproducir / pausar", keys: "space", run: transport.toggle }, { label: "Atrás (más rápido al repetir)", keys: "j", run: transport.backward },

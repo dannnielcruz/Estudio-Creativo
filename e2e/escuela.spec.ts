@@ -104,7 +104,7 @@ test.describe("escuela: cursos de medios", () => {
     await boot(page);
     await start(page, "video-titulos");
     await expect(page.getByTestId("teacher-say")).toContainText("Títulos");
-    await page.getByRole("tab", { name: "Títulos" }).click();
+    await page.getByRole("tab", { name: "Títulos", exact: true }).click();
     await page.getByText("Título grande").first().click();
     await expect(page.getByTestId("teacher-say")).toContainText("segundo título", { timeout: 5000 });
   });

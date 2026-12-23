@@ -5,7 +5,7 @@ import { useTouchGestures } from "../touch/gestures";
 import { openCtxAt } from "../touch/ctxMenu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
+  clipBeatTimes, clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
   type VClip, type VTrack, type VideoProject,
 } from "@estudio/document";
 import type { TimelineMarker } from "@estudio/document";
@@ -61,9 +61,10 @@ function ClipView({ clip, track, project, pps, selected, razor, onDown }: ClipPr
     <div className={cls} style={style} data-clip={clip.id} data-testid="clip" title={`${clip.name} · ${formatDuration(clip.duration)}`}
       onPointerDown={(e) => onDown(e, "move")}>
       {m && (m.kind === "audio" || m.hasAudio) && width > 8 && <Wave mediaId={m.id} from={clip.in} duration={clip.duration} width={width} height={m.kind === "audio" ? h : Math.round(h * 0.38)} />}
-      {clip.transition && <div className="clip-tr" style={{ width: clip.transition.duration * pps }} title="Transición"><Icon name={clip.transition.type === "dissolve" ? "dissolve" : clip.transition.type === "wipe" ? "wipe" : "slide"} size={12} /></div>}
+      {clip.transition && <div className="clip-tr" style={{ width: clip.transition.duration * pps }} title="Transición"><Icon name={clip.transition.type === "wipe" || clip.transition.type === "slide" ? clip.transition.type : "dissolve"} size={12} /></div>}
       {clip.fadeIn > 0 && <svg className="clip-fade in" width={clip.fadeIn * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 0,10" /></svg>}
       {clip.fadeOut > 0 && <svg className="clip-fade out" width={clip.fadeOut * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 10,10" /></svg>}
+      {clipBeatTimes(clip).map((t) => <i key={t} className="clip-beat" style={{ left: (t - clip.start) * pps }} />)}
       <div className="clip-label"><span>{clip.name}</span>{missing && <b> · falta el archivo</b>}</div>
       <i className="handle l" onPointerDown={(e) => { e.stopPropagation(); onDown(e, "start"); }} />
       <i className="handle r" onPointerDown={(e) => { e.stopPropagation(); onDown(e, "end"); }} />

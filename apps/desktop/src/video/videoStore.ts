@@ -10,7 +10,7 @@ import { Player } from "./engine";
 import { importMediaFile, kindOfFile } from "./mediaStore";
 
 export type VideoTool = "select" | "razor";
-export type VideoPanel = "media" | "titles" | "transitions" | "subs";
+export type VideoPanel = "media" | "titles" | "transitions" | "subs" | "stickers";
 
 interface VideoUi {
   time: number; playing: boolean;
@@ -18,11 +18,13 @@ interface VideoUi {
   tool: VideoTool; snap: boolean; pps: number; panel: VideoPanel;
   missing: string[]; importing: number;
   exportOpen: boolean;
+  /** Guía de zonas seguras sobre la vista previa (id de formato social); "" = sin guía. No se exporta. */
+  guides: string;
   set(p: Partial<Omit<VideoUi, "set">>): void;
 }
 
 export const useVideo = create<VideoUi>((set) => ({
-  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false,
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "",
   set: (p) => set(p),
 }));
 

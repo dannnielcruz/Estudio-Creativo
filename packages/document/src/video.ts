@@ -5,6 +5,7 @@ import type { BlendMode } from "./types";
 import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
 import { sanitizeStabilize } from "./stabilize";
+import { projectBeats, sanitizeBeats, sanitizeCaption, sanitizeEnter, sanitizeLoop, type CaptionStyle, type ClipEnter, type LoopType } from "./reel";
 
 /**
  * Modelo de Video: medios, pistas y clips sobre una línea de tiempo en segundos.
@@ -29,8 +30,8 @@ export interface MediaItem {
   thumb?: string;
 }
 
-export type VTransitionType = "dissolve" | "wipe" | "slide";
-export const TRANSITION_TYPES: VTransitionType[] = ["dissolve", "wipe", "slide"];
+export type VTransitionType = "dissolve" | "wipe" | "slide" | "zoom" | "flash" | "giro" | "cortina" | "iris";
+export const TRANSITION_TYPES: VTransitionType[] = ["dissolve", "wipe", "slide", "zoom", "flash", "giro", "cortina", "iris"];
 
 /** Transición de entrada: el clip se solapa con el anterior de su pista durante `duration` segundos. */
 export interface VTransition { type: VTransitionType; duration: number }
@@ -105,6 +106,13 @@ export interface VClip {
   title?: TitleStyle;
   /** Tiempos por palabra de un subtítulo (solo clips de título). */
   words?: ClipWord[];
+  /** Cómo se animan las palabras de un título (ADR 0065). */
+  caption?: CaptionStyle;
+  /** Animación de entrada y movimiento en bucle. */
+  enter?: ClipEnter;
+  loop?: LoopType;
+  /** Golpes de la música: segundos dentro del medio fuente (se mueven con el clip). */
+  beats?: number[];
   /** Animación del clip. Ausente = valores fijos. */
   keys?: ClipKeys;
 }
@@ -501,8 +509,25 @@ export function splitClip(v: VideoProject, id: string, t: number): { video: Vide
   if (c.words) right.words = cropWords(c.words, cut - c.start, c.duration);
   const rk = cropKeys(c, cut - c.start, c.duration); if (rk) right.keys = rk; else delete right.keys;
   delete right.transition;
+  delete right.enter;
   const clips = f.track.clips.flatMap((x) => (x.id === id ? [left, right] : [x]));
   return { video: normalizeAll(mapTrack(v, f.track.id, (tr) => ({ ...tr, clips }))), newId: right.id };
+}
+
+/** Corta los clips de video en los golpes de la música, uno de cada `every`. Sin `ids`, todos los clips de video desbloqueados. */
+export function cutAtBeats(v: VideoProject, every = 1, ids: string[] = []): { video: VideoProject; cuts: number } {
+  const beats = projectBeats(v).filter((_, i) => i % Math.max(1, Math.round(every)) === 0);
+  const targets = v.tracks.filter((t) => t.kind === "video" && !t.locked && !t.subtitles)
+    .flatMap((t) => t.clips.filter((c) => c.kind === "media" && (!ids.length || ids.includes(c.id))));
+  let video = v, cuts = 0;
+  for (const c of targets) {
+    let id = c.id;
+    for (const t of beats) {
+      const r = splitClip(video, id, t);
+      if (r.newId) { video = r.video; id = r.newId; cuts++; }
+    }
+  }
+  return { video, cuts };
 }
 
 /** Recorta un borde del clip hasta `t`, respetando vecinos y el largo del medio. */
@@ -590,7 +615,7 @@ export function updateTrack(v: VideoProject, id: string, patch: Partial<VTrack>)
 
 /** Tiempos a los que conviene "pegarse": inicio, cabezal y bordes de todos los clips (menos los excluidos). */
 export function snapPoints(v: VideoProject, playhead: number, exclude: string[] = []): number[] {
-  const pts = new Set<number>([0, round3(playhead)]);
+  const pts = new Set<number>([0, round3(playhead), ...projectBeats(v, exclude), ...(v.markers ?? []).map((m) => round3(m.t))]);
   for (const t of v.tracks) for (const c of t.clips) { if (exclude.includes(c.id)) continue; pts.add(round3(c.start)); pts.add(round3(clipEnd(c))); }
   return [...pts].sort((a, b) => a - b);
 }
@@ -755,7 +780,9 @@ export function frameAt(v: VideoProject, t: number): FrameItem[] {
       if (t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
       const progress = transitionProgress(clip, t);
       let alpha = clipValue(clip, "opacity", t) * fadeEnvelope(clip, t);
-      if (progress !== null && clip.transition!.type === "dissolve") alpha *= progress;
+      const kind = progress !== null ? clip.transition!.type : null;
+      if (kind === "dissolve" || kind === "zoom" || kind === "giro") alpha *= progress!;
+      else if (kind === "flash" && progress! < 0.5) alpha = 0;
       out.push({ track, clip, sourceTime: clipSourceTime(clip, t), alpha, xform: { x: clipValue(clip, "x", t), y: clipValue(clip, "y", t), scale: clipValue(clip, "scale", t), rotation: clipValue(clip, "rotation", t) }, transition: progress !== null ? { type: clip.transition!.type, progress } : null });
     }
   }
@@ -799,7 +826,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), words: c.kind === "title" ? sanitizeWords(c.words) : undefined,
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), words: c.kind === "title" ? sanitizeWords(c.words) : undefined, caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined,
       })),
     }))
     : base.tracks;

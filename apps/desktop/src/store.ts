@@ -99,6 +99,8 @@ interface AppState {
   toast(text: string, kind?: Toast["kind"]): void;
 
   newProject(o: { name: string; width: number; height: number; background: string | null }, ws?: WorkspaceId): void;
+  /** Abre como proyecto nuevo un documento ya preparado (ajustes del diálogo «Crear proyecto»). */
+  startProject(doc: StudioDocument, ws?: WorkspaceId): void;
   openDocument(doc: StudioDocument, ws?: WorkspaceId, readOnly?: AppState["readOnly"]): Promise<void>;
   /** Abre bytes de un `.estudio` (paquete o JSON heredado). Lo usan el selector, el arrastre y el doble clic de Tauri. */
   openProjectBytes(bytes: Uint8Array): Promise<void>;
@@ -288,9 +290,9 @@ export const useApp = create<AppState>((set, get) => {
       setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 3500);
     },
 
-    newProject(o, ws) {
+    newProject(o, ws) { get().startProject(createDocument(o), ws); },
+    startProject(doc, ws) {
       if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
-      const doc = createDocument(o);
       if (get().doc) void get().flush(); // el anterior queda guardado en su pestaña
       adoptTab(doc);
       pinDocument(doc);

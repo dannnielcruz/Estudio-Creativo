@@ -1,3 +1,4 @@
+import { normalizeSetup } from "../setup";
 import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
@@ -388,6 +389,8 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     if (list.length) doc.symbols = list;
   }
   if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
+  const setup = normalizeSetup(d.setup);
+  if (setup) doc.setup = setup;
   for (const slice of SPACE_SLICES) {
     const s = d[slice.key];
     if (s === undefined || s === null) continue;

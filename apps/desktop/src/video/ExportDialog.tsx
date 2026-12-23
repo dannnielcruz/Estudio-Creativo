@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { getVideo, projectDuration, formatDuration } from "@estudio/document";
+import { fpsLabel, getVideo, projectDuration, formatDuration } from "@estudio/document";
 import { useApp } from "../store";
 import { saveFile } from "../platform";
 import { ExportCancelled, exportVideo, type ExportResult } from "./export";
@@ -37,7 +37,7 @@ export function ExportDialog() {
         <h2>Exportar video</h2>
         {dur <= 0 ? <p className="empty">La línea de tiempo está vacía. Añade clips para poder exportar.</p> : (
           <>
-            <div className="vid-facts"><div><span>Duración</span><b>{formatDuration(dur)}</b></div><div><span>Fotogramas</span><b>{v.fps} fps</b></div><div><span>Formato</span><b>{audioOnly ? "WAV (audio)" : "MP4 (H.264)"}</b></div></div>
+            <div className="vid-facts"><div><span>Duración</span><b>{formatDuration(dur)}</b></div><div><span>Fotogramas</span><b>{fpsLabel(v.fps)} fps</b></div><div><span>Formato</span><b>{audioOnly ? "WAV (audio)" : "MP4 (H.264)"}</b></div></div>
             <label className="opt-line"><span>Tamaño</span><select value={h} disabled={state === "working" || audioOnly} onChange={(e) => setH(+e.target.value)} data-testid="export-size">{SIZES.map((s) => <option key={s.h} value={s.h}>{s.label}</option>)}</select></label>
             <label className="opt-line"><span>Calidad</span><div className="seg sm">{QUALITIES.map((o) => <button key={o.id} className={q === o.id ? "on" : ""} disabled={state === "working"} onClick={() => setQ(o.id)}>{o.label}</button>)}</div></label>
             <label className="opt-line"><span>Tasa de video</span><select value={mbps} disabled={state === "working" || audioOnly} onChange={(e) => setMbps(+e.target.value)} data-testid="export-bitrate"><option value={0}>Automática (según la calidad)</option>{[2, 5, 8, 12, 20, 35, 50].map((m) => <option key={m} value={m}>{m} Mbps</option>)}</select></label>

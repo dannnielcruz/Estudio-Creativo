@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fxChains } from "./audioFx";
-import {
+import { VIDEO_FPS, fpsLabel,
   BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
   setAdjustment, shakeAmount, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
@@ -276,7 +276,7 @@ export function Inspector() {
           <div><span>Clips</span><b>{v.tracks.reduce((n, t) => n + t.clips.length, 0)}</b></div>
         </div>
         <label className="opt-line"><span>Fotogramas por segundo</span>
-          <select value={v.fps} onChange={(e) => setFps(+e.target.value)} data-testid="fps">{[24, 25, 30, 50, 60].map((n) => <option key={n} value={n}>{n} fps</option>)}</select></label>
+          <select value={v.fps} onChange={(e) => setFps(+e.target.value)} data-testid="fps">{VIDEO_FPS.map((n) => <option key={n} value={n}>{fpsLabel(n)} fps</option>)}{!VIDEO_FPS.includes(v.fps) && <option value={v.fps}>{fpsLabel(v.fps)} fps</option>}</select></label>
         <p className="empty">Selecciona un clip en la línea de tiempo para ajustar su posición, audio, color o título.</p>
       </Section>
     );

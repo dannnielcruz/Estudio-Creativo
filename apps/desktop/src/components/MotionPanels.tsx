@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
+import { formatTimecode, fpsLabel, VIDEO_FPS,
   EASE_PRESETS, MATTE_MODES, MOTION_PRESETS, PROPS, activeComp, addComposition, applyMotionPreset, clearLayerAnim, duplicateComposition,
   findKeyframe, getMotion, isAnimated, isAncestor, numAt, propsFor, removeComposition, setActiveComp, setKeyframeEase,
   setKeyframeValue, setLayerAnim, setMatte, setParent, setPropValue, toggleAnimated, toggleKeyframe, updateComposition, valueAt,
@@ -40,11 +40,7 @@ export function NumField({ value, onCommit, step = 1, min, max, width = 64, suff
   );
 }
 
-const fmtTime = (t: number, fps: number) => {
-  const f = Math.round(t * fps); const s = Math.floor(f / fps);
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}:${String(f % fps).padStart(2, "0")}`;
-};
-export { fmtTime };
+export { formatTimecode as fmtTime };
 
 const layerColor = (l: Layer): string => {
   if (l.kind === "text") return l.color;
@@ -72,8 +68,8 @@ export function CompositionSection() {
         </label>
         <label className="opt-line"><span>Fotogramas por segundo</span>
           <select value={c.fps} onChange={(e) => commit("Cambiar fps", (d) => updateComposition(d, c.id, { fps: +e.target.value }))}>
-            {[12, 15, 24, 25, 30, 50, 60].map((f) => <option key={f} value={f}>{f} fps</option>)}
-            {![12, 15, 24, 25, 30, 50, 60].includes(c.fps) && <option value={c.fps}>{c.fps} fps</option>}
+            {[12, 15, ...VIDEO_FPS].map((f) => <option key={f} value={f}>{fpsLabel(f)} fps</option>)}
+            {![12, 15, ...VIDEO_FPS].includes(c.fps) && <option value={c.fps}>{fpsLabel(c.fps)} fps</option>}
           </select>
         </label>
         <label className="opt-line"><span>Duración</span>

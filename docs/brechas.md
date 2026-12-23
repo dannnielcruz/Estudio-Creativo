@@ -60,3 +60,13 @@ Un PR pequeño por bloque, con E2E del flujo, docs al día y fusión con CI y E2
 - [x] Bloque 25 — Video: modo de mezcla, recorte, croma y marcadores de clip (`.estudio` v24, ADR 0029; `docs/paridad.md` W1). Pendiente W1: congelar fotograma e invertir clip
 - [x] Bloque 26 — Motion: recortar trazo y oscilación (`.estudio` v25, ADR 0030; `docs/paridad.md` A1). Lottie avisa de que no los exporta
 - [x] Bloque 27 — UI: guías inteligentes (imán a bordes y centros de otros objetos al mover y redimensionar, `ui/snap.ts`; `docs/paridad.md` U1). Sin cambios de formato
+
+## Ajustes de proyecto que quedaron fuera (2026-12-23)
+
+No se ofrecen en «Crear proyecto» porque hoy no tendrían efecto. Los costos son estimaciones de tamaño, sin medir.
+
+| Hueco                                                  | Qué falta                                                                                                                                                                    | Costo estimado                                      |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Color de 16 bits por canal                             | Todo el dibujo pasa por `canvas` 2D de 8 bits. Haría falta un motor propio de píxeles (WebGL2 o `float16`) para pintura, filtros, máscaras, ajustes, guardado y exportación. | Muy grande (XL): varias semanas y cambia el formato |
+| Perfil de color por documento (Display P3, Adobe RGB…) | Lienzos en `display-p3`, conversión al importar, perfil incrustado al exportar y guardado por proyecto. Hoy solo se usa un `.icc` de CMYK para toda la app.                  | Grande (L); Display P3 solo, mediano (M)            |
+| Proporción de píxel no cuadrada (anamórfico)           | Escalar vista, máscaras de video, exportación y medidas de clips con la proporción. Solo afecta a Video y Motion.                                                            | Mediano (M)                                         |

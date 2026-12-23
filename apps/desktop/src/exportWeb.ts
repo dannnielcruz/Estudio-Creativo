@@ -5,6 +5,7 @@ import { exportSelectedFrame } from "./uiActions";
 import type { StudioDocument } from "@estudio/document";
 import { clampQuality, encodeCanvas, type WebFormat } from "./encodeImage";
 export type { WebFormat };
+import { withDensity } from "./density";
 
 export interface WebExportOptions { format: WebFormat; /** 1..100 */ quality: number; /** 10..400 (%) */ scalePct: number }
 
@@ -32,7 +33,9 @@ export async function exportForWeb(o: WebExportOptions): Promise<void> {
   const st = useApp.getState(); const doc = st.doc; if (!doc) return;
   if (st.workspace === "ui" && doc.ui) { await exportSelectedFrame(o.format, { scale: clampScale(o.scalePct) / 100, quality: o.quality }); return; }
   try {
-    const blob = await encodeCanvas(await renderForWeb(doc, o), o.format, o.quality);
+    // Al escalar, la resolución escala igual: el tamaño impreso no cambia.
+    const dpi = doc.setup?.dpi ? (doc.setup.dpi * clampScale(o.scalePct)) / 100 : undefined;
+    const blob = await withDensity(await encodeCanvas(await renderForWeb(doc, o), o.format, o.quality), dpi);
     const sc = clampScale(o.scalePct);
     const name = `${doc.name}${sc !== 100 ? `@${sc}%` : ""}`;
     if (await saveFile({ blob, defaultName: `${name}.${o.format}`, filterName: o.format.toUpperCase(), extensions: [o.format] }))

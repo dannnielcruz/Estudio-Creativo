@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from "react";
+import { useApp } from "../store";
+import { api, canPublish, expiryWarning, usePublish, type NetworkStatus, type PublishError } from "./client";
+import { DISABLED_REASON, GUIDES, type Step } from "./guides";
+
+const copy = async (text: string) => {
+  try { await navigator.clipboard.writeText(text); useApp.getState().toast("Copiado", "info"); }
+  catch { useApp.getState().toast("No se pudo copiar. Selecciona el texto y cópialo.", "error"); }
+};
+
+const GuideStep = ({ step }: { step: Step }) => (
+  <li>
+    <span>{step.text}</span>
+    {[step.link, step.copy].map((v) => v && (
+      <span key={v} className="pub-copy"><code>{v}</code><button className="btn sm" onClick={() => void copy(v)}>Copiar</button></span>
+    ))}
+  </li>
+);
+
+function Connect({ net, onDone }: { net: NetworkStatus; onDone: () => void }) {
+  const [token, setToken] = useState("");
+  const [pages, setPages] = useState<{ id: string; name: string }[] | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setError("");
+    try { await fn(); } catch (e) { setError((e as PublishError).message); } finally { setBusy(false); }
+  };
+  const done = async () => { setToken(""); setSecret(""); setPages(null); await usePublish.getState().refresh(); onDone(); };
+  return (
+    <div className="pub-form">
+      {net.network === "facebook" ? <>
+        <label className="ct-area"><span>Token de acceso ampliado</span><input type="password" autoComplete="off" spellCheck={false} data-testid="pub-fb-token" value={token} onChange={(e) => { setToken(e.target.value); setPages(null); }} /></label>
+        {!pages ? <button className="btn primary" data-testid="pub-fb-pages" disabled={busy || !token.trim()} onClick={() => void run(async () => setPages(await api.facebookPages(token)))}>{busy ? "Buscando…" : "Buscar mis páginas"}</button>
+          : <div className="pub-pages" role="group" aria-label="Elige tu página">
+            {pages.map((p) => <button key={p.id} className="btn" data-testid="pub-fb-page" disabled={busy} onClick={() => void run(async () => { await api.facebookConnect(token, p.id); await done(); })}>Conectar {p.name}</button>)}
+          </div>}
+      </> : <>
+        <label className="ct-area"><span>ID de cliente</span><input type="text" autoComplete="off" spellCheck={false} data-testid="pub-yt-id" value={clientId} onChange={(e) => setClientId(e.target.value)} /></label>
+        <label className="ct-area"><span>Secreto del cliente</span><input type="password" autoComplete="off" spellCheck={false} data-testid="pub-yt-secret" value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+        <div className="pub-row">
+          <button className="btn primary" data-testid="pub-yt-connect" disabled={busy || !clientId.trim() || !secret.trim()} onClick={() => void run(async () => { await api.youtubeConnect(clientId, secret); await done(); })}>{busy ? "Esperando al navegador…" : "Conectar"}</button>
+          {busy && <button className="btn" onClick={() => void api.cancelConnect()}>Cancelar</button>}
+        </div>
+      </>}
+      {error && <p className="cal-warn" role="alert">{error}</p>}
+      <p className="hint small">Se guarda en el llavero de este equipo. No va dentro del proyecto ni sale a otro lugar que la propia red.</p>
+    </div>
+  );
+}
+
+function Network({ net }: { net: NetworkStatus }) {
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [reconnect, setReconnect] = useState(false);
+  const guide = GUIDES[net.network];
+  const warning = expiryWarning(net);
+  if (!net.enabled || !guide) return <p className="pub-off" data-testid="pub-disabled">{DISABLED_REASON[net.network]}</p>;
+  const test = async () => {
+    setBusy(true); setResult(null);
+    try { const c = await api.test(net.network); setResult({ ok: true, text: `La conexión funciona: ${c.name}.` }); }
+    catch (e) { setResult({ ok: false, text: (e as PublishError).message }); }
+    finally { setBusy(false); void usePublish.getState().refresh(); }
+  };
+  return (
+    <>
+      {warning && <p className="cal-warn" role="status" data-testid="pub-expiry">{warning}</p>}
+      {net.account && (
+        <div className="pub-account" data-testid="pub-account">
+          <strong>Conectada: {net.account.name}</strong>
+          <div className="pub-row">
+            <button className="btn primary" data-testid="pub-test" disabled={busy} onClick={() => void test()}>{busy ? "Probando…" : "Probar la conexión"}</button>
+            <button className="btn" onClick={() => setReconnect((v) => !v)}>Volver a conectar</button>
+            <button className="btn" data-testid="pub-disconnect" onClick={() => void api.disconnect(net.network).then(() => usePublish.getState().refresh())}>Desconectar</button>
+          </div>
+          {result && <p className={result.ok ? "pub-ok" : "cal-warn"} role="status" data-testid="pub-test-result">{result.text}</p>}
+        </div>
+      )}
+      {(!net.account || reconnect) && <>
+        <p>{guide.intro}</p>
+        <ol className="pub-steps" data-testid="pub-guide">{guide.steps.map((s) => <GuideStep key={s.text} step={s} />)}</ol>
+        <Connect net={net} onDone={() => { setReconnect(false); setResult(null); }} />
+      </>}
+    </>
+  );
+}
+
+export function AccountsDialog() {
+  const current = usePublish((s) => s.accounts);
+  const networks = usePublish((s) => s.networks);
+  const box = useRef<HTMLDivElement>(null);
+  const open = !!current;
+  useEffect(() => { if (open) { box.current?.focus(); void usePublish.getState().refresh(); } }, [open]);
+  if (!current) return null;
+  const close = () => { void api.cancelConnect().catch(() => undefined); usePublish.getState().close(); };
+  const net = networks.find((n) => n.network === current);
+  return (
+    <div className="modal-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="modal pub-dialog" role="dialog" aria-modal="true" aria-labelledby="pub-acc-title" data-testid="pub-accounts" tabIndex={-1} ref={box} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+        <header className="modal-head"><h2 id="pub-acc-title">Cuentas para publicar</h2><button className="btn sm" onClick={close}>Cerrar</button></header>
+        {!canPublish() ? <p>Publicar desde Estudio está disponible en la app de Mac y Windows. Aquí usa el paquete para publicar.</p> : <>
+          <div className="pub-nets" role="group" aria-label="Red">
+            {networks.map((n) => <button key={n.network} className={"btn sm" + (n.network === current ? " primary" : "") + (n.enabled ? "" : " off")} aria-pressed={n.network === current} data-testid={`pub-net-${n.network}`} onClick={() => usePublish.getState().openAccounts(n.network)}>{n.label}{n.account ? " ✓" : ""}</button>)}
+          </div>
+          <div className="pub-body">{net && <Network key={net.network} net={net} />}</div>
+        </>}
+      </div>
+    </div>
+  );
+}

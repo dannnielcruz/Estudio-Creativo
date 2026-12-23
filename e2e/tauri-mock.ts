@@ -88,6 +88,57 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             out.push({ name: nameOf(p), path: p, is_dir: false, stat: { mtime: f.mtime, size: f.bytes.length }, placeholder: false });
         return out.sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name));
       };
+      // ---- Publicar en redes (simula src-tauri/src/publish/; la lógica real se prueba con cargo test) ----
+      const pub = (w.__publish = {
+        accounts: {} as Record<string, any>,
+        sends: [] as any[],
+        staged: 0,
+        outcomes: [] as any[],
+        expiresInDays: null as number | null,
+      });
+      const publishCmd = async (cmd: string, args: any) => {
+        const nets = [
+          ["facebook", "Facebook", true],
+          ["youtube", "YouTube", true],
+          ["instagram", "Instagram", false],
+          ["linkedin", "LinkedIn", false],
+          ["tiktok", "TikTok", false],
+          ["pinterest", "Pinterest", false],
+          ["x", "X", false],
+        ] as const;
+        const connect = (n: string, id: string, name: string) => (pub.accounts[n] = { id, name, expires_at: null });
+        switch (cmd) {
+          case "publish_status":
+            return nets.map(([network, label, enabled]) => ({
+              network,
+              label,
+              enabled,
+              account: pub.accounts[network] ?? null,
+              expires_in_days: pub.accounts[network] ? pub.expiresInDays : null,
+              first_upload: !pub.sends.some((x) => x.network === network),
+            }));
+          case "publish_stage":
+            return `s${++pub.staged}`;
+          case "publish_facebook_pages":
+            return [{ id: "P1", name: "Marea Estudio" }];
+          case "publish_facebook_connect":
+            return connect("facebook", "P1", "Marea Estudio");
+          case "publish_youtube_connect":
+            return connect("youtube", "C1", "Canal de Marea");
+          case "publish_cancel_connect":
+            return null;
+          case "publish_test":
+            return pub.accounts[args.network];
+          case "publish_disconnect":
+            delete pub.accounts[args.network];
+            return null;
+          case "publish_send": {
+            pub.sends.push(args);
+            return pub.outcomes.shift() ?? { kind: "published", url: "https://example.com/publicacion", already: false };
+          }
+        }
+      };
+
       // ---- Cuentas de nube (simula src-tauri/src/accounts.rs y remote.rs) ----
       const providers = remote.providers ?? [];
       const accounts: any[] = [...(remote.accounts ?? [])];
@@ -222,6 +273,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       const invoke = async (cmd: string, args: any, opts?: { headers?: Record<string, string> }) => {
         w.__fs.calls.push(cmd);
         if (/^(accounts_|account_|remote_)/.test(cmd)) return remoteCmd(cmd, args, opts?.headers ?? {});
+        if (cmd.startsWith("publish_")) return publishCmd(cmd, args);
         switch (cmd) {
           case "cloud_folders":
             return folders;

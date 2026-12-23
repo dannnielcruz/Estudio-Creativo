@@ -10,6 +10,7 @@ import { useContent } from "./contentStore";
 import { KIND_LABEL, Media } from "./ProfileView";
 import { importPosts } from "./profileActions";
 import { noticeTarget, type NoticeTarget } from "./notify";
+import { canPublish, expiryWarning, usePublish } from "../publish/client";
 import { DEFAULT_TIME, exportIcs, exportPackage, scheduleDraftOn, scheduleOn, today, unscheduleSelected } from "./calendarActions";
 
 export const STATUS_LABEL: Record<PostStatus, string> = { borrador: "Borrador", lista: "Lista", programada: "Programada", publicada: "Publicada" };
@@ -146,6 +147,9 @@ export function CalendarRight() {
   const preview = useApp((s) => s.preview); const endPreview = useApp((s) => s.endPreview);
   const { postId, calDay } = useContent();
   const now = useNow();
+  const networks = usePublish((s) => s.networks);
+  const warnings = networks.flatMap((n) => expiryWarning(n) ?? []);
+  useEffect(() => { void usePublish.getState().refresh(); }, []);
   const post = visiblePosts(doc).find((p) => p.id === postId);
   const text = post ? postText(doc, post) : null;
   const patch = (label: string, p: Partial<ProfilePost>) => commit(label, (d) => updateProfilePost(d, post!.id, p));
@@ -180,7 +184,8 @@ export function CalendarRight() {
             </>}
             <label className="ct-area"><span>Texto de la publicación</span><textarea rows={4} maxLength={2200} value={text.caption} data-testid="cal-caption" onChange={(e) => preview((d) => setPostText(d, post.id, { caption: e.target.value }))} onBlur={() => endPreview("Texto de la publicación")} /></label>
             <label className="ct-area"><span>Hashtags</span><input type="text" maxLength={600} value={text.hashtags} data-testid="cal-hashtags" onChange={(e) => preview((d) => setPostText(d, post.id, { hashtags: e.target.value }))} onBlur={() => endPreview("Hashtags")} /></label>
-            <button className="btn primary ct-wide" data-testid="cal-package" onClick={() => void exportPackage(post.id)}><Icon name="download" size={16} />Exportar paquete para publicar</button>
+            {canPublish() && post.status !== "publicada" && <button className="btn primary ct-wide" data-testid="cal-publish" onClick={() => usePublish.getState().openConfirm(post.id)}><Icon name="upload" size={16} />Publicar ahora…</button>}
+            <button className={"btn ct-wide" + (canPublish() ? "" : " primary")} data-testid="cal-package" onClick={() => void exportPackage(post.id)}><Icon name="download" size={16} />Exportar paquete para publicar</button>
             <button className="btn ct-wide" data-testid="cal-ics" disabled={!post.at} onClick={() => void exportIcs(post.id)}><Icon name="calendar" size={15} />Añadir a mi calendario (.ics)</button>
             {post.at && <button className="btn ct-wide" data-testid="cal-unschedule" onClick={unscheduleSelected}>Quitar la fecha</button>}
           </div>
@@ -188,7 +193,11 @@ export function CalendarRight() {
       </Section>
       <Section title="Todo el calendario">
         <button className="btn ct-wide" data-testid="cal-ics-all" onClick={() => void exportIcs()}><Icon name="calendar" size={15} />Exportar fechas (.ics)</button>
-        <p className="hint small">Estudio no publica en ninguna red: a la hora elegida te avisa y tú subes el paquete.</p>
+        {canPublish() ? <>
+          {warnings.map((w) => <p key={w} className="cal-warn" role="status" data-testid="pub-expiry">{w}</p>)}
+          <button className="btn ct-wide" data-testid="cal-accounts" onClick={() => usePublish.getState().openAccounts()}>Cuentas para publicar</button>
+          <p className="hint small">Nada se publica solo: a la hora elegida te avisa y tú confirmas cada publicación.</p>
+        </> : <p className="hint small">Estudio no publica desde aquí: a la hora elegida te avisa y tú subes el paquete.</p>}
       </Section>
     </aside>
   );

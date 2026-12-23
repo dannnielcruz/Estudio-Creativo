@@ -1,0 +1,92 @@
+import { expect, test, type Page } from "@playwright/test";
+import { addRectLayer, boot, createFromHome } from "./helpers";
+import { installTauriMock } from "./tauri-mock";
+
+// Publicar en redes: guía de conexión, confirmación previa y reintentos. Las redes se simulan; nada sale a internet.
+const sends = (page: Page) => page.evaluate(() => (window as any).__publish.sends);
+
+async function scheduled(page: Page) {
+  await installTauriMock(page, []);
+  const errors = await boot(page);
+  await createFromHome(page, "Contenido");
+  await addRectLayer(page);
+  await page.getByTestId("view-calendario").click();
+  await page.getByTestId("cal-draft").first().click();
+  await page.getByTestId("cal-network").selectOption("facebook");
+  await page.getByTestId("cal-caption").fill("Semana del mar");
+  await page.getByTestId("cal-caption").blur();
+  return errors;
+}
+
+async function connectFacebook(page: Page) {
+  await page.getByTestId("cal-accounts").click();
+  await page.getByTestId("pub-fb-token").fill("EAAtoken-de-prueba-largo-123456");
+  await page.getByTestId("pub-fb-pages").click();
+  await page.getByTestId("pub-fb-page").click();
+  await expect(page.getByTestId("pub-account")).toContainText("Marea Estudio");
+}
+
+test("guía, conexión, prueba y confirmación antes de publicar en Facebook", async ({ page }) => {
+  const errors = await scheduled(page);
+  await page.getByTestId("cal-accounts").click();
+  await expect(page.getByTestId("pub-guide")).toContainText("política de privacidad");
+  await page.getByTestId("pub-net-x").click();
+  await expect(page.getByTestId("pub-disabled")).toContainText("cobra");
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await connectFacebook(page);
+  await page.getByTestId("pub-test").click();
+  await expect(page.getByTestId("pub-test-result")).toContainText("funciona");
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+
+  await page.getByTestId("cal-publish").click();
+  await expect(page.getByTestId("pub-summary")).toContainText("Marea Estudio");
+  await expect(page.getByTestId("pub-summary")).toContainText("Cualquier persona");
+  await expect(page.getByTestId("pub-media").locator("img")).toHaveCount(1);
+  await expect(page.getByTestId("pub-message")).toHaveValue("Semana del mar");
+  expect(await sends(page)).toHaveLength(0);
+  await page.getByTestId("pub-send").click();
+  await expect(page.getByTestId("pub-done")).toContainText("Publicada en Facebook");
+  const [sent] = await sends(page);
+  expect(sent).toMatchObject({ network: "facebook", notThere: false, content: { message: "Semana del mar" } });
+  expect(sent.content.images).toHaveLength(1);
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(page.getByTestId("cal-status")).toHaveValue("publicada");
+  await expect(page.getByTestId("cal-publish")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("si no se sabe si salió, se pregunta y no se reenvía solo", async ({ page }) => {
+  await scheduled(page);
+  await connectFacebook(page);
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await page.evaluate(() =>
+    (window as any).__publish.outcomes.push({ kind: "unknown", message: "No se sabe si el intento anterior llegó a publicarse." }),
+  );
+  await page.getByTestId("cal-publish").click();
+  await page.getByTestId("pub-send").click();
+  await expect(page.getByTestId("pub-unknown")).toBeVisible();
+  expect(await sends(page)).toHaveLength(1);
+  await page.getByTestId("pub-not-there").click();
+  await expect(page.getByTestId("pub-done")).toBeVisible();
+  expect((await sends(page))[1].notThere).toBe(true);
+});
+
+test("YouTube pide video, título y público infantil, y empieza en privado", async ({ page }) => {
+  await scheduled(page);
+  await page.getByTestId("cal-accounts").click();
+  await page.getByTestId("pub-net-youtube").click();
+  await page.getByTestId("pub-yt-id").fill("cliente-de-prueba.apps.googleusercontent.com");
+  await page.getByTestId("pub-yt-secret").fill("secreto-de-prueba");
+  await page.getByTestId("pub-yt-connect").click();
+  await expect(page.getByTestId("pub-account")).toContainText("Canal de Marea");
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await page.getByTestId("cal-publish").click();
+  await expect(page.getByTestId("pub-privacy")).toHaveValue("private");
+  await expect(page.getByTestId("pub-send")).toBeDisabled();
+  await page.getByTestId("pub-video").setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("video de prueba") });
+  await expect(page.getByTestId("pub-send")).toBeDisabled();
+  await page.getByTestId("pub-kids-no").check();
+  await page.getByTestId("pub-send").click();
+  await expect(page.getByTestId("pub-done")).toBeVisible();
+  expect((await sends(page))[0].content).toMatchObject({ privacy: "private", made_for_kids: false, video: "s1" });
+});

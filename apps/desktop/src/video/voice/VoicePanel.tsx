@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CONSENT_STATEMENT, getVideo, lineClip, lineState, type LineState, type VoiceLine, type VoicePerson } from "@estudio/document";
+import { CONSENT_STATEMENT, PITCH_LIMIT, getVideo, lineClip, lineState, type LineState, type VoiceLine, type VoicePerson } from "@estudio/document";
 import { useApp } from "../../store";
 import { pickFiles } from "../../platform";
 import { Icon } from "../../components/Icon";
@@ -7,26 +7,48 @@ import { transport } from "../videoStore";
 import { voiceEngine } from "./engine";
 import { addLine, addVoice, generate, importLineAudio, moveLine, removeLine, removeVoice, setDuck, setVoiceFlag, subtitlesFromScript, updateLine, useVoice, voiceData } from "./voiceStore";
 
-const STATE: Record<LineState, string> = { vacia: "Sin audio", lista: "Lista", cambio: "Cambió", grabada: "Grabada" };
+const STATE: Record<LineState, string> = { vacia: "Sin audio", lista: "Audio generado", cambio: "Falta regenerar", grabada: "Audio importado" };
+/** En la tablet (también en DeX) no corre el motor de voz: ahí solo se importa, se escucha y se edita. */
+const onTablet = () => /Android/i.test(navigator.userAgent);
 const pickAudio = async () => (await pickFiles("audio/*,.m4a,.wav,.mp3"))[0];
 
 export function VoicePanel() {
   const doc = useApp((s) => s.doc)!; const v = getVideo(doc); const data = voiceData(doc);
-  const engine = voiceEngine();
-  const { busy, progress, error } = useVoice();
+  const tablet = onTablet();
+  const engine = tablet ? null : voiceEngine();
+  const { busy, progress, error, selected, set } = useVoice();
+  const open = data.lines.some((l) => l.id === selected) ? selected : data.lines[0]?.id;
+  const written = data.lines.some((l) => l.text.trim());
   const pending = engine ? data.lines.filter((l) => l.text.trim() && ["vacia", "cambio"].includes(lineState(v, l, engine.id))).length : 0;
   const audioTracks = v.tracks.filter((t) => t.kind === "audio");
   return (
     <div className="vid-presets voice">
-      {!engine && <p className="vid-help" data-testid="voice-unavailable">La voz generada todavía no está disponible. Mientras tanto puedes escribir el guion e importar la grabación de cada frase.</p>}
+      {!engine && <p className="vid-help" data-testid="voice-unavailable">{tablet
+        ? "La voz se genera en la Mac o en Windows. Abre aquí el mismo proyecto para escucharla y editarla, o importa la grabación de cada frase."
+        : "La voz generada todavía no está disponible. Mientras tanto puedes escribir el guion e importar la grabación de cada frase."}</p>}
       {data.lines.length > 0 && (
         <ol className="cue-list" data-testid="voice-lines">
-          {data.lines.map((l, i) => <Line key={l.id} line={l} n={i + 1} last={i === data.lines.length - 1} voices={data.voices} state={lineState(v, l, engine?.id ?? "")} start={lineClip(v, l.id)?.start} canGenerate={!!engine && !busy} busy={busy === l.id} />)}
+          {data.lines.map((l, i) => {
+            const state = lineState(v, l, voiceEngine()?.id ?? "");
+            const label = busy === l.id ? "Generando…" : STATE[state];
+            const start = lineClip(v, l.id)?.start;
+            if (l.id === open) return <Line key={l.id} line={l} n={i + 1} last={i === data.lines.length - 1} voices={data.voices} state={state} label={label} canGenerate={!!engine && !busy} />;
+            return (
+              <li key={l.id} className="cue voice-row" data-testid="voice-line">
+                <button onClick={() => { set({ selected: l.id }); if (start !== undefined) transport.goto(start); }}>
+                  <span className="cue-n">{i + 1}</span>
+                  <span className="voice-preview">{l.text.trim() || "Frase vacía"}</span>
+                  <span className="voice-meta">{data.voices.find((p) => p.id === l.voice)?.name ?? "Sin voz"} · <span data-testid="voice-state">{label}</span></span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
       <div className="subs-row">
         <button className="btn sm" data-testid="voice-add-line" onClick={addLine}><Icon name="plus" size={14} /> Frase</button>
-        {engine && <button className="btn primary sm" data-testid="voice-generate-all" disabled={!pending || !!busy} onClick={() => void generate()}>{busy ? `Generando ${progress}…` : pending ? `Generar ${pending}` : "Todo al día"}</button>}
+        {engine && (busy || pending > 0) && <button className="btn primary sm" data-testid="voice-generate-all" disabled={!!busy} onClick={() => void generate()}>{busy ? `Generando ${progress}…` : `Generar ${pending}`}</button>}
+        {engine && !busy && !pending && written && <span className="voice-done" role="status" data-testid="voice-done"><Icon name="check" size={14} /> Todo el guion tiene audio</span>}
       </div>
       {!data.lines.length && <p className="vid-help">Una frase por fila. Escribe [pausa] o [pausa 1.5] dentro del texto para hacer un silencio.</p>}
       {error && <p className="vid-help voice-error" role="alert">{error}</p>}
@@ -47,12 +69,14 @@ export function VoicePanel() {
   );
 }
 
-function Line({ line, n, last, voices, state, start, canGenerate, busy }: { line: VoiceLine; n: number; last: boolean; voices: VoicePerson[]; state: LineState; start?: number; canGenerate: boolean; busy: boolean }) {
+function Line({ line, n, last, voices, state, label, canGenerate }: { line: VoiceLine; n: number; last: boolean; voices: VoicePerson[]; state: LineState; label: string; canGenerate: boolean }) {
+  const start = lineClip(getVideo(useApp.getState().doc!), line.id)?.start;
+  const recorded = state === "grabada";
   return (
-    <li className="cue" data-testid="voice-line">
+    <li className="cue" data-testid="voice-line" aria-current="true">
       <div className="cue-head">
         <button className="cue-n" title="Ir a esta frase" disabled={start === undefined} onClick={() => start !== undefined && transport.goto(start)}>{n}</button>
-        <span className="voice-state" data-testid="voice-state">{busy ? "Generando…" : STATE[state]}</span>
+        <span className="voice-state" data-testid="voice-state">{label}</span>
         <button className="vbtn sm" title="Subir" disabled={n === 1} onClick={() => moveLine(line.id, -1)}><Icon name="up" size={14} /></button>
         <button className="vbtn sm" title="Bajar" disabled={last} onClick={() => moveLine(line.id, 1)}><Icon name="down" size={14} /></button>
         <button className="vbtn sm" title="Borrar la frase y su audio" onClick={() => removeLine(line.id)}><Icon name="trash" size={14} /></button>
@@ -66,7 +90,9 @@ function Line({ line, n, last, voices, state, start, canGenerate, busy }: { line
           {voices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
-      <label className="opt-line"><span>Velocidad</span><input type="range" min={0.8} max={1.3} step={0.05} defaultValue={line.speed} key={line.speed} data-testid="voice-speed" onPointerUp={(e) => updateLine(line.id, { speed: +e.currentTarget.value })} onKeyUp={(e) => updateLine(line.id, { speed: +e.currentTarget.value })} /><b>{line.speed.toFixed(2)}×</b></label>
+      <label className="opt-line"><span>Velocidad</span><input type="range" min={0.8} max={1.3} step={0.05} defaultValue={line.speed} key={line.speed} disabled={recorded} data-testid="voice-speed" onPointerUp={(e) => updateLine(line.id, { speed: +e.currentTarget.value })} onKeyUp={(e) => updateLine(line.id, { speed: +e.currentTarget.value })} /><b>{line.speed.toFixed(2)}×</b></label>
+      <label className="opt-line"><span>Tono</span><input type="range" min={-PITCH_LIMIT} max={PITCH_LIMIT} step={0.5} defaultValue={line.pitch} key={line.pitch} disabled={recorded} data-testid="voice-pitch" onPointerUp={(e) => updateLine(line.id, { pitch: +e.currentTarget.value })} onKeyUp={(e) => updateLine(line.id, { pitch: +e.currentTarget.value })} /><b>{line.pitch > 0 ? "+" : ""}{line.pitch}</b></label>
+      {recorded && <p className="vid-help">La velocidad y el tono solo cambian en la voz generada.</p>}
       <label className="opt-line"><span>Pausa después</span><input type="number" min={0} max={10} step={0.1} key={line.pauseAfter} defaultValue={line.pauseAfter} data-testid="voice-pause" onBlur={(e) => { const p = Math.max(0, +e.target.value || 0); if (p !== line.pauseAfter) updateLine(line.id, { pauseAfter: p }); }} /><b>s</b></label>
       <div className="subs-row">
         {canGenerate && <button className="btn sm" data-testid="voice-generate" disabled={!line.text.trim()} onClick={() => void generate(line.id)}>{state === "vacia" ? "Generar" : "Regenerar"}</button>}

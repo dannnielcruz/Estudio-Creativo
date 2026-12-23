@@ -6,7 +6,7 @@ import type { Speech } from "@estudio/document";
  */
 export interface VoiceEngine {
   id: string;
-  generate(text: string, opts: { voice: string; speed: number; pitch: number; referenceMediaId?: string }): Promise<Speech>;
+  generate(text: string, opts: { voice: string; speed: number; referenceMediaId?: string }): Promise<Speech>;
 }
 
 export const voiceEngine = (): VoiceEngine | null => (import.meta.env.DEV ? ((window as any).__voiceEngine ?? null) : null);

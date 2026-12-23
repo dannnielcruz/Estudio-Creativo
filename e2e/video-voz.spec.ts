@@ -58,14 +58,20 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
   expect(s.clips.every((c) => c.cloned)).toBe(true);
   expect(s.duck).toBe(12);
 
+  // Solo la frase elegida se abre; las demás son una fila. La pista de voz queda a la vista.
+  await expect(page.locator('[data-testid="voice-text"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="voice-done"]')).toBeVisible();
+  await expect(page.locator('.tl-row[data-track="Voz"] .tl-head')).toBeInViewport({ ratio: 1 });
+
   // Cambiar una frase regenera solo esa.
+  await lines.nth(0).locator("button").first().click();
   await lines.nth(0).locator('[data-testid="voice-text"]').fill("Qué tal");
   await lines.nth(0).locator('[data-testid="voice-text"]').blur();
-  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Cambió");
+  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Falta regenerar");
   const before = s.clips.map((c) => c.mediaId);
   await page.click('[data-testid="voice-generate-all"]');
   await expect.poll(async () => (await state(page)).calls.length).toBe(5);
-  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Lista");
+  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Audio generado");
   s = await state(page);
   expect(s.clips.map((c) => c.mediaId).filter((id) => before.includes(id))).toHaveLength(2);
 
@@ -74,6 +80,15 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
   await lines.nth(0).locator('[data-testid="voice-pause"]').blur();
   await expect.poll(async () => (await state(page)).clips.map((c) => c.start)).toEqual([0, 3, 6.4]);
   expect((await state(page)).calls.length).toBe(5);
+
+  // El tono pide regenerar solo esa frase y no cambia la duración.
+  const pitch = lines.nth(0).locator('[data-testid="voice-pitch"]'), box = (await pitch.boundingBox())!;
+  await pitch.click({ position: { x: box.width - 2, y: box.height / 2 } });
+  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Falta regenerar");
+  await page.click('[data-testid="voice-generate-all"]');
+  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Audio generado");
+  expect((await state(page)).calls.length).toBe(6);
+  expect((await state(page)).clips[0].duration).toBe(1);
 
   // El aviso de contenido generado con IA aparece al exportar.
   await page.click('[data-testid="voice-subtitles"]');
@@ -97,7 +112,26 @@ test("Video: sin motor de voz se escribe el guion y se importa la grabación", a
   const chooser = page.waitForEvent("filechooser");
   await page.click('[data-testid="voice-import"]');
   await (await chooser).setFiles({ name: "toma1.wav", mimeType: "audio/wav", buffer: wav(1.5) });
-  await expect(page.locator('[data-testid="voice-state"]')).toHaveText("Grabada");
+  await expect(page.locator('[data-testid="voice-state"]')).toHaveText("Audio importado");
   expect((await state(page)).clips).toHaveLength(1);
   expect(errors).toEqual([]);
+});
+
+test.describe("tablet", () => {
+  test.use({ hasTouch: true, viewport: { width: 1280, height: 800 }, userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" });
+  test("Video: en la tablet no se ofrece generar voz, solo importar", async ({ page }) => {
+    const errors = await boot(page);
+    await page.evaluate(async (DOC) => {
+      (window as any).__voiceEngine = { id: "prueba", generate: async () => ({ samples: new Float32Array(8000), rate: 8000 }) };
+      const D: any = await import(/* @vite-ignore */ DOC);
+      await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
+    }, DOC);
+    await page.touchscreen.tap(14, 400); // abre el cajón izquierdo
+    await page.locator('[data-testid="tab-voice"]').tap();
+    await page.locator('[data-testid="voice-add-line"]').tap();
+    await expect(page.locator('[data-testid="voice-unavailable"]')).toContainText("Mac o en Windows");
+    await expect(page.locator('[data-testid="voice-generate"], [data-testid="voice-generate-all"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="voice-import"]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

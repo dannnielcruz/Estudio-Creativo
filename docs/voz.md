@@ -66,7 +66,9 @@ tablas fijas, y la marca de agua PerTh requiere `setuptools<81`. No se instala `
 
 ## En la app
 
-Panel **Guion** en Video (ADR 0064): frases, voz, velocidad, pausa, caché por frase, pista de voz,
+Panel **Guion** en Video (ADR 0064): frases, voz, velocidad, tono, pausa, caché por frase, pista de voz,
 música que baja bajo la voz, permiso por cada voz clonada, subtítulos desde el guion y aviso de IA al
 exportar. Aún no hay motor conectado: se puede escribir el guion e importar grabaciones.
-El tono se guarda pero no se ofrece hasta que un motor lo admita. Falta normalizar el volumen al exportar.
+El tono (±3 semitonos) se aplica en la app sobre el audio generado, sin cambiar su duración; el timbre
+se mueve un poco con él y no se ofrece en grabaciones importadas. En la tablet (también en DeX) no se
+genera voz: se escucha, se edita y se importa. Falta normalizar el volumen al exportar.

@@ -29,3 +29,43 @@ export function wavBytes(samples: Float32Array, rate: number): Uint8Array<ArrayB
   samples.forEach((s, i) => v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, s)) * 32767), true));
   return out;
 }
+
+/** Semitonos que se pueden subir o bajar sin que la voz suene deformada. */
+export const PITCH_LIMIT = 3;
+
+/**
+ * Cambia el tono sin cambiar la duración (los tiempos de las palabras siguen valiendo).
+ * Estira el audio con WSOLA y lo vuelve a muestrear; el timbre se mueve un poco con el tono.
+ */
+export function pitchShift(samples: Float32Array, rate: number, semitones: number): Float32Array {
+  const ratio = 2 ** (Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, semitones)) / 12);
+  if (ratio === 1 || samples.length < 2) return samples;
+  const hop = Math.max(1, Math.round(rate * 0.015)), size = hop * 2, seek = Math.round(rate * 0.008);
+  const long = new Float32Array(Math.ceil(samples.length * ratio) + size);
+  let prev = 0;
+  for (let at = 0; at < long.length - size; at += hop) {
+    const ideal = Math.round(at / ratio);
+    // Entre las posiciones cercanas, la que mejor continúa el trozo anterior (evita el sonido a lata).
+    let best = ideal;
+    if (at > 0) {
+      let score = -Infinity;
+      for (let d = -seek; d <= seek; d++) {
+        const from = ideal + d;
+        if (from < 0 || from >= samples.length) continue;
+        let dot = 0, energy = 1e-9;
+        for (let i = 0; i < hop; i += 2) { const a = samples[from + i] ?? 0; dot += a * (samples[prev + hop + i] ?? 0); energy += a * a; }
+        const s = dot / Math.sqrt(energy);
+        if (s > score) { score = s; best = from; }
+      }
+    }
+    // Ventanas de Hann a medio solape: suman 1. La primera entra sin fundido.
+    for (let i = 0; i < size; i++) long[at + i] += (samples[best + i] ?? 0) * (at === 0 && i < hop ? 1 : 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+    prev = best;
+  }
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < out.length; i++) {
+    const x = i * ratio, a = Math.floor(x), f = x - a;
+    out[i] = long[a] * (1 - f) + (long[a + 1] ?? 0) * f;
+  }
+  return out;
+}

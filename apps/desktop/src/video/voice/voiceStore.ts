@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  CONSENT_STATEMENT, DEFAULT_DUCK_DB, addSubtitleTrack, arrangeVoice, charsPerLine, emptyVoiceData, getVideo, joinSpeech, lineClip, lineState, removeLineAudio,
+  CONSENT_STATEMENT, DEFAULT_DUCK_DB, addSubtitleTrack, arrangeVoice, charsPerLine, emptyVoiceData, getVideo, joinSpeech, lineClip, lineState, pitchShift, removeLineAudio,
   setCues, setLineAudio, splitPauses, timelineWords, trackStyle, updateTrack, updateVideo, voiceCacheKey, voiceTrack, wavBytes, wordsToCues, uid,
   type ClipSpeech, type StudioDocument, type VideoProject, type VoiceData, type VoiceLine, type VoicePerson, type Word,
 } from "@estudio/document";
@@ -9,8 +9,8 @@ import { player, useVideo } from "../videoStore";
 import { importMediaFile } from "../mediaStore";
 import { voiceEngine } from "./engine";
 
-interface VoiceUi { busy: string | null; progress: string; error: string; set(p: Partial<VoiceUi>): void }
-export const useVoice = create<VoiceUi>((set) => ({ busy: null, progress: "", error: "", set: (p) => set(p) }));
+interface VoiceUi { busy: string | null; progress: string; error: string; selected: string; set(p: Partial<VoiceUi>): void }
+export const useVoice = create<VoiceUi>((set) => ({ busy: null, progress: "", error: "", selected: "", set: (p) => set(p) }));
 
 const app = () => useApp.getState();
 export const voiceData = (doc: StudioDocument): VoiceData => doc.voice ?? emptyVoiceData();
@@ -30,6 +30,7 @@ export function addLine() {
   const d = voiceData(app().doc!), last = d.lines[d.lines.length - 1];
   const line: VoiceLine = { id: uid("line"), text: "", voice: last?.voice ?? d.voices[0]?.id ?? "", speed: last?.speed ?? 1, pitch: 0, pauseAfter: last?.pauseAfter ?? 0.4 };
   commit("Añadir frase", patchLines((l) => [...l, line]));
+  useVoice.getState().set({ selected: line.id });
 }
 export function updateLine(id: string, patch: Partial<VoiceLine>) {
   commit("Editar frase", patchLines((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x))), "pauseAfter" in patch ? (v, lines) => arrangeVoice(v, lines) : undefined);
@@ -55,6 +56,17 @@ async function place(line: VoiceLine, file: File, speech: Omit<ClipSpeech, "line
     const next = setLineAudio(v, lines, current, item, { ...speech, lineId: line.id, voice: line.voice, key: voiceCacheKey(line, engineId) }, words, player.time);
     return first && next !== v && !next.duckDb ? { ...next, duckDb: DEFAULT_DUCK_DB } : next;
   });
+  requestAnimationFrame(showVoiceTrack);
+}
+
+/** La pista de voz suele quedar debajo de las demás: se desplaza la línea de tiempo para verla. */
+function showVoiceTrack() {
+  const name = voiceTrack(getVideo(app().doc!))?.name;
+  const scroller = document.querySelector<HTMLElement>(".tl-scroll");
+  const row = [...(scroller?.querySelectorAll<HTMLElement>(".tl-row") ?? [])].find((r) => r.dataset.track === name);
+  if (!scroller || !row) return;
+  const below = row.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top - scroller.clientHeight;
+  if (below > 0) scroller.scrollTop += below;
 }
 
 async function generateOne(line: VoiceLine) {
@@ -62,10 +74,11 @@ async function generateOne(line: VoiceLine) {
   const person = voiceData(app().doc!).voices.find((p) => p.id === line.voice);
   const parts = [];
   for (const seg of splitPauses(line.text)) {
-    parts.push({ speech: await engine.generate(seg.text, { voice: line.voice, speed: line.speed, pitch: line.pitch, referenceMediaId: person?.referenceMediaId }), pauseAfter: seg.pauseAfter });
+    parts.push({ speech: await engine.generate(seg.text, { voice: line.voice, speed: line.speed, referenceMediaId: person?.referenceMediaId }), pauseAfter: seg.pauseAfter });
   }
   if (!parts.length) return;
   const out = joinSpeech(parts);
+  out.samples = pitchShift(out.samples, out.rate, line.pitch);
   const name = `Voz - ${line.text.replace(/\[[^\]]*\]/g, "").trim().slice(0, 40)}.wav`;
   await place(line, new File([wavBytes(out.samples, out.rate)], name, { type: "audio/wav" }), { engine: engine.id, ...(person ? { cloned: true } : {}) }, engine.id, out.words);
 }

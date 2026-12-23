@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pitchShift } from "./audio";
 import { phonemize } from "./g2p";
 import { cardinal } from "./numbers";
 import { tokenize } from "./normalize";
@@ -80,4 +81,20 @@ describe("guion", () => {
     expect(voiceCacheKey({ ...line, speed: 1.1 }, "piper")).not.toBe(voiceCacheKey(line, "piper"));
     expect(layoutLines([{ duration: 1, pauseAfter: 0.5 }, { duration: 2, pauseAfter: 0 }])).toEqual([{ start: 0, duration: 1 }, { start: 1.5, duration: 2 }]);
   });
+});
+
+describe("tono", () => {
+  const rate = 16000;
+  const sine = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 200 * i) / rate));
+  /** Frecuencia por cruces por cero ascendentes, sin los bordes. */
+  const hz = (s: Float32Array) => { let n = 0; for (let i = 1600; i < s.length - 1600; i++) if (s[i - 1] < 0 && s[i] >= 0) n++; return n / ((s.length - 3200) / rate); };
+  it("sube o baja el tono sin cambiar la duración", () => {
+    for (const st of [-3, 2, 3]) {
+      const out = pitchShift(sine, rate, st);
+      expect(out.length).toBe(sine.length);
+      expect(Math.abs(hz(out) / (200 * 2 ** (st / 12)) - 1)).toBeLessThan(0.03);
+      expect(Math.max(...out)).toBeLessThan(0.6);
+    }
+  });
+  it("sin cambio devuelve el mismo audio", () => expect(pitchShift(sine, rate, 0)).toBe(sine));
 });

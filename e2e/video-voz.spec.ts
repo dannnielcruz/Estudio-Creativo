@@ -96,6 +96,22 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
   expect(subs.replace(/\n/g, " ")).toBe("Qué tal Hoy hay café y pan Te espero");
   await page.evaluate(async () => { const m: any = await import(/* @vite-ignore */ "/src/video/videoStore.ts"); m.useVideo.getState().set({ exportOpen: true }); });
   await expect(page.locator('[data-testid="export-ai-voice"]')).toBeVisible();
+  await expect(page.locator('[data-testid="export-normalize"]')).toBeChecked();
+
+  // Una mezcla muy baja sale al nivel de las redes.
+  const lufs = await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    const x: any = await import(/* @vite-ignore */ "/src/video/export.ts");
+    const media: any = await import(/* @vite-ignore */ "/src/video/mediaStore.ts");
+    const tone = Float32Array.from({ length: 48000 * 2 }, (_, i) => 0.02 * Math.sin((2 * Math.PI * 997 * i) / 48000));
+    const item = await media.importMediaFile(new File([D.wavBytes(tone, 48000)], "tono.wav", { type: "audio/wav" }));
+    const app = (window as any).__studio.useApp.getState();
+    app.commit("tono", (doc: any) => D.updateVideo(doc, (v: any) => D.placeClip({ ...v, media: { ...v.media, [item.id]: item }, tracks: v.tracks.map((t: any) => ({ ...t, clips: [] })) }, v.tracks.find((t: any) => t.voice).id, D.newMediaClip(item, 0))));
+    const out = await x.exportVideo((window as any).__studio.useApp.getState().doc, { height: 0, quality: "media", audioOnly: true, normalize: true });
+    const buf = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await out.blob.arrayBuffer());
+    return D.loudness(Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), buf.sampleRate);
+  }, DOC);
+  expect(lufs).toBeCloseTo(-14, 0);
 
   expect(errors).toEqual([]);
 });

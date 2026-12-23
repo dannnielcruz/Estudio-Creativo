@@ -18,6 +18,8 @@ export function ExportDialog() {
   const abort = useRef<AbortController | null>(null);
   const subs = subtitleTracks(v).filter((t) => !t.hidden && t.clips.length);
   const [burn, setBurn] = useState(true);
+  // Con voz se ofrece ya marcado; sin voz no se toca la mezcla salvo que se pida.
+  const [level, setLevel] = useState(() => v.tracks.some((t) => t.voice && t.clips.length));
   const close = () => { abort.current?.abort(); set({ exportOpen: false }); };
 
   const start = async () => {
@@ -25,7 +27,7 @@ export function ExportDialog() {
     try {
       // Sin quemarlos, las pistas de subtítulos se ocultan solo para esta exportación.
       const out = burn ? doc : updateVideo(doc, (p) => subs.reduce((acc, t) => updateTrack(acc, t.id, { hidden: true }), p));
-      const r = await exportVideo(out, { height: h, quality: q, audioOnly, bitrateMbps: mbps || undefined, signal: abort.current.signal, onProgress: (p) => setProg(p) });
+      const r = await exportVideo(out, { height: h, quality: q, audioOnly, normalize: level, bitrateMbps: mbps || undefined, signal: abort.current.signal, onProgress: (p) => setProg(p) });
       setRes(r);
       const saved = await saveFile({ blob: r.blob, defaultName: `${doc.name}.${r.ext}`, filterName: r.ext === "mp4" ? "Video MP4" : r.ext === "wav" ? "Audio WAV" : "Video WebM", extensions: [r.ext] });
       setState("done"); setMsg(saved ? (r.note ?? "") : "Exportación lista. No se guardó el archivo.");
@@ -46,6 +48,7 @@ export function ExportDialog() {
             <label className="opt-line"><span>Calidad</span><div className="seg sm">{QUALITIES.map((o) => <button key={o.id} className={q === o.id ? "on" : ""} disabled={state === "working"} onClick={() => setQ(o.id)}>{o.label}</button>)}</div></label>
             <label className="opt-line"><span>Tasa de video</span><select value={mbps} disabled={state === "working" || audioOnly} onChange={(e) => setMbps(+e.target.value)} data-testid="export-bitrate"><option value={0}>Automática (según la calidad)</option>{[2, 5, 8, 12, 20, 35, 50].map((m) => <option key={m} value={m}>{m} Mbps</option>)}</select></label>
             {subs.length > 0 && <label className="opt-line"><span>Subtítulos</span><input type="checkbox" checked={burn && !audioOnly} disabled={state === "working" || audioOnly} onChange={(e) => setBurn(e.target.checked)} data-testid="export-burn-subs" /> <small>Escritos sobre la imagen (el .srt se exporta aparte)</small></label>}
+            <label className="opt-line"><span>Volumen</span><input type="checkbox" checked={level} disabled={state === "working"} onChange={(e) => setLevel(e.target.checked)} data-testid="export-normalize" /> <small>Igualarlo al de las redes (-14 LUFS)</small></label>
             <label className="opt-line"><span>Solo audio</span><input type="checkbox" checked={audioOnly} disabled={state === "working"} onChange={(e) => setAudioOnly(e.target.checked)} data-testid="export-audio-only" /> <small>WAV sin pérdida</small></label>
           </>
         )}

@@ -8,3 +8,4 @@ export * from "./project";
 export * from "./timeline";
 export * from "./duck";
 export * from "./audio";
+export * from "./loudness";

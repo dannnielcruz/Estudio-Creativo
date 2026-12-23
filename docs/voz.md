@@ -71,4 +71,5 @@ música que baja bajo la voz, permiso por cada voz clonada, subtítulos desde el
 exportar. Aún no hay motor conectado: se puede escribir el guion e importar grabaciones.
 El tono (±3 semitonos) se aplica en la app sobre el audio generado, sin cambiar su duración; el timbre
 se mueve un poco con él y no se ofrece en grabaciones importadas. En la tablet (también en DeX) no se
-genera voz: se escucha, se edita y se importa. Falta normalizar el volumen al exportar.
+genera voz: se escucha, se edita y se importa. Al exportar se puede igualar el volumen a -14 LUFS (BS.1770, con
+limitador a -1 dBFS); viene marcado cuando hay voz en la línea de tiempo y sirve igual para voz grabada.

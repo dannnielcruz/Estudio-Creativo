@@ -8,12 +8,19 @@ import { ui, marca, teoria } from "./diseno";
 import { fotoAvanzado, atajos, videoColor } from "./avanzado";
 import { vectorAvanzado, revelado2, documento, motion2, tableta } from "./maestria";
 
+import { fundamentos } from "./fundamentos";
 import { fotografia1 } from "./fotografia";
 import { dibujo1, dibujo2, dibujo3 } from "./dibujo";
 
 /** Rutas de la Escuela. Para añadir un curso: crear `courses/<tema>.ts` y registrarlo en su ruta. */
 export const TRACKS: { id: string; title: string; blurb: string; courses: Course[] }[] = [
   { id: "inicio", title: "Primeros pasos", blurb: "Conoce la app.", courses: [empieza, atajos, tableta] },
+  {
+    id: "fundamentos",
+    title: "Fundamentos",
+    blurb: "Lo que sirve para todo: color, tipografía y composición.",
+    courses: [fundamentos, teoria],
+  },
   { id: "dibujo", title: "Dibujo", blurb: "Desde la primera línea hasta volumen y luz.", courses: [dibujo1, dibujo2, dibujo3] },
   {
     id: "foto",
@@ -26,7 +33,7 @@ export const TRACKS: { id: string; title: string; blurb: string; courses: Course
     id: "diseno",
     title: "Diseño, marca y web",
     blurb: "Fundamentos, vectores, interfaces y publicaciones.",
-    courses: [teoria, vector, vectorAvanzado, vectorizar, ui, marca, documento],
+    courses: [vector, vectorAvanzado, vectorizar, ui, marca, documento],
   },
 ];
 export const COURSES: Course[] = TRACKS.flatMap((t) => t.courses);

@@ -5,6 +5,8 @@ export interface Stage {
   t: string;
   /** Trazos en orden. */
   d: string[];
+  /** Marcado SVG a color (ruedas, muestras, texto). */
+  art?: string;
   /** Trazos de construcción (finos y tenues). */
   faint?: boolean;
   /** Manchas de valor. */
@@ -37,7 +39,136 @@ const dot = (x: number, y: number) => oval(x, y, 3, 3);
 // Los errores se dibujan en un recuadro de 150×100.
 const m = (badText: string, bad: string, goodText: string, good: string): Mistake => ({ badText, bad, goodText, good });
 
+/** Sector de rueda de color (centro 160,110). */
+const wedge = (i: number, r = 90, inner = 40) => {
+  const at = (deg: number, rad: number) =>
+    `${(160 + rad * Math.cos((deg * Math.PI) / 180)).toFixed(1)} ${(110 + rad * Math.sin((deg * Math.PI) / 180)).toFixed(1)}`;
+  const a = i * 30 - 105,
+    b = a + 30;
+  return `<path d="M${at(a, r)}A${r} ${r} 0 0 1 ${at(b, r)}L${at(b, inner)}A${inner} ${inner} 0 0 0 ${at(a, inner)}Z" fill="hsl(${i * 30} 80% 55%)"/>`;
+};
+const wheel = (ids: number[]) => ids.map((i) => wedge(i)).join("");
+const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const sw = (x: number, y: number, fill: string, w = 46, h = 46) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}"/>`;
+const tx = (x: number, y: number, t: string, size: number, extra = "") =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="currentColor" font-family="system-ui, sans-serif" ${extra}>${t}</text>`;
+const mk = (badText: string, badArt: string, goodText: string, goodArt: string): Mistake => ({
+  badText,
+  bad: "",
+  badArt,
+  goodText,
+  good: "",
+  goodArt,
+});
+
 export const DEMOS: Record<string, Demo> = {
+  "color-rueda": {
+    stages: [
+      { t: "Primarios de la rueda: rojo, verde y azul están repartidos en tres puntos.", d: [], art: wheel([0, 4, 8]) },
+      { t: "Entre ellos quedan los secundarios: amarillo, cian y magenta.", d: [], art: wheel([2, 6, 10]) },
+      { t: "Los terciarios completan los doce tonos.", d: [], art: wheel([1, 3, 5, 7, 9, 11]) },
+      {
+        t: "Un mismo tono cambia en saturación (gris a puro) y en claridad.",
+        d: [],
+        art:
+          wheel(ALL) +
+          [20, 40, 60, 80].map((s, i) => sw(10, 20 + i * 48, `hsl(220 ${s}% 55%)`, 40, 40)).join("") +
+          [25, 45, 65, 85].map((l, i) => sw(270, 20 + i * 48, `hsl(220 80% ${l}%)`, 40, 40)).join(""),
+      },
+    ],
+    mistakes: [
+      mk(
+        "Todo a máxima saturación: cansa",
+        sw(10, 20, "#ff0033", 40, 60) + sw(55, 20, "#00e5ff", 40, 60) + sw(100, 20, "#ffea00", 40, 60),
+        "Un tono fuerte y el resto apagado",
+        sw(10, 20, "#e8e4dc", 40, 60) + sw(55, 20, "#8a8f98", 40, 60) + sw(100, 20, "#ff5533", 40, 60),
+      ),
+      mk(
+        "Texto y fondo con la misma claridad",
+        sw(10, 20, "#d94040", 130, 60) + `<text x="75" y="56" font-size="20" text-anchor="middle" fill="#3d8f3d">Hola</text>`,
+        "Claro sobre oscuro",
+        sw(10, 20, "#1f2a44", 130, 60) + `<text x="75" y="56" font-size="20" text-anchor="middle" fill="#fff4d6">Hola</text>`,
+      ),
+    ],
+  },
+  "color-armonias": {
+    stages: [
+      {
+        t: "Análogos: vecinos en la rueda. Calmados y unidos.",
+        d: [],
+        art: wheel([6, 7, 8]) + [200, 220, 240].map((h, i) => sw(20 + i * 52, 190, `hsl(${h} 70% 50%)`, 48, 24)).join(""),
+      },
+      { t: "Complementarios: opuestos. Mucho contraste.", d: [], art: wheel([1, 7]) },
+      { t: "Tríada: tres tonos separados por igual.", d: [], art: wheel([0, 4, 8]) },
+      {
+        t: "Regla 60-30-10: un color domina, otro acompaña y uno pequeño resalta.",
+        d: [],
+        art: sw(20, 60, "#1f2a44", 168, 100) + sw(188, 60, "#7c8db5", 84, 100) + sw(272, 60, "#ffb347", 28, 100),
+      },
+    ],
+    mistakes: [
+      mk(
+        "Cinco colores a partes iguales",
+        ["#e63946", "#f4a261", "#2a9d8f", "#457b9d", "#8338ec"].map((c, i) => sw(5 + i * 29, 20, c, 27, 60)).join(""),
+        "60-30-10",
+        sw(5, 20, "#264653", 90, 60) + sw(95, 20, "#2a9d8f", 40, 60) + sw(135, 20, "#e9c46a", 12, 60),
+      ),
+      mk(
+        "Complementarios puros juntos: vibran",
+        sw(10, 20, "#ff0000", 65, 60) + sw(75, 20, "#00d000", 65, 60),
+        "Uno apagado, el otro fuerte",
+        sw(10, 20, "#4d6b4d", 100, 60) + sw(110, 20, "#e8503a", 30, 60),
+      ),
+    ],
+  },
+  "tipo-jerarquia": {
+    stages: [
+      {
+        t: "Sin jerarquía: todo mide igual y nada llama.",
+        d: [],
+        art: tx(30, 60, "Feria de diseño", 16) + tx(30, 90, "Sábado 10 h", 16) + tx(30, 120, "Entrada libre", 16),
+      },
+      {
+        t: "Título grande y grueso: es lo primero que se lee.",
+        d: [],
+        art: tx(30, 60, "Feria de diseño", 30, 'font-weight="800"') + tx(30, 90, "Sábado 10 h", 16) + tx(30, 120, "Entrada libre", 16),
+      },
+      {
+        t: "Agrupa lo relacionado y deja aire entre grupos.",
+        d: [],
+        art: tx(30, 60, "Feria de diseño", 30, 'font-weight="800"') + tx(30, 120, "Sábado 10 h", 16) + tx(30, 140, "Entrada libre", 16),
+      },
+      {
+        t: "Un acento de color para una sola cosa.",
+        d: [],
+        art:
+          tx(30, 60, "Feria de diseño", 30, 'font-weight="800"') +
+          tx(30, 120, "Sábado 10 h", 16) +
+          `<rect x="26" y="135" width="120" height="26" rx="13" fill="#7c5cff"/><text x="86" y="153" font-size="14" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif">Entrada libre</text>`,
+      },
+    ],
+    mistakes: [
+      mk(
+        "Cuatro tipos de letra distintos",
+        `<text x="8" y="30" font-size="18" font-family="serif">Oferta</text><text x="8" y="52" font-size="18" font-family="monospace">Hoy</text><text x="8" y="74" font-size="18" font-family="cursive">Solo aquí</text><text x="8" y="94" font-size="14" font-family="fantasy">Ven</text>`.replace(
+          /<text /g,
+          '<text fill="currentColor" ',
+        ),
+        "Una familia, dos pesos",
+        tx(8, 36, "Oferta", 26, 'font-weight="800"') + tx(8, 60, "Solo aquí, hoy", 14),
+      ),
+      mk(
+        "Centrado y justificado a la vez",
+        tx(75, 30, "Título", 18, 'text-anchor="middle"') +
+          tx(8, 55, "texto a la izquierda", 12) +
+          tx(142, 75, "a la derecha", 12, 'text-anchor="end"'),
+        "Una sola alineación",
+        tx(8, 30, "Título", 18, 'font-weight="700"') + tx(8, 55, "texto alineado", 12) + tx(8, 75, "a la izquierda", 12),
+      ),
+    ],
+  },
+
   "dib-trazo": {
     stages: [
       { t: "Marca el punto de salida y el de llegada.", d: [dot(40, 50), dot(280, 50), dot(40, 110), dot(280, 110)] },

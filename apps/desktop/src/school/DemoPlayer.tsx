@@ -93,6 +93,7 @@ function StageArt({ stage, active, final }: { stage: Stage; active: boolean; fin
   const faint = stage.faint ? (final ? 0.18 : 0.45) : 1;
   return (
     <g>
+      {stage.art && <g className={active ? "demo-fill" : undefined} dangerouslySetInnerHTML={{ __html: stage.art }} />}
       {stage.fill?.map((f, i) => (
         <path key={i} d={f.d} className={active ? "demo-fill" : undefined} fill="currentColor" fillOpacity={f.o} stroke="none" />
       ))}

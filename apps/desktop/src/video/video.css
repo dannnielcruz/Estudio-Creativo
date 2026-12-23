@@ -164,3 +164,8 @@
   .tl-toolbar .tl-lbl { display: none; }
   .tl-toolbar .btn, .tl-toolbar .seg button { min-width: 32px; justify-content: center; }
 }
+
+.vid-userpresets input {
+  flex: 1;
+  min-width: 0;
+}

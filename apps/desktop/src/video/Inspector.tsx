@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { fxChains } from "./audioFx";
 import {
-  BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
+  presetsFromJson, presetsToJson, BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
   setAdjustment, shakeAmount, clipSpeed, clipValue, curveValue, isClipAnimated, type TimeCurve, type ClipChroma, type ClipProp, type Adjustments, type NumericAdjustment, type VClip,
 } from "@estudio/document";
 import { useApp } from "../store";
-import { pickFiles } from "../platform";
+import { pickFiles, saveFile } from "../platform";
+import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
 import { Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
@@ -98,6 +99,73 @@ function LutControls({ clip }: { clip: VClip }) {
   );
 }
 
+/** Preajustes propios, compartidos con Revelado; se pueden llevar a otro equipo como archivo. */
+function UserPresets({ adj, apply }: { adj: Adjustments; apply: (a: Adjustments) => void }) {
+  const { presets, savePreset, deletePreset, addPresets } = useDevelop();
+  const [name, setName] = useState("");
+  const exportAll = () =>
+    saveFile({
+      blob: new Blob([presetsToJson(presets)], { type: "application/json" }),
+      defaultName: "preajustes.json",
+      filterName: "Preajustes",
+      extensions: ["json"],
+    });
+  const importFile = async () => {
+    const f = (await pickFiles(".json,application/json"))[0];
+    if (!f) return;
+    try {
+      const list = presetsFromJson(await f.text());
+      addPresets(list);
+      useApp.getState().toast(`${list.length} preajustes importados`);
+    } catch {
+      useApp.getState().toast("Ese archivo no tiene preajustes de Estudio");
+    }
+  };
+  return (
+    <div className="vid-userpresets" data-testid="video-presets">
+      <div className="vid-presetrow">
+        {presets.map((p) => (
+          <span key={p.id} className="chipbtn-group">
+            <button className="chipbtn" onClick={() => apply(normalizeAdjustments(p.adjustments))}>
+              {p.name}
+            </button>
+            <button className="chipbtn" aria-label={`Borrar preajuste ${p.name}`} onClick={() => deletePreset(p.id)}>
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="vid-presetrow">
+        <input
+          aria-label="Nombre del preajuste"
+          placeholder="Nombre del preajuste"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          className="btn sm"
+          data-testid="video-preset-save"
+          disabled={isNeutral(adj)}
+          onClick={() => {
+            savePreset(name, adj);
+            setName("");
+          }}
+        >
+          Guardar
+        </button>
+      </div>
+      <div className="vid-presetrow">
+        <button className="btn sm" data-testid="video-preset-export" disabled={!presets.length} onClick={exportAll}>
+          Exportar
+        </button>
+        <button className="btn sm" data-testid="video-preset-import" onClick={importFile}>
+          Importar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ColorSection({ clip }: { clip: VClip }) {
   const adj = clip.adjustments ?? defaultAdjustments();
   const set = (next: Adjustments, live: boolean) => {
@@ -114,6 +182,7 @@ function ColorSection({ clip }: { clip: VClip }) {
         return <Slider key={k} id={k} label={label} value={adj[k]} min={min} max={max} step={step ?? 1} digits={step ? 2 : 0}
           onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => endPatch("Color")} />;
       })}
+      <UserPresets adj={adj} apply={(a) => set(a, false)} />
       <LutControls clip={clip} />
       <button className="btn sm" disabled={!clip.adjustments} onClick={() => set(normalizeAdjustments(defaultAdjustments()), false)}>Restablecer color</button>
     </Section>

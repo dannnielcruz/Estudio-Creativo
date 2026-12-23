@@ -4,7 +4,7 @@ import { useTimelineTouch } from "../touch/timelineTouch";
 import { useTouchGestures } from "../touch/gestures";
 import { openCtxAt } from "../touch/ctxMenu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
+import { fpsLabel,
   clipEnd, clipFitsTrack, formatDuration, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
   type VClip, type VTrack, type VideoProject,
 } from "@estudio/document";
@@ -252,7 +252,7 @@ export function Timeline() {
       <div className="tl-scroll" ref={scroller} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".clip,.tl-head,.tl-ruler")) return; set({ selected: [] }); }}>
         <div className="tl-content" style={{ width: HEAD_W + contentW }}>
           <div className="tl-rulerrow" style={{ height: RULER_H }}>
-            <div className="tl-corner" style={{ width: HEAD_W }}><span>{project.fps} fps</span></div>
+            <div className="tl-corner" style={{ width: HEAD_W }}><span>{fpsLabel(project.fps)} fps</span></div>
             <Ruler pps={pps} width={contentW} fps={project.fps} markers={project.markers} onScrub={scrub} />
           </div>
           {rows.map((t) => (

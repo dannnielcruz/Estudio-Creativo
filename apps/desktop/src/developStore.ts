@@ -38,6 +38,7 @@ interface DevelopState {
   setClipboard(a: Adjustments | null): void;
   savePreset(name: string, a: Adjustments): DevelopPreset;
   deletePreset(id: string): void;
+  addPresets(p: DevelopPreset[]): void;
 }
 
 export const useDevelop = create<DevelopState>((set, get) => ({
@@ -49,5 +50,6 @@ export const useDevelop = create<DevelopState>((set, get) => ({
     const p = makeUserPreset(name, a);
     const presets = [...get().presets, p]; save(presets); set({ presets }); return p;
   },
+  addPresets(list) { const presets = [...get().presets, ...list]; save(presets); set({ presets }); },
   deletePreset(id) { const presets = get().presets.filter((p) => p.id !== id); save(presets); set({ presets }); },
 }));

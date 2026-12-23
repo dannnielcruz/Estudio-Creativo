@@ -47,7 +47,7 @@ function banner(c: TemplateCtx, bg: string, fg: string): Layer[] {
   return [
     rect("Fondo", 0, 0, c.w, c.h, bg),
     rect("Franja", 0, c.h - Math.max(6, c.h * 0.05), c.w, Math.max(6, c.h * 0.05), c.c.accent),
-    text(c, "Título", "title", { x: s.x, y: s.y, width: half, height: s.height * 0.62 }, { max: s.height * 0.5, color: fg, bold: true }),
+    text(c, "Título", "title", { x: s.x, y: s.y, width: half, height: s.height * 0.62 }, { max: s.height * 0.5, min: s.height * 0.1, color: fg, bold: true }),
     text(c, "Subtítulo", "subtitle", { x: s.x, y: s.y + s.height * 0.62, width: half, height: s.height * 0.38 }, { max: s.height * 0.22, color: fg, font: c.fonts.body }),
   ];
 }

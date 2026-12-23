@@ -292,6 +292,19 @@ export interface LayerGroup {
   blendMode?: BlendMode;
 }
 
+export type DocUnit = "px" | "mm" | "cm" | "in" | "pt";
+/** Ajustes del proyecto (ADR 0059). Todo opcional: ausente = comportamiento de siempre. */
+export interface DocSetup {
+  /** Unidad en la que se muestran las medidas en los ajustes. Ausente = píxeles. */
+  unit?: DocUnit;
+  /** Resolución en píxeles por pulgada: define el tamaño físico en PDF, TIFF, PNG y JPG. */
+  dpi?: number;
+  /** Sangrado propuesto al exportar para imprenta. */
+  bleedMm?: number;
+  /** Audio de la exportación de video. Ausente = 48 kHz estéreo. */
+  audio?: { sampleRate: 48000 | 44100; channels: 1 | 2 };
+}
+
 export interface StudioDocument {
   id: string;
   name: string;
@@ -319,6 +332,8 @@ export interface StudioDocument {
   symbols?: import("./symbols").SymbolDef[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
   colorMode?: "cmyk";
+  /** Unidades, resolución, sangrado y audio del proyecto (ADR 0059). */
+  setup?: DocSetup;
   createdAt: number;
   updatedAt: number;
 }

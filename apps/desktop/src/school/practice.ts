@@ -61,3 +61,50 @@ export function sunsetFile(name: string, flat = false): Promise<File> {
     c.toBlob((b) => (b ? res(new File([b], name, { type: "image/png" })) : rej(new Error("png"))), "image/png"),
   );
 }
+
+/** Variantes del atardecer con un defecto concreto, para practicar su corrección. */
+export type Flaw = "azul" | "ruido" | "quemada" | "torcida";
+
+export function flawedCanvas(w: number, h: number, flaw: Flaw): HTMLCanvasElement {
+  const c = createCanvas(w, h);
+  const x = c.getContext("2d")!;
+  if (flaw === "torcida") {
+    x.translate(w / 2, h / 2);
+    x.rotate((-6 * Math.PI) / 180);
+    x.drawImage(sunsetCanvas(w * 1.2, h * 1.2), -w * 0.6, -h * 0.6);
+    return c;
+  }
+  x.drawImage(sunsetCanvas(w, h), 0, 0);
+  if (flaw === "azul") {
+    x.globalCompositeOperation = "multiply";
+    x.fillStyle = "#8fb4ff";
+    x.fillRect(0, 0, w, h);
+  } else if (flaw === "quemada") {
+    x.globalCompositeOperation = "screen";
+    x.fillStyle = "#8a8a8a";
+    x.fillRect(0, 0, w, h);
+  } else {
+    // Grano repetible (sin Math.random) para que la práctica sea siempre igual.
+    const img = x.getImageData(0, 0, w, h);
+    let seed = 7;
+    for (let i = 0; i < img.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const n = (seed % 71) - 35;
+      img.data[i] += n;
+      img.data[i + 1] += n;
+      img.data[i + 2] += n;
+    }
+    x.putImageData(img, 0, 0);
+  }
+  return c;
+}
+
+/** Foto real incluida en la app (ver assets/credits.ts). */
+export const withPhoto = (name: string, url: string, width: number, height: number) => (doc: StudioDocument) => {
+  const asset = newAsset(url, width, height);
+  const layer = newRasterLayer(doc, name, asset.id, { width: doc.width, height: doc.height });
+  return addLayer(addAsset(doc, asset), layer, null);
+};
+
+export const withFlaw = (name: string, flaw: Flaw) => (doc: StudioDocument) =>
+  withPicture(doc, name, flawedCanvas(doc.width, doc.height, flaw));

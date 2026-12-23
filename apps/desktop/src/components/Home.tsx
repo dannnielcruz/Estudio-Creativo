@@ -131,7 +131,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
         <div className="bento-create" data-testid="home-create">
           <span className="eyebrow"><Icon name="plus" size={14} /> Nuevo</span>
           <h2>Crear proyecto</h2>
-          <p>Elige el espacio, el tamaño y la calidad. Todo se puede cambiar después.</p>
+          <p>Elige el espacio y los ajustes de tu proyecto. Todo se puede cambiar después.</p>
           <button className="btn primary big" onClick={() => setNewDialog(null)} data-testid="home-create-open"><Icon name="plus" size={18} /> Crear proyecto</button>
           <div className="bento-chips" aria-label="Tamaños frecuentes">
             {QUICK.map((q) => <button key={q.label} className="chip" onClick={() => create(q.label, q.w, q.h, q.ws)} data-testid={`quick-${q.ws}`}>{q.label}</button>)}

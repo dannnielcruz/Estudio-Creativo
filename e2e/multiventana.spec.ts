@@ -66,7 +66,7 @@ test("un trazo de pintura en una ventana llega a la otra", async ({ page, contex
   await win.waitForFunction(() => !!(window as any).__studio);
   await expect.poll(() => win.evaluate(() => (window as any).__studio.useApp.getState().doc?.id ?? null)).not.toBeNull();
   const r = await page.evaluate(() => {
-    const b = document.querySelector("canvas")!.getBoundingClientRect();
+    const b = document.querySelector(".viewport .stage canvas")!.getBoundingClientRect();
     return { x: b.x, y: b.y, w: b.width, h: b.height };
   });
   await page.mouse.move(r.x + r.w * 0.3, r.y + r.h * 0.5);

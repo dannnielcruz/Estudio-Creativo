@@ -753,13 +753,6 @@ export function audibleAt(v: VideoProject, t: number): { track: VTrack; clip: VC
 
 // ---------- Utilidades ----------
 
-export function formatTimecode(t: number, fps: number): string {
-  const total = Math.max(0, Math.round(t * fps));
-  const f = total % fps, s = Math.floor(total / fps), m = Math.floor(s / 60), h = Math.floor(m / 60);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${h ? p(h) + ":" : ""}${p(m % 60)}:${p(s % 60)}:${p(f)}`;
-}
-
 export function formatDuration(t: number): string {
   const s = Math.max(0, Math.round(t)); const m = Math.floor(s / 60);
   return `${m}:${String(s % 60).padStart(2, "0")}`;

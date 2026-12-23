@@ -30,10 +30,16 @@ test("Foto: preajustes de pincel y estabilizador", async ({ page }) => {
     s.addPaintLayer();
     s.setTool("brush");
   });
-  await page.getByTestId("brush-preset").selectOption("tinta");
+  const preset = async (group: string, id: string) => {
+    await page.getByTestId("photo-library").click();
+    await page.getByTestId(`draw-group-${group}`).click();
+    await page.getByTestId(`draw-preset-${id}`).click();
+    await page.keyboard.press("Escape");
+  };
+  await preset("Tinta", "tinta");
   const o = await page.evaluate(() => (window as any).__studio.useApp.getState().options);
   expect(o).toMatchObject({ brushSize: 8, brushHardness: 100, brushSmoothing: 70, brushSpacing: 6 });
-  await page.getByTestId("brush-preset").selectOption("duro");
+  await preset("Básicos", "duro");
   expect((await page.evaluate(() => (window as any).__studio.useApp.getState().options)).brushSmoothing).toBe(0);
 
   // Con estabilizador alto el trazo llega igual hasta el final del recorrido (se completa al soltar).

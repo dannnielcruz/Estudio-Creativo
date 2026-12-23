@@ -11,6 +11,8 @@ VERSION=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
 [ "v$VERSION" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión $VERSION"; exit 1; }
 
 bash scripts/android/setup.sh
+# shellcheck source=native-env.sh
+source scripts/android/native-env.sh
 GEN=apps/desktop/src-tauri/gen/android
 
 # La llave vive fuera del repositorio (secretos de Actions) y se escribe solo en el runner.

@@ -3,6 +3,8 @@ mod ai;
 mod cloud;
 mod fonts;
 mod external;
+#[cfg(target_os = "macos")]
+mod tablet_mac;
 mod immersive;
 mod links;
 #[cfg(desktop)]
@@ -17,6 +19,7 @@ mod oauth;
 mod opener;
 mod pen_net;
 mod remote;
+mod speech;
 #[cfg(test)]
 mod testmock;
 mod updater;
@@ -74,6 +77,7 @@ pub fn run() {
         .manage(opener::Pending::default())
         .manage(webcrash::Crashed::default())
         .manage(pen_net::PenNet::default())
+        .manage(speech::Speech::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
             windows::open_window,
@@ -111,9 +115,23 @@ pub fn run() {
             ai::ai_key_set,
             ai::ai_key_has,
             ai::ai_key_clear,
-            ai::ai_http
+            ai::ai_http,
+            speech::speech_models,
+            speech::speech_download,
+            speech::speech_transcribe,
+            speech::speech_cancel,
+            speech::speech_release,
+            speech::speech_delete
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::Emitter;
+                let handle = app.handle().clone();
+                tablet_mac::install(move |sample| {
+                    let _ = handle.emit("tablet-sample", sample);
+                });
+            }
             app.manage(accounts::init(app.handle())?);
             // Windows/Linux: el archivo llega como argumento al arrancar.
             let args: Vec<String> = std::env::args().skip(1).collect();

@@ -18,6 +18,7 @@ const P: Record<string, string> = {
   magicEraser: "M4 17l8-8 5 5-5 5H8z M8 13l5 5 M19 3v4 M17 5h4 M5 5v2 M4 6h2",
   bgEraser: "M4 17l8-8 5 5-5 5H8z M8 13l5 5 M16 4h1 M19 4h1 M16 8h1 M19 8h1",
   text: "M5 6V4h14v2 M12 4v16 M9 20h6",
+  captions: "M3 5h18v14H3z M7 11h4 M14 11h3 M7 15h7 M17 15h.01",
   shape: "M4 4h9v9H4z M13 11a5 5 0 1 0 .01 0",
   crop: "M7 3v14h14 M3 7h14v14",
   zoom: "M11 4a7 7 0 1 0 .01 0 M16 16l5 5 M8 11h6 M11 8v6",

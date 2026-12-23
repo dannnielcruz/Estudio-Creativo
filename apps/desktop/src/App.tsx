@@ -33,6 +33,7 @@ import { startLinkWatcher } from "./linkOps";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
 import { encodeTiffCmyk, updateLayer } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
+import { withDensity } from "./density";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
@@ -44,6 +45,7 @@ import { CloudDialog } from "./components/CloudDialog";
 import { ConflictDialog } from "./components/ConflictDialog";
 import { AiDialog } from "./components/AiDialog";
 import { PhotoDialog } from "./components/PhotoDialog";
+import { ProjectSettingsDialog } from "./components/ProjectSettingsDialog";
 import { FilterDialog } from "./components/FilterDialog";
 import { RawDialog } from "./components/RawDialog";
 import { RAW_ACCEPT, RAW_EXTENSIONS } from "./rawExt";
@@ -118,7 +120,7 @@ export default function App() {
         const flat = await exportBitmap(d);
         const px = flat.getContext("2d")!.getImageData(0, 0, flat.width, flat.height);
         const icc = iccReady() ? useIcc.getState().profile : null;
-        const tiff = icc ? encodeTiffCmyk(px.data, flat.width, flat.height, 300, { cmyk: iccRgbaToCmyk(px.data), icc: icc.bytes }) : encodeTiffCmyk(px.data, flat.width, flat.height);
+        const tiff = icc ? encodeTiffCmyk(px.data, flat.width, flat.height, d.setup?.dpi ?? 300, { cmyk: iccRgbaToCmyk(px.data), icc: icc.bytes }) : encodeTiffCmyk(px.data, flat.width, flat.height, d.setup?.dpi ?? 300);
         const blob = new Blob([tiff as BlobPart], { type: "image/tiff" });
         if (await saveFile({ blob, defaultName: `${d.name}.tif`, filterName: "TIFF CMYK", extensions: ["tif"] })) useApp.getState().toast(icc ? `Exportado como TIFF CMYK con el perfil ${icc.name}` : "Exportado como TIFF CMYK (conversión aproximada: carga un perfil ICC en Editar para una conversión real)");
         return;
@@ -131,6 +133,7 @@ export default function App() {
         const out = type === "image/jpeg" ? flatten(flat) : flat;
         blob = await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("export"))), type, 0.92));
       } else blob = await exportBlob(d, type);
+      blob = await withDensity(blob, d.setup?.dpi);
       if (await saveFile({ blob, defaultName: `${d.name}.${t}`, filterName: t.toUpperCase(), extensions: [t] })) useApp.getState().toast(`Exportado como ${t.toUpperCase()}`);
     } catch { useApp.getState().toast("No se pudo exportar.", "error"); }
   }, []);
@@ -296,6 +299,7 @@ export default function App() {
       <ConflictDialog />
       <AiDialog />
       <PhotoDialog />
+      <ProjectSettingsDialog />
       <FilterDialog />
       <RawDialog />
       <School />

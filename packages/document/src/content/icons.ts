@@ -47,13 +47,14 @@ export const iconTemplateById = (id: string) => ICON_TEMPLATES.find((t) => t.id 
 export const MASK_RADIUS: Record<IconMask, number> = { none: 0, squircle: 0.2237, circle: 0.5, roundrect: 0.225 };
 
 /** Crea una mesa del tamaño de la plantilla con un ícono de partida editable (fondo + glifo). */
-export function createIconProject(doc: StudioDocument, templateId: string, name?: string): { doc: StudioDocument; project: IconProject; artboard: Artboard } {
+export function createIconProject(doc: StudioDocument, templateId: string, name?: string, size?: number): { doc: StudioDocument; project: IconProject; artboard: Artboard } {
   const t = iconTemplateById(templateId); if (!t) throw new Error("Plantilla de ícono desconocida");
   const colors = brandRoles(brandOf(doc));
   const empty = doc.layers.length === 0 && doc.artboards.length === 1;
   const abName = name ?? t.name;
-  const artboard: Artboard = empty ? { ...doc.artboards[0], name: abName, x: 0, y: 0, width: t.size, height: t.size } : { id: uid("ab"), name: abName, x: artboardRight(doc) + 120, y: 0, width: t.size, height: t.size };
-  const S = t.size, ox = artboard.x, oy = artboard.y;
+  const S = size ?? t.size;
+  const artboard: Artboard = empty ? { ...doc.artboards[0], name: abName, x: 0, y: 0, width: S, height: S } : { id: uid("ab"), name: abName, x: artboardRight(doc) + 120, y: 0, width: S, height: S };
+  const ox = artboard.x, oy = artboard.y;
   const glyph = t.id === "ui-glyph" ? colors.dark : textOn(colors.primary);
   const layers = [
     ...(t.id === "ui-glyph" ? [] : [newShapeLayer({ name: "Fondo", x: ox, y: oy, width: S, height: S, fill: colors.primary, shape: "rect", radius: 0 })]),

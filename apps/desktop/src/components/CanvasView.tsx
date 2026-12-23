@@ -26,7 +26,8 @@ import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEv
 import { mirrors, perspectiveDirs, pickDir, project, recognizeShape } from "../draw/assist";
 import { useDraw, vanishingPoints } from "../draw/drawStore";
 import { DrawGuides } from "../draw/DrawGuides";
-import { applyTexture, stampTip, type TipStamp } from "../draw/brushEngine";
+import { applyTexture, stampTip, sweep, wetEdge, type Edge, type TipStamp } from "../draw/brushEngine";
+import { canvasPainted } from "../draw/monitor";
 import { trackStroke } from "../draw/latency";
 import { pressureCurve, pressureSize, smoothStep, stampAlpha } from "../brushPresets";
 import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
@@ -61,7 +62,7 @@ type Drag =
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number; mirrors: ((p: { x: number; y: number }) => { x: number; y: number })[]; path: { x: number; y: number; pressure: number }[]; assist: boolean; frozen?: boolean; seed: number; hold?: { x: number; y: number; timer: number }; persp: { start: { x: number; y: number }; dirs: { x: number; y: number }[]; dir?: { x: number; y: number } } | null };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number; mirrors: ((p: { x: number; y: number }) => { x: number; y: number })[]; path: { x: number; y: number; pressure: number }[]; assist: boolean; frozen?: boolean; seed: number; edges: (Edge & { size: number; run: number })[]; hold?: { x: number; y: number; timer: number }; persp: { start: { x: number; y: number }; dirs: { x: number; y: number }[]; dir?: { x: number; y: number } } | null };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -147,6 +148,7 @@ export function CanvasView() {
       fullRedraw.current = false; pendingDirty.current = null;
       renderDocument(c.getContext("2d")!, st.doc, { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: useTextEdit.getState().id });
       drawProof(st.proofCmyk || st.doc.colorMode === "cmyk");
+      canvasPainted();
     });
   }, []);
 
@@ -296,9 +298,12 @@ export function CanvasView() {
     const texture = d.erase || d.mask ? "none" : o.brushTexture;
     if (sm || texture !== "none") {
       // Textura y selección con forma: el trazo de esta zona se recorta con la máscara antes de componerse.
-      const tmp = createCanvas(r.width, r.height); const tctx = tmp.getContext("2d")!;
-      tctx.drawImage(d.stroke, r.x, r.y, r.width, r.height, 0, 0, r.width, r.height);
-      applyTexture(tctx, texture, r.x, r.y);
+      const edge = texture === "wash" ? Math.max(2, Math.round(o.brushSize * 0.07)) : 0;
+      const tmp = createCanvas(r.width + edge * 2, r.height + edge * 2); const tctx = tmp.getContext("2d", { willReadFrequently: texture !== "none" })!;
+      tctx.drawImage(d.stroke, edge - r.x, edge - r.y);
+      if (edge) wetEdge(tctx, edge);
+      applyTexture(tctx, texture, r.x - edge, r.y - edge);
+      if (edge) { const cut = createCanvas(r.width, r.height); cut.getContext("2d")!.drawImage(tmp, -edge, -edge); tmp.width = r.width; tmp.height = r.height; tctx.drawImage(cut, 0, 0); cut.width = 0; }
       if (sm) maskInto(tctx, sm, layer.x + r.x, layer.y + r.y);
       w.drawImage(tmp, r.x, r.y); tmp.width = 0;
     } else w.drawImage(d.stroke, 0, 0);
@@ -327,15 +332,21 @@ export function CanvasView() {
       // La punta redonda lisa usa el sellado de siempre; el resto, imágenes de punta.
       const tip: TipStamp | null = d.erase || d.mask || (o.brushTip === "round" && !o.brushScatter) ? null : { tip: o.brushTip, size, hard, color: st.fg, angle: o.brushAngle, scatter: o.brushScatter }; const n = Math.max(1, Math.ceil(dist / step));
       sctx.globalAlpha = !d.erase && o.brushPressureOpacity ? stampAlpha(pressureCurve(d.pressure, o.brushCurve), o.brushSpacing) : 1;
-      // La punta cuadrada sigue la dirección del trazo: así el canto queda limpio en las curvas.
-      if (tip?.tip === "square" && dist > 0.5) tip.angle += (Math.atan2(dy, dx) * 180) / Math.PI;
-      // Sin movimiento aún no hay dirección para la punta cuadrada (salvo un toque suelto).
-      if (tip?.tip === "square" && dist <= 0.5 && !d.dirty) { d.path.push({ x: lx, y: ly, pressure: pt.pressure }); continue; }
+      // Cinta y cerdas se barren de canto a canto siguiendo la dirección del trazo.
+      const swept = tip && (tip.tip === "square" || tip.tip === "bristle") && !tip.scatter ? tip.tip as "square" | "bristle" : null;
+      if (swept && dist < 1) continue;
       const pad = Math.ceil(size * (tip ? 0.75 + (o.brushScatter / 100) * 1.5 : 0.5)) + 2;
       const from = d.last;
       d.mirrors.forEach((m, k) => {
         const a = m(from), z = m(target);
-        for (let i = 1; i <= n; i++) {
+        if (swept) {
+          const len = Math.hypot(z.x - a.x, z.y - a.y) || 1, nx = -(z.y - a.y) / len, ny = (z.x - a.x) / len;
+          const prev = d.edges[k] ?? { x: a.x, y: a.y, nx, ny, size, run: 0 };
+          const next = { x: z.x, y: z.y, nx, ny, size, run: prev.run + Math.hypot(z.x - prev.x, z.y - prev.y) };
+          const alpha = o.brushPressureOpacity ? pressureCurve(d.pressure, o.brushCurve) : 1;
+          sweep(sctx, swept, prev, next, prev.size, size, st.fg, alpha, next.run);
+          d.edges[k] = next;
+        } else for (let i = 1; i <= n; i++) {
           const x = a.x + ((z.x - a.x) * i) / n, y = a.y + ((z.y - a.y) * i) / n;
           if (tip) stampTip(sctx, x, y, tip, d.seed++); else stamp(sctx, x, y, size, hard, d.erase || d.mask ? "#000" : st.fg);
         }
@@ -364,6 +375,7 @@ export function CanvasView() {
       d.stroke.getContext("2d")!.clearRect(0, 0, d.stroke.width, d.stroke.height);
       if (d.dirty) compose(d, { x0: d.dirty.x, y0: d.dirty.y, x1: d.dirty.x + d.dirty.width, y1: d.dirty.y + d.dirty.height });
       d.frozen = true;
+      d.edges = [];
       d.last = d.sm = shape.points[0]; d.path = [];
       paintTo(d, shape.points.map((p) => ({ x: p.x, y: p.y, pressure, tilt: 0 })), true);
       navigator.vibrate?.(15);
@@ -449,7 +461,7 @@ export function CanvasView() {
       const persp = assisting && dr.perspective !== "off" ? { start, dirs: perspectiveDirs(dr.perspective, vanishingPoints(dr, st.doc!.width, st.doc!.height).map((v) => ({ x: v.x - layer.ox, y: v.y - layer.oy })), start) } : null;
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase: !!erase, lock,
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e),
-        mirrors: assisting ? mirrors(dr.symmetry, center, dr.spokes) : mirrors("off", center), path: [], seed: 1, assist: assisting && dr.shapeAssist && !erase && !persp, persp };
+        mirrors: assisting ? mirrors(dr.symmetry, center, dr.spokes) : mirrors("off", center), path: [], seed: 1, edges: [], assist: assisting && dr.shapeAssist && !erase && !persp, persp };
       drag.current = d; paintTo(d, [{ x: p.x - layer.ox, y: p.y - layer.oy, pressure: d.pressure, tilt: d.tilt }]);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "magicEraser") {

@@ -42,9 +42,9 @@ dedos mueven, acercan y giran solo con el lápiz lejos; opciones «Solo lápiz»
 
 1. **Trazo** (M–L): puntos agrupados y predicción, curva de presión, presión a opacidad y flujo, medición de latencia en la Tab.
 2. **Capas para dibujar** (M): alfa bloqueado, máscara de recorte y capa de referencia en la cápsula, bote que cierra huecos. Hecho: en la cápsula (Capas), en el menú Capa y en el buscador.
-3. **Ayudas** (M): simetría, mantener para corregir formas, «terminar la línea».
-4. **Pinceles** (L): punta, textura y dispersión; biblioteca con favoritos.
-5. **Extras** (M): perspectiva, transformar selección, gestos de tres dedos, grabación del proceso.
+3. **Ayudas** (M): simetría, mantener para corregir formas, «terminar la línea». Hecho.
+4. **Pinceles** (L): punta, textura y dispersión; biblioteca con favoritos. Hecho.
+5. **Extras** (M): perspectiva, transformar selección, gestos de tres dedos, grabación del proceso. Hecho (la transformación es de la capa, no de la selección).
 
 ## Qué comprobar en la tableta
 
@@ -58,6 +58,14 @@ dedos mueven, acercan y giran solo con el lápiz lejos; opciones «Solo lápiz»
 8. Con «Presión en la opacidad», apretar poco y mucho; mover «Curva de presión» hasta que se sienta natural.
 
 La predicción del trazo queda pendiente de esa medida: si el retraso es bajo, no compensa el riesgo de pintar puntas falsas.
+
+Además, con lo nuevo:
+
+9. Probar cada pincel de la biblioteca: ¿alguno se siente lento?
+10. Simetría, perspectiva y mantener quieto para corregir una forma.
+11. Toque de tres dedos (rehacer) y de cuatro (esconder la cápsula).
+12. Grabar el proceso y guardar el video.
+13. Con el monitor conectado: encender la opción, dibujar y anotar el retraso; apagarla y desconectar el cable.
 
 ## Fuentes
 
@@ -76,10 +84,12 @@ Photoshop: tiene pintura con simetría [11], pero no pude leer en su página la 
 
 11. https://helpx.adobe.com/photoshop/using/paint-symmetry.html
 
-## Aparte: dibujar en la tableta viendo el lienzo en un monitor externo (plan, sin empezar)
+## Aparte: dibujar en la tableta viendo el lienzo en un monitor externo
 
 - **Sin código:** probar DeX o duplicar pantalla con el modo de dibujo puesto. Sirve para ver en grande; no separa lienzo y controles.
-- **Con código:** una segunda ventana nativa en el monitor (`Presentation` de Android con su WebView) que muestre solo el lienzo,
+- **Hecho (sin probar con hardware):** en «Mano y lápiz», «Ver el lienzo en el monitor externo» abre una pantalla nativa
+  (`ExternalMonitor.kt`) que muestra el lienzo por fotogramas. Apagada de inicio.
+- **Alternativa descartada por ahora:** una segunda ventana nativa en el monitor (`Presentation` de Android con su WebView) que muestre solo el lienzo,
   sincronizada como las ventanas de escritorio, y la tableta en modo de dibujo.
 - **Probar antes en la Tab de Dani:** qué monitor y cable se usan, si DeX puede apagarse o convivir, si el S Pen sigue
   respondiendo igual con la pantalla externa conectada, y el retraso entre lápiz y monitor.

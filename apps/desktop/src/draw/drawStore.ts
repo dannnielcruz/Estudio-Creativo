@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useMonitor } from "./monitor";
 import { useApp } from "../store";
 import { useTouch } from "../touch/touchStore";
 import { runningInTauri } from "../platform";
@@ -69,6 +70,7 @@ export const useDraw = create<DrawState>((set, get) => ({
   },
   exit() {
     set({ active: false });
+    useMonitor.getState().stop();
     drawFlag.active = false;
     setImmersive(false);
     setTimeout(fit, 60);

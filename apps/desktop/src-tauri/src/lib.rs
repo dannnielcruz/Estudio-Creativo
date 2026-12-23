@@ -2,6 +2,7 @@ mod accounts;
 mod ai;
 mod cloud;
 mod fonts;
+mod external;
 mod immersive;
 mod links;
 #[cfg(desktop)]
@@ -70,6 +71,7 @@ pub fn run() {
             menu::set_mode_menus,
             windows::open_window,
             immersive::set_immersive,
+            external::external_monitor,
             pen_net::pen_net_listen,
             pen_net::pen_net_connect,
             pen_net::pen_net_send,

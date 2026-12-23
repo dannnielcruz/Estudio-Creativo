@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BRUSH_PRESETS, stampAlpha, type BrushPreset } from "../brushPresets";
-import { applyTexture, stampTip } from "./brushEngine";
+import { applyTexture, stampTip, sweep, wetEdge } from "./brushEngine";
 import { useApp } from "../store";
 
 const W = 120, H = 34;
@@ -19,12 +19,25 @@ function Sample({ preset }: { preset: BrushPreset }) {
     const soft = (1 - o.brushHardness / 100) * size * 0.45;
     // La sombra desenfocada dibuja el borde suave (el punto real queda fuera del lienzo).
     const hard = o.brushHardness;
+    const swept = o.brushTip === "square" || o.brushTip === "bristle" ? o.brushTip : null;
+    let prev: { x: number; y: number; nx: number; ny: number } | null = null, prevSize = 0;
     for (let i = 0, n = Math.round(90 * Math.min(1, 12 / o.brushSpacing)); i <= n; i++) {
-      const t = i / n;
+      const t = i / n, x = 10 + t * (W - 20), y = H / 2 + Math.sin(t * Math.PI * 2) * 8;
       const d = Math.max(1.2, size * (o.brushPressure ? 0.25 + 0.75 * Math.sin(Math.PI * t) : 1));
-      s.globalAlpha = o.brushPressureOpacity ? stampAlpha(Math.sin(Math.PI * t), o.brushSpacing) : 1;
-      stampTip(s, 10 + t * (W - 20), H / 2 + Math.sin(t * Math.PI * 2) * 8, { tip: o.brushTip, size: d, hard, color, angle: o.brushAngle, scatter: o.brushScatter * 0.4 }, i + 1);
+      const alpha = o.brushPressureOpacity ? Math.max(0.15, Math.sin(Math.PI * t)) : 1;
+      if (swept) {
+        const slope = Math.cos(t * Math.PI * 2) * 16 * Math.PI, len = Math.hypot(W - 20, slope);
+        const next = { x, y, nx: -slope / len, ny: (W - 20) / len };
+        if (prev) sweep(s, swept, prev, next, prevSize, d, color, alpha, x);
+        prev = next; prevSize = d;
+      } else {
+        s.globalAlpha = o.brushPressureOpacity ? stampAlpha(alpha, o.brushSpacing) : 1;
+        stampTip(s, x, y, { tip: o.brushTip, size: d, hard, color, angle: o.brushAngle, scatter: o.brushScatter * 0.4 }, i + 1);
+      }
     }
+    s.globalAlpha = 1;
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    if (o.brushTexture === "wash") wetEdge(s, 3);
     applyTexture(s, o.brushTexture, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     g.globalAlpha = o.brushOpacity / 100;

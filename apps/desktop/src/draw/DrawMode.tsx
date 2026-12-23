@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { monitorSupported, useMonitor } from "./monitor";
 import { applyTransform, beginTransform, cancelTransform, useTransform } from "../transformOps";
 import { useTimelapse } from "./timelapse";
 import type { Perspective, Symmetry } from "./assist";
@@ -120,6 +121,7 @@ function FirstHint() {
 /** Cápsula única del modo de dibujo: se mueve por el asa y se pliega. */
 export function DrawMode() {
   const { hands, collapsed, pos, setHands, setCollapsed, setPos, exit } = useDraw();
+  const monitor = useMonitor((s) => s.on);
   const recording = useTimelapse((s) => s.recording);
   const frames = useTimelapse((s) => s.frames.length);
   const saving = useTimelapse((s) => s.busy);
@@ -261,6 +263,7 @@ export function DrawMode() {
               <button className="draw-item" data-testid="draw-fit" onClick={() => { useApp.getState().setView({ fitted: true, rot: 0 }); setPop(null); }}>Ajustar el lienzo a la pantalla</button>
               <button className={"draw-item" + (recording ? " on" : "")} role="switch" aria-checked={recording} data-testid="draw-record" onClick={() => (recording ? useTimelapse.getState().stop() : useTimelapse.getState().start())}>Grabar el proceso</button>
               <button className="draw-item" data-testid="draw-save-video" disabled={!frames || saving} onClick={() => void useTimelapse.getState().save()}>{saving ? "Creando el video…" : `Guardar video del proceso${frames ? ` (${frames} cuadros)` : ""}`}</button>
+              {monitorSupported() && <button className="draw-item" role="switch" aria-checked={monitor} data-testid="draw-monitor" onClick={() => void useMonitor.getState().toggle()}>Ver el lienzo en el monitor externo</button>}
               <Latency />
             </div>
           )}

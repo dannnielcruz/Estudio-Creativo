@@ -74,3 +74,6 @@
 .draw-preset { padding-bottom: 6px; }
 .draw-preset > span { min-height: 30px; display: flex; align-items: center; justify-content: center; padding: 0 30px; }
 .draw-fav { top: auto; bottom: 4px; right: 4px; width: 30px; height: 30px; min-height: 30px; }
+/* Degradado al pie del panel: avisa de que hay más debajo. */
+.draw-pop-tool::after { content: ""; display: block; position: sticky; bottom: calc(-1 * var(--pad-island)); height: 34px; margin: -34px calc(-1 * var(--pad-island)) calc(-1 * var(--pad-island)); background: linear-gradient(transparent, var(--glass-strong-t)); pointer-events: none; }
+.draw-pop-tool .optionsbar { padding-bottom: var(--sp-6) !important; }

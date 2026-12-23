@@ -7,6 +7,7 @@ import { buildTemplate, templateById } from "./templates";
 import type { Box } from "../path";
 import { approxBox } from "./text";
 import type { BookData, ParagraphStyle, TableSpec } from "./book";
+import { normalizeProfile, type ProfileData } from "./profile";
 import { MAX_SLIDES, carouselOfSlide, layoutStrip, shiftSpan, spanIds, stripOrigin, visibleLayers } from "./carousel";
 
 export interface Carousel {
@@ -22,7 +23,7 @@ export interface Carousel {
 }
 export interface IconProject { id: string; name: string; artboardId: string; template: string }
 /** Datos del espacio Contenido: solo referencias (mesas, plantillas); el dibujo vive en `layers`/`artboards` (ADR 0007). */
-export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[] }
+export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[]; profile?: ProfileData }
 export const emptyContent = (): ContentData => ({ carousels: [], icons: [] });
 export const contentOf = (doc: Pick<StudioDocument, "content">): ContentData => doc.content ?? emptyContent();
 
@@ -30,7 +31,7 @@ const touch = (d: StudioDocument): StudioDocument => ({ ...d, updatedAt: Date.no
 const withContent = (doc: StudioDocument, fn: (c: ContentData) => ContentData): StudioDocument => touch({ ...doc, content: fn(contentOf(doc)) });
 
 /** Valida lo que vino del archivo: descarta referencias a mesas que ya no existen. */
-export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards">): ContentData | undefined {
+export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards"> & { assets?: StudioDocument["assets"] }): ContentData | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const ids = new Set(doc.artboards.map((a) => a.id));
   const s = (v: unknown, max: number, def: string) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : def);
@@ -44,6 +45,7 @@ export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards"
   const book = normalizeBook(raw.book, ids); if (book) out.book = book;
   const styles = normalizeParagraphStyles(raw.paragraphStyles); if (styles.length) out.paragraphStyles = styles;
   const tables = normalizeTables(raw.tables, ids); if (tables.length) out.tables = tables;
+  const profile = normalizeProfile(raw.profile, { assets: doc.assets ?? {}, artboards: ids }); if (profile) out.profile = profile;
   return out;
 }
 

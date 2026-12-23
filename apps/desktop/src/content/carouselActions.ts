@@ -47,5 +47,5 @@ export function openPreview() {
     if (!first) { useApp.getState().toast("Crea un carrusel para ver su vista previa."); return; }
     select(first.id); s = currentSlide();
   }
-  if (s) useContent.getState().set({ tab: "redes", preview: true });
+  if (s) useContent.getState().set({ view: "crear", tab: "redes", preview: true });
 }

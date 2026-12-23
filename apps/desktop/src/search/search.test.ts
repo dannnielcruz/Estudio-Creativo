@@ -60,6 +60,8 @@ describe("buscador inteligente", () => {
     ["pincel con estabilizador para lineas limpias", "foto.pinceles"],
     ["folleto con paginas maestras y tablas", "contenido.documento"],
     ["deslizar para ver el carrusel", "carrusel.vista-previa"],
+    ["planear la cuadricula de mi cuenta", "perfil.abrir"],
+    ["portada de reel recorte", "perfil.reel"],
     ["pie de foto y hashtags", "carrusel.texto"],
     ["elemento continuo entre diapositivas", "carrusel.cruzar"],
     ["descargar diapositivas numeradas en zip", "carrusel.exportar"],

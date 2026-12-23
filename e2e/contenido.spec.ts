@@ -178,6 +178,7 @@ test.describe("Contenido · redes sociales", () => {
 test.describe("Contenido · íconos", () => {
   test("plantilla con cuadrícula, vista de píxeles y conjunto para todas las plataformas", async ({ page }) => {
     const errors = await start(page);
+    await page.getByTestId("content-kind").click();
     await page.getByTestId("tab-iconos").click();
     await page.getByTestId("icon-tpl-app-ios").click();
     expect(await doc(page)).toMatchObject({ artboards: [{ w: 1024, h: 1024 }], content: { icons: [{ template: "app-ios" }] } });
@@ -237,6 +238,7 @@ test.describe("Contenido · íconos", () => {
 
   test("un solo archivo .icns y .ico, y editar el dibujo en Vector", async ({ page }) => {
     await start(page);
+    await page.getByTestId("content-kind").click();
     await page.getByTestId("tab-iconos").click();
     await page.getByTestId("icon-tpl-app-macos").click();
     const icns = await download(page, () => page.getByTestId("export-icns").click(), "a.icns");
@@ -449,5 +451,101 @@ test.describe("Contenido · carrusel multipágina", () => {
     await expect.poll(async () => (await doc(p2)).content?.carousels.length).toBe(1);
     expect(await car(p2)).toEqual(want);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Contenido · panel del carrusel", () => {
+  test("lo del carrusel va arriba, marca su formato y los colores no se salen del panel", async ({ page }) => {
+    await start(page);
+    await page.getByTestId("make-carousel").click();
+    await expect(page.locator(".ct-row.on")).toContainText("Carrusel 4:5");
+    const titles = await page.locator(".ct-right .side-head h3").allTextContents();
+    expect(titles.slice(0, 3)).toEqual(["Carrusel", "Publicación", "Textos"]);
+    const out = await page.evaluate(() => {
+      const panel = document.querySelector(".ct-right")!.getBoundingClientRect();
+      return [...document.querySelectorAll(".ct-dot, .ct-right select")].filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.width > 0 && r.right > panel.right - 8;
+      }).length;
+    });
+    expect(out).toBe(0);
+  });
+});
+
+test.describe("Contenido · perfil", () => {
+  const profile = async (page: Page) => (await doc(page)).content?.profile;
+
+  test("cuenta, importar, borradores, reordenar, recorte, vistas, exportar y reabrir", async ({ page, browser }) => {
+    const errors = await start(page);
+    await page.getByTestId("make-carousel").click();
+    await page.getByTestId("view-perfil").click();
+    await page.getByTestId("profile-name").fill("Estudio Sol");
+    await page.getByTestId("profile-handle").fill("@estudio sol");
+    await page.getByTestId("profile-bio").fill("Diseño y foto");
+    await page.getByTestId("profile-bio").blur();
+    // imágenes reales, generadas en el navegador
+    const files = await page.evaluate(async () => {
+      const make = async (color: string, w: number, h: number) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const x = c.getContext("2d")!;
+        x.fillStyle = color;
+        x.fillRect(0, 0, w, h);
+        return c.toDataURL("image/png").split(",")[1];
+      };
+      return [await make("#e0103a", 800, 1000), await make("#1040e0", 900, 900)];
+    });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("profile-import").click()]);
+    await chooser.setFiles(files.map((b, i) => ({ name: `f${i}.png`, mimeType: "image/png", buffer: Buffer.from(b, "base64") })));
+    await expect(page.getByTestId("grid-tile")).toHaveCount(2);
+    await page.getByTestId("draft").first().click();
+    await expect(page.getByTestId("grid-tile")).toHaveCount(3);
+    expect((await profile(page)).handle).toBe("estudiosol");
+
+    const kinds = () => page.getByTestId("grid-tile").evaluateAll((n) => n.map((x) => x.getAttribute("data-kind")));
+    expect(await kinds()).toEqual(["carrusel", "foto", "foto"]);
+    const a = (await page.getByTestId("grid-tile").nth(0).boundingBox())!;
+    const c = (await page.getByTestId("grid-tile").nth(2).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 8 });
+    await page.mouse.up();
+    expect(await kinds()).toEqual(["foto", "foto", "carrusel"]);
+    await page.getByTestId("grid-tile").nth(0).click();
+    await page.keyboard.press("Alt+ArrowRight");
+    await page.keyboard.press("Alt+ArrowLeft");
+
+    await page.getByTestId("post-kind").selectOption("reel");
+    await page.getByTestId("crop").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.getByTestId("crop").blur();
+    const first = (await profile(page)).posts[0];
+    expect(first.kind).toBe("reel");
+    expect(first.fx).toBeCloseTo(0.4);
+
+    await page.getByTestId("mock-feed").click();
+    await expect(page.getByTestId("feed-post")).toHaveCount(3);
+    await page.getByTestId("mock-vertical").click();
+    await expect(page.getByTestId("vertical-post")).toHaveCount(1);
+    await page.getByTestId("mock-perfil").click();
+    await page.getByTestId("mock-dark").check();
+    await expect(page.getByTestId("phone")).toHaveAttribute("data-dark", "true");
+
+    const png = await download(page, () => page.getByTestId("export-profile").click(), "perfil.png");
+    expect(dims(png.bytes).w).toBe(1080);
+    expect(dims(png.bytes).h).toBeGreaterThan(700);
+
+    const want = await profile(page);
+    const saved = await download(page, () => page.getByRole("button", { name: "Guardar" }).dispatchEvent("click"), "perfil.estudio");
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx.newPage();
+    const errors2 = await boot(p2);
+    const [open] = await Promise.all([p2.waitForEvent("filechooser"), p2.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await open.setFiles(saved.path);
+    await expect.poll(async () => (await profile(p2))?.posts.length).toBe(3);
+    expect(await profile(p2)).toEqual(want);
+    expect([...errors, ...errors2]).toEqual([]);
   });
 });

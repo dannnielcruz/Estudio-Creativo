@@ -117,7 +117,7 @@ function ExportCarousel({ doc, car }: { doc: StudioDocument; car: Carousel }) {
   };
   return (
     <div className="ct-car-export">
-      <div className="ct-field"><span>Formato</span><div className="seg sm" role="group" aria-label="Formato de las láminas"><button className={ui.ext === "png" ? "on" : ""} onClick={() => ui.set({ ext: "png" })}>PNG</button><button className={ui.ext === "jpg" ? "on" : ""} data-testid="car-jpg" onClick={() => ui.set({ ext: "jpg" })}>JPG</button></div></div>
+      <div className="ct-field"><span>Tipo de imagen</span><div className="seg sm" role="group" aria-label="Tipo de imagen de las láminas"><button className={ui.ext === "png" ? "on" : ""} onClick={() => ui.set({ ext: "png" })}>PNG</button><button className={ui.ext === "jpg" ? "on" : ""} data-testid="car-jpg" onClick={() => ui.set({ ext: "jpg" })}>JPG</button></div></div>
       <label className="ct-check"><input type="checkbox" checked={ui.zip} data-testid="car-zip" onChange={(e) => ui.set({ zip: e.target.checked })} /><span>Todo en un .zip</span></label>
       <button className="btn primary ct-wide" disabled={!!ui.busy} onClick={run} data-testid="export-carousel"><Icon name="download" size={16} />{ui.busy ?? "Exportar carrusel"}</button>
       <p className="hint small">Láminas numeradas en orden{car.caption || car.hashtags || car.alt ? ", más un .txt con el texto de la publicación" : ""}.</p>
@@ -125,37 +125,47 @@ function ExportCarousel({ doc, car }: { doc: StudioDocument; car: Carousel }) {
   );
 }
 
-/** Todo lo del carrusel en el panel derecho: crear, ordenar, texto de la publicación, elementos compartidos y exportar. */
+/** Lo que más se usa de un carrusel: ordenar, exportar y el texto de la publicación. */
 export function CarouselPanel({ doc, ab }: { doc: StudioDocument; ab: Artboard }) {
   const ui = useContent(); const commit = useApp((s) => s.commit);
   const car = carouselOfSlide(doc, ab.id);
-  const shared = car ?? carouselOfMaster(doc, ab.id);
   const idx = car ? car.slideIds.indexOf(ab.id) : -1;
+  const create = () => { let first = ""; commit("Crear carrusel", (d) => { const r = createCarousel(d, { formatId: ui.carouselFormat, slides: ui.slides, name: car ? `Carrusel ${d.content!.carousels.length + 1}` : "Carrusel" }); first = r.carousel.slideIds[0]; return r.doc; }); ui.set({ selectedId: first }); };
   return (
     <>
       <Section title="Carrusel" defaultOpen>
         {car && (
-          <div className="ct-car" data-testid="carousel-controls">
-            <strong>{car.name}</strong><small>Lámina {idx + 1} de {car.slideIds.length}</small>
-            <div className="btn-row">
-              <button className="btn sm" disabled={idx <= 0} onClick={() => moveCurrentSlide(-1)}>← Antes</button>
-              <button className="btn sm" disabled={idx >= car.slideIds.length - 1} onClick={() => moveCurrentSlide(1)}>Después →</button>
-              <button className="btn sm" data-testid="slide-add" disabled={car.slideIds.length >= MAX_SLIDES} onClick={() => commit("Agregar lámina", (d) => addCarouselSlide(d, car.id, ab.id))}>Duplicar</button>
-              <button className="btn sm" disabled={car.slideIds.length <= 1} onClick={removeCurrentSlide}>Quitar</button>
+          <>
+            <div className="ct-car" data-testid="carousel-controls">
+              <strong>{car.name}</strong><small>Lámina {idx + 1} de {car.slideIds.length}</small>
+              <div className="btn-row">
+                <button className="btn sm" disabled={idx <= 0} onClick={() => moveCurrentSlide(-1)}>← Antes</button>
+                <button className="btn sm" disabled={idx >= car.slideIds.length - 1} onClick={() => moveCurrentSlide(1)}>Después →</button>
+                <button className="btn sm" data-testid="slide-add" disabled={car.slideIds.length >= MAX_SLIDES} onClick={() => commit("Agregar lámina", (d) => addCarouselSlide(d, car.id, ab.id))}>Duplicar</button>
+                <button className="btn sm" disabled={car.slideIds.length <= 1} onClick={removeCurrentSlide}>Quitar</button>
+              </div>
+              <button className="btn sm ct-wide" data-testid="open-preview" onClick={openPreview}><Icon name="play" size={14} />Vista previa</button>
             </div>
-            <button className="btn sm ct-wide" data-testid="open-preview" onClick={openPreview}><Icon name="play" size={14} />Vista previa</button>
-          </div>
+            <ExportCarousel doc={doc} car={car} />
+          </>
         )}
-        <div className="grid2">
-          <label className="opt">Láminas<input type="number" min={2} max={MAX_SLIDES} value={ui.slides} aria-label="Número de láminas" onChange={(e) => ui.set({ slides: Math.max(2, Math.min(MAX_SLIDES, +e.target.value || 2)) })} /></label>
-          <label className="opt">Formato<select value={ui.carouselFormat} aria-label="Formato del carrusel" onChange={(e) => ui.set({ carouselFormat: e.target.value })}>
-            {["ig-carousel", "ig-square", "li-post", "pin"].map((id) => <option key={id} value={id}>{platformLabel(formatById(id)!.platform)} {formatById(id)!.width}×{formatById(id)!.height}</option>)}</select></label>
+        <div className={car ? "ct-new" : undefined}>
+          {car && <h4>Crear otro carrusel</h4>}
+          <label className="ct-field"><span>Láminas</span><input type="number" min={2} max={MAX_SLIDES} value={ui.slides} aria-label="Número de láminas" onChange={(e) => ui.set({ slides: Math.max(2, Math.min(MAX_SLIDES, +e.target.value || 2)) })} /></label>
+          <label className="ct-area"><span>Red y tamaño</span><select value={ui.carouselFormat} aria-label="Formato del carrusel" onChange={(e) => ui.set({ carouselFormat: e.target.value })}>
+            {["ig-carousel", "ig-square", "li-post", "pin"].map((id) => <option key={id} value={id}>{platformLabel(formatById(id)!.platform)} · {formatById(id)!.width}×{formatById(id)!.height}</option>)}</select></label>
+          <button className="btn ct-wide" data-testid="make-carousel" onClick={create}>{car ? "Crear otro carrusel" : "Crear carrusel"}</button>
         </div>
-        <button className="btn ct-wide" data-testid="make-carousel" onClick={() => { let first = ""; commit("Crear carrusel", (d) => { const r = createCarousel(d, { formatId: ui.carouselFormat, slides: ui.slides, name: "Carrusel" }); first = r.carousel.slideIds[0]; return r.doc; }); ui.set({ selectedId: first }); }}>Crear carrusel</button>
-        {car && <ExportCarousel doc={doc} car={car} />}
       </Section>
       {car && <PostSection car={car} ab={ab} />}
-      {shared && <SharedControls doc={doc} car={shared} onMaster={!car} ab={car ? ab : doc.artboards.find((a) => a.id === shared.slideIds[0])!} />}
     </>
   );
+}
+
+/** Lo compartido entre láminas (cruces, maestra y estilos). */
+export function CarouselShared({ doc, ab }: { doc: StudioDocument; ab: Artboard }) {
+  const car = carouselOfSlide(doc, ab.id);
+  const shared = car ?? carouselOfMaster(doc, ab.id);
+  if (!shared) return null;
+  return <SharedControls doc={doc} car={shared} onMaster={!car} ab={car ? ab : doc.artboards.find((a) => a.id === shared.slideIds[0])!} />;
 }

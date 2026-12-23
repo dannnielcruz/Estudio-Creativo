@@ -146,6 +146,9 @@ export function pruneAssets(doc: StudioDocument): StudioDocument {
   for (const l of doc.layers) for (const id of layerAssetIds(l)) used.add(id);
   for (const g of doc.brand?.logos ?? []) used.add(g.assetId);
   for (const c of doc.channels ?? []) used.add(c.assetId);
+  const profile = doc.content?.profile; // imágenes importadas al perfil
+  if (profile?.avatarAssetId) used.add(profile.avatarAssetId);
+  for (const p of profile?.posts ?? []) if (p.assetId) used.add(p.assetId);
   const assets: Record<string, Asset> = {};
   for (const [k, v] of Object.entries(doc.assets)) if (used.has(k)) assets[k] = v;
   return { ...doc, assets };

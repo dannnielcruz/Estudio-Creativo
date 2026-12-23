@@ -4,6 +4,7 @@ export * from "./text";
 export * from "./templates";
 export * from "./social";
 export * from "./carousel";
+export * from "./profile";
 export * from "./icons";
 export * from "./zip";
 export * from "./book";

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   GALLERY_TEMPLATES, PLATFORMS, SOCIAL_FORMATS, TEMPLATE_CATEGORIES, addTemplateArtboard, brandOf, brandRoles, buildTemplate, carouselOfSlide, contentOf, createDocument,
   duplicateArtboard, formatById, formatsOf, layersInArtboard, newRasterLayer, planBatchExport, removeArtboardWithLayers, resizeToFormats,
@@ -14,7 +14,7 @@ import { useContent } from "./contentStore";
 import { exportSocial } from "./export";
 import { ColorControl } from "../color";
 import { ArtboardStrip } from "./CarouselStrip";
-import { CarouselPanel } from "./CarouselPanel";
+import { CarouselPanel, CarouselShared } from "./CarouselPanel";
 import { SwipePreview } from "./SwipePreview";
 import { SpanOverlay } from "./SpanOverlay";
 import { openPreview } from "./carouselActions";
@@ -53,6 +53,12 @@ export function SafeOverlay({ ab, format }: { ab: Artboard; format?: SocialForma
 export function SocialLeft() {
   const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit);
   const ui = useContent(); const f = formatById(ui.formatId) ?? SOCIAL_FORMATS[0];
+  // con un carrusel elegido, «Formato» marca el del carrusel
+  const car = carouselOfSlide(doc, ui.selectedId ?? doc.artboards[0]?.id ?? "");
+  useEffect(() => {
+    const cf = car && formatById(car.formatId);
+    if (cf) useContent.getState().set({ platform: cf.platform, formatId: cf.id });
+  }, [car?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = (templateId: string) => {
     let id = ""; commit(`Nueva publicación (${platformLabel(f.platform)})`, (d) => { const r = addTemplateArtboard(d, { formatId: f.id, templateId }); id = r.artboard.id; return r.doc; });
     ui.set({ selectedId: id });
@@ -191,8 +197,9 @@ export function SocialRight() {
   };
   return (
     <aside className="sidepanel ct-right" aria-label="Ajustes de la publicación">
+      {car && <CarouselPanel doc={doc} ab={ab} />}
       <Section title="Textos"><TextEditor doc={doc} ab={ab} /></Section>
-      <CarouselPanel doc={doc} ab={ab} />
+      <CarouselShared doc={doc} ab={ab} />
       <Section title="Todos los tamaños" defaultOpen>
         <p className="hint small">Rehace este diseño en otros formatos: posiciones proporcionales y fondos que cubren la mesa. Luego afina a mano.</p>
         {PLATFORMS.map((p) => {
@@ -206,6 +213,7 @@ export function SocialRight() {
         })}
         <button className="btn primary ct-wide" disabled={!ui.sizePick.length} onClick={make} data-testid="make-sizes">Crear {ui.sizePick.length || ""} versiones</button>
       </Section>
+      {!car && <CarouselPanel doc={doc} ab={ab} />}
       <Section title="Exportar">
         <div className="ct-field"><span>Qué exportar</span>
           <div className="seg sm" role="group" aria-label="Qué exportar">

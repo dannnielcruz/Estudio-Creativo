@@ -12,6 +12,7 @@ import { usePhotoDialog } from "../photoOps";
 import { appActions } from "../search/appActions";
 import { photoMenus } from "./photo";
 import { viewMenuFor } from "./view";
+import { exportProfile, importPosts, moveSelectedPost, openProfile, removeSelectedPost } from "../content/profileActions";
 import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview, removeCurrentSlide } from "../content/carouselActions";
 import type { MenuDef, MenuItemDef } from "./types";
 
@@ -116,6 +117,14 @@ const carouselMenu = (): MenuDef => ({ id: "carousel", label: "Carrusel", icon: 
   { label: "Duplicar lámina", keys: "mod+j", run: duplicateCurrentSlide }, { label: "Quitar lámina", run: removeCurrentSlide },
 ] });
 
+const profileMenu = (): MenuDef => ({ id: "profile", label: "Perfil", icon: "layout", items: [
+  { label: "Ver el perfil", run: openProfile },
+  { label: "Importar publicaciones…", run: () => void importPosts("foto") }, { label: "Importar portada de reel…", run: () => void importPosts("reel") }, "sep",
+  { label: "Mover publicación antes", keys: "alt+left", run: () => moveSelectedPost(-1) }, { label: "Mover publicación después", keys: "alt+right", run: () => moveSelectedPost(1) },
+  { label: "Quitar de la cuadrícula", keys: "del", run: removeSelectedPost }, "sep",
+  { label: "Exportar cuadrícula (PNG)", run: () => void exportProfile() },
+] });
+
 export function modeMenus(ws: WorkspaceId): MenuDef[] {
   const view = viewMenuFor(ws);
   const own = ((): MenuDef[] => {
@@ -126,7 +135,7 @@ export function modeMenus(ws: WorkspaceId): MenuDef[] {
       case "motion": return motionMenus();
       case "ui": return uiMenus();
       case "revelado": return [exportMenu(["png", "jpg", "tiff", "pdf"])];
-      case "contenido": return [carouselMenu(), exportMenu(["png", "jpg"])];
+      case "contenido": return [carouselMenu(), profileMenu(), exportMenu(["png", "jpg"])];
       default: return [exportMenu(["png", "jpg"])];
     }
   })();

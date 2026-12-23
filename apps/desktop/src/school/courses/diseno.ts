@@ -240,6 +240,50 @@ export const marca: Course = {
       ],
       recap: ["Portada, contenido y cierre estructuran la historia.", "Un estilo único une las láminas."],
     },
+    {
+      id: "contenido-perfil",
+      title: "Planea tu perfil",
+      minutes: 4,
+      space: "contenido",
+      goal: "Ver cómo se verá tu cuenta antes de publicar.",
+      theory: [
+        {
+          title: "La cuadrícula también se diseña",
+          body: [
+            "Quien visita tu perfil ve muchas publicaciones a la vez: alterna fondos, colores y tipos para que respire.",
+            "La cuadrícula recorta las portadas verticales: deja lo importante al centro.",
+          ],
+        },
+      ],
+      project: P("perfil", 1080, 1350),
+      steps: [
+        {
+          id: "open",
+          say: "Abre la vista «Perfil» de Contenido.",
+          hint: "Botón «Perfil», arriba del lienzo.",
+          target: '[data-testid="view-perfil"]',
+          done: (c) => c.doc.content?.profile !== undefined,
+          manual: true,
+        },
+        {
+          id: "name",
+          via: "left",
+          say: "Escribe el nombre de tu cuenta.",
+          hint: "Panel «Cuenta» → Nombre.",
+          target: '[data-testid="profile-name"]',
+          done: (c) => (c.doc.content?.profile?.name.trim().length ?? 0) > 1,
+        },
+        {
+          id: "post",
+          via: "left",
+          say: "Agrega una publicación a la cuadrícula: un borrador del proyecto o una imagen importada.",
+          hint: "Panel «Agregar» → toca un borrador, o «Importar imágenes».",
+          target: '[data-testid="profile-import"]',
+          done: (c) => (c.doc.content?.profile?.posts.length ?? 0) > 0,
+        },
+      ],
+      recap: ["La cuadrícula es tu portada: ordénala antes de publicar.", "Revisa el recorte de cada reel."],
+    },
   ],
 };
 

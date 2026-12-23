@@ -11,6 +11,9 @@ const LATE = new Set([
   "contenido-carrusel/cross",
   "contenido-carrusel/caption",
   "contenido-carrusel/preview",
+  // viven en la vista Perfil, que abre el alumno
+  "contenido-perfil/name",
+  "contenido-perfil/post",
 ]);
 
 async function audit(page: Page, touch: boolean) {

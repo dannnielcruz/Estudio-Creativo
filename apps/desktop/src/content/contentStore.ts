@@ -12,6 +12,12 @@ interface ContentUi {
   showKeylines: boolean; showLive: boolean; showMask: boolean; previewDark: boolean;
   iconPlatforms: IconPlatform[]; withSprite: boolean;
   busy: string | null;
+  /** Vista de Contenido y, en Perfil, qué se está viendo (nada de esto se guarda). */
+  view: "crear" | "perfil";
+  postId: string | null;
+  mock: "perfil" | "feed" | "vertical";
+  /** Maqueta clara u oscura; null = como la app. */
+  mockDark: boolean | null;
   /** Vista previa con deslizamiento abierta. */
   preview: boolean;
   /** Exportar el carrusel en un .zip (si no, archivo por archivo). */
@@ -22,6 +28,6 @@ export const useContent = create<ContentUi>((set) => ({
   tab: "redes", platform: "instagram", formatId: "ig-post", selectedId: null, showSafe: true,
   sizePick: [], slides: 5, carouselFormat: "ig-carousel", scope: "uno", scale: 1, ext: "png",
   iconId: null, iconTemplate: "app-ios", showKeylines: true, showLive: true, showMask: true, previewDark: false,
-  iconPlatforms: ["ios", "macos", "windows", "android", "web"], withSprite: true, busy: null, preview: false, zip: true,
+  iconPlatforms: ["ios", "macos", "windows", "android", "web"], withSprite: true, busy: null, preview: false, zip: true, view: "crear", postId: null, mock: "perfil", mockDark: null,
   set: (p) => set(p),
 }));

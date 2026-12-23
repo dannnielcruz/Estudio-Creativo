@@ -6,7 +6,7 @@ import { duplicateCurrentSlide, openPreview } from "../../content/carouselAction
 import type { Command } from "../types";
 
 const base = { space: "contenido" as const, needsDoc: true, group: "Espacio" as const };
-const social = () => { goSpace("contenido"); useContent.getState().set({ tab: "redes" }); };
+const social = () => { goSpace("contenido"); useContent.getState().set({ view: "crear", tab: "redes" }); };
 /** Lleva a redes y avisa dónde está el control si todavía no hay carrusel. */
 const needCarousel = (where: string) => () => {
   social();

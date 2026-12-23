@@ -238,10 +238,10 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .ws-tab:not(.active):hover { background: color-mix(in srgb, var(--ws) 18%, transparent); }
 .ws-tab:not(.active):hover > svg { transform: scale(1.2) rotate(-10deg); }
 
-/* Aurora de marca constante (no cambia con el modo): presente en Inicio, más tenue tras el editor.
+/* Aurora de marca constante (no cambia con el modo), con la misma presencia en Inicio y dentro de un proyecto.
    El modo solo tiñe menús y botones (--glass-t / --glass-strong-t) con una transición de tokens de ~360 ms. */
 .app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--aurora); opacity: var(--aurora-k); transition: opacity 360ms var(--ease-out); }
-.app[data-workspace="home"] { --aurora-k: 1; }
+:root[data-theme="dark"] .app::after { filter: saturate(1.15); }
 
 :root[data-motion="reduced"] .card[data-ws]::before { transform: translateY(0); opacity: 0; transition: opacity 120ms; }
 :root[data-motion="reduced"] .card[data-ws]:is(:hover, :focus-visible)::before { opacity: 1; }

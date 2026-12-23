@@ -136,7 +136,7 @@ button.preset:hover { background:var(--surface3); }
 .tool:hover { background:var(--ctl-bg); color:var(--text); } .tool.on { background:var(--accent-soft); color:var(--accent-text); box-shadow:inset 0 0 0 1px var(--accent-ring); } .tool.tiny { width:var(--hit-min); height:var(--hit-min); }
 .colors { margin-top:auto; position:relative; width:42px; height:64px; display:flex; flex-direction:column; align-items:center; }
 .swatch { position:absolute; width:28px; height:28px; border-radius:50%; border:2px solid var(--surface); box-shadow:0 0 0 1px var(--border-strong); overflow:hidden; cursor:pointer; }
-.swatch input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; } .swatch i { position:absolute; inset:0; }
+button.swatch { padding:0; } .swatch i { position:absolute; inset:0; }
 .swatch.fg { top:0; left:2px; z-index:2; } .swatch.bg { top:14px; left:14px; } .colors .tiny { position:absolute; bottom:-6px; left:8px; }
 .viewport { position:relative; flex:1; min-width:0; overflow:hidden; background:var(--canvas); touch-action:none; user-select:none; border-radius:var(--r-card); box-shadow:var(--island-shadow); }
 .stage { position:absolute; left:0; top:0; transform-origin:0 0; box-shadow:var(--stage-shadow); }

@@ -1,0 +1,54 @@
+/* Selector de color propio. Todo en cápsula o círculo; los colores de la interfaz salen de tokens.css. */
+.color-trigger, .color-dot, .color-compare > * { --checker: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 8px 8px; background: linear-gradient(var(--c), var(--c)), var(--checker); }
+.color-trigger { width: var(--hit-min); height: var(--hit-min); flex: none; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); }
+.color-trigger:disabled { opacity: .45; }
+.opt > .color-trigger, .grid2 .opt > .color-trigger { margin: 2px; }
+
+.color-window { position: fixed; z-index: 240; width: 276px; max-height: calc(100vh - 16px); display: flex; flex-direction: column; border-radius: var(--r-card); background: var(--surface-t); color: var(--text); box-shadow: var(--island-shadow), var(--shadow-lg); animation: menu-in var(--t-select) var(--ease-out); font-size: var(--fs-sm); text-align: left; }
+.color-window[data-picking] { visibility: hidden; }
+.color-head { display: flex; align-items: center; gap: 2px; padding: var(--sp-2) var(--sp-2) 0 var(--sp-4); cursor: move; touch-action: none; user-select: none; }
+.color-head b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.color-head .icon-btn.on { background: var(--accent-soft); color: var(--accent-text); }
+.color-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: var(--sp-4) var(--sp-3) var(--sp-3); border-radius: 0 0 var(--r-card) var(--r-card); }
+.color-panel { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+
+.color-area { position: relative; flex: none; height: 168px; border-radius: var(--r-box); touch-action: none; cursor: crosshair; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--hue)); }
+.color-panel[data-compact] .color-area { height: 116px; }
+.color-track { position: relative; flex: none; height: 16px; margin: 0 2px; border-radius: var(--r-pill); touch-action: none; cursor: pointer; }
+.color-track.hue { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.color-track.alpha { background: linear-gradient(to right, transparent, var(--c)), repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+.color-area > i, .color-track > i { position: absolute; width: 20px; height: 20px; translate: -50% -50%; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3); pointer-events: none; }
+.color-track > i { top: 50%; }
+.color-track.alpha > i { background: linear-gradient(var(--c), var(--c)), #fff; }
+.color-area:focus-visible, .color-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.color-row { display: flex; align-items: center; gap: var(--sp-2); }
+.color-compare { display: flex; flex: none; border-radius: var(--r-pill); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
+.color-compare > * { width: 30px; height: var(--h-md); border-radius: 0; min-width: 0; }
+.app .color-window .color-compare > button { min-width: 30px; }
+.color-hex { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--surface2); }
+.color-hex span, .color-fields span, .color-title { color: var(--muted); font-size: var(--fs-sm); }
+.color-window .color-hex input { flex: 1; min-width: 0; width: 100%; background: transparent; border: 0; box-shadow: none; padding: 0; font-variant-numeric: tabular-nums; }
+.color-formats { align-self: stretch; }
+.color-formats > button { flex: 1; }
+.color-fields { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-1); }
+.color-fields label { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.color-window .color-fields input { width: 100%; min-width: 0; padding: 0 2px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.color-group { display: flex; flex-direction: column; gap: var(--sp-2); }
+label.color-title { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.color-swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-1); justify-items: center; }
+.app .color-window .color-swatches > .color-dot { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127,127,127,.45); }
+
+.app[data-input="touch"] .color-window { width: 320px; }
+.app[data-input="touch"] .color-area { height: 190px; }
+.app[data-input="touch"] .color-panel[data-compact] .color-area { height: 130px; }
+.app[data-input="touch"] .color-track { height: 24px; margin-block: 4px; }
+.app[data-input="touch"] .color-area > i, .app[data-input="touch"] .color-track > i { width: 28px; height: 28px; }
+.app[data-input="touch"] .color-swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.app[data-input="touch"] .color-window .color-swatches > .color-dot { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+
+.color-dropper { position: fixed; inset: 0; z-index: 250; cursor: crosshair; touch-action: none; }
+.color-dropper-hint { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; white-space: nowrap; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); background: var(--surface-t); color: var(--text); box-shadow: var(--shadow-lg); pointer-events: none; }
+.color-loupe { position: absolute; width: 56px; height: 56px; translate: -50% -50%; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45), var(--shadow-lg); pointer-events: none; }
+.color-anchor { position: fixed; left: 50%; top: 110px; width: 1px; height: 1px; pointer-events: none; }

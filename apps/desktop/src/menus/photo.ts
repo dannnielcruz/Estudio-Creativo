@@ -15,6 +15,7 @@ import { saveSelectionAsChannel, selectColorChannel } from "../channelOps";
 import { selectSubjectAi } from "../ai/subjectAi";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
 import type { MenuDef } from "./types";
+import { askColor } from "../color/store";
 
 /** Menús de Foto (Capa, Filtro, Seleccionar, Editar, Imagen). Lee el estado al momento: se recalcula cuando cambia. */
 /** El fondo del lienzo ya existe en el documento (`background`); solo faltaba poder cambiarlo después de crear el proyecto. */
@@ -24,12 +25,13 @@ function setCanvasBackground(color: string | null) {
   st.commit("Fondo del lienzo", (d) => ({ ...d, background: color }));
 }
 function pickCanvasBackground() {
-  const cur = useApp.getState().doc?.background ?? "#ffffff";
-  const input = document.createElement("input");
-  input.type = "color"; input.value = cur; input.style.cssText = "position:fixed;opacity:0;pointer-events:none";
-  input.addEventListener("change", () => { setCanvasBackground(input.value); input.remove(); });
-  input.addEventListener("blur", () => setTimeout(() => input.remove(), 0));
-  document.body.append(input); input.click();
+  let changed = false;
+  askColor({
+    label: "Color del fondo del lienzo",
+    value: useApp.getState().doc?.background ?? "#ffffff",
+    onChange: (c) => { changed = true; useApp.getState().preview((d) => ({ ...d, background: c })); },
+    onCommit: () => { if (changed) useApp.getState().endPreview("Fondo del lienzo"); changed = false; },
+  });
 }
 
 export function photoMenus(): MenuDef[] {

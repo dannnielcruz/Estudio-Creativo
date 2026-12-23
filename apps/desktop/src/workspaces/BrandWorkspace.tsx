@@ -3,6 +3,7 @@ import { useApp } from "../store";
 import { DocPreview } from "../components/DocPreview";
 import { Icon } from "../components/Icon";
 import { BrandKitView } from "./BrandKit";
+import { ColorControl } from "../color";
 
 const hsl2hex = (h: number, s: number, l: number) => {
   h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
@@ -51,7 +52,7 @@ export function BrandWorkspace() {
             <p className="hint">Elige un color base y descubre combinaciones armónicas. Haz clic en un color para copiarlo y usarlo como color principal en Foto.</p>
           </header>
           <div className="brand-controls">
-            <label className="opt">Color base <input type="color" value={fg} onChange={(e) => setColors({ fg: e.target.value })} /> <b className="hex">{fg.toUpperCase()}</b></label>
+            <div className="opt">Color base <ColorControl label="Color base" value={fg} onChange={(c) => setColors({ fg: c })} /> <b className="hex">{fg.toUpperCase()}</b></div>
             <div className="seg">{Object.entries(HARMONIES).map(([k, v]) => <button key={k} className={k === harmony ? "on" : ""} onClick={() => setHarmony(k)}>{v.label}</button>)}</div>
           </div>
           <div className="palette-card">

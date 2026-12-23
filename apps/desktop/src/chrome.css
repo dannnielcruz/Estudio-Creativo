@@ -461,3 +461,13 @@ button[aria-disabled="true"]:hover { background: inherit; }
 :where(button, select, summary, input, [role="button"], [role="tab"], [role="menuitem"]) { border-radius: var(--r-control); }
 /* La esquina donde se cruzan dos barras de desplazamiento no se pinta: asomaba en negro fuera de las esquinas redondeadas. */
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* La cabecera de un panel con muchas acciones (Capas) las pasa a otra fila en vez de cortarlas. */
+.side-head { flex-wrap: wrap; }
+.side-head .side-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+/* Barra de opciones que sigue fuera de la vista: se desvanece por el lado donde queda más. */
+.optionsbar[data-more="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.optionsbar[data-more="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+.optionsbar[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+/* Los cajones de la tablet esperan fuera de la pantalla: sin recorte, enfocar o traer a la vista algo de ellos desplazaba toda la app. */
+.app { overflow: clip; }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boot, DOC } from "./helpers";
+import { boot, DOC, pickColor } from "./helpers";
 
 /** Proyecto de video con una imagen de dos mitades (roja | azul) colocada como clip. */
 async function setup(page: Page) {
@@ -65,7 +65,7 @@ test.describe("Video: recorte, croma, mezcla y marcadores", () => {
     const errors = await setup(page);
     await page.getByRole("button", { name: /Mezcla, recorte y croma/ }).click();
     await page.getByTestId("chroma-on").check();
-    await page.getByTestId("chroma-color").fill("#ff0000");
+    await pickColor(page, page.getByTestId("chroma-color"), "#ff0000");
     await expect.poll(() => at(page, 0.25, 0.5)).toEqual([0, 0, 0]); // rojo transparente → fondo negro
     expect(await at(page, 0.75, 0.5)).toEqual([0, 0, 255]);
     await page.getByTestId("clip-blend").selectOption("screen");

@@ -12,6 +12,7 @@ import { saveFile } from "../platform";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
 import { useContent } from "./contentStore";
 import { exportSocial } from "./export";
+import { ColorControl } from "../color";
 
 const formatOf = (ab: Pick<Artboard, "width" | "height">): SocialFormat | undefined => SOCIAL_FORMATS.find((f) => f.width === ab.width && f.height === ab.height);
 
@@ -150,7 +151,7 @@ function TextEditor({ doc, ab }: { doc: StudioDocument; ab: Artboard }) {
           <div className="ct-text-tools">
             <label className="opt" title="Tamaño"><Icon name="text" size={14} /><input type="number" min={8} max={1000} value={Math.round(l.fontSize)} aria-label={`Tamaño de ${l.name}`}
               onChange={(e) => commit("Tamaño de texto", (d) => updateLayer(d, l.id, { fontSize: Math.max(8, Math.min(1000, +e.target.value || 8)) } as never))} /></label>
-            <input type="color" value={/^#[0-9a-f]{6}$/i.test(l.color) ? l.color : "#000000"} aria-label={`Color de ${l.name}`} onChange={(e) => preview((d) => updateLayer(d, l.id, { color: e.target.value } as never))} onBlur={() => endPreview("Color de texto")} />
+            <ColorControl label={`Color de ${l.name}`} value={/^#[0-9a-f]{6}$/i.test(l.color) ? l.color : "#000000"} onChange={(c) => preview((d) => updateLayer(d, l.id, { color: c } as never))} onCommit={() => endPreview("Color de texto")} />
             {Object.entries(roles).slice(0, 5).map(([r, c]) => <button key={r} className="ct-dot" style={{ background: c }} aria-label={`Color de marca ${r}`} title={`Color de marca: ${r}`}
               onClick={() => commit("Color de marca", (d) => updateLayer(d, l.id, { color: c } as never))} />)}
           </div>

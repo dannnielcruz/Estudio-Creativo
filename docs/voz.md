@@ -64,11 +64,32 @@ Medido el 23 dic. 2026 en Linux, 4 vCPU, sin GPU, con `tools/voz/muestras_chatte
 El cargador oficial necesita dos arreglos, hechos en el script: el ajuste es-MX trae la S3Gen V3 sin dos
 tablas fijas, y la marca de agua PerTh requiere `setuptools<81`. No se instala `pykakasi` (GPL).
 
+## Motor dentro de la app (Chatterbox)
+
+El panel Guion de la app de Mac (procesador Apple) y Windows ofrece instalar la voz. No va en el
+instalador: descarga `uv` 0.14.0 (PyPI, con huella), Python 3.11, las bibliotecas fijadas con huellas en
+`src-tauri/voice/*.lock`, el código de Chatterbox (MIT) en un commit fijo y el modelo en una revisión fija.
+Mac con Intel no se admite: PyTorch ya no publica para ese procesador.
+
+| Medido en Linux, 4 núcleos, sin GPU | Pico de memoria | Tiempo por segundo de voz | Error del reconocedor |
+| --- | --- | --- | --- |
+| Como lo carga Chatterbox | 7.1 GB | 4.7 s | 4.3 % |
+| Pesos en 8 bits | 4.6 GB | 2.6 s | 23 % (descartado) |
+| **16 bits, carga mapeada (el de la app)** | **3.1 GB** | 4.7 s | 2.9 % |
+
+Sin instrucciones de 16 bits en el procesador (simulado) sube a 6.7 s. La app pide 8 GB de equipo, 4 libres
+y 9 GB de disco. La instalación completa y dos frases se probaron en Linux (`cargo test --lib motor_real
+-- --ignored`, con `ESTUDIO_VOZ_DIR` y `ESTUDIO_VOZ_REF`). **No se ha probado en Mac ni en Windows.**
+
+Licencias de lo que se descarga: todo es permisivo salvo `soxr` (LGPL-2.1, biblioteca aparte que instala
+pip en el equipo), `certifi` y `tqdm` (MPL-2.0). No se instala `pykakasi` (GPL; solo sirve para japonés).
+La velocidad y el tono los aplica la app. Los tiempos por palabra son aproximados (el modelo no los da).
+
 ## En la app
 
 Panel **Guion** en Video (ADR 0064): frases, voz, velocidad, tono, pausa, caché por frase, pista de voz,
 música que baja bajo la voz, permiso por cada voz clonada, subtítulos desde el guion y aviso de IA al
-exportar. Aún no hay motor conectado: se puede escribir el guion e importar grabaciones.
+exportar. En el navegador y la tablet se puede escribir el guion e importar grabaciones.
 El tono (±3 semitonos) se aplica en la app sobre el audio generado, sin cambiar su duración; el timbre
 se mueve un poco con él y no se ofrece en grabaciones importadas. En la tablet (también en DeX) no se
 genera voz: se escucha, se edita y se importa. Al exportar se puede igualar el volumen a -14 LUFS (BS.1770, con

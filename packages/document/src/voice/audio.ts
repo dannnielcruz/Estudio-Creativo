@@ -33,18 +33,14 @@ export function wavBytes(samples: Float32Array, rate: number): Uint8Array<ArrayB
 /** Semitonos que se pueden subir o bajar sin que la voz suene deformada. */
 export const PITCH_LIMIT = 3;
 
-/**
- * Cambia el tono sin cambiar la duración (los tiempos de las palabras siguen valiendo).
- * Estira el audio con WSOLA y lo vuelve a muestrear; el timbre se mueve un poco con el tono.
- */
-export function pitchShift(samples: Float32Array, rate: number, semitones: number): Float32Array {
-  const ratio = 2 ** (Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, semitones)) / 12);
-  if (ratio === 1 || samples.length < 2) return samples;
+/** WSOLA: hace el audio `factor` veces más largo sin cambiar el tono. */
+export function timeStretch(samples: Float32Array, rate: number, factor: number): Float32Array {
+  if (factor === 1 || samples.length < 2) return samples;
   const hop = Math.max(1, Math.round(rate * 0.015)), size = hop * 2, seek = Math.round(rate * 0.008);
-  const long = new Float32Array(Math.ceil(samples.length * ratio) + size);
+  const long = new Float32Array(Math.ceil(samples.length * factor) + size);
   let prev = 0;
   for (let at = 0; at < long.length - size; at += hop) {
-    const ideal = Math.round(at / ratio);
+    const ideal = Math.round(at / factor);
     // Entre las posiciones cercanas, la que mejor continúa el trozo anterior (evita el sonido a lata).
     let best = ideal;
     if (at > 0) {
@@ -62,10 +58,56 @@ export function pitchShift(samples: Float32Array, rate: number, semitones: numbe
     for (let i = 0; i < size; i++) long[at + i] += (samples[best + i] ?? 0) * (at === 0 && i < hop ? 1 : 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
     prev = best;
   }
+  return long.subarray(0, Math.round(samples.length * factor));
+}
+
+/**
+ * Cambia el tono sin cambiar la duración (los tiempos de las palabras siguen valiendo).
+ * Estira el audio con WSOLA y lo vuelve a muestrear; el timbre se mueve un poco con el tono.
+ */
+export function pitchShift(samples: Float32Array, rate: number, semitones: number): Float32Array {
+  const ratio = 2 ** (Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, semitones)) / 12);
+  if (ratio === 1 || samples.length < 2) return samples;
+  const long = timeStretch(samples, rate, ratio);
   const out = new Float32Array(samples.length);
   for (let i = 0; i < out.length; i++) {
     const x = i * ratio, a = Math.floor(x), f = x - a;
     out[i] = long[a] * (1 - f) + (long[a + 1] ?? 0) * f;
   }
   return out;
+}
+
+/**
+ * Tiempos aproximados por palabra para un motor que no los da (Chatterbox): se reparte el tramo con
+ * sonido según el largo de cada palabra, con un respiro tras la puntuación.
+ */
+export function estimateWords(text: string, samples: Float32Array, rate: number): Word[] {
+  const words = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  let a = 0, b = samples.length;
+  while (a < b && Math.abs(samples[a]) < 0.01) a++;
+  while (b > a && Math.abs(samples[b - 1]) < 0.01) b--;
+  if (!words.length || b <= a) return [];
+  const weight = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, "").length + 1);
+  const rest = words.map((w, i) => (i < words.length - 1 && /[.,;:!?…]$/.test(w) ? 3 : 0));
+  const unit = (b - a) / rate / weight.reduce((n, w, i) => n + w + rest[i], 0);
+  let at = a / rate;
+  return words.map((word, i) => {
+    const out = { text: word, start: at, end: at + weight[i] * unit };
+    at = out.end + rest[i] * unit;
+    return out;
+  });
+}
+
+/** Parte un texto largo en trozos de hasta `max` letras por frases: el motor se pierde con textos muy largos. */
+export function splitSentences(text: string, max = 220): string[] {
+  const out: string[] = [];
+  const cut = new RegExp(`.{1,${max}}(?:\\s+|$)|\\S+\\s*`, "g");
+  for (const part of text.match(/[^.!?…;]+[.!?…;]*\s*/g) ?? [text]) {
+    for (const piece of part.length > max ? part.match(cut)! : [part]) {
+      const last = out.length - 1;
+      if (last >= 0 && out[last].length + piece.length <= max) out[last] += piece;
+      else out.push(piece);
+    }
+  }
+  return out.map((s) => s.trim()).filter(Boolean);
 }

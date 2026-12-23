@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pitchShift } from "./audio";
+import { estimateWords, pitchShift, splitSentences } from "./audio";
 import { phonemize } from "./g2p";
 import { cardinal } from "./numbers";
 import { tokenize } from "./normalize";
@@ -97,4 +97,22 @@ describe("tono", () => {
     }
   });
   it("sin cambio devuelve el mismo audio", () => expect(pitchShift(sine, rate, 0)).toBe(sine));
+});
+
+describe("ayudas del motor", () => {
+  it("reparte las palabras sobre el tramo con sonido", () => {
+    const x = new Float32Array(3000); x.fill(0.5, 500, 2500);
+    const w = estimateWords("Hola, qué tal.", x, 1000);
+    expect(w.map((v) => v.text)).toEqual(["Hola,", "qué", "tal."]);
+    expect(w[0].start).toBeCloseTo(0.5);
+    expect(w[2].end).toBeCloseTo(2.5);
+    expect(w[1].start).toBeGreaterThan(w[0].end);
+  });
+  it("no parte frases cortas y sí las muy largas sin perder palabras", () => {
+    expect(splitSentences("Hola. ¿Qué tal?")).toEqual(["Hola. ¿Qué tal?"]);
+    const long = "uno dos tres cuatro cinco. ".repeat(20) + "palabra ".repeat(60);
+    const parts = splitSentences(long, 100);
+    expect(parts.every((p) => p.length <= 101)).toBe(true);
+    expect(parts.join(" ").split(/\s+/)).toEqual(long.trim().split(/\s+/));
+  });
 });

@@ -1,35 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CONSENT_STATEMENT, PITCH_LIMIT, getVideo, lineClip, lineState, type LineState, type VoiceLine, type VoicePerson } from "@estudio/document";
 import { useApp } from "../../store";
 import { pickFiles } from "../../platform";
 import { Icon } from "../../components/Icon";
 import { transport } from "../videoStore";
-import { voiceEngine } from "./engine";
-import { addLine, addVoice, generate, importLineAudio, moveLine, removeLine, removeVoice, setDuck, setVoiceFlag, subtitlesFromScript, updateLine, useVoice, voiceData } from "./voiceStore";
+import { onTablet, voiceBackend, voiceEngine, type InstallProgress, type VoiceStatus } from "./engine";
+import { addLine, addVoice, cancelVoice, generate, importLineAudio, installVoice, refreshStatus, uninstallVoice, moveLine, removeLine, removeVoice, setDuck, setVoiceFlag, subtitlesFromScript, updateLine, useVoice, voiceData } from "./voiceStore";
 
 const STATE: Record<LineState, string> = { vacia: "Sin audio", lista: "Audio generado", cambio: "Falta regenerar", grabada: "Audio importado" };
-/** En la tablet (también en DeX) no corre el motor de voz: ahí solo se importa, se escucha y se edita. */
-const onTablet = () => /Android/i.test(navigator.userAgent);
 const pickAudio = async () => (await pickFiles("audio/*,.m4a,.wav,.mp3"))[0];
 
 export function VoicePanel() {
   const doc = useApp((s) => s.doc)!; const v = getVideo(doc); const data = voiceData(doc);
   const tablet = onTablet();
-  const engine = tablet ? null : voiceEngine();
-  const { busy, progress, error, selected, set } = useVoice();
+  const { busy, progress, error, selected, status, installing, set } = useVoice();
+  const engine = voiceEngine(status);
+  const backend = voiceBackend();
+  useEffect(() => { void refreshStatus(); }, []);
   const open = data.lines.some((l) => l.id === selected) ? selected : data.lines[0]?.id;
   const written = data.lines.some((l) => l.text.trim());
   const pending = engine ? data.lines.filter((l) => l.text.trim() && ["vacia", "cambio"].includes(lineState(v, l, engine.id))).length : 0;
   const audioTracks = v.tracks.filter((t) => t.kind === "audio");
   return (
     <div className="vid-presets voice">
-      {!engine && <p className="vid-help" data-testid="voice-unavailable">{tablet
-        ? "La voz se genera en la Mac o en Windows. Abre aquí el mismo proyecto para escucharla y editarla, o importa la grabación de cada frase."
-        : "La voz generada todavía no está disponible. Mientras tanto puedes escribir el guion e importar la grabación de cada frase."}</p>}
+      {!engine && (backend && status
+        ? <Install status={status} installing={installing} />
+        : <p className="vid-help" data-testid="voice-unavailable">{tablet
+          ? "La voz se genera en la Mac o en Windows. Abre aquí el mismo proyecto para escucharla y editarla, o importa la grabación de cada frase."
+          : "La voz generada está en la app instalada en Mac o Windows. Aquí puedes escribir el guion e importar la grabación de cada frase."}</p>)}
+      {engine && backend && <p className="vid-help">Voz en prueba: falta aprobar que suene mexicana.</p>}
       {data.lines.length > 0 && (
         <ol className="cue-list" data-testid="voice-lines">
           {data.lines.map((l, i) => {
-            const state = lineState(v, l, voiceEngine()?.id ?? "");
+            const state = lineState(v, l, engine?.id ?? "");
             const label = busy === l.id ? "Generando…" : STATE[state];
             const start = lineClip(v, l.id)?.start;
             if (l.id === open) return <Line key={l.id} line={l} n={i + 1} last={i === data.lines.length - 1} voices={data.voices} state={state} label={label} canGenerate={!!engine && !busy} />;
@@ -48,6 +51,7 @@ export function VoicePanel() {
       <div className="subs-row">
         <button className="btn sm" data-testid="voice-add-line" onClick={addLine}><Icon name="plus" size={14} /> Frase</button>
         {engine && (busy || pending > 0) && <button className="btn primary sm" data-testid="voice-generate-all" disabled={!!busy} onClick={() => void generate()}>{busy ? `Generando ${progress}…` : `Generar ${pending}`}</button>}
+        {busy && backend && <button className="btn sm" data-testid="voice-stop" onClick={() => void cancelVoice()}>Cancelar</button>}
         {engine && !busy && !pending && written && <span className="voice-done" role="status" data-testid="voice-done"><Icon name="check" size={14} /> Todo el guion tiene audio</span>}
       </div>
       {!data.lines.length && <p className="vid-help">Una frase por fila. Escribe [pausa] o [pausa 1.5] dentro del texto para hacer un silencio.</p>}
@@ -65,6 +69,7 @@ export function VoicePanel() {
       )}
       <button className="btn sm" data-testid="voice-subtitles" onClick={subtitlesFromScript}><Icon name="captions" size={14} /> Subtítulos del guion</button>
       <Voices voices={data.voices} />
+      {backend && status?.installed && !busy && <button className="btn sm" data-testid="voice-uninstall" onClick={() => void uninstallVoice()}>Quitar la voz de este equipo</button>}
     </div>
   );
 }
@@ -129,6 +134,33 @@ function Voices({ voices }: { voices: VoicePerson[] }) {
             <button className="btn primary sm" data-testid="voice-save" disabled={!file || !person.trim() || !accepted} onClick={save}>Guardar voz</button>
             <button className="btn sm" onClick={() => setOpen(false)}>Cancelar</button>
           </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const STEPS: Record<InstallProgress["step"], string> = { herramienta: "Preparando el instalador", python: "Descargando Python", bibliotecas: "Instalando las bibliotecas", modelo: "Descargando y preparando el modelo" };
+const gb = (b: number) => `${(b / 1e9).toFixed(1)} GB`;
+
+/** La voz no viene en el instalador: aquí se descarga, una vez, si el equipo puede con ella. */
+function Install({ status, installing }: { status: VoiceStatus; installing: InstallProgress | null }) {
+  if (!status.supported) return <p className="vid-help" data-testid="voice-unavailable">La voz generada no está disponible en Mac con procesador Intel. Puedes importar la grabación de cada frase.</p>;
+  return (
+    <div className="subs-auto" data-testid="voice-install">
+      <b className="voice-title">Voz en tu equipo</b>
+      {installing ? (
+        <>
+          <p className="vid-help" role="status">{STEPS[installing.step]}… {installing.bytes > 0 && `${gb(installing.bytes)} en disco`}</p>
+          <button className="btn sm" data-testid="voice-install-cancel" onClick={() => void cancelVoice()}>Cancelar</button>
+        </>
+      ) : (
+        <>
+          <p className="vid-help">Se descarga una vez (unos 4 GB; deja 9 GB libres en disco) y después genera sin internet. Necesita 8 GB de memoria, 4 de ellos libres. En una computadora sin tarjeta gráfica, cada segundo de voz tarda unos 5.</p>
+          {!status.enoughMemory && <p className="vid-help voice-error" role="alert" data-testid="voice-memory">{status.totalMemory < 7.5e9
+            ? `Este equipo tiene ${gb(status.totalMemory)} de memoria y la voz necesita 8 GB.`
+            : `Ahora hay ${gb(status.availableMemory)} de memoria libre y hacen falta 4 GB. Cierra otras apps y vuelve a abrir este panel.`}</p>}
+          <button className="btn primary sm" data-testid="voice-install-start" disabled={!status.enoughMemory} onClick={() => void installVoice()}>Instalar la voz</button>
         </>
       )}
     </div>

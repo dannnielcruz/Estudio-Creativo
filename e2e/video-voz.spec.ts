@@ -133,6 +133,55 @@ test("Video: sin motor de voz se escribe el guion y se importa la grabación", a
   expect(errors).toEqual([]);
 });
 
+test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con ella", async ({ page }) => {
+  const errors = await boot(page);
+  await page.evaluate(async (DOC) => {
+    const w = window as any;
+    const state = { installed: false, free: 2e9 };
+    w.__state = state;
+    w.__asked = [] as string[];
+    w.__voiceBackend = {
+      status: async () => ({ supported: true, installed: state.installed, enoughMemory: state.free >= 4e9, totalMemory: 16e9, availableMemory: state.free }),
+      install: async (progress: any) => { progress({ step: "modelo", bytes: 1.5e9 }); state.installed = true; },
+      reference: async () => {},
+      generate: async (text: string) => {
+        w.__asked.push(text);
+        const D: any = await import(/* @vite-ignore */ DOC);
+        return D.wavBytes(new Float32Array(24000).fill(0.2), 24000).buffer;
+      },
+      cancel: async () => {}, release: async () => {}, remove: async () => { state.installed = false; },
+    };
+    const D: any = await import(/* @vite-ignore */ DOC);
+    await w.__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
+  }, DOC);
+  await page.click('[data-testid="tab-voice"]');
+  await expect(page.locator('[data-testid="voice-memory"]')).toContainText("2.0 GB");
+  await expect(page.locator('[data-testid="voice-install-start"]')).toBeDisabled();
+
+  await page.evaluate(() => { (window as any).__state.free = 8e9; });
+  await page.click('[data-testid="tab-media"]');
+  await page.click('[data-testid="tab-voice"]');
+  await page.click('[data-testid="voice-install-start"]');
+  await expect(page.locator('[data-testid="voice-install"]')).toHaveCount(0);
+
+  await page.click('[data-testid="voice-new"]');
+  await page.fill('[data-testid="voice-person"]', "Dani");
+  const ref = page.waitForEvent("filechooser");
+  await page.click('[data-testid="voice-reference"]');
+  await (await ref).setFiles({ name: "referencia.wav", mimeType: "audio/wav", buffer: wav(2) });
+  await page.check('[data-testid="voice-consent"]');
+  await page.click('[data-testid="voice-save"]');
+  await page.click('[data-testid="voice-add-line"]');
+  await page.locator('[data-testid="voice-text"]').fill("Hola a todos");
+  await page.locator('[data-testid="voice-text"]').blur();
+  await page.click('[data-testid="voice-generate-all"]');
+  await expect(page.locator('[data-testid="voice-state"]')).toHaveText("Audio generado");
+  expect(await page.evaluate(() => (window as any).__asked)).toEqual(["Hola a todos"]);
+  const s = await state(page);
+  expect(s.clips[0].cloned).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test.describe("tablet", () => {
   test.use({ hasTouch: true, viewport: { width: 1280, height: 800 }, userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" });
   test("Video: en la tablet no se ofrece generar voz, solo importar", async ({ page }) => {

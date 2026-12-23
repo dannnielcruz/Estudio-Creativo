@@ -7,10 +7,10 @@ import {
 import { useApp } from "../../store";
 import { player, useVideo } from "../videoStore";
 import { importMediaFile } from "../mediaStore";
-import { voiceEngine } from "./engine";
+import { forgetReferences, voiceBackend, voiceEngine, type InstallProgress, type VoiceStatus } from "./engine";
 
-interface VoiceUi { busy: string | null; progress: string; error: string; selected: string; set(p: Partial<VoiceUi>): void }
-export const useVoice = create<VoiceUi>((set) => ({ busy: null, progress: "", error: "", selected: "", set: (p) => set(p) }));
+interface VoiceUi { busy: string | null; progress: string; error: string; selected: string; status: VoiceStatus | null; installing: InstallProgress | null; set(p: Partial<VoiceUi>): void }
+export const useVoice = create<VoiceUi>((set) => ({ busy: null, progress: "", error: "", selected: "", status: null, installing: null, set: (p) => set(p) }));
 
 const app = () => useApp.getState();
 export const voiceData = (doc: StudioDocument): VoiceData => doc.voice ?? emptyVoiceData();
@@ -69,8 +69,40 @@ function showVoiceTrack() {
   if (below > 0) scroller.scrollTop += below;
 }
 
+const engineNow = () => voiceEngine(useVoice.getState().status);
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export async function refreshStatus() {
+  const backend = voiceBackend();
+  if (!backend) return;
+  try { useVoice.getState().set({ status: await backend.status() }); }
+  catch (e) { useVoice.getState().set({ error: message(e) }); }
+}
+
+/** Descarga e instala el motor (una sola vez; varios GB). */
+export async function installVoice() {
+  const backend = voiceBackend();
+  if (!backend || useVoice.getState().installing) return;
+  useVoice.getState().set({ installing: { step: "herramienta", bytes: 0 }, error: "" });
+  try { await backend.install((installing) => useVoice.getState().set({ installing })); }
+  catch (e) { if (message(e) !== "cancelado") useVoice.getState().set({ error: message(e) }); }
+  useVoice.getState().set({ installing: null });
+  await refreshStatus();
+}
+
+export async function uninstallVoice() {
+  const backend = voiceBackend();
+  if (!backend) return;
+  forgetReferences();
+  try { await backend.remove(); }
+  catch (e) { useVoice.getState().set({ error: message(e) }); }
+  await refreshStatus();
+}
+
+export async function cancelVoice() { await voiceBackend()?.cancel(); }
+
 async function generateOne(line: VoiceLine) {
-  const engine = voiceEngine()!;
+  const engine = engineNow()!;
   const person = voiceData(app().doc!).voices.find((p) => p.id === line.voice);
   const parts = [];
   for (const seg of splitPauses(line.text)) {
@@ -85,7 +117,7 @@ async function generateOne(line: VoiceLine) {
 
 /** Genera una frase, o (sin id) solo las que faltan o cambiaron. El audio grabado no se pisa. */
 export async function generate(id?: string) {
-  const engine = voiceEngine();
+  const engine = engineNow();
   if (!engine || useVoice.getState().busy) return;
   const v = getVideo(app().doc!), lines = voiceData(app().doc!).lines;
   const todo = lines.filter((l) => (id ? l.id === id : ["vacia", "cambio"].includes(lineState(v, l, engine.id))) && l.text.trim());
@@ -95,7 +127,7 @@ export async function generate(id?: string) {
       await generateOne(l);
     }
   } catch (e) {
-    useVoice.getState().set({ error: e instanceof Error ? e.message : String(e) });
+    if (message(e) !== "cancelado") useVoice.getState().set({ error: message(e) });
   } finally {
     useVoice.getState().set({ busy: null, progress: "" });
   }

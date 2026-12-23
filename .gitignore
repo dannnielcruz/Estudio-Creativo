@@ -8,3 +8,4 @@ test-results
 perf/results/*
 !perf/results/.gitkeep
 estudio-mcp/
+__pycache__/

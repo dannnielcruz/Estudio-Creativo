@@ -16,4 +16,7 @@ export const changed = (pred: (now: Layer, was: Layer) => boolean) => (c: StepCt
     const w = c.base.layers.find((x) => x.id === l.id);
     return !!w && w !== l && pred(l, w);
   });
+/** El alumno dio al menos `n` trazos de pincel desde que empezó el paso. */
+export const strokes = (n: number) => (c: StepCtx) =>
+  c.app.histLabels.slice(c.baseHist + 1, c.app.histIndex + 1).filter((l) => l === "Pincel").length >= n;
 export const J = (v: unknown) => JSON.stringify(v);

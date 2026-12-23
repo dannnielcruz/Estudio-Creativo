@@ -44,3 +44,16 @@ describe("escuela: integridad del contenido", () => {
       }
   });
 });
+
+describe("escuela: metas", () => {
+  it("cada meta lleva a una ruta y a lecciones que existen", async () => {
+    const { GOALS } = await import("./goals");
+    const { TRACKS } = await import("./courses");
+    for (const g of GOALS) {
+      const t = TRACKS.find((x) => x.id === g.track)!;
+      const ids = t.courses.flatMap((c) => c.lessons.map((l) => l.id));
+      expect(ids, g.id).toContain(g.start);
+      expect(ids, g.id).toContain(g.advanced);
+    }
+  });
+});

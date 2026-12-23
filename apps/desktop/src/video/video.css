@@ -176,3 +176,8 @@
 .cue-n { min-width: 26px; height: 26px; border-radius: var(--r-control); background: var(--surface2); font-size: var(--fs-sm); color: var(--muted); }
 .cue textarea { width: 100%; resize: vertical; font: inherit; font-size: var(--fs-sm); line-height: var(--lh-normal); }
 .cue-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
+
+.vid-userpresets input {
+  flex: 1;
+  min-width: 0;
+}

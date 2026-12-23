@@ -67,3 +67,12 @@ Comandos `escuela.*`: abrir la escuela, continuar, y un comando por lección («
 Cada paso puede llevar `sayTouch`/`touch` (sin teclado, menús en ☰, paneles en cajones) y `via: "menu" | "left" | "right"` para que el maestro resalte ☰ o la pestaña del cajón. `target` admite alternativas separadas por `|`. `e2e/escuela-interfaz.spec.ts` comprueba en ambas interfaces que todo lo que señala el maestro existe: si un rediseño mueve un control, esa prueba falla.
 
 Límites en tablet: el nombre del proyecto no se puede editar desde la barra y el Sello de clonar no tiene forma táctil de elegir origen (Alt+clic).
+
+## Rutas (rama `claude/project-thread-olbnv4`, sin fusionar)
+
+Plan completo en `docs/escuela-plan.md`. El catálogo se ordena por rutas (`TRACKS` en `courses/index.ts`) y tiene «¿Qué quieres lograr?».
+
+- Cada lección nueva abre con una demostración por etapas y errores comunes (`demos*.ts`); el simulador de exposición está en `ExposureSim.tsx`.
+- Hecho: fundamentos de color y tipografía, Dibujo 1 a 4 y 6, Fotografía 1, 2 y 4, Video (lenguaje, montaje, acabado) con preajustes de color que se exportan e importan, UX/UI con portafolio y Pensar como creativo.
+- **Dibujo 5** (cabeza, rostro, manos, animales) usa láminas de dominio público con créditos (`school/assets/credits.ts`). Falta la lección de figura, a la espera de sus láminas.
+- Fotos de práctica y del simulador: siguen siendo dibujadas; faltan fotos CC0.

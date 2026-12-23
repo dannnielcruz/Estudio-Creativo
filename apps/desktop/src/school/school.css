@@ -176,12 +176,12 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
-  background: var(--panel);
+  /* Opaca: debe leerse sobre un lienzo blanco o negro. */
+  background: var(--bg);
   border: 1px solid var(--line, rgba(128, 128, 128, 0.25));
   border-left: 3px solid var(--ws, var(--accent));
   border-radius: var(--r-card);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
-  backdrop-filter: var(--blur);
 }
 .teacher.left,
 .teacher-pill.left {
@@ -275,7 +275,7 @@
   padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
   border: 1px solid var(--line, rgba(128, 128, 128, 0.25));
-  background: var(--panel);
+  background: var(--bg);
   color: inherit;
   cursor: pointer;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
@@ -304,4 +304,232 @@
 }
 .app:not([data-workspace="home"]):has(.school) > header.topbar {
   position: relative;
+}
+
+/* Rutas de aprendizaje y diagramas de la teoría */
+.school-track {
+  margin-top: 28px;
+}
+.school-track-title {
+  margin: 0;
+  font-size: var(--fs-xl, 22px);
+}
+.school-track-sub {
+  margin: 4px 0 12px;
+  color: var(--muted);
+}
+.school-fig svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 8px auto;
+  color: var(--text);
+}
+.school-goals .row {
+  margin-top: 8px;
+}
+
+/* «← Cursos» en su propia franja: el contenido se desplaza debajo, no por encima. */
+.school.school-lesson {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.school-backbar {
+  flex: none;
+  padding: var(--sp-3) var(--sp-6);
+}
+.school-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--sp-6) var(--sp-6);
+}
+.school-demo,
+.school-mistake figure {
+  margin: 0;
+  min-width: 0;
+}
+.school-demo {
+  display: grid;
+  gap: var(--sp-2);
+}
+.school-demo svg,
+.school-mistake svg {
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-island);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+}
+.school-demo-text {
+  margin: 0;
+  min-height: 3em;
+}
+.demo-stroke {
+  stroke-dasharray: 1 1;
+  animation: demo-draw 1s var(--ease) both;
+}
+.demo-fill {
+  animation: demo-fade 1.2s var(--ease) both;
+}
+@keyframes demo-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes demo-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-stroke,
+  .demo-fill {
+    animation: none;
+  }
+}
+:root[data-motion="reduced"] .demo-stroke,
+:root[data-motion="reduced"] .demo-fill {
+  animation: none;
+}
+.school-mistake {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
+}
+.school-mistake svg {
+  display: block;
+  max-width: 280px;
+  margin: 0 auto;
+}
+.school-mistake figcaption {
+  margin-top: 4px;
+  text-align: center;
+}
+.school-mistake .bad figcaption {
+  color: #dc2626;
+}
+.school-mistake .good figcaption {
+  color: #15803d;
+}
+:root[data-theme="dark"] .school-mistake .bad figcaption {
+  color: #f87171;
+}
+:root[data-theme="dark"] .school-mistake .good figcaption {
+  color: #4ade80;
+}
+/* Pantallas anchas: figura y texto lado a lado. En vertical, apilados. */
+@media (min-width: 900px) and (orientation: landscape) {
+  .school-card.has-art {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: var(--sp-5);
+    align-items: start;
+  }
+  .school-card.has-art > h3 {
+    grid-column: 1 / -1;
+  }
+  .school-card.has-art:has(.school-text:empty) .school-demo {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(560px, 100%);
+  }
+  .school-card.has-art .school-text:empty {
+    display: none;
+  }
+}
+
+/* Simulador: escena y controles a la vez a la vista. */
+.school-card .school-sim {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.school-sim-view {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.school-sim-view svg {
+  display: block;
+  width: 100%;
+  max-height: 42vh;
+  border-radius: var(--r-island);
+}
+.school-sim-meter {
+  margin: 4px 0 0;
+  text-align: center;
+}
+.school-sim-controls {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: center;
+}
+.school-sim-row {
+  display: grid;
+  gap: 2px;
+}
+.school-sim-row small {
+  color: var(--muted);
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .school-card .school-sim {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .school-sim-view {
+    position: static;
+  }
+}
+
+/* Durante una lección de dibujo no hay barras de capa que tapen el papel. */
+:root[data-lesson="dibujo"] :is(.context-bar, .modbar) {
+  display: none;
+}
+.school-zones {
+  font-size: 9px;
+}
+
+.school-credit {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 4px 0;
+}
+
+.school-fig figure {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.school-fig:has(figure) {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.school-fig img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.school-fig figcaption {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.school-credits {
+  font-size: 12px;
+  margin: 8px 0;
+}
+.school-credits li span {
+  opacity: 0.7;
+  overflow-wrap: anywhere;
 }

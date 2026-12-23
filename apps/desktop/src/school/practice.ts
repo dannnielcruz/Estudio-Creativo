@@ -99,5 +99,12 @@ export function flawedCanvas(w: number, h: number, flaw: Flaw): HTMLCanvasElemen
   return c;
 }
 
+/** Foto real incluida en la app (ver assets/credits.ts). */
+export const withPhoto = (name: string, url: string, width: number, height: number) => (doc: StudioDocument) => {
+  const asset = newAsset(url, width, height);
+  const layer = newRasterLayer(doc, name, asset.id, { width: doc.width, height: doc.height });
+  return addLayer(addAsset(doc, asset), layer, null);
+};
+
 export const withFlaw = (name: string, flaw: Flaw) => (doc: StudioDocument) =>
   withPicture(doc, name, flawedCanvas(doc.width, doc.height, flaw));

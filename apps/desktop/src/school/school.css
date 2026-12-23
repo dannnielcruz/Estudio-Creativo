@@ -498,3 +498,38 @@
 .school-zones {
   font-size: 9px;
 }
+
+.school-credit {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 4px 0;
+}
+
+.school-fig figure {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.school-fig:has(figure) {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.school-fig img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.school-fig figcaption {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.school-credits {
+  font-size: 12px;
+  margin: 8px 0;
+}
+.school-credits li span {
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}

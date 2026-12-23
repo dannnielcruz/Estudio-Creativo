@@ -1,6 +1,7 @@
 import type { Course, Lesson, Step, Theory } from "../types";
 import { changed } from "../checks";
-import { withFlaw, withSunset } from "../practice";
+import { withFlaw, withPhoto, withSunset } from "../practice";
+import noche from "../assets/noche.jpg?inline";
 import { useDevelop } from "../../developStore";
 import { defaultAdjustments, type NumericAdjustment, type StudioDocument } from "@estudio/document";
 
@@ -181,7 +182,7 @@ export const fotografia1: Course = {
           "Usa el más bajo que te permita la apertura y la velocidad que necesitas.",
         ),
       ],
-      withFlaw("Foto con ruido", "ruido"),
+      withPhoto("Calle de noche", noche, 1600, 1201),
       [
         slide("den", "denoise", 1, "Sube «Reducir ruido».", "Panel derecho → «Reducir ruido» hacia la derecha."),
         slide("sh", "sharpen", 1, "Devuelve un poco de nitidez con «Enfoque».", "Panel derecho → «Enfoque» hacia la derecha."),
@@ -192,6 +193,7 @@ export const fotografia1: Course = {
         ),
       ],
       ["ISO alto trae ruido.", "Reducir ruido y enfocar se compensan: poco de cada uno."],
+      { project: { name: "Práctica: ISO y ruido", width: 1200, height: 901, background: "#000000" } },
     ),
     lesson(
       "fot-focal",

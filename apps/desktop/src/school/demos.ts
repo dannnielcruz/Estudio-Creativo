@@ -2,6 +2,7 @@ import { DEMOS2 } from "./demos2";
 import { DEMOS_FOTO } from "./demosFoto";
 import { DEMOS_VIDEO } from "./demosVideo";
 import { DEMOS_UX } from "./demosUx";
+import { DEMOS_LAMINAS } from "./demosLaminas";
 import { mk, sw, tx } from "./demoKit";
 
 /** Demostraciones de dibujo por etapas (lienzo 320×220) y errores comunes lado a lado. */
@@ -29,6 +30,10 @@ export interface Mistake {
 }
 export interface Demo {
   stages: Stage[];
+  /** Color de los trazos sobre una lámina (no cambia con el tema). */
+  ink?: string;
+  /** Autor y licencia de la imagen usada. */
+  credit?: string;
   /** Cada etapa sustituye a la anterior en vez de sumarse. */
   swap?: boolean;
   mistakes: Mistake[];
@@ -62,6 +67,7 @@ export const DEMOS: Record<string, Demo> = {
   ...DEMOS_FOTO,
   ...DEMOS_VIDEO,
   ...DEMOS_UX,
+  ...DEMOS_LAMINAS,
   "color-rueda": {
     stages: [
       { t: "Primarios de la rueda: rojo, verde y azul están repartidos en tres puntos.", d: [], art: wheel([0, 4, 8]) },

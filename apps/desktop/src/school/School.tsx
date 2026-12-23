@@ -1,3 +1,4 @@
+import { CREDITS } from "./assets/credits";
 import { Fragment, useEffect, useLayoutEffect, useState } from "react";
 import { COURSES, findLesson, TRACKS } from "./courses";
 import { useSchool } from "./schoolStore";
@@ -199,6 +200,16 @@ export function School() {
             </div>
           </section>
         ))}
+        <details className="school-credits" data-testid="school-credits">
+          <summary>Créditos de las imágenes</summary>
+          <ul>
+            {CREDITS.map((c) => (
+              <li key={c.file}>
+                {c.author}, «{c.title}» · {c.license} · <span>{c.source}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
     </div>
   );

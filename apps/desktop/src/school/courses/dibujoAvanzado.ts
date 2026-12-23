@@ -1,6 +1,15 @@
 import type { Course, Step } from "../types";
 import { added } from "../checks";
 import { draw, paper, practice, review, t } from "./dibujoBase";
+import { creditLine } from "../assets/credits";
+import craneo from "../assets/craneo.jpg";
+import cabeza from "../assets/cabeza.jpg";
+import barba from "../assets/barba.jpg";
+import calma from "../assets/contemplacion.jpg";
+import manoLibro from "../assets/mano-libro.jpg";
+
+const figure = (src: string, alt: string, file: string) =>
+  `<figure><img src="${src}" alt="${alt}"/><figcaption>${creditLine(file)}</figcaption></figure>`;
 
 /** Ruta de Dibujo, niveles 4 a 6: espacio, seres y composición con color. */
 
@@ -116,13 +125,13 @@ export const dibujo4: Course = {
   ],
 };
 
-/** Sin publicar: faltan láminas de dominio público; los diagramas hechos por código no alcanzan para enseñar rostro, figura y manos. */
+/** La lección de figura y gesto vuelve cuando haya una lámina de dominio público que la enseñe bien. */
 export const dibujo5: Course = {
   id: "dibujo5",
   title: "Dibujo 5: seres",
   space: "foto",
   level: "Intermedio",
-  blurb: "Cabeza, expresiones, figura, manos y animales. No hay una sola forma correcta: practica con muchos cuerpos y estilos.",
+  blurb: "Cabeza, expresiones, manos y animales. No hay una sola forma correcta: practica con muchos cuerpos y estilos.",
   lessons: [
     {
       id: "dib-cabeza",
@@ -132,6 +141,11 @@ export const dibujo5: Course = {
       goal: "Armar una cabeza en tres cuartos a partir de una esfera.",
       theory: [
         demo("dib-cabeza"),
+        {
+          title: "Lo que hay debajo",
+          body: ["De perfil se ve cuánto cráneo queda detrás de la oreja. De frente, las órbitas caen a media altura."],
+          figure: figure(craneo, "Vistas lateral, frontal y superior de un cráneo", "craneo.jpg"),
+        },
         t("Primero el volumen", [
           "El cráneo es casi una esfera; la mandíbula cuelga de ella. La línea central dice hacia dónde mira la cara.",
           "Las proporciones cambian con la edad y con cada persona: úsalas como punto de partida, no como regla.",
@@ -164,6 +178,14 @@ export const dibujo5: Course = {
       goal: "Dibujar caras distintas que transmitan emociones.",
       theory: [
         demo("dib-rostro"),
+        {
+          title: "Tres personas, tres cabezas",
+          body: ["Compara ancho de cara, distancia entre ojos, largo de nariz y pelo. Dibuja lo que ves, no un molde."],
+          figure:
+            figure(cabeza, "Hombre joven de Holbein", "cabeza.jpg") +
+            figure(barba, "Hombre con barba de Holbein", "barba.jpg") +
+            figure(calma, "Mujer de Le Brun", "contemplacion.jpg"),
+        },
         t("Las cejas y los ojos cuentan la emoción", [
           "Cambia cejas, párpados y boca juntos. Mírate en un espejo y exagera un poco.",
           "Caras redondas, cuadradas o largas, narices y ojos diversos: la variedad hace personajes reconocibles.",
@@ -187,31 +209,6 @@ export const dibujo5: Course = {
       recap: ["Cejas, ojos y boca cambian juntos.", "Cada personaje tiene su propia forma de cara."],
     },
     {
-      id: "dib-figura",
-      title: "Figura humana y gesto",
-      minutes: 15,
-      space: "foto",
-      goal: "Capturar una pose con una línea de acción y masas simples.",
-      theory: [
-        demo("dib-figura"),
-        t("Primero el gesto", [
-          "Una pose se entiende por su curva general. Dibújala en segundos antes de pensar en detalles.",
-          "Una figura adulta mide entre seis y ocho cabezas, según la persona y el estilo. Practica cuerpos altos, bajos, delgados y anchos.",
-        ]),
-      ],
-      project: paper("figura"),
-      setup: practice((x, w, h) => {
-        for (let i = 0; i < 3; i++) x.strokeRect(30 + i * (w / 3), 30, w / 3 - 60, h - 60);
-      }),
-      steps: [
-        draw("action", "En cada recuadro, traza solo la línea de acción de una pose.", 3, "Una curva por recuadro, en 5 segundos."),
-        draw("masses", "Añade cabeza, tórax y pelvis a las tres.", 9, "Óvalos sueltos."),
-        draw("limbs", "Completa brazos y piernas, con cuerpos distintos.", 12, "Marca codos y rodillas."),
-        review("¿las tres poses se sienten en movimiento y los cuerpos son distintos?"),
-      ],
-      recap: ["La línea de acción va primero.", "La misma construcción sirve para cualquier cuerpo."],
-    },
-    {
       id: "dib-manos",
       title: "Manos sin miedo",
       minutes: 15,
@@ -219,6 +216,11 @@ export const dibujo5: Course = {
       goal: "Construir una mano con un bloque, una cuña y cilindros.",
       theory: [
         demo("dib-manos"),
+        {
+          title: "Sujetar un objeto",
+          body: ["Primero el objeto como caja; después los dedos que lo rodean. Los que quedan detrás también existen."],
+          figure: figure(manoLibro, "Dos manos apoyadas sobre un libro, de Durero", "mano-libro.jpg"),
+        },
         t("Tienes la mejor modelo", [
           "Usa tu mano libre como referencia. Primero el bloque de la palma, luego el pulgar y al final los dedos.",
           "Las manos cambian mucho: largas, cortas, anchas, con arrugas. Dibuja varias.",

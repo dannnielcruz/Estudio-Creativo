@@ -31,7 +31,13 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
         {final && demo.art ? <g dangerouslySetInnerHTML={{ __html: demo.art }} /> : null}
         {final && zones && demo.zones ? <g data-testid="demo-zones-art" dangerouslySetInnerHTML={{ __html: demo.zones }} /> : null}
         {(final && demo.art ? [] : shown).map((s, i) => (
-          <StageArt key={`${i}-${!final && i === step ? step : "done"}`} stage={s} active={!final && i === step} final={final} />
+          <StageArt
+            key={`${i}-${!final && i === step ? step : "done"}`}
+            stage={s}
+            active={!final && i === step}
+            final={final}
+            ink={demo.ink}
+          />
         ))}
       </svg>
       <p className="school-demo-text" aria-live="polite">
@@ -46,6 +52,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
           </>
         )}
       </p>
+      {demo.credit && <p className="school-credit">{demo.credit}</p>}
       <div className="row">
         <button className="btn sm" disabled={!final && step === 0} onClick={() => go(final ? n - 1 : step - 1)} data-testid="demo-prev">
           Anterior
@@ -90,7 +97,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
   );
 }
 
-function StageArt({ stage, active, final }: { stage: Stage; active: boolean; final: boolean }) {
+function StageArt({ stage, active, final, ink }: { stage: Stage; active: boolean; final: boolean; ink?: string }) {
   // En el ejemplo terminado la construcción casi desaparece.
   const faint = stage.faint ? (final ? 0.18 : 0.45) : 1;
   return (
@@ -107,7 +114,7 @@ function StageArt({ stage, active, final }: { stage: Stage; active: boolean; fin
           className={active ? "demo-stroke" : undefined}
           style={active ? { animationDelay: `${i * 0.35}s` } : undefined}
           fill="none"
-          stroke={active ? "var(--ws, #7c5cff)" : "currentColor"}
+          stroke={ink ?? (active ? "var(--ws, #7c5cff)" : "currentColor")}
           strokeOpacity={faint}
           strokeWidth={stage.faint ? 1.5 : 2.5}
           strokeLinecap="round"

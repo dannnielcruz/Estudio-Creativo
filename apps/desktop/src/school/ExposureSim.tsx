@@ -13,16 +13,15 @@ export function ExposureSim() {
     iso = ISOS[i];
   const r = shot(aperture, shutter, iso);
   const light = Math.min(1.75, Math.max(0.18, 2 ** (r.ev * 0.4)));
-  const copies = r.trail > 2 ? 8 : 1;
   return (
     <div className="school-sim" data-testid="exposure-sim">
       <div className="school-sim-view">
-        <svg viewBox="0 0 320 220" role="img" aria-label="Foto de ejemplo: un ciclista caminando en una plaza, con más gente detrás">
+        <svg viewBox="0 0 320 220" role="img" aria-label="Montaje de ejemplo: un ciclista pasa frente a una calle de noche">
           <filter id="sim-noise">
             <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
             <feColorMatrix type="saturate" values="0" />
           </filter>
-          <Scene blur={r.bgBlur} light={light} trail={r.trail} copies={copies} />
+          <Scene blur={r.bgBlur} light={light} trail={r.trail} />
           <rect width="320" height="220" filter="url(#sim-noise)" opacity={r.noise} style={{ mixBlendMode: "overlay" }} />
         </svg>
         <p className="school-sim-meter" aria-live="polite">
@@ -32,7 +31,9 @@ export function ExposureSim() {
           </b>{" "}
           {r.verdict}
         </p>
-        <p className="school-credit">{creditLine("sim-fondo.jpg")}</p>
+        <p className="school-credit">
+          Montaje. Fondo: {creditLine("sim-fondo.jpg")}. Ciclista: {creditLine("sim-ciclista.webp")}.
+        </p>
       </div>
       <div className="school-sim-controls">
         {(

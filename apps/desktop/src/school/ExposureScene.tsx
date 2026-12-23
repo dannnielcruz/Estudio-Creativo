@@ -1,13 +1,16 @@
-/** Foto del simulador en dos capas: la plaza (fondo) y el ciclista que camina (persona en movimiento). */
+/**
+ * Foto del simulador en dos capas: la calle de noche (fondo) y un ciclista que pasa.
+ * Es un montaje sin personas reales: el ciclista es una figura recortada de un letrero.
+ */
 import fondo from "./assets/sim-fondo.jpg";
-import persona from "./assets/sim-persona.webp";
+import ciclista from "./assets/sim-ciclista.webp";
 
-/** Sitio del recorte dentro de la foto de 960×660, llevado al recuadro de 320×220. */
-const BOX = { x: 367 / 3, y: 18 / 3, width: 356 / 3, height: 633 / 3 };
+/** Sitio del ciclista en el recuadro de 320×220. */
+const BOX = { x: 112, y: 80, width: 137, height: 137 };
 
-export function Scene({ blur, light, trail, copies }: { blur: number; light: number; trail: number; copies: number }) {
-  // Quien camina avanza hacia la izquierda: la estela queda detrás, a la derecha.
-  const move = Math.min(64, trail * 0.55);
+export function Scene({ blur, light, trail }: { blur: number; light: number; trail: number }) {
+  // Barrido horizontal continuo: cuanto más lenta la velocidad, más largo.
+  const sweep = Math.min(80, trail * 0.7);
   return (
     <>
       <filter id="sim-blur" x="0" y="0" width="100%" height="100%">
@@ -17,17 +20,13 @@ export function Scene({ blur, light, trail, copies }: { blur: number; light: num
           <feFuncA type="table" tableValues="1 1" />
         </feComponentTransfer>
       </filter>
+      <filter id="sim-motion" x="-60%" y="-5%" width="220%" height="110%">
+        <feGaussianBlur stdDeviation={`${sweep / 3.2} 0`} />
+      </filter>
       <g style={{ filter: `brightness(${light})` }}>
         <image href={fondo} width="320" height="220" filter={blur > 0.05 ? "url(#sim-blur)" : undefined} />
-        {Array.from({ length: copies }, (_, n) => (
-          <image
-            key={n}
-            href={persona}
-            {...BOX}
-            x={BOX.x + (move * n) / Math.max(1, copies - 1)}
-            opacity={copies === 1 ? 1 : n === 0 ? 0.75 : 0.34 - n * 0.025}
-          />
-        ))}
+        {/* Avanza hacia la derecha: la estela queda detrás, a la izquierda. */}
+        <image href={ciclista} {...BOX} x={BOX.x - sweep / 4} filter={sweep > 0.5 ? "url(#sim-motion)" : undefined} />
       </g>
     </>
   );

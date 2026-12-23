@@ -81,14 +81,19 @@ export const CREDITS: Credit[] = [
     "Dominio público",
     "Gerard Dou - An Old Woman by a Window - KMS662 - Statens Museum for Kunst.jpg",
   ),
-  ...["sim-fondo.jpg", "sim-persona.webp"].map((f) =>
-    c(
-      f,
-      "Ciclistas en una plaza",
-      "Judgefloro",
-      "CC0",
-      "0014Outdoor location photo shoot group photographs of deaf-mute road cyclists 17.jpg",
-    ),
+  c(
+    "sim-fondo.jpg",
+    "Ámsterdam de noche con nieve",
+    "Fons Heijnsbroek",
+    "CC0",
+    "Amsterdam by night in snow evening - at the street Kattenburgergracht.jpg",
+  ),
+  c(
+    "sim-ciclista.webp",
+    "Pala Pitta Cycling Park",
+    "Syced",
+    "CC0",
+    "PALA PITTA CYCLING PARK, TELANGANA FOREST DEVELOPMENT CORPORATION.jpg",
   ),
   c(
     "noche.jpg",

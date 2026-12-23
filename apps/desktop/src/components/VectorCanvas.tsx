@@ -391,6 +391,7 @@ export function VectorCanvas() {
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
       if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
       if (Math.abs(dx) + Math.abs(dy) > 0.5) d.moved = true;
+      if (d.moved) viewport.current!.dataset.lift = "";
       snapRef.current = { x: null, y: null };
       const sb = st.showRulers || (st.snapEdges && Math.hypot(dx, dy) * view.zoom > 3) ? selectionBox(d.startDoc, d.ids) : null;
       if (sb && st.showRulers) { const sn = snapRect(snapDoc(d.startDoc), { x: sb.x + dx, y: sb.y + dy, width: sb.width, height: sb.height }, 6 / view.zoom); dx += sn.dx; dy += sn.dy; snapRef.current = { x: sn.x, y: sn.y }; }
@@ -475,6 +476,7 @@ export function VectorCanvas() {
 
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current; drag.current = null; if (!d) return;
+    delete viewport.current?.dataset.lift;
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
     if (d.kind === "measure") return;
     if (d.kind === "textbox") {

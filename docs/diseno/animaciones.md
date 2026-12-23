@@ -149,10 +149,14 @@ Bloques: **B2** motor · **B3** controles, menús, popovers y buscador · **B4**
 - Bloques 4 y 5: `pnpm perf` antes y después; el trazo y el desplazamiento del lienzo no pueden empeorar.
 - En equipo real (pendiente de Dani): la fluidez en la tablet solo se puede juzgar ahí.
 
-## Lo que quedó sin hacer al cerrar el bloque 5
+## Cierre del bloque 5 (v0.1.4)
 
-- 4.4: el pellizco no tiene resistencia elástica en los límites de zoom (están muy lejos) ni hay doble toque nuevo.
-- 4.5: el giro con imán entra al ángulo sin suavizado.
-- 4.1–4.2: las capas del lienzo no se «levantan» al arrastrarlas, para no alterar cómo se ve la obra.
-- 11.3, 4.9 en paneles laterales y FLIP de páginas de UI / Web (bloque 4).
+Quedaron hechos también: resistencia al pellizcar (Foto, Vector y UI / Web), imán del giro con resorte, avance dentro de la cápsula (exportar animación y exportar de Contenido), degradado de borde en los paneles de escritorio, FLIP en las páginas de UI / Web y una flecha en la barra de opciones de la tablet cuando sigue hacia un lado.
+
+Con matices:
+
+- 4.1–4.2: se levanta el marco de selección, no los píxeles: escalar la capa al arrastrarla la desalinea de las guías.
+- 4.9 en tablet: los cajones no llevan degradado porque la máscara les quita el desenfoque sobre el lienzo.
+- 4.4: no hay doble toque nuevo.
+- 11.3: el análisis de estabilización y la descarga de actualizaciones siguen mostrando su avance donde estaban.
 - Nada se probó en una tablet real.

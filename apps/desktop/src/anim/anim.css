@@ -133,3 +133,19 @@ input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
 :root[data-motion="reduced"] .touch-ctx { scale: 1; }
 :root[data-motion="reduced"] .app[data-input="touch"] :is(.layers li, .tree-row):active { scale: 1; }
 :root[data-motion="reduced"] .toolbar .tool.active > svg { animation: none; }
+/* §4.1 · §4.2 Al arrastrar, se levanta el marco de selección; los píxeles de la obra no se escalan para no desalinear. */
+.viewport[data-lift] :is(.sel-outline, .bounds), svg[data-lift] [data-sel] { filter: drop-shadow(0 5px 6px rgb(0 0 0 / .45)); stroke-width: 2.5px; }
+/* §11.3 Avance dentro de la cápsula. */
+.toast.progress { position: relative; cursor: default; padding-bottom: 14px; min-width: 240px; text-align: center; font-variant-numeric: tabular-nums; }
+.toast-bar { position: absolute; left: var(--sp-4); right: var(--sp-4); bottom: 6px; height: 3px; border-radius: var(--r-pill); background: currentColor; transform-origin: left; transition: scale var(--spring-smooth-t) var(--spring-smooth); }
+/* §4.9 Las tarjetas de los paneles se desvanecen al pasar bajo el borde. Solo en escritorio: en tablet el panel
+   va sobre el lienzo y la máscara le quitaría el desenfoque al cristal. */
+@supports (animation-timeline: scroll()) {
+  .app:not([data-input="touch"]) .sidepanel:has(> .side-section) { animation: edge-mask linear both; animation-timeline: scroll(self); animation-range: 0 24px; }
+  @keyframes edge-mask { from { mask-image: none; } to { mask-image: linear-gradient(to bottom, transparent, #000 24px); } }
+}
+/* En tablet el fundido solo no basta: una flecha dice que la barra de opciones sigue (se desliza con el dedo). */
+.app[data-input="touch"] .optionsbar:is([data-more="right"], [data-more="both"]):not(.one-row)::after { content: "›"; position: sticky; right: 0; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: 20px; line-height: 1; pointer-events: none; }
+/* El fundido se come el final de la barra; el círculo de la flecha se deja pasar aparte. */
+.app[data-input="touch"] .optionsbar[data-more="right"]:not(.one-row) { mask-image: linear-gradient(to right, #000 calc(100% - 96px), transparent calc(100% - 46px)), radial-gradient(circle at calc(100% - 30px) 50%, #000 14px, transparent 14.5px); }
+.app[data-input="touch"] .optionsbar[data-more="both"]:not(.one-row) { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 96px), transparent calc(100% - 46px)), radial-gradient(circle at calc(100% - 30px) 50%, #000 14px, transparent 14.5px); }

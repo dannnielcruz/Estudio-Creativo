@@ -84,6 +84,37 @@ async function record(theme) {
   await swipe(t.x + t.width / 2, t.y + 10, t.x + t.width / 2, t.y + 90, 14, 30);
   await wait(1500);
 
+  // Pellizco pasado el máximo: resiste y vuelve.
+  await page.evaluate(() => window.__studio.useApp.getState().setView({ zoom: 24, fitted: false }));
+  await wait();
+  const pinch = (type, d) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints:
+        type === "touchEnd"
+          ? []
+          : [
+              { x: 640 - d, y: 400, id: 1 },
+              { x: 640 + d, y: 400, id: 2 },
+            ],
+    });
+  await pinch("touchStart", 40);
+  for (let i = 1; i <= 24; i++) {
+    await pinch("touchMove", 40 + i * 10);
+    await wait(30);
+  }
+  await wait(500);
+  await pinch("touchEnd", 0);
+  await wait(1200);
+  // Avance de una tarea larga dentro de la cápsula.
+  for (let i = 0; i <= 8; i++) {
+    await page.evaluate(async (i) => (await import("/src/content/contentStore.ts")).useContent.setState({ busy: `Exportando ${i}/8` }), i);
+    await wait(250);
+  }
+  await wait(700);
+  await page.evaluate(async () => (await import("/src/content/contentStore.ts")).useContent.setState({ busy: null }));
+  await wait();
+
   const video = page.video();
   await ctx.close();
   await browser.close();

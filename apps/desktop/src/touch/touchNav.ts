@@ -4,12 +4,21 @@ import { useTouch } from "./touchStore";
 import { drawFlag } from "../draw/flag";
 import { isSynthetic } from "./gestures";
 import { ROTATE_THRESHOLD, rotateAbout, snapAngle, viewDelta } from "../viewRotate";
-import { VelocityTracker } from "../anim/gesture";
+import { rubberband, VelocityTracker } from "../anim/gesture";
 import { fling } from "../anim/fling";
+import { springValue } from "../anim/animate";
+import { reducedMotion } from "../anim/reduced";
 
 /** `rot` solo llega de los lienzos que admiten girar la vista (Foto y Vector). */
 export interface View { zoom: number; panX: number; panY: number; rot?: number }
 export const MIN_ZOOM = 0.02, MAX_ZOOM = 32;
+
+/** §4.4: pasado el límite el zoom sigue a los dedos cada vez menos (resistencia en escala logarítmica). */
+export function softZoom(z: number, [min, max]: [number, number]) {
+  if (z > max) return max * Math.exp(rubberband(Math.log(z / max), 0.4));
+  if (z < min) return min * Math.exp(rubberband(Math.log(z / min), 0.4));
+  return z;
+}
 
 interface Pt { x: number; y: number }
 export interface TapResult { tap: number }
@@ -22,6 +31,16 @@ export class TouchNav {
   private pts = new Map<number, Pt>();
   private anchor: { c: Pt; dist: number; angle: number; view: View } | null = null;
   private twisting = false; private offset = 0;
+  /** Límites de zoom del lienzo. */
+  limits: [number, number] = [MIN_ZOOM, MAX_ZOOM];
+  /** Resistencia en los límites (§4.4); quien la pide debe devolver el zoom a su sitio al soltar. */
+  elastic = false;
+  /** §4.5: lo que falta para llegar al ángulo tras entrar o salir del imán; quien lo pide lo lleva a 0. */
+  ease = 0;
+  onSnap?: (ease: number) => void;
+  private snapped: number | undefined;
+  /** Último punto entre los dedos, sin girar: el zoom vuelve a su límite alrededor de él. */
+  focus: Pt = { x: 0, y: 0 };
   /** Centro del visor, alrededor del cual gira la vista. */
   center: Pt = { x: 0, y: 0 };
   private maxN = 0; private t0 = 0; private travel = 0;
@@ -39,7 +58,7 @@ export class TouchNav {
     const a = [...this.pts.values()]; if (a.length < 2) return 0;
     return (Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) * 180) / Math.PI;
   }
-  private reanchor(view: View) { this.anchor = { c: this.centroid(), dist: this.spread(), angle: this.angle(), view: { ...view } }; }
+  private reanchor(view: View) { this.ease = 0; this.snapped = undefined; this.anchor = { c: this.centroid(), dist: this.spread(), angle: this.angle(), view: { ...view } }; }
 
   down(id: number, x: number, y: number, view: View, now: number) {
     if (this.pts.size === 0) { this.maxN = 0; this.travel = 0; this.t0 = now; this.twisting = false; this.offset = 0; }
@@ -51,18 +70,33 @@ export class TouchNav {
   move(id: number, x: number, y: number): View | null {
     const p = this.pts.get(id); if (!p || !this.anchor) return null;
     this.travel += Math.hypot(x - p.x, y - p.y); p.x = x; p.y = y;
-    const a = this.anchor; const c = this.centroid(); const d = this.spread();
-    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, a.dist > 0 && d > 0 ? a.view.zoom * (d / a.dist) : a.view.zoom));
+    return this.current();
+  }
+
+  /** La vista que corresponde a donde están los dedos ahora. */
+  current(): View | null {
+    const a = this.anchor; if (!a) return null;
+    const c = this.centroid(); const d = this.spread();
+    const raw = a.dist > 0 && d > 0 ? a.view.zoom * (d / a.dist) : a.view.zoom;
+    // Con un solo dedo el zoom no cambia (aunque venga estirado de un pellizco).
+    const zoom = !this.elastic ? Math.min(this.limits[1], Math.max(this.limits[0], raw)) : this.pts.size < 2 ? a.view.zoom : softZoom(raw, this.limits);
     const k = zoom / a.view.zoom;
     const rot0 = a.view.rot;
     let rot = rot0;
     if (rot0 !== undefined && this.pts.size === 2) {
       const turn = ((((this.angle() - a.angle + 180) % 360) + 360) % 360) - 180;
       if (!this.twisting && Math.abs(turn) > ROTATE_THRESHOLD && d >= 80) { this.twisting = true; this.offset = Math.sign(turn) * ROTATE_THRESHOLD; }
-      if (this.twisting) rot = snapAngle(rot0 + turn - this.offset);
+      if (this.twisting) {
+        const snap = snapAngle(rot0 + turn - this.offset);
+        const before = this.snapped ?? snapAngle(rot0);
+        this.snapped = snap;
+        if (this.onSnap && (before === 0) !== (snap === 0)) { this.ease += ((((before - snap + 180) % 360) + 360) % 360) - 180; this.onSnap(this.ease); }
+        rot = snap + this.ease;
+      }
     }
     // El punto del documento bajo los dedos se queda bajo los dedos.
     const u0 = rotateAbout(a.c, this.center, -(rot0 ?? 0)), u1 = rotateAbout(c, this.center, -(rot ?? 0));
+    this.focus = u1;
     const pan = { zoom, panX: u1.x - (u0.x - a.view.panX) * k, panY: u1.y - (u0.y - a.view.panY) * k };
     return rot === undefined ? pan : { ...pan, rot };
   }
@@ -81,7 +115,8 @@ export class TouchNav {
 /** El modo de dibujo atiende los dedos con sus propias reglas (draw/useDrawHands). */
 const drawing = () => drawFlag.active;
 
-export interface NavAdapter { get(): View; set(v: View): void; onTap?(fingers: number): void }
+/** Con `limits` el pellizco ofrece resistencia pasado el límite; `set` debe aceptar ese zoom de más mientras dura. */
+export interface NavAdapter { get(): View; set(v: View): void; onTap?(fingers: number): void; limits?: [number, number] }
 
 /**
  * Conecta los gestos táctiles a un lienzo (`ref`). Con "dedo = mover vista" un dedo solo desplaza; con "dedo = herramienta"
@@ -97,6 +132,21 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
       adapter.set({ ...v, panX: v.panX + q.x, panY: v.panY + q.y });
     };
     let toolPtr: number | null = null; let lastTool = { x: 0, y: 0 };
+    nav.limits = adapter.limits ?? nav.limits; nav.elastic = !!adapter.limits;
+    // §4.5 El imán del giro entra con resorte.
+    const turn = springValue({ spring: "snappy", precision: 0.05, onUpdate: (v) => { nav.ease = v; const view = nav.current(); if (view) adapter.set(view); } });
+    // §4.4 Al soltar pasado el límite, el zoom vuelve alrededor de donde estaban los dedos.
+    let back: ReturnType<typeof springValue> | null = null;
+    const settleZoom = () => {
+      const v = adapter.get(); const goal = Math.min(nav.limits[1], Math.max(nav.limits[0], v.zoom));
+      if (goal === v.zoom) return;
+      const u = nav.focus;
+      back = springValue({ from: Math.log(v.zoom), spring: "smooth", precision: 0.001, onUpdate: (x) => {
+        const zoom = Math.exp(x), k = zoom / v.zoom;
+        adapter.set({ ...adapter.get(), zoom, panX: u.x - (u.x - v.panX) * k, panY: u.y - (u.y - v.panY) * k });
+      } });
+      back.to(Math.log(goal));
+    };
     const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); nav.center = { x: r.width / 2, y: r.height / 2 }; return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
     // El primer dedo ya había empezado a usar la herramienta: se suelta como un ratón antes de empezar el gesto.
@@ -111,6 +161,8 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
       const now = performance.now(); guard.note(e, now);
       if (kindOf(e) !== "touch") return;
       if (guard.blocks(e, now)) { stop(e); return; }
+      back?.stop(); back = null;
+      nav.onSnap = reducedMotion() ? undefined : (ease) => { turn.set(ease); turn.to(0); };
       const l = local(e);
       if (useTouch.getState().fingerMode === "tool" && nav.count === 0) {
         toolPtr = e.pointerId; lastTool = { x: e.clientX, y: e.clientY };
@@ -133,7 +185,10 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
       if (kindOf(e) !== "touch" || !nav.has(e.pointerId)) return;
       const tool = e.pointerId === toolPtr;
       if (tool) toolPtr = null; else stop(e);
+      // Si se suelta un dedo a mitad del imán, el giro se queda en su ángulo final.
+      if (nav.ease) { turn.stop(); nav.ease = 0; const v = nav.current(); if (v) adapter.set(v); }
       const r = nav.up(e.pointerId, adapter.get(), performance.now());
+      if (nav.count === 0) settleZoom();
       if (r) adapter.onTap?.(r.tap);
       else if (!tool && e.type === "pointerup" && nav.count === 0 && nav.flingable) coast = fling(speed.get(e.timeStamp), glide);
     };
@@ -145,7 +200,7 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
     return () => {
       el.removeEventListener("pointerdown", down, true); el.removeEventListener("pointermove", move, true);
       el.removeEventListener("pointerup", up, true); el.removeEventListener("pointercancel", up, true);
-      el.removeEventListener("contextmenu", ctx); nav.reset(); coast();
+      el.removeEventListener("contextmenu", ctx); nav.reset(); coast(); turn.stop(); back?.stop();
     };
   }, [ref, ref.current, adapter]); // eslint-disable-line react-hooks/exhaustive-deps
 }

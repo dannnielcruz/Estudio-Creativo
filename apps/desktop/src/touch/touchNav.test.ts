@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TouchNav } from "./touchNav";
+import { TouchNav , MAX_ZOOM, MIN_ZOOM, softZoom } from "./touchNav";
 
 const v0 = { zoom: 1, panX: 0, panY: 0 };
 
@@ -55,5 +55,38 @@ describe("TouchNav", () => {
   });
   it("los lienzos sin giro no lo reciben", () => {
     expect(twist(40, v0 as typeof rv)).not.toHaveProperty("rot");
+  });
+});
+
+describe("límites con resistencia e imán con resorte", () => {
+  const view = { zoom: 16, panX: 0, panY: 0 };
+  it("pasado el máximo sigue a los dedos cada vez menos", () => {
+    const n = new TouchNav();
+    n.elastic = true;
+    n.down(1, 0, 0, view, 0);
+    n.down(2, 100, 0, view, 0);
+    const a = n.move(2, 400, 0)!.zoom; // pide ×4 = 64
+    const b = n.move(2, 800, 0)!.zoom; // pide ×8 = 128
+    expect(a).toBeGreaterThan(MAX_ZOOM);
+    expect(a).toBeLessThan(64);
+    expect(b - a).toBeLessThan(a - MAX_ZOOM);
+    expect(softZoom(1e6, [MIN_ZOOM, MAX_ZOOM])).toBeLessThan(MAX_ZOOM * 1.5);
+  });
+  it("al entrar en el imán no salta: avisa lo que falta", () => {
+    const n = new TouchNav();
+    const seen: number[] = [];
+    n.onSnap = (e) => seen.push(e);
+    const at = (deg: number) => ({ x: 200 * Math.cos((deg * Math.PI) / 180), y: 200 * Math.sin((deg * Math.PI) / 180) });
+    const v = { zoom: 1, panX: 0, panY: 0, rot: 30 };
+    n.down(1, 0, 0, v, 0);
+    n.down(2, 200, 0, v, 0);
+    const turn = (deg: number) => n.move(2, at(deg).x, at(deg).y)!.rot!;
+    expect(turn(-28)).toBeCloseTo(12);
+    const before = turn(-33); // 7°
+    const inside = turn(-37); // 3° → imán a 0, sin salto en pantalla
+    expect(seen).toHaveLength(1);
+    expect(inside).toBeCloseTo(before);
+    n.ease = 0;
+    expect(n.current()!.rot).toBeCloseTo(0);
   });
 });

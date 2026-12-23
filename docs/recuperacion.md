@@ -2,11 +2,11 @@
 
 ## Qué pasa si algo falla
 
-| Fallo | Qué se ve | Qué se pierde |
-|---|---|---|
-| Un modo falla al dibujarse | Aviso en lugar del modo; la barra superior sigue | Nada. «Volver a intentar» conserva el historial de deshacer |
-| Falla toda la interfaz | Aviso a pantalla completa | Nada, el proyecto sigue en memoria y se guarda |
-| macOS cierra el proceso de la interfaz (WKWebView) | La app se recarga y reabre el proyecto | Como mucho los últimos cambios sin autoguardar (3 s sin tocar nada, 15 s como máximo, o el trazo en curso) y el historial de deshacer |
+| Fallo                                              | Qué se ve                                        | Qué se pierde                                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Un modo falla al dibujarse                         | Aviso en lugar del modo; la barra superior sigue | Nada. «Volver a intentar» conserva el historial de deshacer                                                                           |
+| Falla toda la interfaz                             | Aviso a pantalla completa                        | Nada, el proyecto sigue en memoria y se guarda                                                                                        |
+| macOS cierra el proceso de la interfaz (WKWebView) | La app se recarga y reabre el proyecto           | Como mucho los últimos cambios sin autoguardar (3 s sin tocar nada, 15 s como máximo, o el trazo en curso) y el historial de deshacer |
 
 En Windows y Android la caída del proceso web no tiene aviso desde Tauri y no está cubierta.
 

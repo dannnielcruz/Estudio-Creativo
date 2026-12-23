@@ -23,7 +23,8 @@ export function PanelHandles() {
     const move = (e: PointerEvent) => {
       if (!start || e.pointerId !== start.id) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
-      if (drag) return drag.move(e.clientX, e.timeStamp);
+      // Con el cajón en la mano, el lienzo de debajo ya no se desplaza.
+      if (drag) { e.stopPropagation(); return drag.move(e.clientX, e.timeStamp); }
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       // El cajón sigue al dedo: se abre desde su borde y se cierra arrastrándolo de vuelta.
       const t = useTouch.getState(); const el = e.target as HTMLElement;

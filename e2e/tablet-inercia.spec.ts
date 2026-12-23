@@ -71,3 +71,13 @@ test("Tablet: la cápsula de avisos se descarta arrastrándola hacia abajo", asy
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(toast).toHaveCount(0);
 });
+
+test("Tablet: deslizar desde el borde abre el cajón sin mover el lienzo de más", async ({ page }) => {
+  const cdp = await open(page);
+  await page.waitForTimeout(700);
+  const before = await pan(page);
+  await swipe(cdp, 1274, 1050, 300);
+  await expect(page.locator(".app")).toHaveAttribute("data-drawer", "right");
+  await page.waitForTimeout(500);
+  expect(Math.abs((await pan(page)) - before)).toBeLessThan(60);
+});

@@ -123,6 +123,7 @@ input:user-invalid { border-color: var(--danger); animation: shake 360ms; }
 .app[data-input="touch"] :is(.layers li, .tree-row):active { scale: 1.025; box-shadow: var(--shadow-lg); transition-delay: 180ms; }
 /* §3.2 El desplazamiento horizontal del cajón es del gesto, no del navegador. */
 .app[data-input="touch"] .ws-body .sidepanel { touch-action: pan-y; }
+.app[data-input="touch"] .ws { touch-action: pan-y; } /* si no, el navegador se queda el deslizamiento desde el borde */
 /* §11.1 La cápsula se puede arrastrar. */
 .toast { touch-action: none; transition: translate var(--spring-standard-t) var(--spring-standard); }
 .toast:active { transition: none; }

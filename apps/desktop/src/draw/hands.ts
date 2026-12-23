@@ -30,7 +30,7 @@ export type HandStep =
   /** Empieza, mueve o termina el gesto de dos dedos. */
   | { do: "gesture-start"; ids: [number, number] }
   | { do: "gesture-move" }
-  | { do: "gesture-end"; tap: boolean }
+  | { do: "gesture-end"; tap: boolean; fingers?: number }
   /** El gesto resultó ser una mano: hay que devolver la vista a como estaba. */
   | { do: "gesture-revert" };
 
@@ -42,6 +42,8 @@ export class HandFilter {
   private moving = false;
   private toolId: number | null = null;
   private travelled = false;
+  /** Toque de tres o cuatro dedos en curso. */
+  private multi: { n: number; t: number } | null = null;
 
   constructor(public mode: HandMode = "gestures") {}
 
@@ -54,6 +56,7 @@ export class HandFilter {
     if (phase === "down") this.penDown = true;
     else if (phase === "up") this.penDown = false;
     for (const c of this.pts.values()) c.bad = true;
+    this.multi = null;
     if (this.pair) { this.pair = null; this.moving = false; return { do: "gesture-revert" }; }
     return null;
   }
@@ -61,8 +64,17 @@ export class HandFilter {
   down(id: number, e: PtrLike & { clientX: number; clientY: number }, now: number): HandStep {
     const bad = isPalmContact(e) || this.penNear(now) || this.mode === "pen";
     this.pts.set(id, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, bad });
-    // Un contacto más rompe el gesto en curso: ya no son dos dedos.
-    if (this.pair) { this.drop(); return { do: "gesture-revert" }; }
+    // Un contacto más rompe el gesto en curso: ya no son dos dedos. Puede ser un toque de tres o cuatro.
+    if (this.pair) {
+      const clean = !bad && !this.travelled && [...this.pts.values()].every((c) => !c.bad && Math.abs(c.t - now) <= PAIR_MS);
+      this.drop();
+      this.multi = clean ? { n: this.pts.size, t: now } : null;
+      return { do: "gesture-revert" };
+    }
+    if (this.multi) {
+      this.multi = !isPalmContact(e) && !this.penNear(now) && now - this.multi.t <= PAIR_MS && this.pts.size <= 4 ? { n: this.pts.size, t: now } : null;
+      return { do: "block" };
+    }
     if (bad) return { do: "block" };
     if (this.pts.size === 1 && this.mode === "finger") { this.toolId = id; return { do: "tool" }; }
     if (this.pts.size !== 2) return { do: "block" };
@@ -75,6 +87,7 @@ export class HandFilter {
   move(id: number, e: PtrLike & { clientX: number; clientY: number }): HandStep {
     const c = this.pts.get(id); if (!c) return { do: "block" };
     c.x = e.clientX; c.y = e.clientY;
+    if (this.multi && (isPalmContact(e) || Math.hypot(c.x - c.x0, c.y - c.y0) >= PAIR_SLOP)) this.multi = null;
     if (isPalmContact(e)) {
       c.bad = true;
       if (this.pair?.includes(id)) { this.drop(); return { do: "gesture-revert" }; }
@@ -92,6 +105,10 @@ export class HandFilter {
   up(id: number, now: number): HandStep {
     const c = this.pts.get(id); if (!c) return { do: "block" };
     this.pts.delete(id);
+    if (this.multi && this.pts.size === 0) {
+      const { n, t } = this.multi; this.multi = null;
+      return { do: "gesture-end", tap: now - t < 350, fingers: n };
+    }
     if (id === this.toolId) { this.toolId = null; return { do: "tool" }; }
     if (!this.pair?.includes(id)) return { do: "block" };
     const tap = !this.travelled && now - c.t < 300;
@@ -102,5 +119,5 @@ export class HandFilter {
   /** El modo dedo pasa a gesto: hay que soltar la herramienta. */
   releaseTool(): number | null { const id = this.toolId; this.toolId = null; return id; }
   private drop() { this.pair = null; this.moving = false; for (const c of this.pts.values()) c.bad = true; }
-  reset() { this.pts.clear(); this.pair = null; this.toolId = null; this.penDown = false; this.moving = false; }
+  reset() { this.pts.clear(); this.pair = null; this.toolId = null; this.penDown = false; this.moving = false; this.multi = null; }
 }

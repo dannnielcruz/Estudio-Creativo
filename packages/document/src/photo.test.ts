@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLayer, createDocument, eraseBackgroundDisc, eraseMask, floodFill, similarMask, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage, straightenLayers } from "./index";
+import { addLayer, createDocument, eraseBackgroundDisc, eraseMask, floodFill, floodFillClosed, similarMask, newRasterLayer, newShapeLayer, newTextLayer, resizeCanvas, resizeImage, straightenLayers } from "./index";
 
 describe("tamaño de imagen y de lienzo", () => {
   it("escala todo el contenido en proporción", () => {
@@ -89,5 +89,26 @@ describe("enderezar", () => {
     const o2 = straightenLayers(addLayer(base, mk(300, 150)), 200, 200, 90).doc.layers[0] as any;
     expect(o2.x + 50).toBeCloseTo(200); expect(o2.y + 50).toBeCloseTo(200 + 150);
     expect(straightenLayers(doc, 0, 0, 0).doc).toBe(doc);
+  });
+});
+
+describe("bote con huecos", () => {
+  // Un cuadro de 1 px de línea con un hueco de 2 px arriba, en una imagen de 30×30.
+  const W = 30;
+  const art = new Uint8ClampedArray(W * W * 4);
+  for (let i = 5; i <= 24; i++)
+    for (const [x, y] of [[i, 5], [i, 24], [5, i], [24, i]]) if (!(y === 5 && (x === 14 || x === 15))) art[(y * W + x) * 4 + 3] = 255;
+
+  it("sin cerrar huecos se escapa fuera", () => {
+    expect(floodFillClosed(art, W, W, 15, 15, 10, null, 0, 0).mask[0]).toBe(1);
+  });
+  it("cerrando huecos se queda dentro y llega hasta la línea", () => {
+    const { mask } = floodFillClosed(art, W, W, 15, 15, 10, null, 4, 0);
+    expect(mask[0]).toBe(0);
+    expect(mask[6 * W + 6]).toBe(1);
+    expect(mask[15 * W + 23]).toBe(1);
+  });
+  it("puede meterse bajo el borde de la línea", () => {
+    expect(floodFillClosed(art, W, W, 15, 15, 10, null, 4, 1).mask[15 * W + 24]).toBe(1);
   });
 });

@@ -148,3 +148,15 @@ Bloques: **B2** motor · **B3** controles, menús, popovers y buscador · **B4**
 - Por cada bloque visual: capturas y videos cortos en claro, oscuro, escritorio y tablet (`tools/design/videos.mjs`).
 - Bloques 4 y 5: `pnpm perf` antes y después; el trazo y el desplazamiento del lienzo no pueden empeorar.
 - En equipo real (pendiente de Dani): la fluidez en la tablet solo se puede juzgar ahí.
+
+## Cierre del bloque 5 (v0.1.4)
+
+Quedaron hechos también: resistencia al pellizcar (Foto, Vector y UI / Web), imán del giro con resorte, avance dentro de la cápsula (exportar animación y exportar de Contenido), degradado de borde en los paneles de escritorio, FLIP en las páginas de UI / Web y una flecha en la barra de opciones de la tablet cuando sigue hacia un lado.
+
+Con matices:
+
+- 4.1–4.2: se levanta el marco de selección, no los píxeles: escalar la capa al arrastrarla la desalinea de las guías.
+- 4.9 en tablet: los cajones no llevan degradado porque la máscara les quita el desenfoque sobre el lienzo.
+- 4.4: no hay doble toque nuevo.
+- 11.3: el análisis de estabilización y la descarga de actualizaciones siguen mostrando su avance donde estaban.
+- Nada se probó en una tablet real.

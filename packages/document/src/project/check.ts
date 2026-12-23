@@ -172,6 +172,8 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
     ...(typeof l.groupId === "string" ? { groupId: l.groupId } : l.groupId === null ? { groupId: null } : {}),
     ...(l.mask !== undefined && l.mask !== null ? { mask: readMask(l.mask, `${path}.mask`, assetIds) } : {}),
     ...(l.clip === true ? { clip: true } : {}),
+    ...(l.alphaLock === true ? { alphaLock: true } : {}),
+    ...(l.reference === true ? { reference: true } : {}),
     ...(l.fx !== undefined && l.fx !== null && readFx(l.fx, `${path}.fx`) ? { fx: readFx(l.fx, `${path}.fx`) } : {}),
   };
   switch (kind) {

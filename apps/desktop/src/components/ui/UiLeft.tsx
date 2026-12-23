@@ -1,3 +1,4 @@
+import { useFlip } from "../../chrome/flip";
 import { copyOnDrop } from "../../dragMods";
 import { useRef, useState } from "react";
 import {
@@ -28,11 +29,12 @@ export function UiLeft() {
 function PagesSection() {
   const doc = useApp((s) => s.doc)!; const ui = doc.ui!; const pageId = useUi((s) => s.pageId); const setPage = useUi((s) => s.setPage);
   const [editing, setEditing] = useState<string | null>(null);
+  const flip = useFlip<HTMLUListElement>([ui.pages.map((p) => p.id).join(",")]);
   return (
     <Section title="Páginas" actions={<button className="icon-btn sm" title="Nueva página" data-act="add-page" onClick={() => { let id = ""; commitUi("Nueva página", (u) => { const r = addPage(u); id = r.id; return r.ui; }); setPage(id); }}><UiIcon name="plus" size={15} /></button>}>
-      <ul className="layers abs pages">
+      <ul className="layers abs pages" ref={flip}>
         {ui.pages.map((p) => (
-          <li key={p.id} className={p.id === pageId ? "on" : ""} onClick={() => setPage(p.id)} onDoubleClick={() => setEditing(p.id)}>
+          <li key={p.id} data-flip={p.id} className={p.id === pageId ? "on" : ""} onClick={() => setPage(p.id)} onDoubleClick={() => setEditing(p.id)}>
             <UiIcon name="page" size={14} />
             {editing === p.id ? <input autoFocus defaultValue={p.name} onBlur={(e) => { commitUi("Renombrar página", (u) => renamePage(u, p.id, e.target.value)); setEditing(null); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
               : <span className="lname">{p.name}</span>}

@@ -110,9 +110,21 @@ test.describe("chrome Tinta y luz", () => {
     for (const p of ["right", "background-color", "scale", "box-shadow"]) expect(props).toContain(p);
     const right = () => fab.evaluate((el) => parseFloat(getComputedStyle(el).right));
     const open = await right();
+    // El valor intermedio se toma deteniendo la propia transición: esperar unos milisegundos fallaba en máquinas lentas.
+    await fab.evaluate((el) =>
+      el.addEventListener("transitionrun", function sample(e) {
+        if ((e as TransitionEvent).propertyName !== "right") return;
+        el.removeEventListener("transitionrun", sample);
+        const a = el.getAnimations().find((x) => (x as CSSTransition).transitionProperty === "right")!;
+        a.pause();
+        a.currentTime = Number(a.effect!.getComputedTiming().duration) / 4;
+        (el as HTMLElement).dataset.mid = getComputedStyle(el).right;
+        a.play();
+      }),
+    );
     await page.keyboard.press("Control+.");
-    await page.waitForTimeout(110); // a mitad de --t-panel: ni en el inicio ni en el final
-    const mid = await right();
+    await expect(fab).toHaveAttribute("data-mid", /px/);
+    const mid = parseFloat((await fab.getAttribute("data-mid"))!);
     await page.waitForTimeout(500);
     const closed = await right();
     expect(closed).toBeLessThan(open - 100);

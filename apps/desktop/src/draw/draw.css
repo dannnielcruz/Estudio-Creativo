@@ -42,3 +42,38 @@
 .app[data-input] .draw-preset canvas { color: var(--text); max-width: 100%; }
 .draw-first { position: fixed; z-index: 62; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 20px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); font-size: var(--fs-sm); }
 .draw-first .draw-item { flex: none; }
+.draw-axis { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 6; opacity: .7; pointer-events: none; }
+.draw-ray { stroke: var(--accent); stroke-width: 1; opacity: .28; pointer-events: none; }
+.draw-vp { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 2; pointer-events: all; touch-action: none; cursor: grab; }
+.draw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.draw-chip { border: 0; border-radius: var(--r-pill); min-height: 40px; padding: 0 14px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: inherit; cursor: pointer; }
+.draw-chip.on { background: var(--brand-grad); color: var(--on-brand); }
+.draw-range { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.draw-range input { flex: 1; min-width: 0; }
+.draw-preset-cell { position: relative; display: grid; }
+.draw-fav { position: absolute; top: 2px; right: 2px; width: 34px; height: 34px; min-height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.draw-fav.on { color: var(--accent); }
+/* Pantallas bajas (ventana partida, DeX): botones algo menores para que la cápsula siga en una sola columna. */
+@media (max-height: 900px) {
+  .draw-bar.col { gap: 0; }
+  .app[data-draw="true"] .draw-bar.col button.draw-btn:not(.swatch) { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .app[data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 40px; min-width: 40px; height: 24px; min-height: 24px; }
+  .draw-bar.col .draw-sep { height: 2px; }
+}
+.draw-confirm { position: fixed; z-index: 62; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); }
+.draw-title { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--muted); }
+.draw-chip.on.none { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--muted); }
+/* Mismo margen interior para cápsulas, biblioteca y controles. */
+.draw-pop-tool > :is(.draw-chips, .draw-presets, .draw-hint) { padding-inline: var(--sp-2); }
+.draw-pop-tool > .draw-chips { padding-top: var(--sp-2); }
+.draw-pop-assist .draw-list { padding: var(--sp-2); }
+/* Los ajustes que se activan son interruptores, no botones de acción. */
+.app .draw-item[role="switch"] { justify-content: space-between; background: transparent; color: var(--text); }
+.app .draw-item[role="switch"]::after { content: ""; flex: none; width: 44px; height: 26px; border-radius: var(--r-pill); background: radial-gradient(circle 10px at 13px 50%, #fff 98%, transparent) , color-mix(in srgb, var(--text) 30%, transparent); }
+.app .draw-item[role="switch"][aria-checked="true"]::after { background: radial-gradient(circle 10px at 31px 50%, #fff 98%, transparent), var(--brand-grad); }
+.draw-preset { padding-bottom: 6px; }
+.draw-preset > span { min-height: 30px; display: flex; align-items: center; justify-content: center; padding: 0 30px; }
+.draw-fav { top: auto; bottom: 4px; right: 4px; width: 30px; height: 30px; min-height: 30px; }
+/* Degradado al pie del panel: avisa de que hay más debajo. */
+.draw-pop-tool::after { content: ""; display: block; position: sticky; bottom: calc(-1 * var(--pad-island)); height: 34px; margin: -34px calc(-1 * var(--pad-island)) calc(-1 * var(--pad-island)); background: linear-gradient(transparent, var(--glass-strong-t)); pointer-events: none; }
+.draw-pop-tool .optionsbar { padding-bottom: var(--sp-6) !important; }

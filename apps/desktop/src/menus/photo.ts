@@ -1,6 +1,6 @@
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
-import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleClip, toggleMask } from "../maskOps";
+import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleAlphaLock, toggleClip, toggleMask, toggleReference } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
 import { linkSmartToFile, syncLinks, unlinkSmart } from "../linkOps";
@@ -57,6 +57,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Aplicar máscara", run: applyLayerMask, testid: "mask-apply", disabled: !lay?.mask },
       { label: "Eliminar máscara", run: deleteMask, testid: "mask-delete", disabled: !lay?.mask },
       { label: lay?.clip ? "Liberar recorte" : "Recortar a la capa inferior", run: toggleClip, testid: "clip-toggle", disabled: !lay, keys: "mod+alt+g" },
+      { label: lay?.alphaLock ? "Desbloquear transparencia" : "Bloquear píxeles transparentes", run: toggleAlphaLock, testid: "alpha-lock", disabled: lay?.kind !== "raster" },
+      { label: lay?.reference ? "Quitar como referencia" : "Usar como referencia del bote", run: toggleReference, testid: "reference-toggle", disabled: lay?.kind !== "raster" },
       { label: "Vectorizar capa…", run: () => usePhotoDialog.getState().open("vectorize"), testid: "layer-vectorize", disabled: !lay || lay.kind !== "raster" },
       { label: "Rasterizar capa (texto, forma, trazado, giro)", run: rasterizeActive, testid: "layer-rasterize", disabled: !lay || (lay.kind === "raster" && !lay.rotation) },
     ] },

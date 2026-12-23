@@ -1,4 +1,4 @@
-import { addAsset, eraseMask, floodFill, maskAt, similarMask, updateLayer, type RasterLayer } from "@estudio/document";
+import { addAsset, eraseMask, floodFill, floodFillClosed, maskAt, similarMask, updateLayer, type RasterLayer } from "@estudio/document";
 import { useApp, type Rect } from "./store";
 import { commitVersion } from "./raster";
 import { createCanvas, getBitmap } from "./render";
@@ -32,9 +32,19 @@ export function bucketFill(layer: RasterLayer, x: number, y: number) {
   const base = getBitmap(layer.assetId);
   if (base) ctx.drawImage(base, 0, 0, W, H);
   const img = ctx.getImageData(0, 0, work.width, work.height);
+  // Con capa de referencia, los límites salen de sus líneas y no de la capa que se pinta.
+  const ref = st.doc?.layers.find((l): l is RasterLayer => l.kind === "raster" && !!l.reference && l.visible && l.id !== layer.id);
+  let lines = img.data;
+  if (ref) {
+    const rc = createCanvas(W, H); const rctx = rc.getContext("2d", { willReadFrequently: true })!;
+    const bmp = getBitmap(ref.assetId);
+    if (bmp) rctx.drawImage(bmp, ref.x - layer.x, ref.y - layer.y, ref.width, ref.height);
+    lines = rctx.getImageData(0, 0, W, H).data;
+    rc.width = 0;
+  }
   const sel = st.selection;
   const limit: Rect | null = sel ? { x: sel.x - layer.x, y: sel.y - layer.y, width: sel.width, height: sel.height } : null;
-  const { mask, bounds } = floodFill(img.data, work.width, work.height, lx, ly, o.bucketTolerance, limit);
+  const { mask, bounds } = floodFillClosed(lines, work.width, work.height, lx, ly, o.bucketTolerance, limit, o.bucketGap, ref ? 2 : 0);
   if (!bounds) { st.toast("Haz clic dentro de la selección.", "info"); return; }
   const [cr, cg, cb] = hexToRgb(st.fg); const a0 = o.brushOpacity / 100;
   const d = img.data;
@@ -45,6 +55,11 @@ export function bucketFill(layer: RasterLayer, x: number, y: number) {
       if (cov === 0) continue;
       const i = (yy * work.width + xx) * 4;
       const a = a0 * cov;
+      if (layer.alphaLock) {
+        // Transparencia bloqueada: cambia el color de lo pintado y el alfa se queda igual.
+        if (d[i + 3]) { d[i] = Math.round(cr * a + d[i] * (1 - a)); d[i + 1] = Math.round(cg * a + d[i + 1] * (1 - a)); d[i + 2] = Math.round(cb * a + d[i + 2] * (1 - a)); }
+        continue;
+      }
       const sa = d[i + 3] / 255; const oa = a + sa * (1 - a);
       d[i] = Math.round((cr * a + d[i] * sa * (1 - a)) / oa);
       d[i + 1] = Math.round((cg * a + d[i + 1] * sa * (1 - a)) / oa);
@@ -119,4 +134,16 @@ export function magicErase(layer: RasterLayer, x: number, y: number) {
   ctx.putImageData(img, 0, 0);
   const asset = commitVersion(layer.assetId, work, { x: g.bounds.x - 1, y: g.bounds.y - 1, width: g.bounds.width + 2, height: g.bounds.height + 2 });
   st.commit("Borrador mágico", (doc) => updateLayer(addAsset(doc, asset), layer.id, { assetId: asset.id } as Partial<RasterLayer>));
+}
+
+/** Deja `work` con el color nuevo pero con la transparencia que tenía `base` (píxeles transparentes bloqueados). */
+export function keepAlpha(work: HTMLCanvasElement, base: CanvasImageSource | null) {
+  const c = createCanvas(work.width, work.height); const x = c.getContext("2d")!;
+  if (base) x.drawImage(base, 0, 0, work.width, work.height);
+  x.globalCompositeOperation = "source-atop";
+  x.drawImage(work, 0, 0);
+  const w = work.getContext("2d")!;
+  w.clearRect(0, 0, work.width, work.height);
+  w.drawImage(c, 0, 0);
+  c.width = 0;
 }

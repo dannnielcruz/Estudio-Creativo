@@ -2,6 +2,7 @@ mod accounts;
 mod ai;
 mod cloud;
 mod fonts;
+mod external;
 mod immersive;
 mod links;
 #[cfg(desktop)]
@@ -21,6 +22,7 @@ mod testmock;
 mod updater;
 mod android_update;
 mod windows;
+mod webcrash;
 
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
@@ -61,20 +63,28 @@ pub fn run() {
         });
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_web_content_process_terminate(webcrash::reload);
+    }
+
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(opener::Pending::default())
+        .manage(webcrash::Crashed::default())
         .manage(pen_net::PenNet::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
             windows::open_window,
             immersive::set_immersive,
+            external::external_monitor,
             pen_net::pen_net_listen,
             pen_net::pen_net_connect,
             pen_net::pen_net_send,
             pen_net::pen_net_stop,
             opener::take_pending_opens,
+            webcrash::take_web_crash,
             android_update::app_update_check,
             android_update::app_update_download,
             android_update::app_update_install,

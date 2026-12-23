@@ -3,10 +3,13 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import { installExitMotion } from "./anim/exit";
 import { installHero } from "./anim/hero";
+import { installKeyboardAvoidance } from "./touch/keyboard";
 import { installMotionTokens } from "./anim/tokens";
 import "./tokens.css";
 import "./accent-themes.css";
 import App from "./App";
+import { installErrorLog } from "./recovery/errorLog";
+import { Recovery } from "./recovery/Recovery";
 import { useApp } from "./store";
 import { useVector } from "./vectorStore";
 import { useMotion } from "./motion/motionStore";
@@ -24,10 +27,12 @@ import "./touch/touch.css";
 import "./draw/draw.css";
 import "./anim/anim.css";
 
+installErrorLog();
 installMotionTokens();
 installExitMotion();
 installHero();
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+installKeyboardAvoidance();
+createRoot(document.getElementById("root")!).render(<StrictMode><Recovery area="app"><App /></Recovery></StrictMode>);
 
 // Solo en desarrollo: facilita pruebas automáticas desde el navegador.
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__studio = { useApp, useVector, useDevelop, useMotion, useUi, uiActions, getBitmap, layerBounds };

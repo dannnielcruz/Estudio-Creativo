@@ -75,3 +75,23 @@ describe("rechazo de la mano al dibujar", () => {
     expect(f.down(2, touch(10, 10, 90), 300).do).toBe("block");
   });
 });
+
+describe("toques de tres y cuatro dedos", () => {
+  const finger = (x: number) => ({ pointerType: "touch", button: 0, buttons: 1, pressure: 0.5, width: 12, height: 12, clientX: x, clientY: 100 });
+  const tap = (n: number) => {
+    const h = new HandFilter();
+    for (let i = 0; i < n; i++) h.down(i, finger(100 + i * 90), 1000 + i * 20);
+    const out = Array.from({ length: n }, (_, i) => h.up(i, 1150 + i * 10));
+    return out[n - 1];
+  };
+  it("cuentan los dedos", () => {
+    expect(tap(3)).toEqual({ do: "gesture-end", tap: true, fingers: 3 });
+    expect(tap(4)).toEqual({ do: "gesture-end", tap: true, fingers: 4 });
+  });
+  it("con el lápiz cerca no hacen nada", () => {
+    const h = new HandFilter();
+    h.pen("down", 1000); h.pen("up", 1100);
+    for (let i = 0; i < 3; i++) h.down(i, finger(100 + i * 90), 1200);
+    expect(h.up(0, 1300)).toEqual({ do: "block" });
+  });
+});

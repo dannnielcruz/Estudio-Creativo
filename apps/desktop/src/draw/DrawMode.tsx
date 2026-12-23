@@ -1,4 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { monitorSupported, useMonitor } from "./monitor";
+import { applyTransform, beginTransform, cancelTransform, useTransform } from "../transformOps";
+import { useTimelapse } from "./timelapse";
+import type { Perspective, Symmetry } from "./assist";
+import { strokeLatency } from "./latency";
 import { ColorControl } from "../color";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "../components/Icon";
@@ -7,10 +12,10 @@ import { LayersPanel } from "../components/Panels";
 import { undoTransformStep } from "../transformOps";
 import { useDraw } from "./drawStore";
 import { BrushPresets } from "./BrushPresets";
-import { toggleClip } from "../maskOps";
+import { toggleAlphaLock, toggleClip, toggleReference } from "../maskOps";
 import { usePalmSafeButtons } from "./useDrawHands";
 
-type Pop = "tool" | "select" | "layers" | "hands" | null;
+type Pop = "tool" | "select" | "layers" | "hands" | "assist" | null;
 
 const TOOLS: { id: ToolId; icon: string; label: string }[] = [
   { id: "brush", icon: "brush", label: "Pincel" },
@@ -57,6 +62,49 @@ function ClipToggle() {
   );
 }
 
+/** Se lee al abrir el panel: sirve para comparar en la tableta antes de decidir si hace falta predecir el trazo. */
+function Latency() {
+  const l = strokeLatency();
+  return <p className="draw-hint" data-testid="draw-latency">{l ? `Retraso del trazo: ${l.median} ms (casi siempre menos de ${l.p95} ms), sin contar la pantalla.` : "Retraso del trazo: dibuja un poco para medirlo."}</p>;
+}
+
+function LayerToggles() {
+  const layer = useApp((s) => s.doc?.layers.find((l) => l.id === s.activeLayerId));
+  const raster = layer?.kind === "raster";
+  return (
+    <>
+      <button className={"draw-item" + (layer?.alphaLock ? " on" : "")} role="switch" aria-checked={!!layer?.alphaLock} data-testid="draw-alpha" disabled={!raster} onClick={toggleAlphaLock}>
+        Pintar solo sobre lo pintado
+      </button>
+      <button className={"draw-item" + (layer?.reference ? " on" : "")} role="switch" aria-checked={!!layer?.reference} data-testid="draw-reference" disabled={!raster} onClick={toggleReference}>
+        Referencia para rellenar
+      </button>
+    </>
+  );
+}
+
+const SYMMETRY: [Symmetry, string][] = [["off", "Sin simetría"], ["vertical", "Espejo"], ["horizontal", "Arriba y abajo"], ["both", "Cuatro partes"], ["radial", "Radial"]];
+const PERSPECTIVE: [Perspective, string][] = [["off", "Sin perspectiva"], ["one", "1 punto"], ["two", "2 puntos"]];
+
+function AssistPanel() {
+  const { symmetry, spokes, perspective, shapeAssist, set } = useDraw();
+  return (
+    <div className="draw-list">
+      <h4 className="draw-title">Simetría</h4>
+      <div className="draw-chips" role="group" aria-label="Simetría">
+        {SYMMETRY.map(([id, label]) => <button key={id} className={"draw-chip" + (symmetry === id ? (id === "off" ? " on none" : " on") : "")} aria-pressed={symmetry === id} data-testid={`draw-sym-${id}`} onClick={() => set({ symmetry: id })}>{label}</button>)}
+      </div>
+      {symmetry === "radial" && <label className="draw-range">Divisiones<input type="range" min={3} max={16} value={spokes} data-testid="draw-spokes" onChange={(e) => set({ spokes: Number(e.target.value) })} /><b>{spokes}</b></label>}
+      <h4 className="draw-title">Perspectiva</h4>
+      <div className="draw-chips" role="group" aria-label="Perspectiva">
+        {PERSPECTIVE.map(([id, label]) => <button key={id} className={"draw-chip" + (perspective === id ? (id === "off" ? " on none" : " on") : "")} aria-pressed={perspective === id} data-testid={`draw-persp-${id}`} onClick={() => set({ perspective: id, vps: null })}>{label}</button>)}
+      </div>
+      {perspective !== "off" && <p className="draw-hint">Arrastra los círculos para mover los puntos de fuga. Cada trazo sigue la dirección con la que empieza.</p>}
+      <button className={"draw-item" + (shapeAssist ? " on" : "")} role="switch" aria-checked={shapeAssist} data-testid="draw-shape-assist" onClick={() => set({ shapeAssist: !shapeAssist })}>Mantener quieto para corregir formas</button>
+    </div>
+  );
+}
+
 const HINT_KEY = "estudio.draw.hint";
 /** La primera vez se explica qué hacen los dedos aquí; después no vuelve a salir. */
 function FirstHint() {
@@ -73,6 +121,12 @@ function FirstHint() {
 /** Cápsula única del modo de dibujo: se mueve por el asa y se pliega. */
 export function DrawMode() {
   const { hands, collapsed, pos, setHands, setCollapsed, setPos, exit } = useDraw();
+  const monitor = useMonitor((s) => s.on);
+  const recording = useTimelapse((s) => s.recording);
+  const frames = useTimelapse((s) => s.frames.length);
+  const saving = useTimelapse((s) => s.busy);
+  const transforming = useTransform((s) => s.active);
+  const assisting = useDraw((s) => s.symmetry !== "off" || s.perspective !== "off");
   const tool = useApp((s) => s.wsUi.foto.tool);
   const size = useApp((s) => sizeOf(s.wsUi.foto.tool, s.options));
   const { setTool, undo, redo, histIndex, histLabels, selection, selMask, setSelection } = useApp();
@@ -159,6 +213,9 @@ export function DrawMode() {
             <button className="draw-btn" data-testid="draw-layers" title="Capas" aria-label="Capas" aria-expanded={pop === "layers"} onClick={() => toggle("layers")}>
               <Icon name="layers" size={20} />
             </button>
+            <button className={"draw-btn" + (assisting ? " on" : "")} data-testid="draw-assist" title="Simetría y guías" aria-label="Simetría y guías" aria-expanded={pop === "assist"} onClick={() => toggle("assist")}>
+              <Icon name="symmetry" size={20} />
+            </button>
             <span className="draw-sep" />
             {undoButton}
             <button className="draw-btn" data-testid="draw-redo" title="Rehacer" aria-label="Rehacer" disabled={histIndex >= histLabels.length - 1} onClick={redo}>
@@ -176,10 +233,16 @@ export function DrawMode() {
           <Icon name="x" size={20} />
         </button>
       </div>
+      {transforming && (
+        <div className="draw-confirm" data-testid="draw-confirm">
+          <button className="draw-item on" data-testid="draw-tf-apply" onClick={() => { applyTransform(); setTool("brush"); }}>Aplicar</button>
+          <button className="draw-item" data-testid="draw-tf-cancel" onClick={() => { cancelTransform(); setTool("brush"); }}>Cancelar</button>
+        </div>
+      )}
       {pop && !collapsed && (
         <div ref={popRef} className={"draw-pop draw-pop-" + pop} data-testid={`draw-pop-${pop}`}>
           {pop === "tool" && (<>{tool === "brush" && <BrushPresets />}<OptionsBar /></>)}
-          {pop === "layers" && (<><ClipToggle /><LayersPanel /></>)}
+          {pop === "layers" && (<><ClipToggle /><LayerToggles /><LayersPanel /></>)}
           {pop === "select" && (
             <div className="draw-list">
               {SELECT.map((t) => (
@@ -187,15 +250,21 @@ export function DrawMode() {
                   <Icon name={t.icon} size={18} /> {t.label}
                 </button>
               ))}
+              <button className="draw-item" data-testid="draw-transform" onClick={() => { setTool("move"); beginTransform(); setPop(null); }}>Transformar la capa (escalar y girar)</button>
               <button className="draw-item" disabled={!selection && !selMask} data-testid="draw-deselect" onClick={() => { setSelection(null); setPop(null); }}>Quitar selección</button>
             </div>
           )}
+          {pop === "assist" && <AssistPanel />}
           {pop === "hands" && (
             <div className="draw-list">
               <p className="draw-hint">{hands === "gestures" ? "La mano no dibuja. Con el lápiz lejos, dos dedos mueven, acercan y giran." : hands === "pen" ? "Ningún toque actúa sobre el lienzo." : "Un dedo dibuja; dos dedos mueven y acercan."}</p>
               <button className={"draw-item" + (hands === "pen" ? " on" : "")} role="switch" aria-checked={hands === "pen"} data-testid="draw-pen-only" onClick={() => setHands(hands === "pen" ? "gestures" : "pen")}>Solo lápiz</button>
               <button className={"draw-item" + (hands === "finger" ? " on" : "")} role="switch" aria-checked={hands === "finger"} data-testid="draw-finger" onClick={() => setHands(hands === "finger" ? "gestures" : "finger")}>Dibujar con el dedo</button>
               <button className="draw-item" data-testid="draw-fit" onClick={() => { useApp.getState().setView({ fitted: true, rot: 0 }); setPop(null); }}>Ajustar el lienzo a la pantalla</button>
+              <button className={"draw-item" + (recording ? " on" : "")} role="switch" aria-checked={recording} data-testid="draw-record" onClick={() => (recording ? useTimelapse.getState().stop() : useTimelapse.getState().start())}>Grabar el proceso</button>
+              <button className="draw-item" data-testid="draw-save-video" disabled={!frames || saving} onClick={() => void useTimelapse.getState().save()}>{saving ? "Creando el video…" : `Guardar video del proceso${frames ? ` (${frames} cuadros)` : ""}`}</button>
+              {monitorSupported() && <button className="draw-item" role="switch" aria-checked={monitor} data-testid="draw-monitor" onClick={() => void useMonitor.getState().toggle()}>Ver el lienzo en el monitor externo</button>}
+              <Latency />
             </div>
           )}
         </div>

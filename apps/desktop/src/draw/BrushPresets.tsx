@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
-import { BRUSH_PRESETS, type BrushPreset } from "../brushPresets";
+import { useEffect, useRef, useState } from "react";
+import { BRUSH_PRESETS, stampAlpha, type BrushPreset } from "../brushPresets";
+import { applyTexture, stampTip, sweep, wetEdge } from "./brushEngine";
 import { useApp } from "../store";
 
 const W = 120, H = 34;
@@ -17,12 +18,27 @@ function Sample({ preset }: { preset: BrushPreset }) {
     const size = Math.max(2, Math.min(20, Math.sqrt(o.brushSize) * 2.2));
     const soft = (1 - o.brushHardness / 100) * size * 0.45;
     // La sombra desenfocada dibuja el borde suave (el punto real queda fuera del lienzo).
-    s.shadowColor = color; s.shadowBlur = soft * 2; s.shadowOffsetX = W * 4; s.fillStyle = color;
-    for (let i = 0; i <= 90; i++) {
-      const t = i / 90;
-      const r = (size * (o.brushPressure ? 0.25 + 0.75 * Math.sin(Math.PI * t) : 1)) / 2;
-      s.beginPath(); s.arc(10 + t * (W - 20) - W * 2, H / 2 + Math.sin(t * Math.PI * 2) * 8, Math.max(0.6, r - soft / 2), 0, Math.PI * 2); s.fill();
+    const hard = o.brushHardness;
+    const swept = o.brushTip === "square" || o.brushTip === "bristle" ? o.brushTip : null;
+    let prev: { x: number; y: number; nx: number; ny: number } | null = null, prevSize = 0;
+    for (let i = 0, n = Math.round(90 * Math.min(1, 12 / o.brushSpacing)); i <= n; i++) {
+      const t = i / n, x = 10 + t * (W - 20), y = H / 2 + Math.sin(t * Math.PI * 2) * 8;
+      const d = Math.max(1.2, size * (o.brushPressure ? 0.25 + 0.75 * Math.sin(Math.PI * t) : 1));
+      const alpha = o.brushPressureOpacity ? Math.max(0.15, Math.sin(Math.PI * t)) : 1;
+      if (swept) {
+        const slope = Math.cos(t * Math.PI * 2) * 16 * Math.PI, len = Math.hypot(W - 20, slope);
+        const next = { x, y, nx: -slope / len, ny: (W - 20) / len };
+        if (prev) sweep(s, swept, prev, next, prevSize, d, color, alpha, x);
+        prev = next; prevSize = d;
+      } else {
+        s.globalAlpha = o.brushPressureOpacity ? stampAlpha(alpha, o.brushSpacing) : 1;
+        stampTip(s, x, y, { tip: o.brushTip, size: d, hard, color, angle: o.brushAngle, scatter: o.brushScatter * 0.4 }, i + 1);
+      }
     }
+    s.globalAlpha = 1;
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    if (o.brushTexture === "wash") wetEdge(s, 3);
+    applyTexture(s, o.brushTexture, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     g.globalAlpha = o.brushOpacity / 100;
     g.drawImage(stroke, 0, 0);
@@ -33,17 +49,39 @@ function Sample({ preset }: { preset: BrushPreset }) {
 const isActive = (p: BrushPreset, o: ReturnType<typeof useApp.getState>["options"]) =>
   Object.entries(p.opts).every(([k, v]) => o[k as keyof BrushPreset["opts"]] === v);
 
+const FAVS = "estudio.draw.favs";
+const loadFavs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FAVS) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const GROUPS = ["Favoritos", "Básicos", "Boceto", "Tinta", "Pintura", "Efectos"] as const;
+
+/** Biblioteca de pinceles por familias; la estrella guarda el pincel en Favoritos. */
 export function BrushPresets() {
   const options = useApp((s) => s.options);
   const setOptions = useApp((s) => s.setOptions);
+  const [favs, setFavs] = useState(loadFavs);
+  const [group, setGroup] = useState<(typeof GROUPS)[number]>(() => (loadFavs().length ? "Favoritos" : "Básicos"));
+  const toggle = (id: string) => {
+    const next = favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
+    setFavs(next);
+    try { localStorage.setItem(FAVS, JSON.stringify(next)); } catch { /* sin almacenamiento */ }
+  };
+  const list = BRUSH_PRESETS.filter((p) => (group === "Favoritos" ? favs.includes(p.id) : p.group === group));
   return (
-    <div className="draw-presets" role="group" aria-label="Preajustes de pincel">
-      {BRUSH_PRESETS.map((p) => (
-        <button key={p.id} className={"draw-preset" + (isActive(p, options) ? " on" : "")} aria-pressed={isActive(p, options)} data-testid={`draw-preset-${p.id}`} aria-label={p.name} onClick={() => setOptions(p.opts)}>
-          <Sample preset={p} />
-          <span>{p.name.replace(" (estabilizada)", "")}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="draw-chips" role="tablist" aria-label="Familias de pinceles">
+        {GROUPS.map((g) => <button key={g} role="tab" aria-selected={group === g} className={"draw-chip" + (group === g ? " on" : "")} data-testid={`draw-group-${g}`} onClick={() => setGroup(g)}>{g}</button>)}
+      </div>
+      {!list.length && <p className="draw-hint">Toca la estrella de un pincel para tenerlo aquí.</p>}
+      <div className="draw-presets" role="group" aria-label="Preajustes de pincel">
+        {list.map((p) => (
+          <div key={p.id} className="draw-preset-cell">
+            <button className={"draw-preset" + (isActive(p, options) ? " on" : "")} aria-pressed={isActive(p, options)} data-testid={`draw-preset-${p.id}`} aria-label={p.name} title={p.hint} onClick={() => setOptions(p.opts)}>
+              <Sample preset={p} />
+              <span>{p.name.replace(" (estabilizada)", "")}</span>
+            </button>
+            <button className={"draw-fav" + (favs.includes(p.id) ? " on" : "")} aria-pressed={favs.includes(p.id)} aria-label={`${favs.includes(p.id) ? "Quitar de" : "Añadir a"} favoritos: ${p.name}`} data-testid={`draw-fav-${p.id}`} onClick={() => toggle(p.id)}>{favs.includes(p.id) ? "★" : "☆"}</button>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

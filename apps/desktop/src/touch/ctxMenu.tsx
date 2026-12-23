@@ -121,7 +121,7 @@ export function TouchContextMenu() {
   const left = Math.max(8, Math.min(open.mouse ? open.x : open.x - W / 2, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(open.mouse ? open.y : open.y + 12, window.innerHeight - H - 8));
   return (
-    <div ref={ref} className={"touch-ctx" + (open.mouse ? " mouse" : "")} role="menu" aria-label="Acciones" data-testid="touch-ctx" style={{ left, top, width: W }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className={"touch-ctx" + (open.mouse ? " mouse" : "")} role="menu" aria-label="Acciones" data-testid="touch-ctx" style={{ left, top, width: W, transformOrigin: `${open.x - left}px ${open.y - top}px` }} onContextMenu={(e) => e.preventDefault()}>
       {open.items.map((it) => (
         <button key={it.id} role="menuitem" className={"tc-item" + (it.danger ? " danger" : "")} data-testid={`ctx-${it.id}`} onClick={() => { useCtx.getState().hide(); it.run(); }}>
           <Icon name={it.icon} size={open.mouse ? 16 : 20} /> <span>{it.label}</span>

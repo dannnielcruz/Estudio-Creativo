@@ -235,6 +235,8 @@ export function LayersPanel() {
             <span className="lname">{l.name}</span>
             {l.kind === "raster" && l.adjustments && <span className="tag" title="Tiene ajustes de Revelado">Revelado</span>}
             {l.clip && <span className="tag" title="Recortada a la capa inferior">Recorte</span>}
+            {l.alphaLock && <span className="tag" title="Píxeles transparentes bloqueados">Alfa</span>}
+            {l.reference && <span className="tag" title="El bote sigue las líneas de esta capa">Referencia</span>}
             {l.mask && (
               <button className={"tag mask-chip" + (l.id === activeLayerId && editTarget === "mask" ? " on" : "") + (l.mask.enabled ? "" : " off")} data-testid="mask-chip"
                 title={l.mask.enabled ? "Máscara: clic para pintar en ella" : "Máscara desactivada"} aria-pressed={l.id === activeLayerId && editTarget === "mask"}

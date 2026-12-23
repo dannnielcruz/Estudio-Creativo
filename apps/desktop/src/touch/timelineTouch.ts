@@ -1,5 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { kindOf } from "./penInput";
+import { VelocityTracker } from "../anim/gesture";
+import { fling } from "../anim/fling";
 
 const INTERACTIVE = ".clip,.tl-head,.tl-ruler,.mt-ruler,.kf,.mt-life,.handle,button,input,select,textarea,[data-no-pan]";
 
@@ -21,12 +23,23 @@ export function useTimelineTouch(ref: RefObject<HTMLElement | null>, onPinch: (r
     const el = ref.current; if (!el) return;
     const pts = new Map<number, { x: number; y: number }>();
     let panId: number | null = null; let last = { x: 0, y: 0 }; let pinching = false;
+    const speed = new VelocityTracker(); let coast = () => {};
+    // Posición con decimales: `scrollLeft` redondea y al final de la inercia se comería los pasos pequeños.
+    const glide = () => {
+      let x = el.scrollLeft, y = el.scrollTop;
+      return (dx: number, dy: number) => {
+        const nx = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, x - dx)), ny = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, y - dy));
+        const moved = nx !== x || ny !== y;
+        x = nx; y = ny; el.scrollLeft = x; el.scrollTop = y;
+        return moved;
+      };
+    };
     const pair = (): [number, number, number, number] | null => { const a = [...pts.values()]; return a.length >= 2 ? [a[0].x, a[0].y, a[1].x, a[1].y] : null; };
     const down = (e: PointerEvent) => {
       if (kindOf(e) !== "touch") return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size >= 2) { pinching = true; panId = null; e.stopPropagation(); return; }
-      if (!(e.target as HTMLElement).closest?.(INTERACTIVE)) { panId = e.pointerId; last = { x: e.clientX, y: e.clientY }; }
+      if (!(e.target as HTMLElement).closest?.(INTERACTIVE)) { panId = e.pointerId; last = { x: e.clientX, y: e.clientY }; speed.reset(); speed.add(e.clientX, e.clientY, e.timeStamp); }
     };
     const move = (e: PointerEvent) => {
       if (kindOf(e) !== "touch" || !pts.has(e.pointerId)) return;
@@ -36,11 +49,11 @@ export function useTimelineTouch(ref: RefObject<HTMLElement | null>, onPinch: (r
         e.stopPropagation(); return;
       }
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (e.pointerId === panId) { el.scrollLeft -= e.clientX - last.x; el.scrollTop -= e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; }
+      if (e.pointerId === panId) { speed.add(e.clientX, e.clientY, e.timeStamp); el.scrollLeft -= e.clientX - last.x; el.scrollTop -= e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; }
     };
-    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (e.pointerId === panId) panId = null; if (pts.size < 2) pinching = false; };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (e.pointerId === panId) { panId = null; if (e.type === "pointerup") coast = fling(speed.get(e.timeStamp), glide()); } if (pts.size < 2) pinching = false; };
     el.addEventListener("pointerdown", down, true); el.addEventListener("pointermove", move, true);
     el.addEventListener("pointerup", up, true); el.addEventListener("pointercancel", up, true);
-    return () => { el.removeEventListener("pointerdown", down, true); el.removeEventListener("pointermove", move, true); el.removeEventListener("pointerup", up, true); el.removeEventListener("pointercancel", up, true); };
+    return () => { coast(); el.removeEventListener("pointerdown", down, true); el.removeEventListener("pointermove", move, true); el.removeEventListener("pointerup", up, true); el.removeEventListener("pointercancel", up, true); };
   }, [ref]);
 }

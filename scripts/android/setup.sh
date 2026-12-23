@@ -34,6 +34,7 @@ JAVA_DIR="$GEN/app/src/main/java/app/estudiocreativo/desktop"
 mkdir -p "$JAVA_DIR"
 cp scripts/android/ApkInstaller.kt "$JAVA_DIR/ApkInstaller.kt"
 cp scripts/android/Immersive.kt "$JAVA_DIR/Immersive.kt"
+cp scripts/android/ExternalMonitor.kt "$JAVA_DIR/ExternalMonitor.kt"
 python3 - "$MANIFEST" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
@@ -44,4 +45,5 @@ PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
 grep -q ApkInstaller "$PRO" || echo "-keep class app.estudiocreativo.desktop.ApkInstaller { *; }" >> "$PRO"
 grep -q "desktop.Immersive " "$PRO" || echo "-keep class app.estudiocreativo.desktop.Immersive { *; }" >> "$PRO"
+grep -q "desktop.ExternalMonitor " "$PRO" || echo "-keep class app.estudiocreativo.desktop.ExternalMonitor { *; }" >> "$PRO"
 echo "Listo. Compila con: pnpm android:build"

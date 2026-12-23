@@ -1,4 +1,5 @@
 import { useTouch } from "../touch/touchStore";
+import { TEXTURE_NAMES, TIP_NAMES, type BrushTexture, type BrushTip } from "../draw/brushEngine";
 import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
@@ -96,10 +97,18 @@ function OptionsBarInner() {
           </select></label>
         <Slider label="Tamaño" value={o.brushSize} min={1} max={400} unit=" px" onChange={(v) => setOptions({ brushSize: v })} />
         <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
+        <label className="opt">Punta
+          <select value={o.brushTip} data-testid="brush-tip" onChange={(e) => setOptions({ brushTip: e.target.value as BrushTip })}>{Object.entries(TIP_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+        {o.brushTip !== "round" && <Slider label="Ángulo" value={o.brushAngle} min={-90} max={90} unit="°" onChange={(v) => setOptions({ brushAngle: v })} />}
+        <Slider label="Dispersión" value={o.brushScatter} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushScatter: v })} />
+        <label className="opt">Textura
+          <select value={o.brushTexture} data-testid="brush-texture" onChange={(e) => setOptions({ brushTexture: e.target.value as BrushTexture })}>{Object.entries(TEXTURE_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
         <Slider label="Espaciado" value={o.brushSpacing} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushSpacing: v })} />
         <Slider label="Estabilizador" value={o.brushSmoothing} min={0} max={95} unit="%" onChange={(v) => setOptions({ brushSmoothing: v })} />
         <label className="opt"><input type="checkbox" checked={o.brushPressure} onChange={(e) => setOptions({ brushPressure: e.target.checked })} data-testid="brush-pressure" /> Presión del lápiz</label>
+        <label className="opt"><input type="checkbox" checked={o.brushPressureOpacity} onChange={(e) => setOptions({ brushPressureOpacity: e.target.checked })} data-testid="brush-pressure-opacity" /> Presión en la opacidad</label>
+        {(o.brushPressure || o.brushPressureOpacity) && <Slider label="Curva de presión" value={o.brushCurve} min={-100} max={100} onChange={(v) => setOptions({ brushCurve: v })} />}
       </>)}
       {tool === "eraser" && (<>
         <Slider label="Tamaño" value={o.eraserSize} min={1} max={600} unit=" px" onChange={(v) => setOptions({ eraserSize: v })} />
@@ -118,6 +127,7 @@ function OptionsBarInner() {
       </>)}
       {tool === "bucket" && (<>
         <Slider label="Tolerancia" value={o.bucketTolerance} min={0} max={128} onChange={(v) => setOptions({ bucketTolerance: v })} />
+        <Slider label="Cerrar huecos" value={o.bucketGap} min={0} max={20} unit=" px" onChange={(v) => setOptions({ bucketGap: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
       {(tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") && (<>

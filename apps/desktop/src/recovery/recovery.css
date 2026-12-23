@@ -1,0 +1,8 @@
+.recovery { display:flex; align-items:center; justify-content:center; padding:var(--sp-8); }
+.recovery.ws { flex:1; min-height:0; }
+.recovery-full { position:fixed; inset:0; background:var(--bg); z-index:100; }
+.recovery-card { max-width:460px; display:flex; flex-direction:column; gap:var(--sp-3); padding:var(--sp-8); background:var(--surface); border-radius:var(--r-card); box-shadow:var(--island-shadow),var(--shadow); }
+.recovery-card h1 { margin:0; font-size:var(--fs-lg); }
+.recovery-card p { margin:0; }
+.recovery-card small { color:var(--muted); }
+.recovery-actions { display:flex; flex-direction:column; gap:var(--sp-2); }

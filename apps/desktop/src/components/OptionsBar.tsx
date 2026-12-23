@@ -5,6 +5,7 @@ import { brandOf } from "@estudio/document";
 import { useApp } from "../store";
 import { ToolModes } from "./Toolbar";
 import { BRUSH_PRESETS } from "../brushPresets";
+import { BrushMenus } from "../draw/BrushMenus";
 import { applyTransform, cancelTransform, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 import { scaleBox } from "../transformMath";
 
@@ -90,6 +91,7 @@ function OptionsBarInner() {
       <ToolModes />
       {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
       {tool === "move" && activeLayerObj && <Slider label="Opacidad de la capa" value={Math.round(activeLayerObj.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => patchLayer(activeLayerObj.id, { opacity: v / 100 }, "Opacidad", true)} onDone={() => useApp.getState().endPreview("Opacidad")} />}
+      {(tool === "brush" || tool === "eraser") && <BrushMenus brush={tool === "brush"} />}
       {tool === "brush" && (<>
         <label className="opt">Preajuste
           <select value="" data-testid="brush-preset" onChange={(e) => { const p = BRUSH_PRESETS.find((x) => x.id === e.target.value); if (p) setOptions(p.opts); }}>

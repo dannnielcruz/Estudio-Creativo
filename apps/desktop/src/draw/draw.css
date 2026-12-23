@@ -77,3 +77,15 @@
 /* Degradado al pie del panel: avisa de que hay más debajo. */
 .draw-pop-tool::after { content: ""; display: block; position: sticky; bottom: calc(-1 * var(--pad-island)); height: 34px; margin: -34px calc(-1 * var(--pad-island)) calc(-1 * var(--pad-island)); background: linear-gradient(transparent, var(--glass-strong-t)); pointer-events: none; }
 .draw-pop-tool .optionsbar { padding-bottom: var(--sp-6) !important; }
+/* Escritorio con ratón o tableta gráfica: controles más compactos. */
+.app[data-input="pointer"][data-draw="true"] .draw-bar button.draw-btn:not(.swatch) { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+.app[data-input="pointer"][data-draw="true"] .draw-bar button.draw-grip:not(.swatch) { width: 24px; min-width: 24px; }
+.app[data-input="pointer"][data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 36px; min-width: 36px; height: 22px; min-height: 22px; }
+.app[data-input="pointer"] .draw-color i { width: 22px; height: 22px; }
+.app[data-input="pointer"] .draw-item { min-height: 34px; }
+.app[data-input="pointer"] .draw-chip { min-height: 32px; }
+.app[data-input="pointer"] .draw-preset { min-height: 56px; }
+/* En ventanas angostas el botón «Dibujar» de la barra queda solo con su icono. */
+@media (max-width: 1500px) { .app[data-input="pointer"] .draw-enter .draw-enter-label { display: none; } .app[data-input="pointer"] .draw-enter { padding-inline: 10px; } }
+.app .optionsbar .photo-brush-btn { flex: none; gap: 6px; border-radius: var(--r-pill); }
+.app .optionsbar .photo-brush-btn.on { background: var(--brand-grad); color: var(--on-brand); }

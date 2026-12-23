@@ -93,3 +93,11 @@ Photoshop: tiene pintura con simetría [11], pero no pude leer en su página la 
   sincronizada como las ventanas de escritorio, y la tableta en modo de dibujo.
 - **Probar antes en la Tab de Dani:** qué monitor y cable se usan, si DeX puede apagarse o convivir, si el S Pen sigue
   respondiendo igual con la pantalla externa conectada, y el retraso entre lápiz y monitor.
+
+## En Mac y Windows
+
+- «Dibujar» está en la barra superior de Foto en cualquier equipo (también Mayús+D; Esc sale). Con ratón o trackpad la cápsula es más compacta
+  y no hay reglas de la mano; «Vista y video» reúne ajustar, grabar y el retraso del trazo.
+- Con el pincel normal de Foto hay «Pinceles» y «Simetría y guías» en la barra de opciones. Corregir formas al mantener quieto viene apagado ahí.
+- **Sin probar:** presión de una tableta gráfica conectada a la Mac. La vista web de macOS puede tratarla como ratón (sin presión); si ocurre,
+  hará falta leer la presión desde la parte nativa. En Windows (Windows Ink) y con el lápiz de la tablet por red llega como lápiz.

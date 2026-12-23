@@ -455,13 +455,14 @@ export function CanvasView() {
       const erase = tool === "eraser" || isPenEraser(e) || (layer.mask && maskValueOf(st.fg) < 128);
       const lock = !layer.mask && !!st.doc!.layers.find((l) => l.id === layer.layerId)?.alphaLock;
       if (lock && erase) { paintState.active = false; st.toast("Los píxeles transparentes están bloqueados: desbloquéalos para borrar.", "info"); return; }
-      const dr = useDraw.getState(); const assisting = dr.active;
+      const dr = useDraw.getState(); // Simetría y guías valen también con el pincel de Foto, fuera del modo de dibujo.
+      const shape = dr.active ? dr.shapeAssist : dr.shapePhoto;
       const center = { x: st.doc!.width / 2 - layer.ox, y: st.doc!.height / 2 - layer.oy };
       const start = { x: p.x - layer.ox, y: p.y - layer.oy };
-      const persp = assisting && dr.perspective !== "off" ? { start, dirs: perspectiveDirs(dr.perspective, vanishingPoints(dr, st.doc!.width, st.doc!.height).map((v) => ({ x: v.x - layer.ox, y: v.y - layer.oy })), start) } : null;
+      const persp = dr.perspective !== "off" ? { start, dirs: perspectiveDirs(dr.perspective, vanishingPoints(dr, st.doc!.width, st.doc!.height).map((v) => ({ x: v.x - layer.ox, y: v.y - layer.oy })), start) } : null;
       const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase: !!erase, lock,
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e),
-        mirrors: assisting ? mirrors(dr.symmetry, center, dr.spokes) : mirrors("off", center), path: [], seed: 1, edges: [], assist: assisting && dr.shapeAssist && !erase && !persp, persp };
+        mirrors: mirrors(dr.symmetry, center, dr.spokes), path: [], seed: 1, edges: [], assist: shape && !erase && !persp, persp };
       drag.current = d; paintTo(d, [{ x: p.x - layer.ox, y: p.y - layer.oy, pressure: d.pressure, tilt: d.tilt }]);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "magicEraser") {

@@ -8,6 +8,7 @@ import {
 import { useApp } from "../store";
 import { Player } from "./engine";
 import { importMediaFile, kindOfFile } from "./mediaStore";
+import { withTask } from "../busy";
 
 export type VideoTool = "select" | "razor";
 export type VideoPanel = "media" | "titles" | "transitions" | "subs" | "stickers";
@@ -250,6 +251,10 @@ export const stabState = { running: null as null | { clipId: string; abort: Abor
 
 /** Analiza el clip y le pone estabilización (se puede deshacer). `onProgress` 0..1. */
 export async function stabilizeClip(clipId: string, onProgress: (v: number) => void): Promise<"ok" | "cancelled" | "error"> {
+  return withTask("una estabilización de video", () => runStabilize(clipId, onProgress));
+}
+
+async function runStabilize(clipId: string, onProgress: (v: number) => void): Promise<"ok" | "cancelled" | "error"> {
   const f = findClip(video(), clipId); if (!f || f.clip.kind !== "media") return "error";
   const m = video().media[f.clip.mediaId ?? ""]; if (!m || m.kind !== "video") { app().toast("Solo se pueden estabilizar clips de video.", "info"); return "error"; }
   const abort = new AbortController(); stabState.running = { clipId, abort };

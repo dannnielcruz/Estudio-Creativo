@@ -24,8 +24,53 @@ pub async fn check(app: AppHandle, manual: bool) {
 }
 
 #[cfg(feature = "updater")]
-pub async fn check(app: AppHandle, manual: bool) {
+async fn ask(app: &AppHandle, title: &str, text: String, yes: &str) -> bool {
     use tauri_plugin_dialog::MessageDialogButtons;
+    let (app, title, yes) = (app.clone(), title.to_string(), yes.to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().message(text).title(title).buttons(MessageDialogButtons::OkCancelCustom(yes, "Más tarde".into())).blocking_show()
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// Deja todo guardado en todas las ventanas. `None` = no instalar (la persona ya sabe por qué).
+#[cfg(feature = "updater")]
+async fn save_everything(app: &AppHandle) -> Option<Vec<String>> {
+    use crate::update_prep::{cancel, pause, round, Outcome};
+    loop {
+        // Dos vueltas: la segunda guarda lo que otra ventana le mandó a la principal durante la primera.
+        let mut outcome = round(app, false).await;
+        if matches!(outcome, Outcome::Ready(_)) {
+            pause(std::time::Duration::from_millis(500)).await;
+            outcome = round(app, false).await;
+        }
+        match outcome {
+            Outcome::Ready(paths) => return Some(paths),
+            Outcome::Failed(e) => {
+                cancel(app);
+                info(app, MessageDialogKind::Error, &format!("No se instaló la actualización porque tu trabajo no se pudo guardar. {e}"));
+                return None;
+            }
+            Outcome::Busy(what) => {
+                cancel(app);
+                let text = format!("Todavía hay trabajo en curso: {what}. Actualizar ahora lo cortaría. ¿Esperar a que termine?");
+                if !ask(app, "Actualización en espera", text, "Esperar").await {
+                    return None;
+                }
+                while matches!(round(app, true).await, Outcome::Busy(_)) {
+                    pause(std::time::Duration::from_secs(2)).await;
+                }
+                if !ask(app, "Actualización disponible", "El trabajo terminó. ¿Actualizar ahora?".into(), "Actualizar").await {
+                    return None;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "updater")]
+pub async fn check(app: AppHandle, manual: bool) {
     use tauri_plugin_updater::UpdaterExt;
 
     let updater = match app.updater() {
@@ -39,26 +84,26 @@ pub async fn check(app: AppHandle, manual: bool) {
     };
     match updater.check().await {
         Ok(Some(update)) => {
-            let a = app.clone();
             let msg = format!(
-                "Hay una versión nueva de Estudio Creativo ({}). Tu proyecto se guarda solo antes de reiniciar. ¿Actualizar ahora?",
+                "Hay una versión nueva de Estudio Creativo ({}). Antes de reiniciar se guarda tu trabajo y al volver se reabre. ¿Actualizar ahora?",
                 update.version
             );
-            let accepted = tauri::async_runtime::spawn_blocking(move || {
-                a.dialog()
-                    .message(msg)
-                    .title("Actualización disponible")
-                    .buttons(MessageDialogButtons::OkCancelCustom("Actualizar".into(), "Más tarde".into()))
-                    .blocking_show()
-            })
-            .await
-            .unwrap_or(false);
-            if !accepted {
+            if !ask(&app, "Actualización disponible", msg, "Actualizar").await {
                 return;
             }
-            match update.download_and_install(|_, _| {}, || {}).await {
+            // Primero se descarga: así se guarda justo antes de instalar (en Windows el instalador cierra la app).
+            let bytes = match update.download(|_, _| {}, || {}).await {
+                Ok(b) => b,
+                Err(e) => return info(&app, MessageDialogKind::Error, &format!("No se pudo descargar la actualización: {e}")),
+            };
+            let Some(paths) = save_everything(&app).await else { return };
+            crate::update_prep::keep_paths(&app, &paths);
+            match update.install(bytes) {
                 Ok(()) => app.restart(),
-                Err(e) => info(&app, MessageDialogKind::Error, &format!("No se pudo instalar la actualización: {e}")),
+                Err(e) => {
+                    crate::update_prep::cancel(&app);
+                    info(&app, MessageDialogKind::Error, &format!("No se pudo instalar la actualización: {e}"))
+                }
             }
         }
         Ok(None) => {

@@ -300,7 +300,7 @@ fn bad_name(path: &Path) -> bool {
 }
 
 /// Resuelve y autoriza un archivo de proyecto. Devuelve la ruta real a usar.
-fn authorize_file(app: &AppHandle, raw: &str) -> Result<PathBuf, String> {
+pub(crate) fn authorize_file(app: &AppHandle, raw: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(raw);
     if !path.is_absolute() || !is_project_path(&path) || bad_name(&path) {
         return Err("Ruta no válida: solo archivos .estudio.".into());

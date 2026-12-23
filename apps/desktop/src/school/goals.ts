@@ -12,6 +12,6 @@ export const GOALS: Goal[] = [
   { id: "dibujar", label: "Dibujar lo que imagino", track: "dibujo", start: "dib-trazo", advanced: "dib-solidos" },
   { id: "fotos", label: "Tomar y editar mejores fotos", track: "foto", start: "fot-exposicion", advanced: "rev-catalogo" },
   { id: "video", label: "Hacer videos y animaciones", track: "video", start: "video-cortes", advanced: "video-color" },
-  { id: "web", label: "Diseñar sitios, apps y marcas", track: "diseno", start: "vec-formas", advanced: "ui-pantalla" },
+  { id: "web", label: "Diseñar sitios, apps y marcas", track: "ux", start: "ux-usuario", advanced: "ui-pantalla" },
   { id: "app", label: "Aprender a usar la app", track: "inicio", start: "espacios", advanced: "atajos-modos" },
 ];

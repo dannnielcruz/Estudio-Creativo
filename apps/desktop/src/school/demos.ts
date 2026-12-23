@@ -1,6 +1,7 @@
 import { DEMOS2 } from "./demos2";
 import { DEMOS_FOTO } from "./demosFoto";
 import { DEMOS_VIDEO } from "./demosVideo";
+import { DEMOS_UX } from "./demosUx";
 import { mk, sw, tx } from "./demoKit";
 
 /** Demostraciones de dibujo por etapas (lienzo 320×220) y errores comunes lado a lado. */
@@ -60,6 +61,7 @@ export const DEMOS: Record<string, Demo> = {
   ...DEMOS2,
   ...DEMOS_FOTO,
   ...DEMOS_VIDEO,
+  ...DEMOS_UX,
   "color-rueda": {
     stages: [
       { t: "Primarios de la rueda: rojo, verde y azul están repartidos en tres puntos.", d: [], art: wheel([0, 4, 8]) },

@@ -15,6 +15,7 @@ import { dibujo1, dibujo2, dibujo3 } from "./dibujo";
 
 /** Rutas de la Escuela. Para añadir un curso: crear `courses/<tema>.ts` y registrarlo en su ruta. */
 import { video1, video3, video4 } from "./videoRuta";
+import { ux1, ux2, portafolio, creativo } from "./uxRuta";
 
 export const TRACKS: { id: string; title: string; blurb: string; courses: Course[] }[] = [
   { id: "inicio", title: "Primeros pasos", blurb: "Conoce la app.", courses: [empieza, atajos, tableta] },
@@ -43,11 +44,18 @@ export const TRACKS: { id: string; title: string; blurb: string; courses: Course
     courses: [video1, video, video3, videoColor, video4, motion, motion2],
   },
   {
+    id: "ux",
+    title: "UX/UI y portafolio",
+    blurb: "Entender, diseñar, prototipar y presentar tu trabajo.",
+    courses: [ux1, ux2, ui, portafolio],
+  },
+  {
     id: "diseno",
     title: "Diseño, marca y web",
     blurb: "Fundamentos, vectores, interfaces y publicaciones.",
-    courses: [vector, vectorAvanzado, vectorizar, ui, marca, documento],
+    courses: [vector, vectorAvanzado, vectorizar, marca, documento],
   },
+  { id: "creativo", title: "Pensar como creativo", blurb: "Tener ideas, elegirlas y terminar proyectos.", courses: [creativo] },
 ];
 export const COURSES: Course[] = TRACKS.flatMap((t) => t.courses);
 

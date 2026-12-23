@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { fpsLabel, getVideo, projectDuration, formatDuration, subtitleTracks, updateTrack, updateVideo } from "@estudio/document";
+import { fpsLabel, getVideo, projectDuration, formatDuration, subtitleTracks, updateTrack, updateVideo, usesClonedVoice } from "@estudio/document";
 import { useApp } from "../store";
 import { saveFile } from "../platform";
 import { ExportCancelled, exportVideo, type ExportResult } from "./export";
@@ -49,6 +49,7 @@ export function ExportDialog() {
             <label className="opt-line"><span>Solo audio</span><input type="checkbox" checked={audioOnly} disabled={state === "working"} onChange={(e) => setAudioOnly(e.target.checked)} data-testid="export-audio-only" /> <small>WAV sin pérdida</small></label>
           </>
         )}
+        {usesClonedVoice(v) && <p className="vid-help" data-testid="export-ai-voice">Este video usa voz generada con IA. Al publicarlo, márcalo como contenido generado con IA en TikTok, Instagram o YouTube.</p>}
         {state === "working" && <div className="vid-progress" data-testid="export-progress"><div style={{ width: `${pct}%` }} /><span>{prog.phase === "audio" ? "Preparando audio…" : prog.phase === "video" ? `Creando video… ${pct}%` : "Terminando…"}</span></div>}
         {state === "done" && <p className="vid-ok" data-testid="export-done">{res?.ext === "wav" ? "Audio exportado" : "Video exportado"}{res ? ` (${res.ext.toUpperCase()}, ${(res.blob.size / 1048576).toFixed(1)} MB)` : ""}. {msg}</p>}
         {state === "error" && <p className="vid-err">{msg}</p>}

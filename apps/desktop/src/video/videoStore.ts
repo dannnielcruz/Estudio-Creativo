@@ -10,7 +10,7 @@ import { Player } from "./engine";
 import { importMediaFile, kindOfFile } from "./mediaStore";
 
 export type VideoTool = "select" | "razor";
-export type VideoPanel = "media" | "titles" | "transitions" | "subs";
+export type VideoPanel = "media" | "titles" | "transitions" | "subs" | "voice";
 
 interface VideoUi {
   time: number; playing: boolean;

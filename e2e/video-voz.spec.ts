@@ -1,0 +1,103 @@
+import { expect, test, type Page } from "@playwright/test";
+import { boot, DOC } from "./helpers";
+
+const state = (page: Page) =>
+  page.evaluate(() => {
+    const d = (window as any).__studio.useApp.getState().doc;
+    const track = d.timeline.tracks.find((t: any) => t.voice);
+    return { lines: d.voice?.lines ?? [], voices: d.voice?.voices ?? [], duck: d.timeline.duckDb, clips: (track?.clips ?? []).map((c: any) => ({ start: c.start, duration: c.duration, mediaId: c.mediaId, cloned: !!c.speech?.cloned })), calls: (window as any).__voiceCalls as string[] };
+  });
+
+/** WAV mudo de `seconds` para importar como grabación. */
+function wav(seconds: number): Buffer {
+  const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  return b;
+}
+
+test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y subtítulos", async ({ page }) => {
+  const errors = await boot(page);
+  // Motor falso: un segundo de audio por llamada y la primera palabra con tiempos.
+  await page.evaluate(async (DOC) => {
+    (window as any).__voiceCalls = [];
+    (window as any).__voiceEngine = {
+      id: "prueba",
+      generate: async (text: string) => {
+        (window as any).__voiceCalls.push(text);
+        return { samples: new Float32Array(8000), rate: 8000, words: text.split(" ").map((w, i, all) => ({ text: w, start: i / all.length, end: (i + 1) / all.length })) };
+      },
+    };
+    const D: any = await import(/* @vite-ignore */ DOC);
+    await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
+  }, DOC);
+  await page.click('[data-testid="tab-voice"]');
+
+  // Sin marcar la casilla no se puede registrar una voz.
+  await page.click('[data-testid="voice-new"]');
+  await page.fill('[data-testid="voice-person"]', "Dani");
+  const ref = page.waitForEvent("filechooser");
+  await page.click('[data-testid="voice-reference"]');
+  await (await ref).setFiles({ name: "referencia.wav", mimeType: "audio/wav", buffer: wav(2) });
+  await expect(page.locator('[data-testid="voice-save"]')).toBeDisabled();
+  await page.check('[data-testid="voice-consent"]');
+  await page.click('[data-testid="voice-save"]');
+  await expect.poll(async () => (await state(page)).voices.length).toBe(1);
+
+  const lines = page.locator('[data-testid="voice-line"]');
+  for (const [i, text] of ["Hola a todos", "Hoy hay café [pausa 1] y pan", "Te espero"].entries()) {
+    await page.click('[data-testid="voice-add-line"]');
+    await lines.nth(i).locator('[data-testid="voice-text"]').fill(text);
+    await lines.nth(i).locator('[data-testid="voice-text"]').blur();
+  }
+  await page.click('[data-testid="voice-generate-all"]');
+  await expect.poll(async () => (await state(page)).clips.length).toBe(3);
+  let s = await state(page);
+  expect(s.calls).toEqual(["Hola a todos", "Hoy hay café", "y pan", "Te espero"]);
+  expect(s.clips.map((c) => [c.start, c.duration])).toEqual([[0, 1], [1.4, 3], [4.8, 1]]);
+  expect(s.clips.every((c) => c.cloned)).toBe(true);
+  expect(s.duck).toBe(12);
+
+  // Cambiar una frase regenera solo esa.
+  await lines.nth(0).locator('[data-testid="voice-text"]').fill("Qué tal");
+  await lines.nth(0).locator('[data-testid="voice-text"]').blur();
+  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Cambió");
+  const before = s.clips.map((c) => c.mediaId);
+  await page.click('[data-testid="voice-generate-all"]');
+  await expect.poll(async () => (await state(page)).calls.length).toBe(5);
+  await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Lista");
+  s = await state(page);
+  expect(s.clips.map((c) => c.mediaId).filter((id) => before.includes(id))).toHaveLength(2);
+
+  // La pausa mueve los clips sin generar nada.
+  await lines.nth(0).locator('[data-testid="voice-pause"]').fill("2");
+  await lines.nth(0).locator('[data-testid="voice-pause"]').blur();
+  await expect.poll(async () => (await state(page)).clips.map((c) => c.start)).toEqual([0, 3, 6.4]);
+  expect((await state(page)).calls.length).toBe(5);
+
+  // El aviso de contenido generado con IA aparece al exportar.
+  await page.click('[data-testid="voice-subtitles"]');
+  const subs = await page.evaluate(() => (window as any).__studio.useApp.getState().doc.timeline.tracks.find((t: any) => t.subtitles)?.clips.map((c: any) => c.title.text).join(" "));
+  expect(subs.replace(/\n/g, " ")).toBe("Qué tal Hoy hay café y pan Te espero");
+  await page.evaluate(async () => { const m: any = await import(/* @vite-ignore */ "/src/video/videoStore.ts"); m.useVideo.getState().set({ exportOpen: true }); });
+  await expect(page.locator('[data-testid="export-ai-voice"]')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+test("Video: sin motor de voz se escribe el guion y se importa la grabación", async ({ page }) => {
+  const errors = await boot(page);
+  await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
+  }, DOC);
+  await page.click('[data-testid="tab-voice"]');
+  await expect(page.locator('[data-testid="voice-unavailable"]')).toBeVisible();
+  await page.click('[data-testid="voice-add-line"]');
+  const chooser = page.waitForEvent("filechooser");
+  await page.click('[data-testid="voice-import"]');
+  await (await chooser).setFiles({ name: "toma1.wav", mimeType: "audio/wav", buffer: wav(1.5) });
+  await expect(page.locator('[data-testid="voice-state"]')).toHaveText("Grabada");
+  expect((await state(page)).clips).toHaveLength(1);
+  expect(errors).toEqual([]);
+});

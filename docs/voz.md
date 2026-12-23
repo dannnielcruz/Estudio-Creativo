@@ -47,3 +47,26 @@ Notas:
 7. https://github.com/r-dh/dutch-vl-tts
 8. https://huggingface.co/rhasspy/piper-voices/commit/4a409e3cbfd0a189930b38f127a38e107677e8ac
 9. https://github.com/i-celeste-aurora/m-ailabs-dataset
+
+## Chatterbox en escritorio: lo que pide
+
+Medido el 23 dic. 2026 en Linux, 4 vCPU, sin GPU, con `tools/voz/muestras_chatterbox.py` (torch 2.6).
+**No está medido en Mac ni en Windows.**
+
+| | |
+| --- | --- |
+| Funciona sin GPU | Sí. 13 s de audio en 51 s (3,9 veces el tiempo real) |
+| Memoria máxima | 7,1 GB de RAM |
+| Modelos a descargar | 3,2 GB (T3 2,1 GB + S3Gen 1,1 GB) |
+| Librerías, Mac Apple Silicon | unos 250 MB comprimidos, más Python |
+| Librerías, Windows solo CPU | unos 400 MB comprimidos, más Python |
+
+El cargador oficial necesita dos arreglos, hechos en el script: el ajuste es-MX trae la S3Gen V3 sin dos
+tablas fijas, y la marca de agua PerTh requiere `setuptools<81`. No se instala `pykakasi` (GPL).
+
+## En la app
+
+Panel **Guion** en Video (ADR 0064): frases, voz, velocidad, pausa, caché por frase, pista de voz,
+música que baja bajo la voz, permiso por cada voz clonada, subtítulos desde el guion y aviso de IA al
+exportar. Aún no hay motor conectado: se puede escribir el guion e importar grabaciones.
+El tono se guarda pero no se ofrece hasta que un motor lo admita. Falta normalizar el volumen al exportar.

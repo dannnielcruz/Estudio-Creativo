@@ -112,11 +112,11 @@ function StageArt({ stage, active, final, ink }: { stage: Stage; active: boolean
           d={d}
           pathLength={1}
           className={active ? "demo-stroke" : undefined}
-          style={active ? { animationDelay: `${i * 0.35}s` } : undefined}
+          style={active ? { animationDelay: `${Math.min(i * 0.35, 1.4)}s` } : undefined}
           fill="none"
           stroke={ink ?? (active ? "var(--ws, #7c5cff)" : "currentColor")}
-          strokeOpacity={faint}
-          strokeWidth={stage.faint ? 1.5 : 2.5}
+          strokeOpacity={ink && !active ? 0.4 : faint}
+          strokeWidth={ink ? (active ? 1.3 : 0.9) : stage.faint ? 1.5 : 2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

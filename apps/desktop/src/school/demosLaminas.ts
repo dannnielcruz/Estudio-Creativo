@@ -52,7 +52,7 @@ function pair(
 ) {
   const p = plate(href, w, h, { w: 150, h: 100 });
   const art = (lines: string[], color: string) =>
-    p.art + lines.map((d) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>`).join("");
+    p.art + lines.map((d) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.2" stroke-linecap="round"/>`).join("");
   return { badText, bad: "", badArt: art(bad(p), "#d92d20"), goodText, good: "", goodArt: art(good(p), INK) } satisfies Mistake;
 }
 
@@ -172,45 +172,56 @@ const faceDemo = demo(
 
 // ---------- Manos ----------
 const M = plate(mano, 750, 862);
+/** Dedos de la mano de abajo: punta, dos articulaciones y nudillo. */
+const INDEX: Pt[] = [
+  [340, 398],
+  [378, 462],
+  [408, 508],
+  [545, 548],
+];
+const MIDDLE: Pt[] = [
+  [258, 420],
+  [293, 478],
+  [327, 538],
+  [500, 598],
+];
+const RING: Pt[] = [
+  [238, 485],
+  [264, 545],
+  [308, 598],
+  [455, 642],
+];
+const LITTLE: Pt[] = [
+  [234, 577],
+  [260, 634],
+  [318, 670],
+  [410, 686],
+];
+const FINGERS = [INDEX, MIDDLE, RING, LITTLE];
+const dots = (...points: Pt[]) => points.map(([x, y]) => M.oval(x, y, 9, 9));
+const fingerLines = FINGERS.map((f) => M.line(...f));
 const handDemo = demo(
   "manos.jpg",
   [
     { t: "Observa el estudio: dos manos, una que señala y otra que sostiene.", d: [], art: M.art },
     {
-      t: "El bloque de cada palma, como una caja.",
+      t: "El bloque de cada palma: llega hasta los nudillos y termina antes de la muñeca.",
       d: [
-        M.line([320, 95], [440, 85], [470, 215], [405, 310], [320, 270], [320, 95]),
-        M.line([455, 525], [640, 480], [690, 610], [625, 695], [440, 700], [455, 525]),
+        M.line([330, 112], [398, 88], [445, 142], [418, 215], [382, 288], [327, 240], [330, 112]),
+        M.line([545, 548], [602, 515], [628, 600], [590, 690], [410, 686], [455, 642], [500, 598], [545, 548]),
       ],
     },
     {
-      t: "El pulgar sale de un costado, en cuña.",
-      d: [M.line([390, 105], [455, 150], [515, 165], [582, 165]), M.line([645, 540], [590, 468], [548, 425], [530, 355])],
+      t: "El pulgar sale de un costado, con solo dos tramos visibles.",
+      d: [M.line([365, 120], [478, 130], [562, 152]), M.line([640, 548], [598, 488], [560, 422], [533, 358])],
     },
     {
       t: "Los dedos: tramos que se acortan, doblados en cada articulación.",
-      d: [
-        M.line([395, 195], [425, 270], [462, 330], [508, 402]),
-        M.line([500, 560], [405, 522], [368, 462], [340, 395]),
-        M.line([445, 600], [345, 560], [292, 498], [250, 420]),
-        M.line([430, 645], [335, 612], [272, 558], [240, 482]),
-        M.line([415, 692], [320, 680], [262, 630], [234, 572]),
-      ],
+      d: [M.line([392, 222], [428, 298], [470, 348], [505, 392]), ...fingerLines],
     },
     {
-      t: "Marca los nudillos: forman un arco, no una línea recta.",
-      d: [
-        M.curve([505, 558], [445, 602], [430, 648], [416, 692]),
-        ...[
-          [500, 560],
-          [445, 600],
-          [430, 645],
-          [415, 692],
-          [368, 462],
-          [292, 498],
-          [272, 558],
-        ].map(([x, y]) => M.oval(x, y, 13, 13)),
-      ],
+      t: "Marca las articulaciones de cada dedo: los nudillos forman un arco.",
+      d: [M.curve([545, 548], [498, 600], [458, 642], [410, 686]), ...dots(...FINGERS.flatMap((f) => f.slice(1)))],
     },
   ],
   [
@@ -221,12 +232,7 @@ const handDemo = demo(
       "Dedos como barras paralelas e iguales",
       (p) => [0, 1, 2, 3].map((i) => p.line([500, 520 + i * 55], [250, 520 + i * 55])),
       "Cada dedo tiene su largo y su quiebre",
-      (p) => [
-        p.line([500, 560], [405, 522], [368, 462], [340, 395]),
-        p.line([445, 600], [345, 560], [292, 498], [250, 420]),
-        p.line([430, 645], [335, 612], [272, 558], [240, 482]),
-        p.line([415, 692], [320, 680], [262, 630], [234, 572]),
-      ],
+      (p) => FINGERS.map((f) => p.line(...f)),
     ),
   ],
   M.art,
@@ -237,18 +243,52 @@ const G = plate(gatos, 1000, 676);
 const catDemo = demo(
   "gatos-boceto.jpg",
   [
-    { t: "Un boceto rápido: antes del pelo, el artista resolvió las masas.", d: [], art: G.art },
-    { t: "Las cabezas: dos óvalos.", d: [G.oval(212, 135, 72, 66), G.oval(495, 170, 85, 80)] },
+    { t: "Un boceto rápido de dos gatos. Trabajamos solo con el de delante.", d: [], art: G.art },
+    { t: "La cabeza: un óvalo.", d: [G.oval(210, 142, 70, 68)] },
+    { t: "Pecho y cadera: dos masas inclinadas, como la postura.", d: [G.oval(262, 268, 100, 92), G.oval(455, 372, 122, 88)] },
     {
-      t: "Pecho y cadera: óvalos grandes, inclinados según la postura.",
-      d: [G.oval(290, 265, 125, 82), G.oval(440, 365, 135, 92), G.oval(670, 300, 140, 105)],
+      t: "La silueta: sigue el contorno real del lomo, la barriga y la pata levantada.",
+      d: [
+        G.curve(
+          [165, 214],
+          [156, 250],
+          [170, 290],
+          [184, 305],
+          [178, 330],
+          [205, 374],
+          [255, 408],
+          [320, 432],
+          [400, 455],
+          [455, 467],
+          [505, 452],
+          [545, 418],
+          [578, 385],
+          [590, 345],
+        ),
+        G.curve(
+          [166, 214],
+          [215, 182],
+          [270, 162],
+          [310, 170],
+          [335, 195],
+          [375, 225],
+          [430, 252],
+          [480, 282],
+          [522, 308],
+          [545, 292],
+          [542, 262],
+          [560, 248],
+          [578, 252],
+        ),
+      ],
     },
     {
-      t: "Une las masas con el lomo y la barriga y añade patas y cola.",
+      t: "Al final, orejas, ojos cerrados y cola.",
       d: [
-        G.curve([165, 220], [170, 370], [320, 455], [470, 465], [590, 370]),
-        G.curve([590, 195], [760, 215], [815, 330]),
-        G.curve([630, 290], [610, 420], [690, 450]),
+        G.line([138, 190], [136, 106], [163, 108], [205, 76], [228, 46], [236, 80], [272, 106], [283, 160]),
+        G.curve([210, 126], [222, 122], [234, 130]),
+        G.curve([253, 126], [261, 134], [268, 128]),
+        G.curve([590, 345], [540, 358], [512, 398], [478, 428], [440, 418], [436, 398]),
       ],
     },
   ],
@@ -257,10 +297,10 @@ const catDemo = demo(
       gatos,
       1000,
       676,
-      "Empezar por el pelo y los ojos",
-      (p) => [p.oval(470, 182, 14, 8), p.oval(520, 185, 14, 8), p.line([440, 250], [460, 290]), p.line([480, 250], [500, 290])],
+      "Empezar por los ojos y el pelo",
+      (p) => [p.oval(222, 128, 14, 8), p.oval(261, 130, 12, 8), p.line([330, 390], [355, 420]), p.line([380, 385], [405, 420])],
       "Empezar por las masas",
-      (p) => [p.oval(495, 170, 85, 80), p.oval(670, 300, 140, 105), p.oval(290, 265, 125, 82), p.oval(440, 365, 135, 92)],
+      (p) => [p.oval(210, 142, 70, 68), p.oval(262, 268, 100, 92), p.oval(455, 372, 122, 88)],
     ),
   ],
   plate(estampa, 1000, 647).art,

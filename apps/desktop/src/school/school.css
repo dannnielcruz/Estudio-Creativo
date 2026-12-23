@@ -329,36 +329,23 @@
 .school-goals .row {
   margin-top: 8px;
 }
-.school-sim {
-  display: grid;
-  gap: var(--sp-2);
-  max-width: 520px;
-  margin: 8px auto;
-  width: 100%;
-}
-.school-sim svg {
-  width: 100%;
-  border-radius: var(--r-island);
-}
-.school-sim-meter {
-  margin: 0;
-  text-align: center;
-}
-.school-sim-row {
-  display: grid;
-  gap: 2px;
-}
-.school-sim-row small {
-  color: var(--muted);
-}
 
-.school-back {
-  align-self: flex-start;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bg);
-  box-shadow: var(--island-shadow);
+/* «← Cursos» en su propia franja: el contenido se desplaza debajo, no por encima. */
+.school.lesson {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.school-backbar {
+  flex: none;
+  padding: var(--sp-3) var(--sp-6);
+}
+.school-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--sp-6) var(--sp-6);
 }
 .school-demo,
 .school-mistake figure {
@@ -457,4 +444,57 @@
   .school-card.has-art .school-text:empty {
     display: none;
   }
+}
+
+/* Simulador: escena y controles a la vez a la vista. */
+.school-card .school-sim {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.school-sim-view {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.school-sim-view svg {
+  display: block;
+  width: 100%;
+  max-height: 42vh;
+  border-radius: var(--r-island);
+}
+.school-sim-meter {
+  margin: 4px 0 0;
+  text-align: center;
+}
+.school-sim-controls {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: center;
+}
+.school-sim-row {
+  display: grid;
+  gap: 2px;
+}
+.school-sim-row small {
+  color: var(--muted);
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .school-card .school-sim {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .school-sim-view {
+    position: static;
+  }
+}
+
+/* Durante una lección de dibujo no hay barras de capa que tapen el papel. */
+:root[data-lesson="dibujo"] :is(.context-bar, .modbar) {
+  display: none;
+}
+.school-zones {
+  font-size: 9px;
 }

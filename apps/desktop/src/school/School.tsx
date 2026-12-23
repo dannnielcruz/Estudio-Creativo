@@ -46,67 +46,71 @@ export function School() {
     const { course, lesson } = f;
     return (
       <div
-        className="school"
+        className="school lesson"
         role="dialog"
         aria-label={`Lección: ${lesson.title}`}
         data-testid="school-intro"
         style={{ ["--ws" as string]: accent(course.space), top }}
       >
-        <div className="school-inner" key="intro" data-view="intro">
+        <div className="school-backbar">
           <button className="btn sm school-back" data-testid="school-back" onClick={() => useSchool.getState().openCatalog()}>
             ← Cursos
           </button>
-          <header className="school-head">
-            <small>
-              {course.title} · {lesson.minutes} min
-            </small>
-            <h1>{lesson.title}</h1>
-            <p>{lesson.goal}</p>
-          </header>
-          <div className="school-theory">
-            {lesson.theory.map((t) => {
-              const demo = t.demo ? DEMOS[t.demo] : undefined;
-              const art = !!(demo || t.sim || t.figure);
-              return (
-                <Fragment key={t.title}>
-                  <article className={"school-card" + (art ? " has-art" : "")}>
-                    <h3>{t.title}</h3>
-                    {demo && <DemoPlayer demo={demo} />}
-                    {t.sim === "exposure" && <ExposureSim />}
-                    {t.figure && <div className="school-fig" dangerouslySetInnerHTML={{ __html: t.figure }} />}
-                    <div className="school-text">
-                      {t.body.map((p, i) => (
-                        <p key={i}>{p}</p>
-                      ))}
-                      {t.tip && (
-                        <p className="tip">
-                          <b>Consejo.</b> {t.tip}
-                        </p>
-                      )}
-                    </div>
-                  </article>
-                  {demo && (
-                    <article className="school-card">
-                      <h3>Errores comunes y cómo corregirlos</h3>
-                      <Mistakes demo={demo} />
+        </div>
+        <div className="school-scroll">
+          <div className="school-inner" key="intro" data-view="intro">
+            <header className="school-head">
+              <small>
+                {course.title} · {lesson.minutes} min
+              </small>
+              <h1>{lesson.title}</h1>
+              <p>{lesson.goal}</p>
+            </header>
+            <div className="school-theory">
+              {lesson.theory.map((t) => {
+                const demo = t.demo ? DEMOS[t.demo] : undefined;
+                const art = !!(demo || t.sim || t.figure);
+                return (
+                  <Fragment key={t.title}>
+                    <article className={"school-card" + (art ? " has-art" : "")}>
+                      <h3>{t.title}</h3>
+                      {demo && <DemoPlayer demo={demo} />}
+                      {t.sim === "exposure" && <ExposureSim />}
+                      {t.figure && <div className="school-fig" dangerouslySetInnerHTML={{ __html: t.figure }} />}
+                      <div className="school-text">
+                        {t.body.map((p, i) => (
+                          <p key={i}>{p}</p>
+                        ))}
+                        {t.tip && (
+                          <p className="tip">
+                            <b>Consejo.</b> {t.tip}
+                          </p>
+                        )}
+                      </div>
                     </article>
-                  )}
-                </Fragment>
-              );
-            })}
-          </div>
-          <section className="school-card">
-            <h3>Qué harás ({lesson.steps.length} pasos)</h3>
-            <ol className="school-steps">
-              {lesson.steps.map((s) => (
-                <li key={s.id}>{(isTouch && s.sayTouch) || s.say}</li>
-              ))}
-            </ol>
-          </section>
-          <div className="row">
-            <button className="btn primary" onClick={() => void start(course.id, lesson.id)} data-testid="school-start">
-              <Icon name="play" size={16} /> Empezar práctica
-            </button>
+                    {demo && (
+                      <article className="school-card">
+                        <h3>Errores comunes y cómo corregirlos</h3>
+                        <Mistakes demo={demo} />
+                      </article>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </div>
+            <section className="school-card">
+              <h3>Qué harás ({lesson.steps.length} pasos)</h3>
+              <ol className="school-steps">
+                {lesson.steps.map((s) => (
+                  <li key={s.id}>{(isTouch && s.sayTouch) || s.say}</li>
+                ))}
+              </ol>
+            </section>
+            <div className="row">
+              <button className="btn primary" onClick={() => void start(course.id, lesson.id)} data-testid="school-start">
+                <Icon name="play" size={16} /> Empezar práctica
+              </button>
+            </div>
           </div>
         </div>
       </div>

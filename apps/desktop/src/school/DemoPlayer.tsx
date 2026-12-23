@@ -10,6 +10,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(() => !reducedMotion());
   const [final, setFinal] = useState(false);
+  const [zones, setZones] = useState(false);
   useEffect(() => {
     if (!playing || final) return;
     if (step >= n - 1) return setPlaying(false);
@@ -26,6 +27,7 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
     <div className="school-demo" data-testid="demo">
       <svg viewBox="0 0 320 220" role="img" aria-label={final ? "Ejemplo terminado" : demo.stages[step].t}>
         {final && demo.art ? <g dangerouslySetInnerHTML={{ __html: demo.art }} /> : null}
+        {final && zones && demo.zones ? <g data-testid="demo-zones-art" dangerouslySetInnerHTML={{ __html: demo.zones }} /> : null}
         {(final && demo.art ? [] : shown).map((s, i) => (
           <StageArt key={`${i}-${!final && i === step ? step : "done"}`} stage={s} active={!final && i === step} final={final} />
         ))}
@@ -71,6 +73,16 @@ export function DemoPlayer({ demo }: { demo: Demo }) {
         >
           Ejemplo terminado
         </button>
+        {final && demo.zones && (
+          <button
+            className={"btn sm" + (zones ? " primary" : "")}
+            aria-pressed={zones}
+            onClick={() => setZones(!zones)}
+            data-testid="demo-zones"
+          >
+            Nombres de las zonas
+          </button>
+        )}
       </div>
     </div>
   );
@@ -104,21 +116,24 @@ function StageArt({ stage, active, final }: { stage: Stage; active: boolean; fin
 }
 
 export function Mistakes({ demo }: { demo: Demo }) {
-  const art = (d: string, label: string) => (
-    <svg viewBox="0 0 150 100" role="img" aria-label={label}>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  const art = (d: string, label: string, tones?: string) =>
+    tones ? (
+      <svg viewBox="0 0 150 100" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: tones }} />
+    ) : (
+      <svg viewBox="0 0 150 100" role="img" aria-label={label}>
+        <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
   return (
     <div data-testid="mistakes">
       {demo.mistakes.map((m) => (
         <div key={m.badText} className="school-mistake">
           <figure className="bad">
-            {art(m.bad, m.badText)}
+            {art(m.bad, m.badText, m.badArt)}
             <figcaption>✕ {m.badText}</figcaption>
           </figure>
           <figure className="good">
-            {art(m.good, m.goodText)}
+            {art(m.good, m.goodText, m.goodArt)}
             <figcaption>✓ {m.goodText}</figcaption>
           </figure>
         </div>

@@ -15,10 +15,15 @@ export interface Mistake {
   good: string;
   badText: string;
   goodText: string;
+  /** Versión con tonos (marcado SVG), cuando la lección enseña valor. */
+  badArt?: string;
+  goodArt?: string;
 }
 export interface Demo {
   stages: Stage[];
   mistakes: Mistake[];
+  /** Nombres de las zonas sobre el ejemplo terminado (marcado SVG). */
+  zones?: string;
   /** Ejemplo terminado con sombreado continuo (marcado SVG); si falta, se muestran los trazos. */
   art?: string;
 }
@@ -188,19 +193,24 @@ export const DEMOS: Record<string, Demo> = {
       },
     ],
     mistakes: [
-      m(
-        "Borde oscuro alrededor: parece un aro",
-        `${oval(75, 50, 35, 35)}${oval(75, 50, 31, 31)}${oval(75, 50, 28, 28)}`,
-        "Sombra curva de un solo lado",
-        `${oval(75, 50, 35, 35)}M98 30c12 30-14 55-42 48M94 34c8 24-12 44-34 39`,
-      ),
-      m(
-        "La sombra flota lejos",
-        `${oval(65, 35, 28, 28)}${oval(100, 85, 30, 6)}`,
-        "La sombra toca la base",
-        `${oval(65, 45, 28, 28)}${oval(85, 75, 34, 7)}`,
-      ),
+      {
+        badText: "Borde oscuro alrededor: parece un aro",
+        bad: "",
+        badArt: `<circle cx="75" cy="50" r="36" fill="#d8d8d8"/><circle cx="75" cy="50" r="33" fill="none" stroke="#333" stroke-width="7"/>`,
+        goodText: "Tonos de un solo lado",
+        good: "",
+        goodArt: `<radialGradient id="ok-ball" cx=".32" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#aaa"/><stop offset=".8" stop-color="#333"/><stop offset="1" stop-color="#777"/></radialGradient><circle cx="75" cy="50" r="36" fill="url(#ok-ball)"/>`,
+      },
+      {
+        badText: "La sombra flota lejos",
+        bad: "",
+        badArt: `<circle cx="65" cy="34" r="26" fill="#8a8a8a"/><ellipse cx="100" cy="86" rx="32" ry="7" fill="#555"/>`,
+        goodText: "La sombra toca la base",
+        good: "",
+        goodArt: `<radialGradient id="ok-ball2" cx=".32" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#999"/><stop offset="1" stop-color="#333"/></radialGradient><ellipse cx="85" cy="74" rx="36" ry="8" fill="#777"/><ellipse cx="72" cy="72" rx="16" ry="4" fill="#333"/><circle cx="65" cy="47" r="26" fill="url(#ok-ball2)"/>`,
+      },
     ],
+    zones: `<g stroke="var(--ws,#7c5cff)" stroke-width="1" fill="none"><path d="M70 82L148 76M70 122L128 118M258 92L212 128M258 128L176 158M258 190L240 180"/></g><g class="school-zones" fill="currentColor"><text x="68" y="84" text-anchor="end">1 luz</text><text x="68" y="124" text-anchor="end">2 medio tono</text><text x="260" y="95">3 sombra propia</text><text x="260" y="131">4 luz reflejada</text><text x="240" y="202" text-anchor="middle">5 sombra proyectada</text></g>`,
   },
   "dib-bodegon": {
     stages: [

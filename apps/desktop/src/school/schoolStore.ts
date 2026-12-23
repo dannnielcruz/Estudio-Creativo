@@ -106,6 +106,11 @@ export const useSchool = create<SchoolState>((set, get) => {
         last: lessonId,
       });
       persist();
+      // Las lecciones de dibujo empiezan con el pincel y sin barras de capa encima del papel.
+      if (courseId.startsWith("dibujo")) {
+        document.documentElement.dataset.lesson = "dibujo";
+        useApp.getState().setTool("brush");
+      } else delete document.documentElement.dataset.lesson;
       enter(0);
       settle();
     },
@@ -137,6 +142,7 @@ export const useSchool = create<SchoolState>((set, get) => {
       set((s) => ({ run: s.run && { ...s.run, hintShown: true } }));
     },
     exit() {
+      delete document.documentElement.dataset.lesson;
       clearTimeout(advanceTimer);
       set({ run: null });
     },

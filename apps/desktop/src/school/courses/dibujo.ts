@@ -1,6 +1,6 @@
 import { addLayer, newRasterLayer, type StudioDocument } from "@estudio/document";
 import type { Course, Step, Theory } from "../types";
-import { added, strokes, toolIs } from "../checks";
+import { added, strokes } from "../checks";
 import { withPicture } from "../practice";
 import { createCanvas } from "../../render";
 import * as fig from "./figures";
@@ -29,16 +29,6 @@ const practice =
   };
 
 const paper = (name: string) => ({ name: `Dibujo: ${name}`, width: 1200, height: 800, background: "#ffffff" });
-
-const brushStep: Step = {
-  id: "brush",
-  say: "Elige el Pincel.",
-  hint: "Barra izquierda → Pincel (tecla B). En tablet puedes usar además el botón «Dibujar» de arriba.",
-  sayTouch: "Toca el Pincel.",
-  touch: "Barra izquierda → Pincel. El botón «Dibujar» de arriba abre el lienzo a pantalla completa.",
-  target: '[data-tool="brush"] | [data-testid="draw-brush"]',
-  done: toolIs("brush"),
-};
 
 const draw = (id: string, say: string, n: number, hint: string, why?: string): Step => ({
   id,
@@ -98,7 +88,6 @@ export const dibujo1: Course = {
         }
       }),
       steps: [
-        brushStep,
         draw(
           "lines",
           "Une cada par de puntos con una línea, de un solo trazo (5 líneas).",
@@ -133,7 +122,6 @@ export const dibujo1: Course = {
         for (let i = 0; i < 4; i++) x.strokeRect(w * (0.08 + i * 0.22), h * 0.58, w * 0.17, h * 0.22);
       }),
       steps: [
-        brushStep,
         draw("circles", "Dibuja un círculo dentro de cada cuadro de arriba (4).", 4, "Que toque los cuatro lados."),
         draw(
           "flat",
@@ -174,7 +162,6 @@ export const dibujo1: Course = {
         x.fillText("Lejos: línea fina", w * 0.64, h * 0.85);
       }),
       steps: [
-        brushStep,
         draw(
           "thick",
           "Repasa el círculo de la izquierda con línea gruesa.",
@@ -233,7 +220,6 @@ export const dibujo2: Course = {
         x.stroke();
       }),
       steps: [
-        brushStep,
         draw("cup", "Repasa las formas de la taza, una por una.", 4, "Primero el cuerpo, luego la boca, el asa y la base."),
         draw("house", "Repasa las formas de la casa: cuadrado y triángulo.", 3, "Empieza por la forma más grande."),
         draw("own", "En el espacio libre, inventa un objeto usando tres formas.", 3, "Un cohete, una lámpara, un robot."),
@@ -267,7 +253,6 @@ export const dibujo2: Course = {
         x.fillText("2 de ancho × 3 de alto", w * 0.15, h * 0.2 + u * 4 + 36);
       }),
       steps: [
-        brushStep,
         draw("unit", "A la derecha, dibuja tu propia unidad: un cuadrado pequeño.", 4, "Cuatro lados, cuatro trazos."),
         draw(
           "copy",
@@ -330,7 +315,6 @@ export const dibujo2: Course = {
           touch: "Abre el panel derecho → Capas → capa nueva.",
           done: added("raster"),
         },
-        brushStep,
         draw(
           "contour",
           "Encima de las masas, traza el contorno de un pájaro o un gato.",
@@ -389,7 +373,6 @@ export const dibujo3: Course = {
         x.fillText("esfera", w * 0.74, h * 0.18);
       }),
       steps: [
-        brushStep,
         draw(
           "cube",
           "Convierte el cuadrado en cubo: un segundo cuadrado desplazado y 4 aristas.",
@@ -435,7 +418,6 @@ export const dibujo3: Course = {
         for (let i = 0; i < 5; i++) x.strokeRect(w * 0.08 + i * 80, h * 0.84, 80, 70);
       }),
       steps: [
-        brushStep,
         draw("scale", "Rellena los cinco cuadros de abajo, de claro a oscuro.", 5, "Cambia la opacidad del pincel o repasa más veces."),
         draw("core", "Sombrea el lado de la esfera opuesto a la luz.", 3, "Sigue la curva de la esfera con tus trazos."),
         draw(
@@ -473,7 +455,6 @@ export const dibujo3: Course = {
         x.strokeRect(40, h * 0.36, w - 80, h * 0.6);
       }),
       steps: [
-        brushStep,
         draw("thumbs", "Haz tres miniaturas rápidas con distinta colocación.", 6, "Un minuto cada una, solo formas."),
         draw(
           "shapes",

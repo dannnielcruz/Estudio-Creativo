@@ -297,6 +297,12 @@ test.describe("escuela: rutas", () => {
     await expect(sim).toContainText("0 EV");
     await page.getByTestId("sim-iso").fill("6");
     await expect(sim).toContainText("Sobreexpuesta");
+    // Escena y controles a la vez a la vista.
+    const h = page.viewportSize()!.height;
+    for (const el of [sim.locator("svg").first(), page.getByTestId("sim-aperture"), page.getByTestId("sim-iso")]) {
+      const b = (await el.boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(h);
+    }
     expect(errors).toEqual([]);
   });
 
@@ -305,8 +311,6 @@ test.describe("escuela: rutas", () => {
     await page.getByTestId("school-open").click();
     await page.getByTestId("lesson-dib-trazo").click();
     await page.getByTestId("school-start").click();
-    await expect(page.getByTestId("teacher-say")).toContainText("Pincel");
-    await page.keyboard.press("b");
     await expect(page.getByTestId("teacher-say")).toContainText("puntos", { timeout: 5000 });
     const box = (await page.locator("canvas").first().boundingBox())!;
     for (let i = 0; i < 5; i++) {
@@ -334,6 +338,8 @@ test.describe("escuela: dibujo", () => {
     await expect(page.getByTestId("demo")).toContainText("Paso 2 de 5");
     await page.getByTestId("demo-final").click();
     await expect(page.getByTestId("demo")).toContainText("Ejemplo terminado: compara");
+    await page.getByTestId("demo-zones").click();
+    await expect(page.getByTestId("demo-zones-art")).toContainText("5 sombra proyectada");
     await expect(page.getByTestId("mistakes")).toContainText("✓");
     // «← Cursos» visible y de su tamaño, debajo de la barra.
     const back = (await page.getByTestId("school-back").boundingBox())!;
@@ -358,6 +364,7 @@ test.describe("escuela: dibujo", () => {
       return Math.max(0, Math.min(d.r, c.right) - Math.max(d.l, c.left)) * Math.max(0, Math.min(d.b, c.bottom) - Math.max(d.t, c.top));
     });
     expect(overlap).toBe(0);
+    await expect(page.locator(".context-bar:visible, .modbar:visible")).toHaveCount(0);
     // Legible sobre cualquier lienzo: fondo opaco y contraste suficiente, en claro y oscuro.
     for (const theme of ["light", "dark"]) {
       const res = await page.evaluate((t: string) => {

@@ -1,6 +1,10 @@
 import { clipEnd, newTitleClip, newTrack, normalizeTrack, type VideoProject, type VTrack } from "./video";
 
-export interface SrtCue { start: number; end: number; text: string }
+export interface SrtCue {
+  start: number; end: number; text: string;
+  /** Tiempos por palabra (línea de tiempo), si vienen de la transcripción. */
+  words?: { start: number; end: number; text: string }[];
+}
 
 const TIME = /(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})/;
 const secs = (h: string, m: string, s: string, ms: string) => +h * 3600 + +m * 60 + +s + +ms.padEnd(3, "0") / 1000;

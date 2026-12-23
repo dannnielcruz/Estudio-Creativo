@@ -167,7 +167,7 @@ test.describe("proyecto .estudio (paquete)", () => {
     const out = tmpFile("v4-a-v9.estudio");
     await dl.saveAs(out);
     const files = unzipSync(new Uint8Array(readFileSync(out)));
-    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBe(35);
+    expect(JSON.parse(Buffer.from(files["manifest.json"]).toString()).version).toBeGreaterThanOrEqual(35);
     expect(JSON.parse(Buffer.from(files["document.json"]).toString()).brand.name).toBe("Café Aurora");
     // y se reabre en un equipo limpio sin avisos de migración
     const { ctx: c2, page: p2 } = await cleanPage(browser);

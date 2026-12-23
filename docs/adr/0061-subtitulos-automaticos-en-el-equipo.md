@@ -18,8 +18,8 @@ Windows y la tablet Android, sin costo por uso y sin subir el video.
 - **Audio:** la interfaz mezcla la línea de tiempo por tramos de hasta 60 s a 16 kHz mono (cortes, velocidad, curvas e
   inversión ya aplicados), corta en la pausa más callada y manda cada tramo a Rust. Los tiempos que vuelven son de la
   línea de tiempo y se ajustan al fotograma.
-- **Resultado:** clips de título en una pista `subtitles` (sin cambios de modelo ni de versión de `.estudio`). Máximo dos
-  líneas y 6 s por subtítulo. Los tiempos por palabra no se guardan.
+- **Resultado:** clips de título en una pista `subtitles` con sus tiempos por palabra en `words` (`.estudio` v38). Máximo dos
+  líneas y 6 s por subtítulo.
 
 ## Alternativas
 

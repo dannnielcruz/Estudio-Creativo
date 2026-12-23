@@ -1,4 +1,4 @@
-import { clipEnd, findClip, newTitleClip, newTrack, normalizeTrack, updateClip, type TitleStyle, type VClip, type VideoProject, type VTrack } from "./video";
+import { clipEnd, cropWords, findClip, newTitleClip, newTrack, normalizeTrack, updateClip, type ClipWord, type TitleStyle, type VClip, type VideoProject, type VTrack } from "./video";
 import { subtitleTracks, type SrtCue } from "./srt";
 
 /**
@@ -6,7 +6,7 @@ import { subtitleTracks, type SrtCue } from "./srt";
  * Un subtítulo sigue siendo un clip de título en una pista `subtitles` (ADR 0021 y 0061).
  */
 
-export interface Word { start: number; end: number; text: string }
+export type Word = ClipWord;
 
 export const MAX_CUE = 6;
 const MIN_CUE = 0.8;
@@ -60,7 +60,7 @@ export function wordsToCues(words: Word[], opts: { maxChars: number; fps: number
   }
   if (cur.length) groups.push(cur);
   const frame = 1 / fps;
-  const cues = groups.map((g) => ({ start: snapFrame(g[0].start, fps), end: snapFrame(g[g.length - 1].end, fps), text: wrapCue(g.map((w) => w.text).join(" "), maxChars) }));
+  const cues = groups.map((g) => ({ start: snapFrame(g[0].start, fps), end: snapFrame(g[g.length - 1].end, fps), text: wrapCue(g.map((w) => w.text).join(" "), maxChars), words: g }));
   cues.forEach((c, i) => {
     const next = cues[i + 1]?.start ?? Infinity;
     c.end = round3(Math.min(Math.max(c.end, snapFrame(c.start + MIN_CUE, fps)), next));
@@ -85,8 +85,12 @@ export function trackStyle(track: VTrack | undefined, width: number, height: num
   return { title, y: first.y };
 }
 
-export const cueClip = (start: number, duration: number, text: string, style: CueStyle): VClip =>
-  newTitleClip(start, round3(duration), { ...style.title, text }, { y: style.y, fadeIn: 0, fadeOut: 0 });
+export const cueClip = (start: number, duration: number, text: string, style: CueStyle, words?: Word[]): VClip =>
+  newTitleClip(start, round3(duration), { ...style.title, text }, { y: style.y, fadeIn: 0, fadeOut: 0, ...(words?.length ? { words } : {}) });
+
+/** Pasa palabras de tiempos de la línea de tiempo a tiempos locales del clip. */
+const localWords = (words: Word[] | undefined, start: number, duration: number) =>
+  words?.map((w) => ({ text: w.text, start: round3(Math.max(0, w.start - start)), end: round3(Math.max(0, Math.min(duration, w.end - start))) }));
 
 /** Líneas de una pista en orden de tiempo. */
 export const cueClips = (track: VTrack): VClip[] => track.clips.filter((c) => c.kind === "title" && c.title).sort((a, b) => a.start - b.start);
@@ -107,7 +111,7 @@ const editTrack = (v: VideoProject, id: string, fn: (clips: VClip[]) => VClip[])
 
 /** Sustituye todas las líneas de la pista. */
 export function setCues(v: VideoProject, trackId: string, cues: SrtCue[], style: CueStyle): VideoProject {
-  return editTrack(v, trackId, () => cues.map((c) => cueClip(c.start, Math.max(MIN_LEN, c.end - c.start), c.text, style)));
+  return editTrack(v, trackId, () => cues.map((c) => { const d = Math.max(MIN_LEN, c.end - c.start); return cueClip(c.start, d, c.text, style, localWords(c.words, c.start, d)); }));
 }
 
 /** Añade una línea en `t` (o justo después de la que ocupa ese instante). Dura hasta 2 s o hasta la siguiente. */
@@ -125,7 +129,10 @@ export function addCue(v: VideoProject, trackId: string, t: number, style: CueSt
 export function setCueText(v: VideoProject, clipId: string, text: string): VideoProject {
   const c = findClip(v, clipId)?.clip;
   if (!c?.title) return v;
-  return updateClip(v, clipId, { title: { ...c.title, text }, name: text.split("\n")[0].slice(0, 28) || "Subtítulo" });
+  // Si se corrigen palabras sin cambiar cuántas son, sus tiempos siguen valiendo; si no, se descartan.
+  const tokens = text.trim().split(/\s+/);
+  const words = c.words && tokens.length === c.words.length ? c.words.map((w, i) => ({ ...w, text: tokens[i] })) : undefined;
+  return updateClip(v, clipId, { title: { ...c.title, text }, name: text.split("\n")[0].slice(0, 28) || "Subtítulo", words });
 }
 
 /** Cambia inicio y/o fin de una línea sin pisar a las vecinas. */
@@ -137,7 +144,13 @@ export function setCueTimes(v: VideoProject, clipId: string, start: number, end:
   const lo = i > 0 ? clipEnd(list[i - 1]) : 0, hi = list[i + 1]?.start ?? Infinity;
   const s = round3(Math.max(lo, Math.min(start, hi - MIN_LEN)));
   const e = round3(Math.min(hi, Math.max(end, s + MIN_LEN)));
-  return editTrack(v, f.track.id, (clips) => clips.map((c) => (c.id === clipId ? { ...c, start: s, duration: round3(e - s) } : c)));
+  // Las palabras se quedan en su instante del video aunque se muevan los bordes del subtítulo.
+  return editTrack(v, f.track.id, (clips) => clips.map((c) => {
+    if (c.id !== clipId) return c;
+    const shifted = c.words?.map((w) => ({ ...w, start: w.start + c.start, end: w.end + c.start }));
+    const words = cropWords(shifted, s, e);
+    return { ...c, start: s, duration: round3(e - s), ...(c.words ? { words } : {}) };
+  }));
 }
 
 /**
@@ -159,8 +172,13 @@ export function splitCue(v: VideoProject, clipId: string, at?: number, t?: numbe
   let mid = t !== undefined && t > c.start + MIN_LEN && t < clipEnd(c) - MIN_LEN ? t : c.start + (c.duration * a.length) / (a.length + b.length);
   mid = round3(Math.max(c.start + MIN_LEN, Math.min(mid, clipEnd(c) - MIN_LEN)));
   const style: CueStyle = { title: c.title!, y: c.y };
-  const left = { ...c, duration: round3(mid - c.start), title: { ...c.title!, text: a }, name: a.slice(0, 28) };
-  const right = cueClip(mid, clipEnd(c) - mid, b, style);
+  // Con tiempos por palabra, cada mitad se queda con las suyas (por número de palabras del texto).
+  const n = a.split(/\s+/).length;
+  const known = c.words && c.words.length === text.trim().split(/\s+/).length ? c.words : undefined;
+  if (known && t === undefined) mid = round3(Math.max(c.start + MIN_LEN, Math.min(c.start + known[n].start, clipEnd(c) - MIN_LEN)));
+  const offset = mid - c.start;
+  const left = { ...c, duration: round3(offset), title: { ...c.title!, text: a }, name: a.slice(0, 28), words: known?.slice(0, n).map((w) => ({ ...w, start: Math.min(w.start, round3(offset)), end: Math.min(w.end, round3(offset)) })) };
+  const right = cueClip(mid, clipEnd(c) - mid, b, style, known?.slice(n).map((w) => ({ ...w, start: round3(Math.max(0, w.start - offset)), end: round3(Math.max(0, w.end - offset)) })));
   return editTrack(v, f.track.id, (clips) => clips.flatMap((x) => (x.id === clipId ? [left, right] : [x])));
 }
 
@@ -171,7 +189,9 @@ export function mergeCue(v: VideoProject, clipId: string, maxChars = 42): VideoP
   const list = cueClips(f.track); const next = list[list.findIndex((c) => c.id === clipId) + 1];
   if (!next) return v;
   const text = wrapCue(`${f.clip.title.text} ${next.title!.text}`, maxChars);
-  const merged = { ...f.clip, duration: round3(clipEnd(next) - f.clip.start), title: { ...f.clip.title, text }, name: text.split("\n")[0].slice(0, 28) };
+  const gap = next.start - f.clip.start;
+  const words = f.clip.words && next.words ? [...f.clip.words, ...next.words.map((w) => ({ ...w, start: round3(w.start + gap), end: round3(w.end + gap) }))] : undefined;
+  const merged = { ...f.clip, duration: round3(clipEnd(next) - f.clip.start), title: { ...f.clip.title, text }, name: text.split("\n")[0].slice(0, 28), words };
   return editTrack(v, f.track.id, (clips) => clips.filter((x) => x.id !== next.id).map((x) => (x.id === clipId ? merged : x)));
 }
 

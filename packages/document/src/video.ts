@@ -56,6 +56,9 @@ export type ClipKeys = Partial<Record<ClipProp, Keyframe[]>>;
 
 export type TimeCurve = [number, number][];
 
+/** Palabra de un subtítulo transcrito: segundos desde el inicio del clip. Sirve para animar palabra por palabra. */
+export interface ClipWord { start: number; end: number; text: string }
+
 export interface VClip {
   id: string;
   kind: "media" | "title";
@@ -100,6 +103,8 @@ export interface VClip {
   audioFx?: ClipAudioFx;
   transition?: VTransition;
   title?: TitleStyle;
+  /** Tiempos por palabra de un subtítulo (solo clips de título). */
+  words?: ClipWord[];
   /** Animación del clip. Ausente = valores fijos. */
   keys?: ClipKeys;
 }
@@ -485,6 +490,7 @@ export function splitClip(v: VideoProject, id: string, t: number): { video: Vide
   const left: VClip = { ...c, duration: round3(cut - c.start), fadeOut: 0 };
   const lk = cropKeys(c, 0, cut - c.start); if (lk) left.keys = lk; else delete left.keys;
   left.fadeIn = Math.min(left.fadeIn, left.duration);
+  if (c.words) left.words = cropWords(c.words, 0, cut - c.start);
   let right: VClip = { ...c, id: uid("clip"), start: cut, in: round3(c.in + (cut - c.start) * clipSpeed(c)), duration: round3(clipEnd(c) - cut), fadeIn: 0 };
   if (clipRemapped(c)) {
     const fc = (cut - c.start) / c.duration;
@@ -492,6 +498,7 @@ export function splitClip(v: VideoProject, id: string, t: number): { video: Vide
     right = { ...applyPart(right, remapPart(c, fc, 1)), duration: right.duration };
   }
   right.fadeOut = Math.min(right.fadeOut, right.duration);
+  if (c.words) right.words = cropWords(c.words, cut - c.start, c.duration);
   const rk = cropKeys(c, cut - c.start, c.duration); if (rk) right.keys = rk; else delete right.keys;
   delete right.transition;
   const clips = f.track.clips.flatMap((x) => (x.id === id ? [left, right] : [x]));
@@ -515,6 +522,7 @@ export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: 
     let next: VClip = { ...c, start: ns, in: round3(c.in + delta * clipSpeed(c)), duration: round3(c.duration - delta) };
     if (clipRemapped(c)) next = { ...applyPart(next, remapPart(c, delta / c.duration, 1)), duration: next.duration };
     delete next.transition;
+    if (c.words) next.words = cropWords(c.words, delta, c.duration);
     const nk = cropKeys(c, delta, c.duration); if (nk) next.keys = nk; else delete next.keys;
     next.fadeIn = Math.min(next.fadeIn, next.duration); next.fadeOut = Math.min(next.fadeOut, next.duration);
     return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
@@ -525,6 +533,7 @@ export function trimClip(v: VideoProject, id: string, edge: "start" | "end", t: 
   const ne = round3(clamp(t, c.start + MIN_CLIP, Math.max(hi, c.start + MIN_CLIP)));
   const dur = round3(ne - c.start); if (Math.abs(dur - c.duration) < EPS) return v;
   let next: VClip = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
+  if (c.words) next.words = cropWords(c.words, 0, dur);
   if (clipRemapped(c)) next = { ...applyPart(next, remapPart(c, 0, dur / c.duration)), duration: dur };
   return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
 }
@@ -706,6 +715,22 @@ function cropKeys(c: VClip, from: number, to: number): ClipKeys | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Palabras que quedan dentro de [from, to) del clip (tiempos locales), ya desplazadas a `from`. */
+export function cropWords(words: ClipWord[] | undefined, from: number, to: number): ClipWord[] | undefined {
+  const out = (words ?? [])
+    .filter((w) => (w.start + w.end) / 2 >= from - EPS && (w.start + w.end) / 2 < to)
+    .map((w) => ({ text: w.text, start: round3(Math.max(0, w.start - from)), end: round3(Math.min(to, w.end) - from) }));
+  return out.length ? out : undefined;
+}
+
+function sanitizeWords(raw: any): ClipWord[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = raw.slice(0, 200)
+    .filter((w: any) => w && typeof w.text === "string" && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end >= w.start)
+    .map((w: any): ClipWord => ({ start: w.start, end: w.end, text: w.text.slice(0, 100) }));
+  return out.length ? out : undefined;
+}
+
 /** Valida los fotogramas de un clip leído de un archivo. */
 function sanitizeKeys(raw: any): ClipKeys | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -774,7 +799,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx),
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), words: c.kind === "title" ? sanitizeWords(c.words) : undefined,
       })),
     }))
     : base.tracks;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store";
 import { endPreviewUi } from "../../uiActions";
+import { ColorControl } from "../../color";
 
 /** Aplica cambios en vivo y los agrupa en una sola entrada del historial al terminar (o tras una pausa). */
 export function useLive(label: string) {
@@ -30,10 +31,10 @@ export function NumField({ label, value, onLive, min, max, step = 1, suffix, dis
   );
 }
 
-export function ColorField({ value, onLive, title, disabled }: { value: string; onLive(v: string): void; title?: string; disabled?: boolean }) {
-  const { live, end } = useLive("Cambiar color");
-  const hex = /^#[0-9a-f]{6}$/i.test(value) ? value : /^#[0-9a-f]{8}$/i.test(value) ? value.slice(0, 7) : "#000000";
-  return <input type="color" value={hex} title={title} disabled={disabled} onChange={(e) => live(() => onLive(e.target.value))} onBlur={end} />;
+/** Color de UI/Web. Con `alpha`, el valor puede ser #rrggbbaa. */
+export function ColorField({ value, onLive, title = "Color", disabled, alpha }: { value: string; onLive(v: string): void; title?: string; disabled?: boolean; alpha?: boolean }) {
+  const hex = /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? (alpha ? value : value.slice(0, 7)) : "#000000";
+  return <ColorControl label={title} value={hex} alpha={alpha} disabled={disabled} onChange={onLive} onCommit={() => endPreviewUi("Cambiar color")} />;
 }
 
 export const toast = (t: string, kind: "info" | "error" = "info") => useApp.getState().toast(t, kind);

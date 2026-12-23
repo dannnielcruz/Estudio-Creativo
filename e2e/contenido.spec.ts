@@ -3,7 +3,7 @@ import { unzipSync } from "fflate";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addRectLayer, boot, createFromHome, switchTo } from "./helpers";
+import { addRectLayer, boot, createFromHome, switchTo, pickColor } from "./helpers";
 
 // Contenido (redes e íconos) y kit de marca: flujos completos hasta el archivo exportado.
 const DIR = mkdtempSync(join(tmpdir(), "estudio-contenido-"));
@@ -259,7 +259,7 @@ test.describe("Kit de marca", () => {
     const errors = await start(page);
     await switchTo(page, "Marca");
     await page.getByTestId("brand-tab-kit").click();
-    await page.getByTestId("kit-color").first().locator("input[type=color]").fill("#12ab34");
+    await pickColor(page, page.getByTestId("kit-color").first().locator(".kit-chip"), "#12ab34");
     await page.getByTestId("kit-name").fill("Café Aurora");
     await page.getByTestId("kit-font-heading").selectOption({ label: "Clásica con serifa (Georgia)" });
     const [fc] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("kit-add-logo").click()]);

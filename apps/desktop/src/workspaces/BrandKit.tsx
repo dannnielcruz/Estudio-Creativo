@@ -6,12 +6,13 @@ import { useApp } from "../store";
 import { Icon } from "../components/Icon";
 import { loadImage } from "../render";
 import { pickFiles, readFileAsDataURL } from "../platform";
+import { ColorControl } from "../color";
 
 const MAX_LOGO = 4 * 1024 * 1024;
 
 /** Kit de marca: colores con rol, tipografías y logotipos. Vive en el documento y lo reutilizan Contenido, Foto, Vector y UI/Web. */
 export function BrandKitView({ generated }: { generated: string[] }) {
-  const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit); const toast = useApp((s) => s.toast);
+  const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit); const preview = useApp((s) => s.preview); const endPreview = useApp((s) => s.endPreview); const toast = useApp((s) => s.toast);
   const kit = brandOf(doc); const roles = brandRoles(kit);
   const fontOptions = (cur: string) => (FONT_CHOICES.some((f) => f.value === cur) ? FONT_CHOICES : [{ label: cur.split(",")[0].replace(/['"]/g, ""), value: cur }, ...FONT_CHOICES]);
   const upload = async () => {
@@ -47,7 +48,7 @@ export function BrandKitView({ generated }: { generated: string[] }) {
         <div className="kit-colors">
           {kit.colors.map((c) => (
             <div key={c.id} className="kit-color" data-testid="kit-color">
-              <label className="kit-chip" data-clickable style={{ background: c.value, color: textOn(c.value) }}><input type="color" value={c.value} aria-label={`Color ${c.name}`} onChange={(e) => commit("Color de marca", (d) => updateBrandColor(d, c.id, { value: e.target.value }))} /><span>{c.value.toUpperCase()}</span></label>
+              <ColorControl label={`Color ${c.name}`} className="kit-chip" style={{ background: c.value, color: textOn(c.value) }} value={c.value} onChange={(v) => preview((d) => updateBrandColor(d, c.id, { value: v }))} onCommit={() => endPreview("Color de marca")}><span>{c.value.toUpperCase()}</span></ColorControl>
               <input value={c.name} aria-label="Nombre del color" onChange={(e) => commit("Nombre del color", (d) => updateBrandColor(d, c.id, { name: e.target.value.slice(0, 80) }))} />
               <div className="row">
                 <select value={c.role ?? ""} aria-label={`Rol de ${c.name}`} onChange={(e) => commit("Rol del color", (d) => updateBrandColor(d, c.id, { role: (e.target.value || undefined) as BrandRole | undefined }))}>

@@ -12,6 +12,7 @@ import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../group
 import { Icon } from "./Icon";
 import { BrandDots } from "./BrandDots";
 import { AdjustSection } from "./AdjustSection";
+import { ColorControl } from "../color";
 
 const BLEND_ES: Record<string, string> = {
   normal: "Normal", multiply: "Multiplicar", screen: "Trama", overlay: "Superponer", darken: "Oscurecer", lighten: "Aclarar",
@@ -60,7 +61,7 @@ export function FxSection({ l }: { l: Layer }) {
       onChange={(e) => set(key, fx?.[key] ? { enabled: e.target.checked } : e.target.checked ? {} : null, `${title} ${e.target.checked ? "activado" : "apagado"}`)} /> {title}</label>
   );
   const color = (key: keyof LayerFx, v: string) => (
-    <input type="color" aria-label="Color" value={v} onChange={(e) => set(key, { color: e.target.value } as never, "Color del estilo", true)} onBlur={() => end("Color del estilo")} />
+    <ColorControl label="Color" value={v} onChange={(c) => set(key, { color: c } as never, "Color del estilo", true)} onCommit={() => end("Color del estilo")} />
   );
   return (
     <Section title="Estilos de capa" defaultOpen={false}>
@@ -271,7 +272,7 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patchLayer(l.id, { boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<Layer>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
           {l.boxWidth ? <label className="opt">Ancho<input type="number" min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onChange={(e) => patchLayer(l.id, { boxWidth: Math.max(24, +e.target.value || 24) } as Partial<Layer>, "Ancho del cuadro")} /></label> : null}</div>
         <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
-          <label className="opt">Color<input type="color" value={l.color} onChange={(e) => patchLayer(l.id, { color: e.target.value }, "Color de texto", true)} onBlur={() => useApp.getState().endPreview("Color de texto")} /></label></div>
+          <div className="opt">Color<ColorControl label="Color del texto" value={l.color} onChange={(c) => patchLayer(l.id, { color: c }, "Color de texto", true)} onCommit={() => useApp.getState().endPreview("Color de texto")} /></div></div>
         <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />
         <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
@@ -308,9 +309,9 @@ export function PropertiesPanel() {
       {l.kind === "text" && <TextControls l={l} />}
       {l.kind === "shape" && (<>
         <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
-        {l.shape !== "line" && <label className="opt">Relleno<input type="color" value={l.fill ?? "#000000"} onChange={(e) => patchLayer(l.id, { fill: e.target.value }, "Relleno", true)} onBlur={() => useApp.getState().endPreview("Relleno")} /></label>}
+        {l.shape !== "line" && <div className="opt">Relleno<ColorControl label="Relleno" value={l.fill ?? "#000000"} onChange={(c) => patchLayer(l.id, { fill: c }, "Relleno", true)} onCommit={() => useApp.getState().endPreview("Relleno")} /></div>}
         {l.shape !== "line" && <BrandDots current={l.fill} onPick={(c) => patchLayer(l.id, { fill: c }, "Relleno de marca")} />}
-        <label className="opt">Borde<input type="color" value={l.stroke ?? "#000000"} onChange={(e) => patchLayer(l.id, { stroke: e.target.value, strokeWidth: l.strokeWidth || 4 }, "Borde", true)} onBlur={() => useApp.getState().endPreview("Borde")} /></label>
+        <div className="opt">Borde<ColorControl label="Borde" value={l.stroke ?? "#000000"} onChange={(c) => patchLayer(l.id, { stroke: c, strokeWidth: l.strokeWidth || 4 }, "Borde", true)} onCommit={() => useApp.getState().endPreview("Borde")} /></div>
         <div className="grid2">{num("Grosor", "strokeWidth", l.strokeWidth, 0)}{l.shape === "rect" && num("Esquinas", "radius", l.radius, 0)}</div>
       </>)}
       {l.kind === "raster" && l.adjustsBelow && <p className="hint">Capa de ajuste: afecta a todas las capas de abajo. Pinta su máscara para limitar dónde.</p>}

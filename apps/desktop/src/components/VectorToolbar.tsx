@@ -2,6 +2,7 @@ import { useApp, type ToolId } from "../store";
 import { useVector } from "../vectorStore";
 import { VECTOR_FAMILIES, VECTOR_TOOL_DEFS } from "../vectorTools";
 import { FamilyRail } from "./Toolbar";
+import { ColorControl } from "../color";
 
 export const VECTOR_TOOLS = VECTOR_TOOL_DEFS;
 
@@ -18,8 +19,8 @@ export function VectorToolbar() {
   return (
     <FamilyRail ws="vector" tools={VECTOR_TOOL_DEFS} families={VECTOR_FAMILIES} aria="Herramientas de vector" onPick={pick} colors={
       <div className="colors" title="Estilo para objetos nuevos">
-        <label className="swatch bg" title="Borde"><input type="color" value={solid(style.stroke)} onChange={(e) => setStyle({ stroke: e.target.value })} /><i style={{ background: typeof style.stroke === "string" ? style.stroke : "#111" }} /></label>
-        <label className="swatch fg" title="Relleno"><input type="color" value={solid(style.fill)} onChange={(e) => setStyle({ fill: e.target.value })} /><i style={{ background: typeof style.fill === "string" ? style.fill : "#6d5efc" }} /></label>
+        <ColorControl label="Borde" className="swatch bg" testid="swatch-stroke" value={solid(style.stroke)} onChange={(c) => setStyle({ stroke: c })}><i style={{ background: typeof style.stroke === "string" ? style.stroke : "#111" }} /></ColorControl>
+        <ColorControl label="Relleno" className="swatch fg" testid="swatch-fill" value={solid(style.fill)} onChange={(c) => setStyle({ fill: c })}><i style={{ background: typeof style.fill === "string" ? style.fill : "#6d5efc" }} /></ColorControl>
       </div>
     } />
   );

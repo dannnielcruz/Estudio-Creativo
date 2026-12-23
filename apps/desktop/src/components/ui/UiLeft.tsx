@@ -12,6 +12,7 @@ import { commitUi, createComponentFromSelection, dropNode, getUi, layoutPage, pa
 import { HistoryPanel, Section } from "../Panels";
 import { UiIcon } from "./UiIcon";
 import { ColorField } from "./fields";
+import { ColorControl } from "../../color";
 
 export function UiLeft() {
   const tab = useUi((s) => s.leftTab); const setTab = useUi((s) => s.setLeftTab);
@@ -164,7 +165,7 @@ function StylesPanel() {
     <>
       <Section title="Paleta de Marca">
         <p className="hint small">Crea estilos de color vinculados a una paleta. Si luego cambias la paleta, todo el diseño se actualiza.</p>
-        <div className="btn-row"><label className="opt">Base<input type="color" value={base} onChange={(e) => setBase(e.target.value)} data-testid="brand-base" /></label>
+        <div className="btn-row"><div className="opt">Base<ColorControl label="Color base" testid="brand-base" value={base} onChange={setBase} /></div>
           <button className="btn sm" title="Usar el color principal de Foto" onClick={() => setBase(fg)}>Usar color de Foto</button></div>
         <select value={harmony} onChange={(e) => setHarmony(e.target.value as Harmony)} data-testid="brand-harmony">{(Object.keys(HARMONY_LABELS) as Harmony[]).map((h) => <option key={h} value={h}>{HARMONY_LABELS[h]}</option>)}</select>
         <div className="pal-strip">{pal.map((c, i) => <i key={i} style={{ background: c }} title={c} />)}</div>
@@ -191,7 +192,7 @@ function StylesPanel() {
             <li key={s.id}>
               <button className="swatch-btn" style={{ background: typeof colorIn(ui, s, ui.styles.activeMode) === "string" ? (colorIn(ui, s, ui.styles.activeMode) as string) : "linear-gradient(135deg,#888,#ddd)" }} title="Aplicar como relleno (Alt = borde)" onClick={(e) => apply(e.altKey ? "stroke" : "fill", s.id)} />
               <input className="style-name" defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && commitUi("Renombrar estilo", (u) => ({ ...u, styles: { ...u.styles, colors: { ...u.styles.colors, [s.id]: { ...s, name: e.target.value } } } }))} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-              {(!s.source || ui.styles.activeMode !== ui.styles.modes[0].id) && typeof colorIn(ui, s, ui.styles.activeMode) === "string" && <ColorField value={colorIn(ui, s, ui.styles.activeMode) as string} onLive={(v) => commitUi("Editar estilo", (u) => setColorInMode(u, s.id, u.styles.activeMode, v))} />}
+              {(!s.source || ui.styles.activeMode !== ui.styles.modes[0].id) && typeof colorIn(ui, s, ui.styles.activeMode) === "string" && <ColorField alpha value={colorIn(ui, s, ui.styles.activeMode) as string} onLive={(v) => commitUi("Editar estilo", (u) => setColorInMode(u, s.id, u.styles.activeMode, v))} />}
               {s.source && <span className="tag" title="Vinculado a la paleta de Marca">Marca</span>}
               <em title="Elementos que lo usan">{nodesUsingStyle(ui, "fill", s.id).length + nodesUsingStyle(ui, "stroke", s.id).length}</em>
               <button className="icon-btn sm" title="Eliminar estilo" onClick={() => commitUi("Eliminar estilo", (u) => removeStyle(u, "colors", s.id))}><UiIcon name="x" size={12} /></button>

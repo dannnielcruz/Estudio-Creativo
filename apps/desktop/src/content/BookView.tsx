@@ -12,6 +12,7 @@ import { FontSelect } from "../components/FontSelect";
 import { exportBookPdf } from "../vectorActions";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
 import { useContent } from "./contentStore";
+import { ColorControl } from "../color";
 
 /** Página seleccionada (o la primera) y su documento con la maestra por detrás. */
 function usePage(): { doc: StudioDocument; page: Artboard } | null {
@@ -63,7 +64,7 @@ export function BookLeft() {
                   <button className={"btn sm" + (s.bold ? " on" : "")} aria-pressed={s.bold} onClick={() => commit("Negrita del estilo", (d) => updateParagraphStyle(d, s.id, { bold: !s.bold }))}><b>N</b></button>
                   <button className={"btn sm" + (s.italic ? " on" : "")} aria-pressed={s.italic} onClick={() => commit("Cursiva del estilo", (d) => updateParagraphStyle(d, s.id, { italic: !s.italic }))}><i>K</i></button>
                   {(["left", "center", "right"] as const).map((a) => <button key={a} className={"btn sm" + (s.align === a ? " on" : "")} aria-pressed={s.align === a} onClick={() => commit("Alineación del estilo", (d) => updateParagraphStyle(d, s.id, { align: a }))}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}
-                  <input type="color" aria-label="Color del estilo" value={colorOk(s.color)} onChange={(e) => commit("Color del estilo", (d) => updateParagraphStyle(d, s.id, { color: e.target.value }))} />
+                  <ColorControl label="Color del estilo" value={colorOk(s.color)} onChange={(c) => useApp.getState().preview((d) => updateParagraphStyle(d, s.id, { color: c }))} onCommit={() => useApp.getState().endPreview("Color del estilo")} />
                   <button className="btn sm" aria-label={`Quitar ${s.name}`} onClick={() => commit("Quitar estilo", (d) => removeParagraphStyle(d, s.id))}><Icon name="trash" size={14} /></button>
                 </div>
               </div>
@@ -165,7 +166,7 @@ function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
   );
 }
 
-function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: TableSpec): void; onRemove(): void }) {
+function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: TableSpec, live?: boolean): void; onRemove(): void }) {
   const [paste, setPaste] = useState("");
   const rows = t.cells.length, cols = t.colW.length;
   const resize = (r: number, c: number) => {
@@ -191,7 +192,7 @@ function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: T
         <label className="opt">Alto de fila<input type="number" min={16} max={400} value={t.rowH} onChange={(e) => onChange({ ...t, rowH: +e.target.value || 40 })} /></label>
         <label className="opt">Texto<input type="number" min={6} max={200} value={t.fontSize} onChange={(e) => onChange({ ...t, fontSize: +e.target.value || 15 })} /></label>
       </div>
-      <label className="ct-field"><span>Encabezado</span><input type="color" aria-label="Color del encabezado" value={colorOk(t.headerFill)} onChange={(e) => onChange({ ...t, headerFill: e.target.value })} /></label>
+      <div className="ct-field"><span>Encabezado</span><ColorControl label="Color del encabezado" value={colorOk(t.headerFill)} onChange={(c) => onChange({ ...t, headerFill: c }, true)} onCommit={() => useApp.getState().endPreview("Editar tabla")} /></div>
       <textarea rows={2} placeholder="Pega aquí filas de una hoja de cálculo" aria-label="Pegar datos de hoja de cálculo" value={paste} onChange={(e) => setPaste(e.target.value)} />
       <div className="btn-row">
         <button className="btn sm" disabled={!paste.trim()} data-testid="table-paste" onClick={() => { const cells = parseTableText(paste); if (!cells.length) return; const c = Math.max(...cells.map((r) => r.length)); const total = t.colW.reduce((a, b) => a + b, 0);
@@ -207,7 +208,7 @@ function TableSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
   const tables = tablesOf(doc).filter((t) => t.artboardId === page.id);
   return (
     <Section title="Tablas">
-      {tables.map((t) => <TableEditor key={t.id} t={t} onChange={(n) => commit("Editar tabla", (d) => upsertTable(d, n))} onRemove={() => commit("Quitar tabla", (d) => removeTable(d, t.id))} />)}
+      {tables.map((t) => <TableEditor key={t.id} t={t} onChange={(n, live) => (live ? useApp.getState().preview((d) => upsertTable(d, n)) : commit("Editar tabla", (d) => upsertTable(d, n)))} onRemove={() => commit("Quitar tabla", (d) => removeTable(d, t.id))} />)}
       <button className="btn ct-wide" data-testid="table-add" onClick={() => commit("Nueva tabla", (d) => upsertTable(d, newTable(d, page.id)))}><Icon name="grid" size={14} /> Insertar tabla</button>
     </Section>
   );

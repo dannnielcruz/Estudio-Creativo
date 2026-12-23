@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const DOC = "/@fs" + new URL("../packages/document/src/index.ts", import.meta.url).pathname;
 
@@ -38,3 +38,13 @@ export const addRectLayer = (page: Page) =>
     const layer = D.newShapeLayer({ x: 100, y: 100, shape: "rect" });
     st.commit("Forma", (d: any) => D.addLayer(d, layer, null));
   }, DOC);
+
+/** Elige un color en el selector propio, como lo haría una persona: abrir, escribir el HEX y cerrar. */
+export async function pickColor(page: Page, trigger: Locator, hex: string) {
+  await trigger.click();
+  const field = page.getByTestId("color-window").getByTestId("color-hex");
+  await field.fill(hex);
+  await field.press("Enter");
+  await page.getByTestId("color-close").click();
+  await expect(page.getByTestId("color-window")).toHaveCount(0);
+}

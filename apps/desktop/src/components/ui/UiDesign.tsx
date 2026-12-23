@@ -347,13 +347,13 @@ function PaintEditor({ label, paint, onLive, onCommit, kind, linked }: { label: 
       <div className="paint-head"><b>{label}</b>
         <Seg value={paint === null ? "none" : g ? "gradient" : "solid"} options={[{ id: "none", label: "Ninguno" }, { id: "solid", label: "Sólido" }, { id: "gradient", label: "Degradado" }]}
           onChange={(m) => onCommit(m === "none" ? null : m === "solid" ? (solid ? paint : g?.stops[0].color ?? "#6d5efc") : g ?? defaultGradient(solid ? (paint as string) : "#6d5efc"))} /></div>
-      {solid && <div className="btn-row"><ColorField value={paint as string} disabled={linked} onLive={(v) => onLive(v)} title="Color" /><input className="hex" value={(paint as string).toUpperCase()} disabled={linked} onChange={(e) => /^#[0-9a-f]{6,8}$/i.test(e.target.value) && onCommit(e.target.value)} /><StylePicker kind={kind} /></div>}
+      {solid && <div className="btn-row"><ColorField alpha value={paint as string} disabled={linked} onLive={(v) => onLive(v)} title={label} /><input className="hex" value={(paint as string).toUpperCase()} disabled={linked} onChange={(e) => /^#[0-9a-f]{6,8}$/i.test(e.target.value) && onCommit(e.target.value)} /><StylePicker kind={kind} /></div>}
       {g && (
         <div className="grad">
           <div className="btn-row"><Seg value={g.type} options={[{ id: "linear", label: "Lineal" }, { id: "radial", label: "Radial" }]} onChange={(t) => onCommit({ ...g, type: t })} />
             {g.type === "linear" && <NumField label="°" value={g.angle} onLive={(v) => onLive({ ...g, angle: v })} />}</div>
           {g.stops.map((s, i) => (
-            <div key={i} className="btn-row"><ColorField value={s.color} onLive={(v) => onLive({ ...g, stops: g.stops.map((x, j) => (j === i ? { ...x, color: v } : x)) })} />
+            <div key={i} className="btn-row"><ColorField alpha value={s.color} onLive={(v) => onLive({ ...g, stops: g.stops.map((x, j) => (j === i ? { ...x, color: v } : x)) })} />
               <NumField value={Math.round(s.offset * 100)} min={0} max={100} suffix="%" onLive={(v) => onLive({ ...g, stops: g.stops.map((x, j) => (j === i ? { ...x, offset: v / 100 } : x)) })} />
               {g.stops.length > 2 && <button className="icon-btn sm" onClick={() => onCommit({ ...g, stops: g.stops.filter((_, j) => j !== i) })}><UiIcon name="x" size={13} /></button>}</div>
           ))}
@@ -398,7 +398,7 @@ function EffectsSection() {
           {e.kind === "shadow" ? (<>
             <div className="grid2"><NumField label="X" value={e.x} onLive={(v) => upd(i, { x: v })} /><NumField label="Y" value={e.y} onLive={(v) => upd(i, { y: v })} />
               <NumField label="Desen." value={e.blur} min={0} onLive={(v) => upd(i, { blur: v })} /><NumField label="Exp." value={e.spread} onLive={(v) => upd(i, { spread: v })} /></div>
-            <div className="btn-row"><ColorField value={e.color} disabled={linked} onLive={(v) => upd(i, { color: v + (e.color.length === 9 ? e.color.slice(7) : "") })} />
+            <div className="btn-row"><ColorField alpha title="Color de la sombra" value={e.color} disabled={linked} onLive={(v) => upd(i, { color: v })} />
               <NumField label="Alfa" value={e.color.length === 9 ? Math.round(parseInt(e.color.slice(7), 16) / 2.55) : 100} min={0} max={100} suffix="%" onLive={(v) => upd(i, { color: e.color.slice(0, 7) + Math.round(v * 2.55).toString(16).padStart(2, "0") })} />
               <button className="icon-btn sm" onClick={() => set(n.effects.filter((_, j) => j !== i), true)} title="Quitar"><UiIcon name="trash" size={14} /></button></div>
           </>) : (<div className="btn-row"><NumField label="Desenfoque" value={e.radius} min={0} onLive={(v) => upd(i, { radius: v })} /><button className="icon-btn sm" onClick={() => set(n.effects.filter((_, j) => j !== i), true)}><UiIcon name="trash" size={14} /></button></div>)}
@@ -463,7 +463,7 @@ function GridsSection() {
           <div className="grid2">
             {g.kind === "grid" ? <NumField label="Tamaño" value={g.size} min={2} onLive={(v) => previewUi((u) => updateLayoutGrid(u, id, g.id, { size: v }))} />
               : <><NumField label="Cant." value={g.count} min={1} max={64} onLive={(v) => previewUi((u) => updateLayoutGrid(u, id, g.id, { count: v }))} /><NumField label="Canal" value={g.gutter} min={0} onLive={(v) => previewUi((u) => updateLayoutGrid(u, id, g.id, { gutter: v }))} /><NumField label="Margen" value={g.margin} min={0} onLive={(v) => previewUi((u) => updateLayoutGrid(u, id, g.id, { margin: v }))} /></>}
-            <ColorField value={g.color} onLive={(v) => previewUi((u) => updateLayoutGrid(u, id, g.id, { color: v }))} />
+            <ColorField alpha value={g.color} onLive={(v) => previewUi((u) => updateLayoutGrid(u, id, g.id, { color: v }))} />
           </div>
         </div>
       ))}

@@ -20,6 +20,8 @@ mod opener;
 mod pen_net;
 mod remote;
 mod speech;
+#[cfg(desktop)]
+mod voice;
 #[cfg(test)]
 mod testmock;
 mod updater;
@@ -71,6 +73,11 @@ pub fn run() {
         builder = builder.on_web_content_process_terminate(webcrash::reload);
     }
 
+    #[cfg(desktop)]
+    {
+        builder = builder.manage(voice::Voice::default());
+    }
+
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -116,6 +123,20 @@ pub fn run() {
             ai::ai_key_has,
             ai::ai_key_clear,
             ai::ai_http,
+            #[cfg(desktop)]
+            voice::voice_status,
+            #[cfg(desktop)]
+            voice::voice_install,
+            #[cfg(desktop)]
+            voice::voice_reference,
+            #[cfg(desktop)]
+            voice::voice_generate,
+            #[cfg(desktop)]
+            voice::voice_cancel,
+            #[cfg(desktop)]
+            voice::voice_release,
+            #[cfg(desktop)]
+            voice::voice_remove,
             speech::speech_models,
             speech::speech_download,
             speech::speech_transcribe,

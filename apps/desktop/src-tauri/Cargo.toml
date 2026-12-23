@@ -19,7 +19,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Cuentas de nube (OAuth PKCE): toda la red va por Rust, nunca por la interfaz web (CSP sin dominios).
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart", "json"] }
-tokio = { version = "1", features = ["net", "io-util", "time", "rt", "sync", "macros"] }
+tokio = { version = "1", features = ["net", "io-util", "time", "rt", "sync", "macros", "process"] }
 # Lápiz entre pantallas por red local (WebSocket; toda la red va por Rust, la interfaz sigue sin dominios en la CSP).
 tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "handshake"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
@@ -56,6 +56,9 @@ ndk-context = "0.1"
 # Solo escritorio: instancia única.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
+# Voz generada (ADR 0064): memoria y disco del equipo, y abrir el paquete de `uv`.
+sysinfo = { version = "0.37", default-features = false, features = ["system", "disk"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 tauri-plugin-updater = { version = "2", optional = true }
 
 [features]

@@ -105,7 +105,8 @@ export function ChromeLayer() {
       setBubble({ text: sib || el.value, x: r.left + 8 + p * Math.max(0, r.width - 16), y: r.top - 6 });
     };
     const down = (e: PointerEvent) => { const t = e.target as HTMLElement; if (t instanceof HTMLInputElement && t.type === "range") { active = t; requestAnimationFrame(() => place(t)); } };
-    const move = () => { if (active) requestAnimationFrame(() => place(active!)); };
+    // Al soltar antes del siguiente cuadro, `active` ya es null.
+    const move = () => { if (active) requestAnimationFrame(() => { if (active) place(active); }); };
     const up = () => { active = null; setBubble(null); };
     document.addEventListener("pointerdown", down, true); document.addEventListener("input", move, true); window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true);
     return () => { document.removeEventListener("pointerdown", down, true); document.removeEventListener("input", move, true); window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true); };

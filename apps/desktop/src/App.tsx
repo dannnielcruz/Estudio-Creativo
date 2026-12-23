@@ -10,6 +10,8 @@ import { PadSurface } from "./pen/PadSurface";
 import { PenNetDialog } from "./pen/PenNetDialog";
 import { usePen } from "./pen/penStore";
 import { useApp, type ToolId } from "./store";
+import { Recovery } from "./recovery/Recovery";
+import { startSessionRecovery } from "./recovery/session";
 import { TopBar } from "./components/TopBar";
 import { DocTabs } from "./components/DocTabs";
 import { RecordingPill } from "./components/RecordingPill";
@@ -80,7 +82,7 @@ export default function App() {
   const drawer = useTouch((s) => s.drawer);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); }, []);
+  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); }, []);
   const sessionRole = useSession((s) => s.role);
   const penRole = usePen((s) => s.role);
   const drawing = useDraw((s) => s.active);
@@ -271,16 +273,18 @@ export default function App() {
           <button className="btn sm" onClick={() => fileActions.dismissDisk()} data-testid="disk-dismiss">Ignorar</button>
         </div>
       )}
-      {editor && workspace !== "foto" && <ModeMenus ws={workspace} />}
-      {editor && workspace === "foto" && <PhotoWorkspace />}
-      {editor && workspace === "marca" && <BrandWorkspace />}
-      {editor && workspace === "contenido" && <ContentWorkspace />}
-      {editor && workspace === "vector" && <VectorWorkspace />}
-      {editor && workspace === "revelado" && <RevealWorkspace />}
-      {editor && workspace === "video" && <VideoWorkspace />}
-      {editor && workspace === "motion" && <MotionWorkspace />}
-      {editor && workspace === "ui" && <UiWorkspace />}
-      {!editor && <Home onOpen={onOpen} />}
+      <Recovery area="modo" key={editor ? `${mode}:${doc.id}` : "home"}>
+        {editor && workspace !== "foto" && <ModeMenus ws={workspace} />}
+        {editor && workspace === "foto" && <PhotoWorkspace />}
+        {editor && workspace === "marca" && <BrandWorkspace />}
+        {editor && workspace === "contenido" && <ContentWorkspace />}
+        {editor && workspace === "vector" && <VectorWorkspace />}
+        {editor && workspace === "revelado" && <RevealWorkspace />}
+        {editor && workspace === "video" && <VideoWorkspace />}
+        {editor && workspace === "motion" && <MotionWorkspace />}
+        {editor && workspace === "ui" && <UiWorkspace />}
+        {!editor && <Home onOpen={onOpen} />}
+      </Recovery>
       {editor && workspace === "foto" && (
         <button className="fab" title="Importar imagen como capa" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}>＋ Imagen</button>
       )}

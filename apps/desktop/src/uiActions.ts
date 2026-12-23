@@ -55,7 +55,7 @@ export function assetMap(doc: StudioDocument) { return doc.assets; }
 // ---------- Acciones ----------
 
 /** Id real (sin instancia) al que se aplican acciones estructurales. */
-const realIds = (ui: UiData, ids: string[]) => ids.filter((i) => ui.nodes[i]);
+const realIds = (ui: UiData | null | undefined, ids: string[]) => (ui ? ids.filter((i) => ui.nodes[i]) : []);
 
 export function patchSelection(patch: Partial<UiNode>, label = "Editar") {
   const ids = useUi.getState().sel;

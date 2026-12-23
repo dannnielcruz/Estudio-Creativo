@@ -284,6 +284,50 @@ export const marca: Course = {
       ],
       recap: ["La cuadrícula es tu portada: ordénala antes de publicar.", "Revisa el recorte de cada reel."],
     },
+    {
+      id: "contenido-calendario",
+      title: "Programa tu semana",
+      minutes: 4,
+      space: "contenido",
+      goal: "Ponerle día y hora a una publicación y salir con todo listo para subirla.",
+      theory: [
+        {
+          title: "Constancia antes que cantidad",
+          body: [
+            "Decide pocos días fijos y prepara las publicaciones con tiempo.",
+            "Estudio no publica por ti: te avisa a la hora, si la app está abierta, y te deja el paquete con las imágenes y el texto.",
+          ],
+        },
+      ],
+      project: P("calendario", 1080, 1350),
+      steps: [
+        {
+          id: "open",
+          say: "Abre la vista «Calendario» de Contenido.",
+          hint: "Botón «Calendario», arriba del lienzo.",
+          target: '[data-testid="view-calendario"]',
+          done: (c) => c.doc.content?.profile !== undefined,
+          manual: true,
+        },
+        {
+          id: "schedule",
+          via: "left",
+          say: "Elige un día y programa una publicación desde «Por programar». Si está vacío, importa una imagen.",
+          hint: "Panel «Por programar» → toca una publicación.",
+          target: '[aria-label="Por programar"]',
+          done: (c) => !!c.doc.content?.profile?.posts.some((p) => p.at),
+        },
+        {
+          id: "caption",
+          via: "right",
+          say: "Escribe el texto que va a acompañarla.",
+          hint: "Panel «Publicación» → Texto de la publicación.",
+          target: '[data-testid="cal-caption"]',
+          done: (c) => !!(c.doc.content?.profile?.posts.some((p) => p.caption) || c.doc.content?.carousels.some((x) => x.caption)),
+        },
+      ],
+      recap: ["Con la app cerrada, el aviso lo da tu calendario: añade el archivo .ics.", "El paquete trae las imágenes, el texto y la ficha."],
+    },
   ],
 };
 

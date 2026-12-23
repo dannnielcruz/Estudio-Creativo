@@ -14,6 +14,7 @@ import { toggleGuidesHidden, toggleGuidesLocked } from "../guideStore";
 import { beginTransform } from "../transformOps";
 import { useContent } from "../content/contentStore";
 import { moveSelectedPost, removeSelectedPost } from "../content/profileActions";
+import { unscheduleSelected } from "../content/calendarActions";
 import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview } from "../content/carouselActions";
 
 export interface Shortcut {
@@ -32,6 +33,7 @@ const app = () => useApp.getState();
 /** Los atajos del carrusel solo actúan en la pestaña de redes. */
 const inSocial = (fn: () => void) => { const c = useContent.getState(); if (c.view === "crear" && c.tab === "redes") fn(); };
 const inProfile = (fn: () => void) => { if (useContent.getState().view === "perfil") fn(); };
+const inCalendar = (fn: () => void) => { if (useContent.getState().view === "calendario") fn(); };
 const goTo = (i: number) => { const w = WORKSPACES[i]; const s = app(); if (w && s.screen === "editor" && s.doc) s.switchWorkspace(w.id); };
 
 export const SHORTCUTS: Shortcut[] = [
@@ -168,7 +170,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "contenido", group: "Carrusel", label: "Mover la lámina (o la publicación del perfil) antes", keys: "alt+left", run: () => { inSocial(() => moveCurrentSlide(-1)); inProfile(() => moveSelectedPost(-1)); } },
   { ws: "contenido", group: "Carrusel", label: "Mover la lámina (o la publicación del perfil) después", keys: "alt+right", run: () => { inSocial(() => moveCurrentSlide(1)); inProfile(() => moveSelectedPost(1)); } },
   { ws: "contenido", group: "Carrusel", label: "Duplicar lámina", keys: "mod+j", run: () => inSocial(duplicateCurrentSlide) },
-  { ws: "contenido", group: "Perfil", label: "Quitar la publicación elegida de la cuadrícula", keys: "del", run: () => inProfile(removeSelectedPost) },
+  { ws: "contenido", group: "Perfil", label: "Quitar la publicación elegida (en el calendario, su fecha)", keys: "del", run: () => { inProfile(removeSelectedPost); inCalendar(unscheduleSelected); } },
 ];
 
 export const SHORTCUT_SCOPES: { id: "global" | WorkspaceId; label: string }[] = [

@@ -24,6 +24,12 @@ Decisión y límites en [ADR 0007](adr/0007-contenido-y-kit-de-marca.md). Aquí,
 
 Botón **Perfil**, junto a «Crear». Foto, nombre, usuario y biografía; cuadrícula de 3 columnas con imágenes importadas y borradores del proyecto (mesas y carruseles), que se reordena arrastrando (con el dedo, tras mantener pulsado) o con `Alt+←/→`. Cada publicación tiene tipo (foto, carrusel o reel) y recorte en la cuadrícula. Vistas Perfil, Feed y Vertical en un marco de teléfono propio, clara u oscura. «Exportar cuadrícula» genera un PNG de 1080 px de ancho.
 
+## Calendario ([ADR 0063](adr/0063-calendario-de-contenido.md))
+
+Botón **Calendario**. Vista de mes y de cola. Las publicaciones son las mismas del perfil; cada una tiene red, fecha, hora, estado (borrador, lista, programada, publicada), texto y recordatorio. Desde «Por programar» se toca un borrador para ponerlo en el día elegido.
+
+El recordatorio suena a la hora elegida (o 10 min, 1 h o 1 día antes) **solo con Estudio y el proyecto abiertos**. Con la app cerrada no suena en Mac, Windows ni tablet: «Añadir a mi calendario (.ics)» deja el aviso en el calendario del sistema. Los avisos con más de un día de atraso no suenan; salen como «Atrasada» en la cola. «Exportar paquete para publicar» genera las imágenes, el texto y una ficha en un `.zip`. Estudio no publica en ninguna red.
+
 ## Íconos
 
 1. **Nuevo ícono** desde una plantilla: App iOS/iPadOS, App macOS, Android adaptable, Favicon y Glifo de interfaz 24. Trae cuadrícula (círculo, cuadrados, rectángulos), área segura y máscara de la plataforma.

@@ -13,6 +13,7 @@ import { appActions } from "../search/appActions";
 import { photoMenus } from "./photo";
 import { viewMenuFor } from "./view";
 import { exportProfile, importPosts, moveSelectedPost, openProfile, removeSelectedPost } from "../content/profileActions";
+import { exportIcs, exportPackage, openCalendar, unscheduleSelected } from "../content/calendarActions";
 import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview, removeCurrentSlide } from "../content/carouselActions";
 import type { MenuDef, MenuItemDef } from "./types";
 
@@ -125,6 +126,12 @@ const profileMenu = (): MenuDef => ({ id: "profile", label: "Perfil", icon: "lay
   { label: "Exportar cuadrícula (PNG)", run: () => void exportProfile() },
 ] });
 
+const calendarMenu = (): MenuDef => ({ id: "calendar", label: "Calendario", icon: "calendar", items: [
+  { label: "Ver el mes", run: () => openCalendar("mes") }, { label: "Ver la cola", run: () => openCalendar("cola") }, "sep",
+  { label: "Exportar paquete para publicar", run: () => void exportPackage() }, { label: "Exportar fechas (.ics)", run: () => void exportIcs() },
+  { label: "Quitar la fecha", run: unscheduleSelected },
+] });
+
 export function modeMenus(ws: WorkspaceId): MenuDef[] {
   const view = viewMenuFor(ws);
   const own = ((): MenuDef[] => {
@@ -135,7 +142,7 @@ export function modeMenus(ws: WorkspaceId): MenuDef[] {
       case "motion": return motionMenus();
       case "ui": return uiMenus();
       case "revelado": return [exportMenu(["png", "jpg", "tiff", "pdf"])];
-      case "contenido": return [carouselMenu(), profileMenu(), exportMenu(["png", "jpg"])];
+      case "contenido": return [carouselMenu(), profileMenu(), calendarMenu(), exportMenu(["png", "jpg"])];
       default: return [exportMenu(["png", "jpg"])];
     }
   })();

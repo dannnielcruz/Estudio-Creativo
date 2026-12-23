@@ -549,3 +549,75 @@ test.describe("Contenido · perfil", () => {
     expect([...errors, ...errors2]).toEqual([]);
   });
 });
+
+test.describe("Contenido · calendario", () => {
+  test("programar, cola, paquete, .ics, aviso a la hora y reabrir", async ({ page, browser }) => {
+    const errors = await start(page);
+    await page.getByTestId("make-carousel").click();
+    await page.getByTestId("view-calendario").click();
+    await page.getByTestId("cal-draft").first().click();
+    await expect(page.getByTestId("cal-chip")).toHaveCount(1);
+    await page.getByTestId("cal-network").selectOption("linkedin");
+    await page.getByTestId("cal-date").fill("2031-03-14");
+    await page.getByTestId("cal-time").fill("18:30");
+    await page.getByTestId("cal-caption").fill("Semana de ofertas");
+    await page.getByTestId("cal-caption").blur();
+    await page.getByTestId("cal-hashtags").fill("diseño oferta");
+    await page.getByTestId("cal-hashtags").blur();
+    await expect(page.getByTestId("reminder-help")).toContainText("Con la app cerrada no suena");
+    const d = await doc(page);
+    // una sola publicación y el texto vive en el carrusel
+    expect(d.content.profile.posts).toHaveLength(1);
+    expect(d.content.profile.posts[0]).toMatchObject({ at: "2031-03-14T18:30", network: "linkedin", status: "programada", remind: 0 });
+    expect(d.content.profile.posts[0].caption).toBeUndefined();
+    expect(d.content.carousels[0].caption).toBe("Semana de ofertas");
+
+    await page.getByTestId("cal-cola").click();
+    await expect(page.getByTestId("queue-row")).toContainText("Semana de ofertas");
+
+    const zip = await download(page, () => page.getByTestId("cal-package").click(), "paquete.zip");
+    const names = [
+      ...readFileSync(zip.path)
+        .toString("latin1")
+        .matchAll(/PK\x01\x02[\s\S]{42}([\w.-]+?\.(?:png|txt|ics))/g),
+    ].map((m) => m[1]);
+    expect(names).toEqual(expect.arrayContaining(["lamina-01.png", "lamina-05.png", "caption.txt", "publicacion.txt", "recordatorio.ics"]));
+    const ics = await download(page, () => page.getByTestId("cal-ics").click(), "uno.ics");
+    const text = readFileSync(ics.path, "utf8");
+    expect(text).toContain("DTSTART:20310314T183000");
+    expect(text).toContain("TRIGGER:-PT0M");
+
+    // aviso: se programa para ahora mismo
+    const now = await page.evaluate(() => {
+      const d = new Date(Date.now() - 60000),
+        p = (n: number) => String(n).padStart(2, "0");
+      return [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`];
+    });
+    await page.getByTestId("cal-date").fill(now[0]);
+    await page.getByTestId("cal-time").fill(now[1]);
+    await expect(page.getByTestId("reminder")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("reminder").getByRole("button", { name: "Cerrar aviso" }).click();
+    await expect(page.getByTestId("reminder")).toHaveCount(0);
+
+    // el perfil y el feed muestran la misma publicación, con su texto y sus láminas
+    await page.getByTestId("view-perfil").click();
+    await expect(page.getByTestId("grid-tile")).toHaveCount(1);
+    await page.getByTestId("mock-feed").click();
+    await expect(page.getByTestId("feed-caption")).toContainText("Semana de ofertas");
+    await expect(page.getByTestId("feed-count")).toHaveText("1/5");
+    await page.getByTestId("feed-carousel").getByRole("button", { name: "Ir a la lámina 3" }).click();
+    await expect(page.getByTestId("feed-count")).toHaveText("3/5");
+
+    const saved = await download(page, () => page.getByRole("button", { name: "Guardar" }).dispatchEvent("click"), "cal.estudio");
+    const want = (await doc(page)).content.profile;
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx.newPage();
+    const errors2 = await boot(p2);
+    const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), p2.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await chooser.setFiles(saved.path);
+    await expect.poll(async () => (await doc(p2)).content?.profile?.posts.length).toBe(1);
+    expect((await doc(p2)).content.profile).toEqual(want);
+    expect([...errors, ...errors2]).toEqual([]);
+    await ctx.close();
+  });
+});

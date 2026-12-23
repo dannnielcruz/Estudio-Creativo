@@ -4,6 +4,9 @@ import { boot } from "./helpers";
 // El maestro señala controles reales: en cada paso, el objetivo (o ☰ / la pestaña del cajón en tablet) existe y se ve.
 // Los pasos que solo muestran su control tras la acción del alumno (p. ej. «Aplicar» de la transformación) van en LATE.
 const LATE = new Set([
+  // aparece cuando ya hay una publicación elegida
+  "contenido-calendario/schedule",
+  "contenido-calendario/caption",
   "foto-transformar/apply",
   "vec-formas/two",
   "vec-alinear/group",

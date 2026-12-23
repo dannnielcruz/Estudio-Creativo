@@ -16,7 +16,7 @@
 .ui-tabs { display: flex; gap: 2px; margin: var(--sp-2) var(--sp-3) 0; padding: 3px; border-radius: var(--r-pill); background: var(--ctl-bg); }
 .ui-tabs button { flex: 1; height: var(--h-md); border-radius: var(--r-pill); color: var(--muted); font-weight: var(--fw-semibold); }
 .ui-tabs button:hover { color: var(--text); }
-.ui-tabs button.on { background: var(--surface); color: var(--accent-text); box-shadow: var(--island-shadow); }
+.ui-tabs button.on { background: var(--seg-on); color: var(--accent-text); box-shadow: var(--seg-on-shadow); }
 .layers.pages { max-height: 120px; }
 .layers.pages li input { flex: 1; min-height: 28px; padding: 0 var(--sp-1); }
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }

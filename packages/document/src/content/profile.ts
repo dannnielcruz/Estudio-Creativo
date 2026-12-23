@@ -2,6 +2,7 @@ import { uid } from "../ids";
 import { addAsset } from "../document";
 import type { Asset, StudioDocument } from "../types";
 import { contentOf } from "./social";
+import { PLATFORMS, type PlatformId } from "./formats";
 
 /**
  * Maqueta de perfil (ADR 0062): datos de la cuenta y la cuadrícula en orden. Cada publicación apunta a una
@@ -17,7 +18,20 @@ export interface ProfilePost {
   /** Qué parte se ve al recortar en la cuadrícula: 0 = arriba o izquierda, 1 = abajo o derecha. */
   fx?: number;
   fy?: number;
+  /** Calendario (ADR 0063): la misma publicación con red, fecha y hora local, estado y aviso. */
+  network?: PlatformId;
+  /** "AAAA-MM-DDTHH:mm", hora del reloj de quien planea (sin zona). */
+  at?: string;
+  status?: PostStatus;
+  /** Minutos antes de `at` en que avisa; ausente = sin recordatorio. */
+  remind?: number;
+  /** Texto y etiquetas de fotos y reels; los carruseles usan los suyos. */
+  caption?: string;
+  hashtags?: string;
 }
+export type PostStatus = "borrador" | "lista" | "programada" | "publicada";
+export const POST_STATUSES: PostStatus[] = ["borrador", "lista", "programada", "publicada"];
+export const AT_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
 export interface ProfileData { name: string; handle: string; bio: string; avatarAssetId?: string; posts: ProfilePost[] }
 
 export const MAX_POSTS = 200;
@@ -41,7 +55,12 @@ export function addImportedPost(doc: StudioDocument, asset: Asset, kind: PostKin
   return addProfilePost(addAsset(doc, asset), { kind, assetId: asset.id });
 }
 export const updateProfilePost = (doc: StudioDocument, id: string, patch: Partial<Omit<ProfilePost, "id">>) =>
-  withProfile(doc, (p) => ({ ...p, posts: p.posts.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  withProfile(doc, (p) => ({ ...p, posts: p.posts.map((x) => {
+    if (x.id !== id) return x;
+    const next: any = { ...x, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return next as ProfilePost;
+  }) }));
 export const removeProfilePost = (doc: StudioDocument, id: string) => withProfile(doc, (p) => ({ ...p, posts: p.posts.filter((x) => x.id !== id) }));
 export function moveProfilePost(doc: StudioDocument, id: string, to: number): StudioDocument {
   const list = profileOf(doc).posts; const from = list.findIndex((x) => x.id === id);
@@ -73,6 +92,12 @@ export function normalizeProfile(raw: any, refs: { assets: Record<string, unknow
     const fx = unit(p.fx), fy = unit(p.fy);
     if (fx !== undefined) post.fx = fx;
     if (fy !== undefined) post.fy = fy;
+    if (PLATFORMS.some((x) => x.id === p.network)) post.network = p.network;
+    if (typeof p.at === "string" && AT_PATTERN.test(p.at)) post.at = p.at;
+    if (POST_STATUSES.includes(p.status)) post.status = p.status;
+    if (typeof p.remind === "number" && Number.isFinite(p.remind)) post.remind = Math.max(0, Math.min(10080, Math.round(p.remind)));
+    if (p.caption) post.caption = text(p.caption, 2200);
+    if (p.hashtags) post.hashtags = text(p.hashtags, 600);
     posts.push(post);
   }
   const out: ProfileData = { name: text(raw.name, 100), handle: text(raw.handle, 60), bio: text(raw.bio, 600), posts };

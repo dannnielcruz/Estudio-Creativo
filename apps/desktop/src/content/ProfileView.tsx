@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addProfilePost, contentOf, profileOf, setProfileText, updateProfilePost, visiblePosts, type PostKind, type ProfilePost, type StudioDocument,
+  addProfilePost, carouselSlides, contentOf, parseHashtags, postText, profileOf, projectDrafts, setProfileText, updateProfilePost, visiblePosts, type PostKind, type ProfilePost, type StudioDocument,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Section } from "../components/Panels";
 import { Icon } from "../components/Icon";
 import { ArtboardCanvas, useBox } from "./artboardRender";
 import { useContent } from "./contentStore";
+import { useSwipe } from "./useSwipe";
 import { TILE, cover, postSource } from "./profileRender";
 import { chooseAvatar, exportProfile, importPosts, movePost, moveSelectedPost, removeSelectedPost } from "./profileActions";
 
-const KIND_LABEL: Record<PostKind, string> = { foto: "Foto", carrusel: "Carrusel", reel: "Reel" };
+export const KIND_LABEL: Record<PostKind, string> = { foto: "Foto", carrusel: "Carrusel", reel: "Reel" };
 const KIND_ICON = { foto: "image", carrusel: "layers", reel: "play" } as const;
 
 /** Una publicación recortada para llenar una caja de `width`×`height`. */
-function Media({ doc, post, width, height, label }: { doc: StudioDocument; post: ProfilePost; width: number; height: number; label: string }) {
+export function Media({ doc, post, width, height, label }: { doc: StudioDocument; post: ProfilePost; width: number; height: number; label: string }) {
   const s = postSource(doc, post);
   if (!s || width < 1) return null;
   const c = cover(s.width, s.height, width, height, post.fx, post.fy);
@@ -38,6 +39,12 @@ function Grid({ doc, posts, width }: { doc: StudioDocument; posts: ProfilePost[]
   const postId = useContent((s) => s.postId); const set = useContent((s) => s.set);
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; to: number; dx: number; dy: number } | null>(null);
+  useEffect(() => {
+    const tile = ref.current?.querySelector<HTMLElement>(".pf-tile.on"), screen = ref.current?.closest<HTMLElement>(".pf-screen");
+    if (!tile || !screen) return;
+    const t = tile.getBoundingClientRect(), s = screen.getBoundingClientRect();
+    if (t.bottom > s.bottom) screen.scrollTop += t.bottom - s.bottom; else if (t.top < s.top) screen.scrollTop -= s.top - t.top;
+  }, [postId, width]);
   const press = useRef<{ id: string; pointer: number; x: number; y: number; armed: boolean; timer: number } | null>(null);
   const tw = Math.floor((width - 4) / 3), th = Math.round(tw / TILE);
 
@@ -106,7 +113,34 @@ function Header({ doc, count }: { doc: StudioDocument; count: number }) {
   );
 }
 
-const captionOf = (doc: StudioDocument, p: ProfilePost) => contentOf(doc).carousels.find((c) => c.id === p.carouselId)?.caption ?? "";
+/** En el feed un carrusel se desliza, con su contador e indicadores. */
+function FeedCarousel({ doc, post, width }: { doc: StudioDocument; post: ProfilePost; width: number }) {
+  const car = contentOf(doc).carousels.find((c) => c.id === post.carouselId)!;
+  const slides = carouselSlides(doc, car);
+  const first = slides[0];
+  const height = Math.round(width / Math.max(0.8, Math.min(1.91, first.width / first.height)));
+  const { index, goTo, track, handlers } = useSwipe(slides.length, width);
+  return (
+    <div data-testid="feed-carousel">
+      <div className="pf-slides" style={{ width, height }} data-testid="feed-swipe" {...handlers}>
+        <div className="ct-track" ref={track}>
+          {slides.map((s, i) => {
+            const c = cover(s.width, s.height, width, height);
+            return (
+              <div key={s.id} className="pf-slide" style={{ width, height }} aria-hidden={i !== index}>
+                {Math.abs(i - index) <= 1 && <span style={{ position: "absolute", left: c.x, top: c.y }}><ArtboardCanvas doc={doc} ab={s} width={c.width} height={c.height} label={car.alt?.[s.id] || `Lámina ${i + 1}`} /></span>}
+              </div>
+            );
+          })}
+        </div>
+        <span className="pf-count" data-testid="feed-count">{index + 1}/{slides.length}</span>
+      </div>
+      <div className="pf-pips">
+        {slides.map((s, i) => <button key={s.id} className={"ct-pip" + (i === index ? " on" : "")} aria-label={`Ir a la lámina ${i + 1}`} aria-current={i === index} data-clickable onClick={() => goTo(i)} />)}
+      </div>
+    </div>
+  );
+}
 
 /** El teléfono: marco propio y genérico, con tres formas de mirar la cuenta. */
 function Phone({ doc, width, height, dark }: { doc: StudioDocument; width: number; height: number; dark: boolean }) {
@@ -127,12 +161,15 @@ function Phone({ doc, width, height, dark }: { doc: StudioDocument; width: numbe
         {mock === "feed" && (
           posts.length ? posts.map((p) => {
             const s = postSource(doc, p)!;
+            const { caption, hashtags } = postText(doc, p);
+            const tags = parseHashtags(hashtags).join(" ");
             const ratio = Math.max(0.8, Math.min(1.91, s.width / s.height));
             return (
               <article key={p.id} className="pf-post" data-testid="feed-post">
                 <div className="pf-by"><Avatar doc={doc} size={28} /><strong>{name}</strong></div>
-                <Media doc={doc} post={p} width={inner} height={Math.round(inner / ratio)} label={KIND_LABEL[p.kind]} />
-                {captionOf(doc, p) && <p>{captionOf(doc, p)}</p>}
+                {p.carouselId ? <FeedCarousel doc={doc} post={p} width={inner} /> : <Media doc={doc} post={p} width={inner} height={Math.round(inner / ratio)} label={KIND_LABEL[p.kind]} />}
+                {caption && <p data-testid="feed-caption">{caption}</p>}
+                {tags && <p className="ct-tags">{tags}</p>}
               </article>
             );
           }) : <p className="pf-empty">Todavía no hay publicaciones.</p>
@@ -181,14 +218,8 @@ export function ProfileLeft() {
   const doc = useApp((s) => s.doc)!;
   const preview = useApp((s) => s.preview); const endPreview = useApp((s) => s.endPreview); const commit = useApp((s) => s.commit);
   const set = useContent((s) => s.set);
-  const p = profileOf(doc); const content = contentOf(doc);
-  const slides = new Set(content.carousels.flatMap((c) => c.slideIds));
-  const masters = new Set(content.carousels.map((c) => c.masterId));
-  const drawn = (id: string) => doc.layers.length > 0 && !!doc.artboards.find((a) => a.id === id);
-  const drafts: { key: string; label: string; post: Omit<ProfilePost, "id"> }[] = [
-    ...content.carousels.map((c) => ({ key: c.id, label: c.name, post: { kind: "carrusel" as const, carouselId: c.id } })),
-    ...doc.artboards.filter((a) => !slides.has(a.id) && !masters.has(a.id) && drawn(a.id)).map((a) => ({ key: a.id, label: a.name, post: { kind: (a.height / a.width > 1.6 ? "reel" : "foto") as PostKind, artboardId: a.id } })),
-  ];
+  const p = profileOf(doc);
+  const drafts = projectDrafts(doc);
   const field = (key: "name" | "handle" | "bio", value: string) => preview((d) => setProfileText(d, { [key]: value }));
   const add = (post: Omit<ProfilePost, "id">) => { let id = ""; commit("Agregar al perfil", (d) => { const r = addProfilePost(d, post); id = r.id; return r.doc; }); set({ postId: id }); };
   return (
@@ -207,7 +238,7 @@ export function ProfileLeft() {
         <h4 className="pf-sub">Borradores del proyecto</h4>
         {!drafts.length && <p className="hint small">Lo que diseñes en «Crear» aparece aquí.</p>}
         <div className="ct-list">
-          {drafts.map((d) => <button key={d.key} className="ct-row" data-testid="draft" onClick={() => add(d.post)}><span className="ct-row-name">{d.label}</span><small>{KIND_LABEL[d.post.kind]}</small><Icon name="plus" size={14} /></button>)}
+          {drafts.map((d) => <button key={d.key} className="ct-row" data-testid="draft" onClick={() => add({ kind: d.kind, ...d.source })}><span className="ct-row-name">{d.label}</span><small>{KIND_LABEL[d.kind]}</small><Icon name="plus" size={14} /></button>)}
         </div>
       </Section>
     </aside>

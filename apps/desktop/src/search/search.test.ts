@@ -62,6 +62,8 @@ describe("buscador inteligente", () => {
     ["deslizar para ver el carrusel", "carrusel.vista-previa"],
     ["planear la cuadricula de mi cuenta", "perfil.abrir"],
     ["portada de reel recorte", "perfil.reel"],
+    ["programar mis publicaciones por fecha", "calendario.abrir"],
+    ["que me avise para publicar", "calendario.recordatorio"],
     ["pie de foto y hashtags", "carrusel.texto"],
     ["elemento continuo entre diapositivas", "carrusel.cruzar"],
     ["descargar diapositivas numeradas en zip", "carrusel.exportar"],

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { DOC } from "./helpers";
+import { boot, createFromHome, DOC } from "./helpers";
 
 /** Diálogo «Crear proyecto» y «Ajustes del proyecto»: cada elección debe verse en el documento y en lo exportado. */
 
@@ -199,4 +199,18 @@ test("Contenido: medidas, orientación y fondo propios en publicación e ícono"
   d = await doc(page);
   expect([d.artboards[0].width, d.artboards[0].height]).toEqual([512, 512]);
   expect(errors).toEqual([]);
+});
+
+test("Barra superior: los botones de la derecha se compactan antes de esconder un modo", async ({ page }) => {
+  for (const size of [
+    { width: 1600, height: 1000 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    await boot(page);
+    await createFromHome(page);
+    await expect(page.locator("nav.switcher button[data-ws]")).toHaveCount(8);
+    await expect(page.getByRole("button", { name: "Guardar", exact: true })).toBeVisible();
+    await expect(page.getByTestId("project-settings-open")).toBeVisible();
+  }
 });

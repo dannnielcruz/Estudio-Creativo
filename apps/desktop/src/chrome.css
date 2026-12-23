@@ -101,6 +101,11 @@ select:active { background-color:var(--surface3); }
 /* ---- Barra superior compacta: en ventanas estrechas solo la pestaña activa muestra su nombre ---- */
 .switcher[data-rail="compact"] .ws-tab:not(.active) > span, .switcher[data-rail="more"] .ws-tab:not(.active):not(.ws-more) > span { display:none; }
 .switcher[data-rail="more"] .ws-tab.active > span { display:inline; }
+/* Antes de esconder un modo en «Más», las acciones de la derecha se quedan en ícono. */
+.topbar[data-tight] .topbar-right :is([data-testid="school-open"], .search-btn, .tb-slim, .draw-enter) > :is(span, kbd) { display:none; }
+.topbar[data-tight] .topbar-right :is(.tb-slim, .draw-enter) { padding-inline:10px; }
+.topbar[data-tight] .save-status:not(.error) { width:9px; height:9px; padding:0; overflow:hidden; text-indent:-9999px; color:transparent; border-radius:50%; background:var(--muted); opacity:.6; }
+.topbar[data-tight] .save-status.pending { background:var(--warn, #d9922b); opacity:1; }
 
 /* ---- Sliders: pista fina, thumb que escala (ver arriba) ---- */
 input[type=range] { -webkit-appearance:none; appearance:none; height:var(--hit-min); background:transparent; }

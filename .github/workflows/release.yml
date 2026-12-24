@@ -8,6 +8,11 @@ on:
         description: "Etiqueta a publicar (vX.Y.Z, igual a la versión de tauri.conf.json). Vacío = solo compilar, sin release."
         required: false
         default: ""
+      solo_mac_arm:
+        description: "Compilar solo Mac con chip Apple y el APK, para completar un release que ya tiene Windows y Mac Intel (requiere la etiqueta)."
+        type: boolean
+        required: false
+        default: false
       solo_android:
         description: "Compilar solo el APK y subirlo a un release que ya tiene los instaladores (requiere la etiqueta)."
         type: boolean
@@ -23,10 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-latest, args: "--target aarch64-apple-darwin", rust_target: aarch64-apple-darwin }
-          - { os: macos-15-intel, args: "--target x86_64-apple-darwin", rust_target: x86_64-apple-darwin }
-          - { os: windows-latest, args: "", rust_target: "" }
+        include: >-
+          ${{ fromJSON(inputs.solo_mac_arm
+          && '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"}]'
+          || '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"},{"os":"macos-15-intel","args":"--target x86_64-apple-darwin","rust_target":"x86_64-apple-darwin"},{"os":"windows-latest","args":"","rust_target":""}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

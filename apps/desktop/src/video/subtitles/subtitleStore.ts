@@ -3,6 +3,7 @@ import {
   addSubtitleTrack, addCue, charsPerLine, cueClips, getVideo, mergeCue, removeCue, setCues, setCueText, setCueTimes, splitCue, styleCues,
   subtitleTracks, trackStyle, updateVideo, wordsToCues, type CueStyle, type TitleStyle, type VideoProject, type VTrack, type Word,
 } from "@estudio/document";
+import { beginTask, withTask } from "../../busy";
 import { useApp } from "../../store";
 import { edit, player, useVideo } from "../videoStore";
 import { audioJobs, createMixer, isSilent, jobsEnd, quietCut, RATE } from "./audio";
@@ -89,7 +90,7 @@ export async function getModel(id: ModelId) {
   const s = useSubs.getState();
   if (s.download) return;
   s.set({ download: { id, bytes: 0 }, error: "" });
-  try { await downloadModel(id, (bytes) => useSubs.getState().set({ download: { id, bytes } })); }
+  try { await withTask("la descarga del modelo de subtítulos", () => downloadModel(id, (bytes) => useSubs.getState().set({ download: { id, bytes } }))); }
   catch (e) { if (String(e) !== "cancelado") useSubs.getState().set({ error: String(e) }); }
   useSubs.getState().set({ download: null });
   await refreshModels();
@@ -115,6 +116,7 @@ export async function transcribe() {
   player.pause();
   cancelled = false;
   s.set({ progress: 0, error: "" });
+  const done = beginTask("una transcripción de subtítulos"); // no actualizar la app a medias (ADR 0066)
   try {
     const mix = createMixer(jobs);
     const end = jobsEnd(jobs);
@@ -152,6 +154,7 @@ export async function transcribe() {
   } catch (e) {
     if (!cancelled && String(e) !== "cancelado") useSubs.getState().set({ error: String((e as Error).message ?? e) });
   } finally {
+    done();
     useSubs.getState().set({ progress: null });
     void releaseSpeech().catch(() => {});
   }

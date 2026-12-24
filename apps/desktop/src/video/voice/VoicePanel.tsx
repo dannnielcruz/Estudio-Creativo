@@ -132,7 +132,7 @@ function Voices({ voices }: { voices: VoicePerson[] }) {
       ))}
       {!open ? <button className="btn sm" data-testid="voice-new" onClick={() => setOpen(true)}>Registrar una voz</button> : (
         <>
-          <p className="vid-help">Solo tu voz o la de alguien que te dio permiso. Nada de famosos ni de terceros.</p>
+          <p className="vid-help">Solo tu voz o la de alguien que te dio permiso. Nada de famosos ni de terceros. Para que se parezca más, graba en un cuarto callado y habla como en tus videos.</p>
           <label className="opt-line"><span>Persona</span><input value={person} onChange={(e) => setPerson(e.target.value)} data-testid="voice-person" /></label>
           <label className="opt-line"><span>Nombre de la voz</span><input value={name} placeholder={person} onChange={(e) => setName(e.target.value)} /></label>
           <button className="btn sm" data-testid="voice-reference" onClick={async () => setFile((await pickAudio()) ?? file)}>{file ? file.name : "Elegir grabación (20 a 30 s)"}</button>

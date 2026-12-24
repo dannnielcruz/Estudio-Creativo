@@ -290,6 +290,7 @@ export const video4: Course = {
         t(
           "Solo voces con permiso",
           "Registra tu voz o la de alguien que te dio permiso. Nunca la de famosos ni de terceros.",
+          "Graba de 20 a 30 segundos en un cuarto callado y sin eco, hablando como en tus videos: así se parece más.",
           "Al publicar un video con voz generada, márcalo como contenido hecho con IA.",
         ),
       ],

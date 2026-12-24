@@ -118,7 +118,7 @@ si el cálculo de memoria libre acierta, cuánta queda libre de verdad con la ap
 
 Licencias de lo que se descarga: todo es permisivo salvo `soxr` (LGPL-2.1, biblioteca aparte que instala
 pip en el equipo), `certifi` y `tqdm` (MPL-2.0). No se instala `pykakasi` (GPL; solo sirve para japonés).
-La velocidad y el tono los aplica la app. Los tiempos por palabra son aproximados (el modelo no los da).
+La app escribe con letras precios (en pesos), horas, ofertas, porcentajes y cifras antes de mandar la frase al modelo; el guion y los subtítulos no cambian. La velocidad y el tono los aplica la app. Los tiempos por palabra son aproximados (el modelo no los da).
 La lista completa se ve en la app (panel Guion → Licencias y atribuciones), generada con `tools/voz/licencias.py`.
 El código de `voice.rs` pasa la comprobación de tipos para Windows y los dos Mac (sin compilar ni enlazar).
 

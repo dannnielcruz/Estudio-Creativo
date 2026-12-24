@@ -1,4 +1,4 @@
-import { estimateWords, joinSpeech, normalizeLoudness, splitSentences, timeStretch, wavBytes, type Speech } from "@estudio/document";
+import { estimateWords, joinSpeech, normalizeLoudness, splitSentences, spokenText, timeStretch, wavBytes, type Speech } from "@estudio/document";
 import { runningInTauri } from "../../platform";
 import { mediaBlob } from "../mediaStore";
 
@@ -93,7 +93,7 @@ function chatterbox(backend: VoiceBackend, status: VoiceStatus): VoiceEngine {
       const parts = [];
       for (const piece of splitSentences(text)) {
         const from = performance.now();
-        let samples: Float32Array = await decode(await backend.generate(piece, referenceMediaId));
+        let samples: Float32Array = await decode(await backend.generate(spokenText(piece), referenceMediaId));
         if (warm && samples.length) note(status.mode, (performance.now() - from) / 1000 / (samples.length / RATE));
         warm = true;
         samples = timeStretch(samples, RATE, 1 / speed); // el modelo no tiene velocidad propia

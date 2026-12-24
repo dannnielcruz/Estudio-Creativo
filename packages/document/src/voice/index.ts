@@ -9,3 +9,4 @@ export * from "./timeline";
 export * from "./duck";
 export * from "./audio";
 export * from "./loudness";
+export * from "./spoken";

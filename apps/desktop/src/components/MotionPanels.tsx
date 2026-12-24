@@ -13,6 +13,7 @@ import { Icon } from "./Icon";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO, exportMotion } from "../motion/motionExport";
 import { ColorControl } from "../color";
+import { beginTask } from "../busy";
 
 // ---------- Campo numérico (confirma con Enter o al salir) ----------
 export function NumField({ value, onCommit, step = 1, min, max, width = 64, suffix, decimals = 0, title }: {
@@ -312,6 +313,7 @@ export async function runExport() {
   const doc = app.doc; if (!doc || m.exporting !== null) return;
   const comp = compOf(doc)!; m.setPlaying(false);
   const ctl = { cancelled: false }; exportCtl = ctl;
+  const end = beginTask("una exportación de animación");
   useMotion.getState().setExport({ exporting: 0 });
   try {
     const res = await exportMotion(m.exportKind, doc, comp, { scale: m.exportScale, signal: ctl, time: m.t, onProgress: (p) => useMotion.getState().setExport({ exporting: p }) });
@@ -321,7 +323,7 @@ export async function runExport() {
     res.warnings.slice(0, 3).forEach((w) => app.toast(w));
   } catch (e) {
     if (!ctl.cancelled) app.toast((e as Error).message || "No se pudo exportar.", "error");
-  } finally { useMotion.getState().setExport({ exporting: null }); exportCtl = null; }
+  } finally { useMotion.getState().setExport({ exporting: null }); exportCtl = null; end(); }
 }
 
 export function ExportSection() {

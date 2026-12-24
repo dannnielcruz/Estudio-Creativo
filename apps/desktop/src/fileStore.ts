@@ -3,6 +3,7 @@ import { uid } from "@estudio/document";
 import { buildProjectFile } from "./project";
 import { useApp } from "./store";
 import { saveFile } from "./platform";
+import { withTask } from "./busy";
 import {
   desktopFiles, joinPath, projectRead, projectStat, projectWrite, sameStat, splitPath,
   type Expect, type Stat,
@@ -62,7 +63,8 @@ async function pickSavePath(defaultPath: string): Promise<string | null> {
 }
 
 /** Escribe el proyecto en `path`. `true` si quedó guardado; `false` si hubo conflicto o error (ya avisado). */
-async function writeTo(path: string, expect: Expect, opts: { copy?: boolean } = {}): Promise<boolean> {
+const writeTo = (path: string, expect: Expect, opts: { copy?: boolean } = {}) => withTask("un archivo que se está guardando", () => writeFileNow(path, expect, opts));
+async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean }): Promise<boolean> {
   const st = useApp.getState(); const cur = st.doc; if (!cur) return false;
   const d = opts.copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
   try {
@@ -86,7 +88,8 @@ const stripExt = (n: string) => n.replace(/\.estudio$/i, "");
 type RemoteTarget = Omit<RemoteRef, "rev" | "id"> & { id?: string };
 
 /** Guarda el proyecto en una cuenta de nube. `true` si quedó guardado; `false` si hubo conflicto o error (ya avisado). */
-async function writeRemote(t: RemoteTarget, expect: RemoteExpect, opts: { copy?: boolean } = {}): Promise<boolean> {
+const writeRemote = (t: RemoteTarget, expect: RemoteExpect, opts: { copy?: boolean } = {}) => withTask("un guardado en la nube", () => writeRemoteNow(t, expect, opts));
+async function writeRemoteNow(t: RemoteTarget, expect: RemoteExpect, opts: { copy?: boolean }): Promise<boolean> {
   const st = useApp.getState(); const cur = st.doc; if (!cur) return false;
   const d = opts.copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
   try {

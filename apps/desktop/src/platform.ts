@@ -1,4 +1,5 @@
 /** Abstracción web / Tauri para abrir y guardar archivos. */
+import { withTask } from "./busy";
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export const runningInTauri = isTauri;
@@ -12,6 +13,12 @@ function browserDownload(blob: Blob, filename: string) {
 }
 
 export async function saveFile(opts: {
+  blob: Blob; defaultName: string; filterName: string; extensions: string[];
+}): Promise<boolean> {
+  return withTask("un archivo que se está guardando", () => writeOne(opts));
+}
+
+async function writeOne(opts: {
   blob: Blob; defaultName: string; filterName: string; extensions: string[];
 }): Promise<boolean> {
   if (isTauri()) {
@@ -34,6 +41,10 @@ export async function saveFile(opts: {
  * uno tras otro; en Android (sin selector de carpeta) pide dónde guardar cada uno.
  */
 export async function saveFiles(files: { name: string; blob: Blob }[]): Promise<boolean> {
+  return withTask("varios archivos que se están guardando", () => writeMany(files));
+}
+
+async function writeMany(files: { name: string; blob: Blob }[]): Promise<boolean> {
   if (isTauri() && !/Android/i.test(navigator.userAgent)) {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const { writeFile } = await import("@tauri-apps/plugin-fs");

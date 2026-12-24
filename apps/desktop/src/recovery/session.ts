@@ -6,6 +6,8 @@
 import { runningInTauri } from "../platform";
 import { useSession } from "../multiwin/session";
 import { useApp } from "../store";
+import { useFile } from "../fileStore";
+import { takeUpdateSession, type UpdateSession } from "../updateSession";
 import type { WorkspaceId } from "../workspaces";
 import { logError } from "./errorLog";
 
@@ -39,6 +41,16 @@ function remember() {
   } catch { /* noop */ }
 }
 
+/** Tras instalar una actualización: las pestañas que había, con la activa delante y su archivo en disco. */
+async function reopenAfterUpdate(s: UpdateSession) {
+  const app = useApp.getState();
+  for (const id of s.tabs) if (id !== s.id) await app.openRecent(id);
+  await useApp.getState().openRecent(s.id, s.workspace);
+  if (useApp.getState().doc?.id !== s.id) return;
+  if (s.ref) useFile.setState({ ref: s.ref });
+  useApp.getState().toast("Actualizamos la app y reabrimos tu proyecto.");
+}
+
 async function reason(): Promise<"reinicio" | "proceso" | null> {
   let flag = false;
   try { flag = sessionStorage.getItem(RELOAD) === "1"; sessionStorage.removeItem(RELOAD); } catch { /* noop */ }
@@ -55,8 +67,13 @@ export async function startSessionRecovery() {
   started = true;
   let saved: Session | null = null;
   try { saved = JSON.parse(localStorage.getItem(SESSION) ?? "null"); } catch { /* noop */ }
+  const updated = takeUpdateSession();
   const why = await reason();
   useApp.subscribe(remember);
+  if (updated) {
+    if (!useApp.getState().doc) await reopenAfterUpdate(updated);
+    return;
+  }
   if (!why) return;
   if (why === "proceso") logError("proceso", "El sistema cerró el proceso de la interfaz y la app se recargó.");
   if (!saved || useApp.getState().doc) return;

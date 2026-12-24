@@ -22,6 +22,7 @@ mod remote;
 mod speech;
 #[cfg(test)]
 mod testmock;
+mod update_prep;
 mod updater;
 mod android_update;
 mod windows;
@@ -76,6 +77,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
         .manage(opener::Pending::default())
+        .manage(update_prep::Prep::default())
         .manage(webcrash::Crashed::default())
         .manage(pen_net::PenNet::default())
         .manage(speech::Speech::default())
@@ -90,6 +92,7 @@ pub fn run() {
             pen_net::pen_net_stop,
             opener::take_pending_opens,
             webcrash::take_web_crash,
+            update_prep::update_prepare_reply,
             android_update::app_update_check,
             android_update::app_update_download,
             android_update::app_update_install,
@@ -134,6 +137,8 @@ pub fn run() {
                 });
             }
             app.manage(accounts::init(app.handle())?);
+            // Tras actualizar: vuelve a permitir el archivo del proyecto que estaba abierto.
+            update_prep::restore_paths(app.handle());
             // Windows/Linux: el archivo llega como argumento al arrancar.
             let args: Vec<String> = std::env::args().skip(1).collect();
             let cwd = std::env::current_dir().ok();

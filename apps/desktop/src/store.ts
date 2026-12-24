@@ -130,6 +130,11 @@ interface AppState {
   patchLayer(id: string, patch: Partial<Layer>, label?: string, live?: boolean): void;
   setBlend(id: string, mode: BlendMode): void;
   flush(): Promise<void>;
+  /**
+   * Guarda el proyecto actual y los de las demás pestañas y espera a que esté escrito. A diferencia de `flush`,
+   * espera el trazo y el guardado en curso, y lanza si algo no se pudo guardar (antes de reiniciar la app).
+   */
+  saveAll(): Promise<void>;
   /** Oculta el aviso de error de guardado; el reintento automático sigue y el aviso vuelve si falla de nuevo. */
   dismissSaveError(): void;
   /** Cambia el contador de pestañas (se vuelve a leer `tabList()`). */
@@ -500,6 +505,27 @@ export const useApp = create<AppState>((set, get) => {
         else { history = null; clearTimeout(saveTimer); set({ doc: null, dirty: false, screen: "home", selection: null, selMask: null, activeLayerId: null, layerSel: [], recents: getRecents() }); syncHist(); }
       } else { parked.delete(id); tabIds = tabIds.filter((t) => t !== id); }
       set({ tabsTick: get().tabsTick + 1 });
+    },
+    async saveAll() {
+      for (let i = 0; paintState.active; i++) {
+        if (i >= 600) throw new Error("Hay un trazo sin terminar.");
+        await sleep(100);
+      }
+      const current = () => !!get().doc && !get().readOnly && !mirrorMode;
+      if (current()) {
+        for (let i = 0; i < 5; i++) {
+          while (saving) await sleep(40);
+          await get().flush();
+          while (saving) await sleep(40);
+          if (get().saveStatus === "error") throw new Error(get().saveError ?? "No se pudo guardar el proyecto.");
+          if (!get().dirty) break;
+        }
+        if (get().dirty) throw new Error("No se pudo terminar de guardar el proyecto.");
+      }
+      for (const p of parked.values()) {
+        if (p.readOnly) continue;
+        try { await saveProject(p.doc); } catch (e) { throw new Error(describeSaveError(e), { cause: e }); }
+      }
     },
     dismissSaveError() { set({ saveStatus: get().dirty ? "pending" : "saved", saveError: null }); },
     async flush() {

@@ -37,7 +37,7 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 
 ## Actualizaciones automáticas ([ADR 0058](adr/0058-actualizacion-automatica-android.md))
 
-Cada release (`Publicar versión`) compila también el APK firmado y lo publica junto a los instaladores de Mac y Windows, con `android-latest.json`. La app en la tablet busca 8 s después de abrir, descarga en segundo plano y muestra «Versión X disponible · Instalar». Al tocar Instalar guarda el proyecto y Android instala encima (sin pantalla extra en Android 12+ si la app instaló la versión anterior; si no, confirma una vez). También: buscador → «Buscar actualizaciones».
+Cada release (`Publicar versión`) compila también el APK firmado y lo publica junto a los instaladores de Mac y Windows, con `android-latest.json`. La app en la tablet busca 8 s después de abrir, descarga en segundo plano y muestra «Versión X disponible · Instalar». Al tocar Instalar espera a lo que esté en curso, guarda el proyecto ([ADR 0066](adr/0066-guardar-antes-de-actualizar.md)) y Android instala encima (sin pantalla extra en Android 12+ si la app instaló la versión anterior; si no, confirma una vez). También: buscador → «Buscar actualizaciones».
 
 La 0.1.3 salió sin el método instalador (R8 lo quitó) y no puede actualizarse sola: hay que instalar el APK siguiente a mano, encima. `release.sh` ahora se detiene si el APK no conserva las clases que Rust llama.
 

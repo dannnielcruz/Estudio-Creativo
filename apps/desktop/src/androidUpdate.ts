@@ -7,7 +7,7 @@ import { create } from "zustand";
 import { runningInTauri } from "./platform";
 import { useApp } from "./store";
 
-export type UpdateStage = "idle" | "checking" | "downloading" | "ready" | "installing" | "needs_permission" | "error";
+export type UpdateStage = "idle" | "checking" | "downloading" | "ready" | "waiting" | "installing" | "needs_permission" | "error";
 
 interface UpdateState {
   stage: UpdateStage;
@@ -18,6 +18,8 @@ interface UpdateState {
   dismissed: boolean;
   check(manual?: boolean): Promise<void>;
   install(): Promise<void>;
+  /** Deja de esperar a que termine el trabajo en curso. */
+  stopWaiting(): void;
   dismiss(): void;
 }
 
@@ -54,16 +56,32 @@ export const useUpdate = create<UpdateState>((set, get) => ({
     const { version, stage } = get();
     if (stage !== "ready" && stage !== "needs_permission") return;
     const { invoke } = await import("@tauri-apps/api/core");
+    const { prepareForUpdate } = await import("./desktopUpdate");
     set({ stage: "installing", error: "" });
     try {
-      await useApp.getState().flush(); // el proyecto abierto queda guardado antes de que Android reinicie la app
+      // El proyecto queda guardado antes de que Android reinicie la app; si hay un trabajo en curso, se espera.
+      const prepared = await prepareForUpdate();
+      if (prepared.status === "busy") {
+        set({ stage: "waiting", error: prepared.detail });
+        await waitUntilIdle(() => get().stage === "waiting");
+        if (get().stage === "waiting") set({ stage: "ready", error: "" });
+        return;
+      }
+      if (prepared.status === "error") throw new Error(`Tu proyecto no se pudo guardar, así que no se instaló. ${prepared.detail}`);
       const r = await invoke<string>("app_update_install", { version });
       set({ stage: r === "needs_permission" ? "needs_permission" : "installing" });
-    } catch (e) { set({ stage: "error", error: String(e) }); }
+    } catch (e) { set({ stage: "error", error: e instanceof Error ? e.message : String(e) }); }
   },
+
+  stopWaiting() { if (get().stage === "waiting") set({ stage: "ready", error: "" }); },
 
   dismiss() { set({ dismissed: true }); },
 }));
+
+async function waitUntilIdle(stillWanted: () => boolean) {
+  const { runningTasks } = await import("./desktopUpdate");
+  while (stillWanted() && runningTasks().length) await new Promise((r) => setTimeout(r, 1000));
+}
 
 /** Comprobación al abrir (con un respiro para no competir con el arranque). Devuelve cómo cancelar. */
 export function startAndroidUpdates(): () => void {

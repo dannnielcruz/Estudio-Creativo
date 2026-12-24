@@ -40,6 +40,8 @@ import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
 import { startAndroidUpdates } from "./androidUpdate";
 import { UpdateCard } from "./components/UpdateCard";
+import { UpdateLock } from "./components/UpdateLock";
+import { startDesktopUpdateListener } from "./desktopUpdate";
 import { fileActions, useFile } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
@@ -235,6 +237,8 @@ export default function App() {
     return () => { window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
   }, []);
 
+  useEffect(() => startDesktopUpdateListener(), []);
+
   useEffect(() => {
     const h = (e: BeforeUnloadEvent) => { void useApp.getState().flush(); void e; };
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
@@ -314,6 +318,7 @@ export default function App() {
       <Palette />
       <ShortcutsDialog />
       <UpdateCard />
+      <UpdateLock />
       <StatusCapsule />
     </div>
   );

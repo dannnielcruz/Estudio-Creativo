@@ -1,4 +1,4 @@
-# ADR 0066 — Publicar en redes desde la app
+# ADR 0067 — Publicar en redes desde la app
 
 ## Decisión
 

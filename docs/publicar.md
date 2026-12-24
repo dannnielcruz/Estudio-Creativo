@@ -1,7 +1,7 @@
 # Publicar en redes
 
 Calendario → elige una publicación → **Publicar ahora…**. Las cuentas se conectan en **Cuentas para
-publicar**, con una guía paso a paso dentro de la app. Decisiones en `docs/adr/0066-publicar-en-redes.md`.
+publicar**, con una guía paso a paso dentro de la app. Decisiones en `docs/adr/0067-publicar-en-redes.md`.
 
 | Red               | Qué publica                                | Permiso                                             |
 | ----------------- | ------------------------------------------ | --------------------------------------------------- |

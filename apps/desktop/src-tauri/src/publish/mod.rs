@@ -1,4 +1,4 @@
-//! Publicación en redes (ADR 0066). Cada persona registra su propia app: la nuestra no lleva secretos.
+//! Publicación en redes (ADR 0067). Cada persona registra su propia app: la nuestra no lleva secretos.
 //!
 //! * Los tokens viven en el llavero del sistema; la interfaz nunca los recibe.
 //! * Antes de cada envío se anota en `publicaciones.json`. Un reintento consulta primero qué pasó:

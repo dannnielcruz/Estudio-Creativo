@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { saveFile } from "../platform";
 import { ExportCancelled, exportVideo, type ExportResult } from "./export";
 import { transport, useVideo } from "./videoStore";
+import { beginTask } from "../busy";
 
 const SIZES = [{ h: 0, label: "Igual que el proyecto" }, { h: 2160, label: "4K (2160p)" }, { h: 1080, label: "Full HD (1080p)" }, { h: 720, label: "HD (720p)" }, { h: 480, label: "480p" }];
 const QUALITIES = [{ id: "media", label: "Estándar" }, { id: "alta", label: "Alta" }, { id: "maxima", label: "Máxima" }] as const;
@@ -24,6 +25,7 @@ export function ExportDialog() {
 
   const start = async () => {
     transport.pause(); setState("working"); setMsg(""); abort.current = new AbortController();
+    const end = beginTask("una exportación de video");
     try {
       // Sin quemarlos, las pistas de subtítulos se ocultan solo para esta exportación.
       const out = burn ? doc : updateVideo(doc, (p) => subs.reduce((acc, t) => updateTrack(acc, t.id, { hidden: true }), p));
@@ -34,7 +36,7 @@ export function ExportDialog() {
     } catch (e) {
       if (e instanceof ExportCancelled) { setState("idle"); return; }
       setState("error"); setMsg((e as Error).message || "No se pudo exportar el video.");
-    }
+    } finally { end(); }
   };
   const pct = Math.round((prog.phase === "audio" ? prog.value * 0.1 : prog.phase === "video" ? 0.1 + prog.value * 0.9 : 1) * 100);
   return (

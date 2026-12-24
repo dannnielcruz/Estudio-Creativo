@@ -16,7 +16,7 @@ source scripts/android/native-env.sh
 GEN=apps/desktop/src-tauri/gen/android
 
 # La llave vive fuera del repositorio (secretos de Actions) y se escribe solo en el runner.
-KS="$RUNNER_TEMP/estudio-release.jks"; [ -n "${RUNNER_TEMP:-}" ] || KS="$(mktemp -d)/estudio-release.jks"
+KS="${RUNNER_TEMP:-$(mktemp -d)}/estudio-release.jks"
 echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
 cat > "$GEN/keystore.properties" <<PROPS
 storeFile=$KS

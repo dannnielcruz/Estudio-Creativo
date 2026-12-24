@@ -8,6 +8,11 @@ on:
         description: "Etiqueta a publicar (vX.Y.Z, igual a la versión de tauri.conf.json). Vacío = solo compilar, sin release."
         required: false
         default: ""
+      solo_mac_arm:
+        description: "Compilar solo Mac con chip Apple y el APK, para completar un release que ya tiene Windows y Mac Intel (requiere la etiqueta)."
+        type: boolean
+        required: false
+        default: false
       solo_android:
         description: "Compilar solo el APK y subirlo a un release que ya tiene los instaladores (requiere la etiqueta)."
         type: boolean
@@ -23,10 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-latest, args: "--target aarch64-apple-darwin", rust_target: aarch64-apple-darwin }
-          - { os: macos-15-intel, args: "--target x86_64-apple-darwin", rust_target: x86_64-apple-darwin }
-          - { os: windows-latest, args: "", rust_target: "" }
+        include: >-
+          ${{ fromJSON(inputs.solo_mac_arm
+          && '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"}]'
+          || '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"},{"os":"macos-15-intel","args":"--target x86_64-apple-darwin","rust_target":"x86_64-apple-darwin"},{"os":"windows-latest","args":"","rust_target":""}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -110,19 +115,16 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Modo de dibujo en la tablet: botón «Dibujar» con el lienzo a pantalla completa, herramientas en una cápsula que se mueve y se pliega, y protección contra la palma.
-            - Pinceles: biblioteca de 16 con grupos y favoritos, puntas y texturas nuevas, curva de presión y presión en la opacidad.
-            - Ayudas para dibujar: simetría, perspectiva, corrección de líneas y formas al dejar quieto el lápiz, píxeles transparentes bloqueados, capa de referencia para el relleno y cierre de huecos.
-            - Gestos de tres y cuatro dedos, transformar la capa y video del proceso.
-            - Monitor externo (experimental y apagado de inicio): dibuja en la tablet viendo el lienzo en otra pantalla.
-            - Selector de color propio en todos los modos: HEX, RGB, HSL y CMYK, colores recientes, del proyecto y de la marca, armonías y cuentagotas.
-            - Animaciones más suaves en toda la app, con un interruptor «Reducir movimiento» en Apariencia.
-            - Se corrige la pantalla en blanco al abrir Vector después de usar el Cuentagotas en Foto. Si otra cosa falla, la app avisa y conserva el proyecto.
-            - Tableta gráfica: ya se muestran la dirección y el código para conectar por red, y la palma no dibuja.
-            - Atajos en la tablet: Ctrl+Z vuelve a funcionar después de usar un control, y ya responden Ctrl+N, Ctrl+O y Ctrl+S.
-            - La lista de herramientas conserva su posición, los menús ya no quedan tapados, las guías se pegan a bordes y centro, y hay medidas de teléfonos recientes.
+            - Crear proyecto: ahora eliges medidas, unidad, resolución, fondo, color y fotogramas según el modo, con preajustes propios. Todo se cambia después en «Ajustes del proyecto».
+            - Subtítulos en Video: automáticos y sin internet (la primera vez se descarga un modelo de 60 a 574 MB), o escritos y corregidos a mano. Importa y exporta .srt.
+            - Publicaciones para redes: carrusel de varias láminas, maqueta del perfil, calendario con recordatorios y archivo .ics. La app no publica sola.
+            - Efectos de reel: texto palabra por palabra, transiciones, punch-in, rampas de velocidad, golpes de la música, stickers, GIF y guías de zonas seguras.
+            - Escuela: rutas desde cero de dibujo, fotografía, video, UX/UI y pensamiento creativo, lecciones de figura, retratos y luz de ventana, y un simulador de exposición con una foto real.
+            - Modo de dibujo también en Mac y Windows, con pinceles, simetría y guías en Foto, y presión de tableta gráfica en Mac.
+            - Panel derecho sin fondo recortado, barra de desplazamiento discreta y correcciones en Video para la tablet.
 
-            Importante para la tablet: si tienes la versión 0.1.3, instala este APK a mano una vez (encima, sin desinstalar). Su actualización automática no puede instalar.
+            Los proyectos guardados con esta versión pueden no abrirse en versiones anteriores: actualiza todos tus equipos.
+            Si tu tablet aún tiene la versión 0.1.3, instala este APK a mano una vez (encima, sin desinstalar).
             Instaladores para Mac, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
           releaseDraft: false

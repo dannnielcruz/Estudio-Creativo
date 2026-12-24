@@ -52,7 +52,7 @@ La app instalada no lleva credenciales, así que el endpoint debe ser público. 
 
 El workflow publica el release en el repo público; la app consulta `https://github.com/<RELEASES_REPO>/releases/latest/download/latest.json`. Sin `RELEASES_REPO` (o sin las llaves) el actualizador se omite y el release se publica en el repo privado. Alternativa sin GitHub: servir `latest.json` y los paquetes desde un CDN/bucket y cambiar el `endpoints` en `scripts/release-config.mjs`.
 
-Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir busca en silencio; si hay versión nueva pregunta "Actualizar / Más tarde" y reinicia. Menú **Ayuda → Buscar actualizaciones…** lo hace a mano. Las compilaciones sin la característica Cargo `updater` (CI normal, desarrollo) solo muestran un aviso. Funciona igual en Mac y Windows (es el mismo código de Rust). Las actualizaciones verifican la firma con la llave pública incrustada. El guardado automático protege el proyecto abierto antes de reiniciar.
+Cómo funciona en la app (`src-tauri/src/updater.rs`): 8 s después de abrir busca en silencio; si hay versión nueva pregunta "Actualizar / Más tarde" y reinicia. Menú **Ayuda → Buscar actualizaciones…** lo hace a mano. Las compilaciones sin la característica Cargo `updater` (CI normal, desarrollo) solo muestran un aviso. Funciona igual en Mac y Windows (es el mismo código de Rust). Las actualizaciones verifican la firma con la llave pública incrustada. Antes de instalar se guardan todos los proyectos abiertos, se ofrece esperar a exportaciones u otros trabajos en curso, y al volver se reabren ([ADR 0066](../adr/0066-guardar-antes-de-actualizar.md)).
 
 ## Resumen: qué necesito de ti
 

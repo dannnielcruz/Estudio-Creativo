@@ -81,6 +81,9 @@ export const CREDITS: Credit[] = [
     "Dominio público",
     "Gerard Dou - An Old Woman by a Window - KMS662 - Statens Museum for Kunst.jpg",
   ),
+  ...["sim-caballo.webp", "sim-fondo.jpg"].map((f) =>
+    c(f, "Caballo salvaje al galope", "Steve Hillebrand (USFWS)", "Dominio público", "A wild horse runs gleefully on refuge land.jpg"),
+  ),
   c(
     "noche.jpg",
     "Ámsterdam de noche con nieve",

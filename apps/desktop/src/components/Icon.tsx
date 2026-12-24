@@ -40,6 +40,7 @@ const P: Record<string, string> = {
   copy: "M8 8h11v12H8z M5 16V4h11",
   up: "M12 19V5 M6 11l6-6 6 6",
   down: "M12 5v14 M6 13l6 6 6-6",
+  mic: "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3 M9 21h6",
   undo: "M9 8L4 13l5 5 M4 13h10a6 6 0 0 1 6 6",
   redo: "M15 8l5 5-5 5 M20 13H10a6 6 0 0 0-6 6",
   home: "M4 11l8-7 8 7 M6 10v10h12V10",

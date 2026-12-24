@@ -11,7 +11,7 @@ import { importMediaFile, kindOfFile } from "./mediaStore";
 import { withTask } from "../busy";
 
 export type VideoTool = "select" | "razor";
-export type VideoPanel = "media" | "titles" | "transitions" | "subs" | "stickers";
+export type VideoPanel = "media" | "titles" | "transitions" | "subs" | "stickers" | "voice";
 
 interface VideoUi {
   time: number; playing: boolean;

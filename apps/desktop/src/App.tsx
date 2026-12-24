@@ -45,6 +45,9 @@ import { startDesktopUpdateListener } from "./desktopUpdate";
 import { fileActions, useFile } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
+import { AccountsDialog } from "./publish/AccountsDialog";
+import { ConfirmDialog } from "./publish/ConfirmDialog";
+import "./publish/publish.css";
 import { ConflictDialog } from "./components/ConflictDialog";
 import { AiDialog } from "./components/AiDialog";
 import { PhotoDialog } from "./components/PhotoDialog";
@@ -302,6 +305,8 @@ export default function App() {
       <ChromeLayer />
       <ColorRequestHost />
       <CloudDialog />
+      <AccountsDialog />
+      <ConfirmDialog />
       <ConflictDialog />
       <AiDialog />
       <PhotoDialog />

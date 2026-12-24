@@ -1,4 +1,5 @@
 import { normalizeSetup } from "../setup";
+import { normalizeVoiceData } from "../voice/project";
 import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
@@ -311,7 +312,8 @@ function readTimeline(d: Rec, version: number): Timeline {
     for (const [id, raw] of Object.entries(tl.luts).slice(0, MAX_LUTS)) { const l = sanitizeLut(raw); if (l) luts[id.slice(0, 100)] = l; }
   }
   const markers = sanitizeMarkers(tl?.markers);
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}) };
+  const duckDb = typeof tl?.duckDb === "number" && tl.duckDb > 0 ? Math.min(tl.duckDb, 40) : undefined;
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}) };
 }
 
 /**
@@ -389,6 +391,8 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     if (list.length) doc.symbols = list;
   }
   if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
+  const voice = normalizeVoiceData(d.voice);
+  if (voice) doc.voice = voice;
   const setup = normalizeSetup(d.setup);
   if (setup) doc.setup = setup;
   for (const slice of SPACE_SLICES) {

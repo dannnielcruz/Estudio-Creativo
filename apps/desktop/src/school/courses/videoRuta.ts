@@ -275,5 +275,42 @@ export const video4: Course = {
       ],
       ["Exporta en la forma de la plataforma.", "Mira el video completo antes de publicar."],
     ),
+    lesson(
+      "vid-voz",
+      "Voz desde un guion",
+      10,
+      "Narrar un reel frase por frase, con la música por debajo.",
+      [
+        t(
+          "Una frase, una idea",
+          "Escribe como hablas y corta en frases cortas: si cambias una, solo esa se vuelve a grabar o generar.",
+          "Deja un respiro con [pausa] y baja la música cuando entra la voz.",
+          "La voz generada se instala en una Mac con chip Apple o en Windows. En la tablet y en una Mac con Intel puedes escribir el guion e importar tu grabación.",
+        ),
+        t(
+          "Solo voces con permiso",
+          "Registra tu voz o la de alguien que te dio permiso. Nunca la de famosos ni de terceros.",
+          "Graba de 20 a 30 segundos en un cuarto callado y sin eco, hablando como en tus videos: así se parece más.",
+          "Al publicar un video con voz generada, márcalo como contenido hecho con IA.",
+        ),
+      ],
+      [
+        {
+          ...step("line", "Abre «Guion», añade una frase y escribe lo que vas a decir.", "Panel izquierdo → «Guion» → «+ Frase».", (c) => !!c.doc.voice?.lines.some((l) => l.text.trim().length > 3), "left"),
+          target: '[data-testid="voice-add-line"] | [data-testid="tab-voice"]',
+        },
+        {
+          ...step("pause", "Haz un silencio: escribe [pausa] dentro de la frase.", "Toca el texto de la frase y escribe [pausa] donde quieras respirar.", (c) => !!c.doc.voice?.lines.some((l) => /\[pausa[^\]]*\]/i.test(l.text)), "left"),
+          target: '[data-testid="voice-text"] | [data-testid="tab-voice"]',
+        },
+        look("audio", "Ponle audio: «Importar audio» con tu grabación, o «Generar» si ya instalaste la voz.", "Los dos botones están debajo de la frase."),
+        {
+          ...step("duck", "Elige cuánto baja la música bajo la voz.", "Panel «Guion» → «Música bajo la voz».", (c) => (c.doc.timeline.duckDb ?? 0) !== (c.base.timeline.duckDb ?? 0), "left"),
+          target: '[data-testid="voice-duck"] | [data-testid="tab-voice"]',
+        },
+        look("export", "Abre Exportar: revisa «Volumen» y el aviso de contenido hecho con IA.", "Botón «Exportar»."),
+      ],
+      ["Frases cortas: corregir cuesta menos.", "Voz siempre por encima de la música.", "Voz generada: avisa que es IA al publicar."],
+    ),
   ],
 };

@@ -3,7 +3,7 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { frameCountFor, frameTime, audioSettings, audioGain, clipEnd, clipRemapped, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { normalizeLoudness, frameCountFor, frameTime, audioSettings, audioGain, duckGain, clipEnd, clipRemapped, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
@@ -17,6 +17,8 @@ export interface ExportOptions {
   bitrateMbps?: number;
   /** Solo el audio mezclado, como WAV sin pérdida. */
   audioOnly?: boolean;
+  /** Igualar el volumen de la mezcla al de las redes (-14 LUFS). */
+  normalize?: boolean;
   onProgress?(p: { phase: "audio" | "video" | "final"; value: number }): void;
   signal?: AbortSignal;
 }
@@ -26,7 +28,7 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 export class ExportCancelled extends Error { constructor() { super("Exportación cancelada"); } }
 
 /** Mezcla todo el audio del proyecto (volumen, fundidos y cruces) con la frecuencia y canales del proyecto (48 kHz estéreo si no dice otra cosa). */
-async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, signal?: AbortSignal): Promise<AudioBuffer | null> {
+async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, signal?: AbortSignal, normalize?: boolean): Promise<AudioBuffer | null> {
   const v = getVideo(doc); const dur = projectDuration(v); const { sampleRate: rate, channels } = audioSettings(doc);
   const jobs = v.tracks.filter((t) => !t.muted).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
   if (!jobs.length || dur <= 0) return null;
@@ -44,8 +46,9 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     const buf = cache.get(id); if (!buf) continue;
     const src = ctx.createBufferSource();
     const g = ctx.createGain(); const fx = buildFxChain(ctx); fx.update(c.audioFx, 0); src.connect(g).connect(fx.input); fx.output.connect(ctx.destination);
-    const step = 0.04; g.gain.setValueAtTime(audioGain(t, c, c.start + 1e-4), Math.max(0, c.start));
-    for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(audioGain(t, c, x), x);
+    const gainAt = (x: number) => audioGain(t, c, x) * duckGain(v, t, x);
+    const step = 0.04; g.gain.setValueAtTime(gainAt(c.start + 1e-4), Math.max(0, c.start));
+    for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(gainAt(x), x);
     g.gain.linearRampToValueAtTime(0, clipEnd(c));
     if (clipRemapped(c)) {
       // Al revés o con curva: se vuelve a muestrear el audio según el tiempo del clip.
@@ -56,7 +59,9 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     src.buffer = buf; const sp = clipSpeed(c); src.playbackRate.value = sp;
     src.start(c.start, c.in, c.duration * sp);
   }
-  return ctx.startRendering();
+  const mix = await ctx.startRendering();
+  if (normalize) normalizeLoudness(Array.from({ length: mix.numberOfChannels }, (_, i) => mix.getChannelData(i)), mix.sampleRate);
+  return mix;
 }
 
 /** WAV de 16 bits (PCM) a partir de un AudioBuffer. */
@@ -78,7 +83,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
   if (dur <= 0) throw new Error("La línea de tiempo está vacía.");
   if (opts.audioOnly) {
     opts.onProgress?.({ phase: "audio", value: 0 });
-    const a = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal);
+    const a = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal, opts.normalize);
     if (!a) throw new Error("El proyecto no tiene audio que exportar.");
     opts.onProgress?.({ phase: "final", value: 1 });
     return { blob: new Blob([encodeWav(a) as BlobPart], { type: "audio/wav" }), ext: "wav", mime: "audio/wav", codec: "pcm" };
@@ -100,7 +105,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
   }
 
   opts.onProgress?.({ phase: "audio", value: 0 });
-  const audio = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal);
+  const audio = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal, opts.normalize);
 
   const target = new BufferTarget();
   const output = new Output({ format, target });

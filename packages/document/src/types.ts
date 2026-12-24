@@ -267,6 +267,7 @@ export interface Artboard {
  * Video y Motion son vistas (`getVideo`, `getMotion`) sobre este mismo objeto.
  */
 export interface Timeline {
+  duckDb?: number;
   fps: number;
   media: Record<string, MediaItem>;
   tracks: VTrack[];
@@ -316,6 +317,8 @@ export interface StudioDocument {
   artboards: Artboard[];
   assets: Record<string, Asset>;
   timeline: Timeline;
+  /** Guion de voz y permisos de las voces clonadas (ADR 0064). Ausente hasta que se usa. */
+  voice?: import("./voice/project").VoiceData;
   /** Diseño de interfaces (espacio UI / Web). Ausente hasta que se usa. */
   ui?: UiData;
   /** Kit de marca (logos, colores, tipografías) compartido por todos los espacios. Ausente hasta que se usa. */

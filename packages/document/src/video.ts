@@ -1,4 +1,6 @@
 import { uid } from "./ids";
+import { duckGain } from "./voice/duck";
+import { normalizeClipSpeech } from "./voice/project";
 import { clampNum, newKeyframe, removeKeyAt, snapTime, upsertKey, valueAtTrack, type Keyframe } from "./keyframes";
 import { sanitizeAudioFx, sanitizeBlend, sanitizeChroma, sanitizeCrop, sanitizeMarkers, type ClipAudioFx, type ClipChroma, type ClipCrop, type TimelineMarker } from "./videofx";
 import type { BlendMode } from "./types";
@@ -100,11 +102,13 @@ export interface VClip {
   chroma?: ClipChroma;
   /** Estabilización: recorrido medido de la cámara y cuánto suavizarlo (ADR 0052). */
   stabilize?: import("./stabilize").ClipStabilize;
+  /** Frase del guion de la que salió este audio (ADR 0064). */
+  speech?: import("./voice/project").ClipSpeech;
   /** Ecualizador y balance del audio del clip. */
   audioFx?: ClipAudioFx;
   transition?: VTransition;
   title?: TitleStyle;
-  /** Tiempos por palabra de un subtítulo (solo clips de título). */
+  /** Tiempos por palabra, en segundos de línea de tiempo desde el inicio del clip (subtítulos y voz). */
   words?: ClipWord[];
   /** Cómo se animan las palabras de un título (ADR 0065). */
   caption?: CaptionStyle;
@@ -126,6 +130,8 @@ export interface VTrack {
   locked: boolean;
   /** Pista de subtítulos: sus títulos se exportan como SRT. */
   subtitles?: boolean;
+  /** Pista de voz: mientras suena, las demás pistas de audio bajan (si `duckDb` está puesto). */
+  voice?: boolean;
   clips: VClip[];
 }
 
@@ -136,6 +142,8 @@ export interface VideoProject {
   luts?: Record<string, LutItem>;
   /** Marcadores de la línea de tiempo. */
   markers?: TimelineMarker[];
+  /** Cuántos dB baja la música bajo la voz. Ausente = no baja. */
+  duckDb?: number;
   /** Pistas de video de abajo hacia arriba (la última se dibuja encima), luego las de audio. */
   tracks: VTrack[];
 }
@@ -169,8 +177,8 @@ const viewCache = new WeakMap<VTrack[], VideoProject>();
 export function getVideo(doc: StudioDocument): VideoProject {
   const tl = doc.timeline;
   const hit = viewCache.get(tl.tracks);
-  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts && hit.markers === tl.markers) return hit;
-  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}), ...(tl.markers ? { markers: tl.markers } : {}) };
+  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts && hit.markers === tl.markers && hit.duckDb === tl.duckDb) return hit;
+  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}), ...(tl.markers ? { markers: tl.markers } : {}), ...(tl.duckDb ? { duckDb: tl.duckDb } : {}) };
   viewCache.set(tl.tracks, view);
   return view;
 }
@@ -180,8 +188,8 @@ export function updateVideo(doc: StudioDocument, fn: (v: VideoProject) => VideoP
   const cur = getVideo(doc); const next = fn(cur);
   if (next === cur) return doc;
   viewCache.set(next.tracks, next);
-  const { luts: _l, markers: _m, ...tl } = doc.timeline; void _l; void _m;
-  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}), ...(next.markers?.length ? { markers: next.markers } : {}) }, updatedAt: Date.now() };
+  const { luts: _l, markers: _m, duckDb: _d, ...tl } = doc.timeline; void _l; void _m; void _d;
+  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}), ...(next.markers?.length ? { markers: next.markers } : {}), ...(next.duckDb ? { duckDb: next.duckDb } : {}) }, updatedAt: Date.now() };
 }
 
 export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip> = {}): VClip {
@@ -457,6 +465,7 @@ export function setClipSpeed(v: VideoProject, id: string, speed: number): VideoP
   dur = round3(Math.min(dur, Math.max(MIN_CLIP, hi - c.start)));
   const next: VClip = { ...c, duration: dur, fadeIn: Math.min(c.fadeIn, dur), fadeOut: Math.min(c.fadeOut, dur) };
   if (Math.abs(sp - 1) < 1e-6) delete next.speed; else next.speed = sp;
+  if (c.words) next.words = cropWords(c.words.map((w) => ({ ...w, start: (w.start * old) / sp, end: (w.end * old) / sp })), 0, dur);
   return normalizeAll(mapTrack(v, track.id, (tr) => ({ ...tr, clips: tr.clips.map((x) => (x.id === id ? next : x)) })));
 }
 
@@ -797,7 +806,7 @@ export function audibleAt(v: VideoProject, t: number): { track: VTrack; clip: VC
     for (const clip of track.clips) {
       if (clip.kind !== "media" || t < clip.start - EPS || t >= clipEnd(clip) - EPS) continue;
       const m = v.media[clip.mediaId ?? ""]; if (!m || !m.hasAudio || m.kind === "image") continue;
-      out.push({ track, clip, sourceTime: clipSourceTime(clip, t), gain: audioGain(track, clip, t) });
+      out.push({ track, clip, sourceTime: clipSourceTime(clip, t), gain: audioGain(track, clip, t) * duckGain(v, track, t) });
     }
   }
   return out;
@@ -816,10 +825,10 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
   const tracks: VTrack[] = Array.isArray(raw?.tracks) && raw.tracks.length
     ? raw.tracks.map((t: any, i: number): VTrack => ({
       id: t.id ?? uid("trk"), name: t.name ?? `P${i + 1}`, kind: t.kind === "audio" ? "audio" : "video",
-      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}),
+      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}), ...(t.voice === true && t.kind === "audio" ? { voice: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), words: c.kind === "title" ? sanitizeWords(c.words) : undefined, caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined,
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined,
       })),
     }))
     : base.tracks;

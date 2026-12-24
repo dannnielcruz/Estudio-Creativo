@@ -5,6 +5,7 @@ import { pickFiles } from "../platform";
 import { StickersPanel } from "./ReelPanels";
 import { TRANSITIONS } from "./transitions";
 import { SubtitlesPanel } from "./subtitles/SubtitlesPanel";
+import { VoicePanel } from "./voice/VoicePanel";
 import { addCueAtPlayhead } from "./subtitles/subtitleStore";
 import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore";
 import { addTitle, addToTimeline, insertAtPlayhead, deleteMedia, importFiles, player, setTransition, useVideo, type VideoPanel } from "./videoStore";
@@ -12,7 +13,7 @@ import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 
 const TABS: { id: VideoPanel; label: string; icon: string }[] = [
-  { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" }, { id: "stickers", label: "Stickers", icon: "sticker" },
+  { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" }, { id: "stickers", label: "Stickers", icon: "sticker" }, { id: "voice", label: "Guion", icon: "mic" },
 ];
 
 export function LeftPanel() {
@@ -28,6 +29,7 @@ export function LeftPanel() {
         {panel === "transitions" && <TransitionsPanel />}
         {panel === "subs" && <SubtitlesPanel />}
         {panel === "stickers" && <StickersPanel />}
+        {panel === "voice" && <VoicePanel />}
       </div>
     </aside>
   );

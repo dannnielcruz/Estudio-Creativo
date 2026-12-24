@@ -243,6 +243,21 @@ const RAW: Record<string, Demo> = {
       ),
     ],
   },
+  "vid-voz": {
+    stages: [
+      st("Escribe el guion, una frase por fila.", sw(30, 40, A, 260, 30) + sw(30, 85, A, 220, 30) + sw(30, 130, A, 240, 30)),
+      st("Cada frase es un clip en la pista de voz.", sw(20, 80, B, 80, 45) + sw(120, 80, B, 90, 45) + sw(230, 80, B, 70, 45)),
+      st("La música baja mientras habla la voz.", sw(20, 40, B, 120, 40) + sw(180, 40, B, 100, 40) + `<path d="M20 120h0l10 25h100l15 -25h30l15 25h90l10 -25h10" fill="none" stroke="currentColor" stroke-width="4"/>`),
+    ],
+    mistakes: [
+      mk(
+        "Música al mismo volumen que la voz",
+        sw(5, 25, B, 140, 30) + sw(5, 65, "#d9a066", 140, 30),
+        "Música por debajo de la voz",
+        sw(5, 25, B, 140, 30) + sw(5, 80, "#d9a066", 140, 10),
+      ),
+    ],
+  },
   "vid-entrega": {
     stages: [
       st("Horizontal 16:9.", sw(32, 38, A, 256, 144) + tx(135, 118, "16:9", 20)),

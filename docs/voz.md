@@ -2,14 +2,14 @@
 
 Revisado el 23 de diciembre de 2026. Nada de esto se empaqueta todavía.
 
-| Componente | Licencia | Procedencia | Estado |
-| --- | --- | --- | --- |
-| Piper `es_MX-claude-high` | La ficha dice Apache-2.0 | Destilada de un modelo cerrado sin nombre, a partir de grabaciones de una persona cuyo permiso el autor no tiene por escrito [1] | **En pausa. No empaquetar.** |
-| Piper `es_MX-ald-medium` (reentrenada en nov. 2026) | Datos: Unlicense [2] | Ajuste sobre `nl_BE-rdh` (CC0, entrenada desde cero) [3][4] | **No empaquetar.** El permiso del locutor no se puede comprobar (ver abajo). |
-| Chatterbox `es-mx-latam` | MIT [5] | Resemble AI; datos de entrenamiento no publicados | Candidato para escritorio. Sin probar. |
-| Qwen3-TTS 0.6B | Apache-2.0 | — | Solo si se pide como experimento. |
-| ONNX Runtime | MIT | Microsoft | Elegido para Piper. |
-| sherpa-onnx | Apache-2.0 | La 1.x incluye espeak-ng (GPL); la 2.x lo quitó [6] | No se usa. |
+| Componente                                          | Licencia                 | Procedencia                                                                                                                      | Estado                                                                       |
+| --------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Piper `es_MX-claude-high`                           | La ficha dice Apache-2.0 | Destilada de un modelo cerrado sin nombre, a partir de grabaciones de una persona cuyo permiso el autor no tiene por escrito [1] | **En pausa. No empaquetar.**                                                 |
+| Piper `es_MX-ald-medium` (reentrenada en nov. 2026) | Datos: Unlicense [2]     | Ajuste sobre `nl_BE-rdh` (CC0, entrenada desde cero) [3][4]                                                                      | **No empaquetar.** El permiso del locutor no se puede comprobar (ver abajo). |
+| Chatterbox `es-mx-latam`                            | MIT [5]                  | Resemble AI; datos de entrenamiento no publicados                                                                                | Candidato para escritorio. Sin probar.                                       |
+| Qwen3-TTS 0.6B                                      | Apache-2.0               | —                                                                                                                                | Solo si se pide como experimento.                                            |
+| ONNX Runtime                                        | MIT                      | Microsoft                                                                                                                        | Elegido para Piper.                                                          |
+| sherpa-onnx                                         | Apache-2.0               | La 1.x incluye espeak-ng (GPL); la 2.x lo quitó [6]                                                                              | No se usa.                                                                   |
 
 Cadena de `es_MX-ald-medium`:
 
@@ -53,13 +53,13 @@ Notas:
 Medido el 23 dic. 2026 en Linux, 4 vCPU, sin GPU, con `tools/voz/muestras_chatterbox.py` (torch 2.6).
 **No está medido en Mac ni en Windows.**
 
-| | |
-| --- | --- |
-| Funciona sin GPU | Sí. 13 s de audio en 51 s (3,9 veces el tiempo real) |
-| Memoria máxima | 7,1 GB de RAM |
-| Modelos a descargar | 3,2 GB (T3 2,1 GB + S3Gen 1,1 GB) |
-| Librerías, Mac Apple Silicon | unos 250 MB comprimidos, más Python |
-| Librerías, Windows solo CPU | unos 400 MB comprimidos, más Python |
+|                              |                                                      |
+| ---------------------------- | ---------------------------------------------------- |
+| Funciona sin GPU             | Sí. 13 s de audio en 51 s (3,9 veces el tiempo real) |
+| Memoria máxima               | 7,1 GB de RAM                                        |
+| Modelos a descargar          | 3,2 GB (T3 2,1 GB + S3Gen 1,1 GB)                    |
+| Librerías, Mac Apple Silicon | unos 250 MB comprimidos, más Python                  |
+| Librerías, Windows solo CPU  | unos 400 MB comprimidos, más Python                  |
 
 El cargador oficial necesita dos arreglos, hechos en el script: el ajuste es-MX trae la S3Gen V3 sin dos
 tablas fijas, y la marca de agua PerTh requiere `setuptools<81`. No se instala `pykakasi` (GPL).
@@ -71,24 +71,24 @@ instalador: descarga `uv` 0.14.0 (PyPI, con huella), Python 3.11, las biblioteca
 `src-tauri/voice/*.lock`, el código de Chatterbox (MIT) en un commit fijo y el modelo en una revisión fija.
 Mac con Intel no se admite: PyTorch ya no publica para ese procesador.
 
-| Medido en Linux, 4 núcleos, sin GPU | Pico de memoria | Tiempo por segundo de voz | Error del reconocedor |
-| --- | --- | --- | --- |
-| Como lo carga Chatterbox | 7.1 GB | 4.7 s | 4.3 % |
-| Pesos en 8 bits | 4.6 GB | 2.6 s | 23 % (descartado) |
-| **16 bits, carga mapeada (el de la app)** | **3.1 GB** | 4.7 s | 2.9 % |
+| Medido en Linux, 4 núcleos, sin GPU       | Pico de memoria | Tiempo por segundo de voz | Error del reconocedor |
+| ----------------------------------------- | --------------- | ------------------------- | --------------------- |
+| Como lo carga Chatterbox                  | 7.1 GB          | 4.7 s                     | 4.3 %                 |
+| Pesos en 8 bits                           | 4.6 GB          | 2.6 s                     | 23 % (descartado)     |
+| **16 bits, carga mapeada (el de la app)** | **3.1 GB**      | 4.7 s                     | 2.9 %                 |
 
 ### Equipos de 8 GB
 
 El motor corre limitado con cgroups en Linux. Tiempo por frase (unos 5 s de audio), sin contar los 11 a 30 s
 de carga, en los dos modos que ofrece la app:
 
-| Memoria para el motor | bf16 | mixto | 32 bits (descartado) |
-| --- | --- | --- | --- |
-| 6 GB | 26 s | 33 a 37 s | 30 s (pico 5.2 GB) |
-| 3 y 2.5 GB | 27 a 30 s | 30 a 39 s | unos 200 s |
-| 2 y 1.6 GB, sin intercambio | unos 215 a 265 s | sin medir | sin medir |
-| 2 y 1.6 GB, con 4 GB de intercambio | carga y una frase en unos 45 s | 23 a 27 s | sin medir |
-| 1.2 GB, sin intercambio | el sistema cierra el motor; la app sigue abierta | | |
+| Memoria para el motor               | bf16                                             | mixto     | 32 bits (descartado) |
+| ----------------------------------- | ------------------------------------------------ | --------- | -------------------- |
+| 6 GB                                | 26 s                                             | 33 a 37 s | 30 s (pico 5.2 GB)   |
+| 3 y 2.5 GB                          | 27 a 30 s                                        | 30 a 39 s | unos 200 s           |
+| 2 y 1.6 GB, sin intercambio         | unos 215 a 265 s                                 | sin medir | sin medir            |
+| 2 y 1.6 GB, con 4 GB de intercambio | carga y una frase en unos 45 s                   | 23 a 27 s | sin medir            |
+| 1.2 GB, sin intercambio             | el sistema cierra el motor; la app sigue abierta |           |                      |
 
 Mac y Windows usan intercambio a disco, así que lo esperable con poca memoria es la penúltima fila, pero
 depende del disco y no está probado en esos equipos.

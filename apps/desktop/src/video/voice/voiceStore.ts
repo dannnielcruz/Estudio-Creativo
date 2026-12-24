@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { beginTask, withTask } from "../../busy";
 import {
   CONSENT_STATEMENT, DEFAULT_DUCK_DB, addSubtitleTrack, arrangeVoice, charsPerLine, emptyVoiceData, getVideo, joinSpeech, lineClip, lineState, pitchShift, removeLineAudio,
   setCues, setLineAudio, splitPauses, timelineWords, trackStyle, updateTrack, updateVideo, voiceCacheKey, voiceTrack, wavBytes, wordsToCues, uid,
@@ -84,7 +85,7 @@ export async function installVoice() {
   const backend = voiceBackend();
   if (!backend || useVoice.getState().installing) return;
   useVoice.getState().set({ installing: { step: "herramienta", bytes: 0 }, error: "" });
-  try { await backend.install((installing) => useVoice.getState().set({ installing })); }
+  try { await withTask("la instalación de la voz", () => backend.install((installing) => useVoice.getState().set({ installing }))); }
   catch (e) { if (message(e) !== "cancelado") useVoice.getState().set({ error: message(e) }); }
   useVoice.getState().set({ installing: null });
   await refreshStatus();
@@ -121,6 +122,7 @@ export async function generate(id?: string) {
   if (!engine || useVoice.getState().busy) return;
   const v = getVideo(app().doc!), lines = voiceData(app().doc!).lines;
   const todo = lines.filter((l) => (id ? l.id === id : ["vacia", "cambio"].includes(lineState(v, l, engine.id))) && l.text.trim());
+  const end = beginTask("la generación de voz"); // no actualizar la app a media generación (ADR 0066)
   try {
     for (const [i, l] of todo.entries()) {
       useVoice.getState().set({ busy: l.id, error: "", progress: `${i + 1} de ${todo.length}` });
@@ -129,6 +131,7 @@ export async function generate(id?: string) {
   } catch (e) {
     if (message(e) !== "cancelado") useVoice.getState().set({ error: message(e) });
   } finally {
+    end();
     useVoice.getState().set({ busy: null, progress: "" });
     void refreshStatus(); // memoria libre y ritmo
   }

@@ -38,7 +38,7 @@ const encode = (s: string) => new TextEncoder().encode(s);
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
 /** Las imágenes de la publicación tal como se suben: láminas en orden, una mesa o la imagen importada. */
-async function postImages(doc: StudioDocument, p: ProfilePost): Promise<{ path: string; data: Uint8Array }[]> {
+export async function postImages(doc: StudioDocument, p: ProfilePost): Promise<{ path: string; data: Uint8Array }[]> {
   if (p.assetId) {
     const a = doc.assets[p.assetId];
     const blob = await (await fetch(a.src)).blob();

@@ -295,7 +295,14 @@ export const marca: Course = {
           title: "Constancia antes que cantidad",
           body: [
             "Decide pocos días fijos y prepara las publicaciones con tiempo.",
-            "Estudio no publica por ti: te avisa a la hora y te deja el paquete con las imágenes y el texto.",
+            "Nada se publica solo: te avisa a la hora y te deja el paquete con las imágenes y el texto.",
+          ],
+        },
+        {
+          title: "Publicar desde Estudio (Mac y Windows)",
+          body: [
+            "Puedes publicar en Facebook, YouTube, Instagram (solo reels) y LinkedIn con tus propias cuentas. «Cuentas para publicar» trae la guía paso a paso.",
+            "Antes de enviar revisas cuenta, red, quién lo verá y el contenido. Si hay un corte, Estudio comprueba o te pregunta: no repite solo.",
           ],
         },
       ],
@@ -324,6 +331,15 @@ export const marca: Course = {
           hint: "Panel «Publicación» → Texto de la publicación.",
           target: '[data-testid="cal-caption"]',
           done: (c) => !!(c.doc.content?.profile?.posts.some((p) => p.caption) || c.doc.content?.carousels.some((x) => x.caption)),
+        },
+        {
+          id: "publish",
+          via: "right",
+          say: "Mira abajo cómo se publica en tu equipo: con «Cuentas para publicar» en Mac y Windows, o con el paquete manual.",
+          hint: "Panel derecho → «Todo el calendario».",
+          target: '[data-testid="cal-accounts"] | [data-testid="pub-unavailable"]',
+          manual: true,
+          done: () => false,
         },
       ],
       recap: ["En Mac y Windows, con la app cerrada avisa tu calendario: añade el archivo .ics.", "El paquete trae las imágenes, el texto y la ficha."],

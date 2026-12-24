@@ -5,14 +5,37 @@ const state = (page: Page) =>
   page.evaluate(() => {
     const d = (window as any).__studio.useApp.getState().doc;
     const track = d.timeline.tracks.find((t: any) => t.voice);
-    return { lines: d.voice?.lines ?? [], voices: d.voice?.voices ?? [], duck: d.timeline.duckDb, clips: (track?.clips ?? []).map((c: any) => ({ start: c.start, duration: c.duration, mediaId: c.mediaId, cloned: !!c.speech?.cloned })), calls: (window as any).__voiceCalls as string[] };
+    return {
+      lines: d.voice?.lines ?? [],
+      voices: d.voice?.voices ?? [],
+      duck: d.timeline.duckDb,
+      clips: (track?.clips ?? []).map((c: any) => ({
+        start: c.start,
+        duration: c.duration,
+        mediaId: c.mediaId,
+        cloned: !!c.speech?.cloned,
+      })),
+      calls: (window as any).__voiceCalls as string[],
+    };
   });
 
 /** WAV mudo de `seconds` para importar como grabación. */
 function wav(seconds: number): Buffer {
-  const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n * 2);
-  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
-  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  const rate = 8000,
+    n = Math.round(rate * seconds),
+    b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + n * 2, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(n * 2, 40);
   return b;
 }
 
@@ -25,7 +48,11 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
       id: "prueba",
       generate: async (text: string) => {
         (window as any).__voiceCalls.push(text);
-        return { samples: new Float32Array(8000), rate: 8000, words: text.split(" ").map((w, i, all) => ({ text: w, start: i / all.length, end: (i + 1) / all.length })) };
+        return {
+          samples: new Float32Array(8000),
+          rate: 8000,
+          words: text.split(" ").map((w, i, all) => ({ text: w, start: i / all.length, end: (i + 1) / all.length })),
+        };
       },
     };
     const D: any = await import(/* @vite-ignore */ DOC);
@@ -54,7 +81,11 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
   await expect.poll(async () => (await state(page)).clips.length).toBe(3);
   let s = await state(page);
   expect(s.calls).toEqual(["Hola a todos", "Hoy hay café", "y pan", "Te espero"]);
-  expect(s.clips.map((c) => [c.start, c.duration])).toEqual([[0, 1], [1.4, 3], [4.8, 1]]);
+  expect(s.clips.map((c) => [c.start, c.duration])).toEqual([
+    [0, 1],
+    [1.4, 3],
+    [4.8, 1],
+  ]);
   expect(s.clips.every((c) => c.cloned)).toBe(true);
   expect(s.duck).toBe(12);
 
@@ -82,7 +113,8 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
   expect((await state(page)).calls.length).toBe(5);
 
   // El tono pide regenerar solo esa frase y no cambia la duración.
-  const pitch = lines.nth(0).locator('[data-testid="voice-pitch"]'), box = (await pitch.boundingBox())!;
+  const pitch = lines.nth(0).locator('[data-testid="voice-pitch"]'),
+    box = (await pitch.boundingBox())!;
   await pitch.click({ position: { x: box.width - 2, y: box.height / 2 } });
   await expect(lines.nth(0).locator('[data-testid="voice-state"]')).toHaveText("Falta regenerar");
   await page.click('[data-testid="voice-generate-all"]');
@@ -92,9 +124,18 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
 
   // El aviso de contenido generado con IA aparece al exportar.
   await page.click('[data-testid="voice-subtitles"]');
-  const subs = await page.evaluate(() => (window as any).__studio.useApp.getState().doc.timeline.tracks.find((t: any) => t.subtitles)?.clips.map((c: any) => c.title.text).join(" "));
+  const subs = await page.evaluate(() =>
+    (window as any).__studio.useApp
+      .getState()
+      .doc.timeline.tracks.find((t: any) => t.subtitles)
+      ?.clips.map((c: any) => c.title.text)
+      .join(" "),
+  );
   expect(subs.replace(/\n/g, " ")).toBe("Qué tal Hoy hay café y pan Te espero");
-  await page.evaluate(async () => { const m: any = await import(/* @vite-ignore */ "/src/video/videoStore.ts"); m.useVideo.getState().set({ exportOpen: true }); });
+  await page.evaluate(async () => {
+    const m: any = await import(/* @vite-ignore */ "/src/video/videoStore.ts");
+    m.useVideo.getState().set({ exportOpen: true });
+  });
   await expect(page.locator('[data-testid="export-ai-voice"]')).toBeVisible();
   await expect(page.locator('[data-testid="export-normalize"]')).toBeChecked();
 
@@ -106,10 +147,26 @@ test("Video: guion, voz por frase sin regenerar las demás, permiso, ducking y s
     const tone = Float32Array.from({ length: 48000 * 2 }, (_, i) => 0.02 * Math.sin((2 * Math.PI * 997 * i) / 48000));
     const item = await media.importMediaFile(new File([D.wavBytes(tone, 48000)], "tono.wav", { type: "audio/wav" }));
     const app = (window as any).__studio.useApp.getState();
-    app.commit("tono", (doc: any) => D.updateVideo(doc, (v: any) => D.placeClip({ ...v, media: { ...v.media, [item.id]: item }, tracks: v.tracks.map((t: any) => ({ ...t, clips: [] })) }, v.tracks.find((t: any) => t.voice).id, D.newMediaClip(item, 0))));
-    const out = await x.exportVideo((window as any).__studio.useApp.getState().doc, { height: 0, quality: "media", audioOnly: true, normalize: true });
+    app.commit("tono", (doc: any) =>
+      D.updateVideo(doc, (v: any) =>
+        D.placeClip(
+          { ...v, media: { ...v.media, [item.id]: item }, tracks: v.tracks.map((t: any) => ({ ...t, clips: [] })) },
+          v.tracks.find((t: any) => t.voice).id,
+          D.newMediaClip(item, 0),
+        ),
+      ),
+    );
+    const out = await x.exportVideo((window as any).__studio.useApp.getState().doc, {
+      height: 0,
+      quality: "media",
+      audioOnly: true,
+      normalize: true,
+    });
     const buf = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await out.blob.arrayBuffer());
-    return D.loudness(Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), buf.sampleRate);
+    return D.loudness(
+      Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)),
+      buf.sampleRate,
+    );
   }, DOC);
   expect(lufs).toBeCloseTo(-14, 0);
 
@@ -141,15 +198,30 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
     w.__state = state;
     w.__asked = [] as string[];
     w.__voiceBackend = {
-      status: async () => ({ supported: true, installed: state.installed, enoughMemory: state.free >= 1.5e9, lowMemory: state.free < 2.5e9, mode: "bf16", totalMemory: 8e9, availableMemory: state.free }),
-      install: async (progress: any) => { progress({ step: "modelo", bytes: 1.5e9 }); state.installed = true; },
+      status: async () => ({
+        supported: true,
+        installed: state.installed,
+        enoughMemory: state.free >= 1.5e9,
+        lowMemory: state.free < 2.5e9,
+        mode: "bf16",
+        totalMemory: 8e9,
+        availableMemory: state.free,
+      }),
+      install: async (progress: any) => {
+        progress({ step: "modelo", bytes: 1.5e9 });
+        state.installed = true;
+      },
       reference: async () => {},
       generate: async (text: string) => {
         w.__asked.push(text);
         const D: any = await import(/* @vite-ignore */ DOC);
         return D.wavBytes(new Float32Array(24000).fill(0.2), 24000).buffer;
       },
-      cancel: async () => {}, release: async () => {}, remove: async () => { state.installed = false; },
+      cancel: async () => {},
+      release: async () => {},
+      remove: async () => {
+        state.installed = false;
+      },
     };
     const D: any = await import(/* @vite-ignore */ DOC);
     await w.__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
@@ -158,7 +230,9 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
   await expect(page.locator('[data-testid="voice-memory"]')).toContainText("1.0 GB");
   await expect(page.locator('[data-testid="voice-install-start"]')).toBeDisabled();
 
-  await page.evaluate(() => { (window as any).__state.free = 2e9; });
+  await page.evaluate(() => {
+    (window as any).__state.free = 2e9;
+  });
   await page.click('[data-testid="tab-media"]');
   await page.click('[data-testid="tab-voice"]');
   await expect(page.locator('[data-testid="voice-low"]')).toContainText("más lento");
@@ -189,7 +263,9 @@ test("Video: la voz se instala en el equipo, avisa si falta memoria y genera con
 test("Video: en una Mac con Intel se explica que ahí no se genera voz", async ({ page }) => {
   const errors = await boot(page);
   await page.evaluate(async (DOC) => {
-    (window as any).__voiceBackend = { status: async () => ({ supported: false, installed: false, enoughMemory: true, totalMemory: 16e9, availableMemory: 8e9 }) };
+    (window as any).__voiceBackend = {
+      status: async () => ({ supported: false, installed: false, enoughMemory: true, totalMemory: 16e9, availableMemory: 8e9 }),
+    };
     const D: any = await import(/* @vite-ignore */ DOC);
     await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
   }, DOC);
@@ -202,7 +278,11 @@ test("Video: en una Mac con Intel se explica que ahí no se genera voz", async (
 });
 
 test.describe("tablet", () => {
-  test.use({ hasTouch: true, viewport: { width: 1280, height: 800 }, userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" });
+  test.use({
+    hasTouch: true,
+    viewport: { width: 1280, height: 800 },
+    userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+  });
   test("Video: en la tablet no se ofrece generar voz, solo importar", async ({ page }) => {
     const errors = await boot(page);
     await page.evaluate(async (DOC) => {

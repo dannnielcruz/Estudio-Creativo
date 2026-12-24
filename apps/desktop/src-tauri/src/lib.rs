@@ -18,6 +18,7 @@ mod menu {
 mod oauth;
 mod opener;
 mod pen_net;
+mod publish;
 mod remote;
 mod speech;
 #[cfg(desktop)]
@@ -146,7 +147,19 @@ pub fn run() {
             speech::speech_transcribe,
             speech::speech_cancel,
             speech::speech_release,
-            speech::speech_delete
+            speech::speech_delete,
+            publish::publish_open,
+            publish::publish_status,
+            publish::publish_stage,
+            publish::publish_send,
+            publish::publish_facebook_pages,
+            publish::publish_facebook_connect,
+            publish::publish_youtube_connect,
+            publish::publish_instagram_connect,
+            publish::publish_linkedin_connect,
+            publish::publish_cancel_connect,
+            publish::publish_test,
+            publish::publish_disconnect
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
@@ -158,6 +171,7 @@ pub fn run() {
                 });
             }
             app.manage(accounts::init(app.handle())?);
+            app.manage(publish::init(app.handle())?);
             // Tras actualizar: vuelve a permitir el archivo del proyecto que estaba abierto.
             update_prep::restore_paths(app.handle());
             // Windows/Linux: el archivo llega como argumento al arrancar.

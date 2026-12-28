@@ -156,8 +156,11 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       let early: string | null = null;
       const finish = (name: string) => {
         const p = loginWait!.provider;
-        const a = { id: `${p}:nuevo`, provider: p, name };
-        accounts.push(a);
+        // Volver a conectar la misma cuenta conserva su id (como accounts.rs) y le devuelve la sesión.
+        const same = accounts.find((x) => x.provider === p && x.name === name);
+        const a = same ?? { id: `${p}:nuevo`, provider: p, name };
+        if (same) expired.delete(same.id);
+        else accounts.push(a);
         loginWait!.resolve(a);
         loginWait = null;
       };

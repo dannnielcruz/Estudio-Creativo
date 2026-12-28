@@ -42,7 +42,8 @@ El código ya está; falta **registrar la app en cada proveedor** y poner los id
 1. console.cloud.google.com → proyecto nuevo «Estudio Creativo».
 2. **APIs y servicios → Biblioteca** → habilita **Google Drive API**.
 3. **Google Auth Platform → Comenzar** → nombre de la app, correo de soporte y de contacto, público **Externo**.
-4. **Público (Audience) → Publicar app** (estado «En producción»), **sin** enviar a verificación. En estado «Prueba» Google caduca el permiso a los 7 días y solo deja entrar a los usuarios de prueba agregados.
+4. **Público (Audience)** → deja el estado en **Prueba** y, en **Usuarios de prueba**, agrega tu correo y el de cada persona que vaya a conectar. En este estado Google **caduca el permiso a los 7 días**: la app avisa y se reconecta con «Volver a conectar», sin perder el proyecto.
+   - **Publicar app** (sin caducidad) aparece desactivado hasta completar **Marca (Branding)**: para apps externas Google exige [página principal y política de privacidad](https://support.google.com/cloud/answer/15549049) públicas en un dominio autorizado. Los textos están listos en [`sitio/`](sitio/index.md); todavía no están publicados.
 5. **Acceso a los datos** → añade `…/auth/drive.readonly` y `…/auth/drive.file`.
 6. **Clientes → Crear cliente → «App de escritorio»** (no pide redirecciones). Copia el **ID** y el **secreto** en ese momento: el secreto no se vuelve a mostrar. Google exige el secreto al canjear el código aunque se use PKCE, pero no lo considera confidencial en apps de escritorio.
 

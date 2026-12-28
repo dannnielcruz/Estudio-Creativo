@@ -61,7 +61,7 @@ import { useAi } from "./ai/aiStore";
 import { ColorRequestHost } from "./color";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
-import { isDocked, toggleRightPanel } from "./chrome/panel";
+import { toggleRightPanel } from "./chrome/panel";
 import { Icon } from "./components/Icon";
 import { Palette } from "./search/Palette";
 import { School } from "./school/School";
@@ -90,7 +90,6 @@ export default function App() {
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
-  const drawer = useTouch((s) => s.drawer);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); }, []);
@@ -255,7 +254,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-dock={(!!editor && isDocked(isTouch, workspace)) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />

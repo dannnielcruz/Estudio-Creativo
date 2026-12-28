@@ -165,9 +165,6 @@
 .pf-crop { position:relative; align-self:center; overflow:hidden; border-radius:var(--r-thumb); cursor:move; touch-action:none; }
 .pf-crop img, .pf-crop canvas { display:block; width:100%; height:100%; pointer-events:none; }
 .pf-window { position:absolute; box-shadow:0 0 0 999px rgba(16,12,24,.6); outline:2px solid #fff; outline-offset:-2px; pointer-events:none; }
-/* Tablet: con un cajón abierto, el centro se corre para que la publicación elegida siga a la vista. */
-.app[data-input="touch"][data-drawer="right"] :is(.ct-view-perfil,.ct-view-calendario) .ct-center { margin-right:var(--sidepanel-w); }
-.app[data-input="touch"][data-drawer="left"] :is(.ct-view-perfil,.ct-view-calendario) .ct-center { margin-left:var(--sidepanel-w); }
 .ct-center { transition:margin var(--t-panel) var(--ease-out); }
 /* Feed: carrusel deslizable */
 .pf-slides { position:relative; overflow:hidden; touch-action:pan-y; cursor:grab; user-select:none; background:var(--pf-soft); }
@@ -205,7 +202,7 @@
 .cal-alert > div:not(.cal-alert-actions) { display:flex; flex-direction:column; flex:1; min-width:0; overflow-wrap:anywhere; } .cal-alert small { color:var(--muted); }
 .cal-alert-actions { display:flex; gap:var(--sp-1); margin-left:auto; }
 /* Con el dedo, la casilla entera es el objetivo del día; cada publicación es miniatura y hora (al menos 48 px). */
-.app[data-input="touch"] .cal-body { container-type:inline-size; padding-inline:30px; }  /* deja libres las pestañas de los cajones */
+.app[data-input="touch"] .cal-body { container-type:inline-size; }
 .app[data-input="touch"] .cal-month .cal-day { flex-direction:row; flex-wrap:wrap; align-content:flex-start; }
 .app[data-input="touch"] .cal-month .cal-day button.cal-num { width:100%; height:24px; min-height:24px; min-width:24px; text-align:left; }
 .app[data-input="touch"] .cal-month .cal-day.today button.cal-num { width:24px; margin-right:calc(100% - 24px); text-align:center; }

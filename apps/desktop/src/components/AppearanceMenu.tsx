@@ -50,7 +50,7 @@ export function AppearanceMenu() {
         </button>
         <h3>Interfaz</h3>
         <div className="accent-options" role="radiogroup" aria-label="Interfaz" data-testid="layout-options">
-          {([["auto", "Automática", "Tablet con la pantalla; escritorio si conectas ratón (Samsung DeX)"], ["on", "Tablet", "Paneles como cajones y botones grandes"], ["off", "Escritorio", "Menús y paneles fijos, con teclado y ratón"]] as const).map(([m, label, hint]) => (
+          {([["auto", "Automática", "Tablet con la pantalla; escritorio si conectas ratón (Samsung DeX)"], ["on", "Tablet", "Paneles a la vista y botones grandes"], ["off", "Escritorio", "Menús y paneles fijos, con teclado y ratón"]] as const).map(([m, label, hint]) => (
             <button key={m} role="radio" aria-checked={tabletMode === m} className={"accent-opt" + (tabletMode === m ? " on" : "")} data-testid={`layout-${m}`} onClick={() => useTouch.getState().setTabletMode(m)}>
               <strong>{label}</strong><small>{hint}</small>
             </button>

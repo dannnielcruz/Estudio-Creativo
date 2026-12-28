@@ -267,7 +267,7 @@ export const dibujo2: Course = {
           hint: "Panel de capas → botón de capa nueva.",
           via: "right",
           sayTouch: "Abre las capas y crea una capa nueva.",
-          touch: "Abre el panel derecho → Capas → capa nueva.",
+          touch: "En el panel, Capas → capa nueva.",
           done: added("raster"),
         },
         draw(

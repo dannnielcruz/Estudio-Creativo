@@ -1,4 +1,5 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { NumberInput } from "./NumberInput";
 import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
 import { textMetrics } from "../render";
@@ -266,29 +267,29 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
     return () => clearTimeout(t);
   }, [focusTextTick]);
   const num = (label: string, key: string, v: number, min = -99999) => (
-    <label className="opt">{label}<input type="number" min={min} value={Math.round(v)} onChange={(e) => patchLayer(l.id, { [key]: +e.target.value } as any, "Editar capa")} /></label>
+    <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patchLayer(l.id, { [key]: n } as any, "Editar capa")} /></label>
   );
   return (<>
         <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
         <label className="opt">Tipografía<FontSelect value={l.fontFamily} onChange={(f) => patchLayer(l.id, { fontFamily: f } as Partial<Layer>, "Tipografía")} testId="text-font" /></label>
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patchLayer(l.id, { boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<Layer>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
-          {l.boxWidth ? <label className="opt">Ancho<input type="number" min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onChange={(e) => patchLayer(l.id, { boxWidth: Math.max(24, +e.target.value || 24) } as Partial<Layer>, "Ancho del cuadro")} /></label> : null}</div>
+          {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patchLayer(l.id, { boxWidth: n } as Partial<Layer>, "Ancho del cuadro")} /></label> : null}</div>
         <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
           <div className="opt">Color<ColorControl label="Color del texto" value={l.color} onChange={(c) => patchLayer(l.id, { color: c }, "Color de texto", true)} onCommit={() => useApp.getState().endPreview("Color de texto")} /></div></div>
         <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />
         <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
-          <label className="opt">Interlineado<input type="number" step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onChange={(e) => patchLayer(l.id, { lineHeight: Math.min(10, Math.max(0.5, +e.target.value || 1.2)) } as Partial<Layer>, "Interlineado")} /></label>
-          <label className="opt">Espaciado<input type="number" step={1} min={-50} max={500} data-testid="text-ls" value={l.letterSpacing ?? 0} onChange={(e) => patchLayer(l.id, { letterSpacing: +e.target.value || 0 } as Partial<Layer>, "Espaciado de letras")} /></label>
+          <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patchLayer(l.id, { lineHeight: n } as Partial<Layer>, "Interlineado")} /></label>
+          <label className="opt">Espaciado<NumberInput step={1} min={-50} max={500} data-testid="text-ls" value={l.letterSpacing ?? 0} onValue={(n) => patchLayer(l.id, { letterSpacing: n } as Partial<Layer>, "Espaciado de letras")} /></label>
         </div>
-        <label className="opt">Giro (°)<input type="number" step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onChange={(e) => patchLayer(l.id, { rotation: +e.target.value || 0 } as Partial<Layer>, "Girar texto")} /></label>
+        <label className="opt">Giro (°)<NumberInput step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onValue={(n) => patchLayer(l.id, { rotation: n } as Partial<Layer>, "Girar texto")} /></label>
         <label className="opt">Texto sobre trazado
           <select data-testid="text-path" aria-label="Texto sobre trazado" value={l.pathId ?? ""} onChange={(e) => patchLayer(l.id, { pathId: e.target.value || undefined, pathOffset: e.target.value ? l.pathOffset ?? 0 : undefined } as Partial<Layer>, "Texto sobre trazado")}>
             <option value="">Ninguno</option>
             {paths.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        {l.pathId && <label className="opt">Inicio en el trazado (%)<input type="number" step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onChange={(e) => patchLayer(l.id, { pathOffset: Math.min(100, Math.max(0, +e.target.value || 0)) } as Partial<Layer>, "Inicio del texto en el trazado")} /></label>}
+        {l.pathId && <label className="opt">Inicio en el trazado (%)<NumberInput step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onValue={(n) => patchLayer(l.id, { pathOffset: n } as Partial<Layer>, "Inicio del texto en el trazado")} /></label>}
         <div className="row"><button className={"chip" + (l.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!l.underline} onClick={() => patchLayer(l.id, { underline: !l.underline } as Partial<Layer>, "Subrayado")}><u>S</u></button>
           <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
@@ -302,7 +303,7 @@ export function PropertiesPanel() {
   if (!doc) return null;
   if (!l) return <Section title="Propiedades"><p className="empty">Selecciona una capa para ver sus propiedades.</p></Section>;
   const num = (label: string, key: string, v: number, min = -99999) => (
-    <label className="opt">{label}<input type="number" min={min} value={Math.round(v)} onChange={(e) => patchLayer(l.id, { [key]: +e.target.value } as any, "Editar capa")} /></label>
+    <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patchLayer(l.id, { [key]: n } as any, "Editar capa")} /></label>
   );
   return (<>
     <Section title="Propiedades">
@@ -317,7 +318,7 @@ export function PropertiesPanel() {
         <div className="grid2">{num("Grosor", "strokeWidth", l.strokeWidth, 0)}{l.shape === "rect" && num("Esquinas", "radius", l.radius, 0)}</div>
       </>)}
       {l.kind === "raster" && l.adjustsBelow && <p className="hint">Capa de ajuste: afecta a todas las capas de abajo. Pinta su máscara para limitar dónde.</p>}
-      {l.kind === "raster" && l.assetId && <label className="opt">Giro (°)<input type="number" step={1} min={-360} max={360} data-testid="raster-rot" value={l.rotation ?? 0} onChange={(e) => patchLayer(l.id, { rotation: +e.target.value || undefined } as Partial<Layer>, "Girar capa")} /></label>}
+      {l.kind === "raster" && l.assetId && <label className="opt">Giro (°)<NumberInput step={1} min={-360} max={360} data-testid="raster-rot" value={l.rotation ?? 0} onValue={(n) => patchLayer(l.id, { rotation: n || undefined } as Partial<Layer>, "Girar capa")} /></label>}
       {l.kind === "raster" && l.smart && <p className="hint" data-testid="smart-hint">Objeto inteligente: conserva la imagen original; transforma, ajusta y aplica estilos sin perder calidad.</p>}
       {l.kind === "raster" && !l.adjustsBelow && !l.smart && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
       {l.kind === "raster" && l.assetId && <button className="btn sm" onClick={() => useApp.getState().switchWorkspace("revelado")}>{l.adjustments ? "Editar en Revelado" : "Revelar esta foto"}</button>}

@@ -548,3 +548,10 @@ button[aria-disabled="true"]:hover { background: inherit; }
   ::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
   [data-scrolling]::-webkit-scrollbar-thumb, ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb); }
 }
+
+/* Nombre de un valor: se arrastra a los lados para cambiarlo (chrome/scrub.ts). */
+:where(label:has(input[type="number"]:enabled), label:has(input[type="range"]:enabled), .rs-head, .np-field:has(input[type="number"]) > .np-label, [data-scrub]) { cursor:ew-resize; touch-action:pan-x pan-y; -webkit-user-select:none; user-select:none; }
+.sidepanel :where(label:has(input[type="number"]:enabled), label:has(input[type="range"]:enabled), .rs-head, [data-scrub]) { touch-action:pan-y; }
+:where(label) > input { cursor:auto; }
+:where(label) > input[type="range"] { cursor:pointer; }
+[data-scrubbing], [data-scrubbing] * { cursor:ew-resize !important; }

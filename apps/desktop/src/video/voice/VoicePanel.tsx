@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NumberInput } from "../../components/NumberInput";
 import { CONSENT_STATEMENT, PITCH_LIMIT, getVideo, lineClip, lineState, type LineState, type VoiceLine, type VoicePerson } from "@estudio/document";
 import { useApp } from "../../store";
 import { pickFiles } from "../../platform";
@@ -105,7 +106,7 @@ function Line({ line, n, last, voices, state, label, canGenerate }: { line: Voic
       <label className="opt-line"><span>Velocidad</span><input type="range" min={0.8} max={1.3} step={0.05} defaultValue={line.speed} key={line.speed} disabled={recorded} data-testid="voice-speed" onPointerUp={(e) => updateLine(line.id, { speed: +e.currentTarget.value })} onKeyUp={(e) => updateLine(line.id, { speed: +e.currentTarget.value })} /><b>{line.speed.toFixed(2)}×</b></label>
       <label className="opt-line"><span>Tono</span><input type="range" min={-PITCH_LIMIT} max={PITCH_LIMIT} step={0.5} defaultValue={line.pitch} key={line.pitch} disabled={recorded} data-testid="voice-pitch" onPointerUp={(e) => updateLine(line.id, { pitch: +e.currentTarget.value })} onKeyUp={(e) => updateLine(line.id, { pitch: +e.currentTarget.value })} /><b>{line.pitch > 0 ? "+" : ""}{line.pitch}</b></label>
       {recorded && <p className="vid-help">La velocidad y el tono solo cambian en la voz generada.</p>}
-      <label className="opt-line"><span>Pausa después</span><input type="number" min={0} max={10} step={0.1} key={line.pauseAfter} defaultValue={line.pauseAfter} data-testid="voice-pause" onBlur={(e) => { const p = Math.max(0, +e.target.value || 0); if (p !== line.pauseAfter) updateLine(line.id, { pauseAfter: p }); }} /><b>s</b></label>
+      <label className="opt-line"><span>Pausa después</span><NumberInput min={0} max={10} step={0.1} data-testid="voice-pause" value={line.pauseAfter} onValue={(pauseAfter) => updateLine(line.id, { pauseAfter })} live={false} /><b>s</b></label>
       <div className="subs-row">
         {canGenerate && <button className="btn sm" data-testid="voice-generate" disabled={!line.text.trim()} onClick={() => void generate(line.id)}>{state === "vacia" ? "Generar" : "Regenerar"}</button>}
         <button className="btn sm" data-testid="voice-import" onClick={async () => { const f = await pickAudio(); if (f) await importLineAudio(line.id, f); }}>Importar audio</button>

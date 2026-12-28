@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import { installExitMotion } from "./anim/exit";
 import { installHero } from "./anim/hero";
+import { installScrub } from "./chrome/scrub";
 import { installKeyboardAvoidance } from "./touch/keyboard";
 import { installMotionTokens } from "./anim/tokens";
 import { listenTablet } from "./draw/tabletState";
@@ -35,6 +36,7 @@ installErrorLog();
 installMotionTokens();
 installExitMotion();
 installHero();
+installScrub(() => useApp.getState().beginGesture());
 // En macOS la presión de la tableta gráfica llega por la parte nativa.
 if (runningInTauri() && /Mac/i.test(navigator.userAgent)) void listenTablet().catch(() => undefined);
 installKeyboardAvoidance();

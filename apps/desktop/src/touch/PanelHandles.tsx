@@ -56,6 +56,8 @@ export function PanelHandles() {
     return () => { document.removeEventListener("pointerdown", down, true); document.removeEventListener("pointermove", move, true); document.removeEventListener("pointerup", end, true); document.removeEventListener("pointercancel", end, true); drag?.release(null); };
   }, [isTouch]);
   const docked = isDocked(isTouch, workspace);
+  // Dibujo abre y cierra sus capas con su propio botón.
+  if (workspace === "dibujo") return null;
   const restore = collapsed && (
     <button className="panel-handle restore" data-testid="panel-restore" aria-label={`Mostrar ${RIGHT[workspace] ?? "panel"}`} onClick={() => useChrome.getState().togglePanel()}><span>{RIGHT[workspace] ?? "Panel"}</span></button>
   );

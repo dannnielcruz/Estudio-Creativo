@@ -35,6 +35,8 @@ const app = () => useApp.getState();
 const inSocial = (fn: () => void) => { const c = useContent.getState(); if (c.view === "crear" && c.tab === "redes") fn(); };
 const inProfile = (fn: () => void) => { if (useContent.getState().view === "perfil") fn(); };
 const inCalendar = (fn: () => void) => { if (useContent.getState().view === "calendario") fn(); };
+// Dibujo llegó después: usa ⌘⌥0 y los demás modos conservan el número que ya tenían.
+const modeKey = (id: WorkspaceId) => `mod+alt+${id === "dibujo" ? 0 : WORKSPACES.filter((w) => w.id !== "dibujo").findIndex((w) => w.id === id) + 1}`;
 const goTo = (i: number) => { const w = WORKSPACES[i]; const s = app(); if (w && s.screen === "editor" && s.doc) s.switchWorkspace(w.id); };
 
 export const SHORTCUTS: Shortcut[] = [
@@ -55,7 +57,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Alt/Opción: crear formas desde el centro; arrastrar un objeto lo duplica (Foto, Vector y UI); en la marquesina de Foto, con el arrastre ya iniciado, la abre desde el centro", keys: "alt+drag" },
   { ws: "global", group: "Al arrastrar (Foto, Vector, UI y Motion)", label: "Ctrl/⌘: crear formas desde el centro; soltar una capa con Ctrl/⌘ o Alt en el panel de capas la duplica (Foto, Vector y UI)", keys: "mod+drag" },
   { ws: "global", group: "Vista", label: "Desplazar hacia los lados con la rueda (lienzos y líneas de tiempo)", keys: "alt+wheel / shift+wheel" },
-  ...WORKSPACES.map<Shortcut>((w, i) => ({ ws: "global", group: "Cambiar de modo", label: `Ir a ${w.label}`, keys: `mod+alt+${i + 1}`, run: () => goTo(i) })),
+  ...WORKSPACES.map<Shortcut>((w, i) => ({ ws: "global", group: "Cambiar de modo", label: `Ir a ${w.label}`, keys: modeKey(w.id), run: () => goTo(i) })),
 
   // ---- Foto (Photoshop) ----
   ...([["V", "Mover"], ["M", "Marco"], ["L", "Lazo"], ["W", "Varita mágica"], ["B", "Pincel"], ["E", "Borrador"], ["T", "Texto"], ["U", "Formas"], ["C", "Recortar"], ["Z", "Zoom"], ["H", "Mano"], ["G", "Degradado"], ["K", "Bote de pintura"], ["I", "Cuentagotas"], ["S", "Sello de clonar"], ["R", "Dedo (difuminar)"], ["O", "Esquivar / quemar"], ["J", "Curación puntual"], ["Q", "Pincel corrector"], ["Y", "Ojos rojos"]] as const).map<Shortcut>(([k, l]) => ({ ws: "foto", group: "Herramientas", label: l, keys: k.toLowerCase() })),

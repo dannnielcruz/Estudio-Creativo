@@ -3,6 +3,16 @@
 Fecha: 2026-12-22. Lo que dice «tenemos» se comprobó en el código. Lo de otras apps sale de su documentación oficial
 (enlaces al final); lo que no pude confirmar en ella está marcado como «sin verificar».
 
+## Dibujo como modo de trabajo (v0.1.7)
+
+Dibujo está en la barra de modos junto a Foto (⌘/Ctrl+Alt+0; desde Foto, «Dibujar» o Mayús+D). Trabaja sobre las mismas
+capas que Foto. Tiene la cápsula de herramientas y un panel de capas fijo (mezcla, opacidad, miniaturas, renombrar,
+bloqueo, alfa, recorte, referencia, máscaras, rellenar, limpiar, combinar, aplanar, transformar, ajustes, estilos e
+historial). «Lienzo completo» esconde barras y panel. Ver ADR 0069.
+
+Por comprobar en la tableta: la mano sobre el panel de capas mientras se dibuja, el panel en vertical (flota sobre el
+lienzo), «Lienzo completo» con las barras de Android y cambiar de modo con el S Pen.
+
 ## Qué hay hoy (modo de dibujo, v0.1.4)
 
 Lienzo a pantalla completa con una cápsula: pincel (6 preajustes, tamaño, dureza, opacidad, espaciado, estabilizador,

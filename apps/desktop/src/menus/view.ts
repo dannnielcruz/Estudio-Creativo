@@ -8,6 +8,7 @@ import { toggleGuidesHidden, toggleGuidesLocked, useGuides } from "../guideStore
 import { isRightPanelOpen, toggleRightPanel } from "../chrome/panel";
 import { viewCommand } from "../viewBus";
 import type { MenuDef, MenuItemDef } from "./types";
+import { isRaster } from "../workspaces";
 
 const zoomItems = (): MenuItemDef[] => [
   { label: "Acercar", keys: "mod+=", run: () => viewCommand("in") },
@@ -34,7 +35,7 @@ export function viewMenuFor(ws: WorkspaceId): MenuDef {
     { label: g.locked ? "Desbloquear guías" : "Bloquear guías", run: toggleGuidesLocked, testid: "view-guides-lock", keys: "mod+alt+;" },
     { label: "Borrar todas las guías", run: () => useApp.getState().commit("Borrar guías", (d) => clearGuides(d)), testid: "view-guides-clear", disabled: !doc?.guides?.length },
   ];
-  if (ws === "foto") {
+  if (isRaster(ws)) {
     const grid = s.gridSize > 0;
     items.push(...zoomItems(), "sep",
       { label: s.showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers), testid: "edit-rulers", keys: "mod+r" },

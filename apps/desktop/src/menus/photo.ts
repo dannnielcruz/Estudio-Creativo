@@ -14,6 +14,7 @@ import { selectSubjectAuto } from "../warpOps";
 import { saveSelectionAsChannel, selectColorChannel } from "../channelOps";
 import { selectSubjectAi } from "../ai/subjectAi";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
+import { fillActive, flattenImage, mergeDown, mergeDownBlocker, mergeVisible } from "../layerOps";
 import type { MenuDef } from "./types";
 import { askColor } from "../color/store";
 
@@ -48,6 +49,10 @@ export function photoMenus(): MenuDef[] {
       { label: "Rasterizar objeto inteligente", run: releaseSmart, testid: "layer-smart-release", disabled: !(lay?.kind === "raster" && lay.smart) },
       { label: "Agrupar capas", run: groupSelectedLayers, testid: "layer-group", keys: "mod+g", disabled: !lay },
       { label: "Desagrupar", run: ungroupSelectedLayers, testid: "layer-ungroup", keys: "mod+shift+g", disabled: !lay?.groupId },
+      { label: "Combinar con la capa de abajo", run: () => void mergeDown(), testid: "layer-merge-down", disabled: !!mergeDownBlocker(doc, s.activeLayerId) },
+      { label: "Combinar capas visibles", run: () => void mergeVisible(), testid: "layer-merge-visible", disabled: doc.layers.filter((x) => x.visible).length < 2 },
+      { label: "Aplanar imagen", run: () => void flattenImage(), testid: "layer-flatten", disabled: !doc.layers.length },
+      { label: "Rellenar capa con el color principal", run: fillActive, testid: "layer-fill", disabled: lay?.kind !== "raster" },
       { label: "Nueva capa de ajuste", run: () => addAdjustLayer(), testid: "layer-new-adjust" },
       { label: "Añadir máscara (mostrar todo)", run: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
       { label: "Añadir máscara (ocultar todo)", run: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },

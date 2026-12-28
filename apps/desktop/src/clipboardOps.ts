@@ -4,6 +4,7 @@ import { createCanvas, getBitmap, setBitmap } from "./render";
 import { currentMask, maskInto } from "./selectionOps";
 import { clearSelection } from "./components/OptionsBar";
 import { typing } from "./shortcuts/keys";
+import { isRaster } from "./workspaces";
 
 /** Portapapeles interno de Foto: conserva la posición para pegar en el mismo sitio. */
 let clip: { canvas: HTMLCanvasElement; x: number; y: number } | null = null;
@@ -52,7 +53,7 @@ export function pasteClip(): boolean {
 /** Evento "paste": imagen del sistema si la hay (la propia copia se pega en su sitio), si no el portapapeles interno. */
 export async function onPasteEvent(e: ClipboardEvent) {
   const st = useApp.getState();
-  if (st.screen !== "editor" || st.workspace !== "foto" || !st.doc) return;
+  if (st.screen !== "editor" || !isRaster(st.workspace) || !st.doc) return;
   const t = e.target as HTMLElement | null;
   if (typing(t)) return;
   e.preventDefault();

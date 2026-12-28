@@ -1,9 +1,21 @@
-/* Modo de dibujo: solo el lienzo y una cápsula. Todo en cápsula o círculo. */
-.app[data-draw="true"] :is(.topbar, .toolbar, .sidepanel, .optionsbar-slot, .ws-photo > :not(.ws-body), .statusbar, .fab, .doc-tabs, .context-bar, .modbar, .panel-handle, .rotation-chip, .ruler, .rulers, .focus-exit) { display: none; }
+/* Modo Dibujo: lienzo, una cápsula y el panel de capas. Todo en cápsula o círculo. */
+.ws-dibujo .viewport { touch-action: none; }
+.app .ws-dibujo .sidepanel.draw-side { flex: none; width: var(--sidepanel-w); }
+/* Las acciones de «Capas» van en su propia fila, repartidas: en tableta no caben junto al título. */
+.draw-side .side-head { flex-wrap: wrap; }
+.draw-side .side-actions { width: 100%; justify-content: space-between; gap: 0; }
+/* También en la tableta: el panel queda fijo junto al lienzo, no es un cajón. */
+.app[data-input="touch"] .ws-dibujo .ws-body .sidepanel.draw-side.draw-side { position: static; transform: none; width: min(380px, 42vw); box-shadow: none; background: transparent; padding: 0; }
+/* En vertical flota sobre el lienzo para no dejarlo angosto. */
+@media (orientation: portrait) {
+  .app .ws-dibujo .ws-body { position: relative; }
+  .app[data-input] .ws-dibujo .ws-body .sidepanel.draw-side.draw-side { position: absolute; top: 0; bottom: 0; right: 0; z-index: 30; }
+}
+/* Lienzo completo: sin barra superior, menús ni panel. */
+.app[data-draw="true"] :is(.topbar, .toolbar, .sidepanel, .optionsbar-slot, .ws-photo > :not(.ws-body), .statusbar, .fab, .doc-tabs, .context-bar, .modbar, .panel-handle, .rotation-chip, .ruler, .rulers, .focus-exit, .mode-menus) { display: none; }
 .app[data-draw="true"] .ws-photo { position: fixed; inset: 0; z-index: 40; margin: 0; padding: 0; }
 .app[data-draw="true"] .ws-photo :is(.ws-body, .photo-center, .viewport) { position: absolute; inset: 0; margin: 0; padding: 0; border-radius: 0; }
 .app[data-draw="true"] .ws-photo { background: var(--bg); }
-.app[data-draw="true"] .viewport { touch-action: none; }
 
 .draw-bar { position: fixed; z-index: 60; display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--r-tile); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); touch-action: none; }
 .draw-bar.col { flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - 16px); }
@@ -28,9 +40,9 @@
 .draw-item:disabled { opacity: .4; }
 .draw-hint { margin: 0; padding: var(--sp-2) var(--sp-4); color: var(--muted); font-size: var(--fs-sm); }
 /* La cápsula usa 44 px (no los 48 de la interfaz de tablet) para caber entera en una sola fila o columna. */
-.app[data-draw="true"] .draw-bar button.draw-btn:not(.swatch) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-.app[data-draw="true"] .draw-bar button.draw-grip:not(.swatch) { width: 32px; min-width: 32px; }
-.app[data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 44px; min-width: 44px; height: 32px; min-height: 32px; }
+.app[data-workspace="dibujo"] .draw-bar button.draw-btn:not(.swatch) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.app[data-workspace="dibujo"] .draw-bar button.draw-grip:not(.swatch) { width: 32px; min-width: 32px; }
+.app[data-workspace="dibujo"] .draw-bar.col button.draw-grip:not(.swatch) { width: 44px; min-width: 44px; height: 32px; min-height: 32px; }
 
 /* Panel de ajustes: pista de los deslizadores visible en claro y oscuro; la casilla queda a la derecha como los valores. */
 .app .draw-pop { --track: color-mix(in srgb, var(--text) 34%, transparent); }
@@ -55,8 +67,8 @@
 /* Pantallas bajas (ventana partida, DeX): botones algo menores para que la cápsula siga en una sola columna. */
 @media (max-height: 900px) {
   .draw-bar.col { gap: 0; }
-  .app[data-draw="true"] .draw-bar.col button.draw-btn:not(.swatch) { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
-  .app[data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 40px; min-width: 40px; height: 24px; min-height: 24px; }
+  .app[data-workspace="dibujo"] .draw-bar.col button.draw-btn:not(.swatch) { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .app[data-workspace="dibujo"] .draw-bar.col button.draw-grip:not(.swatch) { width: 40px; min-width: 40px; height: 24px; min-height: 24px; }
   .draw-bar.col .draw-sep { height: 2px; }
 }
 .draw-confirm { position: fixed; z-index: 62; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); }
@@ -77,9 +89,9 @@
 .draw-pop-tool::after { content: ""; display: block; position: sticky; bottom: calc(-1 * var(--pad-island)); height: 34px; margin: -34px calc(-1 * var(--pad-island)) calc(-1 * var(--pad-island)); background: linear-gradient(transparent, var(--glass-strong-t)); pointer-events: none; }
 .draw-pop-tool .optionsbar { padding-bottom: var(--sp-6) !important; }
 /* Escritorio con ratón o tableta gráfica: controles más compactos. */
-.app[data-input="pointer"][data-draw="true"] .draw-bar button.draw-btn:not(.swatch) { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
-.app[data-input="pointer"][data-draw="true"] .draw-bar button.draw-grip:not(.swatch) { width: 24px; min-width: 24px; }
-.app[data-input="pointer"][data-draw="true"] .draw-bar.col button.draw-grip:not(.swatch) { width: 36px; min-width: 36px; height: 22px; min-height: 22px; }
+.app[data-input="pointer"][data-workspace="dibujo"] .draw-bar button.draw-btn:not(.swatch) { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+.app[data-input="pointer"][data-workspace="dibujo"] .draw-bar button.draw-grip:not(.swatch) { width: 24px; min-width: 24px; }
+.app[data-input="pointer"][data-workspace="dibujo"] .draw-bar.col button.draw-grip:not(.swatch) { width: 36px; min-width: 36px; height: 22px; min-height: 22px; }
 .app[data-input="pointer"] .draw-color i { width: 22px; height: 22px; }
 .app[data-input="pointer"] .draw-item { min-height: 34px; }
 .app[data-input="pointer"] .draw-chip { min-height: 32px; }
@@ -90,3 +102,15 @@
 .app .optionsbar .photo-brush-btn.on { background: var(--brand-grad); color: var(--on-brand); }
 .app .optionsbar .photo-brush-current { padding-inline: 12px 14px; color: var(--text); }
 .app .optionsbar .photo-brush-current canvas { width: 56px !important; height: 16px !important; color: var(--text); }
+
+/* Acciones de capa: cápsulas en dos columnas, al tamaño del dedo en tableta. */
+.draw-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.draw-action { min-height: 34px; padding: 4px 10px; border: 0; border-radius: var(--r-pill); background: var(--ctl-bg); color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: 1.2; cursor: pointer; }
+.draw-action:hover:not(:disabled) { background: var(--ctl-bg-hover); }
+.draw-action.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-ring); font-weight: var(--fw-bold); }
+.draw-action:disabled { opacity: .4; cursor: default; }
+.app[data-input="touch"] .draw-action { min-height: 48px; }
+.app[data-input="touch"] .draw-side .side-actions .icon-btn { width: 44px; min-width: 44px; }
+.draw-side-note { display: flex; gap: var(--sp-2); align-items: center; margin: 0; padding: var(--sp-2) var(--sp-3); color: var(--muted); font-size: var(--fs-sm); }
+.ws-dibujo .layers { max-height: min(40dvh, 420px); }
+.layer-thumb { flex: none; width: 34px; height: 34px; border-radius: var(--r-control); background: repeating-conic-gradient(#d6d3ce 0 25%, #fff 0 50%) 0 0 / 10px 10px; }

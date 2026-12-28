@@ -62,7 +62,7 @@ type Rail = { mode: "full" | "compact" | "more"; n: number; tight?: boolean };
 const RAIL_FULL: Rail = { mode: "full", n: WORKSPACES.length };
 
 /**
- * Rail de modos: con espacio muestra los ocho nombres; si no cabe, solo el activo lleva nombre (los demás, ícono + globo con nombre);
+ * Rail de modos: con espacio muestra todos los nombres; si no cabe, solo el activo lleva nombre (los demás, ícono + globo con nombre);
  * si aun así no cabe, las acciones de la derecha se quedan en ícono y solo después los sobrantes pasan al menú «Más». Nunca hay pestañas recortadas ni scroll oculto.
  * Mide el desborde real de la barra (scrollWidth) y baja de nivel antes de pintar.
  */
@@ -103,7 +103,9 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
   const setDialog = useFile((s) => s.setDialog);
   const { panelCollapsed, setFocus } = useChrome();
-  const panelOpen = useTouch((s) => (s.isTouch && !isDocked(true, workspace) ? s.drawer === "right" : !panelCollapsed));
+  const drawLayers = useDraw((s) => s.layers);
+  const sideOpen = useTouch((s) => (s.isTouch && !isDocked(true, workspace) ? s.drawer === "right" : !panelCollapsed));
+  const panelOpen = workspace === "dibujo" ? drawLayers : sideOpen;
   const inEditor = screen === "editor" && !!doc;
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
@@ -214,7 +216,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <MenuButton />
             <button className={"icon-btn" + (panelOpen ? " lit" : "")} onClick={toggleRightPanel} aria-pressed={panelOpen} data-drawer-toggle title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
             {workspace === "foto" && (
-              <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa (Mayús+D)" aria-label="Dibujar" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> <span className="draw-enter-label">Dibujar</span></button>
+              <button className="btn draw-enter" data-testid="draw-enter" title="Ir al modo Dibujo (Mayús+D)" aria-label="Dibujar" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> <span className="draw-enter-label">Dibujar</span></button>
             )}
             <button className="icon-btn" onClick={() => setFocus(true)} title="Modo enfoque (Ctrl/⌘+\)" aria-label="Modo enfoque"><Icon name="fit" /></button>
           </>

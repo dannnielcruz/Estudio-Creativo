@@ -9,12 +9,13 @@ import { search } from "./engine";
 import { usePalette } from "./paletteStore";
 import type { Command, Hit } from "./types";
 import "./commands";
+import { inSpace, type WorkspaceId } from "../workspaces";
 
 /** Empuje pequeño por uso reciente y por pertenecer al espacio activo; nunca supera una buena coincidencia. */
-function boostFor(c: Command, ws: string, usage: ReturnType<typeof usePalette.getState>["usage"]): number {
+function boostFor(c: Command, ws: WorkspaceId, usage: ReturnType<typeof usePalette.getState>["usage"]): number {
   const u = usage[c.id]; let b = 0;
   if (u) b += Math.min(0.18, 0.05 * u.n) + (Date.now() - u.t < 864e5 ? 0.04 : 0);
-  if (c.space && c.space === ws) b += 0.06;
+  if (c.space && inSpace(ws, c.space)) b += 0.06;
   return b;
 }
 
@@ -22,7 +23,7 @@ export function execute(c: Command) {
   const s = useApp.getState(); const has = s.screen === "editor" && !!s.doc;
   if (c.needsDoc && !has) { s.toast("Abre o crea un proyecto primero.", "info"); return; }
   usePalette.getState().used(c.id);
-  if (c.needsDoc && c.space && s.workspace !== c.space) s.switchWorkspace(c.space);
+  if (c.needsDoc && c.space && !inSpace(s.workspace, c.space)) s.switchWorkspace(c.space);
   noteRun(c.id);
   void c.run();
 }

@@ -197,7 +197,7 @@ export const fotoAvanzado: Course = {
         },
         {
           id: "adj",
-          touch: "Abre el panel derecho y mueve un deslizador del ajuste.",
+          touch: "En el panel, mueve un deslizador del ajuste.",
           via: "right",
           say: "Sube la exposición o el contraste de la capa de ajuste.",
           hint: "Con la capa seleccionada, mueve un deslizador del panel de ajustes.",
@@ -363,7 +363,7 @@ export const videoColor: Course = {
         },
         {
           id: "color",
-          touch: "Abre el panel derecho → «Color».",
+          touch: "En el panel, «Color».",
           via: "right",
           say: "En el inspector, cambia la exposición o la saturación del clip.",
           hint: "Con el clip elegido, panel derecho → «Color» → mueve un deslizador.",

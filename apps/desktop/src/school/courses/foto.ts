@@ -49,7 +49,7 @@ export const foto: Course = {
         },
         {
           id: "opacity",
-          touch: "Abre el panel derecho, elige la capa y mueve «Opacidad».",
+          touch: "En el panel, elige la capa y mueve «Opacidad».",
           via: "right",
           say: "Baja la opacidad de una capa en el panel derecho para que deje ver lo de abajo.",
           hint: "Selecciona la capa en el panel de capas y mueve el control «Opacidad».",
@@ -57,7 +57,7 @@ export const foto: Course = {
         },
         {
           id: "rename",
-          touch: "Abre el panel derecho, elige la capa y cambia el nombre en «Propiedades».",
+          touch: "En el panel, elige la capa y cambia el nombre en «Propiedades».",
           via: "right",
           say: "Cambia el nombre de una capa en el panel Propiedades.",
           why: "Los nombres claros ahorran tiempo cuando hay muchas capas.",
@@ -160,7 +160,7 @@ export const foto: Course = {
         },
         {
           id: "size",
-          touch: "Abre el panel derecho y cambia «Tamaño».",
+          touch: "En el panel, cambia «Tamaño».",
           via: "right",
           say: "Hazlo más grande: cambia el tamaño de fuente.",
           hint: "Con la capa de texto seleccionada, cambia «Tamaño» en el panel derecho o en la barra de opciones.",
@@ -168,7 +168,7 @@ export const foto: Course = {
         },
         {
           id: "color",
-          touch: "Abre el panel derecho y toca el color del texto.",
+          touch: "En el panel, toca el color del texto.",
           via: "right",
           say: "Cambia el color del texto a uno claro que contraste con el cielo.",
           hint: "En el panel de la capa de texto, usa el selector de color.",
@@ -176,7 +176,7 @@ export const foto: Course = {
         },
         {
           id: "shadow",
-          touch: "Abre el panel derecho → «Estilos de capa» → «Sombra».",
+          touch: "En el panel, «Estilos de capa» → «Sombra».",
           via: "right",
           say: "Activa una sombra en los estilos de la capa.",
           why: "Una sombra suave separa el texto del fondo.",
@@ -229,7 +229,7 @@ export const foto: Course = {
         },
         {
           id: "blend",
-          touch: "Abre el panel derecho; en Capas, cambia «Normal» a Multiplicar.",
+          touch: "En el panel, en Capas, cambia «Normal» a Multiplicar.",
           via: "right",
           say: "Cambia el modo de fusión de la forma a Multiplicar.",
           hint: "En el panel Capas, abre la lista que dice «Normal» y elige Multiplicar.",

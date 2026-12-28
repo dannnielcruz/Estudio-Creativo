@@ -60,7 +60,7 @@ export const vector: Course = {
         },
         {
           id: "fill",
-          touch: "Abre el panel derecho → «Apariencia» → color de «Relleno».",
+          touch: "En el panel, «Apariencia» → color de «Relleno».",
           via: "right",
           say: "Cambia el color de relleno de una forma en el panel derecho.",
           hint: "Selecciona la forma y en «Apariencia» → «Relleno» toca el cuadro de color.",
@@ -214,7 +214,7 @@ export const vector: Course = {
         },
         {
           id: "path",
-          touch: "Elige el texto, abre el panel derecho y usa «Texto sobre trazado».",
+          touch: "Elige el texto, en el panel usa «Texto sobre trazado».",
           via: "right",
           say: "En el panel del texto, elige el círculo como «Texto sobre trazado».",
           why: "El texto seguirá la curva.",

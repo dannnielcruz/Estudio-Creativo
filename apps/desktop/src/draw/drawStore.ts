@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { useMonitor } from "./monitor";
 import { useApp } from "../store";
-import { useTouch } from "../touch/touchStore";
 import { runningInTauri } from "../platform";
 import type { Perspective, Pt, Symmetry } from "./assist";
 import type { HandMode } from "./hands";
@@ -64,7 +63,6 @@ export const useDraw = create<DrawState>((set, get) => ({
     if (!app.doc) return;
     if (app.workspace !== "foto") app.switchWorkspace("foto");
     useApp.getState().setTool("brush");
-    useTouch.getState().setDrawer(null);
     set({ active: true });
     drawFlag.active = true;
     setImmersive(true);

@@ -25,6 +25,11 @@ object ApkInstaller {
     private const val TAG = "ApkInstaller"
     private var receiver: BroadcastReceiver? = null
 
+    // Lo último que dijo Android sobre la instalación en curso; la interfaz lo consulta con status().
+    @Volatile private var state = "idle"
+    @Volatile private var confirm: Intent? = null
+    @Volatile private var session = -1
+
     /** Devuelve "started" o "needs_permission" (se abrió el ajuste «instalar apps desconocidas» para esta app). */
     @JvmStatic
     fun install(ctx: Context, path: String): String {
@@ -41,7 +46,13 @@ object ApkInstaller {
         if (Build.VERSION.SDK_INT >= 31) {
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
+        // Los intentos anteriores que quedaron a medias ocupan espacio y pueden estorbar al nuevo.
+        session = -1
+        confirm = null
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val id = installer.createSession(params)
+        session = id
+        state = "pending"
         val file = File(path)
         installer.openSession(id).use { session ->
             file.inputStream().use { input ->
@@ -57,18 +68,52 @@ object ApkInstaller {
         return "started"
     }
 
+    /** "idle", "pending" (sin respuesta aún), "confirm" (falta aceptar), "success" o "failed:<código>:<detalle>". */
+    @JvmStatic
+    fun status(ctx: Context): String = state
+
+    /** Vuelve a abrir la pantalla de confirmación del sistema, por si no apareció o se cerró. */
+    @JvmStatic
+    fun confirm(ctx: Context): String {
+        val i = confirm ?: return "none"
+        ctx.applicationContext.startActivity(i)
+        return "opened"
+    }
+
+    /** Abre la descarga del APK en el navegador, para instalarlo a mano encima de la app. */
+    @JvmStatic
+    fun browse(ctx: Context, url: String): String {
+        ctx.applicationContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "opened"
+    }
+
     private fun register(app: Context) {
         if (receiver != null) return
         val r = object : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             override fun onReceive(c: Context, intent: Intent) {
+                // Las respuestas de intentos abandonados no cuentan.
+                if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != session) return
                 val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                Log.i(TAG, "estado=$status $message")
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                    val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                    confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (confirm != null) c.startActivity(confirm)
+                    val i = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                    i?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    confirm = i
+                    if (i == null) {
+                        state = "failed:1:Android no envió la pantalla de confirmación"
+                        return
+                    }
+                    state = "confirm"
+                    try {
+                        c.startActivity(i)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "no se pudo abrir la confirmación", e)
+                    }
                 } else {
-                    Log.i(TAG, "estado=$status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+                    confirm = null
+                    state = if (status == PackageInstaller.STATUS_SUCCESS) "success" else "failed:$status:$message"
                 }
             }
         }

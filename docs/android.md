@@ -39,6 +39,8 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 
 Cada release (`Publicar versión`) compila también el APK firmado y lo publica junto a los instaladores de Mac y Windows, con `android-latest.json`. La app en la tablet busca 8 s después de abrir, descarga en segundo plano y muestra «Versión X disponible · Instalar». Al tocar Instalar espera a lo que esté en curso, guarda el proyecto ([ADR 0066](adr/0066-guardar-antes-de-actualizar.md)) y Android instala encima (sin pantalla extra en Android 12+ si la app instaló la versión anterior; si no, confirma una vez). También: buscador → «Buscar actualizaciones».
 
+**Si no avanza.** Android contesta a la instalación por su cuenta (o no contesta). La app le pregunta cada segundo y la tarjeta muestra lo que pase: falta confirmar («Abrir confirmación»), el motivo del rechazo, o «no avanza» tras 45 s. En los tres casos ofrece «Descargar a mano», que baja el APK con el navegador; se instala encima y conserva los proyectos (misma firma). No hay que desinstalar. En las 0.1.4 y 0.1.5 la tarjeta se quedaba en «Instalando…» porque la respuesta de Android solo iba al registro del sistema.
+
 La 0.1.3 salió sin el método instalador (R8 lo quitó) y no puede actualizarse sola: hay que instalar el APK siguiente a mano, encima. `release.sh` ahora se detiene si el APK no conserva las clases que Rust llama.
 
 Si los instaladores de Mac y Windows ya se publicaron y solo falló el APK, lanza `Publicar versión` con la misma etiqueta y marca **solo_android**: compila y sube únicamente la tablet.

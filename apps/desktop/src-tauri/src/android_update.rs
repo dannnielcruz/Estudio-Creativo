@@ -132,42 +132,66 @@ pub async fn app_update_install(app: AppHandle, version: String) -> Result<Strin
     if !path.exists() {
         return Err("La actualización no está descargada.".into());
     }
-    install(path.to_string_lossy().as_ref())
+    installer("install", Some(path.to_string_lossy().as_ref()))
 }
 
+/// Qué dijo Android de la instalación en curso (ver `ApkInstaller.status`).
+#[tauri::command]
+pub async fn app_update_status() -> Result<String, String> {
+    installer("status", None)
+}
+
+/// Vuelve a abrir la confirmación del sistema. `"none"` si Android no la ha pedido.
+#[tauri::command]
+pub async fn app_update_confirm() -> Result<String, String> {
+    installer("confirm", None)
+}
+
+/// Salida de emergencia: descarga el APK publicado con el navegador para instalarlo a mano.
+#[tauri::command]
+pub async fn app_update_browser() -> Result<String, String> {
+    let m = fetch_manifest().await?;
+    installer("browse", Some(&m.url))
+}
+
+/// Llama `ApkInstaller.<method>(context[, arg]): String` por JNI.
 #[cfg(target_os = "android")]
-fn install(path: &str) -> Result<String, String> {
+fn installer(method: &str, arg: Option<&str>) -> Result<String, String> {
     use jni::objects::{JClass, JObject, JString, JValue};
     let ctx = ndk_context::android_context();
     let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
     let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-    let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let context = unsafe { JObject::from_raw(ctx.context().cast()) };
     let mut run = || -> jni::errors::Result<String> {
-        let loader = env.call_method(&activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+        let loader = env.call_method(&context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
         let name = env.new_string("app.estudiocreativo.desktop.ApkInstaller")?;
         let cls = env
             .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?
             .l()?;
         let cls = JClass::from(cls);
-        let p = env.new_string(path)?;
-        let r = env
-            .call_static_method(
-                cls,
-                "install",
-                "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
-                &[JValue::Object(&activity), JValue::Object(&p)],
-            )?
-            .l()?;
+        let r = match arg {
+            Some(a) => {
+                let a = env.new_string(a)?;
+                env.call_static_method(
+                    cls,
+                    method,
+                    "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(&context), JValue::Object(&a)],
+                )?
+            }
+            None => env.call_static_method(cls, method, "(Landroid/content/Context;)Ljava/lang/String;", &[JValue::Object(&context)])?,
+        }
+        .l()?;
         Ok(env.get_string(&JString::from(r))?.into())
     };
     run().map_err(|e| {
         let _ = env.exception_clear();
-        format!("No se pudo abrir el instalador: {e}")
+        format!("No se pudo usar el instalador: {e}")
     })
 }
 
 #[cfg(not(target_os = "android"))]
-fn install(_path: &str) -> Result<String, String> {
+fn installer(_method: &str, _arg: Option<&str>) -> Result<String, String> {
     Err("Solo disponible en Android.".into())
 }
 

@@ -290,7 +290,6 @@ test.describe("tablet", () => {
       const D: any = await import(/* @vite-ignore */ DOC);
       await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 1080, height: 1920 }), "video");
     }, DOC);
-    await page.touchscreen.tap(14, 400); // abre el cajón izquierdo
     await page.locator('[data-testid="tab-voice"]').tap();
     await page.locator('[data-testid="voice-add-line"]').tap();
     await expect(page.locator('[data-testid="voice-unavailable"]')).toContainText("Mac o en Windows");

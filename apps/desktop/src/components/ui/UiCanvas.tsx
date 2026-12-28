@@ -1,3 +1,5 @@
+import { createSnapper, snapDrag, type Snapper } from "../../snapping";
+import { SnapOverlay } from "../SnapOverlay";
 import { guideTargets } from "@estudio/document";
 import { useMods } from "../../touch/modifiers";
 import { useViewCommands } from "../../viewBus";
@@ -10,7 +12,7 @@ import { uiViewAdapter } from "../../touch/adapters";
 import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  addInteraction, hitTest, moveNode, measureLines, snapBoxEdges, snapBoxMove, type SnapBox, type SnapGuide, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
+  addInteraction, hitTest, moveNode, measureLines, snapBoxEdges, type SnapBox, type SmartSnap, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
   type LNode, type UiData, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "../../store";
@@ -60,7 +62,8 @@ export function UiCanvas() {
   useTouchGestures(ref, uiGestures);
   const drag = useRef<Drag | null>(null); const space = useRef(false);
   const [rubber, setRubber] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [guides, setGuides] = useState<SnapGuide[]>([]);
+  const [guides, setGuides] = useState<Pick<SmartSnap, "lines" | "gaps"> | null>(null);
+  const snapper = useRef<Snapper | null>(null);
   const [altDown, setAltDown] = useState(false);
   // Tablet, «Medir distancias»: sin cursor, se toca la otra capa en vez de pasar por encima.
   const measureMod = useMods((s) => s.active.some((x) => x.id === "measure"));
@@ -182,10 +185,19 @@ export function UiCanvas() {
       // guías inteligentes: imán a bordes y centros de otros objetos (Ctrl/⌘ lo desactiva)
       const movers = ids.map((id) => findIn(d.layouts0, id)).filter((l): l is LNode => !!l);
       const free = movers.length === ids.length && ids.every((id) => !(d.ui0.nodes[id]?.parentId && d.ui0.nodes[d.ui0.nodes[id].parentId!]?.layout));
-      if (free && movers.length && !(e.ctrlKey || e.metaKey)) {
-        const sn = snapBoxMove(boxOf(movers, dx, dy), othersOf(d.layouts0, new Set(ids), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
-        dx += sn.dx; dy += sn.dy; setGuides(sn.guides);
-      } else setGuides([]);
+      if (free && movers.length) {
+        if (!snapper.current) {
+          const all = useApp.getState().snapEdges;
+          const marks = showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : [];
+          const box = boxOf(movers, 0, 0);
+          snapper.current = createSnapper({ x: box.x, y: box.y, width: box.w, height: box.h }, {
+            objects: all ? othersOf(d.layouts0, new Set(ids)).map((o) => ({ x: o.x, y: o.y, width: o.w, height: o.h })) : [],
+            guidesX: marks.filter((g) => g.axis === "x").map((g) => g.pos), guidesY: marks.filter((g) => g.axis === "y").map((g) => g.pos),
+          });
+        }
+        ({ dx, dy } = snapDrag(snapper.current, dx, dy, zoom, e, e.shiftKey ? { x: dx !== 0, y: dy !== 0 } : undefined));
+        setGuides(snapper.current.last);
+      } else setGuides(null);
       previewUi(() => {
         let u = d.ui0;
         for (const id of ids) {
@@ -212,11 +224,11 @@ export function UiCanvas() {
       {
         const n0 = d.ui0.nodes[d.id], l0 = findIn(d.layouts0, d.id);
         const auto0 = !!(n0?.parentId && d.ui0.nodes[n0.parentId]?.layout);
-        if (n0 && l0 && !auto0 && !(e.shiftKey && hd.length === 2) && !(e.ctrlKey || e.metaKey)) {
+        if (useApp.getState().snapEdges && n0 && l0 && !auto0 && !(e.shiftKey && hd.length === 2) && !(e.ctrlKey || e.metaKey)) {
           const ox = l0.ax - n0.x, oy = l0.ay - n0.y;
           const sn = snapBoxEdges({ x: x + ox, y: y + oy, w, h }, { l: hd.includes("w"), r: hd.includes("e"), t: hd.includes("n"), b: hd.includes("s") }, othersOf(d.layouts0, new Set([d.id]), showRulers && !useGuides.getState().hidden ? doc?.guides ?? [] : []), 6 / zoom);
-          x += sn.l; w += sn.r - sn.l; y += sn.t; h += sn.b - sn.t; setGuides(sn.guides);
-        } else setGuides([]);
+          x += sn.l; w += sn.r - sn.l; y += sn.t; h += sn.b - sn.t; setGuides({ lines: sn.guides, gaps: [] });
+        } else setGuides(null);
       }
       w = Math.round(w); h = Math.round(h); x = Math.round(x); y = Math.round(y);
       previewUi(() => {
@@ -230,7 +242,7 @@ export function UiCanvas() {
   };
 
   const onUp = (e: React.PointerEvent) => {
-    const d = drag.current; drag.current = null; const p = toDoc(e); setGuides([]);
+    const d = drag.current; drag.current = null; const p = toDoc(e); setGuides(null); snapper.current = null;
     delete svgRef.current?.dataset.lift;
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
     if (!d) return;
@@ -389,9 +401,7 @@ export function UiCanvas() {
               );
             });
           })()}
-          {guides.map((g, i) => (
-            <line key={"g" + i} data-guide={g.axis} pointerEvents="none" stroke="#ff3d71" strokeWidth={1 * k} x1={g.axis === "x" ? g.pos : g.a} x2={g.axis === "x" ? g.pos : g.b} y1={g.axis === "x" ? g.a : g.pos} y2={g.axis === "x" ? g.b : g.pos} />
-          ))}
+          <SnapOverlay snap={guides} zoom={zoom} />
           {rubber && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} fill="var(--accent-soft)" stroke={accent} strokeWidth={1 * k} pointerEvents="none" />}
         </g>
       </svg>

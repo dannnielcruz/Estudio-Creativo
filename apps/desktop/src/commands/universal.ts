@@ -11,7 +11,9 @@ import * as vec from "../vectorActions";
 import { useVector } from "../vectorStore";
 import { useVideo } from "../video/videoStore";
 import { duplicateSelected } from "../video/videoStore";
-import { compOf } from "../motion/motionStore";
+import { useMotion } from "../motion/motionStore";
+import { motionCopy, motionPaste, motionRemove, hasMotionClip } from "./motionCommands";
+import { hasClipBoard, videoCopy, videoCut, videoPaste } from "./videoCommands";
 import { getVideo } from "@estudio/document";
 import { copySelection, hasClip, pasteClip } from "../clipboardOps";
 import { clearSelection } from "../components/OptionsBar";
@@ -125,17 +127,31 @@ const video: Commands = {
   selectAll: () => { const d = app().doc; if (d) useVideo.setState({ selected: getVideo(d).tracks.flatMap((t) => t.clips.map((c) => c.id)) }); },
   deselect: () => useVideo.setState({ selected: [] }),
   duplicate: duplicateSelected,
+  copy: videoCopy,
+  cut: videoCut,
+  paste: () => { videoPaste(); },
 };
 
 const motion: Commands = {
-  duplicate: () => { if (compOf(app().doc)) app().duplicateActive(); },
+  deselect: () => useMotion.getState().setSelKeys([]),
+  copy: motionCopy,
+  cut: () => { if (motionCopy()) motionRemove(); },
+  paste: motionPaste,
+  duplicate: () => { layers.duplicateLayers(); },
+  remove: motionRemove,
 };
 
 const revelado: Commands = { duplicate: () => app().duplicateActive() };
 
 export const COMMANDS: Partial<Record<WorkspaceId, Commands>> = { foto, vector, ui: uiCommands, video, motion, revelado };
 
-export const hasPaste = (ws: WorkspaceId) => (ws === "ui" ? hasUiClip() : ws === "vector" ? hasLayerClip() : ws === "foto" ? hasLayerClip() || hasClip() : false);
+export const hasPaste = (ws: WorkspaceId): boolean => {
+  if (ws === "ui") return hasUiClip();
+  if (ws === "video") return hasClipBoard();
+  if (ws === "motion") return hasMotionClip();
+  if (ws === "vector") return hasLayerClip();
+  return ws === "foto" && (hasLayerClip() || hasClip());
+};
 
 /** Ejecuta una orden en el modo que esté abierto. */
 export function run<K extends keyof Commands>(name: K, ...args: Parameters<NonNullable<Commands[K]>>) {

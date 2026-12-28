@@ -7,7 +7,7 @@
 
 ## Órdenes universales (ADR 0069)
 
-Valen en Foto, Vector y UI / Web. `⌘` es `Ctrl` en Windows y en teclados de tablet.
+Valen en Foto, Vector y UI / Web; copiar, cortar, pegar, duplicar y deseleccionar también en Video (clips) y Motion (fotogramas clave o capas animadas). `⌘` es `Ctrl` en Windows y en teclados de tablet.
 
 | Acción                             | Teclas                                                            |
 | ---------------------------------- | ----------------------------------------------------------------- |

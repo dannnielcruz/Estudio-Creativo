@@ -27,17 +27,23 @@ export function universalShortcuts(): Shortcut[] {
   add(["vector", "ui", "video"], "Selección", "Seleccionar todo", "mod+a", call("selectAll"));
   add(OBJECTS, "Selección", "Seleccionar todas las capas u objetos", "mod+alt+a", call("selectAllLayers"));
   add(["foto", "vector"], "Selección", "Deseleccionar", "mod+shift+a / mod+d", call("deselect"));
-  add(["ui", "video"], "Selección", "Deseleccionar", "mod+shift+a", call("deselect"));
+  add(["ui", "video", "motion"], "Selección", "Deseleccionar", "mod+shift+a", call("deselect"));
 
   add(OBJECTS, "Edición", "Copiar", "mod+c", call("copy"), noText);
   add(OBJECTS, "Edición", "Cortar", "mod+x", call("cut"), noText);
+  add(["video"], "Edición", "Copiar clips", "mod+c", call("copy"), noText);
+  add(["video"], "Edición", "Cortar clips", "mod+x", call("cut"), noText);
+  add(["motion"], "Edición", "Copiar fotogramas clave elegidos o la capa animada", "mod+c", call("copy"), noText);
+  add(["motion"], "Edición", "Cortar fotogramas clave o la capa", "mod+x", call("cut"), noText);
   // En Foto ⌘V llega como evento "paste" del navegador (para recibir también imágenes del sistema).
   rows.push({ ws: "foto", group: "Edición", label: "Pegar", keys: "mod+v" });
-  add(["vector", "ui"], "Edición", "Pegar", "mod+v", call("paste"));
+  add(["vector", "ui", "video", "motion"], "Edición", "Pegar (en Video y Motion, en el cabezal)", "mod+v", call("paste"));
   add([...OBJECTS, "motion", "revelado"], "Edición", "Duplicar", "mod+j", call("duplicate"));
   add(["video"], "Edición", "Duplicar (como en los demás modos)", "mod+j", call("duplicate"));
   add(["ui"], "Edición", "Duplicar (como en Figma)", "mod+d", call("duplicate"));
   add(OBJECTS, "Edición", "Borrar (en Foto, con píxeles seleccionados, borra los píxeles)", "del / backspace", call("remove"));
+
+  add(["motion"], "Edición", "Borrar fotogramas clave elegidos o la capa", "del / backspace", call("remove"));
 
   // Una fila por familia: la combinación pulsada dice qué hacer.
   add(OBJECTS, "Capas y objetos", "Agrupar / desagrupar", "mod+g / mod+shift+g", (k) => run(k.includes("shift") ? "ungroup" : "group"));

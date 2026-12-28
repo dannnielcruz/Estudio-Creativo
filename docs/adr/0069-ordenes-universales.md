@@ -19,4 +19,4 @@ Cada modo atendía el teclado por su cuenta, así que lo que funcionaba en Vecto
 
 ## Límites
 
-Video solo comparte seleccionar todo, deseleccionar y duplicar; Motion, duplicar. Copiar y pegar clips y capas animadas queda pendiente.
+Video copia, corta, pega (en el cabezal) y duplica clips. Motion copia los fotogramas clave elegidos o, sin ellos, la capa con su animación; duplicar también la conserva. Agrupar, ordenar, bloquear y flechas no aplican a clips ni a capas animadas.

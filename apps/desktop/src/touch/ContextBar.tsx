@@ -2,6 +2,7 @@ import { Icon } from "../components/Icon";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
 import { useUi } from "../uiStore";
+import { useVideo } from "../video/videoStore";
 import { useTouch } from "./touchStore";
 import { hasPaste, run, useClipTick } from "../commands/universal";
 
@@ -15,8 +16,11 @@ export function ContextBar() {
   const vSel = useVector((s) => s.sel.length);
   const uSel = useUi((s) => s.sel.length);
   useClipTick((c) => c.tick);
+  const clipSel = useVideo((s) => s.selected.length);
+  const motionSel = useApp((s) => (s.workspace === "motion" && s.doc && s.activeLayerId ? s.activeLayerId : null));
   if (!isTouch) return null;
-  const selected = (workspace === "foto" && photoSel) || (workspace === "vector" && vSel) || (workspace === "ui" && uSel);
+  const selected = (workspace === "foto" && photoSel) || (workspace === "vector" && vSel) || (workspace === "ui" && uSel) || (workspace === "video" && clipSel) || (workspace === "motion" && motionSel);
+  const objects = workspace === "foto" || workspace === "vector" || workspace === "ui";
   const acts: Act[] = [];
   if (selected) {
     acts.push(
@@ -24,12 +28,11 @@ export function ContextBar() {
       { id: "copy", label: "Copiar", icon: "copy", run: () => run("copy") },
     );
   }
-  if ((workspace === "foto" || workspace === "vector" || workspace === "ui") && hasPaste(workspace)) acts.push({ id: "paste", label: "Pegar", icon: "plus", run: () => run("paste") });
+  if (hasPaste(workspace)) acts.push({ id: "paste", label: "Pegar", icon: "plus", run: () => run("paste") });
   if (selected) {
-    acts.push(
-      { id: "group", label: "Agrupar", icon: "group", run: () => run("group") },
-      { id: "del", label: "Borrar", icon: "trash", run: () => run("remove"), danger: true },
-    );
+    if (objects) acts.push({ id: "group", label: "Agrupar", icon: "group", run: () => run("group") });
+    // En Video ya hay botones propios para borrar.
+    if (workspace !== "video") acts.push({ id: "del", label: "Borrar", icon: "trash", run: () => run("remove"), danger: true });
   }
   if (!acts.length) return null;
   return (

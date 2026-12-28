@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addRectLayer, boot, createFromHome, switchTo } from "./helpers";
+import { addRectLayer, boot, createFromHome, DOC, switchTo } from "./helpers";
 
 /** Las mismas teclas y gestos en todos los modos (ADR 0069). */
 const state = (page: Page) =>
@@ -165,4 +165,82 @@ test.describe("Órdenes universales", () => {
     expect(await nodes()).toBe(n * 2);
     expect(errors).toEqual([]);
   });
+});
+
+test("Video: copiar, cortar y pegar clips en el cabezal", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Video");
+  const clips = () =>
+    page.evaluate(() =>
+      (window as any).__studio.useApp
+        .getState()
+        .doc.timeline.tracks.flatMap((t: any) => t.clips.map((c: any) => ({ id: c.id, start: c.start, track: t.id }))),
+    );
+  await page.getByTestId("tab-titles").click();
+  await page.getByTestId("title-preset").first().click();
+  await expect.poll(async () => (await clips()).length).toBe(1);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  let now = await clips();
+  expect(now).toHaveLength(2);
+  expect(now[1].track).toBe(now[0].track);
+  expect(now[1].start).toBeGreaterThan(now[0].start);
+  await page.keyboard.press("Control+x");
+  expect(await clips()).toHaveLength(1);
+  await page.keyboard.press("Control+v");
+  now = await clips();
+  expect(now).toHaveLength(2);
+  expect(errors).toEqual([]);
+});
+
+test("Motion: copiar fotogramas clave y capas animadas", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  await addRectLayer(page);
+  await switchTo(page, "Motion");
+  await page.evaluate(() => {
+    const st = (window as any).__studio.useApp.getState();
+    st.setActive(st.doc.layers.at(-1).id);
+  });
+  const motion = () =>
+    page.evaluate(() => {
+      const d = (window as any).__studio.useApp.getState().doc;
+      const comp = d.timeline.comps.find((c: any) => c.id === d.timeline.activeComp) ?? d.timeline.comps[0];
+      return { layers: d.layers.length, xs: d.layers.map((l: any) => comp?.anims[l.id]?.tracks.x?.length ?? 0) };
+    });
+  await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    const m = (window as any).__studio.useMotion;
+    const st = (window as any).__studio.useApp.getState();
+    const id = st.activeLayerId;
+    st.commit("Clave", (d: any) => {
+      const comps = d.timeline.comps.length ? d.timeline.comps : [{ id: "c1", name: "C", fps: 30, duration: 5, anims: {} }];
+      const anim = {
+        values: {},
+        tracks: { x: [{ ...D.newKeyframe(0, 40), id: "k1" }] },
+        parentId: null,
+        pathLayerId: null,
+        autoOrient: false,
+        inT: 0,
+        outT: null,
+      };
+      return { ...d, timeline: { ...d.timeline, activeComp: comps[0].id, comps: [{ ...comps[0], anims: { [id]: anim } }] } };
+    });
+    m.getState().setSelKeys([{ layerId: id, prop: "x", id: "k1" }]);
+    m.getState().setT(1);
+  }, DOC);
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  expect((await motion()).xs).toEqual([2]);
+  await page.keyboard.press("Control+Shift+a");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await expect.poll(async () => (await motion()).layers).toBe(2);
+  expect((await motion()).xs).toEqual([2, 2]);
+  await page.keyboard.press("Control+j");
+  expect((await motion()).xs).toEqual([2, 2, 2]);
+  await page.keyboard.press("Delete");
+  expect((await motion()).layers).toBe(2);
+  expect(errors).toEqual([]);
 });

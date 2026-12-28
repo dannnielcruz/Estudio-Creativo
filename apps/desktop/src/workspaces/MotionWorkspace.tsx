@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { fpsLabel, buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer, deleteKeyframes } from "@estudio/document";
+import { fpsLabel, buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { MotionCanvas } from "../components/MotionCanvas";
@@ -84,10 +84,6 @@ export function MotionWorkspace() {
       else if (e.key === "ArrowRight") { e.preventDefault(); stepFrames(e.shiftKey ? 10 : 1); }
       else if (e.key === "Home") { e.preventDefault(); m.setPlaying(false); m.setT(0); }
       else if (e.key === "End" && c) { e.preventDefault(); m.setPlaying(false); m.setT(c.duration); }
-      else if ((e.key === "Delete" || e.key === "Backspace") && m.selKeys.length) {
-        e.preventDefault(); const refs = m.selKeys; m.setSelKeys([]);
-        st.commit("Borrar fotogramas", (d) => deleteKeyframes(d, null, refs));
-      }
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, []);

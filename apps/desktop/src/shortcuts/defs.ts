@@ -134,7 +134,6 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "motion", group: "Reproducción", label: "Fotograma anterior / siguiente", keys: "left / right" },
   { ws: "motion", group: "Reproducción", label: "10 fotogramas atrás / adelante", keys: "shift+left / shift+right" },
   { ws: "motion", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
-  { ws: "motion", group: "Animación", label: "Borrar fotogramas clave seleccionados", keys: "del" },
 
   // ---- UI / Web (Figma) ----
   ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),

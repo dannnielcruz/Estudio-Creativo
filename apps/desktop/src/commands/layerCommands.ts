@@ -5,6 +5,7 @@
 import { expandGroups, uid, type Layer, type StudioDocument } from "@estudio/document";
 import { selectedLayerIds, useApp } from "../store";
 import { useVector } from "../vectorStore";
+import { animsOf, withAnims } from "./layerClipboard";
 import { selectIds, translateLayers } from "../vectorActions";
 
 const app = () => useApp.getState();
@@ -32,6 +33,8 @@ export function duplicateLayers(ids: string[] = chosenIds(), offset = 0): string
   const doc = app().doc;
   if (!doc || !ids.length) return [];
   const made: string[] = [];
+  const renamed = new Map<string, string>();
+  const anims = animsOf(doc, ids);
   const gmap = new Map<string, string>();
   app().commit(ids.length > 1 ? "Duplicar capas" : "Duplicar capa", (d) => {
     const layers: Layer[] = [];
@@ -49,9 +52,9 @@ export function duplicateLayers(ids: string[] = chosenIds(), offset = 0): string
         groupId = gmap.get(groupId);
       }
       const copy = { ...l, id: uid("layer"), name: `${l.name} copia`, x: l.x + offset, y: l.y + offset, groupId } as Layer;
-      made.push(copy.id); layers.push(copy);
+      made.push(copy.id); renamed.set(l.id, copy.id); layers.push(copy);
     }
-    return { ...d, layers, ...(groups.length ? { groups } : {}), updatedAt: Date.now() };
+    return withAnims({ ...d, layers, ...(groups.length ? { groups } : {}), updatedAt: Date.now() }, anims, renamed);
   });
   choose(made);
   return made;

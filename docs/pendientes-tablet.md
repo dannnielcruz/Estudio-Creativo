@@ -1,6 +1,6 @@
 # Pendientes de tablet: solicitudes de Jesús (2026-12-28)
 
-Registradas, **sin implementar**. Se construyen en un PR pequeño cuando cierre la puerta de la Fase 0 (v0.1.6 probada en
+Registradas, **sin implementar**. Son solo para tablet, salvo el punto 4, que va en tablet y escritorio. Se construyen en un PR pequeño cuando cierre la puerta de la Fase 0 (v0.1.6 probada en
 Mac y Windows, y `main` en verde). Revisado contra `main` 79d0ed6.
 
 ## 1. Anclar los paneles izquierdo y derecho, cada uno por separado (todos los modos)
@@ -22,7 +22,8 @@ Revisar contra lo que entre a `main`.
 - DeX: mismo control, claro y oscuro.
 - Pruebas: E2E de tablet (anclar, tocar lienzo, recargar) y capturas en ambos temas.
 
-Propuesta: valor inicial = anclado en ambos lados, porque es lo que Dani pidió para la v0.1.6.
+Propuesta: valor inicial = anclado en ambos lados, porque es lo que Dani pidió para la v0.1.6. «Desanclado» = el cajón
+que se cierra solo de la v0.1.5, ya que el PR #154 cambia el comportamiento actual.
 
 ## 2. Vector: editar el relleno de una forma ya creada
 
@@ -47,3 +48,29 @@ Fuera de este pedido: las formas creadas en **Foto** solo tienen relleno sólido
   el archivo es de una versión más nueva en lugar de perder el tamaño.
 - Tocar: `types.ts`, `vector.ts` (geometría), `project/check.ts` (hoy descartaría el campo), el panel y la exportación
   CSS (`ui/css.ts`, remapear paradas). Canvas, SVG, PDF y Lottie usan `gradientGeometry`; verificar cada uno.
+
+El control de tamaño se muestra en tablet, como se pidió; escritorio respeta el valor guardado.
+
+## 4. Vector: opacidad por color del degradado (tablet y escritorio)
+
+**Falta en Vector.** El lienzo ya dibuja un color `#rrggbbaa` y el archivo lo acepta, pero el panel no deja elegirlo
+(`ColorControl` sin `alpha`). UI/Web sí tiene alfa en sus paradas.
+
+**Estado de las salidas con una parada transparente (revisado en `main` 79d0ed6):**
+
+| Salida                       | Hoy                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Lienzo, PNG y demás imágenes | Usan el color tal cual; falta prueba de píxeles                                                        |
+| `.estudio`                   | Lo conserva                                                                                            |
+| CSS (UI/Web)                 | Lo conserva                                                                                            |
+| SVG, lineal y radial         | Sale como `stop-color="#rrggbbaa"`; cambiar a `stop-opacity` por compatibilidad                        |
+| SVG, cónico                  | No interpola el alfa entre paradas                                                                     |
+| PDF                          | **Pierde la transparencia**; requiere máscara suave (`SMask`)                                          |
+| Lottie                       | **Sale negro** (`parseHexColor` no lee 8 dígitos; visto en el código) y no escribe paradas de opacidad |
+| Importar SVG                 | **Ignora `stop-opacity`**                                                                              |
+
+**Propuesta:** guardar el alfa dentro del color de cada parada (`#rrggbbaa`). No necesita migración y los proyectos
+actuales se ven igual. Se hace junto con el tamaño (punto 3), con una sola subida del formato (v41) por el campo
+`scale`. Control de opacidad por parada en el panel, con vista previa y un solo paso de deshacer. Corregir las salidas
+de la tabla, con una prueba por cada una. El PDF cónico y el borde con degradado seguirán saliendo en color sólido, como
+hoy.

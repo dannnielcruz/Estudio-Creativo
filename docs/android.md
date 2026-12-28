@@ -32,7 +32,6 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 
 - Sin cuentas de nube por OAuth (el navegador por bucle local no existe en Android): abre y guarda con el selector de archivos del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app.
 - Las llaves de IA se guardan solo mientras la app está abierta.
-- Abrir un `.estudio` desde el explorador con un toque no está conectado todavía.
 - Motion y Video no tienen gestos propios en la línea de tiempo (sí el lápiz y el dedo como puntero).
 
 ## Actualizaciones automáticas ([ADR 0058](adr/0058-actualizacion-automatica-android.md))
@@ -48,3 +47,7 @@ Si los instaladores de Mac y Windows ya se publicaron y solo falló el APK, lanz
 **Una sola vez (Dani):** crear la llave con `bash scripts/android/make-keystore.sh` (necesita Java; deja `~/estudio-android-firma/secretos.txt`) y pegar sus 4 líneas como secretos del repositorio (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. **Guarda copia del `.jks` y las contraseñas**: sin ellas no hay actualizaciones. Usa la variable `RELEASES_REPO` y el token `RELEASES_REPO_TOKEN` ya configurados para Mac y Windows.
 
 **Primera vez:** el APK de depuración (llave distinta) no puede actualizarse a uno firmado: desinstálalo e instala el primero firmado (exporta antes tus proyectos). Desde entonces, todo es automático.
+
+## Abrir archivos desde otras apps
+
+En «Abrir con» y «Compartir», la app aparece para proyectos `.estudio`, imágenes, PSD, RAW, SVG, video y audio. El archivo se copia a la app y se abre como proyecto nuevo (guardar no modifica el original). La lista está en `apps/desktop/file-types.json`; ver [docs/desktop/abrir-con.md](desktop/abrir-con.md).

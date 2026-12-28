@@ -31,7 +31,7 @@ mod android_update;
 mod windows;
 mod webcrash;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "android"))]
 use tauri::RunEvent;
 use tauri::Manager;
 
@@ -40,13 +40,13 @@ pub fn run() {
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
 
-    // Instancia única: un segundo arranque (p. ej. doble clic en otro .estudio) entrega sus
+    // Instancia única: un segundo arranque (p. ej. doble clic en otro archivo) entrega sus
     // argumentos a la ventana ya abierta y termina.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let cwd = std::path::PathBuf::from(cwd);
-            opener::deliver(app, opener::project_paths(&argv, Some(&cwd)));
+            opener::deliver(app, opener::openable_paths(&argv, Some(&cwd)));
             opener::focus_main(app);
         }));
     }
@@ -177,10 +177,13 @@ pub fn run() {
             app.manage(publish::init(app.handle())?);
             // Tras actualizar: vuelve a permitir el archivo del proyecto que estaba abierto.
             update_prep::restore_paths(app.handle());
+            // Copias de archivos abiertos la vez anterior.
+            #[cfg(target_os = "android")]
+            let _ = opener::incoming("clean", None);
             // Windows/Linux: el archivo llega como argumento al arrancar.
             let args: Vec<String> = std::env::args().skip(1).collect();
             let cwd = std::env::current_dir().ok();
-            opener::deliver(app.handle(), opener::project_paths(&args, cwd.as_deref()));
+            opener::deliver(app.handle(), opener::openable_paths(&args, cwd.as_deref()));
 
             // Búsqueda silenciosa de actualizaciones poco después de abrir (en Android actualiza la tienda o el APK).
             #[cfg(desktop)]
@@ -203,9 +206,14 @@ pub fn run() {
             let paths: Vec<std::path::PathBuf> = urls
                 .iter()
                 .filter_map(|u| u.to_file_path().ok())
-                .filter(|p| opener::is_project_path(p) && p.is_file())
+                .filter(|p| opener::is_supported_path(p) && p.is_file())
                 .collect();
             opener::deliver(_handle, paths);
+        }
+        // Android: "Abrir con" y "Compartir", al arrancar o con la app ya abierta.
+        #[cfg(target_os = "android")]
+        if let RunEvent::Opened { urls } = &_event {
+            opener::deliver_uris(_handle, urls.iter().map(|u| u.to_string()).collect());
         }
         let _ = (&_handle, &_event);
     });

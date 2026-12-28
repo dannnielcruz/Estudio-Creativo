@@ -280,6 +280,13 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
         throw `comando no simulado: ${cmd}`;
       };
 
+      const callbacks: ((e: unknown) => void)[] = [];
+      const listeners = new Map<string, number>();
+      /** El sistema entrega archivos con la app ya abierta. */
+      w.__openFromSystem = (paths: string[]) => {
+        (w.__opens ??= []).push(...paths);
+        callbacks[listeners.get("open-files")!]?.({ event: "open-files", payload: null });
+      };
       const insideRoot = (p: string) => folders.some((f: MockFolder) => p === f.path || p.startsWith(f.path + "/"));
       const invoke = async (cmd: string, args: any, opts?: { headers?: Record<string, string> }) => {
         w.__fs.calls.push(cmd);
@@ -390,8 +397,9 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
           }
           case "system_fonts":
             return ["Zapfino Test Sans", "Ábaco Display"];
+          // Archivos que entrega el sistema (simula src-tauri/src/opener.rs): `__opens` es la cola pendiente.
           case "take_pending_opens":
-            return [];
+            return (w.__opens ??= []).splice(0);
           // Tableta gráfica por red (simula src-tauri/src/pen_net.rs).
           case "pen_net_listen":
             return { port: 50123, code: "482913", addrs: ["192.168.1.20:50123"] };
@@ -402,6 +410,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
           case "pen_net_stop":
             return null;
           case "plugin:event|listen":
+            listeners.set(args.event, args.handler);
             return 1;
           case "plugin:event|unlisten":
             return null;
@@ -426,7 +435,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       };
       w.__TAURI_INTERNALS__ = {
         invoke,
-        transformCallback: () => 1,
+        transformCallback: (cb: (e: unknown) => void) => callbacks.push(cb) - 1,
         convertFileSrc: (p: string) => p,
         metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
       };

@@ -226,13 +226,13 @@ export function dropLayer(dragId: string, targetId: string, copy: boolean) {
 
 // ---------- SVG ----------
 
-export async function importSvgFile(file: File) {
+export async function importSvgFile(file: File, o: { asNew?: boolean } = {}) {
   const app = useApp.getState();
   try {
     const text = await file.text();
     const imp = parseSvg(text);
     if (!imp.layers.length) return app.toast("El SVG no tiene formas que se puedan editar.", "error");
-    if (!app.doc) {
+    if (!app.doc || o.asNew) {
       app.newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: Math.max(16, imp.width), height: Math.max(16, imp.height), background: null }, "vector");
     }
     const st = useApp.getState(), v = useVector.getState();

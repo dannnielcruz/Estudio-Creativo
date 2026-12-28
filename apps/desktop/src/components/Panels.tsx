@@ -6,8 +6,9 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, defaultRepeater, duplicateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
+import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
+import { deleteLayers, duplicateLayers, reorderLayers } from "../commands/layerCommands";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
 import { Icon } from "./Icon";
 import { BrandDots } from "./BrandDots";
@@ -114,7 +115,7 @@ export function RepeaterSection({ l }: { l: Layer }) {
 
 export function LayersPanel() {
   const editTarget = useApp((st) => st.editTarget);
-  const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, duplicateActive, deleteActive, moveActive, commit } = useApp();
+  const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const [gsel, setGsel] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -168,10 +169,10 @@ export function LayersPanel() {
       <button className="icon-btn sm" onClick={addPaintLayer} title="Nueva capa"><Icon name="plus" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.length} onClick={groupSelectedLayers} title="Agrupar capas (Ctrl/⌘ G)" data-testid="layers-group"><Icon name="group" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.some((id) => doc.layers.find((l) => l.id === id)?.groupId)} onClick={ungroupSelectedLayers} title="Desagrupar (Ctrl/⌘ ⇧ G)" data-testid="layers-ungroup"><Icon name="ungroup" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={duplicateActive} title="Duplicar"><Icon name="copy" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(1)} title="Subir"><Icon name="up" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(-1)} title="Bajar"><Icon name="down" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={deleteActive} title="Eliminar"><Icon name="trash" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => duplicateLayers(selIds)} title="Duplicar"><Icon name="copy" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => (selIds.length > 1 ? reorderLayers(1) : moveActive(1))} title="Subir"><Icon name="up" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => (selIds.length > 1 ? reorderLayers(-1) : moveActive(-1))} title="Bajar"><Icon name="down" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => (selIds.length > 1 ? deleteLayers(selIds) : deleteActive())} title="Eliminar"><Icon name="trash" size={16} /></button>
     </>}>
       {gActive && (
         <div className="layer-controls" data-testid="group-controls">
@@ -193,7 +194,7 @@ export function LayersPanel() {
           </select>
           <label className="opt">Opacidad
             <input type="range" min={0} max={100} value={Math.round(active.opacity * 100)}
-              onChange={(e) => patchLayer(active.id, { opacity: +e.target.value / 100 }, "Opacidad", true)}
+              onChange={(e) => (selIds.length > 1 ? useApp.getState().preview((d) => selIds.reduce((acc, id) => updateLayer(acc, id, { opacity: +e.target.value / 100 }), d)) : patchLayer(active.id, { opacity: +e.target.value / 100 }, "Opacidad", true))}
               onPointerUp={() => useApp.getState().endPreview("Opacidad")} />
             <b>{Math.round(active.opacity * 100)}%</b>
           </label>

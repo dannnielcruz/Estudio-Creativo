@@ -29,7 +29,7 @@ import { Rulers, GuideLines, RULER } from "./Rulers";
 import { guideTargets } from "@estudio/document";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
-import { boxOf, deleteSelection, nudge, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection, groupSelection, ungroupSelection } from "../vectorActions";
+import { boxOf, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection } from "../vectorActions";
 import { typing } from "../shortcuts/keys";
 
 type Pt = { x: number; y: number };
@@ -195,16 +195,7 @@ export function VectorCanvas() {
         if (e.key === "Escape") { e.preventDefault(); vs.draft.length >= 2 ? finishDraft(false) : vs.setDraft(null); return; }
         if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); const n = vs.draft.slice(0, -1); vs.setDraft(n.length ? n : null); return; }
       }
-      if (mod && e.key.toLowerCase() === "a" && st.doc) { e.preventDefault(); selectIds(st.doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id)); return; }
-      if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); selectIds([]); return; }
-      if (mod && e.key.toLowerCase() === "g") { e.preventDefault(); e.shiftKey ? ungroupSelection() : groupSelection(); return; }
-      if (mod && e.key.toLowerCase() === "j") { e.preventDefault(); duplicateSelection(); return; }
-      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelection(); return; }
       if (e.key === "Escape") { vs.setNodes([]); selectIds([]); return; }
-      if (e.key.startsWith("Arrow") && vs.sel.length && !mod) {
-        e.preventDefault(); const k = e.shiftKey ? 10 : 1;
-        nudge(e.key === "ArrowLeft" ? -k : e.key === "ArrowRight" ? k : 0, e.key === "ArrowUp" ? -k : e.key === "ArrowDown" ? k : 0); return;
-      }
       if (mod) return;
       if (e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); st.setTool("builder"); return; }
       if (e.shiftKey && e.key.toLowerCase() === "i") { e.preventDefault(); st.setTool("ruler"); return; }

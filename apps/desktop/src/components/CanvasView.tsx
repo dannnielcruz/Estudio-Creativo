@@ -8,8 +8,10 @@ import {
   addAsset, addLayer, newShapeLayer, newTextLayer, normalizeRect, updateLayer, cropDocument, straightenLayers, type StudioDocument,
   type RasterLayer,
 } from "@estudio/document";
+import { useMods } from "../touch/modifiers";
 import { useApp, selectedLayerIds, type Rect } from "../store";
-import { addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect, guideTargets, snapGuidePos } from "@estudio/document";
+import { duplicateLayers } from "../commands/layerCommands";
+import { expandGroups, addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect, guideTargets, snapGuidePos } from "@estudio/document";
 import { Rulers, GuideLines } from "./Rulers";
 import { snapDoc } from "../guideStore";
 import { MeasureOverlay } from "./MeasureOverlay";
@@ -55,7 +57,8 @@ type Drag =
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
   | { kind: "measure" }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
-  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean; extra?: { id: string; ox: number; oy: number }[] }
+  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean; extra?: { id: string; ox: number; oy: number }[]; dropOnClick?: string[] }
+  | { kind: "layerbox"; x0: number; y0: number; base: string[]; moved: boolean }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
   | { kind: "lasso"; pts: { x: number; y: number }[]; base: Mask | null; mode: MaskMode }
   | { kind: "crop"; x0: number; y0: number }
@@ -109,6 +112,7 @@ export function CanvasView() {
   const [, force] = useState(0);
   // Enderezar al recortar: el giro se previsualiza con la rotación no destructiva y se confirma al aplicar el recorte.
   const [cropAngle, setCropAngleState] = useState(0);
+  const [layerBox, setLayerBox] = useState<Rect | null>(null);
   const cropStart = useRef<StudioDocument | null>(null);
   const cropNow = useApp((a) => a.cropRect);
   useEffect(() => {
@@ -420,19 +424,47 @@ export function CanvasView() {
       zoomAt(e.altKey ? 1 / 1.5 : 1.5, q.x, q.y); return;
     }
     if (tool === "move") {
+      // Varias capas como en Photoshop: Mayús + clic (o ⌘/Ctrl + Mayús + clic) suma o quita; ⌘/Ctrl + clic elige la de debajo del puntero.
+      const mod = e.metaKey || e.ctrlKey;
+      const additive = e.shiftKey || (mod && useMods.getState().active.some((m) => m.id === "multi"));
       let id = st.activeLayerId;
-      if (o.autoSelect || !id) { const hit = pickLayer(st.doc!, p.x, p.y); if (hit) { id = hit; if (!selectedLayerIds(st).includes(hit)) st.setActive(hit); else useApp.setState({ activeLayerId: hit }); } }
+      let dropOnClick: string[] | null = null;
+      if (o.autoSelect || mod || additive || !id) {
+        const hit = pickLayer(st.doc!, p.x, p.y);
+        if (hit) {
+          id = hit;
+          const group = expandGroups(st.doc!, [hit]);
+          const cur = selectedLayerIds(st);
+          if (additive) {
+            // Si ya estaba elegida se quita al soltar; arrastrando, en cambio, mueve todo en línea recta.
+            if (cur.includes(hit)) { dropOnClick = group; useApp.setState({ activeLayerId: hit }); }
+            else st.setLayerSel([...cur.filter((x) => !group.includes(x)), ...group.filter((x) => x !== hit), hit]);
+          } else if (!cur.includes(hit)) st.setActive(hit);
+          else useApp.setState({ activeLayerId: hit });
+        } else if (o.autoSelect || mod || additive) {
+          // Arrastrar desde un hueco dibuja un recuadro que elige las capas que toca.
+          drag.current = { kind: "layerbox", x0: p.x, y0: p.y, base: additive ? selectedLayerIds(st) : [], moved: false };
+          return;
+        }
+      }
       let l = st.doc!.layers.find((x) => x.id === id);
       if (!l) return;
       if (l.locked) { st.toast("La capa está bloqueada.", "error"); return; }
-      // Alt/Opción + arrastrar: se duplica la capa y se mueve la copia (como en Photoshop).
-      if (e.altKey) { st.setActive(l.id); useApp.getState().duplicateActive(); const s2 = useApp.getState(); l = s2.doc!.layers.find((x) => x.id === s2.activeLayerId) ?? l; }
+      // Alt/Opción + arrastrar: se duplica lo elegido y se mueven las copias (como en Photoshop).
+      if (e.altKey) {
+        const cur = selectedLayerIds(useApp.getState());
+        const from = cur.includes(l.id) ? cur : [l.id];
+        const at = useApp.getState().doc!.layers.filter((x) => from.includes(x.id)).findIndex((x) => x.id === l!.id);
+        const made = duplicateLayers(from);
+        const copy = useApp.getState().doc!.layers.find((x) => x.id === made[at]);
+        if (copy) { l = copy; useApp.setState({ activeLayerId: copy.id }); }
+      }
       // Varias capas elegidas, o capas de un grupo: se mueven juntas.
       const st2 = useApp.getState(); const dd = st2.doc!;
-      const chosen = e.altKey ? [l.id] : selectedLayerIds(st2).includes(l.id) ? selectedLayerIds(st2) : [l.id];
+      const chosen = selectedLayerIds(st2).includes(l.id) ? selectedLayerIds(st2) : [l.id];
       const gids = new Set(chosen.map((cid) => dd.layers.find((x) => x.id === cid)?.groupId).filter(Boolean));
       const extra = dd.layers.filter((x) => x.id !== l.id && !x.locked && (chosen.includes(x.id) || (!!x.groupId && gids.has(x.groupId)))).map((x) => ({ id: x.id, ox: x.x, oy: x.y }));
-      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false, ...(extra.length ? { extra } : {}) };
+      drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false, ...(extra.length ? { extra } : {}), ...(dropOnClick ? { dropOnClick } : {}) };
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);
       drag.current = { kind: "marquee", x0: p.x, y0: p.y, base: mode === "replace" ? null : currentMask(), mode };
@@ -524,7 +556,17 @@ export function CanvasView() {
     else if (d.kind === "textbox") {
       if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 5) return;
       d.moved = true; useTextEdit.setState({ draft: { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y } });
+    } else if (d.kind === "layerbox") {
+      if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) * view.zoom < 4) return;
+      d.moved = true;
+      const r = normalizeRect(d.x0, d.y0, p.x, p.y);
+      setLayerBox(r);
+      const touched = st.doc!.layers.filter((l) => l.visible && !l.locked && (() => { const b = layerBounds(l); return b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y; })()).map((l) => l.id);
+      const ids = [...new Set([...d.base, ...expandGroups(st.doc!, touched)])];
+      if (ids.length) st.setLayerSel(ids); else st.setActive(null);
     } else if (d.kind === "move") {
+      // Un clic que tiembla no mueve nada: así Mayús + clic sobre una capa elegida la quita.
+      if (d.dropOnClick && !d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) * view.zoom < 4) return;
       viewport.current!.dataset.lift = "";
       let mdx = p.x - d.sx, mdy = p.y - d.sy;
       if (e.shiftKey) [mdx, mdy] = snap45(mdx, mdy);
@@ -600,7 +642,18 @@ export function CanvasView() {
       const defaults = { color: st.fg, fontFamily: o.fontFamily, fontSize: o.fontSize, bold: o.bold, italic: o.italic };
       if (d.moved && dr && Math.abs(dr.x1 - dr.x0) >= MIN_BOX) beginTextAt(Math.min(dr.x0, dr.x1), Math.min(dr.y0, dr.y1), defaults, Math.abs(dr.x1 - dr.x0));
       else beginTextAt(d.x0, d.y0 - o.fontSize * 0.6, defaults);
-    } else if (d.kind === "move") { snapLines.current = { x: null, y: null }; force((n) => n + 1); if (d.moved) st.endPreview("Mover"); }
+    } else if (d.kind === "layerbox") {
+      setLayerBox(null);
+      // Un clic en el hueco, sin arrastrar, deselecciona.
+      if (!d.moved && !d.base.length) st.setActive(null);
+    } else if (d.kind === "move") {
+      snapLines.current = { x: null, y: null }; force((n) => n + 1);
+      if (d.moved) st.endPreview("Mover");
+      else if (d.dropOnClick) {
+        const rest = selectedLayerIds(st).filter((x) => !d.dropOnClick!.includes(x));
+        if (rest.length) st.setLayerSel(rest); else st.setActive(null);
+      }
+    }
     else if (d.kind === "shape") {
       const lay = st.doc!.layers.find((l) => l.id === d.id) as any;
       if (lay && Math.abs(lay.width) < 3 && Math.abs(lay.height) < 3) st.patchLayer(d.id, { width: 240, height: lay.shape === "line" ? 0 : 160 } as any, "Forma", true);
@@ -695,6 +748,8 @@ export function CanvasView() {
         {(s.proofCmyk || doc.colorMode === "cmyk") && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
         {s.selMask && <SelectionShape mask={s.selMask} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
+          {tool === "move" && selectedLayerIds(s).length > 1 && doc.layers.filter((l) => l.id !== s.activeLayerId && selectedLayerIds(s).includes(l.id)).map((l) => { const b = layerBounds(l); return <rect key={l.id} x={b.x} y={b.y} width={b.width} height={b.height} className="bounds" data-testid="bounds-extra" vectorEffect="non-scaling-stroke" />; })}
+          {layerBox && <rect x={layerBox.x} y={layerBox.y} width={layerBox.width} height={layerBox.height} className="bounds" data-testid="layer-box" vectorEffect="non-scaling-stroke" />}
           {ab && <rect x={ab.x} y={ab.y} width={ab.width} height={ab.height} className="bounds" vectorEffect="non-scaling-stroke"
             transform={(activeLayer?.kind === "text" || activeLayer?.kind === "raster") && activeLayer.rotation ? `rotate(${activeLayer.rotation} ${ab.x + ab.width / 2} ${ab.y + ab.height / 2})` : undefined} />}
           {s.gridSize > 0 && s.gridSize * view.zoom >= 4 && (<>

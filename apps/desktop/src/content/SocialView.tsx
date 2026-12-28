@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { NumberInput } from "../components/NumberInput";
 import {
   GALLERY_TEMPLATES, PLATFORMS, SOCIAL_FORMATS, TEMPLATE_CATEGORIES, addTemplateArtboard, brandOf, brandRoles, buildTemplate, carouselOfSlide, contentOf, createDocument,
   duplicateArtboard, formatById, formatsOf, layersInArtboard, newRasterLayer, planBatchExport, removeArtboardWithLayers, resizeToFormats,
@@ -153,8 +154,8 @@ function TextEditor({ doc, ab }: { doc: StudioDocument; ab: Artboard }) {
             <textarea rows={l.text.includes("\n") || l.text.length > 28 ? 3 : 1} value={l.text} data-testid="text-field" aria-label={l.name}
               onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onBlur={() => endPreview("Editar texto")} /></label>
           <div className="ct-text-tools">
-            <label className="opt" title="Tamaño"><Icon name="text" size={14} /><input type="number" min={8} max={1000} value={Math.round(l.fontSize)} aria-label={`Tamaño de ${l.name}`}
-              onChange={(e) => commit("Tamaño de texto", (d) => updateLayer(d, l.id, { fontSize: Math.max(8, Math.min(1000, +e.target.value || 8)) } as never))} /></label>
+            <label className="opt" title="Tamaño"><Icon name="text" size={14} /><NumberInput min={8} max={1000} value={Math.round(l.fontSize)} aria-label={`Tamaño de ${l.name}`}
+              onValue={(fontSize) => commit("Tamaño de texto", (d) => updateLayer(d, l.id, { fontSize } as never))} /></label>
             <ColorControl label={`Color de ${l.name}`} value={/^#[0-9a-f]{6}$/i.test(l.color) ? l.color : "#000000"} onChange={(c) => preview((d) => updateLayer(d, l.id, { color: c } as never))} onCommit={() => endPreview("Color de texto")} />
             {Object.entries(roles).slice(0, 5).map(([r, c]) => <button key={r} className="ct-dot" style={{ background: c }} aria-label={`Color de marca ${r}`} title={`Color de marca: ${r}`}
               onClick={() => commit("Color de marca", (d) => updateLayer(d, l.id, { color: c } as never))} />)}

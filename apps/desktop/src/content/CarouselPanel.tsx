@@ -3,6 +3,7 @@ import {
   createCarousel, defaultParagraphStyles, formatById, layersInArtboard, paragraphStylesOf, parseHashtags, platformLabel, removeCarouselMaster, removeSpanElement, setCarouselText,
   setLayerSpan, setSlideAlt, setSlideMaster, spanLayers, textLayersIn, updateLayer, type Artboard, type Carousel, type SpanKind, type StudioDocument,
 } from "@estudio/document";
+import { NumberInput } from "../components/NumberInput";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
 import { Section } from "../components/Panels";
@@ -151,7 +152,7 @@ export function CarouselPanel({ doc, ab }: { doc: StudioDocument; ab: Artboard }
         )}
         <div className={car ? "ct-new" : undefined}>
           {car && <h4>Crear otro carrusel</h4>}
-          <label className="ct-field"><span>Láminas</span><input type="number" min={2} max={MAX_SLIDES} value={ui.slides} aria-label="Número de láminas" onChange={(e) => ui.set({ slides: Math.max(2, Math.min(MAX_SLIDES, +e.target.value || 2)) })} /></label>
+          <label className="ct-field"><span>Láminas</span><NumberInput min={2} max={MAX_SLIDES} aria-label="Número de láminas" value={ui.slides} onValue={(slides) => ui.set({ slides: Math.round(slides) })} /></label>
           <label className="ct-area"><span>Red y tamaño</span><select value={ui.carouselFormat} aria-label="Formato del carrusel" onChange={(e) => ui.set({ carouselFormat: e.target.value })}>
             {["ig-carousel", "ig-square", "li-post", "pin"].map((id) => <option key={id} value={id}>{platformLabel(formatById(id)!.platform)} · {formatById(id)!.width}×{formatById(id)!.height}</option>)}</select></label>
           <button className="btn ct-wide" data-testid="make-carousel" onClick={create}>{car ? "Crear otro carrusel" : "Crear carrusel"}</button>

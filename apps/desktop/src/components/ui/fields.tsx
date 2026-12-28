@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { NumberInput } from "../NumberInput";
 import { useApp } from "../../store";
 import { endPreviewUi } from "../../uiActions";
 import { ColorControl } from "../../color";
@@ -16,16 +17,11 @@ export function NumField({ label, value, onLive, min, max, step = 1, suffix, dis
   label?: React.ReactNode; value: number; onLive(v: number): void; min?: number; max?: number; step?: number; suffix?: string; disabled?: boolean; width?: number; title?: string; testid?: string;
 }) {
   const { live, end } = useLive("Editar");
-  const [text, setText] = useState<string | null>(null);
-  const shown = text ?? String(Math.round(value * 100) / 100);
   return (
     <label className="num" title={title} style={width ? { width } : undefined}>
       {label !== undefined && <span>{label}</span>}
-      <input type="number" value={shown} min={min} max={max} step={step} disabled={disabled} data-testid={testid}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => { setText(e.target.value); const v = parseFloat(e.target.value); if (Number.isFinite(v)) live(() => onLive(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v)))); }}
-        onBlur={() => { setText(null); end(); }}
-        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); e.stopPropagation(); }} />
+      <NumberInput value={Math.round(value * 100) / 100} min={min} max={max} step={step} disabled={disabled} data-testid={testid}
+        onValue={(v) => live(() => onLive(v))} onFocus={(e) => e.target.select()} onBlur={end} onKeyDown={(e) => e.stopPropagation()} />
       {suffix && <em>{suffix}</em>}
     </label>
   );

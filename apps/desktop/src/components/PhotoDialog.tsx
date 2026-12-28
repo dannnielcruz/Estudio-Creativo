@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NumberInput } from "./NumberInput";
 import { useApp } from "../store";
 import { modifySelection } from "../selectionOps";
 import { vectorizeActive } from "../traceOps";
@@ -62,33 +63,33 @@ export function PhotoDialog() {
         {kind === "exportWeb" && (<div className="photo-fields">
           <label className="opt">Formato<select data-testid="web-format" value={webFmt} onChange={(e) => setWebFmt(e.target.value as WebFormat)}><option value="webp">WebP (el más ligero)</option><option value="jpg">JPG</option><option value="png">PNG (sin pérdida)</option></select></label>
           <label className="opt">Calidad ({webQ})<input data-testid="web-quality" type="range" min={1} max={100} value={webQ} disabled={webFmt === "png"} onChange={(e) => setWebQ(+e.target.value)} /></label>
-          <label className="opt">Escala (%)<input data-testid="web-scale" type="number" min={10} max={400} value={webScale} onChange={(e) => setWebScale(+e.target.value)} /></label>
+          <label className="opt">Escala (%)<NumberInput data-testid="web-scale" min={10} max={400} value={webScale} onValue={setWebScale} /></label>
           <p className="hint" data-testid="web-size">Saldrá de {outputSize(doc.width, doc.height, webScale).w} × {outputSize(doc.width, doc.height, webScale).h} px. Con calidad 80 a 85 casi no se nota la diferencia y el archivo pesa mucho menos. En UI/Web exporta la pantalla seleccionada.</p>
         </div>)}
         {kind === "printPdf" && (<div className="photo-fields">
-          <label className="opt">Sangrado (mm)<input data-testid="pdf-bleed" type="number" min={0} max={MAX_BLEED_MM} step={0.5} value={bleed} onChange={(e) => setBleed(+e.target.value)} /></label>
+          <label className="opt">Sangrado (mm)<NumberInput data-testid="pdf-bleed" min={0} max={MAX_BLEED_MM} step={0.5} value={bleed} onValue={setBleed} /></label>
           <label className="opt"><input data-testid="pdf-marks" type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> Marcas de corte</label>
           <p className="hint">El sangrado prolonga los bordes de la imagen hacia fuera para que el corte no deje filos blancos; la mayoría de las imprentas piden 3 mm. Las marcas se dibujan fuera del sangrado y marcan el tamaño final (TrimBox). Si tu diseño tiene contenido más allá del lienzo, amplía antes el lienzo.</p>
         </div>)}
         {kind === "transform" && (<div className="photo-fields">
-          <label className="opt">Ancho (%)<input data-testid="tf-scale" type="number" min={1} max={2000} value={scale} onChange={(e) => { setScale(+e.target.value); if (tfLock) setScaleH(+e.target.value); }} /></label>
+          <label className="opt">Ancho (%)<NumberInput data-testid="tf-scale" min={1} max={2000} value={scale} onValue={(n) => { setScale(n); if (tfLock) setScaleH(n); }} /></label>
           <label className="opt"><input data-testid="tf-lock" type="checkbox" checked={tfLock} onChange={(e) => { setTfLock(e.target.checked); if (e.target.checked) setScaleH(scale); }} /> Mantener proporción</label>
-          <label className="opt">Alto (%)<input data-testid="tf-scale-h" type="number" min={1} max={2000} value={tfLock ? scale : scaleH} disabled={tfLock} onChange={(e) => setScaleH(+e.target.value)} /></label>
-          <label className="opt">Ángulo (°)<input data-testid="tf-angle" type="number" min={-360} max={360} value={angle} onChange={(e) => setAngle(+e.target.value)} /></label>
+          <label className="opt">Alto (%)<NumberInput data-testid="tf-scale-h" min={1} max={2000} disabled={tfLock} value={tfLock ? scale : scaleH} onValue={setScaleH} /></label>
+          <label className="opt">Ángulo (°)<NumberInput data-testid="tf-angle" min={-360} max={360} value={angle} onValue={setAngle} /></label>
           <p className="hint">Se aplica a la capa de pintura activa, desde su centro. Desmarca «Mantener proporción» para estirar. Para hacerlo con el ratón usa Imagen › Transformación libre (Ctrl/⌘ T). Los píxeles se remuestrean.</p>
         </div>)}
         {kind === "vectorize" && (<div className="photo-fields">
-          <label className="opt">Colores<input data-testid="vec-colors" type="number" min={2} max={24} value={colors} onChange={(e) => setColors(+e.target.value)} /></label>
-          <label className="opt">Detalle (px del lado largo)<input data-testid="vec-detail" type="number" min={200} max={2000} step={100} value={detail} onChange={(e) => setDetail(+e.target.value)} /></label>
+          <label className="opt">Colores<NumberInput data-testid="vec-colors" min={2} max={24} value={colors} onValue={setColors} /></label>
+          <label className="opt">Detalle (px del lado largo)<NumberInput data-testid="vec-detail" min={200} max={2000} step={100} value={detail} onValue={setDetail} /></label>
           <p className="hint">Crea una capa de trazado por color, agrupadas encima de la original, que queda oculta. Funciona mejor con logotipos, ilustraciones y firmas; en fotos usa pocos colores. Se hace en tu equipo, sin internet.</p>
         </div>)}
         {sel && (<div className="photo-fields">
-          <label className="opt">Píxeles<input data-testid="sel-px" type="number" min={1} max={500} value={px} onChange={(e) => setPx(+e.target.value)} /></label>
+          <label className="opt">Píxeles<NumberInput data-testid="sel-px" min={1} max={500} value={px} onValue={setPx} /></label>
           <p className="hint">{kind === "selFeather" ? "El borde de la selección se difumina en ese radio." : "Cambia el contorno de la selección actual."}</p>
         </div>)}
         {!sel && kind !== "transform" && kind !== "vectorize" && kind !== "printPdf" && kind !== "exportWeb" && (<div className="photo-fields">
-          <label className="opt">Ancho (px)<input data-testid="size-w" type="number" min={1} max={16384} value={w} onChange={(e) => editW(+e.target.value)} /></label>
-          <label className="opt">Alto (px)<input data-testid="size-h" type="number" min={1} max={16384} value={h} onChange={(e) => editH(+e.target.value)} /></label>
+          <label className="opt">Ancho (px)<NumberInput data-testid="size-w" min={1} max={16384} value={w} onValue={editW} /></label>
+          <label className="opt">Alto (px)<NumberInput data-testid="size-h" min={1} max={16384} value={h} onValue={editH} /></label>
           {kind === "imageSize" && <label className="opt"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> Mantener proporción</label>}
           {kind === "imageSize" && <p className="hint">Escala todo el contenido en proporción. No pierde los píxeles originales.</p>}
           {kind === "canvasSize" && (<>

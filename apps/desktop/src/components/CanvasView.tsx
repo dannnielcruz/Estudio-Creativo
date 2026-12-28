@@ -1,4 +1,5 @@
 import { viewDelta, viewPoint } from "../viewRotate";
+import { NumberInput } from "./NumberInput";
 import { RotationChip } from "./RotationChip";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { wheelDelta, zoomFactor } from "../wheel";
@@ -750,7 +751,7 @@ export function CanvasView() {
       {tool === "crop" && crop && crop.width > 3 && (
         <div className="crop-actions" onPointerDown={(e) => e.stopPropagation()}>
           <label className="opt" title="Gira el contenido para enderezar el horizonte (−45° a 45°)">Enderezar
-            <input type="number" min={-45} max={45} step={0.5} value={cropAngle} data-testid="crop-angle" onChange={(e) => previewAngle(+e.target.value)} />°
+            <NumberInput min={-45} max={45} step={0.5} data-testid="crop-angle" value={cropAngle} onValue={previewAngle} />°
           </label>
           <button className="btn primary" onClick={applyCrop}>Aplicar recorte ↵</button>
           <button className="btn" onClick={() => s.setCropRect(null)}>Cancelar</button>

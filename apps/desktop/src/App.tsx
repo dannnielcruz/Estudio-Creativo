@@ -38,6 +38,8 @@ import { withDensity } from "./density";
 import { pickFiles, saveFile } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
+import { openSystemFile, openSystemPath, readPathAsFile } from "./openFromSystem";
+import { FILE_EXTENSIONS, fileKind } from "./fileTypes";
 import { startAndroidUpdates } from "./androidUpdate";
 import { UpdateCard } from "./components/UpdateCard";
 import { UpdateLock } from "./components/UpdateLock";
@@ -59,7 +61,7 @@ import { useAi } from "./ai/aiStore";
 import { ColorRequestHost } from "./color";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
-import { isDocked, toggleRightPanel } from "./chrome/panel";
+import { toggleRightPanel } from "./chrome/panel";
 import { Icon } from "./components/Icon";
 import { Palette } from "./search/Palette";
 import { School } from "./school/School";
@@ -88,7 +90,6 @@ export default function App() {
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
-  const drawer = useTouch((s) => s.drawer);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); }, []);
@@ -103,11 +104,13 @@ export default function App() {
     if (desktopFiles()) {
       // Escritorio: el diálogo del sistema entrega la ruta, así Guardar puede escribir en el mismo archivo.
       const { open } = await import("@tauri-apps/plugin-dialog");
-      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: ["estudio", "png", "jpg", "jpeg", "webp", "gif", "svg", "psd", ...RAW_EXTENSIONS] }] });
+      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: FILE_EXTENSIONS }] });
       if (!p) return;
       if (/\.estudio$/i.test(p)) { await fileActions.openPath(p); return; }
-      const { readFile } = await import("@tauri-apps/plugin-fs");
-      files = [new File([await readFile(p)], p.split(/[\\/]/).pop() || "imagen")];
+      const file = await readPathAsFile(p);
+      const kind = fileKind(file.name);
+      if (kind === "video" || kind === "audio") { await openSystemFile(file); return; }
+      files = [file];
     } else files = await pickFiles(".estudio,.psd,image/*," + RAW_ACCEPT);
     if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
@@ -151,7 +154,7 @@ export default function App() {
       newProject: () => useApp.getState().goHome(), open: () => void onOpen(), save: () => void onSave(), saveAs: () => void fileActions.saveAs(),
       cloudOpen: () => useFile.getState().setDialog("open"), cloudSave: () => useFile.getState().setDialog("save"),
       undo: () => { if (!undoTransformStep()) useApp.getState().undo(); }, redo: () => { if (!redoTransformStep()) useApp.getState().redo(); },
-      openPath: (p) => fileActions.openPath(p), fail: (m) => useApp.getState().toast(m, "error"),
+      openPath: openSystemPath, fail: (m) => useApp.getState().toast(m, "error"),
     }).then((o) => { if (cancelled) o(); else off = o; });
     return () => { cancelled = true; off(); };
   }, [onOpen, onSave]);
@@ -251,7 +254,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-dock={(!!editor && isDocked(isTouch, workspace)) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />

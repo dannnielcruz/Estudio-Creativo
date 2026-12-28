@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NumberInput } from "./NumberInput";
 import type { BooleanOp, VectorShape } from "@estudio/document";
 import { SHAPE_NAMES } from "@estudio/document";
 import { useApp } from "../store";
@@ -56,7 +57,7 @@ export function VectorOptions() {
         <div className="btn-row" aria-label="Operaciones de trazado">
           <button className="btn sm" onClick={outlineStrokeSelection} title="Convierte el trazo en una forma rellena" data-act="outline-stroke">Contorno de trazo</button>
           <button className="btn sm" onClick={() => offsetSelection(offset)} title="Copia ensanchada (+) o encogida (−) de la forma" data-act="offset-path">Desplazar</button>
-          <input className="num-field" type="number" value={offset} step={1} onChange={(e) => setOffset(Number(e.target.value) || 0)} aria-label="Distancia de desplazamiento en px" data-testid="offset-dist" style={{ width: 56 }} />
+          <NumberInput className="num-field" step={1} aria-label="Distancia de desplazamiento en px" data-testid="offset-dist" style={{ width: 56 }} value={offset} onValue={setOffset} />
           <button className="btn sm" onClick={() => simplifySelection(2)} title="Menos nodos, misma forma" data-act="simplify-path">Simplificar</button>
         </div>
       )}

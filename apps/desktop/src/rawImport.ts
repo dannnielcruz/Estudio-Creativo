@@ -50,8 +50,8 @@ export const describeRaw = (i: RawInfo) => [`${i.make} ${i.model}`.trim(), i.len
 
 // ---------- Diálogo ----------
 
-interface RawStore { file: File | null; busy: boolean; ask(f: File): void; close(): void; setBusy(b: boolean): void }
-export const useRaw = create<RawStore>((set) => ({ file: null, busy: false, ask: (file) => set({ file, busy: false }), close: () => set({ file: null, busy: false }), setBusy: (busy) => set({ busy }) }));
+interface RawStore { file: File | null; busy: boolean; /** abrir como proyecto nuevo aunque haya uno abierto */ fresh: boolean; ask(f: File, fresh?: boolean): void; close(): void; setBusy(b: boolean): void }
+export const useRaw = create<RawStore>((set) => ({ file: null, busy: false, fresh: false, ask: (file, fresh = false) => set({ file, fresh, busy: false }), close: () => set({ file: null, busy: false }), setBusy: (busy) => set({ busy }) }));
 
 /** Revela el RAW y lo abre como foto en Revelado (proyecto nuevo, o capa nueva si ya hay uno abierto). */
 export async function openRaw(file: File, o: RawOptions): Promise<void> {
@@ -59,7 +59,7 @@ export async function openRaw(file: File, o: RawOptions): Promise<void> {
   const { canvas, info } = await decodeRaw(file, o);
   const blob: Blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("No se pudo preparar la imagen."))), "image/png"));
   const png = new File([blob], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
-  const inEditor = !!app.doc && app.screen === "editor";
+  const inEditor = !useRaw.getState().fresh && !!app.doc && app.screen === "editor";
   if (inEditor) await useApp.getState().importImage(png); else await useApp.getState().openFile(png);
   const st = useApp.getState(), id = st.activeLayerId;
   if (o.lens && id && st.doc) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NumberInput } from "./NumberInput";
 import { getLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { useAi, MODE_OP, type AiMode } from "../ai/aiStore";
@@ -94,7 +95,7 @@ export function AiDialog() {
   const E = s.expand;
   const side = (k: keyof typeof E, label: string) => (
     <label key={k} className="ai-side"><span>{label}</span>
-      <input type="number" min={0} max={2048} step={64} value={E[k]} aria-label={`Ampliar ${label.toLowerCase()} (px)`} onChange={(e) => s.set({ expand: { ...E, [k]: Math.max(0, Math.min(2048, +e.target.value || 0)) } })} /></label>
+      <NumberInput min={0} max={2048} step={64} aria-label={`Ampliar ${label.toLowerCase()} (px)`} value={E[k]} onValue={(v) => s.set({ expand: { ...E, [k]: v } })} /></label>
   );
 
   return (

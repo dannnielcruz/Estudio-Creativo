@@ -156,7 +156,7 @@ export const empieza: Course = {
         },
         {
           id: "opacity",
-          touch: "Abre el panel de la derecha (pestaña del borde) y mueve «Opacidad».",
+          touch: "En el panel, mueve «Opacidad».",
           via: "right",
           say: "Baja la opacidad de la capa nueva en el panel de la derecha.",
           hint: "Selecciona la capa en el panel de capas y mueve el control de opacidad.",

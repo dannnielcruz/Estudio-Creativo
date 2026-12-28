@@ -60,7 +60,7 @@ APK=$(find "$GEN" -path "*release*" -name "*.apk" ! -name "*unsigned*" | head -1
 # Rust llama estos métodos por nombre (JNI): si R8 los quita, el APK compila pero falla en la tablet.
 DEXDUMP=$(ls "$ANDROID_HOME"/build-tools/*/dexdump | tail -1)
 DEX=$(mktemp); "$DEXDUMP" "$APK" > "$DEX"
-for m in ApkInstaller:install ApkInstaller:status ApkInstaller:confirm ApkInstaller:browse Immersive:set ExternalMonitor:run; do
+for m in ApkInstaller:install ApkInstaller:status ApkInstaller:confirm ApkInstaller:browse Immersive:set ExternalMonitor:run IncomingFiles:copy IncomingFiles:clean; do
   awk -v c="'Lapp/estudiocreativo/desktop/${m%:*};'" -v n="'${m#*:}'" \
     '/Class descriptor/ { on = ($NF == c) } on && /^      name +:/ && $NF == n { found = 1 } END { exit !found }' "$DEX" \
     || { echo "El APK no conserva ${m%:*}.${m#*:}: revisa las reglas de R8 en scripts/android/setup.sh"; exit 1; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NumberInput } from "../components/NumberInput";
 import { fxChains } from "./audioFx";
 import {
   VIDEO_FPS, fpsLabel, presetsFromJson, presetsToJson, BLEND_MODES, DEFAULT_CHROMA, NEUTRAL_AUDIOFX, type ClipAudioFx, BUILTIN_PRESETS, RANGES, applyPreset, defaultAdjustments, findClip, formatTimecode, getVideo, isNeutral, normalizeAdjustments, projectDuration,
@@ -308,7 +309,7 @@ function TitleSection({ clip }: { clip: VClip }) {
       <label className="opt-line"><span>Tipografía</span>
         <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
       <div className="grid2">
-        <label className="opt">Tamaño <input type="number" min={8} max={600} value={t.fontSize} onChange={(e) => patchTitle(clip.id, { fontSize: Math.max(8, +e.target.value || 8) })} /></label>
+        <label className="opt">Tamaño <NumberInput min={8} max={600} value={t.fontSize} onValue={(fontSize) => patchTitle(clip.id, { fontSize })} /></label>
         <div className="opt">Color <ColorControl label="Color del título" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(c) => patchTitle(clip.id, { color: c }, true)} onCommit={() => endPatch("Editar título")} /></div>
       </div>
       <div className="row">

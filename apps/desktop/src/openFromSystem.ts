@@ -11,7 +11,12 @@ import { useApp } from "./store";
 export async function readPathAsFile(path: string): Promise<File> {
   const { readFile } = await import("@tauri-apps/plugin-fs");
   const name = await fileName(path);
-  return new File([await readFile(path)], name, { type: mimeFor(name) });
+  const bytes = await readFile(path);
+  const type = mimeFor(name);
+  // Un proyecto renombrado al pasarlo por WhatsApp, correo o una nube puede llegar sin `.estudio`:
+  // si no es un formato conocido pero es un paquete zip, se intenta abrir como proyecto.
+  const zip = !type && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
+  return new File([bytes], zip ? `${name}.estudio` : name, { type });
 }
 
 /** Ancho y alto de un video, para crear el proyecto a su medida (vertical u horizontal). */

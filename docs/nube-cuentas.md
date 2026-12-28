@@ -39,11 +39,16 @@ El código ya está; falta **registrar la app en cada proveedor** y poner los id
 
 ### 1. Google Drive — consola de Google Cloud
 
-1. console.cloud.google.com → proyecto nuevo «Estudio Creativo» (con tu cuenta de Google).
+1. console.cloud.google.com → proyecto nuevo «Estudio Creativo».
 2. **APIs y servicios → Biblioteca** → habilita **Google Drive API**.
-3. **Pantalla de consentimiento de OAuth** (Google Auth Platform) → tipo **Externo** → nombre de la app, correo de soporte y de contacto → **Permisos (scopes)**: añade `…/auth/drive.readonly` y `…/auth/drive.file` → **Usuarios de prueba**: agrega tu correo (y los de quien vaya a probar).
-4. **Credenciales → Crear credenciales → ID de cliente de OAuth → Tipo de aplicación: «App de escritorio»** → copia el **ID de cliente**. Google también muestra un «secreto»: para apps de escritorio Google lo considera no confidencial y su flujo de canje de código **puede exigirlo** aunque se use PKCE; si el canje falla con `invalid_request`/`client_secret is missing`, defínelo también (variable `ESTUDIO_GOOGLE_CLIENT_SECRET`).
-5. **Aviso importante:** mientras la app esté en estado «Prueba», Google **caduca el permiso a los 7 días** (hay que volver a conectar) y muestra «Google no ha verificado esta app». `drive.readonly` es un permiso **restringido**: para quitar ambos avisos y publicar hay que pasar la **verificación de Google** (política de privacidad pública, dominio, video de demostración y, según el caso, una evaluación de seguridad). Si prefieres evitarla, el plan B es pedir solo `drive.file` (la app solo vería lo que ella misma guarda): avísame y lo dejo configurable.
+3. **Google Auth Platform → Comenzar** → nombre de la app, correo de soporte y de contacto, público **Externo**.
+4. **Público (Audience) → Publicar app** (estado «En producción»), **sin** enviar a verificación. En estado «Prueba» Google caduca el permiso a los 7 días y solo deja entrar a los usuarios de prueba agregados.
+5. **Acceso a los datos** → añade `…/auth/drive.readonly` y `…/auth/drive.file`.
+6. **Clientes → Crear cliente → «App de escritorio»** (no pide redirecciones). Copia el **ID** y el **secreto** en ese momento: el secreto no se vuelve a mostrar. Google exige el secreto al canjear el código aunque se use PKCE, pero no lo considera confidencial en apps de escritorio.
+
+`drive.readonly` es un permiso **restringido**. Sin verificación, Google muestra «Google no ha verificado esta app» (Configuración avanzada → Ir a Estudio Creativo; hay que marcar los dos permisos) y limita la app a 100 usuarios. Para uso propio entre pocas personas no se exige verificación.
+
+Límites actuales: no se muestran «Compartidos conmigo» ni las unidades compartidas como raíz, y solo se pueden sobrescribir archivos creados por la app.
 
 ### 2. OneDrive / Microsoft — centro de administración de Microsoft Entra
 
@@ -68,7 +73,7 @@ Son públicos, no son contraseñas. En GitHub: repositorio → **Settings → Se
 | Variable                       | Valor                                    |
 | ------------------------------ | ---------------------------------------- |
 | `ESTUDIO_GOOGLE_CLIENT_ID`     | ID de cliente de Google                  |
-| `ESTUDIO_GOOGLE_CLIENT_SECRET` | _(solo si Google lo exige, ver arriba)_  |
+| `ESTUDIO_GOOGLE_CLIENT_SECRET` | secreto del cliente de escritorio        |
 | `ESTUDIO_MICROSOFT_CLIENT_ID`  | Id. de aplicación (cliente) de Microsoft |
 | `ESTUDIO_DROPBOX_CLIENT_ID`    | App key de Dropbox                       |
 

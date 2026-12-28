@@ -13,10 +13,12 @@ Código: `apps/desktop/src-tauri/src/cloud.rs` (`detect`, función pura con prue
 | iCloud Drive | `~/Library/Mobile Documents/com~apple~CloudDocs`                        | `~\iCloudDrive`, `~\iCloud Drive`                                                                              |
 | OneDrive     | `~/Library/CloudStorage/OneDrive-*` (personal y empresa), `~/OneDrive*` | variables `OneDrive`, `OneDriveConsumer`, `OneDriveCommercial`; `~\OneDrive*` (p. ej. `OneDrive - Empresa`)    |
 | Dropbox      | `~/Library/CloudStorage/Dropbox*`, `~/Dropbox*`, `~/.dropbox/info.json` | `~\Dropbox*`, `%APPDATA%\Dropbox\info.json`, `%LOCALAPPDATA%\Dropbox\info.json` (cuenta personal y de empresa) |
-| Google Drive | `~/Library/CloudStorage/GoogleDrive-*`, `~/Google Drive`                | unidad virtual con carpeta `My Drive` / `Mi unidad` (`G:\`), `~\Google Drive`                                  |
+| Google Drive | `~/Library/CloudStorage/GoogleDrive-*`, `~/My Drive` / `~/Mi unidad`    | unidad virtual con `My Drive` / `Mi unidad` (`G:\`); modo duplicado en `~\My Drive` / `~\Mi unidad`            |
 
 Se ignoran las carpetas que no existen y los duplicados (se comparan rutas reales). Las carpetas de nube que estén en otro lugar siguen accesibles con **Abrir** y **Guardar como…** (selector del sistema).
 
+> Si la carpeta duplicada de Google Drive se movió fuera del perfil, no se detecta: usa el selector del sistema.
+>
 > Limitación conocida: la detección se probó con la estructura de carpetas de cada servicio en pruebas automáticas, no con cuentas reales en Mac/Windows (no hay cuentas en el CI). Si un servicio usa otra ruta en tu equipo, el selector del sistema siempre funciona; avísanos la ruta para añadirla.
 
 ## Qué ve la persona

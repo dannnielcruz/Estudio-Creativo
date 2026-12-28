@@ -72,6 +72,16 @@ test.describe("cuentas de nube (OAuth)", () => {
     expect(errors).toEqual([]);
   });
 
+  test("sin ningún servicio registrado, «Cuentas en línea» explica qué pasa", async ({ page }) => {
+    await installTauriMock(page, [], [], "", { providers: PROVIDERS.map((p) => ({ ...p, configured: false })), accounts: [] });
+    const errors = await boot(page);
+    await createFromHome(page, "Foto");
+    await openDialog(page, "cloud-open-item");
+    await expect(page.getByTestId("accounts-unavailable")).toContainText("todavía no puede conectar Google Drive");
+    await expect(page.getByTestId("connect-gdrive")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("guarda en la cuenta, Guardar reescribe el mismo archivo y la carpeta lo muestra", async ({ page }) => {
     const errors = await start(page);
     await addRectLayer(page);

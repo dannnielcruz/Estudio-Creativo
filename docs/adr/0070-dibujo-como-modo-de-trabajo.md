@@ -1,4 +1,4 @@
-# 0069. Dibujo es un modo de trabajo
+# 0070. Dibujo es un modo de trabajo
 
 Fecha: 2026-12-28. Estado: aceptado.
 

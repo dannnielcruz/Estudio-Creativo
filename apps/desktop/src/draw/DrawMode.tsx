@@ -145,10 +145,12 @@ export function DrawMode() {
   const bar = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const grab = useRef<{ dx: number; dy: number } | null>(null);
+  // Sube cuando el lienzo o la ventana cambian de tamaño, para recolocar la cápsula.
+  const [, setResized] = useState(0);
   usePalmSafeButtons();
 
   useEffect(() => {
-    const onResize = () => setTall(window.innerHeight > window.innerWidth);
+    const onResize = () => setResized((n) => n + 1);
     // Esc deshace un paso: cierra el panel abierto, sale del lienzo completo o vuelve al modo del que se entró.
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (pop) setPop(null); else if (full) setFull(false); else if (from) exit(); } };
     window.addEventListener("resize", onResize); window.addEventListener("keydown", onKey);
@@ -164,7 +166,6 @@ export function DrawMode() {
   }, [pop]);
 
   // El lienzo cambia de tamaño (barras, panel de capas): la cápsula se recoloca.
-  const [, setResized] = useState(0);
   useEffect(() => {
     const v = document.querySelector(".viewport"); if (!v || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => setResized((n) => n + 1)); ro.observe(v);
@@ -175,6 +176,8 @@ export function DrawMode() {
   useLayoutEffect(() => {
     const b = bar.current; if (!b) return;
     const view = document.querySelector(".viewport")?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
+    // Fila abajo solo si el hueco del lienzo es más alto que ancho; si no, columna al lado, sin tapar el papel.
+    if ((view.height > view.width) !== tall) { setTall(view.height > view.width); return; }
     // En columna no pasa del alto del lienzo (menos la barra de estado): si no cabe, se parte en dos.
     b.style.maxHeight = tall ? "" : Math.max(200, view.height - (full ? 16 : 56)) + "px";
     const clamp = (v: number, max: number) => Math.max(8, Math.min(v, Math.max(8, max - 8)));

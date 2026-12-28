@@ -8,7 +8,7 @@ Fecha: 2026-12-22. Lo que dice «tenemos» se comprobó en el código. Lo de otr
 Dibujo está en la barra de modos junto a Foto (⌘/Ctrl+Alt+0; desde Foto, «Dibujar» o Mayús+D). Trabaja sobre las mismas
 capas que Foto. Tiene la cápsula de herramientas y un panel de capas fijo (mezcla, opacidad, miniaturas, renombrar,
 bloqueo, alfa, recorte, referencia, máscaras, rellenar, limpiar, combinar, aplanar, transformar, ajustes, estilos e
-historial). «Lienzo completo» esconde barras y panel. Ver ADR 0069.
+historial). «Lienzo completo» esconde barras y panel. Ver ADR 0070.
 
 Por comprobar en la tableta: la mano sobre el panel de capas mientras se dibuja, el panel en vertical (flota sobre el
 lienzo), «Lienzo completo» con las barras de Android y cambiar de modo con el S Pen.

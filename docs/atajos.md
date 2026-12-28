@@ -22,3 +22,9 @@ Solo los campos donde se escribe se quedan con todo el teclado. Con el foco en u
 1. Añade una fila en `apps/desktop/src/shortcuts/defs.ts` (`ws`, `group`, `label`, `keys`). Con `run` la atiende el despachador central; sin `run` la atiende el propio espacio y solo se lista.
 2. Si es una acción de menú, añádela en `apps/desktop/src/menus/` con `keys` (solo informativo).
 3. `pnpm test` falla si una combinación se repite dentro de un modo o choca con una global.
+
+## Valores numéricos
+
+- Arrastra el nombre o icono de un valor hacia los lados para cambiarlo. Con Mayús va 10 veces más rápido y con Alt, 10 veces más fino.
+- En la tablet se arrastra igual con el dedo o el S Pen. En las barras que se desplazan de lado, mantén un momento antes de arrastrar.
+- Cada arrastre, y cada vez que escribes un valor, es un solo paso de deshacer. Esc devuelve el valor anterior.

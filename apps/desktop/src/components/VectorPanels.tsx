@@ -1,4 +1,5 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { NumberInput } from "./NumberInput";
 import { BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
 import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
@@ -222,9 +223,7 @@ export function VectorAppearance() {
 function NumField({ label, value, onCommit, disabled }: { label: string; value: number | ""; onCommit(n: number): void; disabled?: boolean }) {
   return (
     <label className="opt">{label}
-      <input type="number" disabled={disabled} defaultValue={value === "" ? "" : Math.round(value * 100) / 100} key={String(value)}
-        onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== value) onCommit(n); }}
-        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+      <NumberInput disabled={disabled} live={false} value={value === "" ? "" : Math.round(value * 100) / 100} onValue={onCommit} />
     </label>
   );
 }
@@ -278,7 +277,7 @@ export function VectorTransform() {
         <button className="icon-btn sm" disabled={!has} onClick={() => flipSelection("v")} title="Voltear vertical"><Icon name="flipV" size={16} /></button>
       </div>
       <div className="row">
-        <label className="opt grow">Girar<input type="number" value={angle} onChange={(e) => setAngle(+e.target.value)} style={{ width: 64 }} />°</label>
+        <label className="opt grow">Girar<NumberInput style={{ width: 64 }} value={angle} onValue={setAngle} />°</label>
         <button className="btn sm" disabled={!has} onClick={() => rotateSelection(angle)}>Aplicar</button>
       </div>
       <div className="opt-line"><span>Alinear a</span><div className="seg sm">

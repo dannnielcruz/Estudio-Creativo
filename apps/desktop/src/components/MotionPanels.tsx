@@ -10,6 +10,7 @@ import { saveFile } from "../platform";
 import { layerBounds } from "../render";
 import { RepeaterSection, Section } from "./Panels";
 import { Icon } from "./Icon";
+import { NumberInput } from "./NumberInput";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { EXPORT_INFO, exportMotion } from "../motion/motionExport";
 import { ColorControl } from "../color";
@@ -19,23 +20,10 @@ import { beginTask } from "../busy";
 export function NumField({ value, onCommit, step = 1, min, max, width = 64, suffix, decimals = 0, title }: {
   value: number; onCommit: (v: number) => void; step?: number; min?: number; max?: number; width?: number; suffix?: string; decimals?: number; title?: string;
 }) {
-  const fmt = (v: number) => String(+v.toFixed(decimals));
-  const [text, setText] = useState(fmt(value));
-  const editing = useRef(false);
-  useEffect(() => { if (!editing.current) setText(fmt(value)); }, [value]);  
-  const commit = () => {
-    editing.current = false;
-    const n = parseFloat(text.replace(",", "."));
-    if (!Number.isFinite(n)) { setText(fmt(value)); return; }
-    const v = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
-    if (v !== value) onCommit(v); else setText(fmt(value));
-  };
   return (
     <span className="mo-num" title={title}>
-      <input type="number" step={step} value={text} style={{ width }} min={min} max={max}
-        onFocus={() => { editing.current = true; }}
-        onChange={(e) => setText(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => { if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); } if (e.key === "Escape") { editing.current = false; setText(fmt(value)); (e.target as HTMLInputElement).blur(); } e.stopPropagation(); }} />
+      <NumberInput step={step} value={+value.toFixed(decimals)} style={{ width }} min={min} max={max} live={false}
+        onValue={onCommit} onKeyDown={(e) => e.stopPropagation()} />
       {suffix && <i>{suffix}</i>}
     </span>
   );
@@ -96,9 +84,9 @@ export function PropertiesSection() {
   const key = (p: PropId) => commit("Fotograma", (d) => toggleKeyframe(d, null, layer.id, p, t));
   const onKey = (p: PropId) => (a?.tracks[p] ?? []).some((k) => Math.abs(k.t - t) < 0.5 / comp.fps);
   const row = (p: PropId, body: React.ReactNode) => (
-    <div className="mo-prop" key={p}>
+    <div className="mo-prop" key={p} data-scrub-group>
       <button className={"mo-watch" + (isAnimated(a, p) ? " on" : "")} title={isAnimated(a, p) ? "Quitar animación (conserva el valor actual)" : "Animar esta propiedad"} aria-pressed={isAnimated(a, p)} onClick={() => watch(p)}><Icon name="stopwatch" size={15} /></button>
-      <span className="lbl">{PROPS[p].label}</span>
+      <span className="lbl" data-scrub>{PROPS[p].label}</span>
       {body}
       <button className={"mo-keybtn" + (onKey(p) ? " on" : "")} disabled={!isAnimated(a, p)} title={onKey(p) ? "Quitar fotograma aquí" : "Agregar fotograma aquí"} onClick={() => key(p)}><i /></button>
     </div>

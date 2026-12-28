@@ -1,4 +1,5 @@
 import { useFlip } from "../chrome/flip";
+import { NumberInput } from "./NumberInput";
 import { useEffect, useRef, useState } from "react";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
@@ -226,9 +227,9 @@ export function Home({ onOpen }: { onOpen(): void }) {
               <span className="preset-stage"><span className="preset-shape" style={shapeStyle(custom.w, custom.h)} /></span>
               <strong>Tamaño personalizado</strong>
               <div className="row">
-                <input type="number" min={1} max={16384} value={custom.w} onChange={(e) => setCustom({ ...custom, w: +e.target.value })} aria-label="Ancho" />
+                <NumberInput min={1} max={16384} aria-label="Ancho" value={custom.w} onValue={(w) => setCustom({ ...custom, w })} />
                 <span>×</span>
-                <input type="number" min={1} max={16384} value={custom.h} onChange={(e) => setCustom({ ...custom, h: +e.target.value })} aria-label="Alto" />
+                <NumberInput min={1} max={16384} aria-label="Alto" value={custom.h} onValue={(h) => setCustom({ ...custom, h })} />
               </div>
               <button className="btn primary" onClick={() => create("Sin título", custom.w, custom.h)}>Crear</button>
             </div>

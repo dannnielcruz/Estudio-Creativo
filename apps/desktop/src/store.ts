@@ -115,6 +115,11 @@ interface AppState {
   preview(fn: (d: StudioDocument) => StudioDocument): void;
   /** Cierra un arrastre: guarda el estado actual en el historial. */
   endPreview(label: string): void;
+  /**
+   * Agrupa todo lo que se cambie hasta llamar a la función devuelta en un solo paso de deshacer
+   * (arrastrar o escribir un valor).
+   */
+  beginGesture(): () => void;
   undo(): void; redo(): void; jumpHistory(i: number): void;
   remote: {
     apply(doc: StudioDocument, label: string | null, hist?: { labels: string[]; index: number }): void;
@@ -152,6 +157,8 @@ let tabIds: string[] = [];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let history: History<StudioDocument> | null = null;
+/** Agrupación abierta por `beginGesture`: cuántos la usan y la etiqueta del último cambio. */
+let gesture: { depth: number; label: string | null } | null = null;
 /** Ventana espejo de un proyecto compartido (ADR 0056): no guarda ni lleva el historial; lo pide al anfitrión. */
 let mirrorMode = false;
 /** Puente con la sincronía entre ventanas (multiwin/session.ts). */
@@ -247,6 +254,15 @@ export const useApp = create<AppState>((set, get) => {
     if (!mirrorMode) scheduleSave();
   };
 
+  /** Cierra la agrupación abierta (también antes de deshacer o de cambiar de documento). */
+  const flushGesture = () => {
+    const g = gesture; gesture = null;
+    const { doc, readOnly } = get();
+    if (!g || g.label === null || !doc || !history || readOnly || (!mirrorMode && history.current === doc)) return;
+    if (!mirrorMode) history.push(doc, g.label);
+    syncHist();
+    syncHooks.local?.("commit", g.label);
+  };
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
     activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
@@ -297,6 +313,7 @@ export const useApp = create<AppState>((set, get) => {
 
     newProject(o, ws) { get().startProject(createDocument(o), ws); },
     startProject(doc, ws) {
+      flushGesture();
       if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       if (get().doc) void get().flush(); // el anterior queda guardado en su pestaña
       adoptTab(doc);
@@ -308,6 +325,7 @@ export const useApp = create<AppState>((set, get) => {
       syncHist(); scheduleSave();
     },
     async openDocument(doc, ws, readOnly = null) {
+      flushGesture();
       if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       await ensureAssets(doc);
       if (get().doc && get().doc!.id !== doc.id) await settle();
@@ -383,6 +401,7 @@ export const useApp = create<AppState>((set, get) => {
       if (!doc || !history || readOnly) return;
       const next = fn(doc);
       if (next === doc && (mirrorMode || history.current === doc)) return;
+      if (gesture) { gesture.label = label; applyDoc(next); syncHooks.local?.("preview"); return; }
       if (!mirrorMode) history.push(next, label);
       applyDoc(next); syncHist();
       syncHooks.local?.("commit", label);
@@ -391,24 +410,38 @@ export const useApp = create<AppState>((set, get) => {
       const { doc, readOnly } = get();
       if (doc && !readOnly) { applyDoc(fn(doc)); syncHooks.local?.("preview"); }
     },
+    beginGesture() {
+      const g = (gesture ??= { depth: 0, label: null });
+      g.depth++;
+      let open = true;
+      return () => {
+        if (!open) return;
+        open = false;
+        if (gesture === g && --g.depth === 0) flushGesture();
+      };
+    },
     endPreview(label) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
+      if (gesture) { gesture.label = label; return; }
       if (!mirrorMode) history.push(doc, label);
       syncHist();
       syncHooks.local?.("commit", label);
     },
     undo() {
+      flushGesture();
       if (get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.("undo");
       if (history?.canUndo) { applyDoc(history.undo()); syncHist(); syncHooks.local?.("history"); }
     },
     redo() {
+      flushGesture();
       if (get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.("redo");
       if (history?.canRedo) { applyDoc(history.redo()); syncHist(); syncHooks.local?.("history"); }
     },
     jumpHistory(i) {
+      flushGesture();
       if (!history || get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.({ jump: i });
       applyDoc(history.jump(i)); syncHist(); syncHooks.local?.("history");
@@ -480,6 +513,7 @@ export const useApp = create<AppState>((set, get) => {
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
 
     async switchTab(id) {
+      flushGesture();
       const cur = get().doc;
       if (cur?.id === id || !parked.has(id)) return;
       await settle();
@@ -495,6 +529,7 @@ export const useApp = create<AppState>((set, get) => {
       syncHist();
     },
     async closeTab(id) {
+      flushGesture();
       const cur = get().doc;
       if (cur?.id === id) {
         await settle();

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NumberInput } from "../components/NumberInput";
 import {
   addBookPage, addLayer, addMaster, addParagraphStyle, applyParagraphStyle, bookMasters, bookOf, bookPages, defaultParagraphStyles, detachParagraphStyle, masterOf, moveBookPage,
   newTable, pageNumber, paragraphStylesOf, parseTableText, removeBookPage, removeMaster, removeParagraphStyle, removeTable, setDefaultMaster, setPageMaster, setStartNumber, styleFromLayer,
@@ -57,8 +58,8 @@ export function BookLeft() {
                 <label className="opt">Nombre<input value={s.name} onChange={(e) => commit("Renombrar estilo", (d) => updateParagraphStyle(d, s.id, { name: e.target.value.slice(0, 60) || "Estilo" }))} /></label>
                 <FontSelect value={s.fontFamily} onChange={(f) => commit("Tipografía del estilo", (d) => updateParagraphStyle(d, s.id, { fontFamily: f }))} />
                 <div className="grid2">
-                  <label className="opt">Tamaño<input type="number" min={6} max={400} value={s.fontSize} data-testid="style-size" onChange={(e) => commit("Tamaño del estilo", (d) => updateParagraphStyle(d, s.id, { fontSize: Math.max(6, Math.min(400, +e.target.value || 6)) }))} /></label>
-                  <label className="opt">Interlineado<input type="number" min={0.8} max={3} step={0.1} value={s.lineHeight} onChange={(e) => commit("Interlineado del estilo", (d) => updateParagraphStyle(d, s.id, { lineHeight: Math.max(0.8, Math.min(3, +e.target.value || 1.2)) }))} /></label>
+                  <label className="opt">Tamaño<NumberInput min={6} max={400} data-testid="style-size" value={s.fontSize} onValue={(n) => commit("Tamaño del estilo", (d) => updateParagraphStyle(d, s.id, { fontSize: n }))} /></label>
+                  <label className="opt">Interlineado<NumberInput min={0.8} max={3} step={0.1} value={s.lineHeight} onValue={(n) => commit("Interlineado del estilo", (d) => updateParagraphStyle(d, s.id, { lineHeight: n }))} /></label>
                 </div>
                 <div className="btn-row">
                   <button className={"btn sm" + (s.bold ? " on" : "")} aria-pressed={s.bold} onClick={() => commit("Negrita del estilo", (d) => updateParagraphStyle(d, s.id, { bold: !s.bold }))}><b>N</b></button>
@@ -133,7 +134,7 @@ function PageSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
           <option value="__def">Predeterminada</option><option value="">Ninguna</option>
           {masters.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select></label>
-      <label className="ct-field"><span>Empezar a numerar en</span><input type="number" min={0} max={9999} value={book.startNumber} onChange={(e) => commit("Primer número de página", (d) => setStartNumber(d, +e.target.value))} /></label>
+      <label className="ct-field"><span>Empezar a numerar en</span><NumberInput min={0} max={9999} value={book.startNumber} onValue={(n) => commit("Primer número de página", (d) => setStartNumber(d, n))} /></label>
     </Section>
   );
 }
@@ -177,8 +178,8 @@ function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: T
   return (
     <div className="book-table" data-testid="table-editor">
       <div className="grid2">
-        <label className="opt">Filas<input type="number" min={1} max={60} value={rows} data-testid="table-rows" onChange={(e) => resize(+e.target.value || 1, cols)} /></label>
-        <label className="opt">Columnas<input type="number" min={1} max={12} value={cols} data-testid="table-cols" onChange={(e) => resize(rows, +e.target.value || 1)} /></label>
+        <label className="opt">Filas<NumberInput min={1} max={60} data-testid="table-rows" value={rows} onValue={(n) => resize(Math.round(n), cols)} /></label>
+        <label className="opt">Columnas<NumberInput min={1} max={12} data-testid="table-cols" value={cols} onValue={(n) => resize(rows, Math.round(n))} /></label>
       </div>
       <div className="book-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(60px, 1fr))` }}>
         {t.cells.map((row, i) => row.map((v, j) => (
@@ -189,8 +190,8 @@ function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: T
       <label className="ct-check"><input type="checkbox" checked={t.header} onChange={(e) => onChange({ ...t, header: e.target.checked })} /><span>Primera fila de encabezado</span></label>
       <label className="ct-check"><input type="checkbox" checked={t.zebra} onChange={(e) => onChange({ ...t, zebra: e.target.checked })} /><span>Filas alternas</span></label>
       <div className="grid2">
-        <label className="opt">Alto de fila<input type="number" min={16} max={400} value={t.rowH} onChange={(e) => onChange({ ...t, rowH: +e.target.value || 40 })} /></label>
-        <label className="opt">Texto<input type="number" min={6} max={200} value={t.fontSize} onChange={(e) => onChange({ ...t, fontSize: +e.target.value || 15 })} /></label>
+        <label className="opt">Alto de fila<NumberInput min={16} max={400} value={t.rowH} onValue={(rowH) => onChange({ ...t, rowH })} /></label>
+        <label className="opt">Texto<NumberInput min={6} max={200} value={t.fontSize} onValue={(fontSize) => onChange({ ...t, fontSize })} /></label>
       </div>
       <div className="ct-field"><span>Encabezado</span><ColorControl label="Color del encabezado" value={colorOk(t.headerFill)} onChange={(c) => onChange({ ...t, headerFill: c }, true)} onCommit={() => useApp.getState().endPreview("Editar tabla")} /></div>
       <textarea rows={2} placeholder="Pega aquí filas de una hoja de cálculo" aria-label="Pegar datos de hoja de cálculo" value={paste} onChange={(e) => setPaste(e.target.value)} />

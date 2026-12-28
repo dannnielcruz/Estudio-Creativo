@@ -1,4 +1,5 @@
 import { useTouch } from "../touch/touchStore";
+import { NumberInput } from "./NumberInput";
 import { TEXTURE_NAMES, TIP_NAMES, type BrushTexture, type BrushTip } from "../draw/brushEngine";
 import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
@@ -24,12 +25,12 @@ function TransformBar() {
   return (
     <div className="optionsbar transform-fields" data-testid="transform-bar">
       <b>Transformación libre</b>
-      <label className="opt">Ancho<input type="number" min={1} value={Math.round(box.w)} data-testid="tf-w" onFocus={pushTransformStep} onChange={(e) => setW(+e.target.value)} /> px
+      <label className="opt">Ancho<NumberInput min={1} data-testid="tf-w" onFocus={pushTransformStep} value={Math.round(box.w)} onValue={setW} /> px
         <span className="hint small">({Math.round((box.w / startBox.w) * 100)}%)</span></label>
       <label className="opt" title="Mantener proporción"><input type="checkbox" checked={keep} data-testid="tf-keep" onChange={(e) => useTransform.getState().set({ keep: e.target.checked })} /> Proporción</label>
-      <label className="opt">Alto<input type="number" min={1} value={Math.round(box.h)} data-testid="tf-h" onFocus={pushTransformStep} onChange={(e) => setH(+e.target.value)} /> px
+      <label className="opt">Alto<NumberInput min={1} data-testid="tf-h" onFocus={pushTransformStep} value={Math.round(box.h)} onValue={setH} /> px
         <span className="hint small">({Math.round((box.h / startBox.h) * 100)}%)</span></label>
-      <label className="opt">Giro<input type="number" min={-180} max={180} step={1} value={box.rot} data-testid="tf-rot" onFocus={pushTransformStep} onChange={(e) => setTransformBox({ ...box, rot: +e.target.value })} /> °</label>
+      <label className="opt">Giro<NumberInput min={-180} max={180} step={1} data-testid="tf-rot" onFocus={pushTransformStep} value={box.rot} onValue={(rot) => setTransformBox({ ...box, rot })} /> °</label>
       <button className="btn sm" onClick={() => { pushTransformStep(); setTransformBox(scaleBox(startBox, 1, 1, true)); }} title="Volver a las medidas de partida">Restablecer</button>
       <button className="btn sm" onClick={cancelTransform} data-testid="tf-cancel" title="Esc">Cancelar</button>
       <button className="btn sm primary" onClick={applyTransform} data-testid="tf-apply" title="Enter">Aplicar</button>
@@ -143,7 +144,7 @@ function OptionsBarInner() {
       </>)}
       {tool === "text" && (<>
         <FontSelect value={activeText?.fontFamily ?? o.fontFamily} onChange={(f) => { setOptions({ fontFamily: f }); if (activeText) patchLayer(activeText.id, { fontFamily: f } as never, "Tipografía"); }} testId="opt-font" />
-        <label className="opt">Tamaño <input type="number" min={6} max={800} value={activeText?.fontSize ?? o.fontSize} onChange={(e) => { setOptions({ fontSize: +e.target.value }); if (activeText && +e.target.value >= 6) patchLayer(activeText.id, { fontSize: +e.target.value } as never, "Tamaño de texto"); }} /></label>
+        <label className="opt">Tamaño <NumberInput min={6} max={800} value={activeText?.fontSize ?? o.fontSize} onValue={(fontSize) => { setOptions({ fontSize }); if (activeText) patchLayer(activeText.id, { fontSize } as never, "Tamaño de texto"); }} data-testid="opt-font-size" /></label>
         <button className={"chip" + ((activeText?.bold ?? o.bold) ? " on" : "")} onClick={() => { const v = !(activeText?.bold ?? o.bold); setOptions({ bold: v }); if (activeText) patchLayer(activeText.id, { bold: v } as never, "Negrita"); }}><b>N</b></button>
         <button className={"chip" + ((activeText?.italic ?? o.italic) ? " on" : "")} onClick={() => { const v = !(activeText?.italic ?? o.italic); setOptions({ italic: v }); if (activeText) patchLayer(activeText.id, { italic: v } as never, "Cursiva"); }}><i>K</i></button>
         <span className="hint small">Clic: texto libre · arrastrar: cuadro</span>

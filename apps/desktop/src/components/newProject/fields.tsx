@@ -1,7 +1,8 @@
 /** Controles compartidos por «Crear proyecto» y «Ajustes del proyecto». */
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { UNITS, pxToUnit, unitToPx, type DocUnit } from "@estudio/document";
 import { ColorControl } from "../../color";
+import { NumberInput } from "../NumberInput";
 
 export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return <div className={"np-field" + (wide ? " wide" : "")}><span className="np-label">{label}</span><div className="np-control">{children}</div></div>;
@@ -24,16 +25,10 @@ export function Segmented<T extends string | number>({ label, value, options, on
   );
 }
 
-/** Número que se puede borrar y reescribir: solo avisa cuando hay un valor válido y se normaliza al salir. */
 export function Num({ label, value, min, max, step = 1, onChange, testid, suffix }: { label: string; value: number; min: number; max: number; step?: number; onChange(v: number): void; testid?: string; suffix?: string }) {
-  const [text, setText] = useState(String(value));
-  const [focus, setFocus] = useState(false);
-  useEffect(() => { if (!focus) setText(String(value)); }, [value, focus]);
   return (
     <span className="np-num">
-      <input type="number" aria-label={label} data-testid={testid} value={text} min={min} max={max} step={step}
-        onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); setText(String(value)); }}
-        onChange={(e) => { setText(e.target.value); const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v) && v >= min) onChange(Math.min(max, v)); }} />
+      <NumberInput aria-label={label} data-testid={testid} value={value} min={min} max={max} step={step} onValue={onChange} />
       {suffix && <small>{suffix}</small>}
     </span>
   );

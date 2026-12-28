@@ -3,6 +3,7 @@ import { NumberInput } from "./NumberInput";
 import { useEffect, useRef, useState } from "react";
 import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
+import { androidApp } from "../platform";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { deleteProject, type RecentItem } from "../storage";
 import { Icon } from "./Icon";
@@ -11,7 +12,7 @@ import { Collapse } from "../chrome/Collapse";
 import { useSchool } from "../school/schoolStore";
 import { fileActions, useFile } from "../fileStore";
 import { NewProjectDialog } from "./NewProjectDialog";
-import { cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
+import { cloudAvailable, cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
 
 interface CloudProject extends Entry { provider: CloudFolder["label"] }
 
@@ -19,7 +20,7 @@ interface CloudProject extends Entry { provider: CloudFolder["label"] }
 function useCloudRecents() {
   const [state, setState] = useState<{ folders: CloudFolder[]; items: CloudProject[] } | null>(null);
   useEffect(() => {
-    if (!desktopFiles()) return;
+    if (!cloudAvailable()) return;
     let live = true;
     (async () => {
       const folders = await cloudFolders();
@@ -156,10 +157,10 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <h2>Recientes</h2>
           <div className="row">
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
-            <button className="btn" aria-disabled={!desktopFiles()} onClick={() => { if (desktopFiles()) setDialog("open"); }} data-testid="home-cloud"
+            {!androidApp() && <button className="btn" aria-disabled={!desktopFiles()} onClick={() => { if (desktopFiles()) setDialog("open"); }} data-testid="home-cloud"
               title={desktopFiles() ? "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive" : "Disponible en la app de escritorio"}>
               <Icon name="cloud" size={16} /> Abrir desde la nube
-            </button>
+            </button>}
           </div>
         </div>
         {cloud && (

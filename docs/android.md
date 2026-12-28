@@ -30,7 +30,9 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 
 ## Límites de la primera versión
 
-- Sin cuentas de nube por OAuth (el navegador por bucle local no existe en Android): abre y guarda con el selector de archivos del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app.
+- Sin carpetas ni cuentas de nube propias: **Abrir** y **Guardar como** usan el selector del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app. El selector presta solo lectura al abrir, así que el primer Guardar de un proyecto abierto pregunta dónde. Sin detección de cambios hechos por fuera ni reemplazo atómico.
+- Una sola ventana y sin vincular archivos (objetos inteligentes vinculados).
+- Sin voz generada ni publicación directa en redes (solo Mac y Windows).
 - Las llaves de IA se guardan solo mientras la app está abierta.
 - Motion y Video no tienen gestos propios en la línea de tiempo (sí el lápiz y el dedo como puntero).
 

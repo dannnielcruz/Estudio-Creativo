@@ -117,7 +117,11 @@ jobs:
             Novedades de esta versión:
             - Voz en español de México generada en tu equipo (Video, panel «Guion»), en Mac con chip Apple y Windows con 8 GB o más. El motor se descarga aparte una vez (unos 3.5 GB; pide 9 GB libres).
             - Publicar en Facebook, YouTube, Instagram (reels) y LinkedIn desde la app, con tus propias cuentas y claves, y confirmación en cada publicación.
-            - Tablet: la actualización ya no se queda en «Instalando…» sin explicación, y los ajustes de Revelado vuelven a estar a la vista.
+            - Tablet: los paneles quedan a la vista en todos los modos (a los lados en horizontal, abajo en vertical) y los menús, Guardar y Exportar ya no están escondidos.
+            - Tablet: Guardar, Guardar como y Abrir ya funcionan, incluidos .estudio y fotos; se quitan las opciones que allí no funcionan.
+            - Tablet: la actualización ya no se queda en «Instalando…» sin explicación.
+            - «Abrir con» en Mac, Windows y tablet (y «Compartir» en la tablet) para .estudio, PSD, imágenes, SVG, RAW, video y audio. «Abrir» ya acepta PNG y JPG en Mac y Windows.
+            - Valores numéricos como en Adobe: se pueden borrar y reescribir, y arrastrando su nombre o icono cambian.
             - Subtítulos: la app no se actualiza a medias de una descarga de modelo o de una transcripción.
             - Menús: el listado de herramientas ya no se desplaza solo al abrirse.
 

@@ -14,7 +14,7 @@ export interface DesktopHandlers {
   saveAs(): void;
   cloudOpen(): void;
   cloudSave(): void;
-  /** Un `.estudio` entregado por el sistema (doble clic, "Abrir con…"): se abre por ruta para recordar dónde está. */
+  /** Un archivo entregado por el sistema (doble clic, "Abrir con…", "Compartir"). */
   openPath(path: string): Promise<unknown>;
   fail(message: string): void;
 }
@@ -31,11 +31,16 @@ export async function initDesktop(h: DesktopHandlers): Promise<() => void> {
   if (!runningInTauri()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   const { invoke } = await import("@tauri-apps/api/core");
+  // Rust solo avisa; las rutas se recogen aquí, en orden y sin repetirse.
+  let queue = Promise.resolve();
+  const drain = () => {
+    queue = queue.then(async () => { for (const p of await invoke<string[]>("take_pending_opens")) await h.openPath(p); })
+      .catch(() => h.fail("No se pudo abrir el archivo."));
+  };
   const offs = await Promise.all([
     listen<string>("menu", (e) => { const k = MENU[e.payload]; if (k) h[k](); }),
-    listen<string[]>("open-files", (e) => { for (const p of e.payload) void h.openPath(p); }),
+    listen("open-files", drain),
   ]);
-  // Archivos recibidos mientras la interfaz arrancaba (doble clic con la app cerrada).
-  for (const p of await invoke<string[]>("take_pending_opens")) await h.openPath(p);
+  drain(); // Archivos recibidos mientras la interfaz arrancaba (doble clic con la app cerrada).
   return () => offs.forEach((off) => off());
 }

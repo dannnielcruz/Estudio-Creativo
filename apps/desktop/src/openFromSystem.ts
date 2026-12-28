@@ -1,0 +1,55 @@
+/**
+ * Un archivo que llega desde fuera (doble clic, "Abrir con…", "Compartir"): siempre como proyecto
+ * propio, sin meterse en el que esté abierto, y en el modo que le toca.
+ */
+import { fileKind, mimeFor } from "./fileTypes";
+import { fileActions } from "./fileStore";
+import { sessionRecovered } from "./recovery/session";
+import { useApp } from "./store";
+
+export async function readPathAsFile(path: string): Promise<File> {
+  const { readFile } = await import("@tauri-apps/plugin-fs");
+  const name = path.split(/[\\/]/).pop() || "archivo";
+  return new File([await readFile(path)], name, { type: mimeFor(name) });
+}
+
+/** Ancho y alto de un video, para crear el proyecto a su medida (vertical u horizontal). */
+function videoSize(file: File): Promise<{ width: number; height: number }> {
+  const fallback = { width: 1920, height: 1080 };
+  const url = URL.createObjectURL(file), v = document.createElement("video");
+  return new Promise<{ width: number; height: number }>((done) => {
+    const timer = setTimeout(() => done(fallback), 8000);
+    v.onloadedmetadata = () => { clearTimeout(timer); done(v.videoWidth && v.videoHeight ? { width: v.videoWidth, height: v.videoHeight } : fallback); };
+    v.onerror = () => { clearTimeout(timer); done(fallback); };
+    v.preload = "metadata"; v.src = url;
+  }).finally(() => { v.removeAttribute("src"); URL.revokeObjectURL(url); });
+}
+
+export async function openSystemFile(file: File): Promise<void> {
+  const app = useApp.getState();
+  const kind = fileKind(file.name);
+  switch (kind) {
+    case "project": await app.openProjectBytes(new Uint8Array(await file.arrayBuffer())); return;
+    case "psd": await (await import("./psdImport")).openPsdFile(file); return;
+    case "svg": await (await import("./vectorActions")).importSvgFile(file, { asNew: true }); return;
+    case "raw": (await import("./rawImport")).useRaw.getState().ask(file, true); return;
+    case "image": await app.openFile(file); return;
+    case "video":
+    case "audio": {
+      const size = kind === "video" ? await videoSize(file) : { width: 1920, height: 1080 };
+      app.newProject({ name: file.name.replace(/\.[^.]+$/, ""), ...size, background: null }, "video");
+      await (await import("./video/videoStore")).importFiles([file], { addToTimeline: true, at: 0 });
+      return;
+    }
+    default: app.toast("Formato no compatible.", "error");
+  }
+}
+
+export async function openSystemPath(path: string): Promise<void> {
+  // Si la app está recuperando el proyecto anterior, el archivo pedido va después y queda delante.
+  await sessionRecovered();
+  // En escritorio el proyecto recuerda su archivo para guardar encima. En Android la ruta es una copia.
+  if (fileKind(path) === "project" && !/Android/i.test(navigator.userAgent)) { await fileActions.openPath(path); return; }
+  try { await openSystemFile(await readPathAsFile(path)); }
+  catch (e) { useApp.getState().toast((e as Error).message || "No se pudo abrir el archivo.", "error"); }
+}

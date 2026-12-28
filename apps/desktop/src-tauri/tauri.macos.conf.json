@@ -1,0 +1,208 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "estudio"
+        ],
+        "contentTypes": [
+          "app.estudiocreativo.desktop.estudio"
+        ],
+        "name": "Proyecto de Estudio Creativo",
+        "description": "Proyecto de Estudio Creativo",
+        "role": "Editor",
+        "rank": "Owner",
+        "exportedType": {
+          "identifier": "app.estudiocreativo.desktop.estudio",
+          "conformsTo": [
+            "public.data"
+          ]
+        }
+      },
+      {
+        "ext": [
+          "psd"
+        ],
+        "contentTypes": [
+          "com.adobe.photoshop-image"
+        ],
+        "name": "Documento de Photoshop",
+        "description": "Documento de Photoshop",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "png"
+        ],
+        "contentTypes": [
+          "public.png"
+        ],
+        "name": "Imagen PNG",
+        "description": "Imagen PNG",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "jpg",
+          "jpeg"
+        ],
+        "contentTypes": [
+          "public.jpeg"
+        ],
+        "name": "Imagen JPEG",
+        "description": "Imagen JPEG",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "webp"
+        ],
+        "contentTypes": [
+          "org.webmproject.webp"
+        ],
+        "name": "Imagen WebP",
+        "description": "Imagen WebP",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "gif"
+        ],
+        "contentTypes": [
+          "com.compuserve.gif"
+        ],
+        "name": "Imagen GIF",
+        "description": "Imagen GIF",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "bmp"
+        ],
+        "contentTypes": [
+          "com.microsoft.bmp"
+        ],
+        "name": "Imagen BMP",
+        "description": "Imagen BMP",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "avif"
+        ],
+        "contentTypes": [
+          "public.avif"
+        ],
+        "name": "Imagen AVIF",
+        "description": "Imagen AVIF",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "svg"
+        ],
+        "contentTypes": [
+          "public.svg-image"
+        ],
+        "name": "Gráfico SVG",
+        "description": "Gráfico SVG",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "cr2",
+          "cr3",
+          "crw",
+          "nef",
+          "nrw",
+          "arw",
+          "srf",
+          "sr2",
+          "dng",
+          "raf",
+          "orf",
+          "rw2",
+          "rwl",
+          "pef",
+          "srw",
+          "x3f",
+          "3fr",
+          "fff",
+          "erf",
+          "mrw",
+          "kdc",
+          "dcr",
+          "iiq",
+          "mef",
+          "mos",
+          "raw"
+        ],
+        "contentTypes": [
+          "public.camera-raw-image",
+          "app.estudiocreativo.raw-image"
+        ],
+        "name": "Foto RAW de cámara",
+        "description": "Foto RAW de cámara",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mp4",
+          "m4v",
+          "mov",
+          "webm",
+          "mkv"
+        ],
+        "contentTypes": [
+          "public.mpeg-4",
+          "com.apple.m4v-video",
+          "com.apple.quicktime-movie",
+          "org.webmproject.webm",
+          "org.matroska.mkv"
+        ],
+        "name": "Video",
+        "description": "Video",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mp3",
+          "wav",
+          "m4a",
+          "aac",
+          "flac",
+          "aif",
+          "aiff",
+          "ogg",
+          "oga",
+          "opus"
+        ],
+        "contentTypes": [
+          "public.mp3",
+          "com.microsoft.waveform-audio",
+          "public.mpeg-4-audio",
+          "public.aac-audio",
+          "org.xiph.flac",
+          "public.aiff-audio",
+          "public.aifc-audio",
+          "org.xiph.ogg-audio",
+          "org.xiph.opus"
+        ],
+        "name": "Audio",
+        "description": "Audio",
+        "role": "Editor",
+        "rank": "Alternate"
+      }
+    ]
+  }
+}

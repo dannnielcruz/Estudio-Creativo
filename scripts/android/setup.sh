@@ -35,6 +35,7 @@ mkdir -p "$JAVA_DIR"
 cp scripts/android/ApkInstaller.kt "$JAVA_DIR/ApkInstaller.kt"
 cp scripts/android/Immersive.kt "$JAVA_DIR/Immersive.kt"
 cp scripts/android/ExternalMonitor.kt "$JAVA_DIR/ExternalMonitor.kt"
+cp scripts/android/IncomingFiles.kt "$JAVA_DIR/IncomingFiles.kt"
 python3 - "$MANIFEST" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
@@ -45,8 +46,22 @@ PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
 # La plantilla de Tauri termina sin salto de línea: sin esto la primera regla queda dentro de un comentario.
 [ -z "$(tail -c1 "$PRO")" ] || echo >> "$PRO"
-for c in ApkInstaller Immersive ExternalMonitor; do
+for c in ApkInstaller Immersive ExternalMonitor IncomingFiles; do
   rule="-keep class app.estudiocreativo.desktop.$c { *; }"
   grep -qxF -- "$rule" "$PRO" || echo "$rule" >> "$PRO"
 done
+# «Abrir con» y «Compartir»: filtros de la actividad principal (generados por scripts/file-types.mjs).
+python3 -I - "$MANIFEST" scripts/android/intent-filters.xml <<'PY'
+import re, sys
+p, filters = sys.argv[1], open(sys.argv[2], encoding="utf-8").read()
+s = open(p, encoding="utf-8").read()
+begin, end = "<!-- estudio-file-types -->", "<!-- /estudio-file-types -->"
+s = re.sub(re.escape(begin) + ".*?" + re.escape(end) + r"\s*", "", s, flags=re.S)
+i = s.index("</activity>")
+s = s[:i] + begin + "\n" + filters + end + "\n        " + s[i:]
+# Una sola instancia: el archivo llega a la app que ya está abierta (onNewIntent).
+if "android:launchMode" not in s:
+    s = s.replace("<activity", '<activity\n            android:launchMode="singleTask"', 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
 echo "Listo. Compila con: pnpm android:build"

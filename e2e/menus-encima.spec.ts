@@ -65,3 +65,16 @@ for (const [space, tablet] of [
     expect(await fly.evaluate((e) => e.scrollTop)).toBeGreaterThan(40);
   });
 }
+
+test("un listado que no cabe ya tiene scroll al abrirse, sin esperar al siguiente cuadro", async ({ page }) => {
+  // Con los cuadros retrasados, lo que dependa de requestAnimationFrame para caber en la ventana se nota siempre, no a veces.
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => window.setTimeout(() => raf(f), 2000);
+  });
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await boot(page);
+  await createFromHome(page, "Vector");
+  await page.getByTestId("tools-more").click();
+  expect(await page.getByTestId("tool-fly").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeGreaterThan(40);
+});

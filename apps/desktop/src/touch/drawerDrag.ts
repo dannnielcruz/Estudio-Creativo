@@ -12,7 +12,7 @@ export function drawerTarget(offset: number, velocity: number, width: number) {
  * Al soltar decide el impulso, y el resorte de la hoja de estilos hace el resto desde donde quedó.
  */
 export function drawerDrag(side: "left" | "right", opening: boolean, x0: number, t0: number) {
-  const all = [...document.querySelectorAll<HTMLElement>(".ws-body .sidepanel")].filter((p) => p.matches(LEFT) === (side === "left"));
+  const all = [...document.querySelectorAll<HTMLElement>(".ws-body .sidepanel")].filter((p) => p.matches(LEFT) === (side === "left") && getComputedStyle(p).position === "absolute");
   if (!all.length) return null;
   const width = Math.max(...all.map((p) => p.offsetWidth));
   const dir = side === "right" ? 1 : -1;

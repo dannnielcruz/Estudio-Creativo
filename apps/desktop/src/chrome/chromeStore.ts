@@ -14,12 +14,13 @@ interface ChromeState {
 }
 
 const KEY = "estudio.chrome.v1";
-const load = (): Partial<ChromeState> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
+const load = (): Partial<ChromeState> & { panelHidden?: boolean } => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 const saved = load();
 
 export const useChrome = create<ChromeState>((set, get) => ({
   focus: false,
-  panelCollapsed: !!saved.panelCollapsed,
+  // Clave nueva: el valor anterior pudo quedar oculto sin querer desde la tablet (botón sin efecto visible).
+  panelCollapsed: !!saved.panelHidden,
   sections: saved.sections ?? {},
   setFocus: (focus) => set({ focus }),
   togglePanel: () => { set({ panelCollapsed: !get().panelCollapsed }); persist(get()); },
@@ -27,5 +28,5 @@ export const useChrome = create<ChromeState>((set, get) => ({
 }));
 
 function persist(s: ChromeState) {
-  try { localStorage.setItem(KEY, JSON.stringify({ panelCollapsed: s.panelCollapsed, sections: s.sections })); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ panelHidden: s.panelCollapsed, sections: s.sections })); } catch { /* sin almacenamiento */ }
 }

@@ -59,6 +59,7 @@ import { useAi } from "./ai/aiStore";
 import { ColorRequestHost } from "./color";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
+import { isDocked, toggleRightPanel } from "./chrome/panel";
 import { Icon } from "./components/Icon";
 import { Palette } from "./search/Palette";
 import { School } from "./school/School";
@@ -188,7 +189,7 @@ export default function App() {
         return;
       }
       if (typing(t, e)) return;
-      if (mod && e.key === ".") { e.preventDefault(); useChrome.getState().togglePanel(); return; }
+      if (mod && e.key === ".") { e.preventDefault(); toggleRightPanel(); return; }
       if (mod && e.key === "\\") { e.preventDefault(); useChrome.setState((c) => ({ focus: !c.focus })); return; }
       if (e.key === "Escape" && useChrome.getState().focus) { useChrome.getState().setFocus(false); return; }
       if (mod && e.shiftKey && k === "i" && st.screen === "editor" && st.doc) { e.preventDefault(); useAi.getState().openDialog(); return; }
@@ -250,7 +251,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-drawer={drawer ?? "none"} data-dock={(!!editor && isDocked(isTouch, workspace)) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />

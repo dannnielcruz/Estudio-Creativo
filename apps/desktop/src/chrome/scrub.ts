@@ -33,7 +33,7 @@ export function scrubValue(start: number, dx: number, o: { step: number; min: nu
   // Rangos cortos (p. ej. 2 a 24 colores) necesitan más recorrido por paso.
   const pxPerStep = Number.isFinite(range) && range / step <= 40 ? 8 : 2;
   const unit = factor < 1 ? step * factor : step;
-  const moved = Math.trunc(dx / pxPerStep) * step * factor;
+  const moved = Math.trunc(Math.round(dx) / pxPerStep) * step * factor;
   const next = Math.min(max, Math.max(min, start + moved));
   const digits = Math.min(6, (String(unit).split(".")[1] ?? "").length);
   return +next.toFixed(Math.max(digits, (String(start).split(".")[1] ?? "").length));

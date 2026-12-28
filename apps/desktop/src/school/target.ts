@@ -26,6 +26,7 @@ export function pulseTarget(target: string | undefined, via: "menu" | "left" | "
   }
   if (!touch || !via) return null;
   const sel = via === "menu" ? '[data-testid="menu-open"]' : `[data-testid="handle-${via}"]`;
-  const hit = document.querySelector(sel);
-  return hit && visible(hit) ? hit : null;
+  // En Revelado el panel está fijo (sin pestaña): se señala el propio panel, o la pestaña para recuperarlo.
+  const fallback = via === "right" ? ['[data-testid="panel-restore"]', ".sidepanel.reveal-side"] : [];
+  return [sel, ...fallback].map((s) => document.querySelector(s)).find((e) => !!e && visible(e)) ?? null;
 }

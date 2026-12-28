@@ -10,6 +10,7 @@ import { desktopFiles } from "../fileio";
 import { SaveStatus } from "./SaveStatus";
 import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
+import { isDocked, toggleRightPanel } from "../chrome/panel";
 import { springValue, type SpringHandle } from "../anim/animate";
 import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
@@ -101,7 +102,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const isTouch = useTouch((s) => s.isTouch);
   const { workspace, screen, doc, theme, setTheme, switchWorkspace, goHome, undo, redo, histIndex, histLabels, rename } = useApp();
   const setDialog = useFile((s) => s.setDialog);
-  const { panelCollapsed, togglePanel, setFocus } = useChrome();
+  const { panelCollapsed, setFocus } = useChrome();
+  const panelOpen = useTouch((s) => (s.isTouch && !isDocked(true, workspace) ? s.drawer === "right" : !panelCollapsed));
   const inEditor = screen === "editor" && !!doc;
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
@@ -210,7 +212,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               ...exportItems(workspace, doExport).map((i) => ({ label: i.label, onClick: i.run, testid: i.testid })),
             ]} /></span>
             <MenuButton />
-            <button className={"icon-btn" + (panelCollapsed ? "" : " lit")} onClick={togglePanel} aria-pressed={!panelCollapsed} title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
+            <button className={"icon-btn" + (panelOpen ? " lit" : "")} onClick={toggleRightPanel} aria-pressed={panelOpen} data-drawer-toggle title="Panel derecho (Ctrl/⌘+.)" aria-label="Mostrar u ocultar panel derecho"><Icon name="sidebar" /></button>
             {workspace === "foto" && (
               <button className="btn draw-enter" data-testid="draw-enter" title="Modo de dibujo: lienzo a pantalla completa (Mayús+D)" aria-label="Dibujar" onClick={() => useDraw.getState().enter()}><Icon name="brush" size={16} /> <span className="draw-enter-label">Dibujar</span></button>
             )}

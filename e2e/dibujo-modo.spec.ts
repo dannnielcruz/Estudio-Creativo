@@ -92,7 +92,7 @@ test("panel de capas de Dibujo: máscara, renombrar, combinar, aplanar y deshace
 
   // El panel se esconde y vuelve desde la cápsula.
   await page.getByTestId("draw-layers").click();
-  await expect(side).toHaveCount(0);
+  await expect(side).toBeHidden();
   await page.getByTestId("draw-layers").click();
   await expect(side).toBeVisible();
   expect(errors).toEqual([]);

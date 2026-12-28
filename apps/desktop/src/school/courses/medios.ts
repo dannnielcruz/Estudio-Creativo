@@ -75,7 +75,7 @@ export const vectorizar: Course = {
         },
         {
           id: "fill",
-          touch: "Toca una forma, abre el panel derecho y cambia «Relleno».",
+          touch: "Toca una forma, en el panel cambia «Relleno».",
           via: "right",
           say: "Cambia el color de una de las formas.",
           hint: "Selecciona una forma y cambia «Apariencia» → «Relleno» en el panel derecho.",
@@ -120,7 +120,7 @@ export const video: Course = {
       steps: [
         {
           id: "title",
-          touch: "Abre el panel izquierdo (pestaña del borde) → «Títulos» → «Título grande».",
+          touch: "En el panel, «Títulos» → «Título grande».",
           via: "left",
           say: "Abre Títulos en el panel izquierdo y añade «Título grande» a la línea de tiempo.",
           hint: "Pestaña «Títulos» → elige «Título grande».",
@@ -137,7 +137,7 @@ export const video: Course = {
         },
         {
           id: "fade",
-          touch: "Toca el clip, abre el panel derecho → «Fundidos».",
+          touch: "Toca el clip, ve en el panel a «Fundidos».",
           via: "right",
           say: "Selecciona un clip y sube su fundido de entrada en el inspector.",
           why: "Evita que el título aparezca de golpe.",
@@ -303,7 +303,7 @@ export const motion: Course = {
       steps: [
         {
           id: "on",
-          touch: "Toca el círculo, abre el panel derecho → «Propiedades» y toca el cronómetro de Posición X.",
+          touch: "Toca el círculo, ve en el panel a «Propiedades» y toca el cronómetro de Posición X.",
           via: "right",
           say: "Activa el cronómetro de «Posición» de la forma para animarla.",
           hint: "Selecciona el círculo y pulsa el cronómetro junto a «Posición X».",
@@ -320,7 +320,7 @@ export const motion: Course = {
         },
         {
           id: "ease",
-          touch: "Toca el rombo y abre el panel derecho → «Suavizado».",
+          touch: "Toca el rombo y ve en el panel a «Suavizado».",
           via: "right",
           say: "Selecciona un fotograma clave y cambia su suavizado.",
           hint: "Haz clic en el rombo del fotograma y usa la sección «Suavizado» del panel derecho.",

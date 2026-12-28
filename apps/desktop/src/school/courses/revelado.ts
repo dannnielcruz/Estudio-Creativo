@@ -44,7 +44,7 @@ export const revelado: Course = {
       steps: [
         {
           id: "exp",
-          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Exposición» hacia la derecha.",
+          touch: "En el panel, arrastra «Exposición» hacia la derecha.",
           via: "right",
           say: "Sube la Exposición para dar más luz a la foto.",
           hint: "Panel derecho → deslizador «Exposición» hacia la derecha.",
@@ -52,7 +52,7 @@ export const revelado: Course = {
         },
         {
           id: "con",
-          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Contraste» hacia la derecha.",
+          touch: "En el panel, arrastra «Contraste» hacia la derecha.",
           via: "right",
           say: "Sube el Contraste para dar más fuerza.",
           hint: "Deslizador «Contraste» hacia la derecha.",
@@ -60,7 +60,7 @@ export const revelado: Course = {
         },
         {
           id: "sha",
-          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Sombras» hacia la derecha.",
+          touch: "En el panel, arrastra «Sombras» hacia la derecha.",
           via: "right",
           say: "Levanta las Sombras para recuperar detalle en las zonas oscuras.",
           hint: "Deslizador «Sombras» hacia la derecha.",
@@ -96,7 +96,7 @@ export const revelado: Course = {
       steps: [
         {
           id: "temp",
-          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Temperatura» hacia la derecha.",
+          touch: "En el panel, arrastra «Temperatura» hacia la derecha.",
           via: "right",
           say: "Calienta la foto subiendo la Temperatura.",
           hint: "Deslizador «Temperatura» hacia la derecha.",
@@ -104,7 +104,7 @@ export const revelado: Course = {
         },
         {
           id: "vib",
-          touch: "Abre el panel derecho (pestaña del borde) y arrastra «Viveza» hacia la derecha.",
+          touch: "En el panel, arrastra «Viveza» hacia la derecha.",
           via: "right",
           say: "Sube la Viveza para recuperar color.",
           hint: "Deslizador «Viveza» hacia la derecha.",
@@ -141,7 +141,7 @@ export const revelado: Course = {
       steps: [
         {
           id: "curve",
-          touch: "Abre el panel derecho → «Curvas»; toca la línea y arrastra el punto.",
+          touch: "En el panel, «Curvas»; toca la línea y arrastra el punto.",
           via: "right",
           say: "Abre las Curvas y arrastra un punto para formar una «S» suave.",
           hint: "Panel derecho → Curvas: haz clic en la línea para crear un punto y arrástralo.",

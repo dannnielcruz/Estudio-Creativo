@@ -72,7 +72,7 @@ select:active { background-color:var(--surface3); }
 
 /* ---- Islas: panel derecho colapsable + modo enfoque ---- */
 .sidepanel,.toolbar { transition:opacity var(--t-panel) var(--ease-out),transform var(--t-panel) var(--ease-out),display var(--t-panel) allow-discrete; }
-.app:is([data-input="pointer"],[data-dock])[data-panel="collapsed"] .sidepanel:not(.narrow):not(.ui-left):not(.vid-left):not(.motion-left):not(.ct-left):not(.draw-side),
+.app[data-input="pointer"][data-panel="collapsed"] .sidepanel:not(.narrow):not(.ui-left):not(.vid-left):not(.motion-left):not(.ct-left),
 .app[data-focus="true"] :is(.sidepanel,.toolbar,.optionsbar,.ui-right) { opacity:0; transform:translateX(16px); pointer-events:none; display:none; }
 .app[data-focus="true"] :is(.toolbar,.sidepanel.narrow,.ui-left,.vid-left) { transform:translateX(-16px); }
 .topbar { transition:opacity var(--t-panel) var(--ease-out),transform var(--t-panel) var(--ease-out),display var(--t-panel) allow-discrete; }
@@ -538,7 +538,7 @@ button[aria-disabled="true"]:hover { background: inherit; }
 .optionsbar[data-more="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .optionsbar[data-more="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
 .optionsbar[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
-/* Los cajones de la tablet esperan fuera de la pantalla: sin recorte, enfocar o traer a la vista algo de ellos desplazaba toda la app. */
+/* Sin recorte, enfocar o traer a la vista algo que sobresale desplazaba toda la app. */
 .app { overflow: clip; }
 
 /* Barras de desplazamiento: solo se ven mientras se desplaza (ChromeLayer marca data-scrolling). */

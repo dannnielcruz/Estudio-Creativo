@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createFromHome, switchTo } from "./helpers";
+import { createFromHome } from "./helpers";
 
 test.use({ viewport: { width: 1480, height: 924 } });
 
@@ -10,35 +10,6 @@ async function bootTablet(page: import("@playwright/test").Page) {
   await page.waitForFunction(() => !!(window as any).__studio);
   return errors;
 }
-const panelX = (page: import("@playwright/test").Page, sel: string) =>
-  page
-    .locator(sel)
-    .first()
-    .evaluate((el) => el.getBoundingClientRect().left);
-
-test("Tablet: los paneles son cajones que se abren con la pestaña, el borde y se cierran al tocar el lienzo", async ({ page }) => {
-  const errors = await bootTablet(page);
-  await expect(page.locator(".app")).toHaveAttribute("data-input", "touch");
-  await createFromHome(page, "Foto");
-  const vw = 1480;
-  expect(await panelX(page, ".ws-photo .sidepanel")).toBeGreaterThan(vw - 5); // cerrado: fuera de pantalla
-  const canvas = await page.locator(".viewport").boundingBox();
-  expect(canvas!.width).toBeGreaterThan(vw - 120); // el lienzo ocupa casi todo el ancho
-  await page.getByTestId("handle-right").click();
-  await expect(page.locator(".app")).toHaveAttribute("data-drawer", "right");
-  await page.waitForTimeout(400);
-  expect(await panelX(page, ".ws-photo .sidepanel")).toBeLessThan(vw - 300);
-  await page.mouse.click(400, 500); // tocar el lienzo cierra
-  await expect(page.locator(".app")).toHaveAttribute("data-drawer", "none");
-  // Cambiar de espacio también cierra y los paneles izquierdos usan la pestaña izquierda.
-  await switchTo(page, "UI");
-  await expect(page.getByTestId("handle-left")).toBeVisible();
-  await page.getByTestId("handle-left").click();
-  await page.waitForTimeout(400);
-  expect(await panelX(page, ".ws-ui .sidepanel.ui-left")).toBeGreaterThanOrEqual(0);
-  expect(errors).toEqual([]);
-});
-
 test("Tablet: las herramientas miden al menos 48 px y en escritorio no hay pestañas", async ({ page }) => {
   await bootTablet(page);
   await createFromHome(page, "Foto");
@@ -49,7 +20,7 @@ test("Tablet: las herramientas miden al menos 48 px y en escritorio no hay pesta
   await page.evaluate(() => localStorage.setItem("estudio.touch.v1", JSON.stringify({ tabletMode: "off" })));
   await page.goto("/");
   await expect(page.locator(".app")).toHaveAttribute("data-input", "pointer");
-  await expect(page.getByTestId("handle-right")).toHaveCount(0);
+  await expect(page.locator(".panel-handle")).toHaveCount(0);
 });
 
 test.describe("DeX: ratón conectado", () => {

@@ -11,22 +11,37 @@
 }
 @media (pointer: coarse) { :root { --hit-min: 44px; --h-sm: 40px; --h-md: 44px; --h-lg: 48px; } }
 
-/* ===== Interfaz de tablet (data-input="touch"): barra lateral compacta, paneles como cajones, Inicio táctil ===== */
+/* ===== Interfaz de tablet (data-input="touch"): barra lateral compacta, paneles fijos, Inicio táctil ===== */
 .panel-handle { display:none; }
 .app[data-input="touch"] { --toolbar-w: 64px; --topbar-h: 60px; --optionsbar-h: 52px; --sidepanel-w: min(380px, 46vw); }
-.app[data-input="touch"] .panel-handle { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:28px; height:96px; z-index:55; border:0; color:var(--text); font-size:22px; background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); opacity:.85; }
-.app[data-input="touch"] .panel-handle.right { right:0; border-radius:var(--r-control) 0 0 var(--r-control); }
-.app[data-input="touch"] .panel-handle.left { left:0; border-radius:0 var(--r-control) var(--r-control) 0; }
-.app[data-input="touch"] .panel-handle[aria-expanded="true"] { opacity:0; pointer-events:none; }
-.app[data-input="touch"]:not(:has(.ws :is(.sidepanel.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.left { display:none; }
-.app[data-input="touch"]:not(:has(.ws .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.right { display:none; }
 
-/* Los paneles salen del flujo: el lienzo ocupa todo el ancho y el panel se desliza encima. */
-.app[data-input="touch"] .ws-body .sidepanel { position:absolute; top:0; bottom:0; z-index:50; width:var(--sidepanel-w); max-width:none; display:flex; opacity:1; pointer-events:auto; transition:transform var(--t-panel) var(--ease-out), box-shadow var(--t-panel) var(--ease-out); box-shadow:var(--shadow-lg); -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-.app[data-input="touch"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left) { right:0; transform:translateX(calc(100% + 24px)); }
-.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left) { left:0; transform:translateX(calc(-100% - 24px)); }
-.app[data-input="touch"][data-drawer="right"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left),
-.app[data-input="touch"][data-drawer="left"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left) { transform:none; }
+/* Paneles siempre a la vista: fijos junto al lienzo en horizontal y debajo en vertical. */
+.app[data-input="touch"] .ws-body .sidepanel { width:var(--sidepanel-w); min-width:0; min-height:0; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.ct-left,.ui-left) { width:var(--leftpanel-w); }
+.app[data-input="touch"] .ws-body .ui-right { min-width:0; min-height:0; }
+.app[data-input="touch"][data-panel="collapsed"] .ws-body :is(.sidepanel,.ui-right) { display:none; }
+.app[data-input="touch"] { --sidepanel-w:300px; --leftpanel-w:250px; --dock-h:36vh; }
+@media (orientation:landscape) and (max-width:1299px) { .app[data-input="touch"] { --sidepanel-w:270px; --leftpanel-w:220px; } }
+@media (orientation:portrait) {
+  /* Barra de herramientas y lienzo arriba; paneles abajo, repartidos a lo ancho. */
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body > * { grid-row:1; grid-column:1 / -1; }
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body > .toolbar { grid-column:1; margin-left:0; }
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body > .toolbar ~ :not(.sidepanel,.ui-right) { grid-column:2 / -1; }
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body > :is(.sidepanel,.ui-right) { grid-row:2; grid-column:1 / -1; width:auto; height:var(--dock-h); }
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body:has(> :is(.sidepanel.narrow,.vid-left,.ct-left)) > :is(.sidepanel.narrow,.vid-left,.ct-left) { grid-column:1 / 3; }
+  .app[data-input="touch"]:not([data-draw]) .ws .ws-body:has(> :is(.sidepanel.narrow,.vid-left,.ct-left)) > :is(.sidepanel,.ui-right):not(.narrow,.vid-left,.ct-left) { grid-column:3; }
+  .app[data-input="touch"] .ui-right > .sidepanel { width:100%; }
+  /* Con un solo panel abajo hay ancho para dos columnas de secciones: se ve más sin desplazar. */
+  .app[data-input="touch"] .ws .ws-body:not(:has(> :is(.sidepanel.narrow,.vid-left,.ct-left))) > .sidepanel:has(> .side-section) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:min-content; align-content:start; align-items:start; }
+  .app[data-input="touch"][data-panel="collapsed"] .ws .ws-body > :is(.sidepanel,.ui-right) { display:none !important; }
+  .app[data-input="touch"][data-panel="open"] .mod-bar:not(.inline) { bottom:calc(var(--dock-h) + 140px); }
+  .app[data-input="touch"][data-panel="open"] .context-bar { bottom:calc(var(--dock-h) + 64px); }
+  /* Donde la línea de tiempo o la paleta necesitan alto, los paneles de abajo ocupan menos. */
+  .app[data-input="touch"]:is([data-workspace="video"],[data-workspace="motion"]) { --dock-h:28vh; }
+  .app[data-input="touch"][data-workspace="marca"] { --dock-h:22vh; }
+  .app[data-input="touch"][data-panel="open"] .fab { right:var(--sp-6); bottom:calc(var(--dock-h) + 64px); }
+}
 .app[data-input="touch"] .ws-photo .optionsbar { left:50%; max-width:calc(100% - var(--toolbar-w) - 6 * var(--gap-island)); }
 
 /* Barra de herramientas compacta: columna con scroll, objetivos de 52 px. */
@@ -81,9 +96,10 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .app[data-input="touch"] .vbtn { min-height:44px; }
 
 /* ===== Bloque 4: menús en un botón, menú contextual, Inicio táctil ===== */
-/* La barra de menús del modo y los botones de archivo viven en la hoja de menú (botón ☰). */
-.app[data-input="touch"] .mode-menus { display:none; }
-.app[data-input="touch"] .topbar .tb-file { display:none; }
+/* Los menús del modo y los botones de archivo también quedan a la vista; ☰ los sigue reuniendo. */
+.app[data-input="touch"] .mode-menus { flex-wrap:wrap; margin-block:0 var(--gap-island); padding-block:0; }
+.app[data-input="touch"] .mode-menus .menu > .btn { min-height:48px; }
+.app[data-input="touch"] .topbar-right { flex-wrap:wrap; }
 .app[data-input="touch"] .mo-stage, .app[data-input="touch"] .vid-screen { touch-action:none; }
 .app[data-input="touch"] .doc-tabs { gap:var(--sp-2); padding:var(--sp-1) var(--sp-2); overflow-x:auto; scrollbar-width:none; }
 .app[data-input="touch"] .doc-tab { min-height:44px; flex:none; }
@@ -124,12 +140,8 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .touch-ctx.mouse .tc-item:hover { background:var(--accent-soft); color:var(--accent-text); }
 
 /* ===== Tablet: sistema nuevo (islas opacas, barra en dos filas, objetivos de 48 px) ===== */
-/* El cajón es una isla propia y opaca; dentro, cada sección sigue en su ventana (radio concéntrico). */
-.app[data-input="touch"] .ws-body .sidepanel { top:0; bottom:0; padding:var(--sp-2); gap:var(--sp-2); border-radius:var(--r-tile); box-shadow:var(--island-shadow), var(--shadow-lg); background:color-mix(in srgb, var(--accent) var(--tint-large), var(--bg)); backdrop-filter:none; -webkit-backdrop-filter:none; }
-.app[data-input="touch"] .ws-body .sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left) { right:var(--sp-2); }
-.app[data-input="touch"] .ws-body .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left) { left:var(--sp-2); }
-.app[data-input="touch"] .sidepanel > .side-section { background:var(--surface-t); backdrop-filter:none; -webkit-backdrop-filter:none; border-radius:calc(var(--r-tile) - var(--sp-2)); }
-
+/* Cada sección del panel en su ventana. */
+.app[data-input="touch"] .sidepanel > .side-section { background:var(--surface-t); backdrop-filter:none; -webkit-backdrop-filter:none; }
 /* Barra superior en dos filas cuando no caben los ocho nombres junto a las acciones. */
 @media (max-width:1699px) {
   .app[data-input="touch"]:not([data-workspace="home"]) .topbar { flex-wrap:wrap; height:auto; row-gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); border-radius:var(--r-tile); }
@@ -162,9 +174,6 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .app[data-input="touch"] .brand { min-width:48px; min-height:48px; justify-content:center; }
 .app[data-input="touch"] .doc-tab button { min-width:48px; min-height:48px; }
 .app[data-input="touch"] .side-section h3, .app[data-input="touch"] .side-toggle { min-height:48px; min-width:48px; }
-/* Pestaña del borde: se ve angosta, pero responde en 48 px. */
-.app[data-input="touch"] .panel-handle::before { content:""; position:absolute; inset:0 0 0 -20px; }
-.app[data-input="touch"] .panel-handle.left::before { inset:0 -20px 0 0; }
 .app[data-input="touch"] .mt-label { width:344px; }
 .app[data-input="touch"] .mt-life .h::before { content:""; position:absolute; top:-12px; bottom:-12px; left:-12px; right:-12px; }
 .app[data-input="touch"] .mt-head { height:auto; flex-wrap:wrap; }
@@ -204,7 +213,6 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .app[data-input="touch"] .colors { height:110px; }
 .app[data-dex] .colors { position:relative; width:44px; height:90px; }
 .app:is([data-input="touch"],[data-dex]) .colors .tiny { bottom:0; left:50%; translate:-50% 0; }
-.app[data-input="touch"] .ws-ui .toolbar { margin-left:40px; }
 .app[data-input="touch"] .mo-prop { grid-template-columns:48px 1fr auto 48px; column-gap:var(--sp-2); }
 .app[data-dex] .mo-prop { grid-template-columns:44px 1fr auto 44px; column-gap:var(--sp-2); }
 
@@ -220,21 +228,19 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 /* Las ayudas que hablan de teclas no sirven en la tablet: los botones de «tecla pulsada» ya lo dicen. */
 .app[data-input="touch"] .kbd-hint { display:none; }
 
-/* ===== Pestañas con nombre: en la tablet se lee qué hay detrás; con el panel oculto, siempre queda cómo volver. ===== */
-.app :is(.panel-handle.restore, .panel-handle) span { writing-mode:vertical-rl; font-size:14px; font-weight:600; white-space:nowrap; }
-.app[data-input="touch"] .panel-handle { width:34px; height:auto; min-height:112px; padding:var(--sp-3) 0; }
-.app[data-input="touch"] .panel-handle.left span { rotate:180deg; }
-.app:has(.ws :is(.sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left))) .panel-handle.restore { display:grid; place-items:center; position:fixed; right:0; top:50%; translate:0 -50%; width:34px; height:auto; min-height:112px; padding:var(--sp-3) 0; z-index:55; border:0; border-radius:var(--r-control) 0 0 var(--r-control); color:var(--text); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
-.app[data-focus="true"] .panel-handle.restore { visibility:hidden; }
-
-/* Revelado en la tablet: los ajustes fijos junto a la foto; en vertical, debajo. */
-.app[data-input="touch"][data-dock] .ws-body .sidepanel.reveal-side.reveal-side { position:static; transform:none; flex:none; width:340px; box-shadow:var(--island-shadow); }
-.app[data-input="touch"][data-dock][data-panel="collapsed"] .ws-body .sidepanel.reveal-side.reveal-side { display:none; }
-@media (orientation:portrait) {
-  .app[data-input="touch"][data-dock] .ws-reveal .ws-body { flex-direction:column; }
-  .app[data-input="touch"][data-dock] .ws-body .sidepanel.reveal-side.reveal-side { width:auto; height:40%; }
-  .app[data-input="touch"][data-dock][data-panel="open"] .mod-bar:not(.inline) { bottom:calc(40% + 72px); }
-}
-/* Luz y Color a la vista sin desplazar: Catálogo y Preajustes (2.ª y 3.ª sección) pasan al final. */
-.app[data-input="touch"][data-dock] .reveal-side > .side-section:is(:nth-child(2), :nth-child(3)) { order:1; }
-.app[data-input="touch"][data-dock] .reveal-side .hist canvas { height:64px; }
+/* ===== Pestañas para recuperar los paneles ocultos ===== */
+.panel-handle span { writing-mode:vertical-rl; font-size:14px; font-weight:600; white-space:nowrap; }
+.panel-handle.left span { rotate:180deg; }
+.app:has(.ws :is(.sidepanel:not(.narrow,.vid-left,.ct-left))) .panel-handle.right,
+.app[data-input="touch"]:has(.ws :is(.sidepanel.narrow,.vid-left,.ct-left)) .panel-handle.left { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:34px; height:auto; min-height:112px; padding:var(--sp-3) 0; z-index:55; border:0; color:var(--text); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
+.panel-handle.right { right:0; border-radius:var(--r-control) 0 0 var(--r-control); }
+.panel-handle.left { left:0; border-radius:0 var(--r-control) var(--r-control) 0; }
+.app[data-focus="true"] .panel-handle { visibility:hidden; }
+/* Revelado: Luz y Color a la vista sin desplazar; Catálogo y Preajustes (2.ª y 3.ª sección) pasan al final. */
+.app[data-input="touch"] .reveal-side > .side-section:is(:nth-child(2), :nth-child(3)) { order:1; }
+.app[data-input="touch"] .reveal-side .hist canvas { height:64px; }
+/* El historial va justo después de las capas: los dos a la vista sin desplazar. */
+.app[data-input="touch"] :is(.ws-photo,.ws-vector) .sidepanel > .side-section:first-child { order:-2; }
+.app[data-input="touch"] :is(.ws-photo,.ws-vector) .sidepanel > .side-section:last-child { order:-1; }
+.app[data-input="touch"] .sidepanel .history { max-height:150px; }
+@media (orientation:landscape) { .app[data-input="touch"][data-panel="open"] .fab { right:calc(var(--sidepanel-w) + 2 * var(--gap-island) + var(--sp-3)); } }

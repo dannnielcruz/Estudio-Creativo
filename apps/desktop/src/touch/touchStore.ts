@@ -39,11 +39,8 @@ interface TouchState {
   mouseActive: boolean;
   /** Pantalla táctil o lápiz presentes, con o sin interfaz de tablet. */
   touchCapable: boolean;
-  /** Panel lateral desplegado como cajón (solo en tablet). */
-  drawer: "left" | "right" | null;
   setTabletMode(m: TabletMode): void;
   setMouseActive(v: boolean): void;
-  setDrawer(d: "left" | "right" | null): void;
   /** Un dedo: mover la vista (por defecto) o usar la herramienta como un ratón. Dos dedos siempre mueven y hacen zoom. */
   fingerMode: FingerMode;
   /** Sombreado por inclinación: con el lápiz tumbado el trazo se ensancha. */
@@ -65,10 +62,8 @@ export const useTouch = create<TouchState>((set, get) => ({
   mouseActive: false,
   touchCapable: detectTouchCapable(),
   tabletMode: initialMode(),
-  drawer: null,
-  setTabletMode: (tabletMode) => { set({ tabletMode, isTouch: layoutFor(tabletMode, detectTouchDevice(), get().mouseActive) === "tablet", drawer: null }); persist(get()); },
-  setMouseActive: (mouseActive) => { if (mouseActive === get().mouseActive) return; set({ mouseActive, isTouch: layoutFor(get().tabletMode, detectTouchDevice(), mouseActive) === "tablet", drawer: null }); },
-  setDrawer: (drawer) => set({ drawer }),
+  setTabletMode: (tabletMode) => { set({ tabletMode, isTouch: layoutFor(tabletMode, detectTouchDevice(), get().mouseActive) === "tablet" }); persist(get()); },
+  setMouseActive: (mouseActive) => { if (mouseActive === get().mouseActive) return; set({ mouseActive, isTouch: layoutFor(get().tabletMode, detectTouchDevice(), mouseActive) === "tablet" }); },
   fingerMode: saved.fingerMode === "tool" ? "tool" : "pan",
   tiltShading: !!saved.tiltShading,
   setFingerMode: (fingerMode) => { set({ fingerMode }); persist(get()); },

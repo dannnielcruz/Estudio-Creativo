@@ -193,8 +193,6 @@
 .vid-guides { container-type: inline-size; }
 @container (max-width: 240px) { .vg-avoid span { display: none; } }
 /* Con un panel abierto en táctil, el centro se aparta: el video se ve entero mientras se edita. */
-.app[data-input="touch"][data-drawer="right"] .ws-video .vid-center { margin-right: var(--sidepanel-w); }
-.app[data-input="touch"][data-drawer="left"] .ws-video .vid-center { margin-left: var(--sidepanel-w); }
 /* En vertical, la guía tiene su franja: no tapa el video. */
 .vid-preview:has(> .vid-guides-select) { padding-top: 46px; }
 .app[data-input="touch"] .vid-preview:has(> .vid-guides-select) { padding-top: 66px; }

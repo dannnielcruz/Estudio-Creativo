@@ -52,27 +52,6 @@ test("Tablet: la vista sigue con inercia al soltar y otro toque la detiene", asy
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 });
 
-test("Tablet: el cajón sigue al dedo y decide al soltar", async ({ page }) => {
-  const cdp = await open(page);
-  const app = page.locator(".app");
-  await page.getByTestId("handle-right").click();
-  await expect(app).toHaveAttribute("data-drawer", "right");
-  const panel = page.locator(".ws-body .sidepanel:not(.narrow)").first();
-  await expect.poll(async () => Math.round((await panel.boundingBox())!.x + (await panel.boundingBox())!.width)).toBeLessThanOrEqual(1280);
-  await page.waitForTimeout(700); // el resorte termina de asentarse
-  const b = (await panel.boundingBox())!;
-  const y = b.y + 12;
-  await swipe(cdp, b.x + 20, b.x + 80, y, false);
-  expect((await panel.boundingBox())!.x).toBeGreaterThan(b.x + 40);
-  await page.waitForTimeout(200);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(app).toHaveAttribute("data-drawer", "right"); // poco recorrido y sin impulso: vuelve
-  await expect.poll(async () => Math.round((await panel.boundingBox())!.x)).toBe(Math.round(b.x));
-  await swipe(cdp, b.x + 20, b.x + b.width - 10, y);
-  await expect(app).toHaveAttribute("data-drawer", "none");
-  await expect(panel).not.toHaveAttribute("style", /transform/);
-});
-
 test("Tablet: la cápsula de avisos se descarta arrastrándola hacia abajo", async ({ page }) => {
   const cdp = await open(page);
   await page.evaluate(() => (window as any).__studio.useApp.getState().toast("Proyecto guardado"));
@@ -86,14 +65,4 @@ test("Tablet: la cápsula de avisos se descarta arrastrándola hacia abajo", asy
   for (let i = 1; i <= 6; i++) await send("touchMove", b.y + 10 + i * 12);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(toast).toHaveCount(0);
-});
-
-test("Tablet: deslizar desde el borde abre el cajón sin mover el lienzo de más", async ({ page }) => {
-  const cdp = await open(page);
-  await page.waitForTimeout(700);
-  const before = await pan(page);
-  await swipe(cdp, 1274, 1050, 300);
-  await expect(page.locator(".app")).toHaveAttribute("data-drawer", "right");
-  await page.waitForTimeout(500);
-  expect(Math.abs((await pan(page)) - before)).toBeLessThan(60);
 });

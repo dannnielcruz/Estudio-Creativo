@@ -8,6 +8,8 @@ import { ColorControl } from "../color";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "../components/Icon";
 import { workspaceById } from "../workspaces";
+import { useChrome } from "../chrome/chromeStore";
+import { toggleRightPanel } from "../chrome/panel";
 import { OptionsBar } from "../components/OptionsBar";
 import { LayersPanel } from "../components/Panels";
 import { undoTransformStep } from "../transformOps";
@@ -124,7 +126,8 @@ function FirstHint() {
 
 /** Cápsula única del modo de dibujo: se mueve por el asa y se pliega. */
 export function DrawMode() {
-  const { hands, collapsed, pos, full, layers, from, setHands, setCollapsed, setPos, setFull, toggleLayers, exit } = useDraw();
+  const { hands, collapsed, pos, full, from, setHands, setCollapsed, setPos, setFull, exit } = useDraw();
+  const layers = useChrome((s) => !s.panelCollapsed);
   const monitor = useMonitor((s) => s.on);
   const recording = useTimelapse((s) => s.recording);
   const frames = useTimelapse((s) => s.frames.length);
@@ -231,7 +234,7 @@ export function DrawMode() {
             <button className="draw-btn draw-size" data-testid="draw-settings" title={touch ? "Tamaño, opacidad y demás ajustes" : "Tamaño, opacidad y demás ajustes ([ y ] cambian el tamaño)"} aria-label="Ajustes de la herramienta" aria-expanded={pop === "tool"} onClick={() => toggle("tool")}>
               {size ?? <Icon name="sliders" size={20} />}
             </button>
-            <button className="draw-btn" data-testid="draw-layers" title={full ? "Capas" : layers ? "Ocultar el panel de capas" : "Mostrar el panel de capas"} aria-label="Capas" aria-expanded={full ? pop === "layers" : layers} onClick={() => { if (full) toggle("layers"); else { setPop(null); toggleLayers(); } }}>
+            <button className="draw-btn" data-testid="draw-layers" title={full ? "Capas" : layers ? "Ocultar el panel de capas" : "Mostrar el panel de capas"} aria-label="Capas" aria-expanded={full ? pop === "layers" : layers} onClick={() => { if (full) toggle("layers"); else { setPop(null); toggleRightPanel(); } }}>
               <Icon name="layers" size={20} />
             </button>
             <button className={"draw-btn" + (assisting ? " on" : "")} data-testid="draw-assist" title="Simetría y guías" aria-label="Simetría y guías" aria-expanded={pop === "assist"} onClick={() => toggle("assist")}>

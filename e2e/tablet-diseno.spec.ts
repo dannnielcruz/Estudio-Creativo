@@ -30,14 +30,17 @@ for (const [name, viewport] of [
   });
 }
 
-test("Tablet en Contenido: cada panel tiene su cajón y es opaco", async ({ page }) => {
+test("Tablet en Contenido: los dos paneles están a la vista y son opacos", async ({ page }) => {
   await tablet(page, "Contenido");
-  await page.getByTestId("handle-left").click();
-  const left = page.locator(".ws .sidepanel.ct-left");
-  await expect.poll(async () => (await left.boundingBox())!.x).toBeGreaterThanOrEqual(0);
-  expect((await page.locator(".ws .sidepanel.ct-right").boundingBox())!.x).toBeGreaterThanOrEqual(1480);
-  const bg = await left.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(bg).not.toMatch(/rgba\([^)]*,\s*0(\.\d+)?\)|\/\s*0(\.\d+)?\)|transparent/);
+  for (const side of ["ct-left", "ct-right"]) {
+    const panel = page.locator(`.ws .sidepanel.${side}`);
+    await expect(panel).toBeInViewport();
+    const bg = await panel
+      .locator(".side-section")
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg).not.toMatch(/rgba\([^)]*,\s*0(\.\d+)?\)|\/\s*0(\.\d+)?\)|transparent/);
+  }
 });
 
 /**
@@ -218,10 +221,10 @@ test("Tablet en Foto: «Más herramientas» a la vista y el intercambio de color
   expect(Math.min(swap.width, swap.height)).toBeGreaterThanOrEqual(47.5);
 });
 
-test("Tablet en UI/Web vertical: el tirador no tapa las herramientas", async ({ page }) => {
+test("Tablet en UI/Web vertical: los paneles no tapan las herramientas", async ({ page }) => {
   await page.setViewportSize({ width: 924, height: 1480 });
   await tablet(page, "UI / Web");
-  await expect(page.getByTestId("handle-left")).toBeVisible();
+  await expect(page.locator(".ws-ui .ui-left")).toBeInViewport();
   await page.waitForTimeout(500); // entrada del espacio
   expect(await reachable(page, ".ws-ui .toolbar .tool")).toEqual([]);
 });

@@ -1,16 +1,8 @@
 /* Modo Dibujo: lienzo, una cápsula y el panel de capas. Todo en cápsula o círculo. */
 .ws-dibujo .viewport { touch-action: none; }
-.app .ws-dibujo .sidepanel.draw-side { flex: none; width: var(--sidepanel-w); }
 /* Las acciones de «Capas» van en su propia fila, repartidas: en tableta no caben junto al título. */
 .draw-side .side-head { flex-wrap: wrap; }
 .draw-side .side-actions { width: 100%; justify-content: space-between; gap: 0; }
-/* También en la tableta: el panel queda fijo junto al lienzo, no es un cajón. */
-.app[data-input="touch"] .ws-dibujo .ws-body .sidepanel.draw-side.draw-side { position: static; transform: none; width: min(380px, 42vw); box-shadow: none; background: transparent; padding: 0; }
-/* En vertical flota sobre el lienzo para no dejarlo angosto. */
-@media (orientation: portrait) {
-  .app .ws-dibujo .ws-body { position: relative; }
-  .app[data-input] .ws-dibujo .ws-body .sidepanel.draw-side.draw-side { position: absolute; top: 0; bottom: 0; right: 0; z-index: 30; }
-}
 /* Lienzo completo: sin barra superior, menús ni panel. */
 .app[data-draw="true"] :is(.topbar, .toolbar, .sidepanel, .optionsbar-slot, .ws-photo > :not(.ws-body), .statusbar, .fab, .doc-tabs, .context-bar, .modbar, .panel-handle, .rotation-chip, .ruler, .rulers, .focus-exit, .mode-menus) { display: none; }
 .app[data-draw="true"] .ws-photo { position: fixed; inset: 0; z-index: 40; margin: 0; padding: 0; }
@@ -110,7 +102,7 @@
 .draw-action.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-ring); font-weight: var(--fw-bold); }
 .draw-action:disabled { opacity: .4; cursor: default; }
 .app[data-input="touch"] .draw-action { min-height: 48px; }
-.app[data-input="touch"] .draw-side .side-actions .icon-btn { width: 44px; min-width: 44px; }
+.app[data-input="touch"] .draw-side .side-actions .icon-btn { flex: 1; width: auto; min-width: 0; padding: 0; }
 .draw-side-note { display: flex; gap: var(--sp-2); align-items: center; margin: 0; padding: var(--sp-2) var(--sp-3); color: var(--muted); font-size: var(--fs-sm); }
 .ws-dibujo .layers { max-height: min(40dvh, 420px); }
 .layer-thumb { flex: none; width: 34px; height: 34px; border-radius: var(--r-control); background: repeating-conic-gradient(#d6d3ce 0 25%, #fff 0 50%) 0 0 / 10px 10px; }

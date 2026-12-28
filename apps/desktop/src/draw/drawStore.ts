@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { useMonitor } from "./monitor";
 import { useApp } from "../store";
-import { useTouch } from "../touch/touchStore";
 import { runningInTauri } from "../platform";
 import type { Perspective, Pt, Symmetry } from "./assist";
 import type { HandMode } from "./hands";
@@ -14,12 +13,9 @@ interface DrawState {
   active: boolean;
   /** Lienzo completo: sin barra superior ni panel. */
   full: boolean;
-  /** Panel de capas fijo a la derecha. */
-  layers: boolean;
   /** Modo desde el que se entró con «Dibujar»; `null` si se llegó por las pestañas. */
   from: WorkspaceId | null;
   setFull(v: boolean): void;
-  toggleLayers(): void;
   hands: HandMode;
   collapsed: boolean;
   /** Posición elegida de la cápsula (px); `null` = lugar por defecto. */
@@ -46,7 +42,7 @@ const KEY = "estudio.draw.v1";
 const load = (): Partial<DrawState> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 const saved = load();
 const persist = (s: DrawState) => {
-  try { localStorage.setItem(KEY, JSON.stringify({ hands: s.hands, collapsed: s.collapsed, layers: s.layers, pos: s.pos, shapeAssist: s.shapeAssist, shapePhoto: s.shapePhoto })); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ hands: s.hands, collapsed: s.collapsed, pos: s.pos, shapeAssist: s.shapeAssist, shapePhoto: s.shapePhoto })); } catch { /* sin almacenamiento */ }
 };
 
 /** Oculta las barras de Android (necesita código nativo: la WebView no admite pantalla completa). */
@@ -57,13 +53,9 @@ function setImmersive(on: boolean) {
 
 const fit = () => { const a = useApp.getState(); a.setView({ fitted: true, rot: 0 }); };
 
-/** En pantallas angostas el panel empieza cerrado para no tapar el lienzo. */
-const roomy = () => typeof window !== "undefined" && window.innerWidth >= 900;
-
 export const useDraw = create<DrawState>((set, get) => ({
   active: false,
   full: false,
-  layers: typeof saved.layers === "boolean" ? saved.layers : roomy(),
   from: null,
   hands: saved.hands === "pen" || saved.hands === "finger" ? saved.hands : "gestures",
   collapsed: !!saved.collapsed,
@@ -90,7 +82,6 @@ export const useDraw = create<DrawState>((set, get) => ({
     // El lienzo cambia de tamaño al ocultar las barras: se ajusta después.
     setTimeout(fit, 60);
   },
-  toggleLayers() { set({ layers: !get().layers }); persist(get()); },
   setHands(hands) { set({ hands }); persist(get()); },
   setCollapsed(collapsed) { set({ collapsed }); persist(get()); },
   setPos(pos) { set({ pos }); persist(get()); },
@@ -108,7 +99,7 @@ useApp.subscribe((s) => {
   const d = useDraw.getState();
   if (on === d.active) return;
   drawFlag.active = on;
-  if (on) { useDraw.setState({ active: true }); useTouch.getState().setDrawer(null); return; }
+  if (on) { useDraw.setState({ active: true }); return; }
   if (d.full) setImmersive(false);
   useMonitor.getState().stop();
   useDraw.setState({ active: false, full: false, from: null });

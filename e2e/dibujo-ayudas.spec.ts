@@ -46,6 +46,9 @@ test("simetría en espejo: el trazo aparece a los dos lados", async ({ page }) =
   await enter(page);
   await page.getByTestId("draw-assist").click();
   await page.getByTestId("draw-sym-vertical").click();
+  // El menú de ayudas tapa parte del lienzo: se cierra antes de dibujar.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("draw-sym-vertical")).toBeHidden();
   await drag(page, [
     [0.2, 0.6],
     [0.35, 0.6],

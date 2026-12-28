@@ -55,9 +55,9 @@ Tras la revisión: «⋯» queda fijo al final del riel, intercambiar colores ti
 - No aplica en Revelado (ya tiene enderezar), Video y Motion (el encuadre es el de salida), UI/Web, Contenido ni Marca.
 - Sin probar en la tablet real.
 
-## Herramientas a la vista
+## Paneles siempre a la vista (sustituye a los cajones, ADR 0068)
 
-- El botón de panel de la barra (también ☰, buscador y Ctrl/⌘ .) abre o cierra el cajón en la tablet; ya no oculta el panel.
-- Las pestañas del borde llevan nombre («Capas y ajustes», «Propiedades», «Medios»…).
-- Revelado tiene sus ajustes fijos: a la derecha en horizontal y abajo en vertical, con Luz y Color primero.
-- Si el panel está oculto (Revelado o interfaz de escritorio/DeX), queda una pestaña en el borde para recuperarlo.
+- En todos los modos los paneles van fijos: a los lados en horizontal y abajo en vertical. Los cajones y el deslizamiento desde el borde ya no existen.
+- Los menús del modo y los botones Guardar, Nube y Exportar también se ven; ☰ los sigue reuniendo.
+- Solo se ocultan a petición (botón de panel, ☰, buscador o Ctrl/⌘ .); queda una pestaña con nombre en cada borde para recuperarlos.
+- En Foto y Vector el Historial va justo después de Capas. El modo de dibujo sigue limpio.

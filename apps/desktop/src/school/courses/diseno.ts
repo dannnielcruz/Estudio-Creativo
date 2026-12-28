@@ -60,7 +60,7 @@ export const ui: Course = {
         },
         {
           id: "al",
-          touch: "Toca la pantalla, abre el panel derecho → «Auto layout».",
+          touch: "Toca la pantalla, ve en el panel a «Auto layout».",
           via: "right",
           say: "Selecciona el frame y activa Auto layout en el panel de diseño.",
           why: "Así los elementos se ordenan solos.",
@@ -106,7 +106,7 @@ export const ui: Course = {
         },
         {
           id: "inst",
-          touch: "Abre el panel izquierdo → «Recursos» → Componentes.",
+          touch: "En el panel, «Recursos» → Componentes.",
           via: "left",
           say: "Crea una instancia del componente desde Recursos.",
           hint: "Panel izquierdo → «Recursos» → Componentes → toca el componente.",
@@ -194,7 +194,7 @@ export const marca: Course = {
       steps: [
         {
           id: "make",
-          touch: "Abre el panel derecho (o izquierdo) → «Carrusel» y crea uno.",
+          touch: "En el panel, «Carrusel» y crea uno.",
           via: "right",
           say: "Crea un carrusel desde el panel de Contenido.",
           hint: "Sección «Carrusel» → botón «Crear carrusel».",
@@ -211,7 +211,7 @@ export const marca: Course = {
         },
         {
           id: "cross",
-          touch: "Abre el panel derecho → «Cruza entre láminas» y agrega una banda.",
+          touch: "En el panel, «Cruza entre láminas» y agrega una banda.",
           via: "right",
           say: "Une dos láminas: agrega un elemento que cruce entre ellas.",
           why: "Lo que continúa en la siguiente lámina invita a deslizar.",
@@ -422,7 +422,7 @@ export const teoria: Course = {
       steps: [
         {
           id: "fill",
-          touch: "Toca la forma, abre el panel derecho y cambia «Relleno».",
+          touch: "Toca la forma, en el panel cambia «Relleno».",
           via: "right",
           say: "Cambia el color de la forma por su complementario (naranja frente al azul).",
           hint: "Selecciona la forma y cambia «Relleno».",

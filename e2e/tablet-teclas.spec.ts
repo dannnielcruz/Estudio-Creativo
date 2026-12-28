@@ -26,7 +26,7 @@ test("Tablet: el nombre del proyecto se cambia desde la barra", async ({ page })
   await tablet(page, "Foto");
   await page.getByTestId("rename-project").tap();
   await page.getByRole("dialog", { name: "Nombre del proyecto" }).locator("input").fill("Mi cartel");
-  await page.getByRole("button", { name: "Guardar", exact: true }).tap();
+  await page.getByRole("dialog", { name: "Nombre del proyecto" }).getByRole("button", { name: "Guardar", exact: true }).tap();
   expect(await app<string>(page, "s.doc.name")).toBe("Mi cartel");
 });
 
@@ -58,7 +58,6 @@ test("Tablet: «Sumar» y «Restar» combinan selecciones sin Mayús ni Alt", as
 test("Tablet: pulsación larga en una capa abre su menú", async ({ page }) => {
   await tablet(page, "Foto");
   await addRectLayer(page);
-  await page.getByTestId("handle-right").tap();
   // Chrome en Android entrega la pulsación larga como `contextmenu` de tipo «touch».
   await page
     .locator(".ws .layers li")

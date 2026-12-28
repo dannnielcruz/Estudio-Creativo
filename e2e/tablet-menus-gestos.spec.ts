@@ -29,10 +29,10 @@ const open = async (page: Page, space: string) => {
   await createFromHome(page, space);
 };
 
-test("Tablet: los menús viven en un solo botón y la hoja ejecuta acciones", async ({ page }) => {
+test("Tablet: los menús están a la vista y además reunidos en ☰", async ({ page }) => {
   await open(page, "Vector");
-  await expect(page.locator(".mode-menus")).toBeHidden();
-  await expect(page.locator(".topbar .tb-file").first()).toBeHidden();
+  await expect(page.locator(".mode-menus")).toBeVisible();
+  await expect(page.locator(".topbar .tb-file").first()).toBeVisible();
   await page.getByTestId("menu-open").click();
   const sheet = page.getByTestId("menu-sheet");
   await expect(sheet).toBeVisible();

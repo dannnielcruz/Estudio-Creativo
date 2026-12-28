@@ -1,6 +1,7 @@
 mod accounts;
 mod ai;
 mod cloud;
+mod content;
 mod fonts;
 mod external;
 #[cfg(target_os = "macos")]
@@ -115,6 +116,7 @@ pub fn run() {
             cloud::project_stat,
             cloud::project_read,
             cloud::project_write,
+            content::content_write,
             links::link_register,
             links::link_stat,
             links::link_read,

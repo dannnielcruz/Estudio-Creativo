@@ -10,7 +10,7 @@ import { useAi } from "../ai/aiStore";
 import { useSchool } from "../school/schoolStore";
 import { useShortcuts } from "../shortcuts/dialogStore";
 import { fileActions, useFile } from "../fileStore";
-import { desktopFiles } from "../fileio";
+import { cloudAvailable, desktopFiles } from "../fileio";
 import { modeMenus } from "../menus/modes";
 import type { MenuDef, MenuItemDef } from "../menus/types";
 import { useTouch } from "./touchStore";
@@ -36,7 +36,8 @@ function fileMenu(a: Actions, workspace: WorkspaceId): MenuDef {
   return {
     id: "archivo", label: "Archivo", icon: "save", items: [
       e("Guardar", a.onSave, "sheet-save"), e("Abrir archivo o imagen…", a.onOpen), e("Ajustes del proyecto…", () => useProjectSettings.getState().set(true), "sheet-settings"),
-      ...(desktopFiles() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Importar desde la nube…", () => useFile.getState().setDialog("import")), e("Guardar como…", () => void fileActions.saveAs())] : []),
+      ...(cloudAvailable() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Importar desde la nube…", () => useFile.getState().setDialog("import"))] : []),
+      ...(desktopFiles() ? [e("Guardar como…", () => void fileActions.saveAs())] : []),
       "sep",
       ...exportItems(workspace, a.onExport).map((i) => e(`Exportar · ${i.label}`, i.run, i.testid ?? (i.label.startsWith("PNG") ? "sheet-export-png" : undefined))),
       "sep", e("Imagen con IA…", () => useAi.getState().openDialog(), "sheet-ai"), e("Escuela", () => useSchool.getState().openCatalog(), "sheet-school"),

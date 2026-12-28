@@ -3,6 +3,19 @@ import { withTask } from "./busy";
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export const runningInTauri = isTauri;
+/** La app instalada en la tablet (también en DeX). */
+export const androidApp = () => isTauri() && /Android/i.test(navigator.userAgent);
+/** Android entrega los archivos del selector como direcciones `content://`, no como rutas del disco. */
+export const isContentUri = (path: string) => path.startsWith("content:");
+
+/** Nombre visible (con extensión) de una ruta o de una dirección `content://`. */
+export async function fileName(path: string): Promise<string> {
+  if (isContentUri(path)) {
+    const { basename } = await import("@tauri-apps/api/path");
+    return basename(path);
+  }
+  return path.split(/[\\/]/).pop() || "archivo";
+}
 
 function browserDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);

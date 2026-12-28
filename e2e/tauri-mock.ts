@@ -60,8 +60,12 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       const openQueue: (string | null)[] = [];
       const speech = (w.__speech = { have: new Set<string>(), calls: [] as any[], words: [] as any[], hold: false, stop: false });
       w.__aiMock = { keys: {} as Record<string, string>, requests: [] as any[] };
+      // Nombre visible de cada dirección `content://` (lo da Android al pedir `basename`).
+      const names = new Map<string, string>();
       w.__fs = {
         files,
+        names,
+        failWrite: false,
         calls: [] as string[],
         saveQueue,
         openQueue,
@@ -397,11 +401,6 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
           // Archivos que entrega el sistema (simula src-tauri/src/opener.rs): `__opens` es la cola pendiente.
           case "take_pending_opens":
             return (w.__opens ??= []).splice(0);
-          case "plugin:fs|read_file": {
-            const f = files.get(args.path);
-            if (!f) throw "El archivo no existe.";
-            return f.bytes.slice().buffer;
-          }
           // Tableta gráfica por red (simula src-tauri/src/pen_net.rs).
           case "pen_net_listen":
             return { port: 50123, code: "482913", addrs: ["192.168.1.20:50123"] };
@@ -420,6 +419,19 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return saveQueue.shift() ?? null;
           case "plugin:dialog|open":
             return openQueue.shift() ?? null;
+          case "plugin:fs|read_file": {
+            const f = files.get(args.path);
+            if (!f) throw "El archivo ya no existe.";
+            return f.bytes.slice().buffer;
+          }
+          // Guardar en la tablet (simula src-tauri/src/content.rs; sus fallos se prueban en Rust). `failWrite` lo corta.
+          case "content_write": {
+            if (w.__fs.failWrite) throw "No se pudo guardar: se cortó. El archivo anterior se conservó.";
+            put(decodeURIComponent(opts?.headers?.["x-uri"] ?? ""), new Uint8Array(args));
+            return null;
+          }
+          case "plugin:path|basename":
+            return names.get(args.path) ?? (files.has(args.path) ? "Proyecto.estudio" : nameOf(args.path));
           default:
             throw `comando no simulado: ${cmd}`;
         }

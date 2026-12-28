@@ -23,7 +23,12 @@ fn font_dirs() -> Vec<PathBuf> {
             dirs.push(Path::new(&l).join("Microsoft\\Windows\\Fonts"));
         }
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(target_os = "android")]
+    {
+        dirs.push("/system/fonts".into());
+        dirs.push("/product/fonts".into());
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
     {
         dirs.push("/usr/share/fonts".into());
         dirs.push("/usr/local/share/fonts".into());

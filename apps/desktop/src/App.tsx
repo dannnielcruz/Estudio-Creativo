@@ -35,7 +35,7 @@ import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
 import { encodeTiffCmyk, updateLayer } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
 import { withDensity } from "./density";
-import { pickFiles, saveFile } from "./platform";
+import { pickFiles, saveFile, androidApp, fileName } from "./platform";
 import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
 import { openSystemFile, openSystemPath, readPathAsFile } from "./openFromSystem";
@@ -44,7 +44,7 @@ import { startAndroidUpdates } from "./androidUpdate";
 import { UpdateCard } from "./components/UpdateCard";
 import { UpdateLock } from "./components/UpdateLock";
 import { startDesktopUpdateListener } from "./desktopUpdate";
-import { fileActions, useFile } from "./fileStore";
+import { fileActions, useFile, warnInterruptedSave } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
 import { AccountsDialog } from "./publish/AccountsDialog";
@@ -92,7 +92,7 @@ export default function App() {
   const isTouch = useTouch((s) => s.isTouch);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); }, []);
+  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); warnInterruptedSave(); }, []);
   const sessionRole = useSession((s) => s.role);
   const penRole = usePen((s) => s.role);
   const drawing = useDraw((s) => s.active);
@@ -104,9 +104,11 @@ export default function App() {
     if (desktopFiles()) {
       // Escritorio: el diálogo del sistema entrega la ruta, así Guardar puede escribir en el mismo archivo.
       const { open } = await import("@tauri-apps/plugin-dialog");
-      const p = await open({ multiple: false, filters: [{ name: "Proyectos e imágenes", extensions: FILE_EXTENSIONS }] });
+      // Android filtra por tipo MIME y no conoce `.estudio`: con filtro, los proyectos saldrían en gris.
+      const p = await open({ multiple: false, filters: androidApp() ? undefined : [{ name: "Proyectos e imágenes", extensions: FILE_EXTENSIONS }] });
       if (!p) return;
-      if (/\.estudio$/i.test(p)) { await fileActions.openPath(p); return; }
+      const name = await fileName(p);
+      if (/\.estudio$/i.test(name)) { await fileActions.openPath(p); return; }
       const file = await readPathAsFile(p);
       const kind = fileKind(file.name);
       if (kind === "video" || kind === "audio") { await openSystemFile(file); return; }

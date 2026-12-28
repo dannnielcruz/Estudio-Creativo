@@ -6,7 +6,7 @@ import { useApp } from "../store";
 import { WORKSPACES } from "../workspaces";
 import { Icon } from "./Icon";
 import { fileActions, useFile } from "../fileStore";
-import { desktopFiles } from "../fileio";
+import { cloudAvailable } from "../fileio";
 import { SaveStatus } from "./SaveStatus";
 import { Menu } from "../chrome/Menu";
 import { useChrome } from "../chrome/chromeStore";
@@ -22,7 +22,7 @@ import { openInNewWindow, useSession } from "../multiwin/session";
 import { sendSelectionTo, useXfer } from "../multiwin/xfer";
 import { usePen } from "../pen/penStore";
 import { useDraw } from "../draw/drawStore";
-import { runningInTauri } from "../platform";
+import { androidApp, runningInTauri } from "../platform";
 import { useTouch } from "../touch/touchStore";
 import { NameButton } from "../touch/NameButton";
 import { TouchDock } from "../touch/TouchDock";
@@ -187,8 +187,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
             <button className="btn tb-file tb-slim" onClick={() => useAi.getState().openDialog()} title="Imagen con IA (Ctrl/⌘+Shift+I)" data-testid="ai-open"><Icon name="sparkle" size={16} /> <span>IA</span></button>
             <Menu testid="window-menu" label="Ventanas y pantallas" className="icon-btn" trigger={<span title="Ventanas y pantallas" aria-label="Ventanas y pantallas" style={{ display: "inline-flex", alignItems: "center" }}><Icon name="layout" size={18} />{windows > 1 && <span key={windows} className="win-count" data-testid="win-count">{windows}</span>}</span>}
               items={[
-                ...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })),
-                { label: "", sep: true, onClick: () => {} },
+                // La tablet solo tiene una ventana.
+                ...(androidApp() ? [] : [...WORKSPACES.map((w) => ({ label: `Abrir otra ventana en ${w.label}`, testid: `new-window-${w.id}`, onClick: () => void openInNewWindow(w.id) })), { label: "", sep: true, onClick: () => {} }]),
                 { label: "Usar esta pantalla como tableta gráfica", testid: "pen-pad", onClick: () => setPenRole("pad") },
                 penRole === "canvas"
                   ? { label: "Dejar de recibir lápiz de otra pantalla", testid: "pen-stop", onClick: () => setPenRole("off") }
@@ -200,7 +200,8 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
               ]} />
             <SaveStatus />
             <button className={"btn tb-file tb-slim" + (glow ? " glow" : "")} onClick={doSave} aria-label="Guardar" title="Guardar (Ctrl/⌘+S)"><Icon name="save" size={16} /> <span>Guardar</span></button>
-            {desktopFiles() && (
+            {androidApp() && <button className="btn tb-file tb-slim" onClick={() => void fileActions.saveAs()} data-testid="save-as-button" title="Guardar como…">Guardar como</button>}
+            {cloudAvailable() && (
               <span className="tb-file tb-wrap"><Menu testid="cloud-menu" trigger={<><Icon name="cloud" size={16} /> Nube</>} items={[
                 { label: "Abrir desde la nube…", onClick: () => setDialog("open"), testid: "cloud-open-item" },
                 { label: "Guardar en la nube…", onClick: () => setDialog("save"), testid: "cloud-save-item" },
@@ -220,7 +221,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
           </>
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
-        {!inEditor && desktopFiles() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
+        {!inEditor && cloudAvailable() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
         {inEditor && <TouchDock />}
         {inEditor && <MenuSheet onOpen={onOpen} onSave={doSave} onExport={doExport} />}
         <AppearanceMenu />

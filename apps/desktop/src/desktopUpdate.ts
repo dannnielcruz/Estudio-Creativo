@@ -9,7 +9,7 @@ import { trackedTasks } from "./busy";
 import { useContent } from "./content/contentStore";
 import { useTimelapse } from "./draw/timelapse";
 import { useFile } from "./fileStore";
-import { runningInTauri } from "./platform";
+import { isContentUri, runningInTauri } from "./platform";
 import { useRaw } from "./rawImport";
 import { tabList, useApp } from "./store";
 import { rememberForUpdate, forgetUpdate } from "./updateSession";
@@ -51,7 +51,7 @@ export async function prepareForUpdate(probe = false): Promise<Prepared> {
   if (!isSecondWindow() && doc && screen === "editor" && !readOnly) {
     rememberForUpdate({ id: doc.id, workspace, tabs: tabList().map((t) => t.id), ref });
   }
-  return { status: "ok", paths: ref && !ref.remote ? [ref.path] : [] };
+  return { status: "ok", paths: ref && !ref.remote && !isContentUri(ref.path) ? [ref.path] : [] };
 }
 
 export function unlockAfterUpdate() {

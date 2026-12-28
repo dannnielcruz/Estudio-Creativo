@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { uid } from "@estudio/document";
 import { buildProjectFile } from "./project";
 import { useApp } from "./store";
-import { saveFile } from "./platform";
+import { fileName, isContentUri, saveFile } from "./platform";
 import { withTask } from "./busy";
 import {
   desktopFiles, joinPath, projectRead, projectStat, projectWrite, sameStat, splitPath,
@@ -69,7 +69,8 @@ async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean
   const d = opts.copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
   try {
     const built = await buildProjectFile(d);
-    const out = await projectWrite(path, new Uint8Array(await built.blob.arrayBuffer()), expect);
+    const bytes = new Uint8Array(await built.blob.arrayBuffer());
+    const out = isContentUri(path) ? await writeContent(path, bytes, d.name) : await projectWrite(path, bytes, expect);
     if (out.status === "conflict") { set({ conflict: { kind: out.current ? "changed" : "missing", path } }); return false; }
     if (!opts.copy) { set({ ref: { path, sig: out.stat }, conflict: null, disk: null }); await useApp.getState().flush(); }
     const left = built.skippedMedia.length;
@@ -80,6 +81,30 @@ async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean
   } catch (e) { toast((e as Error).message || "No se pudo guardar el archivo.", "error"); return false; }
 }
 
+/** Marca de un guardado en curso: si la app se cierra a la mitad, al volver se avisa. */
+const PENDING = "estudio.escritura";
+
+/**
+ * Android: Rust escribe encima, comprueba leyendo y restaura lo anterior si falla (content.rs). Antes se pone al
+ * día la copia de la app, que es la que queda si todo lo demás se corta.
+ */
+async function writeContent(uri: string, bytes: Uint8Array, name: string): Promise<{ status: "ok"; stat: Stat }> {
+  await useApp.getState().flush();
+  const { invoke } = await import("@tauri-apps/api/core");
+  localStorage.setItem(PENDING, name);
+  try { await invoke("content_write", bytes, { headers: { "x-uri": encodeURIComponent(uri) } }); }
+  catch (e) { throw new Error(typeof e === "string" ? e : (e as Error).message, { cause: e }); }
+  finally { localStorage.removeItem(PENDING); }
+  return { status: "ok", stat: { mtime: 0, size: bytes.length } };
+}
+
+/** Al arrancar: ¿quedó un guardado a medias? */
+export function warnInterruptedSave() {
+  const name = localStorage.getItem(PENDING);
+  if (name === null) return;
+  localStorage.removeItem(PENDING);
+  toast(`El último guardado de «${name}» se interrumpió y ese archivo puede estar incompleto. Ábrelo desde Recientes y guárdalo de nuevo.`, "error");
+}
 
 const PROVIDER_LABEL: Record<string, string> = { gdrive: "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox" };
 const remoteLabel = (r: Pick<RemoteRef, "provider" | "name">) => `${PROVIDER_LABEL[r.provider] ?? r.provider} · ${r.name}`;
@@ -120,7 +145,11 @@ export const fileActions = {
     const { ref } = useFile.getState(); const app = useApp.getState();
     if (!app.doc) return;
     if (desktopFiles() && ref?.remote && !app.readOnly) { await writeRemote(targetOf(ref.remote), { kind: "same", rev: ref.remote.rev }); return; }
-    if (desktopFiles() && ref && !app.readOnly) { await writeTo(ref.path, { kind: "same", sig: ref.sig }); return; }
+    // El permiso de Android sobre un archivo puede caducar (p. ej. tras reiniciar la app): entonces se pregunta otra vez.
+    if (desktopFiles() && ref && !app.readOnly) {
+      const saved = await writeTo(ref.path, { kind: "same", sig: ref.sig });
+      if (saved || !isContentUri(ref.path)) return;
+    }
     await fileActions.saveAs();
   },
 
@@ -143,7 +172,8 @@ export const fileActions = {
       } catch { toast("No se pudo guardar el archivo.", "error"); }
       return;
     }
-    const dir = useFile.getState().ref ? splitPath(useFile.getState().ref!.path).dir : "";
+    const prev = useFile.getState().ref?.path;
+    const dir = prev && !isContentUri(prev) ? splitPath(prev).dir : "";
     const path = await pickSavePath(dir ? joinPath(dir, name) : name);
     if (path) await writeTo(path, { kind: "force" }, { copy }); // el diálogo ya confirmó el reemplazo
   },
@@ -193,6 +223,14 @@ export const fileActions = {
   /** Abre un proyecto por ruta (carpeta de nube, doble clic del sistema o Abrir) y recuerda su ubicación. */
   async openPath(path: string): Promise<boolean> {
     try {
+      if (isContentUri(path)) {
+        // Android: el selector solo presta permiso de lectura, así que no se recuerda el archivo y
+        // el primer Guardar pregunta dónde.
+        const { readFile } = await import("@tauri-apps/plugin-fs");
+        await useApp.getState().openProjectBytes(await readFile(path));
+        set({ ref: null, conflict: null, disk: null, dialog: null });
+        return true;
+      }
       const sig = await projectStat(path);
       if (!sig) throw new Error("El archivo ya no existe.");
       const bytes = await projectRead(path);
@@ -205,7 +243,7 @@ export const fileActions = {
   /** ¿Cambió el archivo abierto mientras trabajábamos? Se llama al volver a la ventana. */
   async checkDisk() {
     const { ref } = useFile.getState();
-    if (!ref || useApp.getState().readOnly) return;
+    if (!ref || useApp.getState().readOnly || isContentUri(ref.path)) return;
     try {
       if (ref.remote) {
         const m = await remoteStat(ref.remote.account, ref.remote.id);

@@ -58,12 +58,12 @@ function useSwitcherPill(activeId: string | null, layoutKey = "") {
   return { nav, pill };
 }
 
-type Rail = { mode: "full" | "compact" | "more"; n: number; tight?: boolean };
+type Rail = { mode: "full" | "compact" | "more"; n: number; tight?: boolean; snug?: boolean };
 const RAIL_FULL: Rail = { mode: "full", n: WORKSPACES.length };
 
 /**
  * Rail de modos: con espacio muestra todos los nombres; si no cabe, solo el activo lleva nombre (los demás, ícono + globo con nombre);
- * si aun así no cabe, las acciones de la derecha se quedan en ícono y solo después los sobrantes pasan al menú «Más». Nunca hay pestañas recortadas ni scroll oculto.
+ * si aun así no cabe, las acciones de la derecha se quedan en ícono, luego la marca se queda en logo y se juntan los botones, y solo después los sobrantes pasan al menú «Más». Nunca hay pestañas recortadas ni scroll oculto.
  * Mide el desborde real de la barra (scrollWidth) y baja de nivel antes de pintar.
  */
 /** ¿Se pisan el rail y las acciones de la derecha? (el contenido que se sale por la izquierda no suma a scrollWidth). */
@@ -87,7 +87,7 @@ function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) 
   useLayoutEffect(() => {
     const h = head.current; if (!h) return;
     if (!railOverflows(h)) return;
-    setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" && !r.tight ? { ...r, tight: true } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1, tight: true } : r.n > 1 ? { ...r, n: r.n - 1 } : r));
+    setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" && !r.tight ? { ...r, tight: true } : r.mode === "compact" && !r.snug ? { ...r, snug: true } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1, tight: true, snug: true } : r.n > 1 ? { ...r, n: r.n - 1 } : r));
   });
   useEffect(() => {
     const h = head.current; if (!h || typeof ResizeObserver === "undefined") return;
@@ -108,7 +108,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
   const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name]);
-  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n + !!rail.tight);
+  const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n + !!rail.tight + !!rail.snug);
   const shown = rail.mode === "more" ? (() => { const ids = new Set<string>(); if (inEditor) ids.add(workspace); for (const w of WORKSPACES) if (ids.size < rail.n) ids.add(w.id); return WORKSPACES.filter((w) => ids.has(w.id)); })() : WORKSPACES;
   const hidden = WORKSPACES.filter((w) => !shown.includes(w));
   // Clic en la pestaña ya activa: abre el selector de modos (en vez de no hacer nada).
@@ -144,7 +144,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const setPenRole = usePen((s) => s.setRole);
   const others = useXfer((s) => s.others).filter((o) => o.docId && o.docId !== doc?.id);
   return (
-    <header className="topbar" ref={head} data-rail={rail.mode} data-tight={rail.tight || undefined}>
+    <header className="topbar" ref={head} data-rail={rail.mode} data-tight={rail.tight || undefined} data-snug={rail.snug || undefined}>
       <button className="brand" onClick={goHome} title="Inicio">
         <span className="logo" /> <span className="brand-name">Estudio</span>
       </button>

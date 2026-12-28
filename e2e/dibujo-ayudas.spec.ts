@@ -77,6 +77,8 @@ test("perspectiva de un punto: el trazo sigue la línea hacia el punto de fuga",
   await page.getByTestId("draw-assist").click();
   await page.getByTestId("draw-persp-one").click();
   await expect(page.getByTestId("draw-vp-0")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("draw-persp-one")).toBeHidden();
   // Desde abajo a la izquierda hacia el centro (punto de fuga), con pulso torcido.
   await drag(page, [
     [0.15, 0.85],

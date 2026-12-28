@@ -1,0 +1,61 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createFromHome } from "./helpers";
+import { installTauriMock } from "./tauri-mock";
+
+// La app instalada en la tablet: el selector de Android entrega direcciones content://, no rutas.
+const ANDROID = "Mozilla/5.0 (Linux; Android 14; SM-X916B) AppleWebKit/537.36 Chrome/130 Safari/537.36";
+const DOC_URI = "content://com.android.providers.downloads.documents/document/42";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+
+test.use({ userAgent: ANDROID, viewport: { width: 1480, height: 924 }, hasTouch: true });
+
+async function boot(page: Page) {
+  await installTauriMock(page, []);
+  await page.goto("/?tablet=1");
+  await page.waitForFunction(() => !!(window as any).__studio);
+}
+const fs = <T>(page: Page, fn: string) => page.evaluate(`(() => { const fs = window.__fs; return ${fn}; })()`) as Promise<T>;
+const sheet = async (page: Page, item: string) => {
+  await page.getByTestId("menu-open").tap();
+  await page.getByTestId("menu-sheet").getByRole("menuitem", { name: item, exact: true }).tap();
+};
+
+test("Tablet: Guardar escribe el proyecto en el archivo elegido y Abrir lo recupera", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Foto");
+  await fs(page, `fs.saveQueue.push("${DOC_URI}")`);
+  await sheet(page, "Guardar");
+  await expect.poll(() => fs<number>(page, `fs.size("${DOC_URI}")`)).toBeGreaterThan(100);
+  // El segundo Guardar no vuelve a preguntar.
+  await sheet(page, "Guardar");
+  await expect.poll(() => fs<number>(page, `fs.calls.filter((c) => c === "plugin:fs|write_file").length`)).toBe(2);
+  expect(await fs<number>(page, `fs.calls.filter((c) => c === "plugin:dialog|save").length`)).toBe(1);
+
+  await page.evaluate(() => (window as any).__studio.useApp.getState().goHome());
+  await fs(page, `fs.openQueue.push("${DOC_URI}")`);
+  await page.getByRole("button", { name: "Abrir", exact: true }).tap();
+  await expect(page.locator(".app")).toHaveAttribute("data-workspace", "foto");
+});
+
+test("Tablet: Abrir una imagen crea el proyecto con su nombre", async ({ page }) => {
+  await boot(page);
+  const uri = "content://media/external/images/1000000033";
+  await page.evaluate(([u, b]) => ((window as any).__fs.put(u, b), (window as any).__fs.names.set(u, "playa.png")), [
+    uri,
+    [...PNG],
+  ] as const);
+  await fs(page, `fs.openQueue.push("${uri}")`);
+  await page.getByRole("button", { name: "Abrir", exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().doc?.name)).toBe("playa");
+});
+
+test("Tablet: no se ofrecen carpetas de nube ni otras ventanas", async ({ page }) => {
+  await boot(page);
+  await expect(page.getByTestId("home-cloud")).toHaveCount(0);
+  await createFromHome(page, "Foto");
+  await expect(page.getByTestId("cloud-menu")).toHaveCount(0);
+  await expect(page.getByTestId("save-as-button")).toBeVisible();
+  await page.getByTestId("window-menu").tap();
+  await expect(page.getByTestId("pen-pad")).toBeVisible();
+  await expect(page.getByTestId("new-window-vector")).toHaveCount(0);
+});

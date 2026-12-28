@@ -1,5 +1,6 @@
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
+import { androidApp } from "../platform";
 import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleAlphaLock, toggleClip, toggleMask, toggleReference } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
@@ -41,7 +42,7 @@ export function photoMenus(): MenuDef[] {
   return [
     { id: "layer", label: "Capa", icon: "list", items: [
       { label: "Convertir en objeto inteligente", run: convertToSmart, testid: "layer-smart", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.smart },
-      { label: "Vincular a archivo… (escritorio)", run: () => void linkSmartToFile(), testid: "layer-smart-link", disabled: !lay || lay.kind !== "raster" || !lay.assetId || !!lay.adjustsBelow },
+      { label: "Vincular a archivo… (escritorio)", run: () => void linkSmartToFile(), testid: "layer-smart-link", disabled: androidApp() || !lay || lay.kind !== "raster" || !lay.assetId || !!lay.adjustsBelow },
       { label: "Actualizar vínculos", run: () => void syncLinks(true), testid: "layer-smart-sync", disabled: !doc.layers.some((x) => x.kind === "raster" && x.link) },
       { label: "Desvincular (dejar incrustado)", run: unlinkSmart, testid: "layer-smart-unlink", disabled: !(lay?.kind === "raster" && lay.link) },
       { label: "Reemplazar contenido…", run: () => void replaceSmartContent(), testid: "layer-smart-replace", disabled: !(lay?.kind === "raster" && lay.smart) },

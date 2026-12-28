@@ -55,11 +55,31 @@ function place(el: HTMLElement) {
   if (dx || dy) el.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
 }
 
+/** Superficies flotantes que estos cambios acaban de insertar o de mostrar. */
+function opened(records: MutationRecord[]) {
+  const found = new Set<HTMLElement>();
+  for (const r of records) {
+    if (r.type === "attributes") {
+      if (r.attributeName !== "style" && r.target instanceof HTMLElement && r.target.matches(FLOATING)) found.add(r.target);
+    } else
+      for (const n of r.addedNodes) {
+        if (!(n instanceof HTMLElement)) continue;
+        if (n.matches(FLOATING)) found.add(n);
+        n.querySelectorAll<HTMLElement>(FLOATING).forEach((e) => found.add(e));
+      }
+  }
+  return found;
+}
+
 /** Observa el documento y contiene cada superficie flotante cuando se abre, cambia de tamaño o la ventana se redimensiona. */
 export function watchFloating(): () => void {
   let raf = 0;
   const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { document.querySelectorAll<HTMLElement>(FLOATING).forEach(containFloating); mo.takeRecords(); }); }; // sus propios cambios de estilo no lo vuelven a disparar
-  const mo = new MutationObserver(run);
+  // Lo que acaba de abrirse se contiene ya, antes de pintarse: esperar al siguiente cuadro lo dejaba un instante fuera de la ventana y sin scroll.
+  const mo = new MutationObserver((records) => {
+    opened(records).forEach(containFloating);
+    run();
+  });
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "data-open", "style"] });
   window.addEventListener("resize", run);
   document.addEventListener("animationend", run, true);

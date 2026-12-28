@@ -5,6 +5,7 @@ import { useUi } from "../uiStore";
 import { useVideo } from "../video/videoStore";
 import { useChrome } from "../chrome/chromeStore";
 import { toggleGuidesHidden, toggleGuidesLocked, useGuides } from "../guideStore";
+import { isRightPanelOpen, toggleRightPanel } from "../chrome/panel";
 import { viewCommand } from "../viewBus";
 import type { MenuDef, MenuItemDef } from "./types";
 
@@ -16,9 +17,8 @@ const zoomItems = (): MenuItemDef[] => [
 ];
 
 const screenItems = (): MenuItemDef[] => {
-  const c = useChrome.getState();
   return [
-    { label: c.panelCollapsed ? "Mostrar panel derecho" : "Ocultar panel derecho", keys: "mod+.", run: () => useChrome.getState().togglePanel() },
+    { label: isRightPanelOpen() ? "Ocultar panel derecho" : "Mostrar panel derecho", keys: "mod+.", run: toggleRightPanel },
     { label: "Modo enfoque (pantalla limpia)", keys: "mod+\\", run: () => useChrome.getState().setFocus(true) },
   ];
 };

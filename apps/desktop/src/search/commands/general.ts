@@ -3,6 +3,7 @@ import { WORKSPACES, type WorkspaceId } from "../../workspaces";
 import { PRESET_GROUPS } from "@estudio/document";
 import { fileActions, useFile } from "../../fileStore";
 import { useChrome } from "../../chrome/chromeStore";
+import { toggleRightPanel } from "../../chrome/panel";
 import { useAi } from "../../ai/aiStore";
 import { defineCommands, defineProvider } from "../registry";
 import { usePhotoDialog } from "../../photoOps";
@@ -56,7 +57,7 @@ defineCommands([
   { id: "vista.tema-oscuro", title: "Modo oscuro", group: "Ajustes", keywords: "dark noche tema apariencia oscuro negro", when: () => app().theme !== "dark", run: () => app().setTheme("dark") },
   { id: "vista.tema-claro", title: "Modo claro", group: "Ajustes", keywords: "light dia tema apariencia claro blanco", when: () => app().theme !== "light", run: () => app().setTheme("light") },
   { id: "vista.enfoque", title: "Modo enfoque", hint: "Oculta barras y paneles para concentrarte", group: "Vista", shortcut: "Ctrl/⌘ \\", needsDoc: true, keywords: "focus zen pantalla completa sin distracciones ocultar interfaz minimal", run: () => useChrome.setState((c) => ({ focus: !c.focus })) },
-  { id: "vista.panel", title: "Mostrar u ocultar el panel derecho", group: "Vista", shortcut: "Ctrl/⌘ .", needsDoc: true, keywords: "panel lateral sidebar capas propiedades colapsar", run: () => useChrome.getState().togglePanel() },
+  { id: "vista.panel", title: "Mostrar u ocultar el panel derecho", group: "Vista", shortcut: "Ctrl/⌘ .", needsDoc: true, keywords: "panel lateral sidebar capas propiedades colapsar", run: toggleRightPanel },
 ]);
 
 // Proyectos recientes y capas del proyecto abierto: cambian en cada búsqueda.

@@ -54,3 +54,10 @@ Tras la revisión: «⋯» queda fijo al final del riel, intercambiar colores ti
 - Es solo de pantalla: no cambia el documento ni la exportación. Las reglas se ocultan mientras está girada; las guías giran con el contenido.
 - No aplica en Revelado (ya tiene enderezar), Video y Motion (el encuadre es el de salida), UI/Web, Contenido ni Marca.
 - Sin probar en la tablet real.
+
+## Herramientas a la vista
+
+- El botón de panel de la barra (también ☰, buscador y Ctrl/⌘ .) abre o cierra el cajón en la tablet; ya no oculta el panel.
+- Las pestañas del borde llevan nombre («Capas y ajustes», «Propiedades», «Medios»…).
+- Revelado tiene sus ajustes fijos: a la derecha en horizontal y abajo en vertical, con Luz y Color primero.
+- Si el panel está oculto (Revelado o interfaz de escritorio/DeX), queda una pestaña en el borde para recuperarlo.

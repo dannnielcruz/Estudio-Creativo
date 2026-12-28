@@ -70,7 +70,7 @@ async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean
   try {
     const built = await buildProjectFile(d);
     const bytes = new Uint8Array(await built.blob.arrayBuffer());
-    const out = isContentUri(path) ? await writeContent(path, bytes) : await projectWrite(path, bytes, expect);
+    const out = isContentUri(path) ? await writeContent(path, bytes, d.name) : await projectWrite(path, bytes, expect);
     if (out.status === "conflict") { set({ conflict: { kind: out.current ? "changed" : "missing", path } }); return false; }
     if (!opts.copy) { set({ ref: { path, sig: out.stat }, conflict: null, disk: null }); await useApp.getState().flush(); }
     const left = built.skippedMedia.length;
@@ -81,14 +81,29 @@ async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean
   } catch (e) { toast((e as Error).message || "No se pudo guardar el archivo.", "error"); return false; }
 }
 
+/** Marca de un guardado en curso: si la app se cierra a la mitad, al volver se avisa. */
+const PENDING = "estudio.escritura";
+
 /**
- * Android: se escribe directo en la dirección que dio el selector. No hay fecha ni reemplazo atómico como en el
- * escritorio, así que tampoco detección de cambios por fuera.
+ * Android: Rust escribe encima, comprueba leyendo y restaura lo anterior si falla (content.rs). Antes se pone al
+ * día la copia de la app, que es la que queda si todo lo demás se corta.
  */
-async function writeContent(uri: string, bytes: Uint8Array): Promise<{ status: "ok"; stat: Stat }> {
-  const { writeFile } = await import("@tauri-apps/plugin-fs");
-  await writeFile(uri, bytes);
+async function writeContent(uri: string, bytes: Uint8Array, name: string): Promise<{ status: "ok"; stat: Stat }> {
+  await useApp.getState().flush();
+  const { invoke } = await import("@tauri-apps/api/core");
+  localStorage.setItem(PENDING, name);
+  try { await invoke("content_write", bytes, { headers: { "x-uri": encodeURIComponent(uri) } }); }
+  catch (e) { throw new Error(typeof e === "string" ? e : (e as Error).message, { cause: e }); }
+  finally { localStorage.removeItem(PENDING); }
   return { status: "ok", stat: { mtime: 0, size: bytes.length } };
+}
+
+/** Al arrancar: ¿quedó un guardado a medias? */
+export function warnInterruptedSave() {
+  const name = localStorage.getItem(PENDING);
+  if (name === null) return;
+  localStorage.removeItem(PENDING);
+  toast(`El último guardado de «${name}» se interrumpió y ese archivo puede estar incompleto. Ábrelo desde Recientes y guárdalo de nuevo.`, "error");
 }
 
 const PROVIDER_LABEL: Record<string, string> = { gdrive: "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox" };

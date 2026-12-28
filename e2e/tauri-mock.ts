@@ -65,6 +65,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       w.__fs = {
         files,
         names,
+        failWrite: false,
         calls: [] as string[],
         saveQueue,
         openQueue,
@@ -418,14 +419,16 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return saveQueue.shift() ?? null;
           case "plugin:dialog|open":
             return openQueue.shift() ?? null;
-          // Lectura y escritura directas (la tablet guarda así, sobre direcciones `content://`).
-          case "plugin:fs|write_file":
-            put(decodeURIComponent(opts?.headers?.path ?? ""), new Uint8Array(args));
-            return null;
           case "plugin:fs|read_file": {
             const f = files.get(args.path);
             if (!f) throw "El archivo ya no existe.";
             return f.bytes.slice().buffer;
+          }
+          // Guardar en la tablet (simula src-tauri/src/content.rs; sus fallos se prueban en Rust). `failWrite` lo corta.
+          case "content_write": {
+            if (w.__fs.failWrite) throw "No se pudo guardar: se cortó. El archivo anterior se conservó.";
+            put(decodeURIComponent(opts?.headers?.["x-uri"] ?? ""), new Uint8Array(args));
+            return null;
           }
           case "plugin:path|basename":
             return names.get(args.path) ?? (files.has(args.path) ? "Proyecto.estudio" : nameOf(args.path));

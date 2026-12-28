@@ -44,7 +44,7 @@ import { startAndroidUpdates } from "./androidUpdate";
 import { UpdateCard } from "./components/UpdateCard";
 import { UpdateLock } from "./components/UpdateLock";
 import { startDesktopUpdateListener } from "./desktopUpdate";
-import { fileActions, useFile } from "./fileStore";
+import { fileActions, useFile, warnInterruptedSave } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
 import { AccountsDialog } from "./publish/AccountsDialog";
@@ -92,7 +92,7 @@ export default function App() {
   const isTouch = useTouch((s) => s.isTouch);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); }, []);
+  useEffect(() => { void restoreIcc(); startLinkWatcher(); joinFromUrl(); startXfer(); void startSessionRecovery(); warnInterruptedSave(); }, []);
   const sessionRole = useSession((s) => s.role);
   const penRole = usePen((s) => s.role);
   const drawing = useDraw((s) => s.active);

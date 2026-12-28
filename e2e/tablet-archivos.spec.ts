@@ -28,13 +28,29 @@ test("Tablet: Guardar escribe el proyecto en el archivo elegido y Abrir lo recup
   await expect.poll(() => fs<number>(page, `fs.size("${DOC_URI}")`)).toBeGreaterThan(100);
   // El segundo Guardar no vuelve a preguntar.
   await sheet(page, "Guardar");
-  await expect.poll(() => fs<number>(page, `fs.calls.filter((c) => c === "plugin:fs|write_file").length`)).toBe(2);
+  await expect.poll(() => fs<number>(page, `fs.calls.filter((c) => c === "content_write").length`)).toBe(2);
   expect(await fs<number>(page, `fs.calls.filter((c) => c === "plugin:dialog|save").length`)).toBe(1);
 
   await page.evaluate(() => (window as any).__studio.useApp.getState().goHome());
   await fs(page, `fs.openQueue.push("${DOC_URI}")`);
   await page.getByRole("button", { name: "Abrir", exact: true }).tap();
   await expect(page.locator(".app")).toHaveAttribute("data-workspace", "foto");
+});
+
+test("Tablet: si el guardado se corta no dice «guardado» y ofrece otro sitio", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Foto");
+  await fs(page, `(fs.failWrite = true, fs.saveQueue.push("${DOC_URI}"))`);
+  await sheet(page, "Guardar");
+  await expect(page.getByText("El archivo anterior se conservó")).toBeVisible();
+  await expect(page.getByText("Proyecto guardado")).toHaveCount(0);
+});
+
+test("Tablet: un guardado a medias se avisa al volver a abrir", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => localStorage.setItem("estudio.escritura", "Cartel"));
+  await page.reload();
+  await expect(page.getByText("El último guardado de «Cartel» se interrumpió")).toBeVisible();
 });
 
 test("Tablet: Abrir una imagen crea el proyecto con su nombre", async ({ page }) => {

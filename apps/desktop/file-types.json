@@ -1,0 +1,123 @@
+{
+  "groups": [
+    {
+      "id": "estudio",
+      "name": "Proyecto de Estudio Creativo",
+      "ext": ["estudio"],
+      "open": "project",
+      "uti": ["app.estudiocreativo.desktop.estudio"],
+      "mime": ["application/x-estudio-creativo"],
+      "androidByExtension": true
+    },
+    {
+      "id": "psd",
+      "name": "Documento de Photoshop",
+      "ext": ["psd"],
+      "open": "psd",
+      "uti": ["com.adobe.photoshop-image"],
+      "mime": ["image/vnd.adobe.photoshop", "image/x-photoshop", "application/x-photoshop", "application/photoshop"],
+      "androidByExtension": true
+    },
+    { "id": "png", "name": "Imagen PNG", "ext": ["png"], "open": "image", "uti": ["public.png"], "mime": ["image/png"] },
+    { "id": "jpeg", "name": "Imagen JPEG", "ext": ["jpg", "jpeg"], "open": "image", "uti": ["public.jpeg"], "mime": ["image/jpeg"] },
+    { "id": "webp", "name": "Imagen WebP", "ext": ["webp"], "open": "image", "uti": ["org.webmproject.webp"], "mime": ["image/webp"] },
+    { "id": "gif", "name": "Imagen GIF", "ext": ["gif"], "open": "image", "uti": ["com.compuserve.gif"], "mime": ["image/gif"] },
+    { "id": "bmp", "name": "Imagen BMP", "ext": ["bmp"], "open": "image", "uti": ["com.microsoft.bmp"], "mime": ["image/bmp"] },
+    { "id": "avif", "name": "Imagen AVIF", "ext": ["avif"], "open": "image", "uti": ["public.avif"], "mime": ["image/avif"] },
+    { "id": "svg", "name": "Gráfico SVG", "ext": ["svg"], "open": "svg", "uti": ["public.svg-image"], "mime": ["image/svg+xml"] },
+    {
+      "id": "raw",
+      "name": "Foto RAW de cámara",
+      "open": "raw",
+      "androidByExtension": true,
+      "ext": [
+        "cr2",
+        "cr3",
+        "crw",
+        "nef",
+        "nrw",
+        "arw",
+        "srf",
+        "sr2",
+        "dng",
+        "raf",
+        "orf",
+        "rw2",
+        "rwl",
+        "pef",
+        "srw",
+        "x3f",
+        "3fr",
+        "fff",
+        "erf",
+        "mrw",
+        "kdc",
+        "dcr",
+        "iiq",
+        "mef",
+        "mos",
+        "raw"
+      ],
+      "uti": ["public.camera-raw-image", "app.estudiocreativo.raw-image"],
+      "mime": [
+        "image/x-adobe-dng",
+        "image/x-canon-cr2",
+        "image/x-canon-cr3",
+        "image/x-canon-crw",
+        "image/x-nikon-nef",
+        "image/x-nikon-nrw",
+        "image/x-sony-arw",
+        "image/x-sony-srf",
+        "image/x-sony-sr2",
+        "image/x-fuji-raf",
+        "image/x-olympus-orf",
+        "image/x-panasonic-rw2",
+        "image/x-panasonic-raw",
+        "image/x-pentax-pef",
+        "image/x-samsung-srw",
+        "image/x-sigma-x3f",
+        "image/x-hasselblad-3fr",
+        "image/x-epson-erf",
+        "image/x-minolta-mrw",
+        "image/x-kodak-dcr",
+        "image/x-kodak-kdc",
+        "image/x-phaseone-iiq",
+        "image/x-dcraw"
+      ]
+    },
+    {
+      "id": "video",
+      "name": "Video",
+      "ext": ["mp4", "m4v", "mov", "webm", "mkv"],
+      "open": "video",
+      "uti": ["public.mpeg-4", "com.apple.m4v-video", "com.apple.quicktime-movie", "org.webmproject.webm", "org.matroska.mkv"],
+      "mime": ["video/mp4", "video/x-m4v", "video/quicktime", "video/webm", "video/x-matroska"]
+    },
+    {
+      "id": "audio",
+      "name": "Audio",
+      "ext": ["mp3", "wav", "m4a", "aac", "flac", "aif", "aiff", "ogg", "oga", "opus"],
+      "open": "audio",
+      "uti": [
+        "public.mp3",
+        "com.microsoft.waveform-audio",
+        "public.mpeg-4-audio",
+        "public.aac-audio",
+        "org.xiph.flac",
+        "public.aiff-audio",
+        "public.aifc-audio",
+        "org.xiph.ogg-audio",
+        "org.xiph.opus"
+      ],
+      "mime": ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/aac", "audio/flac", "audio/x-aiff", "audio/ogg", "audio/opus"]
+    }
+  ],
+  "macImportedTypes": [
+    { "uti": "org.webmproject.webm", "conformsTo": "public.movie", "ext": ["webm"] },
+    { "uti": "org.matroska.mkv", "conformsTo": "public.movie", "ext": ["mkv"] },
+    { "uti": "org.xiph.flac", "conformsTo": "public.audio", "ext": ["flac"] },
+    { "uti": "org.xiph.ogg-audio", "conformsTo": "public.audio", "ext": ["ogg", "oga"] },
+    { "uti": "org.xiph.opus", "conformsTo": "public.audio", "ext": ["opus"] },
+    { "uti": "app.estudiocreativo.raw-image", "conformsTo": "public.camera-raw-image", "ext": "@raw" }
+  ]
+}

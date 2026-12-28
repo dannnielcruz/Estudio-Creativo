@@ -60,11 +60,16 @@ async function reason(): Promise<"reinicio" | "proceso" | null> {
   return (await invoke<boolean>("take_web_crash").catch(() => false)) ? "proceso" : null;
 }
 
-let started = false;
+let recovery: Promise<void> | null = null;
+/** Se cumple cuando ya no queda proyecto anterior por reabrir. */
+export const sessionRecovered = () => recovery?.catch(() => {}) ?? Promise.resolve();
 
-export async function startSessionRecovery() {
-  if (started || isSecondWindow()) return;
-  started = true;
+export function startSessionRecovery() {
+  if (!recovery && !isSecondWindow()) recovery = recover();
+  return recovery ?? Promise.resolve();
+}
+
+async function recover() {
   let saved: Session | null = null;
   try { saved = JSON.parse(localStorage.getItem(SESSION) ?? "null"); } catch { /* noop */ }
   const updated = takeUpdateSession();

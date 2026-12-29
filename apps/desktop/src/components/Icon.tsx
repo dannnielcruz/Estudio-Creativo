@@ -116,6 +116,7 @@ const P: Record<string, string> = {
   layers: "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5",
   fit: "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
   polyLasso: "M4 7l8-4 8 6-3 8-10 1z M7 18l-2 3",
+  magLasso: "M4 8l8-5 8 6-2 6 M4 8l3 10 M13 14v4a3 3 0 0 0 6 0v-4 M13 16h2 M17 16h2",
   quickSelect: "M13 11l7-7 M10 12a3 3 0 013 3c0 2.5-3 4-7 4 1.5-1.5 1-7 4-7z M4 8V4h4 M11 3h3",
   blurBrush: "M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z",
   sharpenBrush: "M12 3l7 16H5z M12 3v16",

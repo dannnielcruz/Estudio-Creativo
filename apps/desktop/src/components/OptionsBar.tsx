@@ -63,6 +63,7 @@ function OptionsBarInner() {
     marquee: "Arrastra para seleccionar. Mayús suma, Alt resta, Mayús+Alt interseca. Supr borra lo seleccionado.",
     lasso: "Dibuja a mano alzada el contorno de la selección. Mayús suma, Alt resta.",
     polyLasso: "Haz clic en cada esquina. Cierra en el primer punto, con doble clic o Enter. ⌫ quita el último.",
+    magLasso: "Haz clic y recorre el borde: el contorno se pega solo. Clic fija un punto, ⌫ lo quita. Cierra en el primero, con doble clic o Enter.",
     quickSelect: "Pinta sobre lo que quieres elegir: la selección se extiende hasta los bordes. Alt resta.",
     blurBrush: "Pinta para desenfocar.",
     sharpenBrush: "Pinta para enfocar.",
@@ -91,6 +92,7 @@ function OptionsBarInner() {
       marquee: "Arrastra para seleccionar. Abajo: sumar, restar, cuadrado o desde el centro.",
       lasso: "Dibuja el contorno de la selección. Abajo: sumar o restar.",
       polyLasso: "Toca cada esquina y vuelve a tocar el primer punto para cerrar.",
+      magLasso: "Toca y arrastra por el borde: el contorno se pega solo. Toca el primer punto para cerrar.",
       quickSelect: "Pinta sobre lo que quieres elegir. Abajo: restar.",
       wand: "Toca para elegir la zona de color parecido. Abajo: sumar o restar.",
       zoom: "Toca para acercar; con «Alejar», para alejar. También con dos dedos.",
@@ -197,6 +199,8 @@ function OptionsBarInner() {
       {tool === "wand" && <label className="opt"><input type="checkbox" data-testid="wand-contiguous" checked={o.wandContiguous} onChange={(e) => setOptions({ wandContiguous: e.target.checked })} /> Solo zona contigua</label>}
       {(tool === "wand" || tool === "quickSelect") && <Slider label="Tolerancia" value={o.wandTolerance} min={0} max={128} onChange={(v) => setOptions({ wandTolerance: v })} />}
       {tool === "polyLasso" && <PolyLassoButtons />}
+      {tool === "magLasso" && <MagLassoButtons />}
+      <QuickMaskButtons />
       {tool === "marquee" && doc && (<>
         <div className="seg sm">
           {(["rect", "ellipse"] as const).map((t) => <button key={t} className={o.marqueeShape === t ? "on" : ""} onClick={() => setOptions({ marqueeShape: t })} data-testid={"marquee-" + t}>{t === "rect" ? "Rectángulo" : "Elipse"}</button>)}
@@ -220,6 +224,8 @@ import { blockSmart } from "../smartOps";
 import { ColorControl } from "../color";
 import { scrollCue } from "../chrome/scrollCue";
 import { cancelPolyLasso, closePolyLasso, usePolyLasso } from "../polyLasso";
+import { cancelMagLasso, closeMagLasso, useMagLasso } from "../magLasso";
+import { exitQuickMask, useQuickMask } from "../quickMask";
 
 export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
   const st = useApp.getState();
@@ -273,4 +279,24 @@ function PatternPick() {
       <button className="btn sm" data-testid="pattern-fill" onClick={fillWithPattern}>Rellenar</button>
     </>
   );
+}
+
+function MagLassoButtons() {
+  const n = useMagLasso((s) => s.path.length);
+  if (!n) return null;
+  return (<>
+    <button className="btn sm" data-testid="mag-close" disabled={n < 3} onClick={closeMagLasso}>Cerrar selección</button>
+    <button className="btn sm" data-testid="mag-cancel" onClick={cancelMagLasso}>Cancelar</button>
+  </>);
+}
+
+/** Aviso y salida de la máscara rápida (en tablet no hay teclado). */
+function QuickMaskButtons() {
+  const on = useQuickMask((s) => !!s.cover);
+  if (!on) return null;
+  return (<>
+    <span className="chip on" data-testid="quickmask-chip">Máscara rápida · negro protege, blanco selecciona</span>
+    <button className="btn sm primary" data-testid="quickmask-apply" onClick={() => exitQuickMask()}>Convertir en selección</button>
+    <button className="btn sm" data-testid="quickmask-cancel" onClick={() => exitQuickMask(false)}>Descartar</button>
+  </>);
 }

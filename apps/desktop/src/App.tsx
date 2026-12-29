@@ -1,4 +1,5 @@
 import { StatusCapsule } from "./components/StatusCapsule";
+import { toggleQuickMask } from "./quickMask";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
 import { onPasteEvent } from "./clipboardOps";
 import { Reminders } from "./content/Reminders";
@@ -215,7 +216,8 @@ export default function App() {
       if (e.key === "[" || e.key === "]") { const key = tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
       if (k === "e" && e.shiftKey) { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(tool); st.setTool(g[(cur + 1) % g.length]); return; }
       if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
-      if (e.shiftKey && k === "l") { st.setTool("polyLasso"); return; }
+      if (e.shiftKey && k === "l") { st.setTool(tool === "polyLasso" ? "magLasso" : "polyLasso"); return; }
+      if (k === "q" && e.shiftKey) { toggleQuickMask(); return; }
       if (e.shiftKey && k === "w") { st.setTool("quickSelect"); return; }
       if (e.shiftKey && k === "y") { st.setTool("historyBrush"); return; }
       if (e.shiftKey && k === "s") { st.setTool("patternStamp"); return; }

@@ -11,6 +11,7 @@ const WORDS: Partial<Record<ToolId, string>> = {
   marquee: "rectangulo elipse marquee caja seleccionar area recuadro",
   lasso: "lasso lazo seleccionar a mano alzada contorno libre recortar persona silueta",
   polyLasso: "polygonal lasso lazo poligonal puntos rectos seleccionar edificio caja contorno recto",
+  magLasso: "magnetic lasso lazo magnetico pegarse al borde contorno automatico seleccionar silueta persona recortar iman",
   quickSelect: "quick selection seleccion rapida pintar para seleccionar sujeto bordes automatica",
   blurBrush: "blur desenfocar difuminar suavizar pincel de desenfoque piel",
   sharpenBrush: "sharpen enfocar nitidez afilar pincel de enfoque ojos",

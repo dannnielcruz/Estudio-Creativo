@@ -1,4 +1,5 @@
 import { definePattern, fillWithPattern } from "../patterns";
+import { toggleQuickMask } from "../quickMask";
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
 import { androidApp } from "../platform";
@@ -79,6 +80,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Todo", run: () => useApp.getState().setSelection({ x: 0, y: 0, width: doc.width, height: doc.height }), testid: "sel-all", keys: "mod+a" },
       { label: "Deseleccionar", run: () => useApp.getState().setSelection(null), testid: "sel-none", keys: "mod+d" },
       { label: "Invertir selección", run: () => invertSelection(), testid: "sel-invert" },
+      { label: "Máscara rápida", run: () => toggleQuickMask(), testid: "sel-quickmask", keys: "shift+q" },
       { label: "Ampliar…", run: () => usePhotoDialog.getState().open("selGrow"), testid: "sel-grow" },
       { label: "Contraer…", run: () => usePhotoDialog.getState().open("selShrink"), testid: "sel-shrink" },
       { label: "Suavizar bordes…", run: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },

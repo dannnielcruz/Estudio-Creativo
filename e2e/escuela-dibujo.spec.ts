@@ -1,0 +1,147 @@
+import { expect, test, type Page } from "@playwright/test";
+import { boot } from "./helpers";
+
+// Las lecciones del modo Dibujo, hechas como las haría el alumno: cada paso se detecta solo.
+
+const start = async (page: Page, id: string) => {
+  await page.getByTestId("school-open").click();
+  await page.getByTestId(`lesson-${id}`).click();
+  await page.getByTestId("school-start").click();
+  await expect(page.getByTestId("draw-bar")).toBeVisible();
+  await page.waitForTimeout(700);
+  // La tarjeta del maestro no queda debajo de la cápsula de herramientas.
+  const card = (await page.getByTestId("teacher").boundingBox())!;
+  const bar = (await page.getByTestId("draw-bar").boundingBox())!;
+  const apart = card.x >= bar.x + bar.width || bar.x >= card.x + card.width || card.y >= bar.y + bar.height || bar.y >= card.y + card.height;
+  expect(apart, "maestro y cápsula no se enciman").toBe(true);
+};
+
+/** Un trazo dentro del lienzo, a la derecha de la tarjeta del maestro. */
+async function stroke(page: Page, i: number, hold = 0) {
+  const box = (await page.locator(".viewport").boundingBox())!;
+  const x = box.x + box.width * 0.5;
+  const y = box.y + box.height * (0.3 + (i % 6) * 0.07);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 20, { steps: 6 });
+  if (hold) await page.waitForTimeout(hold);
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}
+const strokes = async (page: Page, n: number) => {
+  for (let i = 0; i < n; i++) await stroke(page, i);
+};
+const say = (page: Page, text: string) => expect(page.getByTestId("teacher-say")).toContainText(text, { timeout: 8000 });
+const done = (page: Page) => expect(page.getByTestId("teacher")).toContainText("¡Lección completa!", { timeout: 8000 });
+
+test("pinceles, borrador y capas", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-pinceles");
+  await page.getByTestId("draw-settings").click();
+  await page.getByTestId("draw-group-Boceto").click();
+  await page.getByTestId("draw-preset-lapiz").click();
+  await say(page, "boceto rápido");
+  await page.keyboard.press("Escape");
+  await strokes(page, 3);
+  await say(page, "borrador");
+  await page.getByTestId("draw-eraser").click();
+  await say(page, "capa nueva");
+  await page.locator('.sidepanel button[title="Nueva capa"]').click();
+  await say(page, "Vuelve al pincel");
+  await page.getByTestId("draw-brush").click();
+  await say(page, "Repasa");
+  await strokes(page, 2);
+  await done(page);
+  expect(errors).toEqual([]);
+});
+
+test("simetría", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-simetria");
+  const pick = async (id: string) => {
+    await page.getByTestId("draw-assist").click();
+    await page.getByTestId(id).click();
+    await page.getByTestId("draw-assist").click();
+  };
+  await pick("draw-sym-vertical");
+  await say(page, "media vasija");
+  await strokes(page, 4);
+  await say(page, "Radial");
+  await pick("draw-sym-radial");
+  await say(page, "pétalos");
+  await strokes(page, 3);
+  await say(page, "Quita la simetría");
+  await page.screenshot({ path: "test-results/escuela-dibujo-simetria.png" });
+  await pick("draw-sym-off");
+  await done(page);
+  expect(errors).toEqual([]);
+});
+
+test("perspectiva y formas", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-perspectiva");
+  const pick = async (id: string) => {
+    await page.getByTestId("draw-assist").click();
+    await page.getByTestId(id).click();
+    await page.getByTestId("draw-assist").click();
+  };
+  await pick("draw-persp-one");
+  await say(page, "pasillo");
+  await strokes(page, 4);
+  await say(page, "2 puntos");
+  await pick("draw-persp-two");
+  await say(page, "esquina");
+  await strokes(page, 6);
+  await say(page, "Quita las guías");
+  await pick("draw-persp-off");
+  await done(page);
+
+  await page.getByRole("button", { name: "Cerrar maestro" }).click();
+  await start(page, "dm-formas");
+  await stroke(page, 0, 900);
+  await say(page, "círculo");
+  await stroke(page, 1, 900);
+  await say(page, "rectángulo");
+  await stroke(page, 2, 900);
+  await say(page, "compara");
+  await page.getByTestId("teacher-ok").or(page.getByTestId("teacher-skip")).first().click();
+  await done(page);
+  expect(errors).toEqual([]);
+});
+
+test("colorear con referencia y grabar", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-color");
+  await page.screenshot({ path: "test-results/escuela-dibujo-color.png" });
+  await page.getByTestId("draw-hands").click();
+  await page.getByTestId("draw-record").click();
+  await say(page, "Líneas");
+  await page.getByTestId("draw-hands").click();
+  await page.locator(".sidepanel .lname", { hasText: "Líneas" }).click();
+  await page.getByTestId("layer-act-reference").click();
+  await say(page, "bote");
+  await page.locator(".sidepanel .lname", { hasText: "Color" }).click();
+  await page.getByTestId("draw-bucket").click();
+  const box = (await page.locator(".viewport").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
+  await say(page, "Solo sobre lo pintado");
+  await page.getByTestId("layer-act-alpha").click();
+  await say(page, "sombrea");
+  await page.getByTestId("draw-brush").click();
+  await strokes(page, 2);
+  await say(page, "video");
+  expect(errors).toEqual([]);
+});
+
+test.describe("tablet", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+  test("la lección de simetría se ve y se completa su primer paso", async ({ page }) => {
+    await page.goto("/?tablet=1");
+    await page.waitForFunction(() => !!(window as any).__studio);
+    await start(page, "dm-simetria");
+    await page.screenshot({ path: "test-results/escuela-dibujo-tablet.png" });
+    await page.getByTestId("draw-assist").click();
+    await page.getByTestId("draw-sym-vertical").click();
+    await say(page, "media vasija");
+  });
+});

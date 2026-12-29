@@ -1,3 +1,5 @@
+import { useDraw } from "../draw/drawStore";
+import { useTimelapse } from "../draw/timelapse";
 import { fitBesideTeacher } from "./fitView";
 import { create } from "zustand";
 import { createDocument } from "@estudio/document";
@@ -195,5 +197,7 @@ useTransform.subscribe(checkStep);
 useVector.subscribe(checkStep);
 useDevelop.subscribe(checkStep);
 useTouch.subscribe(checkStep);
+useDraw.subscribe(checkStep);
+useTimelapse.subscribe(checkStep);
 export { COURSES };
 export type { Lesson };

@@ -2,12 +2,12 @@ import { useApp } from "../store";
 import { useTouch } from "../touch/touchStore";
 
 /**
- * Encuadra el lienzo de Foto o Revelado sin que la tarjeta del maestro lo tape: deja libre su lado
+ * Encuadra el lienzo de Foto, Dibujo o Revelado sin que la tarjeta del maestro lo tape: deja libre su lado
  * (o la franja de abajo si la pantalla es angosta).
  */
 export function fitBesideTeacher() {
   const app = useApp.getState();
-  if (!app.doc || (app.workspace !== "foto" && app.workspace !== "revelado")) return;
+  if (!app.doc || !["foto", "revelado", "dibujo"].includes(app.workspace)) return;
   const vp = document.querySelector<HTMLElement>(".viewport");
   const card = document.querySelector<HTMLElement>('[data-testid="teacher"]');
   if (!vp || !card) return;

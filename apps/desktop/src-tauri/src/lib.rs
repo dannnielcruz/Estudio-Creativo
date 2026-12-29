@@ -1,6 +1,8 @@
 mod accounts;
 mod ai;
 mod cloud;
+#[cfg(test)]
+mod command_schema;
 mod content;
 mod fonts;
 mod google_native;

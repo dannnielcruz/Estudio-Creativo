@@ -168,7 +168,9 @@ export function paintSegments(ctx: CanvasRenderingContext2D, segments: RunSegmen
     let width = 0;
     if (spacing) for (const ch of text) { draw(ch, width); width += ctx.measureText(ch).width + spacing; }
     else { draw(text, 0); width = ctx.measureText(text).width; }
-    const thickness = Math.max(1, s.size / 15), length = width - spacing;
+    // El largo sale de la palabra medida entera (con su kerning), como la disposición, no de la suma letra a letra.
+    const length = spacing ? ctx.measureText(text).width + spacing * ([...text].length - 1) : width;
+    const thickness = Math.max(1, s.size / 15);
     const ascent = middle ? s.size * 0.4 : runAscent({ ...s.style, fontSize: s.size });
     if (s.style.underline) ctx.fillRect(0, middle ? s.size * 0.45 : -ascent + s.size * 1.02, length, thickness);
     if (s.style.strike) ctx.fillRect(0, middle ? 0 : -s.size * 0.28, length, thickness);

@@ -2,6 +2,7 @@
 
 use super::{
     grants::{Level, ProjectRef},
+    secret,
     server::{Host, Reply, Server, Shared},
 };
 use serde::Serialize;
@@ -19,7 +20,6 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
-pub const KEYRING_SERVICE: &str = "estudio-creativo-mcp";
 const EVENT: &str = "agent-request";
 /// Los proyectos viven en la biblioteca de la app, sin ruta propia. Abrir un archivo con el mismo id retira los
 /// permisos (lo hace la interfaz con `agent_forget_project`), así que una copia nunca hereda el acceso.
@@ -177,11 +177,11 @@ pub async fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_,
     let mut grants = shared.grants.lock().unwrap();
     let level = if folder.is_some() { Level::Export } else { Level::Read };
     let seconds = days.clamp(1, 7) * 24 * 3600;
-    let secret = grants.pair(&id, name, project, level, seconds, now()).map_err(|e| e.to_string())?;
+    let token = grants.pair(&id, name, project, level, seconds, now()).map_err(|e| e.to_string())?;
     if let Some(folder) = folder {
         grants.set_export_dir(&id, folder).map_err(|e| e.to_string())?;
     }
-    let stored = keyring::Entry::new(KEYRING_SERVICE, &id).and_then(|entry| entry.set_password(&secret));
+    let stored = secret::save(&id, &token);
     if let Err(e) = stored {
         let _ = grants.revoke(&id);
         return Err(format!("No se pudo guardar en el llavero del sistema: {e}"));
@@ -191,9 +191,7 @@ pub async fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_,
 
 fn forget(shared: &Shared, id: &str) -> Result<(), String> {
     shared.grants.lock().unwrap().revoke(id).map_err(|e| e.to_string())?;
-    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, id) {
-        let _ = entry.delete_credential();
-    }
+    let _ = secret::delete(id);
     Ok(())
 }
 

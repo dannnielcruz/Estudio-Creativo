@@ -1,6 +1,6 @@
 # 0076. Acceso local de agentes: permisos y canal
 
-Estado: en construcción (fase 2 del MCP, solo lectura).
+Estado: en construcción (fase 2 del MCP: nada cambia el proyecto).
 
 ## Decisión
 
@@ -11,8 +11,8 @@ Estado: en construcción (fase 2 del MCP, solo lectura).
 - Límites: 1 MB por petición, 60 llamadas por minuto, 8 conexiones. Registro local de 30 días o 5 MB, sin contenido.
 
 `apps/estudio-mcp` es el programa que arranca el agente: MCP por stdio (SDK `rmcp`), lee el secreto del llavero y
-reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Dos herramientas de lectura:
-`project_summary` y `project_preview` (JPEG de la página abierta, 2000 px como máximo).
+reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Herramientas:
+`project_summary`, `project_preview` (JPEG de la página abierta, 2000 px como máximo) y `project_export`.
 
 - La app no guarda los proyectos como archivos propios, así que la ruta del permiso es siempre `biblioteca`. Para
   que una copia con el mismo id no herede el acceso, abrir un archivo retira los permisos de ese id.
@@ -23,15 +23,22 @@ reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Dos he
 
 ## Probado y sin probar
 
-- En Linux, de punta a punta con la app empaquetada: emparejar, leer el resumen y la vista previa por MCP, pausar y revocar.
+- En Linux, de punta a punta con la app empaquetada: emparejar, leer el resumen y la vista previa por MCP, exportar un PNG, pausar y revocar.
 - Sin probar en Mac ni Windows: la tubería, el llavero (Mac puede pedir permiso la primera vez que `estudio-mcp`
   lea la clave, porque los instaladores no están firmados), la firma del programa y la actualización con él abierto.
-- En Linux el llavero del núcleo necesita un llavero de sesión, como el que crea un inicio de sesión normal. Una
-  máquina sin él (un agente en una VM sin sesión) no podrá emparejarse; hay que resolverlo antes de la fase 3.
+- En Linux el secreto va al llavero de usuario del núcleo (`src-tauri/src/agents/secret.rs`): en memoria, nunca en
+  disco, legible solo por procesos del mismo usuario, también sin llavero de sesión. Se vacía al reiniciar y hay que
+  emparejar otra vez. Si el núcleo no tiene llaveros (algunos contenedores lo prohíben), no se puede emparejar.
+
+## Exportar
+
+Permiso aparte (8 horas). La persona elige la carpeta en el diálogo del sistema; la interfaz dibuja la imagen y Rust
+la escribe ahí (PNG o JPG, 50 MB, sin rutas en el nombre, sin pisar, temporal que se borra si falla), volviendo a
+comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
 
 ## Falta
 
-- Exportación (pide el permiso de exportar, todavía sin pantalla).
+- Video, PDF y TIFF no se exportan por aquí.
 - Propuestas de cambios en la app (fase 3); hoy existe solo el formato (`packages/commands`).
 
 La identidad local no es fuerte: otro programa del mismo usuario que robe el secreto se haría pasar por el agente.

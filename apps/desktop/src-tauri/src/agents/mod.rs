@@ -11,7 +11,9 @@ mod listener;
 #[cfg(desktop)]
 pub mod log;
 #[cfg(desktop)]
-pub mod server;
+pub mod secret;
+#[cfg(desktop)]
+mod server;
 #[cfg(desktop)]
 mod app;
 #[cfg(desktop)]

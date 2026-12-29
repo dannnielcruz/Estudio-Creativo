@@ -4,6 +4,10 @@
 //! Uso: `estudio-mcp --agent <id> --dir <carpeta de agentes de la app>`. El secreto se lee del llavero del sistema,
 //! donde lo deja la app al emparejar: nunca va en argumentos, variables de entorno ni registros.
 
+/// El mismo sitio donde la app deja el secreto.
+#[path = "../../desktop/src-tauri/src/agents/secret.rs"]
+mod secret;
+
 use rmcp::{
     model::*,
     service::{RequestContext, RoleServer},
@@ -12,7 +16,6 @@ use rmcp::{
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-const KEYRING_SERVICE: &str = "estudio-creativo-mcp";
 const MAX_REPLY: u64 = 4 * 1024 * 1024;
 
 struct Bridge {
@@ -155,8 +158,7 @@ fn argument(name: &str) -> Result<String, String> {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let agent_id = argument("--agent")?;
     let dir = PathBuf::from(argument("--dir")?);
-    let secret = keyring::Entry::new(KEYRING_SERVICE, &agent_id)?
-        .get_password()
+    let secret = secret::load(&agent_id)
         .map_err(|_| "Este agente no está emparejado en este equipo.")?;
     let bridge = Bridge { dir, agent_id, secret };
     bridge.serve(rmcp::transport::stdio()).await?.waiting().await?;

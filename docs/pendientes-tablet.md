@@ -11,6 +11,7 @@ se esconde al tocar el lienzo y vuelve con la pestaña del borde o deslizando de
 tablet (horizontal y vertical) y en DeX.
 
 Para probar en la Galaxy Tab S9 Ultra:
+
 1. En Vector, toca «Anclado» arriba del panel derecho: el botón pasa a «Anclar».
 2. Toca o dibuja en el lienzo: el panel se esconde y queda la pestaña «Capas y propiedades».
 3. Toca la pestaña, o desliza desde el borde derecho, para abrirlo.
@@ -30,7 +31,7 @@ Fuera de este pedido: las formas creadas en **Foto** solo tienen relleno sólido
 
 ## 3. Vector: tamaño del degradado
 
-**Hecho** (falta subir la versión del formato), probado solo en emulación. En la tablet y DeX, el editor del degradado
+**Hecho** (`.estudio` v42), probado solo en emulación. En la tablet y DeX, el editor del degradado
 lineal o radial tiene «Tamaño» de 10 a 400 % (100 % = justo la forma), con deslizador, número y botones de 1 %. Se ve en
 el lienzo y sale igual en SVG, PDF, Lottie y CSS. En escritorio no hay control, pero el valor guardado se respeta.
 
@@ -46,7 +47,7 @@ de un solo color. Probado en emulación; falta la tablet real.
 
 ## 5. Foto: colores y degradados apilados sobre una capa (ambas versiones)
 
-**Hecho** (falta subir la versión del formato), probado solo en emulación. En «Estilos de capa» → «Colores y degradados»
+**Hecho** (`.estudio` v42), probado solo en emulación. En «Estilos de capa» → «Colores y degradados»
 se apilan hasta 16 colores o degradados sobre la capa, sin cambiar su silueta. Cada uno se activa, se ordena, se quita y
 tiene su opacidad. Se ve en el lienzo y en PNG, SVG y PDF (la capa sale como imagen en PDF). Lottie no los admite y avisa.
 No aplica a capas de ajuste.
@@ -59,7 +60,7 @@ cambia el orden con las flechas, apaga uno, baja la opacidad, deshaz, rehaz, gua
 **Hecho**, probado solo en emulación. En Vector, «Trazado» → «Convertir texto en trazado» crea encima un trazado editable
 por nodos, con la misma fuente, tamaño, espaciado, alineación, líneas, giro, subrayado, color y estilos de capa. El texto
 original queda oculto en Capas. Con Inter funciona en todos los equipos; con otra fuente hace falta su archivo en el
-equipo, y si no está la app avisa y no convierte. Falta: fuentes en colección (.ttc) y las que viajan dentro del proyecto.
+equipo, y si no está la app avisa y no convierte. También sirven las colecciones .ttc y las fuentes que viajan dentro del proyecto.
 
 Para probar (tablet y escritorio): escribe un texto de dos líneas en Vector, selecciónalo, convierte, mueve un nodo con la
 flecha blanca, deshaz, rehaz, guarda, reabre y exporta SVG o PNG.
@@ -74,15 +75,8 @@ estilo de la capa y avisa. No aplica al texto sobre trazado, a UI/Web ni a los t
 Para probar (tablet y escritorio): escribe «Hola mundo», mantén pulsado «mundo» para seleccionarlo, toca B e I, cambia
 color y tamaño, escribe antes de la palabra, deshaz, rehaz, sal, guarda, reabre y exporta.
 
-## Formato y orden de construcción
+## Formato
 
-Una sola subida, `.estudio` v40 → v41, con tres campos opcionales: `Gradient.scale`, `fx.overlays` y
-`TextLayer.runs`. Los proyectos actuales se ven igual y no hay que convertirlos. La opacidad por parada y el texto en
-trazados no la necesitan. Todo debe entrar antes de publicar la versión que escriba v41.
-
-1. Formato v41 y su validación.
-2. Tamaño y opacidad del degradado.
-3. Anclar paneles.
-4. Colores y degradados apilados.
-5. Estilos por tramo.
-6. Texto a trazados (después del 5, para respetar los tramos).
+Una sola subida, `.estudio` v41 → v42 (ADR 0076), con tres campos opcionales: `Gradient.scale`, `fx.overlays` y
+`TextLayer.runs`. Los proyectos actuales se ven igual. La opacidad por parada y el texto en trazados no la necesitan. Un
+proyecto guardado en v42 no abre en una versión anterior.

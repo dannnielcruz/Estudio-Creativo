@@ -2,7 +2,7 @@
  * Convierte una capa de texto en un trazado editable: toma los contornos del archivo de la tipografía y los coloca
  * donde el lienzo dibuja cada letra. El texto original se conserva oculto.
  */
-import { baseStyle, parsePathData, transformSubpaths, newPathLayer, rectPath, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
+import { baseStyle, parsePathData, transformSubpaths, newPathLayer, rectPath, extractFace, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
 import opentype from "opentype.js";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
 import inter400i from "@fontsource/inter/files/inter-latin-400-italic.woff?url";
@@ -13,6 +13,7 @@ import ext400i from "@fontsource/inter/files/inter-latin-ext-400-italic.woff?url
 import ext700 from "@fontsource/inter/files/inter-latin-ext-700-normal.woff?url";
 import ext700i from "@fontsource/inter/files/inter-latin-ext-700-italic.woff?url";
 import { primaryFamily } from "./pdfFonts";
+import { storedFont } from "./projectFonts";
 import { runningInTauri } from "./platform";
 import { pathGlyphs, runAscent, runFont, textCenter, textMetrics, textRows } from "./render";
 
@@ -30,22 +31,24 @@ async function faces(l: Pick<FullStyle, "fontFamily" | "bold" | "italic">): Prom
   if (/^inter( variable)?$/i.test(family)) return Promise.all(INTER[(l.bold ? 2 : 0) + (l.italic ? 1 : 0)].map(fromUrl));
   const style = [l.bold && "negrita", l.italic && "cursiva"].filter(Boolean).join(" ");
   const missing = () => new TextToPathError(`No encontré el archivo de «${family}»${style ? ` (${style})` : ""} en este equipo, así que el texto no se puede convertir sin cambiar de forma.`);
-  let font: opentype.Font;
+  // La del equipo; si no la tiene, la que viajó dentro del proyecto.
+  const bytes = (await installed(family, l.bold, l.italic)) ?? (await storedFont({ family, bold: l.bold, italic: l.italic }))?.bytes;
+  if (!bytes) throw missing();
+  try { return [await parse(bytes.slice().buffer)]; } catch { throw missing(); }
+}
+
+async function installed(family: string, bold: boolean, italic: boolean): Promise<Uint8Array | null> {
   try {
     if (runningInTauri()) {
       const { invoke } = await import("@tauri-apps/api/core");
-      const all = new Uint8Array(await invoke<ArrayBuffer>("font_file", { family, bold: l.bold, italic: l.italic }));
-      font = await parse(all.slice(4).buffer);
-    } else {
-      const query = (window as unknown as { queryLocalFonts?: () => Promise<{ family: string; style: string; blob(): Promise<Blob> }[]> }).queryLocalFonts;
-      const hit = (await query?.call(window))?.find((f) => f.family.toLowerCase() === family.toLowerCase() && /bold|negrita/i.test(f.style) === l.bold && /italic|oblique|cursiva/i.test(f.style) === l.italic);
-      if (!hit) throw missing();
-      font = await parse(await (await hit.blob()).arrayBuffer());
+      const all = new Uint8Array(await invoke<ArrayBuffer>("font_file", { family, bold, italic }));
+      // De una colección `.ttc` se saca solo la cara pedida.
+      return extractFace(all.subarray(4), new DataView(all.buffer, all.byteOffset, 4).getUint32(0, true));
     }
-  } catch {
-    throw missing();
-  }
-  return [font];
+    const query = (window as unknown as { queryLocalFonts?: () => Promise<{ family: string; style: string; blob(): Promise<Blob> }[]> }).queryLocalFonts;
+    const hit = (await query?.call(window))?.find((f) => f.family.toLowerCase() === family.toLowerCase() && /bold|negrita/i.test(f.style) === bold && /italic|oblique|cursiva/i.test(f.style) === italic);
+    return hit ? new Uint8Array(await (await hit.blob()).arrayBuffer()) : null;
+  } catch { return null; }
 }
 
 interface Placed { ch: string; x: number; y: number; angle: number; style: FullStyle }

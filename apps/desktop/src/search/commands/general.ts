@@ -1,4 +1,5 @@
 import { cloudAvailable } from "../../fileio";
+import { androidApp } from "../../platform";
 import { useApp } from "../../store";
 import { WORKSPACES, type WorkspaceId } from "../../workspaces";
 import { PRESET_GROUPS } from "@estudio/document";
@@ -47,7 +48,7 @@ defineCommands([
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.importar-fuente", title: "Importar fuente…", hint: "Añade un archivo .ttf, .otf o .ttc", group: "Archivo", keywords: "tipografia tipo de letra font instalar ttf otf cargar", run: () => void importFonts() },
   { id: "archivo.ajustes", title: "Ajustes del proyecto…", hint: "Lienzo, ppp, fondo, color, fps y audio", group: "Archivo", needsDoc: true, keywords: "configuracion documento propiedades ppp dpi unidades sangrado fondo del proyecto", run: () => useProjectSettings.getState().set(true) },
-  { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
+  { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
   { id: "archivo.nube-importar", when: cloudAvailable, title: "Importar desde la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud traer imagen", run: () => useFile.getState().setDialog("import") },
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },

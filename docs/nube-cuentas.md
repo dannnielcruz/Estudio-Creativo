@@ -1,6 +1,6 @@
 # Nube con cuentas (OAuth): Google Drive, OneDrive y Dropbox
 
-Además de las [carpetas sincronizadas](nube-por-carpeta.md), la app de escritorio puede **conectarse directamente** a tu cuenta de Google Drive, OneDrive o Dropbox para explorar sus carpetas, **abrir y guardar proyectos `.estudio`** e **importar** imágenes, SVG y medios de video al proyecto abierto. No hace falta instalar el cliente de escritorio de cada servicio.
+Además de las [carpetas sincronizadas](nube-por-carpeta.md), la app de escritorio (y la tablet, solo con Google Drive) puede **conectarse directamente** a tu cuenta de Google Drive, OneDrive o Dropbox para explorar sus carpetas, **abrir y guardar proyectos `.estudio`** e **importar** imágenes, SVG y medios de video al proyecto abierto. No hace falta instalar el cliente de escritorio de cada servicio.
 
 Estado: **implementado y probado con proveedores simulados**; todavía no se ha probado con cuentas reales porque falta registrar la app en cada proveedor (ver la lista de abajo). Un servicio sin `client_id` registrado **no muestra su botón «Conectar …»**: no hay botones muertos. Si ninguno está registrado, la app solo ofrece las carpetas sincronizadas.
 
@@ -17,6 +17,16 @@ Apple no ofrece una API de archivos para apps de terceros: CloudKit solo da acce
 - **Superficie mínima.** Un comando solo actúa sobre cuentas conectadas; los identificadores se validan (sin rutas ni `..`); solo se **suben** archivos `.estudio` con nombre válido; las descargas tienen tope de 1 GB (el mismo del formato de proyecto).
 - **Permisos mínimos pedidos:** Google `drive.readonly` + `drive.file`; Microsoft `Files.ReadWrite` + `offline_access` (consentimiento de la persona, sin administrador); Dropbox `files.metadata.read`, `files.content.read`, `files.content.write`, `account_info.read`.
 - **Sesión caducada:** si el proveedor revoca o caduca el permiso, la app lo dice («La sesión de esta cuenta caducó») y ofrece **Volver a conectar**; no hay reintentos silenciosos. **Desconectar** borra el permiso del llavero y la cuenta de la lista (para revocarlo también en el proveedor: Google → Seguridad → Conexiones de terceros; Microsoft → account.microsoft.com/privacy/app-access; Dropbox → Configuración → Seguridad → Apps conectadas).
+
+## Tablet Android
+
+Solo Google Drive, con la autorización propia de Android (ADR 0074): se elige la cuenta en una ventana de Google, sin navegador ni secretos, y la app no guarda ningún permiso. Explorar, abrir, importar y guardar funcionan igual que en escritorio. El selector de archivos de Android sigue sirviendo para usar Drive con su app instalada.
+
+**Registro (una vez, ya hecho el 2026-12-29):** en el mismo proyecto de Google, **Clientes → Crear cliente → Android**, paquete `app.estudiocreativo.desktop` y SHA-1 de la llave de publicación `29:85:1C:E6:6B:39:23:88:94:5A:23:B7:CA:57:0C:66:C3:63:1C:06` (se obtiene de un APK publicado con `apksigner verify --print-certs`). Si cambia la llave, hay que cambiarla también en Google.
+
+Al publicar la primera versión que lo traiga, actualizar la página pública y su política de privacidad (hoy dicen solo Mac y Windows).
+
+Sin probar en la tablet real: la ventana de Google y Play Services. Las pruebas usan un sistema simulado.
 
 ## Qué se puede hacer
 

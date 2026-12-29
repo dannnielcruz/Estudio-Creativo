@@ -30,7 +30,7 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 
 ## Límites de la primera versión
 
-- Sin carpetas ni cuentas de nube propias: **Abrir** y **Guardar como** usan el selector del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app. El selector presta solo lectura al abrir, así que el primer Guardar de un proyecto abierto pregunta dónde. Sin detección de cambios hechos por fuera ni reemplazo atómico.
+- **Google Drive en línea** (ADR 0074): conectar la cuenta, explorar, abrir, importar y guardar, como en escritorio. OneDrive y Dropbox no tienen conexión propia ni hay carpetas sincronizadas. **Abrir** y **Guardar como** usan el selector del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app; el selector presta solo lectura al abrir, así que el primer Guardar de un proyecto abierto así pregunta dónde, sin detección de cambios hechos por fuera ni reemplazo atómico.
 - Una sola ventana y sin vincular archivos (objetos inteligentes vinculados).
 - Sin voz generada ni publicación directa en redes (solo Mac y Windows).
 - Las llaves de IA se guardan solo mientras la app está abierta.

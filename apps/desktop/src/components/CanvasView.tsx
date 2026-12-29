@@ -48,6 +48,7 @@ import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
 import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import { typing } from "../shortcuts/keys";
+import { isRaster } from "../workspaces";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
@@ -222,7 +223,7 @@ export function CanvasView() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const st = useApp.getState();
-      if (st.workspace !== "foto" || st.screen !== "editor" || isTyping(e)) return;
+      if (!isRaster(st.workspace) || st.screen !== "editor" || isTyping(e)) return;
       const active = useTransform.getState().active;
       if (!active) return;
       if (e.key === "Enter") { e.preventDefault(); applyTransform(); } else if (e.key === "Escape") { e.preventDefault(); cancelTransform(); }
@@ -230,7 +231,7 @@ export function CanvasView() {
     window.addEventListener("keydown", h);
     const un = useApp.subscribe((s, prev) => {
       const t = useTransform.getState();
-      if (t.active && (s.activeLayerId !== t.layerId || s.workspace !== "foto" || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelTransform();
+      if (t.active && (s.activeLayerId !== t.layerId || s.workspace !== prev.workspace || !isRaster(s.workspace) || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelTransform();
     });
     return () => { window.removeEventListener("keydown", h); un(); };
   }, []);
@@ -793,7 +794,7 @@ export function CanvasView() {
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
       </div>
       <RotationChip rot={view.rot} />
-      {s.showRulers && !view.rot && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
+      {s.showRulers && !view.rot && isRaster(workspace) && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.width} × {doc.height} px</span>
         {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}

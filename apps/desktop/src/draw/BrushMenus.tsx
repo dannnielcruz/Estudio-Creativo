@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon";
 import { activePreset, BrushPresets, Sample } from "./BrushPresets";
+import { useImportedBrushes } from "./abrBrushes";
 import { useApp } from "../store";
 import { AssistPanel } from "./DrawMode";
 import { useDraw } from "./drawStore";
@@ -16,6 +17,10 @@ export function BrushMenus({ brush }: { brush: boolean }) {
   const preset = useApp((s) => activePreset(s.options));
   const anchor = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+
+  // Los importados se cargan al abrir la barra, para que su punta esté lista antes de pintar.
+  useImportedBrushes((s) => s.brushes);
+  useEffect(() => { void useImportedBrushes.getState().load(); }, []);
 
   useEffect(() => {
     if (!open) return;

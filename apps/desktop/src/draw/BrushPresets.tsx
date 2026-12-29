@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BRUSH_PRESETS, stampAlpha, type BrushPreset } from "../brushPresets";
+import { presetOf, useImportedBrushes } from "./abrBrushes";
+import { androidApp, pickFiles } from "../platform";
 import { applyTexture, stampTip, sweep, wetEdge } from "./brushEngine";
 import { useApp } from "../store";
 
@@ -51,13 +53,17 @@ const isActive = (p: BrushPreset, o: ReturnType<typeof useApp.getState>["options
 
 /** El pincel en uso: coincidencia exacta o, si solo se cambió el tamaño o la opacidad, el mismo pincel. */
 export function activePreset(o: ReturnType<typeof useApp.getState>["options"]): BrushPreset | undefined {
-  return BRUSH_PRESETS.find((p) => isActive(p, o))
-    ?? BRUSH_PRESETS.find((p) => Object.entries(p.opts).every(([k, v]) => k === "brushSize" || k === "brushOpacity" || o[k as keyof BrushPreset["opts"]] === v));
+  const all = [...BRUSH_PRESETS, ...useImportedBrushes.getState().brushes.map(presetOf)];
+  return all.find((p) => isActive(p, o))
+    ?? all.find((p) => Object.entries(p.opts).every(([k, v]) => k === "brushSize" || k === "brushOpacity" || o[k as keyof BrushPreset["opts"]] === v));
 }
 
 const FAVS = "estudio.draw.favs";
 const loadFavs = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FAVS) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
-const GROUPS = ["Favoritos", "Básicos", "Boceto", "Tinta", "Pintura", "Efectos"] as const;
+const GROUPS = ["Favoritos", "Básicos", "Boceto", "Tinta", "Pintura", "Efectos", "Importados"] as const;
+
+// Android filtra por tipo y no conoce `.abr`: con filtro, los pinceles saldrían en gris.
+const importAbr = async () => { const [file] = await pickFiles(androidApp() ? "" : ".abr"); if (file) await useImportedBrushes.getState().importFile(file); };
 
 /** Biblioteca de pinceles por familias; la estrella guarda el pincel en Favoritos. */
 export function BrushPresets() {
@@ -70,18 +76,33 @@ export function BrushPresets() {
     if (mine.length && (!current || mine.includes(current.id))) return "Favoritos";
     return current?.group ?? "Básicos";
   });
+  const imported = useImportedBrushes((s) => s.brushes);
+  const summary = useImportedBrushes((s) => s.report);
+  const busy = useImportedBrushes((s) => s.busy);
+  useEffect(() => { void useImportedBrushes.getState().load(); }, []);
   const toggle = (id: string) => {
     const next = favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
     setFavs(next);
     try { localStorage.setItem(FAVS, JSON.stringify(next)); } catch { /* sin almacenamiento */ }
   };
-  const list = BRUSH_PRESETS.filter((p) => (group === "Favoritos" ? favs.includes(p.id) : p.group === group));
+  const list = [...BRUSH_PRESETS, ...imported.map(presetOf)].filter((p) => (group === "Favoritos" ? favs.includes(p.id) : p.group === group));
   return (
     <>
       <div className="draw-chips" role="tablist" aria-label="Familias de pinceles">
         {GROUPS.map((g) => <button key={g} role="tab" aria-selected={group === g} className={"draw-chip" + (group === g ? " on" : "")} data-testid={`draw-group-${g}`} onClick={() => setGroup(g)}>{g}</button>)}
       </div>
-      {!list.length && <p className="draw-hint">Toca la estrella de un pincel para tenerlo aquí.</p>}
+      {group === "Importados" && (
+        <>
+          <button className="draw-item on" data-testid="draw-import-abr" disabled={busy} onClick={() => void importAbr()}>{busy ? "Importando…" : "Importar pinceles de Photoshop (.abr)"}</button>
+          {summary && (
+            <div className="draw-hint" role="status" data-testid="draw-abr-report">
+              {summary.map((line) => <p key={line}>{line}</p>)}
+              <button className="draw-chip" onClick={() => useImportedBrushes.setState({ report: null })}>Entendido</button>
+            </div>
+          )}
+        </>
+      )}
+      {!list.length && group === "Favoritos" && <p className="draw-hint">Toca la estrella de un pincel para tenerlo aquí.</p>}
       <div className="draw-presets" role="group" aria-label="Preajustes de pincel">
         {list.map((p) => (
           <div key={p.id} className="draw-preset-cell">
@@ -89,6 +110,9 @@ export function BrushPresets() {
               <Sample preset={p} />
               <span>{p.name.replace(" (estabilizada)", "")}</span>
             </button>
+            {p.group === "Importados" && group === "Importados" && (
+              <button className="draw-del" aria-label={`Eliminar pincel: ${p.name}`} data-testid={`draw-del-${p.id}`} onClick={() => void useImportedBrushes.getState().remove(p.id.slice(4))}>×</button>
+            )}
             <button className={"draw-fav" + (favs.includes(p.id) ? " on" : "")} aria-pressed={favs.includes(p.id)} aria-label={`${favs.includes(p.id) ? "Quitar de" : "Añadir a"} favoritos: ${p.name}`} data-testid={`draw-fav-${p.id}`} onClick={() => toggle(p.id)}>{favs.includes(p.id) ? "★" : "☆"}</button>
           </div>
         ))}

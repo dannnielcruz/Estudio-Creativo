@@ -13,6 +13,27 @@ historial). «Lienzo completo» esconde barras y panel. Ver ADR 0071.
 Por comprobar en la tableta: la mano sobre el panel de capas mientras se dibuja, el panel en vertical (flota sobre el
 lienzo), «Lienzo completo» con las barras de Android y cambiar de modo con el S Pen.
 
+## Transformar lo seleccionado
+
+Con una selección sobre una capa de pintura, Ctrl/⌘ T (o «Transformar lo seleccionado» en la cápsula, o «Escalar y girar»
+en el panel) actúa solo sobre lo elegido: se mueve, escala y gira con el cuadro o con las medidas, y «Aplicar» lo une a la
+misma capa. Con Mover, arrastrar dentro de la selección hace lo mismo. Deshacer devuelve los píxeles y la selección.
+Sin selección se transforma la capa entera, como antes. En Dibujo la mano sigue sin hacer nada; con el dedo solo en
+«Dibujar con el dedo». Los objetos inteligentes piden rasterizar primero. Vale igual en Foto.
+
+Por comprobar en la tableta: que los tiradores se agarren bien con el S Pen y que el cuadro se mueva con fluidez en un
+lienzo grande.
+
+## Pinceles de Photoshop (.abr)
+
+En la biblioteca de pinceles (cápsula de Dibujo o barra de Foto), familia «Importados». Lee las versiones 1, 2, 6, 7 y 10:
+forma de la punta, nombre, tamaño, espaciado, ángulo, redondez, volteos, dureza de los redondos y presión del lápiz. Al
+importar se dice qué no queda igual: textura, pincel doble, variaciones de forma, color u opacidad, bordes húmedos,
+ruido, aerógrafo y dispersión exacta. Las puntas se guardan en cada equipo (no viajan con el proyecto; el trazo sí,
+porque queda pintado en la capa) con un máximo de 256 px de detalle.
+
+Probado solo con archivos de prueba creados con la estructura del formato; falta probar con `.abr` reales de Photoshop.
+
 ## Qué hay hoy (modo de dibujo, v0.1.4)
 
 Lienzo a pantalla completa con una cápsula: pincel (6 preajustes, tamaño, dureza, opacidad, espaciado, estabilizador,
@@ -54,7 +75,7 @@ dedos mueven, acercan y giran solo con el lápiz lejos; opciones «Solo lápiz»
 2. **Capas para dibujar** (M): alfa bloqueado, máscara de recorte y capa de referencia en la cápsula, bote que cierra huecos. Hecho: en la cápsula (Capas), en el menú Capa y en el buscador.
 3. **Ayudas** (M): simetría, mantener para corregir formas, «terminar la línea». Hecho.
 4. **Pinceles** (L): punta, textura y dispersión; biblioteca con favoritos. Hecho.
-5. **Extras** (M): perspectiva, transformar selección, gestos de tres dedos, grabación del proceso. Hecho (la transformación es de la capa, no de la selección).
+5. **Extras** (M): perspectiva, transformar selección, gestos de tres dedos, grabación del proceso. Hecho (la transformación de lo seleccionado llegó después).
 
 ## Qué comprobar en la tableta
 

@@ -1,6 +1,6 @@
 import { normalizeSetup } from "../setup";
 import { MAX_RUNS } from "../textruns";
-import { CHAR_KEYS, sanitizeTypography } from "../typography";
+import { CHAR_KEYS, PARAGRAPH_FORMAT_KEYS, sanitizeTypography } from "../typography";
 import { normalizeVoiceData } from "../voice/project";
 import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
@@ -165,7 +165,7 @@ function readRuns(raw: unknown, path: string): TextRun[] {
       ...(r.fontFamily === undefined ? {} : { fontFamily: str(r, "fontFamily", at, "Inter, system-ui, sans-serif", 500) }),
       ...(r.fontSize === undefined ? {} : { fontSize: num(r, "fontSize", at, 64, 1, 20000) }),
       ...(r.letterSpacing === undefined ? {} : { letterSpacing: num(r, "letterSpacing", at, 0, -200, 1000) }),
-      ...sanitizeTypography(r, CHAR_KEYS),
+      ...sanitizeTypography(r, [...CHAR_KEYS, ...PARAGRAPH_FORMAT_KEYS]),
     };
   });
 }

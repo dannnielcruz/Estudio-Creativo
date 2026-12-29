@@ -1,3 +1,4 @@
+import type { StyledText, TextRun } from "@estudio/document";
 import { create } from "zustand";
 
 export type UiMode = "design" | "prototype" | "inspect";
@@ -45,3 +46,6 @@ export const useUi = create<UiState>((set) => ({
   setShowGrids: (showGrids) => set({ showGrids }),
   setHover: (hover) => set({ hover }),
 }));
+
+/** Escritura sobre el lienzo en curso: el panel cambia el borrador, no el nodo, para que no se pisen. */
+export const useUiText = create<{ rid: string | null; draft: StyledText | null; sel: { start: number; end: number }; setRuns(runs: TextRun[] | undefined): void; flush(): void }>(() => ({ rid: null, draft: null, sel: { start: 0, end: 0 }, setRuns: () => {}, flush: () => {} }));

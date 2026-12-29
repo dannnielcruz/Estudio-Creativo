@@ -60,7 +60,7 @@ export function alphaOf(c: string): number {
   const m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/i.exec(c); return m ? Number(m[1]) : 1;
 }
 
-const uiTypographic = (n: UiNode) => !!n.underline || hasTypography(uiTypography(n)) || !!n.runs?.some((r) => hasTypography(r));
+const uiTypographic = (n: UiNode) => !!n.underline || hasTypography(uiTypography(n)) || !!n.runs?.some((r) => hasTypography(r) || r.align !== undefined);
 
 /** Con ajustes de tipografía cada trozo se coloca por separado: sangrías, justificación, escala y línea base. */
 function typeMarkup(n: UiNode, rows: Row[], fill: string): string {

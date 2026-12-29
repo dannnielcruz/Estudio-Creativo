@@ -441,6 +441,26 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
     document.addEventListener("selectionchange", track);
     return () => document.removeEventListener("selectionchange", track);
   }, []);
+  // El panel derecho trabaja sobre este borrador mientras se escribe.
+  useEffect(() => {
+    useUiText.setState({
+      rid: l.id, draft, sel,
+      setRuns: (runs) => setDraft((d) => ({ ...d, runs })),
+      flush: () => {
+        const { text, runs } = latest.current;
+        commitUi("Editar texto", (u) => patchByRid(u, l.id, { text, runs: runs ?? [] }));
+      },
+    });
+  }, [draft, sel, l.id]);
+  useEffect(() => () => useUiText.setState({ rid: null, draft: null }), []);
+  // Un cambio a todo el nodo (desde el panel) rehace el borrador.
+  const nodeKey = JSON.stringify(uiStyled(n));
+  const seen = useRef(nodeKey);
+  useEffect(() => {
+    if (seen.current === nodeKey) return;
+    seen.current = nodeKey;
+    setDraft(uiStyled(n));
+  }, [nodeKey, n]);
   const done = (cancel = false) => {
     if (closed.current) return; closed.current = true;
     useUi.getState().setEditing(null);
@@ -473,4 +493,5 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
 import { patchByRid, patchStyled, styleRange, uiStyled, type StyledText, isRich } from "@estudio/document";
 import { RichTextInput, selectedRange } from "../RichTextInput";
 import { StyleBar } from "../TextStyleBar";
+import { useUiText } from "../../uiStore";
 import { typing } from "../../shortcuts/keys";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hyphenPoints } from "./hyphenate";
-import { layoutText, runsAfterPatch, styleRange, type StyledText } from "./textruns";
+import { coversText, layoutText, paragraphStyle, runsAfterPatch, shiftRuns, styleParagraphs, styleRange, type StyledText } from "./textruns";
 import { cleanTypography, featureSettings, hasTypography, sanitizeTypography, toggleFeature } from "./typography";
 
 // Cada letra mide la mitad del tamaño.
@@ -62,5 +62,27 @@ describe("lectura de archivos", () => {
     expect(sanitizeTypography({ caps: "raro", scaleX: 5000, features: "frac <x> -liga", justify: "all" })).toEqual({ scaleX: 1000, features: "frac -liga", justify: "all" });
     expect(cleanTypography({ a: 1, strike: "sí" })).toEqual({ a: 1 });
     expect(hasTypography({ scaleX: 100, caps: "none" })).toBe(false);
+  });
+});
+
+describe("formato por párrafo", () => {
+  const l = text({ text: "uno\ndos\ntres", lineHeight: 1 });
+  const rows = (over: Partial<StyledText>) => layoutText({ ...l, ...over }, measure).rows;
+  it("se aplica solo a los párrafos tocados", () => {
+    const runs = styleParagraphs(l, 5, 5, { align: "right", spaceBefore: 10, indentLeft: 4 });
+    expect(runs).toEqual([{ start: 4, end: 8, align: "right", spaceBefore: 10, indentLeft: 4 }]);
+    expect(rows({ runs }).map((r) => [r.x, r.top])).toEqual([[0, 0], [10, 30], [0, 50]]);
+    expect(paragraphStyle({ ...l, runs }, 5, 5).align).toBe("right");
+    expect(paragraphStyle({ ...l, runs }, 0, 6).align).toBeUndefined();
+    expect([coversText(l, 0, 0), coversText(l, 0, 12), coversText(text(), 1, 1)]).toEqual([false, true, true]);
+  });
+  it("escribir al principio de un párrafo conserva su formato", () => {
+    const runs = styleParagraphs(l, 0, 0, { align: "center" });
+    const typed = shiftRuns({ ...l, runs }, "uno\nXdos\ntres");
+    expect(paragraphStyle({ ...l, text: "uno\nXdos\ntres", runs: typed }, 4, 4).align).toBe("left");
+  });
+  it("un cambio a todo el texto manda sobre los párrafos", () => {
+    const runs = styleParagraphs(l, 0, 0, { align: "right" });
+    expect(runsAfterPatch({ ...l, align: "left", runs }, { align: "left" })).toBeUndefined();
   });
 });

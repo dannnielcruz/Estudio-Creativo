@@ -104,7 +104,7 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
         return `<text font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${common(l)}><textPath href="#${pid}" startOffset="${fmt(l.pathOffset ?? 0)}%">${inner}</textPath></text>`;
       }
     }
-    if (l.kind === "text" && hasTypography(l) || l.kind === "text" && l.runs?.some((r) => hasTypography(r))) return typeText(l as TextLayer);
+    if (l.kind === "text" && hasTypography(l) || l.kind === "text" && l.runs?.some((r) => hasTypography(r) || r.align !== undefined)) return typeText(l as TextLayer);
     if (l.kind === "text" && l.runs?.length) return styledText(l);
     if (l.kind === "text") {
       const lines = l.boxWidth ? wrapText(l.text, l.fontSize, l.boxWidth, l.bold).split("\n") : l.text.split("\n");

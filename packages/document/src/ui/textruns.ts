@@ -1,6 +1,6 @@
 /** Estilos por tramo en los textos de UI/Web: el nodo usa relleno y grosor; los tramos, color y negrita. */
-import { patchStyled, type StyledText } from "../textruns";
-import { CHAR_KEYS, TYPOGRAPHY_KEYS, featureSettings, hasTypography, type CharTypography, type Typography } from "../typography";
+import { paragraphStyle, patchStyled, sliceRuns, type StyledText } from "../textruns";
+import { CHAR_KEYS, PARAGRAPH_FORMAT_KEYS, PARAGRAPH_KEYS, TYPOGRAPHY_KEYS, featureSettings, hasTypography, type CharTypography, type ParagraphFormat, type Typography } from "../typography";
 import type { TextRunStyle } from "../types";
 import type { UiNode } from "./types";
 
@@ -38,7 +38,8 @@ export function patchUiNode(n: UiNode, patch: Partial<UiNode>): UiNode {
   if ("fontFamily" in patch) changed.fontFamily = after.fontFamily;
   if ("fontSize" in patch) changed.fontSize = after.fontSize;
   if ("letterSpacing" in patch) changed.letterSpacing = after.letterSpacing;
-  for (const k of CHAR_KEYS) if (k in patch) (changed as Record<string, unknown>)[k] = after[k];
+  for (const k of [...CHAR_KEYS, ...PARAGRAPH_KEYS]) if (k in patch) (changed as Record<string, unknown>)[k] = after[k];
+  if ("textAlign" in patch) changed.align = after.align;
   if ("underline" in patch) changed.underline = after.underline;
   const runs = patchStyled(before, changed).runs;
   if (runs) next.runs = runs; else delete next.runs;
@@ -78,8 +79,32 @@ export function runProps(n: UiNode, run: TextRunStyle): [string, string][] {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** CSS de un párrafo con formato propio. */
+function paragraphCss(f: ParagraphFormat): string {
+  const last = f.justify === "all" ? "justify" : f.align ?? "left";
+  return [
+    "display: block",
+    ...(f.justify && f.justify !== "none" ? ["text-align: justify", `text-align-last: ${last}`] : [`text-align: ${f.align ?? "left"}`]),
+    `text-indent: ${f.indentFirst ?? 0}px`, `padding: 0 ${f.indentRight ?? 0}px 0 ${f.indentLeft ?? 0}px`,
+    `margin: ${f.spaceBefore ?? 0}px 0 ${f.spaceAfter ?? 0}px`, `hyphens: ${f.hyphenate ? "auto" : "manual"}`,
+  ].join("; ");
+}
+
 /** Contenido HTML de un texto: un `<span>` por tramo y `<br>` en los saltos de línea. */
 export function textToHtml(n: UiNode): string {
+  if (!n.runs?.some((r) => PARAGRAPH_FORMAT_KEYS.some((k) => r[k] !== undefined))) return inlineHtml(n);
+  const styled = uiStyled(n);
+  let at = 0;
+  return (n.text ?? "").split("\n").map((raw) => {
+    const from = at, to = from + raw.length;
+    at = to + 1;
+    // Un párrafo por bloque; dentro, sus tramos.
+    const format = paragraphStyle(styled, from, from);
+    return `<span style="${paragraphCss(format)}">${inlineHtml({ ...n, text: raw, runs: sliceRuns(n.runs, from, to) }) || "<br>"}</span>`;
+  }).join("");
+}
+
+function inlineHtml(n: UiNode): string {
   const text = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
   let out = "", at = 0;
   for (const r of [...(n.runs ?? [])].sort((a, b) => a.start - b.start)) {

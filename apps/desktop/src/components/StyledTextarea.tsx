@@ -1,5 +1,5 @@
 import { styleRange, type StyledText, type TextRun, type TextRunStyle } from "@estudio/document";
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { StyleBar } from "./TextStyleBar";
 
 type Props = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onBlur"> & {
@@ -8,11 +8,11 @@ type Props = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "
   onRuns(runs: TextRun[] | undefined): void;
   /** El foco sale del cuadro y de su barra de estilo. */
   onLeave?(): void;
-  /** Avisa de las letras seleccionadas (para los ajustes de Carácter). */
-  onSel?(sel: { start: number; end: number }): void;
+  /** Avisa del cursor o las letras seleccionadas; null al salir del cuadro. */
+  onSel?(sel: { start: number; end: number } | null): void;
 };
 
-const keeps = (to: EventTarget | null) => to instanceof HTMLElement && !!to.closest("[data-text-style],.color-window");
+const keeps = (to: EventTarget | null) => to instanceof Element && !!to.closest("[data-text-style],.color-window");
 
 /**
  * Cuadro de texto de un panel con la barra para dar color, tamaño, negrita… solo a lo seleccionado.
@@ -22,18 +22,31 @@ export const StyledTextarea = forwardRef<HTMLTextAreaElement, Props>(function St
   const ta = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => ta.current!, []);
   const [sel, setState] = useState({ start: 0, end: 0 });
-  const setSel = (next: { start: number; end: number }) => { setState(next); onSel?.(next); };
+  const setSel = (next: { start: number; end: number } | null) => { setState(next ?? { start: 0, end: 0 }); onSel?.(next); };
+  // Un toque en otra parte de la app suelta el cursor, también si antes se pasó por un campo del panel.
+  // Con `click` y no con `pointerdown`: desplazar el panel con el dedo no cuenta.
+  const wrap = useRef<HTMLDivElement>(null);
+  const leave = useRef(() => {});
+  leave.current = () => { setSel(null); };
+  useEffect(() => {
+    const out = (e: MouseEvent) => {
+      const to = e.target as Element;
+      if (!wrap.current?.contains(to) && !keeps(to)) leave.current();
+    };
+    document.addEventListener("click", out, true);
+    return () => document.removeEventListener("click", out, true);
+  }, []);
   const clipped = { start: Math.min(sel.start, value.text.length), end: Math.min(sel.end, value.text.length) };
   const style = (patch: TextRunStyle) => onRuns(styleRange(value, clipped.start, clipped.end, patch));
   return (
-    <div className="styled-textarea" onBlur={(e) => {
+    <div ref={wrap} className="styled-textarea" onBlur={(e) => {
       const to = e.relatedTarget as Node | null;
       // La barra y su selector de color son parte del cuadro: lo que se cierra dentro de ellos no cuenta como salir.
       if (keeps(to) || (to && e.currentTarget.contains(to)) || (!to && (e.target as Node) !== ta.current)) return;
-      setSel({ start: 0, end: 0 }); onLeave?.();
+      setSel(null); onLeave?.();
     }}>
       <textarea {...rest} ref={ta} value={value.text}
-        onChange={(e) => { setSel({ start: 0, end: 0 }); onChange?.(e); }}
+        onChange={(e) => { setSel({ start: e.target.selectionStart, end: e.target.selectionStart }); onChange?.(e); }}
         onSelect={(e) => { setSel({ start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd }); onSelect?.(e); }} />
       <StyleBar inline layer={value} sel={clipped} onStyle={style} onRefocus={() => { ta.current?.focus(); ta.current?.setSelectionRange(clipped.start, clipped.end); }} />
     </div>

@@ -1,6 +1,6 @@
-import { TypographyPanel } from "../components/TypographyPanel";
+import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "../components/TypographyPanel";
 import { StyledTextarea } from "../components/StyledTextarea";
-import { APP_INTER, SYSTEM_INTER, styleRange } from "@estudio/document";
+import { APP_INTER, SYSTEM_INTER, styleRange, type TextRun } from "@estudio/document";
 import { useEffect, useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import { fxChains } from "./audioFx";
@@ -338,8 +338,11 @@ function AudioFxControls({ clip }: { clip: VClip }) {
 
 function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
-  const [panelSel, setPanelSel] = useState({ start: 0, end: 0 });
-  const sel = { start: Math.min(panelSel.start, t.text.length), end: Math.min(panelSel.end, t.text.length) };
+  const [panelSel, setPanelSel] = useState<Caret>(null);
+  const caret: Caret = panelSel && { start: Math.min(panelSel.start, t.text.length), end: Math.min(panelSel.end, t.text.length) };
+  const sel = caret ?? { start: 0, end: 0 };
+  const setRuns = (runs: TextRun[] | undefined) => { endPatch("Editar título"); patchTitle(clip.id, { runs }); };
+  const whole = (patch: TextPatch) => patchTitle(clip.id, patch);
   return (
     <Section title="Título">
       <StyledTextarea className="vid-text" rows={3} value={t} onSel={setPanelSel} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
@@ -353,10 +356,10 @@ function TitleSection({ clip }: { clip: VClip }) {
       <div className="row">
         <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold, weight: undefined })}><b>N</b></button>
         <button className={"chip" + (t.italic ? " on" : "")} title="Cursiva" onClick={() => patchTitle(clip.id, { italic: !t.italic })}><i>K</i></button>
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={t.align === a ? "on" : ""} onClick={() => patchTitle(clip.id, { align: a, justify: undefined })}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div className="seg sm" {...keepCaret}>{(["left", "center", "right"] as const).map((a) => <button key={a} className={paragraphValue(t, caret).align === a ? "on" : ""} onClick={() => applyParagraph(t, caret, { align: a, justify: "none" }, setRuns, whole)}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
       </div>
-      <TypographyPanel value={t} sel={sel} box={false} basics onRange={(patch) => { endPatch("Editar título"); patchTitle(clip.id, { runs: styleRange(t, sel.start, sel.end, patch) }); }}
-        onWhole={(patch) => patchTitle(clip.id, patch)} />
+      <TypographyPanel value={t} sel={sel} caret={caret} onRuns={setRuns} box={false} basics onRange={(patch) => { endPatch("Editar título"); patchTitle(clip.id, { runs: styleRange(t, sel.start, sel.end, patch) }); }}
+        onWhole={whole} />
       <label className="opt-line"><span>Fondo</span>
         <span className="row"><input type="checkbox" checked={!!t.background} onChange={(e) => patchTitle(clip.id, { background: e.target.checked ? "rgba(0,0,0,.55)" : null })} /> Caja detrás del texto</span></label>
       <div className="vid-presetrow">

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { TypographyPanel, type TextPatch } from "../TypographyPanel";
-import { patchByRid, uiStyled, styleRange } from "@estudio/document";
+import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "../TypographyPanel";
+import { useUiText } from "../../uiStore";
+import { patchByRid, uiStyled, styleRange, type TextRun } from "@estudio/document";
 import { StyledTextarea } from "../StyledTextarea";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import {
@@ -440,14 +441,18 @@ const FONT_NAMES: Record<string, string> = { [FONTS[0]]: "Inter / Sistema", [FON
 function TextSection() {
   const c = useCtx(); const n = c.cur!.node; const linked = !!n.styles.text; const live = (p: Partial<UiNode>) => patchLive(p);
   const { live: lv } = useLive("Texto");
-  const [panelSel, setPanelSel] = useState({ start: 0, end: 0 });
-  const styled = uiStyled(n);
-  const sel = { start: Math.min(panelSel.start, styled.text.length), end: Math.min(panelSel.end, styled.text.length) };
-  const whole = ({ align, weight, bold: _b, ...rest }: TextPatch) => patchSelection({
+  const [panelSel, setPanelSel] = useState<Caret>(null);
+  const canvas = useUiText((s) => (s.rid === c.cur!.id && s.draft ? s : null));
+  const styled = canvas?.draft ?? uiStyled(n);
+  const at = canvas ? canvas.sel : panelSel;
+  const caret: Caret = at && { start: Math.min(at.start, styled.text.length), end: Math.min(at.end, styled.text.length) };
+  const sel = caret ?? { start: 0, end: 0 };
+  const setRuns = (runs: TextRun[] | undefined) => (canvas ? canvas.setRuns(runs) : commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] })));
+  const whole = ({ align, weight, bold: _b, ...rest }: TextPatch) => { canvas?.flush(); patchSelection({
     ...rest, ...(align ? { textAlign: align } : {}),
     // El grosor de todo el nodo es su «Peso», que va de 300 a 800.
     ...(weight ? { fontWeight: Math.min(800, Math.max(300, weight)) as UiNode["fontWeight"] } : {}),
-  }, "Tipografía");
+  }, "Tipografía"); };
   return (
     <Section title="Texto">
       <StyledTextarea key={c.cur!.id} rows={2} value={styled} onSel={setPanelSel} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
@@ -461,9 +466,9 @@ function TextSection() {
         <NumField label="Interlín." value={n.lineHeight} step={0.1} min={0.5} disabled={linked} onLive={(v) => live({ lineHeight: v })} />
         <NumField label="Espaciado" value={n.letterSpacing} step={0.1} disabled={linked} onLive={(v) => live({ letterSpacing: v })} />
       </div>
-      <Seg value={n.textAlign} options={[{ id: "left", label: "Izq." }, { id: "center", label: "Centro" }, { id: "right", label: "Der." }]} onChange={(v) => patchSelection({ textAlign: v, justify: undefined }, "Alinear texto")} />
-      <TypographyPanel value={styled} sel={sel} box={n.sizeW !== "hug"} underline onWhole={whole}
-        onRange={(patch) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: styleRange(styled, sel.start, sel.end, patch) ?? [] }))} />
+      <div {...keepCaret}><Seg value={paragraphValue(styled, caret).align ?? "left"} options={[{ id: "left", label: "Izq." }, { id: "center", label: "Centro" }, { id: "right", label: "Der." }]} onChange={(v) => applyParagraph(styled, caret, { align: v, justify: "none" }, setRuns, whole)} /></div>
+      <TypographyPanel value={styled} sel={sel} caret={caret} onRuns={setRuns} box={n.sizeW !== "hug"} underline onWhole={whole}
+        onRange={(patch) => setRuns(styleRange(styled, sel.start, sel.end, patch))} />
     </Section>
   );
 }

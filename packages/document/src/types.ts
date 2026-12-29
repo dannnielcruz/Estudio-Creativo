@@ -1,4 +1,4 @@
-import type { CharTypography, Typography } from "./typography";
+import type { CharTypography, ParagraphFormat, Typography } from "./typography";
 import type { MediaItem, VTrack } from "./video";
 import type { LutItem } from "./lut";
 import type { Composition } from "./motion";
@@ -134,7 +134,7 @@ export interface TextLayer extends LayerBase, Typography {
   /** Tramos con estilo propio; lo demás usa el estilo de la capa. */
   runs?: TextRun[];
 }
-export interface TextRunStyle extends CharTypography { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
+export interface TextRunStyle extends CharTypography, ParagraphFormat { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
 /** `start` y `end` son índices sobre `text`. */
 export interface TextRun extends TextRunStyle { start: number; end: number }
 

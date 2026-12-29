@@ -3,14 +3,14 @@
  * que cambian solo algunas propiedades. Sin `runs`, el texto se dibuja como siempre.
  */
 import type { TextRun, TextRunStyle } from "./types";
-import { CHAR_DEFAULTS, CHAR_KEYS, hasTypography, sanitizeTypography, type ParagraphTypography } from "./typography";
+import { CHAR_DEFAULTS, CHAR_KEYS, PARAGRAPH_DEFAULTS, PARAGRAPH_FORMAT_KEYS, hasTypography, sanitizeTypography, type ParagraphFormat, type ParagraphTypography } from "./typography";
 import { hyphenPoints } from "./hyphenate";
 
 /**
  * Lo mínimo que hace falta para repartir estilos sobre un texto. Lo cumplen las capas de texto y, con un adaptador,
  * los textos de UI/Web y los títulos de Video.
  */
-export interface StyledText extends Omit<TextRunStyle, "color" | "bold" | "italic" | "underline" | "fontFamily" | "fontSize" | "letterSpacing">, ParagraphTypography {
+export interface StyledText extends Omit<TextRunStyle, "color" | "bold" | "italic" | "underline" | "fontFamily" | "fontSize" | "letterSpacing" | keyof ParagraphFormat>, ParagraphTypography {
   text: string;
   color: string;
   bold: boolean;
@@ -27,12 +27,12 @@ export interface StyledText extends Omit<TextRunStyle, "color" | "bold" | "itali
 }
 
 export const MAX_RUNS = 2000;
-export const RUN_KEYS = ["color", "bold", "italic", "underline", "fontFamily", "fontSize", "letterSpacing", ...CHAR_KEYS] as const;
+export const RUN_KEYS = ["color", "bold", "italic", "underline", "fontFamily", "fontSize", "letterSpacing", ...CHAR_KEYS, ...PARAGRAPH_FORMAT_KEYS] as const;
 export type FullStyle = Required<TextRunStyle>;
 
 export const baseStyle = (l: StyledText): FullStyle => {
-  const out = { color: l.color, bold: l.bold, italic: l.italic, underline: !!l.underline, fontFamily: l.fontFamily, fontSize: l.fontSize, letterSpacing: l.letterSpacing ?? 0, ...CHAR_DEFAULTS } as Record<string, unknown>;
-  for (const k of CHAR_KEYS) if (l[k] !== undefined) out[k] = l[k];
+  const out = { color: l.color, bold: l.bold, italic: l.italic, underline: !!l.underline, fontFamily: l.fontFamily, fontSize: l.fontSize, letterSpacing: l.letterSpacing ?? 0, ...CHAR_DEFAULTS, align: "left", ...PARAGRAPH_DEFAULTS } as Record<string, unknown>;
+  for (const k of [...CHAR_KEYS, ...PARAGRAPH_FORMAT_KEYS]) if (l[k] !== undefined) out[k] = l[k];
   return out as unknown as FullStyle;
 };
 
@@ -137,7 +137,9 @@ export function runsAfterPatch(l: StyledText, patch: Partial<StyledText>): TextR
   if (patch.text !== undefined && patch.text !== l.text) runs = shiftRuns(l, patch.text);
   const k = patch.fontSize !== undefined ? patch.fontSize / l.fontSize : 1;
   const scaled = k !== 1;
-  const cleared: string[] = RUN_KEYS.filter((key) => key !== "fontSize" && !(scaled && key === "letterSpacing") && key in patch && patch[key] !== l[key]);
+  const paragraph = PARAGRAPH_FORMAT_KEYS as readonly string[];
+  // Lo de párrafo aplicado a todo el texto manda sobre cada párrafo, aunque el valor de la capa ya fuera ese.
+  const cleared: string[] = RUN_KEYS.filter((key) => key !== "fontSize" && !(scaled && key === "letterSpacing") && key in patch && (paragraph.includes(key) || patch[key] !== l[key]));
   // Cambiar la negrita de toda la capa también quita los grosores propios de los tramos.
   if (cleared.includes("bold")) cleared.push("weight");
   const next = (runs ?? []).map((r) => {
@@ -176,6 +178,9 @@ export interface Row {
   size: number;
   top: number;
   height: number;
+  align: "left" | "center" | "right";
+  /** Sangría derecha de su párrafo. */
+  right: number;
 }
 export interface TextBox { rows: Row[]; width: number; height: number }
 
@@ -215,17 +220,17 @@ export function layoutText(l: StyledText, measure: MeasureRun): TextBox {
   const widthOf = (a: number, b: number, hyphen = false) => pieces(a, b, hyphen).reduce((n, s) => n + s.width, 0);
   const trim = (a: number, b: number) => { while (b > a && /\s/.test(l.text[b - 1])) b--; return b; };
   const box = l.boxWidth && l.boxWidth > 0 && !l.pathId ? l.boxWidth : 0;
-  const left = l.pathId ? 0 : l.indentLeft ?? 0, right = l.pathId ? 0 : l.indentRight ?? 0, first = l.pathId ? 0 : l.indentFirst ?? 0;
 
-  interface Line { from: number; to: number; hyphen: boolean; first: boolean; last: boolean }
+  interface Line { from: number; to: number; hyphen: boolean; first: boolean; last: boolean; p: Required<ParagraphFormat> }
   const lines: Line[] = [];
   let at = 0;
   for (const raw of l.text.split("\n")) {
     const from = at, to = at + raw.length;
     at = to + 1;
     const mine: Line[] = [];
-    const room = () => Math.max(1, box - left - right - (mine.length ? 0 : first));
-    const push = (a: number, b: number, hyphen = false) => mine.push({ from: a, to: b, hyphen, first: false, last: false });
+    const p = paragraphFormat(l, styles, from, to);
+    const room = () => Math.max(1, box - p.indentLeft - p.indentRight - (mine.length ? 0 : p.indentFirst));
+    const push = (a: number, b: number, hyphen = false) => mine.push({ from: a, to: b, hyphen, first: false, last: false, p });
     if (!box || raw === "" || widthOf(from, to) <= room()) push(from, to);
     else {
       let start = from, end = from;
@@ -234,7 +239,7 @@ export function layoutText(l: StyledText, measure: MeasureRun): TextBox {
         end = wordEnd;
         while (widthOf(start, trim(start, end)) > room()) {
           // Primero, cortar la palabra con guion si se pidió; si no cabe ningún trozo, pasa a la línea siguiente.
-          const cut = l.hyphenate
+          const cut = p.hyphenate
             ? hyphenPoints(word.trimEnd(), styles[wordStart]?.lang || "es").map((p) => wordStart + p).reverse().find((p) => p > start && widthOf(start, p, true) <= room())
             : undefined;
           if (cut !== undefined) { push(start, cut, true); start = cut; continue; }
@@ -252,12 +257,12 @@ export function layoutText(l: StyledText, measure: MeasureRun): TextBox {
     lines.push(...mine);
   }
 
-  const before = l.spaceBefore ?? 0, after = l.spaceAfter ?? 0, justify = l.justify ?? "none";
   let top = 0;
   const rows = lines.map((line, n) => {
     let segments = pieces(line.from, line.to, line.hyphen);
     let width = segments.reduce((w, s) => w + s.width, 0);
-    const indent = left + (line.first ? first : 0);
+    const { justify, indentRight: right, spaceBefore: before, spaceAfter: after } = line.p;
+    const indent = line.p.indentLeft + (line.first ? line.p.indentFirst : 0);
     if (box && !l.pathId && justify !== "none" && (justify === "all" || !line.last)) {
       const room = box - indent - right;
       const gaps: number[] = [];
@@ -279,16 +284,60 @@ export function layoutText(l: StyledText, measure: MeasureRun): TextBox {
     const height = Math.max(size, ...segments.map((s) => s.style.fontSize * s.sy)) * (l.lineHeight ?? 1.2);
     if (line.first && n) top += before;
     else if (line.first) top = before;
-    const row = { segments, width, x: indent, size, top, height };
+    const row = { segments, width, x: indent, size, top, height, align: line.p.align, right };
     top += height + (line.last ? after : 0);
     return row;
   });
-  const total = box || Math.max(1, ...rows.map((r) => r.x + r.width + right));
+  const total = box || Math.max(1, ...rows.map((r) => r.x + r.width + r.right));
   for (const r of rows) {
-    const free = total - right - r.x - r.width;
-    r.x += l.align === "center" ? free / 2 : l.align === "right" ? free : 0;
+    const free = total - r.right - r.x - r.width;
+    r.x += r.align === "center" ? free / 2 : r.align === "right" ? free : 0;
   }
   return { rows, width: total, height: Math.max(1, top) };
+}
+
+/**
+ * El formato de un párrafo lo lleva su marca final (el salto de línea, o la última letra en el último párrafo):
+ * así escribir al principio de un párrafo no hereda el del anterior.
+ */
+function paragraphFormat(l: StyledText, styles: FullStyle[], from: number, to: number): Required<ParagraphFormat> {
+  const mark = to < l.text.length ? to : to > from ? to - 1 : from - 1;
+  const s = styles[mark] ?? baseStyle(l);
+  const out = Object.fromEntries(PARAGRAPH_FORMAT_KEYS.map((k) => [k, s[k]])) as Required<ParagraphFormat>;
+  return l.pathId ? { ...out, ...PARAGRAPH_DEFAULTS } : out;
+}
+
+/** Párrafos del texto: desde `from` hasta `to` (sin el salto de línea). */
+function paragraphsOf(text: string): { from: number; to: number }[] {
+  let at = 0;
+  return text.split("\n").map((raw) => { const from = at; at += raw.length + 1; return { from, to: from + raw.length }; });
+}
+
+/** Los que toca un cursor (`start === end`) o una selección. */
+function touched(text: string, start: number, end: number) {
+  const last = end > start ? end - 1 : start;
+  return paragraphsOf(text).filter((p) => p.to >= start && p.from <= last);
+}
+
+/** ¿El cursor o la selección alcanzan todos los párrafos? Entonces el cambio es del texto entero. */
+export const coversText = (l: Pick<StyledText, "text">, start: number, end: number): boolean => touched(l.text, start, end).length === paragraphsOf(l.text).length;
+
+/** Formato de los párrafos tocados; lo que no coincide entre ellos queda sin definir. */
+export function paragraphStyle(l: StyledText, start: number, end: number): ParagraphFormat {
+  const base = baseStyle(l), styles = perChar(l).map((c) => resolve(base, c));
+  const all = touched(l.text, start, end).map((p) => paragraphFormat(l, styles, p.from, p.to));
+  if (!all.length) return {};
+  return Object.fromEntries(PARAGRAPH_FORMAT_KEYS.filter((k) => all.every((f) => f[k] === all[0][k])).map((k) => [k, all[0][k]])) as ParagraphFormat;
+}
+
+/** Aplica alineación, sangrías, espacios, justificación o guiones solo a los párrafos tocados. */
+export function styleParagraphs(l: StyledText, start: number, end: number, patch: ParagraphFormat): TextRun[] | undefined {
+  const chars = perChar(l), base = baseStyle(l);
+  // Un campo vaciado vuelve a su valor de fábrica, no al del texto.
+  const full = Object.fromEntries(PARAGRAPH_FORMAT_KEYS.filter((k) => k in patch).map((k) => [k, patch[k] ?? (k === "align" ? "left" : PARAGRAPH_DEFAULTS[k])]));
+  for (const p of touched(l.text, start, end))
+    for (let i = p.from; i < Math.min(chars.length, p.to + 1); i++) chars[i] = { ...chars[i], ...full };
+  return compact(chars, base);
 }
 
 export const layoutRuns = (l: StyledText, measure: MeasureRun): Row[] => layoutText(l, measure).rows;
@@ -310,7 +359,7 @@ export function sanitizeRuns(raw: unknown): TextRun[] | undefined {
     const size = num(o.fontSize, 1, 20000), sp = num(o.letterSpacing, -200, 1000);
     if (size !== undefined) run.fontSize = size;
     if (sp !== undefined) run.letterSpacing = sp;
-    Object.assign(run, sanitizeTypography(o, CHAR_KEYS));
+    Object.assign(run, sanitizeTypography(o, [...CHAR_KEYS, ...PARAGRAPH_FORMAT_KEYS]));
     out.push(run);
   }
   return out.length ? out : undefined;

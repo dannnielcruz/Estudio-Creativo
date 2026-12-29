@@ -49,6 +49,10 @@ export const CHAR_DEFAULTS: Required<CharTypography> = { weight: 0, strike: fals
 export const PARAGRAPH_DEFAULTS: Required<ParagraphTypography> = { justify: "none", indentLeft: 0, indentRight: 0, indentFirst: 0, spaceBefore: 0, spaceAfter: 0, hyphenate: false };
 export const CHAR_KEYS = Object.keys(CHAR_DEFAULTS) as (keyof CharTypography)[];
 export const PARAGRAPH_KEYS = Object.keys(PARAGRAPH_DEFAULTS) as (keyof ParagraphTypography)[];
+/** Lo que puede variar de un párrafo a otro: la alineación y los ajustes de párrafo. */
+export interface ParagraphFormat extends ParagraphTypography { align?: "left" | "center" | "right" }
+export const PARAGRAPH_FORMAT_KEYS = ["align", ...PARAGRAPH_KEYS] as (keyof ParagraphFormat)[];
+
 export const TYPOGRAPHY_KEYS = [...CHAR_KEYS, ...PARAGRAPH_KEYS, "antialias"] as (keyof Typography)[];
 
 export const TEXT_LANGUAGES = [["es", "Español"], ["en", "Inglés"], ["pt", "Portugués"], ["fr", "Francés"], ["de", "Alemán"], ["it", "Italiano"]] as const;
@@ -92,24 +96,25 @@ const NUMBERS: Partial<Record<keyof Typography, [number, number]>> = {
   weight: [0, 1000], scaleX: [1, 1000], scaleY: [1, 1000], baseline: [-20000, 20000], kern: [-1000, 1000],
   indentLeft: [-100000, 100000], indentRight: [-100000, 100000], indentFirst: [-100000, 100000], spaceBefore: [0, 100000], spaceAfter: [0, 100000],
 };
-const CHOICES: Partial<Record<keyof Typography, readonly string[]>> = {
+const CHOICES: Partial<Record<keyof Typography | "align", readonly string[]>> = {
+  align: ["left", "center", "right"],
   caps: ["none", "upper", "small"], script: ["none", "super", "sub"], justify: ["none", "lines", "all"], antialias: ["smooth", "sharp", "strong", "none"],
   lang: ["", ...TEXT_LANGUAGES.map(([id]) => id)],
 };
 
 /** Lee de un archivo solo los campos válidos de `keys`, acotados. */
-export function sanitizeTypography(raw: unknown, keys: readonly (keyof Typography)[] = TYPOGRAPHY_KEYS): Typography {
+export function sanitizeTypography(raw: unknown, keys: readonly (keyof Typography | "align")[] = TYPOGRAPHY_KEYS): Typography & ParagraphFormat {
   const out: Record<string, unknown> = {};
   if (!raw || typeof raw !== "object") return out;
   const o = raw as Record<string, unknown>;
   for (const k of keys) {
-    const v = o[k], range = NUMBERS[k], list = CHOICES[k];
+    const v = o[k], range = NUMBERS[k as keyof Typography], list = CHOICES[k];
     if (range) { if (typeof v === "number" && Number.isFinite(v)) out[k] = Math.min(range[1], Math.max(range[0], v)); }
     else if (list) { if (typeof v === "string" && list.includes(v)) out[k] = v; }
     else if (k === "features") { if (typeof v === "string") out[k] = v.split(" ").filter((t) => /^-?[a-z0-9]{4}$/.test(t)).slice(0, 32).join(" "); }
     else if (typeof v === "boolean") out[k] = v;
   }
-  return out as Typography;
+  return out as Typography & ParagraphFormat;
 }
 
 /** Quita de un objeto los campos de tipografía y devuelve los válidos aparte. */

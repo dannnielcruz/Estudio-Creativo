@@ -222,3 +222,116 @@ test("Video: los títulos tienen los mismos ajustes", async ({ page }) => {
   await shot(page, "tipografia-video");
   expect(errors).toEqual([]);
 });
+
+/** Párrafo por párrafo: con cursor o selección cambia solo lo tocado; con la capa, todo. */
+const THREE = "Primer párrafo\nSegundo párrafo\nTercer párrafo";
+const caret = (page: Page, field: import("@playwright/test").Locator, at: number, end = at) =>
+  field.evaluate(
+    (el, [a, b]) => {
+      const t = el as HTMLTextAreaElement;
+      t.focus();
+      t.setSelectionRange(a, b);
+      t.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "ArrowRight" }));
+      document.dispatchEvent(new Event("selectionchange"));
+    },
+    [at, end],
+  );
+
+for (const where of ["cuadro del panel", "lienzo"] as const) {
+  test(`Párrafo por párrafo desde el ${where} (Foto)`, async ({ page }) => {
+    const errors = await open(page, "Foto");
+    await page.evaluate(
+      async ([DOC, text]) => {
+        const D: any = await import(/* @vite-ignore */ DOC);
+        const st = (window as any).__studio.useApp.getState();
+        const l = D.newTextLayer({ x: 120, y: 160, text, fontSize: 48, color: "#111111" });
+        st.commit("Texto", (d: any) => D.addLayer(d, { ...l, boxWidth: 700 }, null));
+        (window as any).__studio.useApp.setState({ activeLayerId: l.id });
+        if (document.body) return l.id;
+      },
+      [DOC, THREE],
+    );
+    const panel = page.locator(".typo");
+    await panel.getByText("Párrafo", { exact: true }).click();
+    if (where === "lienzo")
+      await page.evaluate(async () => {
+        const T: any = await import(/* @vite-ignore */ "/src/textOps.ts");
+        T.editText((window as any).__studio.useApp.getState().activeLayerId);
+      });
+    const field = where === "lienzo" ? page.getByTestId("text-canvas-input") : page.getByRole("textbox", { name: "Texto", exact: true });
+    await caret(page, field, 18);
+    await expect(panel.getByText("Párrafo (selección)")).toBeVisible();
+    await panel.getByTestId("typo-align-2").click();
+    await panel.getByTestId("typo-indent-left").fill("30");
+    await panel.getByTestId("typo-indent-left").press("Enter");
+    const second = { start: 15, end: 31, align: "right", indentLeft: 30 };
+    await expect.poll(async () => (await layer(page)).runs).toMatchObject([second]);
+    expect((await layer(page)).align).toBe("left");
+    expect((await layer(page)).indentLeft).toBeUndefined();
+    await shot(page, `tipografia-parrafo-${where}`);
+
+    // Sin cursor en el texto (la capa seleccionada), el cambio va a todo.
+    if (where === "lienzo")
+      await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/textOps.ts" as string)).finishTextEdit());
+    else
+      await page
+        .locator(".viewport")
+        .first()
+        .click({ position: { x: 8, y: 8 } });
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.evaluate(() => {
+      const st = (window as any).__studio.useApp.getState();
+      const l = st.doc.layers.find((x: any) => x.kind === "text");
+      (window as any).__studio.useApp.setState({ activeLayerId: null });
+      (window as any).__studio.useApp.setState({ activeLayerId: l.id });
+    });
+    await panel.getByTestId("typo-align-1").click();
+    await expect.poll(async () => (await layer(page)).align).toBe("center");
+    expect((await layer(page)).runs?.every((r: any) => r.align === undefined) ?? true).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("Párrafo por párrafo en UI/Web mientras se escribe, y en el código", async ({ page }) => {
+  const errors = await open(page, "UI / Web");
+  const ids = await page.evaluate(
+    async ([DOC, text]) => {
+      const D: any = await import(/* @vite-ignore */ DOC);
+      const A: any = await import(/* @vite-ignore */ "/src/uiActions.ts");
+      const U: any = await import(/* @vite-ignore */ "/src/uiStore.ts");
+      let made = "";
+      let frame = "";
+      A.commitUi("Texto", (ui: any) => {
+        const s = D.addScreen(ui, U.useUi.getState().pageId ?? ui.pages[0].id, { w: 500, h: 400, name: "Pantalla" });
+        frame = s.id;
+        const n = D.newUiNode("text", { text, x: 40, y: 40, w: 400, fontSize: 30, sizeW: "fixed", sizeH: "hug", fill: "#111111" });
+        made = n.id;
+        return D.addNode(s.ui, n, frame);
+      });
+      U.useUi.getState().setSel([made]);
+      U.useUi.getState().fit();
+      U.useUi.getState().setEditing(made);
+      return { made, frame };
+    },
+    [DOC, THREE],
+  );
+  const editor = page.getByRole("textbox", { name: "Escribir sobre el lienzo" });
+  await expect(editor).toBeVisible();
+  const panel = page.locator(".typo");
+  await panel.getByText("Párrafo", { exact: true }).click();
+  await caret(page, editor, 18);
+  await panel.getByTestId("typo-align-1").click();
+  await page.keyboard.press("Control+Enter");
+  const node = () => page.evaluate((i) => (window as any).__studio.useApp.getState().doc.ui.nodes[i], ids.made);
+  await expect.poll(async () => (await node()).runs).toMatchObject([{ start: 15, end: 31, align: "center" }]);
+  const html = await page.evaluate(
+    async ([DOC, frame]) => {
+      const D: any = await import(/* @vite-ignore */ DOC);
+      return D.screenToHtml((window as any).__studio.useApp.getState().doc.ui, frame) as string;
+    },
+    [DOC, ids.frame],
+  );
+  expect(html).toContain("text-align: center");
+  expect(html).toContain("Segundo párrafo");
+  expect(errors).toEqual([]);
+});

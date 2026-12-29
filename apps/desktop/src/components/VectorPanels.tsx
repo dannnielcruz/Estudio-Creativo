@@ -296,7 +296,7 @@ export function VectorText() {
   const doc = useApp((s) => s.doc); const sel = useVector((s) => s.sel);
   const l = sel.length === 1 ? doc?.layers.find((x) => x.id === sel[0]) : undefined;
   if (!l || l.kind !== "text") return null;
-  return <Section title="Texto"><TextControls l={l} /></Section>;
+  return <Section title="Texto"><TextControls key={l.id} l={l} /></Section>;
 }
 
 export function VectorTransform() {

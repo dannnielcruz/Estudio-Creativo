@@ -15,7 +15,7 @@ export function selectedRange(root: HTMLElement): { start: number; end: number }
   const a = offsetOf(root, s.anchorNode!, s.anchorOffset), b = offsetOf(root, s.focusNode!, s.focusOffset);
   return { start: Math.min(a, b), end: Math.max(a, b) };
 }
-function select(root: HTMLElement, start: number, end: number) {
+export function select(root: HTMLElement, start: number, end: number) {
   const point = (at: number): [Node, number] => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -99,7 +99,11 @@ export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichText
     // Sin esto, el cursor no baja tras un salto de línea final; no cuenta como texto.
     if (layer.text.endsWith("\n")) el.lastElementChild?.append(document.createElement("br"));
     drawn.current = styleKey;
-    if (keep) { if (!mounted.current) el.focus(); select(el, keep.start, keep.end); }
+    // El primer estilo puede llegar desde el selector de color: el foco se queda ahí (robarlo metería su Intro en el
+    // texto y cerraría el selector); al cerrarlo, la barra devuelve el cursor a la escritura.
+    // (Tras Intro el foco puede haber caído en la página: basta con que el selector siga abierto.)
+    const inBar = !mounted.current && (!!document.querySelector(".color-window") || !!document.activeElement?.closest("[data-text-style]"));
+    if (keep && !inBar) { if (!mounted.current) el.focus(); select(el, keep.start, keep.end); }
     mounted.current = true;
   });
 

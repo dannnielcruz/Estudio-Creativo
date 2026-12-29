@@ -81,15 +81,13 @@ test("Abrir un PDF como vectores trae trazados y texto que se editan", async ({ 
     return {
       workspace: s.workspace,
       artboards: d.artboards.map((a: any) => [a.x, a.width, a.height]),
-      first: d.layers
-        .slice(0, 2)
-        .map((l: any) => ({
-          kind: l.kind,
-          x: Math.round(l.x),
-          fill: l.fill ?? l.color,
-          text: l.text,
-          nodes: l.subpaths?.[0].nodes.length,
-        })),
+      first: d.layers.slice(0, 2).map((l: any) => ({
+        kind: l.kind,
+        x: Math.round(l.x),
+        fill: l.fill ?? l.color,
+        text: l.text,
+        nodes: l.subpaths?.[0].nodes.length,
+      })),
     };
   });
   const image = await page.evaluate(() => {

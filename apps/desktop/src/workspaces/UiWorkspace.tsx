@@ -11,7 +11,7 @@ import { UiDesignPanel } from "../components/ui/UiDesign";
 import { UiProtoPanel } from "../components/ui/UiProto";
 import { UiInspectPanel } from "../components/ui/UiInspect";
 import { UiPlayer } from "../components/ui/UiPlayer";
-import { commitUi, createComponentFromSelection, deleteSelection, duplicateSelection, ensureUi, getUi, groupSelection, patchSelection, reorder, toggleAutoLayout, ungroupSelection } from "../uiActions";
+import { createComponentFromSelection, ensureUi, getUi, patchSelection, toggleAutoLayout } from "../uiActions";
 import { typing } from "../shortcuts/keys";
 
 export function UiWorkspace() {
@@ -37,21 +37,12 @@ export function UiWorkspace() {
       const u = useUi.getState(); if (u.playing || u.editing) return;
       const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && e.altKey && k === "k") { e.preventDefault(); createComponentFromSelection(); return; }
-      if (mod && k === "g") { e.preventDefault(); e.shiftKey ? ungroupSelection() : groupSelection(); return; }
-      if (mod && k === "d") { e.preventDefault(); duplicateSelection(); return; }
       if (mod && k === "0") { e.preventDefault(); u.fit(); return; }
       if (mod && k === "enter") { e.preventDefault(); u.setPlaying(true); return; }
-      if (mod && (k === "]" || k === "[")) { e.preventDefault(); reorder(k === "]" ? (e.shiftKey ? "front" : "forward") : (e.shiftKey ? "back" : "backward")); return; }
       if (mod) return;
       if (e.shiftKey && k === "a") { e.preventDefault(); toggleAutoLayout(); return; }
       if (e.key === "Escape") { u.setSel([]); u.setTool("move"); return; }
-      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelection(); return; }
       if (e.key === "Enter" && u.sel[0]) { const ui = getUi(); const p = ui && parseRid(ui, u.sel[0]); const n = p?.kind === "node" ? ui?.nodes[p.id] : null; if (n?.type === "text") { e.preventDefault(); u.setEditing(u.sel[0]); } return; }
-      if (e.key.startsWith("Arrow") && u.sel.length && u.mode === "design") {
-        e.preventDefault(); const step = e.shiftKey ? 10 : 1; const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0; const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
-        commitUi("Mover", (ui) => u.sel.reduce((a, id) => { const n = a.nodes[id]; if (!n || (n.parentId && a.nodes[n.parentId]?.layout)) return a; return { ...a, nodes: { ...a.nodes, [id]: { ...n, x: n.x + dx, y: n.y + dy } } }; }, ui));
-        return;
-      }
       const tool = toolForKey("ui", k) as "move" | "frame" | "rect" | "ellipse" | "text" | "hand" | null;
       if (tool && u.mode === "design") u.setTool(tool); else if (tool === "move" || tool === "hand") u.setTool(tool);
     };

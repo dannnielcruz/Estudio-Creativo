@@ -40,3 +40,29 @@ test("⌘L crea la capa de niveles; negro de entrada y mapa de degradado cambian
   expect((await seen(page))[0]).toBeGreaterThan(120);
   expect(errors).toEqual([]);
 });
+
+test("Reemplazar color y Color selectivo cambian la imagen", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  await page.evaluate(() => {
+    const s = (window as any).__studio.useApp.getState();
+    s.addPaintLayer();
+    s.setColors({ fg: "#d33a2c" });
+    s.setTool("bucket");
+  });
+  const b = (await page.locator(".viewport canvas").first().boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.keyboard.press("ControlOrMeta+l");
+  await page.getByTestId("replace-color").check();
+  const hue = page.getByTestId("replace-panel").getByRole("slider", { name: "Tono nuevo" });
+  await hue.fill("120");
+  await hue.press("ArrowRight");
+  const green = await seen(page);
+  expect(green[1]).toBeGreaterThan(green[0]);
+  await page.getByTestId("selective-range").selectOption("greens");
+  const black = page.getByTestId("selective-panel").getByRole("slider", { name: "Negro" });
+  await black.fill("100");
+  await black.press("ArrowLeft");
+  expect((await seen(page))[1]).toBeLessThan(green[1] - 12);
+  expect(errors).toEqual([]);
+});

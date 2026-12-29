@@ -1,5 +1,5 @@
 import type { Layer, RasterLayer } from "@estudio/document";
-import { AdjSlider, CurveEditor, LevelsPanel, useAdjust } from "./RevealPanels";
+import { AdjSlider, ColorOpsPanel, CurveEditor, LevelsPanel, useAdjust } from "./RevealPanels";
 import { autoLevels, computeHistogram } from "@estudio/document";
 import { useApp } from "../store";
 import { createCanvas, renderLayers } from "../render";
@@ -33,6 +33,7 @@ function AdjustBody({ layer }: { layer: RasterLayer }) {
         <AdjSlider k="vibrance" label="Intensidad" {...sp} />
         <AdjSlider k="saturation" label="Saturación" {...sp} />
         <LevelsPanel {...sp} auto={auto} />
+        <ColorOpsPanel {...sp} />
         <CurveEditor {...sp} />
       </div>
     </Section>

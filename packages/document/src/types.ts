@@ -217,6 +217,15 @@ export interface Curves { rgb: CurvePoint[]; r: CurvePoint[]; g: CurvePoint[]; b
 export interface HslBand { h: number; s: number; l: number } // -100..100
 export interface Levels { black: number; white: number; gamma: number; outBlack: number; outWhite: number }
 /** Ajustes de revelado. Valores en -100..100 salvo exposición (-5..5) y nitidez (0..100). */
+export type SelectiveRange = "reds" | "yellows" | "greens" | "cyans" | "blues" | "magentas" | "whites" | "neutrals" | "blacks";
+export interface SelectiveColor {
+  /** Relativo (proporcional a la tinta que ya hay) o absoluto. Ausente = relativo. */
+  absolute?: boolean;
+  ranges: Partial<Record<SelectiveRange, [number, number, number, number]>>;
+}
+/** `fuzziness` 1..200 (tolerancia); `h` -180..180 grados; `s` y `l` -100..100. */
+export interface ReplaceColor { from: string; fuzziness: number; h: number; s: number; l: number }
+
 export interface Adjustments {
   exposure: number; contrast: number; highlights: number; shadows: number; whites: number; blacks: number;
   temperature: number; tint: number; vibrance: number; saturation: number;
@@ -232,6 +241,10 @@ export interface Adjustments {
   levels?: Levels;
   /** Mapa de degradado: la luz de cada píxel elige un color entre `from` (sombras) y `to` (luces). Ausente = sin cambio. */
   gradientMap?: { from: string; to: string };
+  /** Color selectivo (Photoshop): tintas cian, magenta, amarillo y negro (-100..100) por gama de color. Ausente = sin cambio. */
+  selective?: SelectiveColor;
+  /** Reemplazar color: los píxeles parecidos a `from` cambian de tono, saturación y luminosidad. Ausente = sin cambio. */
+  replaceColor?: ReplaceColor;
   /** 8 bandas: rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta */
   hsl: HslBand[];
 }

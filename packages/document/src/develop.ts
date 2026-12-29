@@ -1,5 +1,6 @@
 import { uid } from "./ids";
 import { updateLayer } from "./document";
+import { applyReplaceColor, applySelective, cleanReplace, cleanSelective, hasReplace, hasSelective } from "./colorops";
 import type { Adjustments, CurvePoint, Curves, HslBand, Levels, StudioDocument, RasterLayer } from "./types";
 
 export const HSL_BANDS = [
@@ -67,6 +68,10 @@ export function normalizeAdjustments(raw: Partial<Adjustments> | null | undefine
   });
   const lv = cleanLevels(raw.levels);
   if (lv) base.levels = lv;
+  const sel = cleanSelective(raw.selective);
+  if (sel) base.selective = sel;
+  const rep = cleanReplace(raw.replaceColor);
+  if (rep) base.replaceColor = rep;
   const gm = raw.gradientMap;
   if (gm && HEX.test(gm.from) && HEX.test(gm.to)) base.gradientMap = { from: gm.from, to: gm.to };
   return base;
@@ -113,6 +118,15 @@ export function applyGradientMap(data: Uint8ClampedArray, map: { from: string; t
   }
 }
 
+export const hasColorOps = (a: Adjustments) => hasReplace(a) || hasSelective(a) || !!a.gradientMap;
+
+/** Pasos de color que se aplican al final, igual con o sin WebGL. */
+export function applyColorOps(data: Uint8ClampedArray, adj: Adjustments): void {
+  if (hasReplace(adj)) applyReplaceColor(data, adj.replaceColor!);
+  if (hasSelective(adj)) applySelective(data, adj.selective!);
+  if (adj.gradientMap) applyGradientMap(data, adj.gradientMap);
+}
+
 export const makeAdjustments = (p: Partial<Adjustments>): Adjustments => normalizeAdjustments({ ...defaultAdjustments(), ...p });
 
 const isIdentityCurve = (p: CurvePoint[]) => p.length === 2 && p[0].y === 0 && p[1].y === 1 && p[0].x === 0 && p[1].x === 1;
@@ -120,7 +134,7 @@ const isIdentityCurve = (p: CurvePoint[]) => p.length === 2 && p[0].y === 0 && p
 export function isNeutral(a: Adjustments | undefined | null): boolean {
   if (!a) return true;
   if (NUMERIC_KEYS.some((k) => a[k] !== 0)) return false;
-  if (cleanLevels(a.levels) || a.gradientMap) return false;
+  if (cleanLevels(a.levels) || a.replaceColor || hasColorOps(a)) return false;
   if (!isIdentityCurve(a.curves.rgb) || !isIdentityCurve(a.curves.r) || !isIdentityCurve(a.curves.g) || !isIdentityCurve(a.curves.b)) return false;
   return a.hsl.every((b) => !b.h && !b.s && !b.l);
 }
@@ -385,7 +399,7 @@ export function developImageData(data: Uint8ClampedArray, width: number, height:
     const [r, g, b] = developPixel([data[i] / 255, data[i + 1] / 255, data[i + 2] / 255], ctx, (x + 0.5) / width, (y + 0.5) / height);
     data[i] = Math.round(r * 255); data[i + 1] = Math.round(g * 255); data[i + 2] = Math.round(b * 255);
   }
-  if (adj.gradientMap) applyGradientMap(data, adj.gradientMap);
+  applyColorOps(data, adj);
 }
 
 const bilinear = (src: Uint8ClampedArray, w: number, h: number, u: number, v: number, c: number): number => {

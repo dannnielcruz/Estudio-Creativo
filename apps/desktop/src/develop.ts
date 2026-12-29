@@ -1,4 +1,4 @@
-import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, applyGradientMap, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
+import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, applyColorOps, hasColorOps, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
 
 /**
  * Motor de revelado en WebGL. Procesa una imagen con los ajustes (misma matemática que
@@ -288,7 +288,7 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   gl.uniform1fv(u.uBandHue, new Float32Array(BAND_HUES));
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   tctx.drawImage(g.canvas, 0, 0);
-  if (adj.gradientMap) { const img = tctx.getImageData(0, 0, w, h); applyGradientMap(img.data, adj.gradientMap); tctx.putImageData(img, 0, 0); }
+  if (hasColorOps(adj)) { const img = tctx.getImageData(0, 0, w, h); applyColorOps(img.data, adj); tctx.putImageData(img, 0, 0); }
   if (k < 1) { gl.deleteTexture(e.tex); g.cache.delete(source); }
   return target;
 }

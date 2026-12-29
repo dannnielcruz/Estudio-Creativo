@@ -29,7 +29,7 @@ export async function openProject(bytes: Uint8Array): Promise<OpenedProject> {
     throw e;
   }
   return {
-    doc, media: [], missingMedia: Object.keys(doc.timeline.media), warnings: [],
+    doc, media: [], fonts: [], missingMedia: Object.keys(doc.timeline.media), warnings: [],
     migratedFrom: newer ? null : version,
     readOnly: newer ? { fileVersion: version, message: new NewerVersionError(version, FILE_VERSION).message } : null,
   };

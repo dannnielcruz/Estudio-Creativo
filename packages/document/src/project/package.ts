@@ -7,6 +7,7 @@ import { FILE_FORMAT, FILE_VERSION, MIN_PACKAGE_VERSION } from "../serialize";
 import { InvalidFileError, NewerVersionError, assertSane, isImageMime, isRec, validateDocument } from "./check";
 import { bytesToDataUrl, dataUrlToBytes, sha256Hex } from "./base64";
 import { LIMITS } from "./limits";
+import { fontKey, isSfnt, type ProjectFont } from "./fonts";
 
 /**
  * Paquete `.estudio` v4: un zip con
@@ -15,9 +16,10 @@ import { LIMITS } from "./limits";
  *   assets/…        imágenes de las capas, como archivos
  *   thumbs/…        miniaturas de los medios
  *   media/…         videos, audios e imágenes del espacio de Video (opcional)
+ *   fonts/…         tipografías que usa el proyecto, para otros equipos (desde v41, opcional)
  * Nada va en base64 dentro del paquete.
  */
-export type FileKind = "asset" | "thumb" | "media";
+export type FileKind = "asset" | "thumb" | "media" | "font";
 export interface ManifestFile { path: string; kind: FileKind; id: string; mime: string; size: number; sha256: string }
 export interface Manifest {
   format: typeof FILE_FORMAT;
@@ -32,6 +34,8 @@ export interface ProjectMedia { id: string; mime: string; bytes: Uint8Array }
 
 export interface OpenedProject {
   doc: StudioDocument;
+  /** Tipografías que vinieron dentro del paquete. */
+  fonts: ProjectFont[];
   /** Medios que vinieron dentro del paquete. */
   media: ProjectMedia[];
   /** Medios del proyecto cuyos archivos no están en el paquete (hay que reconectarlos). */
@@ -45,18 +49,20 @@ export interface OpenedProject {
 
 export const MANIFEST_PATH = "manifest.json";
 export const DOCUMENT_PATH = "document.json";
-const PATH_RE = /^(assets|thumbs|media)\/[A-Za-z0-9._-]{1,200}$/;
+const PATH_RE = /^(assets|thumbs|media|fonts)\/[A-Za-z0-9._-]{1,200}$/;
 const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { fatal: true });
 const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 100) || "x";
 const EXT: Record<string, string> = {
   "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/bmp": "bmp", "image/svg+xml": "svg",
-  "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/ogg": "ogg", "audio/mp4": "m4a",
+  "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/ogg": "ogg", "audio/mp4": "m4a", "font/ttf": "ttf", "font/otf": "otf",
 };
 const extOf = (mime: string, name?: string) => EXT[mime] ?? (name && /\.([A-Za-z0-9]{1,5})$/.exec(name)?.[1].toLowerCase()) ?? "bin";
 
 export interface WriteOptions {
   /** Bytes de los medios a incluir, por id de medio. */
   media?: Record<string, Uint8Array>;
+  /** Tipografías a incluir (una cara cada una). */
+  fonts?: ProjectFont[];
   appVersion?: string;
   savedAt?: number;
 }
@@ -68,7 +74,7 @@ export async function writeProjectPackage(input: StudioDocument, opts: WriteOpti
   const zip: Zippable = {};
   const used = new Set<string>();
   const add = async (kind: FileKind, id: string, mime: string, bytes: Uint8Array, name?: string) => {
-    let path = `${kind === "asset" ? "assets" : kind === "thumb" ? "thumbs" : "media"}/${safe(id)}.${extOf(mime, name)}`;
+    let path = `${kind === "asset" ? "assets" : kind === "thumb" ? "thumbs" : kind === "font" ? "fonts" : "media"}/${safe(id)}.${extOf(mime, name)}`;
     for (let n = 2; used.has(path); n++) path = path.replace(/(-\d+)?(\.[^.]+)$/, `-${n}$2`);
     used.add(path);
     files.push({ path, kind, id, mime, size: bytes.length, sha256: await sha256Hex(bytes) });
@@ -96,6 +102,10 @@ export async function writeProjectPackage(input: StudioDocument, opts: WriteOpti
     await add("media", id, m.mime, bytes, m.name);
     includedMedia.push(id);
   }
+
+  for (const f of opts.fonts ?? []) await add("font", fontKey({ ...f, family: f.family.slice(0, 190) }), f.bytes[0] === 0x4f ? "font/otf" : "font/ttf", f.bytes);
+  // La familia va con sus mayúsculas en el identificador.
+  (opts.fonts ?? []).forEach((f, i) => { const entry = files.filter((x) => x.kind === "font")[i]; entry.id = `${f.family.slice(0, 190)}|${f.bold ? 1 : 0}|${f.italic ? 1 : 0}`; });
 
   const body = { ...doc, assets, timeline: { ...doc.timeline, media } };
   const manifest: Manifest = {
@@ -134,7 +144,7 @@ function readManifest(raw: unknown): Manifest {
   const seen = new Set<string>();
   const files = (raw.files as unknown[]).map((f, i): ManifestFile => {
     if (!isRec(f) || typeof f.path !== "string" || !PATH_RE.test(f.path) || f.path.includes("..")) return corrupt(`El paquete está dañado: la entrada ${i + 1} del manifiesto tiene una ruta no permitida.`);
-    if (f.kind !== "asset" && f.kind !== "thumb" && f.kind !== "media") return corrupt(`El paquete está dañado: «${f.path}» tiene un tipo desconocido.`);
+    if (f.kind !== "asset" && f.kind !== "thumb" && f.kind !== "media" && f.kind !== "font") return corrupt(`El paquete está dañado: «${f.path}» tiene un tipo desconocido.`);
     if (typeof f.id !== "string" || !f.id || f.id.length > 200 || typeof f.mime !== "string" || f.mime.length > 100) return corrupt(`El paquete está dañado: «${f.path}» no tiene identificador o tipo válido.`);
     if (typeof f.size !== "number" || !Number.isInteger(f.size) || f.size < 0) return corrupt(`El paquete está dañado: «${f.path}» no indica su tamaño.`);
     if (typeof f.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(f.sha256)) return corrupt(`El paquete está dañado: «${f.path}» no tiene huella válida.`);
@@ -233,11 +243,18 @@ export async function readProjectPackage(bytes: Uint8Array): Promise<OpenedProje
     if (!doc.timeline.media[id]) { warnings.push(`El paquete trae un medio que el proyecto no usa («${f.path}»); se ignoró.`); continue; }
     out.push({ id, mime: f.mime, bytes: data[f.path] });
   }
+  const fonts: ProjectFont[] = [];
+  for (const f of manifest.files) {
+    if (f.kind !== "font") continue;
+    const id = /^(.+)\|([01])\|([01])$/.exec(f.id);
+    if (!id || !isSfnt(data[f.path])) { warnings.push(`El paquete trae una tipografía que no se puede usar («${f.path}»); se ignoró.`); continue; }
+    fonts.push({ family: id[1], bold: id[2] === "1", italic: id[3] === "1", bytes: data[f.path] });
+  }
   const have = new Set(out.map((m) => m.id));
   const missingMedia = Object.keys(doc.timeline.media).filter((id) => !have.has(id));
 
   return {
-    doc, media: out, missingMedia, warnings,
+    doc, media: out, fonts, missingMedia, warnings,
     migratedFrom: !newer && manifest.version < FILE_VERSION ? manifest.version : null,
     readOnly: newer ? { fileVersion: manifest.version, message: new NewerVersionError(manifest.version, FILE_VERSION).message } : null,
   };

@@ -126,6 +126,7 @@ jobs:
             - Capas: la lista sigue a lo que seleccionas en el lienzo, y se renombra con doble clic o doble toque.
             - Vector: envolturas, malla de degradado, pintura interactiva, formas generativas y abrir o exportar EPS.
             - Video: secuencias dentro de secuencias y seguimiento de un punto para pegarle títulos o imágenes.
+            - El lienzo vuelve a tener su propio espacio, separado de los menús y paneles.
 
             Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).

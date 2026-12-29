@@ -1,6 +1,6 @@
 /* Cristal esmerilado de la capa funcional (regla de material del 2026-12-20): barra superior, menús,
    barra de opciones, herramientas, paneles y barra de estado. El lienzo, el fondo y las tarjetas son mates.
-   En Foto y Vector la obra se dibuja también por debajo de esa capa; el visor, sus coordenadas y el ajuste no cambian. */
+   En Foto y Vector la obra pasa por debajo de las barras de dentro del espacio de trabajo, sin salir nunca de él. */
 
 .app {
   --mat: color-mix(in srgb, var(--accent) var(--tint-small), var(--mat-base));
@@ -32,11 +32,17 @@
 /* En tablet, donde no pasa obra por detrás (resto de modos) los paneles siguen opacos, como hasta ahora. */
 .app[data-input="touch"] .ws:not(.ws-photo, .ws-vector) .sidepanel > .side-section { background: var(--surface-t); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* El lienzo pasa por debajo de la capa funcional. */
-:root:not([data-transparency="reduced"]) .app :is(.ws-photo, .ws-vector) .viewport { overflow: visible; z-index: 0; }
+/* Espacio de trabajo de Foto y Vector: un solo recuadro opaco que empieza bajo la barra de menús. La obra pasa
+   por debajo de las barras flotantes de dentro y el borde del recuadro la corta: nunca llega a la barra superior,
+   a los menús ni al fondo. */
+:root:not([data-transparency="reduced"]) .app:not([data-draw="true"]) .ws .workarea {
+  position: relative; overflow: hidden; overflow: clip; margin: calc(-1 * var(--sp-1)); padding: var(--sp-1);  /* el visor no cambia de tamaño */
+  background: var(--canvas); border-radius: var(--r-card); box-shadow: var(--island-shadow); }
+:root:not([data-transparency="reduced"]) .app:not([data-draw="true"]) .workarea .viewport {
+  overflow: visible; z-index: 0; border-radius: 0; box-shadow: none; }
 .ws-vector .voverlay { overflow: visible; }
-.app :is(.ws-photo, .ws-vector) .optionsbar-slot, .app :is(.ws-photo, .ws-vector) .optionsbar { position: relative; z-index: 12; }
-.app:not([data-draw="true"]) :is(.ws-photo, .ws-vector) :is(.toolbar, .sidepanel) { position: relative; z-index: 6; }
+.app .workarea .optionsbar-slot, .app .workarea .optionsbar { position: relative; z-index: 12; }
+.app:not([data-draw="true"]) .workarea :is(.toolbar, .sidepanel) { position: relative; z-index: 6; }
 
 /* Reducir transparencia (sistema o Apariencia): superficies opacas y el lienzo vuelve a su recuadro. */
 :root[data-transparency="reduced"] { --blur: none; --glass: var(--surface); --glass-strong: var(--surface); }

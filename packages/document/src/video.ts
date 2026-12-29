@@ -1,4 +1,5 @@
 import { APP_INTER } from "./interfont";
+import { sanitizeRuns } from "./textruns";
 import { uid } from "./ids";
 import { duckGain } from "./voice/duck";
 import { normalizeClipSpeech } from "./voice/project";
@@ -51,6 +52,8 @@ export interface TitleStyle {
   align: "left" | "center" | "right";
   /** fondo detrás del texto (null = sin fondo) */
   background: string | null;
+  /** Letras con estilo propio (índices sobre `text`). */
+  runs?: import("./types").TextRun[];
 }
 
 /** Propiedades de un clip que admiten fotogramas clave (mismo motor que Motion). */
@@ -829,6 +832,12 @@ export function formatDuration(t: number): string {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
+function cleanTitle(t: TitleStyle): TitleStyle {
+  const { runs, ...rest } = t;
+  const ok = sanitizeRuns(runs);
+  return ok ? { ...rest, runs: ok } : rest;
+}
+
 /** Valida/repara las pistas leídas de un archivo. `fps` y medios los valida el reloj compartido. */
 export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaItem> = {}): VTrack[] {
   const base = createVideoProject(fps, media);
@@ -839,6 +848,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
         opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined, multicam: c.kind !== "title" ? sanitizeMulticam(c.multicam) : undefined,
+        ...(c.title ? { title: cleanTitle(c.title) } : {}),
       })),
     }))
     : base.tracks;

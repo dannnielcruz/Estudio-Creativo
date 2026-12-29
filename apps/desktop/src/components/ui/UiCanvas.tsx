@@ -425,19 +425,52 @@ export function UiCanvas() {
 }
 
 function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: number; panY: number }) {
-  const ref = useRef<HTMLTextAreaElement>(null); const n = l.node;
+  const ref = useRef<HTMLTextAreaElement>(null); const rich = useRef<HTMLDivElement>(null); const n = l.node;
+  const [draft, setDraft] = useState<StyledText>(() => uiStyled(n));
+  const [sel, setSel] = useState({ start: 0, end: 0 });
+  const latest = useRef(draft); latest.current = draft;
+  const closed = useRef(false);
+  const styled = !!draft.runs?.length;
   useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
-  const done = (value: string, cancel = false) => {
+  useEffect(() => {
+    const track = () => {
+      const el = ref.current, box = rich.current;
+      const range = el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : box && document.activeElement === box ? selectedRange(box) : null;
+      if (range) setSel((p) => (p.start === range.start && p.end === range.end ? p : range));
+    };
+    document.addEventListener("selectionchange", track);
+    return () => document.removeEventListener("selectionchange", track);
+  }, []);
+  const done = (cancel = false) => {
+    if (closed.current) return; closed.current = true;
     useUi.getState().setEditing(null);
     if (useUi.getState().tool === "text") useUi.getState().setTool("move");
-    if (!cancel && value !== n.text) commitUi("Editar texto", (u) => { const id = l.id; return patchRid(u, id, value); });
+    const { text, runs } = latest.current;
+    const restyled = JSON.stringify(runs ?? []) !== JSON.stringify(n.runs ?? []);
+    if (!cancel && (text !== n.text || restyled)) commitUi("Editar texto", (u) => patchByRid(u, l.id, restyled ? { text, runs: runs ?? [] } : { text }));
   };
-  return (
-    <textarea ref={ref} className="ui-text-editor" defaultValue={n.text} onBlur={(e) => done(e.target.value)}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") done(n.text, true); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) (e.target as HTMLTextAreaElement).blur(); }}
-      style={{ left: panX + l.ax * zoom, top: panY + l.ay * zoom, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontFamily: n.fontFamily, fontSize: n.fontSize * zoom, fontWeight: n.fontWeight, lineHeight: n.lineHeight, letterSpacing: n.letterSpacing * zoom, textAlign: n.textAlign, color: typeof n.fill === "string" ? n.fill : "#000" }} />
-  );
+  const type = (text: string) => setDraft((d) => patchStyled(d, { text }));
+  const focus = () => {
+    if (ref.current) { ref.current.focus(); ref.current.setSelectionRange(sel.start, sel.end); }
+    else rich.current?.focus();
+  };
+  const shared = {
+    className: "ui-text-editor", "aria-label": "Escribir sobre el lienzo",
+    onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null; if (!to?.closest("[data-text-style],.color-window")) done(); },
+    onKeyDown: (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === "Escape") done(true); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) done(); },
+    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+    onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
+  };
+  const base: React.CSSProperties = { left: panX + l.ax * zoom, top: panY + l.ay * zoom, fontFamily: n.fontFamily, fontWeight: n.fontWeight, lineHeight: n.lineHeight, textAlign: n.textAlign, color: draft.color };
+  return (<>
+    <StyleBar layer={draft} sel={sel} onStyle={(patch) => setDraft((d) => ({ ...d, runs: styleRange(d, sel.start, sel.end, patch) }))} onRefocus={focus} />
+    {styled
+      ? <RichTextInput ref={rich} paint layer={draft} initial={sel} onText={type} {...shared} style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minWidth: 60, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})` }} />
+      : <textarea ref={ref} value={draft.text} onChange={(e) => type(e.target.value)} {...shared}
+          style={{ ...base, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontSize: n.fontSize * zoom, letterSpacing: n.letterSpacing * zoom }} />}
+  </>);
 }
-import { patchByRid } from "@estudio/document";
+import { patchByRid, patchStyled, styleRange, uiStyled, type StyledText } from "@estudio/document";
+import { RichTextInput, selectedRange } from "../RichTextInput";
+import { StyleBar } from "../TextStyleBar";
 import { typing } from "../../shortcuts/keys";
-const patchRid = (u: UiData, id: string, text: string) => patchByRid(u, id, { text });

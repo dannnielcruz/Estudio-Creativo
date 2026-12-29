@@ -1,3 +1,4 @@
+import { StyledTextarea } from "../components/StyledTextarea";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import { useEffect, useState } from "react";
 import { NumberInput } from "../components/NumberInput";
@@ -338,7 +339,8 @@ function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
   return (
     <Section title="Título">
-      <textarea className="vid-text" rows={3} value={t.text} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onBlur={() => endPatch("Editar título")} />
+      <StyledTextarea className="vid-text" rows={3} value={t} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
+        onRuns={(runs) => { endPatch("Editar título"); patchTitle(clip.id, { runs }); }} />
       <label className="opt-line"><span>Tipografía</span>
         <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
       <div className="grid2">

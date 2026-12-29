@@ -1,3 +1,4 @@
+import { StyledTextarea } from "../components/StyledTextarea";
 import { useEffect, useMemo } from "react";
 import { NumberInput } from "../components/NumberInput";
 import {
@@ -152,8 +153,9 @@ function TextEditor({ doc, ab }: { doc: StudioDocument; ab: Artboard }) {
       {texts.map((l) => (
         <div key={l.id} className="ct-text">
           <label><span>{l.name}</span>
-            <textarea rows={l.text.includes("\n") || l.text.length > 28 ? 3 : 1} value={l.text} data-testid="text-field" aria-label={l.name}
-              onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onBlur={() => endPreview("Editar texto")} /></label>
+            <StyledTextarea rows={l.text.includes("\n") || l.text.length > 28 ? 3 : 1} value={l} data-testid="text-field" aria-label={l.name}
+              onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onLeave={() => endPreview("Editar texto")}
+              onRuns={(runs) => { endPreview("Editar texto"); commit("Estilo de texto", (d) => updateLayer(d, l.id, { runs } as never)); }} /></label>
           <div className="ct-text-tools">
             <label className="opt" title="Tamaño"><Icon name="text" size={14} /><NumberInput min={8} max={1000} value={Math.round(l.fontSize)} aria-label={`Tamaño de ${l.name}`}
               onValue={(fontSize) => commit("Tamaño de texto", (d) => updateLayer(d, l.id, { fontSize } as never))} /></label>

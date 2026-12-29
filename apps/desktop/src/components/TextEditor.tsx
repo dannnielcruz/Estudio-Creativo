@@ -30,6 +30,18 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   // Cerrar la edición si el componente desaparece (cambio de espacio, pantalla, etc.).
   useEffect(() => () => finishTextEdit(), []);
 
+  // Con el foco en un control de texto (tamaño, lista de fuentes del estilo…) no llega `blur`: un clic fuera termina.
+  // En burbuja, para que el lienzo vea antes que todavía se estaba escribiendo.
+  useEffect(() => {
+    if (!editId) return;
+    const outside = (e: PointerEvent) => {
+      const to = e.target as Element, focus = document.activeElement;
+      if (to.closest("[data-text-style],.color-window,[data-testid=text-editor]") || focus?.closest("[data-testid=text-editor]") || focus === document.body) return;
+      done(!!to.closest(".sidepanel"));
+    };
+    window.addEventListener("pointerdown", outside);
+    return () => window.removeEventListener("pointerdown", outside);
+  }, [editId]);
   // Enfocar al abrir y ajustar la altura al contenido.
   useEffect(() => { if (editId && ta.current) { ta.current.focus(); const n = ta.current.value.length; ta.current.setSelectionRange(n, n); } }, [editId]);
   // La selección se sigue en los dos modos de escritura; al pasar el foco a la barra de estilo se conserva la última.
@@ -59,7 +71,8 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const place: React.CSSProperties = { position: "absolute", left: sx(layer.x), top: sy(layer.y), width: m.width * view.zoom, height: m.height * view.zoom, transform: rot ? `rotate(${rot}deg)` : undefined, transformOrigin: "50% 50%", zIndex: 10, pointerEvents: "none" };
 
   const inputStyle: React.CSSProperties = { position: "absolute", left: 0, top: 0, margin: 0, padding: 0, border: 0, outline: `${1.5}px dashed ${accent}`, outlineOffset: 2, background: "transparent", resize: "none", overflow: "hidden",
-            font: fontString(layer), color: layer.color, caretColor: layer.color, lineHeight: `${m.lh}px`, letterSpacing: `${m.sp}px`, textAlign: layer.align, textDecoration: layer.underline ? "underline" : "none",
+            // El interlineado va dentro de `font`: mezclar la forma corta y la larga falla al cambiar de fuente mientras se escribe.
+            font: fontString(layer).replace("px ", `px/${m.lh}px `), color: layer.color, caretColor: layer.color, letterSpacing: `${m.sp}px`, textAlign: layer.align, textDecoration: layer.underline ? "underline" : "none",
             whiteSpace: layer.boxWidth ? "pre-wrap" : "pre", wordBreak: layer.boxWidth ? "break-word" : "normal", transform: `scale(${view.zoom})`, transformOrigin: "0 0",
             pointerEvents: "auto", width: layer.boxWidth ? m.width : m.width + layer.fontSize * 0.4, minHeight: m.lh };
   const shared = {

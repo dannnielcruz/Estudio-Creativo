@@ -1,4 +1,5 @@
 /** Stickers propios, dibujados por la app (no vienen de ninguna plataforma). */
+import { setFont } from "../canvasFont";
 type Draw = (c: CanvasRenderingContext2D) => void;
 const S = 600;
 
@@ -9,7 +10,7 @@ function paint(c: CanvasRenderingContext2D, a: string, b: string) {
   c.lineJoin = "round"; c.lineWidth = 46; c.strokeStyle = "#fff"; c.stroke(); c.fillStyle = g; c.fill();
 }
 function label(c: CanvasRenderingContext2D, text: string, size: number, color = "#fff") {
-  c.fillStyle = color; c.font = `900 ${size}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, S / 2, S / 2 + 8);
+  c.fillStyle = color; setFont(c, `900 ${size}px system-ui, sans-serif`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, S / 2, S / 2 + 8);
 }
 
 export const STICKERS: { id: string; name: string; draw: Draw }[] = [

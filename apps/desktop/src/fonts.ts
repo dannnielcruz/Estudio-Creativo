@@ -1,3 +1,4 @@
+import { setFont } from "./canvasFont";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import { create } from "zustand";
 import { runningInTauri } from "./platform";
@@ -21,8 +22,8 @@ export const BASE_FONTS = [APP_INTER, "Georgia, serif", "'Courier New', monospac
 export function fontInstalled(name: string, ctx: CanvasRenderingContext2D): boolean {
   const sample = "mmmmmmmmmmlliWWW@#0123456789áéíóñ";
   return ["monospace", "serif", "sans-serif"].some((fb) => {
-    ctx.font = `72px ${fb}`; const w0 = ctx.measureText(sample).width;
-    ctx.font = `72px "${name}", ${fb}`; return ctx.measureText(sample).width !== w0;
+    setFont(ctx, `72px ${fb}`); const w0 = ctx.measureText(sample).width;
+    setFont(ctx, `72px "${name}", ${fb}`); return ctx.measureText(sample).width !== w0;
   });
 }
 

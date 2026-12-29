@@ -149,8 +149,14 @@ test.describe("Tablet", () => {
     await addRectLayer(page);
     const row = page.locator("ul.layers li").first();
     const box = (await row.locator("[data-rename]").boundingBox())!;
-    await page.touchscreen.tap(box.x + 10, box.y + box.height / 2);
-    await page.touchscreen.tap(box.x + 10, box.y + box.height / 2);
+    // Los toques llevan su hora: con `tap` dos veces, una máquina cargada deja pasar más que el plazo del doble toque.
+    const cdp = await page.context().newCDPSession(page);
+    const now = Date.now() / 1000;
+    const touchPoints = [{ x: box.x + 10, y: box.y + box.height / 2 }];
+    for (const [i, at] of [0, 0.15].entries()) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints, timestamp: now + at });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: now + at + 0.05 });
+    }
     await field(page).fill("Fondo azul");
     await row.getByRole("button", { name: "Guardar nombre" }).tap();
     await expect(row.locator("[data-rename]")).toHaveText("Fondo azul");

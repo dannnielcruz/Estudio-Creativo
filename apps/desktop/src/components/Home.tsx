@@ -160,7 +160,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <div className="row">
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
             <button className="btn" aria-disabled={!desktopFiles()} onClick={() => { if (desktopFiles()) setDialog("open"); }} data-testid="home-cloud"
-              title={!desktopFiles() ? "Disponible en la app instalada" : androidApp() ? "Abre un proyecto de Google Drive" : "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive"}>
+              title={!desktopFiles() ? "Disponible en la app de escritorio" : androidApp() ? "Abre un proyecto de Google Drive" : "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive"}>
               <Icon name="cloud" size={16} /> Abrir desde la nube
             </button>
           </div>

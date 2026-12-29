@@ -337,6 +337,9 @@ export interface Timeline {
   luts?: Record<string, LutItem>;
   /** Marcadores de la línea de tiempo (Video). */
   markers?: import("./videofx").TimelineMarker[];
+  /** Secuencias anidadas de Video, por id, y cuáles están abiertas para editar. */
+  sequences?: Record<string, import("./video").VSequence>;
+  seqPath?: string[];
 }
 
 

@@ -37,6 +37,7 @@ export * from "./colorops";
 export * from "./patch";
 export * from "./localadj";
 export * from "./video";
+export * from "./sequences";
 export * from "./timebase";
 export * from "./setup";
 export * from "./density";

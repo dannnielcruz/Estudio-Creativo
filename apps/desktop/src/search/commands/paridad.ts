@@ -6,7 +6,7 @@ import { openLevels } from "../../maskOps";
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
 import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importEpsFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
-import { freezeAtPlayhead, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
+import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { useContent } from "../../content/contentStore";
 import { exportHtml } from "../../uiActions";
@@ -40,6 +40,8 @@ defineCommands(<Command[]>[
   { id: "vector.tijeras", title: "Cortar trazado en los nodos", hint: "Tijeras (Selección directa)", ...vec, keywords: "scissors tijeras cortar path dividir abrir trazado nodo knife", run: cutSelectedNodes },
   { id: "foto.pinceles", title: "Preajustes de pincel y estabilizador", hint: "Aerógrafo, lápiz, tinta, marcador", space: "foto", needsDoc: true, group: "Herramienta", keywords: "brush presets pinceles aerografo airbrush lapiz pencil tinta ink marcador marker estabilizador suavizado stabilizer smoothing lazy mouse presion pressure wacom tableta espaciado", run: () => { const s = useApp.getState(); if (s.workspace !== "foto") s.switchWorkspace("foto"); useApp.getState().setTool("brush"); } },
   { id: "video.congelar", title: "Congelar fotograma", hint: "Detiene la imagen 2 s en el cabezal", ...vid, shortcut: "F", keywords: "freeze frame congelar fotograma pausa imagen fija detener still", run: () => { goSpace("video"); void freezeAtPlayhead(); } },
+  { id: "video.secuencia", title: "Secuencia anidada", hint: "Agrupa clips y edítalos como uno solo", ...vid, keywords: "nest nested sequence secuencia anidada agrupar clips composicion precomposicion precompose precomp subsecuencia compuesta", run: () => { goSpace("video"); nestSelected(); } },
+  { id: "video.salir-secuencia", title: "Salir de la secuencia", hint: "Vuelve a la línea de tiempo anterior", ...vid, keywords: "salir cerrar volver secuencia anidada linea de tiempo principal", run: () => { goSpace("video"); leaveSequence(); } },
   { id: "video.invertir", title: "Invertir clip", hint: "Reproduce el tramo al revés", ...vid, shortcut: "R", keywords: "reverse invertir clip al reves reproducir hacia atras rebobinar retroceso", run: () => { goSpace("video"); reverseSelected(); } },
   { id: "video.remapeo", title: "Remapeo de tiempo con curva", hint: "Rampas de velocidad: lento y rápido en un mismo clip", ...vid, keywords: "time remap speed ramp rampa velocidad curva camara lenta slow motion bullet time remapeo tiempo aceleracion", run: () => goSpace("video") },
   { id: "video.volumen-envolvente", title: "Envolvente de volumen del clip", hint: "Anima el volumen con fotogramas clave", ...vid, keywords: "volume envelope automation keyframes volumen envolvente subir bajar ducking automatizar audio fotogramas clave", run: () => goSpace("video") },

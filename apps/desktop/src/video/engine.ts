@@ -1,6 +1,6 @@
 import { RemapAudio } from "./remapAudio";
 import {
-  applyChroma, applyLut, audibleAt, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
+  applyChroma, applyLut, audibleAt, flatItems, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
   activeWord, captionWords, clipMotion,
   type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
 } from "@estudio/document";
@@ -169,6 +169,13 @@ function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip, local: number, re
   });
 }
 
+const nestedCanvases: HTMLCanvasElement[] = [];
+function nestedCanvas(w: number, h: number, depth: number): HTMLCanvasElement {
+  const c = (nestedCanvases[depth] ??= createCanvas(w, h));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return c;
+}
+
 export interface DrawSource { video(clip: VClip): HTMLVideoElement | null; image(mediaId: string, t?: number): HTMLImageElement | HTMLCanvasElement | null }
 
 /** Dibuja el fotograma del proyecto en `t`. `projW` es el ancho del proyecto: los px de los clips se escalan a la salida. */
@@ -180,14 +187,23 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: VideoProject, 
   for (const it of items) drawItem(ctx, W, H, k, project, it, src, t - it.clip.start);
 }
 
-function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number, project: VideoProject, it: FrameItem, src: DrawSource, local: number) {
+function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number, project: VideoProject, it: FrameItem, src: DrawSource, local: number, depth = 0) {
   const c = it.clip; if (it.alpha <= 0.001 && it.transition?.type !== "flash") return;
   let source: CanvasImageSource | null = null, sw = 0, sh = 0;
-  if (c.kind === "media") {
-    const m = project.media[c.mediaId ?? ""]; if (!m) return;
-    if (m.kind === "video") { const v = src.video(c); if (!v || v.readyState < 2 || !v.videoWidth) return; source = v; sw = v.videoWidth; sh = v.videoHeight; }
-    else if (m.kind === "image") { const i = src.image(m.id, local); if (!i) return; source = i; sw = "naturalWidth" in i ? i.naturalWidth : i.width; sh = "naturalHeight" in i ? i.naturalHeight : i.height; }
-    else return;
+  if (c.kind !== "title") {
+    if (c.kind === "sequence") {
+      // La secuencia se compone aparte, con fondo transparente, y luego se trata como una imagen.
+      if (!it.nested?.length) return;
+      const cv = nestedCanvas(W, H, depth), inner = cv.getContext("2d")!;
+      inner.setTransform(1, 0, 0, 1, 0, 0); inner.clearRect(0, 0, W, H);
+      for (const n of it.nested) drawItem(inner, W, H, k, project, n, src, it.sourceTime - n.clip.start, depth + 1);
+      source = cv; sw = W; sh = H;
+    } else {
+      const m = project.media[c.mediaId ?? ""]; if (!m) return;
+      if (m.kind === "video") { const v = src.video(c); if (!v || v.readyState < 2 || !v.videoWidth) return; source = v; sw = v.videoWidth; sh = v.videoHeight; }
+      else if (m.kind === "image") { const i = src.image(m.id, local); if (!i) return; source = i; sw = "naturalWidth" in i ? i.naturalWidth : i.width; sh = "naturalHeight" in i ? i.naturalHeight : i.height; }
+      else return;
+    }
     if (c.adjustments && !isNeutral(c.adjustments)) {
       const d = developed(source, sw, sh, c.adjustments, Math.max(W, H) * 1.25);
       source = d; sw = d.width; sh = d.height;
@@ -198,7 +214,7 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
       source = d; sw = d.width; sh = d.height;
     }
   }
-  if (c.kind === "media" && source && c.chroma) { const d = keyed(source, sw, sh, c.chroma, Math.max(W, H) * 1.25); source = d; sw = d.width; sh = d.height; }
+  if (c.kind !== "title" && source && c.chroma) { const d = keyed(source, sw, sh, c.chroma, Math.max(W, H) * 1.25); source = d; sw = d.width; sh = d.height; }
   ctx.save();
   if (c.blend) ctx.globalCompositeOperation = c.blend as GlobalCompositeOperation;
   const tr = it.transition; const p = tr?.progress ?? 1;
@@ -280,6 +296,7 @@ export class Player {
     const full = new MediaPool(() => null); const it = items[0];
     const e = it.clip.kind === "media" ? full.get(it.clip, p) : null;
     if (e) await seekElement(e.el, it.sourceTime);
+    for (const n of flatItems(it.nested ?? [])) { const ne = n.clip.kind === "media" ? full.get(n.clip, p) : null; if (ne) await seekElement(ne.el, n.sourceTime); }
     drawFrame(c.getContext("2d")!, p, projW, t, { video: (clip) => (full.entry(clip.id)?.el as HTMLVideoElement) ?? null, image: this.drawSrc.image }, items);
     full.dispose();
     return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
@@ -291,7 +308,7 @@ export class Player {
     this.time = Math.max(0, Math.min(t, Math.max(dur, 0)));
     this.host.onTime(this.time);
     const my = ++this.token; if (this.busy && this.playing) return;
-    const items = frameAt(p, this.time); this.busy = true;
+    const items = flatItems(frameAt(p, this.time)); this.busy = true;
     try {
       const waits: Promise<void>[] = [];
       const keep = new Set<string>();
@@ -348,7 +365,7 @@ export class Player {
     if (this.busy) return; this.busy = true;
     try {
       const waits: Promise<void>[] = [];
-      for (const it of frameAt(p, t)) { if (it.clip.kind !== "media") continue; const e = this.pool.get(it.clip, p); if (e) waits.push(seekElement(e.el, it.sourceTime, 400)); }
+      for (const it of flatItems(frameAt(p, t))) { if (it.clip.kind !== "media") continue; const e = this.pool.get(it.clip, p); if (e) waits.push(seekElement(e.el, it.sourceTime, 400)); }
       await Promise.all(waits); if (this.playing) this.draw(t);
     } finally { this.busy = false; }
   }
@@ -356,7 +373,7 @@ export class Player {
   private syncForward(p: VideoProject, t: number) {
     const keep = new Set<string>(); const now = audibleAt(p, t);
     const need = new Map<string, { clip: VClip; src: number; gain: number | null }>();
-    for (const it of frameAt(p, t)) if (it.clip.kind === "media") need.set(it.clip.id, { clip: it.clip, src: it.sourceTime, gain: null });
+    for (const it of flatItems(frameAt(p, t))) if (it.clip.kind === "media") need.set(it.clip.id, { clip: it.clip, src: it.sourceTime, gain: null });
     for (const a of now) { const n = need.get(a.clip.id); if (n) n.gain = a.gain; else need.set(a.clip.id, { clip: a.clip, src: a.sourceTime, gain: a.gain }); }
     for (const [id, n] of need) {
       keep.add(id);

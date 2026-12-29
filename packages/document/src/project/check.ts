@@ -5,7 +5,7 @@ import { MAX_RUNS } from "../textruns";
 import { normalizeVoiceData } from "../voice/project";
 import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Envelope, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
-import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
+import { normalizeTracks, type MediaItem, type MediaKind, type VSequence, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
@@ -347,7 +347,8 @@ function checkTracks(raw: unknown, path: string) {
       for (const k of ["start", "duration", "in", "volume", "speed", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
       if (co.id !== undefined) str(co, "id", p, undefined, 200);
       if (co.mediaId !== undefined && co.mediaId !== null) str(co, "mediaId", p, undefined, 200);
-      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title"] as const, "media");
+      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title", "sequence"] as const, "media");
+      if (co.sequenceId !== undefined) str(co, "sequenceId", p, undefined, 200);
     });
   });
 }
@@ -363,6 +364,17 @@ function readTimeline(d: Rec, version: number): Timeline {
   const rawTracks = legacy ? video?.tracks : tl?.tracks;
   checkTracks(rawTracks, "timeline.tracks");
   const tracks: VTrack[] = normalizeTracks({ tracks: rawTracks }, fps, media);
+  const sequences: Record<string, VSequence> = {};
+  if (isRec(tl?.sequences)) {
+    const entries = Object.entries(tl.sequences);
+    if (entries.length > 200) throw new InvalidFileError("El proyecto supera el límite razonable de secuencias.", "too-large");
+    for (const [id, raw] of entries) {
+      const s = rec(raw, `timeline.sequences.${id}`);
+      checkTracks(s.tracks, `timeline.sequences.${id}.tracks`);
+      sequences[id] = { id, name: str(s, "name", `timeline.sequences.${id}`, "Secuencia", 200), tracks: normalizeTracks({ tracks: s.tracks }, fps, media) };
+    }
+  }
+  const seqPath = Array.isArray(tl?.seqPath) ? tl.seqPath.filter((x): x is string => typeof x === "string" && !!sequences[x]).slice(0, 8) : [];
   const rawMotion = legacy ? d.motion : { comps: tl?.comps, activeId: tl?.activeComp };
   if (isRec(rawMotion) && rawMotion.comps !== undefined) arr(rawMotion.comps, "timeline.comps", LIMITS.comps);
   const motion = sanitizeMotion(rawMotion);
@@ -373,7 +385,7 @@ function readTimeline(d: Rec, version: number): Timeline {
   }
   const markers = sanitizeMarkers(tl?.markers);
   const duckDb = typeof tl?.duckDb === "number" && tl.duckDb > 0 ? Math.min(tl.duckDb, 40) : undefined;
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}) };
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}), ...(Object.keys(sequences).length ? { sequences } : {}), ...(seqPath.length ? { seqPath } : {}) };
 }
 
 /**

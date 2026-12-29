@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import {
   angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
-  addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
+  addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, nestClips, openSequence, closeSequence, unnestClip, getVideo, newMediaClip, newTitleClip,
   editClip, freezeFrame, setClipReverse, setClipCurve, type TimeCurve, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
@@ -247,6 +247,33 @@ export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v)
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };
 
 // ---------- Estabilización ----------
+// ---------- Secuencias anidadas ----------
+
+export function nestSelected() {
+  const r = nestClips(video(), sel());
+  if (!r.clipId) return void app().toast("Selecciona al menos un clip de video o un título para agruparlo en una secuencia.", "info");
+  edit("Agrupar en secuencia", () => r.video);
+  select([r.clipId]);
+}
+export function openClipSequence(clipId: string) {
+  const id = findClip(video(), clipId)?.clip.sequenceId; if (!id) return;
+  player.pause(); select([]);
+  edit("Abrir secuencia", (v) => openSequence(v, id));
+  setTimeout(() => void player.seek(0), 0);
+}
+export function leaveSequence() {
+  player.pause(); select([]);
+  edit("Cerrar secuencia", closeSequence);
+  setTimeout(() => void player.seek(0), 0);
+}
+export function unnestSelected() {
+  const id = sel()[0]; if (!id) return;
+  const r = unnestClip(video(), id);
+  if (!r.ids.length) return;
+  edit("Deshacer secuencia", () => r.video);
+  select(r.ids);
+}
+
 export const stabState = { running: null as null | { clipId: string; abort: AbortController } };
 
 /** Analiza el clip y le pone estabilización (se puede deshacer). `onProgress` 0..1. */

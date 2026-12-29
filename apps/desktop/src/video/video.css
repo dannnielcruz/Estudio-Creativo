@@ -102,6 +102,7 @@
 .clip.audio { background-color: color-mix(in srgb, var(--ws-ui) 55%, #10121a); border-color: color-mix(in srgb, var(--ws-ui) 55%, #000); }
 .clip.audio::before { display: none; }
 .clip.title { background-color: color-mix(in srgb, var(--ws-marca) 70%, #10121a); border-color: color-mix(in srgb, var(--ws-marca) 55%, #000); }
+.clip.sequence { background-color: color-mix(in srgb, var(--ws-vector, #e8a13a) 60%, #10121a); border-color: color-mix(in srgb, var(--ws-vector, #e8a13a) 55%, #000); }
 .clip.sel { outline: 2px solid var(--text); outline-offset: 1px; z-index: 2; }
 .clip.razor { cursor: crosshair; }
 .clip.missing { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 6px, transparent 6px 12px); }

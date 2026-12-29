@@ -36,6 +36,8 @@ describe("buscador inteligente", () => {
     ["pantalla verde", "video.croma"],
     ["offset path", "vector.desplazar"],
     ["poner bandera en el video", "video.marcador"],
+    ["secuencia anidada", "video.secuencia"],
+    ["precomposicion", "video.secuencia"],
     ["dehaze", "revelado.local"],
     ["estirar la imagen", "imagen.transformacion-libre"],
     ["free transform", "imagen.transformacion-libre"],

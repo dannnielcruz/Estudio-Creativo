@@ -8,14 +8,19 @@ test("Video: agrupar en secuencia, editar dentro, salir y deshacer", async ({ pa
     await (window as any).__studio.useApp.getState().openDocument(D.createDocument({ width: 640, height: 360 }), "video");
     (window as any).__video.edit("Títulos", (v: any) => {
       const t = v.tracks.find((x: any) => x.kind === "video");
-      const a = D.newTitleClip(0, 2), b = D.newTitleClip(2, 2);
+      const a = D.newTitleClip(0, 2),
+        b = D.newTitleClip(2, 2);
       return { ...v, tracks: v.tracks.map((x: any) => (x.id === t.id ? { ...x, clips: [a, b] } : x)) };
     });
   }, DOC);
   const state = () =>
     page.evaluate(() => {
       const tl = (window as any).__studio.useApp.getState().doc.timeline;
-      return { clips: tl.tracks.flatMap((t: any) => t.clips.map((c: any) => ({ kind: c.kind, start: c.start, duration: c.duration }))), depth: tl.seqPath?.length ?? 0, sequences: tl.sequences?.length ?? 0 };
+      return {
+        clips: tl.tracks.flatMap((t: any) => t.clips.map((c: any) => ({ kind: c.kind, start: c.start, duration: c.duration }))),
+        depth: tl.seqPath?.length ?? 0,
+        sequences: tl.sequences?.length ?? 0,
+      };
     });
 
   const clips = page.locator(".clip");

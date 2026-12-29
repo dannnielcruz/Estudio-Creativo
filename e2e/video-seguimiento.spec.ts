@@ -36,7 +36,9 @@ test("Video: seguir un punto y pegarle un título", async ({ page }) => {
       const p = D.addMedia(v, item);
       const tracks = p.tracks.filter((t: any) => t.kind === "video");
       const title = { ...D.newTitleClip(0, 2), y: -60 };
-      const upper = tracks[1] ? p.tracks.map((t: any) => (t.id === tracks[1].id ? { ...t, clips: [title] } : t)) : [...p.tracks, { ...tracks[0], id: "arriba", clips: [title] }];
+      const upper = tracks[1]
+        ? p.tracks.map((t: any) => (t.id === tracks[1].id ? { ...t, clips: [title] } : t))
+        : [...p.tracks, { ...tracks[0], id: "arriba", clips: [title] }];
       return { ...p, tracks: upper.map((t: any) => (t.id === tracks[0].id ? { ...t, clips: [D.newMediaClip(item, 0)] } : t)) };
     });
   }, DOC);

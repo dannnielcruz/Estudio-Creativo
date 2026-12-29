@@ -2,6 +2,7 @@
  * Convierte una capa de texto en un trazado editable: toma los contornos del archivo de la tipografía y los coloca
  * donde el lienzo dibuja cada letra. El texto original se conserva oculto.
  */
+import { setFont } from "./canvasFont";
 import { baseStyle, parsePathData, transformSubpaths, newPathLayer, rectPath, extractFace, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
 import opentype from "opentype.js";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
@@ -30,7 +31,7 @@ export function canvasSubstitutesInter(l: TextLayer): boolean {
   const styles = [baseStyle(l), ...(l.runs?.length ? textRows(l).flatMap((r) => r.segments.map((s) => s.style)) : [])];
   if (!styles.some((s) => /^inter$/i.test(primaryFamily(s.fontFamily) ?? ""))) return false;
   const ctx = document.createElement("canvas").getContext("2d")!;
-  const width = (font: string) => ((ctx.font = `100px ${font}`), ctx.measureText("Hamburgefonstiv 0123").width);
+  const width = (font: string) => (setFont(ctx, `100px ${font}`), ctx.measureText("Hamburgefonstiv 0123").width);
   return ["monospace", "serif"].every((generic) => width(`Inter, ${generic}`) === width(generic));
 }
 
@@ -78,7 +79,7 @@ function layout(l: TextLayer): { glyphs: Placed[]; underlines: Underline[] } {
       underlines: [],
       glyphs: (g.glyphs as (typeof g.glyphs[number] & { style?: FullStyle })[]).map((q) => {
         const style = q.style ?? baseStyle(l);
-        ctx.font = runFont(style);
+        setFont(ctx, runFont(style));
         const a = (q.angle * Math.PI) / 180, half = ctx.measureText(q.ch).width / 2;
         return { ch: q.ch, x: q.x - Math.cos(a) * half, y: q.y - Math.sin(a) * half, angle: q.angle, style };
       }),
@@ -95,7 +96,7 @@ function layout(l: TextLayer): { glyphs: Placed[]; underlines: Underline[] } {
     const y = l.y + row.baseline;
     for (const s of row.segments) {
       const x0 = l.x + off + s.x, sp = s.style.letterSpacing;
-      ctx.font = runFont(s.style);
+      setFont(ctx, runFont(s.style));
       let x = x0, prefix = "";
       for (const ch of s.text) {
         glyphs.push({ ch, x: sp ? x : x0 + ctx.measureText(prefix).width, y, angle: 0, style: s.style });

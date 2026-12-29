@@ -1,3 +1,4 @@
+import { setFont } from "../canvasFont";
 import { brandOf, contentOf, profileOf, visiblePosts, type Artboard, type ProfilePost, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { rasterizeArtboard } from "./artboardRender";
@@ -47,7 +48,7 @@ export async function renderProfilePng(doc: StudioDocument, dark: boolean): Prom
   const p = profileOf(doc), posts = visiblePosts(doc);
   const W = 1080, gap = 4, tw = (W - gap * 2) / 3, th = Math.round(tw / TILE);
   const font = brandOf(doc).fonts.body;
-  const measure = createCanvas(1, 1).getContext("2d")!; measure.font = `34px ${font}`;
+  const measure = createCanvas(1, 1).getContext("2d")!; setFont(measure, `34px ${font}`);
   const bio = p.bio.trim() ? wrap(measure, p.bio.trim(), W - 96) : [];
   const head = 300 + bio.length * 46;
   const rows = Math.ceil(posts.length / 3);
@@ -59,8 +60,8 @@ export async function renderProfilePng(doc: StudioDocument, dark: boolean): Prom
   if (avatar) await drawSource(ctx, doc, { assetId: avatar.id, width: avatar.width, height: avatar.height, src: avatar.src }, 48, 48, 192, 192);
   ctx.restore();
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = fg; ctx.font = `700 52px ${font}`; ctx.fillText(p.name || "Tu nombre", 280, 124, W - 328);
-  ctx.fillStyle = muted; ctx.font = `34px ${font}`; ctx.fillText(p.handle ? `@${p.handle}` : "@usuario", 280, 176, W - 328);
+  ctx.fillStyle = fg; setFont(ctx, `700 52px ${font}`); ctx.fillText(p.name || "Tu nombre", 280, 124, W - 328);
+  ctx.fillStyle = muted; setFont(ctx, `34px ${font}`); ctx.fillText(p.handle ? `@${p.handle}` : "@usuario", 280, 176, W - 328);
   ctx.fillText(`${posts.length} ${posts.length === 1 ? "publicación" : "publicaciones"}`, 280, 224);
   ctx.fillStyle = fg; bio.forEach((l, i) => ctx.fillText(l, 48, 300 + i * 46));
   for (let i = 0; i < posts.length; i++) {

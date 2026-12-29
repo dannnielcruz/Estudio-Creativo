@@ -1,3 +1,4 @@
+import { setFont } from "../canvasFont";
 import { RemapAudio } from "./remapAudio";
 import {
   applyChroma, applyLut, audibleAt, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
@@ -100,7 +101,7 @@ function keyed(src: CanvasImageSource, sw: number, sh: number, chroma: ClipChrom
 const titleFont = (t: NonNullable<VClip["title"]>) => `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
 
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
-  const t = clip.title!; ctx.font = titleFont(t);
+  const t = clip.title!; setFont(ctx, titleFont(t));
   const lines = t.text.split("\n"); const lh = t.fontSize * 1.2;
   const widths = lines.map((l) => ctx.measureText(l).width);
   return { lines, lh, widths, width: Math.max(1, ...widths), height: Math.max(lh, lines.length * lh) };
@@ -153,7 +154,7 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 }
 
 function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip, local: number, reveal: number) {
-  if (clip.caption) { ctx.font = titleFont(clip.title!); drawCaption(ctx, clip, local); return; }
+  if (clip.caption) { setFont(ctx, titleFont(clip.title!)); drawCaption(ctx, clip, local); return; }
   const t = clip.title!; const m = titleSize(ctx, clip);
   if (t.background) { const pad = t.fontSize * 0.3; ctx.fillStyle = t.background; ctx.fillRect(-m.width / 2 - pad, -m.height / 2 - pad * 0.6, m.width + pad * 2, m.height + pad * 1.2); }
   ctx.fillStyle = t.color; ctx.textBaseline = "middle"; ctx.textAlign = t.align;

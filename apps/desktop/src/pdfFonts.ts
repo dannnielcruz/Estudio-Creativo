@@ -1,3 +1,4 @@
+import { setFont } from "./canvasFont";
 import { parseTrueType, primaryFamily, type TextLayer, type TTFont } from "@estudio/document";
 import { storedFont } from "./projectFonts";
 import { runningInTauri } from "./platform";
@@ -57,7 +58,7 @@ let ctx: CanvasRenderingContext2D | null = null;
 export function pdfTextLayout(l: TextLayer) {
   const m = textMetrics(l);
   ctx ??= document.createElement("canvas").getContext("2d")!;
-  ctx.font = fontString(l); ctx.textBaseline = "top";
+  setFont(ctx, fontString(l)); ctx.textBaseline = "top";
   const tm = ctx.measureText("x"); let baseline = -tm.alphabeticBaseline;
   if (!Number.isFinite(baseline) || baseline <= 0) { const f = resolved.get(keyOf(l)); baseline = f ? (f.ascender / f.unitsPerEm) * l.fontSize : l.fontSize * 0.9; }
   return { lines: m.lines, widths: m.widths, lh: m.lh, sp: m.sp, width: m.width, baseline };

@@ -1,3 +1,4 @@
+import { setFont } from "./canvasFont";
 import {
   addAsset, addNode, addScreen, createUiData, deviceForSize, duplicateNode, enableAutoLayout, disableAutoLayout, groupInFrame, layoutRoot, makeComponent,
   moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer, screenToHtml, siteFiles, zipFiles,
@@ -14,7 +15,7 @@ import { encodeCanvas } from "./encodeImage";
 let ctx: CanvasRenderingContext2D | null = null;
 const widthFn = (s: string, n: TextSpec) => {
   ctx ??= document.createElement("canvas").getContext("2d")!;
-  ctx.font = `${n.fontWeight} ${n.fontSize}px ${n.fontFamily}`;
+  setFont(ctx, `${n.fontWeight} ${n.fontSize}px ${n.fontFamily}`);
   return ctx.measureText(s).width + s.length * n.letterSpacing;
 };
 export const measurer: Measurer = createMeasurer(widthFn);

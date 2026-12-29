@@ -1,3 +1,4 @@
+import { setFont } from "../../canvasFont";
 import { addLayer, newRasterLayer, type StudioDocument } from "@estudio/document";
 import type { Step, Theory } from "../types";
 import { strokes } from "../checks";
@@ -20,7 +21,7 @@ export const practice =
       x.fillStyle = "rgba(124,92,255,.45)";
       x.lineWidth = 3;
       x.lineCap = "round";
-      x.font = "22px sans-serif";
+      setFont(x, "22px sans-serif");
       guide(x, doc.width, doc.height);
       out = withPicture(out, "Guía (no la pintes)", c);
     }

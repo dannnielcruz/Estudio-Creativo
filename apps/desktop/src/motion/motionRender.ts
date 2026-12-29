@@ -1,3 +1,4 @@
+import { setFont } from "../canvasFont";
 import {
   applyMotionFx, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
 } from "@estudio/document";
@@ -9,7 +10,7 @@ function drawRevealText(ctx: CanvasRenderingContext2D, l: TextLayer, reveal: num
   const m = textMetrics(l);
   const total = m.lines.reduce((s, x) => s + x.length, 0) + Math.max(0, m.lines.length - 1);
   let left = Math.floor(reveal * total + 1e-6);
-  ctx.font = fontString(l); ctx.fillStyle = l.color; ctx.textBaseline = "top"; ctx.textAlign = "left";
+  setFont(ctx, fontString(l)); ctx.fillStyle = l.color; ctx.textBaseline = "top"; ctx.textAlign = "left";
   m.lines.forEach((t, i) => {
     const n = Math.max(0, Math.min(t.length, left)); left -= t.length + 1;
     if (n <= 0) return;

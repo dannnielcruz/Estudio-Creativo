@@ -10,7 +10,7 @@
 .app[data-draw="true"] .ws-photo { background: var(--bg); }
 
 .draw-bar { position: fixed; z-index: 60; display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--r-tile); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); touch-action: none; }
-.draw-bar.col { flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - 16px); }
+.draw-bar.col { flex-direction: column; }
 .draw-bar.row { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: calc(100dvw - 16px); width: max-content; }
 .app .draw-btn { position: relative; flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .app .draw-btn.on { background: var(--brand-grad); color: var(--on-brand); }
@@ -90,6 +90,17 @@
 .app[data-input="pointer"] .draw-preset { min-height: 56px; }
 /* En ventanas angostas el botón «Dibujar» de la barra queda solo con su icono. */
 @media (max-width: 1500px) { .app[data-input="pointer"] .draw-enter .draw-enter-label { display: none; } .app[data-input="pointer"] .draw-enter { padding-inline: 10px; } }
+/* La columna no cabe en el lienzo (ver fitColumn): botones juntos y, si hace falta, varias columnas dentro de la cápsula. */
+.draw-bar.col[data-fit="compact"] { gap: 0; }
+.draw-bar.col[data-fit="compact"] .draw-sep { height: 2px; }
+.app[data-workspace="dibujo"] .draw-bar.col[data-fit="compact"] button.draw-btn:not(.swatch) { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+.app[data-workspace="dibujo"] .draw-bar.col[data-fit="compact"] button.draw-grip:not(.swatch) { width: 40px; min-width: 40px; height: 24px; min-height: 24px; }
+.app[data-input="pointer"][data-workspace="dibujo"] .draw-bar.col[data-fit="compact"] button.draw-btn:not(.swatch) { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+.app[data-input="pointer"][data-workspace="dibujo"] .draw-bar.col[data-fit="compact"] button.draw-grip:not(.swatch) { width: 32px; min-width: 32px; height: 20px; min-height: 20px; }
+.draw-bar.col[data-cols] { display: grid; grid-template-columns: repeat(var(--draw-cols), auto); justify-items: center; }
+.draw-bar.col[data-cols] .draw-sep { display: none; }
+.app[data-workspace="dibujo"] .draw-bar.col[data-cols] button.draw-grip:not(.swatch) { grid-column: 1 / -1; }
+
 .app .optionsbar .photo-brush-btn { flex: none; gap: 6px; border-radius: var(--r-pill); }
 .app .optionsbar .photo-brush-btn.on { background: var(--brand-grad); color: var(--on-brand); }
 .app .optionsbar .photo-brush-current { padding-inline: 12px 14px; color: var(--text); }

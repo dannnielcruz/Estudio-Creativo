@@ -44,10 +44,28 @@ function inFolder(name) {
   return real;
 }
 
-/** La clave de firma vive en memoria (llavero del núcleo); el puente la crea la primera vez. */
+/** La clave de firma: el puente la crea la primera vez, en el llavero del núcleo o, si está bloqueado, en un archivo. */
 async function seed() {
-  const { stdout } = await promisify(execFile)(BRIDGE, ["--signing-seed", "estudio-copia"]);
-  return stdout.trim();
+  let stdout;
+  try {
+    ({ stdout } = await promisify(execFile)(BRIDGE, ["--signing-seed", "estudio-copia", "--folder", FOLDER]));
+  } catch (e) {
+    // Solo lo que el puente dice por error: nunca su salida, que es donde va la clave. Por eso tampoco va como `cause`.
+    // eslint-disable-next-line preserve-caught-error
+    throw new Error(
+      String(e.stderr || "No se pudo obtener la clave de firma.")
+        .trim()
+        .split("\n")
+        .pop()
+        .replace(/^Error: /, "")
+        .replace(/^"|"$/g, ""),
+    );
+  }
+  const [value, file] = stdout.trim().split("\n");
+  const aviso = file
+    ? `Este equipo no deja usar el llavero del núcleo: la clave de firma quedó en el archivo privado ${file} (permisos 600). No lo copies ni lo envíes.`
+    : undefined;
+  return { value, aviso };
 }
 
 let session = null;
@@ -156,13 +174,14 @@ server.registerTool(
     inputSchema: { commands, name: z.string().max(60).optional() },
   },
   tool(async ({ commands: list, name }) => {
-    const bytes = Buffer.from(await call("propose", withIds(list), await seed(), version()), "base64");
+    const key = await seed();
+    const bytes = Buffer.from(await call("propose", withIds(list), key.value, version()), "base64");
     const stem = (name ?? "propuesta").replace(/[^\p{L}\p{N} _-]/gu, " ").trim() || "propuesta";
     for (let n = 1; n < 1000; n++) {
       const out = `${stem}${n === 1 ? "" : ` (${n})`}.estudio-propuesta`;
       try {
         await writeFile(join(FOLDER, out), bytes, { flag: "wx" });
-        return text({ file: out, bytes: bytes.length });
+        return text({ file: out, bytes: bytes.length, aviso: key.aviso });
       } catch (e) {
         if (e.code !== "EEXIST") throw e;
       }
@@ -176,7 +195,10 @@ server.registerTool(
     description: "Clave pública con la que firmas. La persona la añade en su app, en «Propuestas de agentes». No es secreta.",
     inputSchema: {},
   },
-  tool(async () => text(await call("publicKey", await seed()))),
+  tool(async () => {
+    const key = await seed();
+    return text({ ...(await call("publicKey", key.value)), aviso: key.aviso });
+  }),
 );
 
 const stop = async () => {

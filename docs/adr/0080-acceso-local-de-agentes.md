@@ -47,7 +47,11 @@ comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
 - **Aislamiento.** Solo una carpeta; nombres sueltos; no pisa archivos; sin puertos; el navegador no resuelve nombres y
   cualquier petición que no sea la página o la copia abierta se corta.
 - **Firma.** `estudio-mcp --signing-seed` guarda la clave en el llavero del núcleo. Se pierde al reiniciar y la persona
-  tiene que confiar en la nueva; guardarla en disco sin cifrar se descartó.
+  tiene que confiar en la nueva.
+- **Sin llavero.** La máquina de Sky bloquea `keyctl` (EPERM). Dani pidió un respaldo: archivo sin cifrar en
+  `.firma/` (700/600, sin enlaces, rechazado si está más abierto) dentro de la carpeta de copias, solo cuando el
+  llavero falla, con aviso en la respuesta de la herramienta. Riesgo asumido: quien lea o copie esa carpeta puede
+  firmar como el agente; se corta quitando la clave en la app.
 - La relee quien la recibe: la app vuelve a validar firma, proyecto, comandos y conflictos.
 
 ## Falta

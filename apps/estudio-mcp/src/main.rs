@@ -154,30 +154,21 @@ fn argument(name: &str) -> Result<String, String> {
     Err(format!("Falta {name}."))
 }
 
-/// Clave de firma del paquete de copia (`estudio-copia`): 32 bytes en hexadecimal, creados la primera vez y guardados
-/// en el llavero del núcleo (en memoria, nunca en disco). Se pierde al reiniciar: la app tendrá que confiar en la nueva.
+/// Clave de firma del paquete de copia (`estudio-copia`).
 #[cfg(target_os = "linux")]
-fn signing_seed(name: &str) -> Result<String, String> {
-    use std::io::Read;
-    let account = format!("firma-{name}");
-    if let Ok(seed) = secret::load(&account) {
-        return Ok(seed);
-    }
-    let mut bytes = [0u8; 32];
-    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut bytes)).map_err(|e| e.to_string())?;
-    secret::save(&account, &bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())?;
-    secret::load(&account)
-}
-
-#[cfg(not(target_os = "linux"))]
-fn signing_seed(_name: &str) -> Result<String, String> {
-    Err("El paquete de copia solo funciona en Linux.".into())
-}
+mod signing;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "linux")]
     if let Ok(name) = argument("--signing-seed") {
-        println!("{}", signing_seed(&name)?);
+        let folder = PathBuf::from(argument("--folder")?);
+        let (seed, file) = signing::seed(&folder, &name, signing::keyring)?;
+        println!("{seed}");
+        if let Some(path) = file {
+            eprintln!("Aviso: el llavero del núcleo no está disponible; la clave de firma está en {}", path.display());
+            println!("{}", path.display());
+        }
         return Ok(());
     }
     let agent_id = argument("--agent")?;

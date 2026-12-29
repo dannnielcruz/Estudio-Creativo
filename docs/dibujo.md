@@ -24,6 +24,16 @@ Sin selección se transforma la capa entera, como antes. En Dibujo la mano sigue
 Por comprobar en la tableta: que los tiradores se agarren bien con el S Pen y que el cuadro se mueva con fluidez en un
 lienzo grande.
 
+## Pinceles de Photoshop (.abr)
+
+En la biblioteca de pinceles (cápsula de Dibujo o barra de Foto), familia «Importados». Lee las versiones 1, 2, 6, 7 y 10:
+forma de la punta, nombre, tamaño, espaciado, ángulo, redondez, volteos, dureza de los redondos y presión del lápiz. Al
+importar se dice qué no queda igual: textura, pincel doble, variaciones de forma, color u opacidad, bordes húmedos,
+ruido, aerógrafo y dispersión exacta. Las puntas se guardan en cada equipo (no viajan con el proyecto; el trazo sí,
+porque queda pintado en la capa) con un máximo de 256 px de detalle.
+
+Probado solo con archivos de prueba creados con la estructura del formato; falta probar con `.abr` reales de Photoshop.
+
 ## Qué hay hoy (modo de dibujo, v0.1.4)
 
 Lienzo a pantalla completa con una cápsula: pincel (6 preajustes, tamaño, dureza, opacidad, espaciado, estabilizador,

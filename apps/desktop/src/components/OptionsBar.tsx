@@ -97,7 +97,7 @@ function OptionsBarInner() {
         <Slider label="Tamaño" value={o.brushSize} min={1} max={400} unit=" px" onChange={(v) => setOptions({ brushSize: v })} />
         <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
         <label className="opt">Punta
-          <select value={o.brushTip} data-testid="brush-tip" onChange={(e) => setOptions({ brushTip: e.target.value as BrushTip })}>{Object.entries(TIP_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+          <select value={o.brushTip} data-testid="brush-tip" onChange={(e) => setOptions({ brushTip: e.target.value as BrushTip })}>{Object.entries(TIP_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}{o.brushTip.startsWith("abr:") && <option value={o.brushTip}>Importada</option>}</select></label>
         {o.brushTip !== "round" && <Slider label="Ángulo" value={o.brushAngle} min={-90} max={90} unit="°" onChange={(v) => setOptions({ brushAngle: v })} />}
         <Slider label="Dispersión" value={o.brushScatter} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushScatter: v })} />
         <label className="opt">Textura

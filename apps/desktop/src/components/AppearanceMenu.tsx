@@ -12,7 +12,7 @@ const SWATCH: Record<AccentTheme, string[]> = {
 
 /** Apariencia: tema de acento de los modos, tinte tenue del modo, sonidos (apagados por defecto) y movimiento reducido. */
 export function AppearanceMenu() {
-  const { accent, tint, sounds, reduceMotion, set } = useAppearance();
+  const { accent, tint, sounds, reduceMotion, reduceTransparency, set } = useAppearance();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -47,6 +47,9 @@ export function AppearanceMenu() {
         </button>
         <button role="switch" aria-checked={reduceMotion} className="switch-row" data-testid="motion-toggle" onClick={() => set({ reduceMotion: !reduceMotion })}>
           <span><strong>Reducir movimiento</strong><small>Fundidos en lugar de desplazamientos y rebotes</small></span><i className="switch" aria-hidden />
+        </button>
+        <button role="switch" aria-checked={reduceTransparency} className="switch-row" data-testid="transparency-toggle" onClick={() => set({ reduceTransparency: !reduceTransparency })}>
+          <span><strong>Reducir transparencia</strong><small>Barras y paneles opacos, sin cristal</small></span><i className="switch" aria-hidden />
         </button>
         <h3>Interfaz</h3>
         <div className="accent-options" role="radiogroup" aria-label="Interfaz" data-testid="layout-options">

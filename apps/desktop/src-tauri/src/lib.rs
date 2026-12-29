@@ -7,6 +7,7 @@ mod external;
 #[cfg(target_os = "macos")]
 mod tablet_mac;
 mod immersive;
+mod a11y;
 mod links;
 #[cfg(desktop)]
 mod menu;
@@ -92,6 +93,7 @@ pub fn run() {
         .manage(speech::Speech::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
+            a11y::system_reduce_transparency,
             windows::open_window,
             immersive::set_immersive,
             external::external_monitor,

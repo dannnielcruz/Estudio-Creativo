@@ -23,7 +23,8 @@ test("Aurora constante y tinte sutil: el fondo no cambia con el modo, menús y b
   await createFromHome(page, "Foto");
   await page.waitForTimeout(600);
   const aurora = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!, "::after").backgroundImage);
-  const bar = () => page.evaluate(() => getComputedStyle(document.querySelector(".topbar")!).backgroundColor);
+  // El cristal de la barra se pinta en su ::before (material.css).
+  const bar = () => page.evaluate(() => getComputedStyle(document.querySelector(".topbar")!, "::before").backgroundColor);
   const accent = () => page.evaluate(() => getComputedStyle(document.querySelector(".app")!).getPropertyValue("--accent").trim());
   const a1 = await aurora(),
     b1 = await bar(),

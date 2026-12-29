@@ -65,6 +65,14 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Recientes vivos:** cada reciente guarda `modes` (`recentModes.ts`; metadatos locales, no el .estudio) y al pasar el cursor recorre esos modos con su color.
 - Con `prefers-reduced-motion` no hay rebote, latido ni giro.
 
+## Cristal de la capa funcional sobre la obra
+
+- **Token único** (`material.css`, `--mat-base` en `tokens.css`): barra superior, barra de menús, menús, barra de opciones, herramientas, paneles y barra de estado. Fondo, lienzo, tarjetas y diálogos siguen mates.
+- **La obra pasa por debajo** en Foto y Vector: el visor no cambia de tamaño (ajuste, coordenadas, reglas y zoom iguales); solo se deja de recortar el dibujo. En Vector el `<canvas>` cubre la ventana.
+- **Legibilidad:** opacidad 0.82 en claro y 0.88 en oscuro (menús 0.92 / 0.94); `contrast.mjs` comprueba texto AA con negro, blanco y colores saturados debajo.
+- **Menús:** la barra superior y la de menús pintan su cristal en `::before`; con `backdrop-filter` en la barra, sus menús no verían el lienzo.
+- **Reducir transparencia** (`:root[data-transparency="reduced"]`): superficies opacas y la obra vuelve a su recuadro. Lo activan `prefers-reduced-transparency` (Windows), la preferencia de macOS (`a11y.rs`, porque WebKit no tiene la media query) y Apariencia → «Reducir transparencia».
+
 ## Forma: píldora y radios concéntricos
 
 - **Capa de controles en píldora** (`--r-control: 999px`): barra superior, barra de opciones, barra de herramientas, pestañas de documento, botones, íconos (círculo), chips, segmentados, selectores y campos. Rectángulo con esquinas redondeadas no cumple.

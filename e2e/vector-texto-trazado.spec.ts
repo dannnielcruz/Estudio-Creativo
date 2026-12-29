@@ -13,6 +13,8 @@ const addText = (page: Page, extra: Record<string, unknown>) =>
         text: "Año Ágil\nsegunda línea",
         fontSize: 90,
         color: "#101010",
+        // La Inter que viaja con la app: la comparación no depende de las fuentes instaladas en la máquina.
+        fontFamily: "Inter Variable",
         ...(extra as object),
       });
       st.useApp.getState().commit("Texto", (d: any) => D.addLayer(d, layer, null));
@@ -56,6 +58,13 @@ for (const [name, url] of [
     await page.goto(url);
     await page.waitForFunction(() => !!(window as any).__studio);
     await createFromHome(page, "Vector");
+    // La app solo registra la redonda de «Inter Variable»; sin la cursiva el lienzo la inclinaría a mano.
+    await page.evaluate(async () => {
+      const face = new FontFace("Inter Variable", "url(/node_modules/@fontsource/inter/files/inter-latin-400-italic.woff)", {
+        style: "italic",
+      });
+      document.fonts.add(await face.load());
+    });
     for (const [i, extra] of [
       {},
       { bold: true, align: "center", letterSpacing: 6, rotation: 12 },
@@ -104,3 +113,19 @@ for (const [name, url] of [
     expect(errors).toEqual([]);
   });
 }
+
+test("Texto a trazados avisa si el equipo no tiene Inter y el lienzo mostraba otra letra", async ({ page }) => {
+  await boot(page);
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__studio);
+  await createFromHome(page, "Vector");
+  await addText(page, { fontFamily: "Inter, system-ui, sans-serif" });
+  const installed = await page.evaluate(() => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const width = (font: string) => ((ctx.font = `100px ${font}`), ctx.measureText("Hamburgefonstiv 0123").width);
+    return width("Inter, monospace") !== width("monospace");
+  });
+  await page.getByRole("button", { name: "Trazado", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Convertir texto en trazado" }).click();
+  await expect(page.getByText(installed ? "Texto convertido en trazado." : "Texto convertido con la letra Inter.")).toBeVisible();
+});

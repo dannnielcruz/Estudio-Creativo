@@ -22,6 +22,18 @@ const INTER = [[inter400, ext400], [inter400i, ext400i], [inter700, ext700], [in
 
 export class TextToPathError extends Error {}
 
+/**
+ * Las capas piden «Inter», pero la que trae la app se llama «Inter Variable»: sin Inter instalada en el equipo, el lienzo
+ * dibuja una letra de respaldo y el trazado (que sí usa Inter) no puede verse igual.
+ */
+export function canvasSubstitutesInter(l: TextLayer): boolean {
+  const styles = [baseStyle(l), ...(l.runs?.length ? textRows(l).flatMap((r) => r.segments.map((s) => s.style)) : [])];
+  if (!styles.some((s) => /^inter$/i.test(primaryFamily(s.fontFamily) ?? ""))) return false;
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const width = (font: string) => ((ctx.font = `100px ${font}`), ctx.measureText("Hamburgefonstiv 0123").width);
+  return ["monospace", "serif"].every((generic) => width(`Inter, ${generic}`) === width(generic));
+}
+
 const parse = async (bytes: ArrayBuffer) => opentype.parse(bytes);
 const fromUrl = async (url: string) => parse(await (await fetch(url)).arrayBuffer());
 

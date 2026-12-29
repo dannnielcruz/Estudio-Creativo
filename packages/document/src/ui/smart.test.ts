@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addNode, createUiData, findLayout, layoutRoot, mixPaint, newUiNode, renderSmartFrame, smartFrameAt, smartMatches } from "../index";
+import { addInteraction, addNode, createUiData, renameKeepingSmartPairs, findLayout, layoutRoot, mixPaint, newUiNode, renderSmartFrame, smartFrameAt, smartMatches } from "../index";
 
 function two() {
   let ui = createUiData();
@@ -33,5 +33,34 @@ describe("Smart Animate", () => {
   it("genera SVG y mezcla colores", () => {
     const s = two(); const r = renderSmartFrame(s.ui, s.a, s.b, 0.5)!; expect(r.svg).toContain("<svg"); expect(r.width).toBe(300);
     expect(mixPaint("#000000", "#ffffff", 0.5)).toBe("rgba(128,128,128,1)"); expect(mixPaint("#000", { type: "linear" }, 0.2)).toBe("#000");
+  });
+});
+
+describe("renombrar sin desemparejar la animación inteligente", () => {
+  const linked = (type: "smart" | "dissolve") => {
+    const s = two();
+    return { ...s, ui: addInteraction(s.ui, s.ca, { target: s.b, transition: { type, duration: 300, easing: "ease" } }).ui };
+  };
+  const pairs = (ui: ReturnType<typeof two>["ui"], a: string, b: string) => smartMatches(layoutRoot(ui, a)!, layoutRoot(ui, b)!).size;
+
+  it("renombra también la pareja, desde cualquiera de los dos lados", () => {
+    for (const side of ["ca", "cb"] as const) {
+      const s = linked("smart");
+      const r = renameKeepingSmartPairs(s.ui, s[side], "Tarjeta");
+      expect([r.ui.nodes[s.ca].name, r.ui.nodes[s.cb].name]).toEqual(["Tarjeta", "Tarjeta"]);
+      expect([r.partners, r.repaired]).toEqual([1, false]);
+      expect(pairs(r.ui, s.a, s.b)).toBe(1);
+    }
+  });
+  it("sin transición inteligente solo cambia la capa elegida", () => {
+    const s = linked("dissolve");
+    const r = renameKeepingSmartPairs(s.ui, s.ca, "Tarjeta");
+    expect([r.ui.nodes[s.ca].name, r.ui.nodes[s.cb].name, r.partners]).toEqual(["Tarjeta", "Caja", 0]);
+  });
+  it("avisa si el nombre nuevo ya lo usa otra capa y cambia las parejas", () => {
+    const s = linked("smart");
+    // En B ya hay una «Tarjeta» antes de la pareja: la animación casaría con ella.
+    const nodes = { ...s.ui.nodes, [s.b]: { ...s.ui.nodes[s.b], children: [s.nu, s.cb] }, [s.nu]: { ...s.ui.nodes[s.nu], name: "Tarjeta" } };
+    expect(renameKeepingSmartPairs({ ...s.ui, nodes }, s.ca, "Tarjeta").repaired).toBe(true);
   });
 });

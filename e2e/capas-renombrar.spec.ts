@@ -104,6 +104,41 @@ test("UI / Web: renombrar desde el árbol, también el componente principal", as
   expect(errors).toEqual([]);
 });
 
+test("UI / Web: renombrar conserva la pareja de la animación inteligente en un solo deshacer", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "UI / Web");
+  const ids = await page.evaluate(() => {
+    const { uiActions, useApp } = (window as any).__studio;
+    uiActions.ensureUi();
+    const a = uiActions.createNode("frame", null, { name: "A", x: 0, y: 0, w: 300, h: 200 });
+    const b = uiActions.createNode("frame", null, { name: "B", x: 400, y: 0, w: 300, h: 200 });
+    const one = uiActions.createNode("rect", a, { name: "Caja", x: 10, y: 10, w: 50, h: 50 });
+    const two = uiActions.createNode("rect", b, { name: "Caja", x: 90, y: 90, w: 50, h: 50 });
+    useApp.getState().commit("Enlace", (d: any) => {
+      const node = d.ui.nodes[one];
+      const go = {
+        id: "i1",
+        trigger: "click",
+        delay: 0,
+        action: "navigate",
+        target: b,
+        transition: { type: "smart", duration: 300, easing: "ease" },
+      };
+      return { ...d, ui: { ...d.ui, nodes: { ...d.ui.nodes, [one]: { ...node, interactions: [go] } } } };
+    });
+    return [one, two] as string[];
+  });
+  const both = () => page.evaluate((ids) => ids.map((id) => (window as any).__studio.useApp.getState().doc.ui.nodes[id].name), ids);
+  await page.getByTestId("ui-layers").locator(`[data-rename="${ids[0]}"]`).dblclick();
+  await field(page).fill("Tarjeta");
+  await field(page).press("Enter");
+  expect(await both()).toEqual(["Tarjeta", "Tarjeta"]);
+  await expect(page.locator(".toast").filter({ hasText: "su pareja" })).toBeVisible();
+  await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+  expect(await both()).toEqual(["Caja", "Caja"]);
+  expect(errors).toEqual([]);
+});
+
 test.describe("Tablet", () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
 

@@ -5,7 +5,7 @@ import { useReveal } from "../../chrome/reveal";
 import { LayerName, useRename } from "../../chrome/rename";
 import {
   addColorStyle, addEffectStyle, addMode, addPage, colorIn, removeMode, renameMode, setActiveMode, setColorInMode, tokensCss, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
-  updateColorStyle, nodesUsingStyle, renameComponent, ensureLibraryId, buildLibrary, parseLibrary, importLibrary, type Harmony, type LNode, type UiNode, type UiData,
+  updateColorStyle, nodesUsingStyle, renameKeepingSmartPairs, ensureLibraryId, buildLibrary, parseLibrary, importLibrary, type Harmony, type LNode, type UiNode, type UiData,
 } from "@estudio/document";
 import { findIn } from "../../uiGeometry";
 import { pickFiles, saveFile } from "../../platform";
@@ -73,12 +73,13 @@ function LayersTree() {
   const toggle = (id: string) => setClosed((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const click = (e: React.MouseEvent, id: string) => { const s = useUi.getState().sel; useUi.getState().setSel(e.shiftKey || e.metaKey || e.ctrlKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]); };
   const renaming = useRename((s) => s.id);
-  // El nombre del componente principal viaja con su capa raíz, como se ve en Recursos.
-  const rename = (id: string, name: string) => commitUi("Renombrar capa", (u) => {
-    const node = u.nodes[id];
-    const next = { ...u, nodes: { ...u.nodes, [id]: { ...node, name } } };
-    return node.componentId ? renameComponent(next, node.componentId, name) : next;
-  });
+  const rename = (id: string, name: string) => {
+    let done: ReturnType<typeof renameKeepingSmartPairs> | undefined;
+    commitUi("Renombrar capa", (u) => (done = renameKeepingSmartPairs(u, id, name)).ui);
+    const toast = useApp.getState().toast;
+    if (done?.repaired) toast("Ese nombre ya lo usa otra capa: revisa la animación inteligente.");
+    else if (done?.partners) toast(`También se renombró ${done.partners === 1 ? "su pareja" : `a sus ${done.partners} parejas`} de la animación inteligente.`);
+  };
   const flag = (id: string, key: "visible" | "locked", label: string) => commitUi(label, (u) => ({ ...u, nodes: { ...u.nodes, [id]: { ...u.nodes[id], [key]: !u.nodes[id][key] } } }));
   // Fila de un nodo real; los hijos internos de instancias salen del layout (solo lectura).
   const row = (id: string, depth: number, inst?: LNode): React.ReactNode => {

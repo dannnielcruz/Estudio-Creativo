@@ -38,6 +38,8 @@ describe("buscador inteligente", () => {
     ["poner bandera en el video", "video.marcador"],
     ["secuencia anidada", "video.secuencia"],
     ["precomposicion", "video.secuencia"],
+    ["seguir un punto en el video", "video.seguimiento"],
+    ["motion tracking", "video.seguimiento"],
     ["dehaze", "revelado.local"],
     ["estirar la imagen", "imagen.transformacion-libre"],
     ["free transform", "imagen.transformacion-libre"],

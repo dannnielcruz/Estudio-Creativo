@@ -21,11 +21,15 @@ interface VideoUi {
   exportOpen: boolean;
   /** Guía de zonas seguras sobre la vista previa (id de formato social); "" = sin guía. No se exporta. */
   guides: string;
+  /** Clip para el que se espera que se pulse un punto a seguir en la vista previa. */
+  trackPick: string | null;
+  /** Avance del análisis de seguimiento (0..1) o null. */
+  tracking: number | null;
   set(p: Partial<Omit<VideoUi, "set">>): void;
 }
 
 export const useVideo = create<VideoUi>((set) => ({
-  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "",
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null,
   set: (p) => set(p),
 }));
 

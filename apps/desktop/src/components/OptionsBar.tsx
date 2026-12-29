@@ -20,12 +20,13 @@ const Slider = ({ label, value, min, max, onChange, onDone, unit = "" }: { label
 /** Barra de la transformación libre: ancho y alto en píxeles, proporción, giro y aplicar/cancelar. */
 function TransformBar() {
   const box = useTransform((s) => s.box); const startBox = useTransform((s) => s.startBox); const keep = useTransform((s) => s.keep);
+  const floating = useTransform((s) => !!s.floating);
   if (!box || !startBox) return null;
   const setW = (w: number) => { if (w >= 1) setTransformBox({ ...box, w, h: keep ? box.h * (w / box.w) : box.h }); };
   const setH = (h: number) => { if (h >= 1) setTransformBox({ ...box, h, w: keep ? box.w * (h / box.h) : box.w }); };
   return (
     <div className="optionsbar transform-fields" data-testid="transform-bar">
-      <b>Transformación libre</b>
+      <b>{floating ? "Transformar selección" : "Transformación libre"}</b>
       <label className="opt">Ancho<NumberInput min={1} data-testid="tf-w" onFocus={pushTransformStep} value={Math.round(box.w)} onValue={setW} /> px
         <span className="hint small">({Math.round((box.w / startBox.w) * 100)}%)</span></label>
       <label className="opt" title="Mantener proporción"><input type="checkbox" checked={keep} data-testid="tf-keep" onChange={(e) => useTransform.getState().set({ keep: e.target.checked })} /> Proporción</label>
@@ -101,7 +102,7 @@ function OptionsBarInner() {
         {o.brushWet === "none" && (<>
         <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
         <label className="opt">Punta
-          <select value={o.brushTip} data-testid="brush-tip" onChange={(e) => setOptions({ brushTip: e.target.value as BrushTip })}>{Object.entries(TIP_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+          <select value={o.brushTip} data-testid="brush-tip" onChange={(e) => setOptions({ brushTip: e.target.value as BrushTip })}>{Object.entries(TIP_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}{o.brushTip.startsWith("abr:") && <option value={o.brushTip}>Importada</option>}</select></label>
         {o.brushTip !== "round" && <Slider label="Ángulo" value={o.brushAngle} min={-90} max={90} unit="°" onChange={(v) => setOptions({ brushAngle: v })} />}
         <Slider label="Dispersión" value={o.brushScatter} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushScatter: v })} />
         <label className="opt">Textura

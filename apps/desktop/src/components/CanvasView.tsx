@@ -47,7 +47,8 @@ import { useDrawHands } from "../draw/useDrawHands";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
 import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit } from "../textOps";
-import { applyTransform, cancelTransform, useTransform } from "../transformOps";
+import { applyTransform, beginTransform, cancelTransform, overSelection, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
+import { moveBox, type TBox } from "../transformMath";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import { typing } from "../shortcuts/keys";
 import { isRaster } from "../workspaces";
@@ -63,6 +64,7 @@ type Drag =
   | { kind: "guide"; id: string; axis: "x" | "y"; raw: number }
   | { kind: "measure" }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
+  | { kind: "float"; sx: number; sy: number; box: TBox | null }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean; extra?: { id: string; ox: number; oy: number }[]; dropOnClick?: string[] }
   | { kind: "layerbox"; x0: number; y0: number; base: string[]; moved: boolean }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
@@ -118,6 +120,7 @@ export function CanvasView() {
   const [, force] = useState(0);
   // Enderezar al recortar: el giro se previsualiza con la rotación no destructiva y se confirma al aplicar el recorte.
   const [cropAngle, setCropAngleState] = useState(0);
+  const floating = useTransform((t) => !!t.floating);
   const [layerBox, setLayerBox] = useState<Rect | null>(null);
   const cropStart = useRef<StudioDocument | null>(null);
   const cropNow = useApp((a) => a.cropRect);
@@ -474,6 +477,12 @@ export function CanvasView() {
     }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
 
+    // Con lo seleccionado flotando, el lienzo no hace nada más hasta aplicar o cancelar (mover y girar van en el cuadro).
+    if (useTransform.getState().floating && tool !== "zoom") {
+      if (tool !== "move") st.toast("Aplica o cancela la transformación para seguir.", "info");
+      return;
+    }
+
     if (tool === "zoom") {
       const q = viewPoint(e, viewport.current!, view.rot);
       zoomAt(e.altKey ? 1 / 1.5 : 1.5, q.x, q.y); return;
@@ -482,6 +491,8 @@ export function CanvasView() {
       // Varias capas como en Photoshop: Mayús + clic (o ⌘/Ctrl + Mayús + clic) suma o quita; ⌘/Ctrl + clic elige la de debajo del puntero.
       const mod = e.metaKey || e.ctrlKey;
       const additive = e.shiftKey || (mod && useMods.getState().active.some((m) => m.id === "multi"));
+      // Arrastrar dentro de la selección mueve solo lo seleccionado.
+      if (!mod && !additive && !e.altKey && !useTransform.getState().active && overSelection(p.x, p.y)) { drag.current = { kind: "float", sx: p.x, sy: p.y, box: null }; return; }
       let id = st.activeLayerId;
       let dropOnClick: string[] | null = null;
       if (o.autoSelect || mod || additive || !id) {
@@ -636,6 +647,17 @@ export function CanvasView() {
       const touched = st.doc!.layers.filter((l) => l.visible && !l.locked && (() => { const b = layerBounds(l); return b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y; })()).map((l) => l.id);
       const ids = [...new Set([...d.base, ...expandGroups(st.doc!, touched)])];
       if (ids.length) st.setLayerSel(ids); else st.setActive(null);
+    } else if (d.kind === "float") {
+      let dx = p.x - d.sx, dy = p.y - d.sy;
+      if (!d.box) {
+        if (Math.hypot(dx, dy) * view.zoom < 4) return;
+        beginTransform();
+        d.box = useTransform.getState().floating ? useTransform.getState().box : null;
+        if (!d.box) { drag.current = null; return; }
+        pushTransformStep();
+      }
+      if (e.shiftKey) [dx, dy] = snap45(dx, dy);
+      setTransformBox(moveBox(d.box, Math.round(dx), Math.round(dy)));
     } else if (d.kind === "move") {
       // Un clic que tiembla no mueve nada: así Mayús + clic sobre una capa elegida la quita.
       if (d.dropOnClick && !d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) * view.zoom < 4) return;
@@ -813,7 +835,7 @@ export function CanvasView() {
 
   const sel = s.selection, crop = s.cropRect;
   const activeLayer = doc.layers.find((l) => l.id === s.activeLayerId);
-  const ab = activeLayer && tool === "move" ? layerBounds(activeLayer) : null;
+  const ab = activeLayer && tool === "move" && !floating ? layerBounds(activeLayer) : null;
   const toolCursor = space.current || tool === "hand" ? "grab" : tool === "zoom" ? "zoom-in" : tool === "move" ? "default" : tool === "text" ? "text" : "crosshair";
 
   return (
@@ -832,7 +854,7 @@ export function CanvasView() {
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
         {(s.proofCmyk || doc.colorMode === "cmyk") && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
-        {s.selMask && <SelectionShape mask={s.selMask} />}
+        {s.selMask && !floating && <SelectionShape mask={s.selMask} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {tool === "move" && selectedLayerIds(s).length > 1 && doc.layers.filter((l) => l.id !== s.activeLayerId && selectedLayerIds(s).includes(l.id)).map((l) => { const b = layerBounds(l); return <rect key={l.id} x={b.x} y={b.y} width={b.width} height={b.height} className="bounds" data-testid="bounds-extra" vectorEffect="non-scaling-stroke" />; })}
           {layerBox && <rect x={layerBox.x} y={layerBox.y} width={layerBox.width} height={layerBox.height} className="bounds" data-testid="layer-box" vectorEffect="non-scaling-stroke" />}
@@ -853,7 +875,7 @@ export function CanvasView() {
           )}
           {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
           <SnapOverlay snap={snapper.current?.last ?? null} zoom={view.zoom} />
-          {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {sel && !s.selMask && !floating && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
           {cursor && (tool === "brush" || tool === "eraser" || tool === "bgEraser") && (
             <g className="brush-ring" pointerEvents="none" data-testid="brush-ring">
               <circle cx={cursor.x} cy={cursor.y} r={Math.max(1, (tool === "brush" ? s.options.brushSize : s.options.eraserSize) / 2)} vectorEffect="non-scaling-stroke" className="halo" />

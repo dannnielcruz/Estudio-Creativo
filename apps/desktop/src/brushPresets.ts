@@ -1,11 +1,11 @@
 import type { ToolOptions } from "./store";
 
 /** Preajustes de pincel: cambian tamaño, dureza, opacidad, espaciado y estabilizador de una vez. */
-export interface BrushPreset { id: string; name: string; hint: string; group: "Básicos" | "Boceto" | "Tinta" | "Pintura" | "Efectos"; opts: Pick<ToolOptions, "brushSize" | "brushHardness" | "brushOpacity" | "brushSpacing" | "brushSmoothing" | "brushPressure" | "brushPressureOpacity" | "brushTip" | "brushAngle" | "brushScatter" | "brushTexture" | "brushWet" | "brushMix"> }
+export interface BrushPreset { id: string; name: string; hint: string; group: "Básicos" | "Boceto" | "Tinta" | "Pintura" | "Efectos" | "Importados"; opts: Pick<ToolOptions, "brushSize" | "brushHardness" | "brushOpacity" | "brushSpacing" | "brushSmoothing" | "brushPressure" | "brushPressureOpacity" | "brushTip" | "brushAngle" | "brushScatter" | "brushTexture" | "brushWet" | "brushMix"> }
 
 type Opts = BrushPreset["opts"];
-const BASE: Opts = { brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50 };
-const preset = (id: string, name: string, hint: string, group: BrushPreset["group"], opts: Partial<Opts>): BrushPreset => ({ id, name, hint, group, opts: { ...BASE, ...opts } });
+export const BRUSH_BASE: Opts = { brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50 };
+const preset = (id: string, name: string, hint: string, group: BrushPreset["group"], opts: Partial<Opts>): BrushPreset => ({ id, name, hint, group, opts: { ...BRUSH_BASE, ...opts } });
 
 export const BRUSH_PRESETS: BrushPreset[] = [
   preset("redondo", "Redondo suave", "Uso general", "Básicos", {}),

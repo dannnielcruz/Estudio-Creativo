@@ -1,8 +1,10 @@
 /** Puntas y texturas de pincel. Cada punta se dibuja una vez y se sella como imagen, para no frenar el trazo. */
-export type BrushTip = "round" | "square" | "flat" | "bristle" | "grain" | "leaf" | "splat";
+type BuiltInTip = "round" | "square" | "flat" | "bristle" | "grain" | "leaf" | "splat";
+/** `abr:…` = punta importada de Photoshop. */
+export type BrushTip = BuiltInTip | `abr:${string}`;
 export type BrushTexture = "none" | "paper" | "canvas" | "chalk" | "wash" | "charcoal";
 
-export const TIP_NAMES: Record<BrushTip, string> = { round: "Redonda", square: "Cinta", flat: "Plana", bristle: "Cerdas", grain: "Grano", leaf: "Hoja", splat: "Gota" };
+export const TIP_NAMES: Record<BuiltInTip, string> = { round: "Redonda", square: "Cinta", flat: "Plana", bristle: "Cerdas", grain: "Grano", leaf: "Hoja", splat: "Gota" };
 export const TEXTURE_NAMES: Record<BrushTexture, string> = { none: "Sin textura", paper: "Papel", canvas: "Lienzo", chalk: "Tiza", wash: "Aguada", charcoal: "Carbón" };
 
 /** Generador pequeño y repetible (mulberry32): el mismo trazo se ve igual cada vez. */
@@ -42,6 +44,13 @@ const smooth = (lo: number, hi: number, v: number) => { const t = Math.min(1, Ma
 const canvas = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const cache = new Map<string, HTMLCanvasElement>();
 
+const custom = new Map<string, HTMLCanvasElement>();
+/** Registra (o quita) la imagen de una punta importada; solo importa su transparencia. */
+export function setCustomTip(tip: BrushTip, image: HTMLCanvasElement | null) {
+  if (image) custom.set(tip, image); else custom.delete(tip);
+  cache.clear();
+}
+
 /** Imagen de la punta a `px` píxeles de lado, del color pedido. */
 export function tipImage(tip: BrushTip, px: number, hard: number, color: string, variant = 0): HTMLCanvasElement {
   const key = `${tip}|${px}|${hard}|${color}|${variant}`;
@@ -49,7 +58,11 @@ export function tipImage(tip: BrushTip, px: number, hard: number, color: string,
   if (hit) return hit;
   const c = canvas(px, px), g = c.getContext("2d")!, r = px / 2, rnd = random(7 + variant * 13);
   g.fillStyle = color;
-  if (tip === "square") g.fillRect(0, 0, px, px);
+  const own = custom.get(tip);
+  if (own) {
+    g.imageSmoothingQuality = "high"; g.drawImage(own, 0, 0, px, px);
+    g.globalCompositeOperation = "source-in"; g.fillRect(0, 0, px, px);
+  } else if (tip === "square") g.fillRect(0, 0, px, px);
   else if (tip === "leaf") {
     // Hoja con punta y nervio, apuntando a la derecha.
     g.beginPath(); g.moveTo(0, r); g.quadraticCurveTo(r * 0.9, r - r * 0.95, px, r); g.quadraticCurveTo(r * 0.9, r + r * 0.95, 0, r); g.fill();

@@ -36,6 +36,7 @@ cp scripts/android/ApkInstaller.kt "$JAVA_DIR/ApkInstaller.kt"
 cp scripts/android/Immersive.kt "$JAVA_DIR/Immersive.kt"
 cp scripts/android/ExternalMonitor.kt "$JAVA_DIR/ExternalMonitor.kt"
 cp scripts/android/IncomingFiles.kt "$JAVA_DIR/IncomingFiles.kt"
+cp scripts/android/DriveAuth.kt "$JAVA_DIR/DriveAuth.kt"
 python3 - "$MANIFEST" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
@@ -46,10 +47,25 @@ PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
 # La plantilla de Tauri termina sin salto de línea: sin esto la primera regla queda dentro de un comentario.
 [ -z "$(tail -c1 "$PRO")" ] || echo >> "$PRO"
-for c in ApkInstaller Immersive ExternalMonitor IncomingFiles; do
+for c in ApkInstaller Immersive ExternalMonitor IncomingFiles DriveAuth; do
   rule="-keep class app.estudiocreativo.desktop.$c { *; }"
   grep -qxF -- "$rule" "$PRO" || echo "$rule" >> "$PRO"
 done
+# Google Drive (DriveAuth.kt): librería de autorización de Google y su actividad transparente.
+GRADLE_APP="$GEN/app/build.gradle.kts"
+grep -q "play-services-auth" "$GRADLE_APP" || printf '\ndependencies {\n    implementation("com.google.android.gms:play-services-auth:22.0.0")\n}\n' >> "$GRADLE_APP"
+python3 -I - "$MANIFEST" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+if "DriveAuthActivity" not in s:
+    s = s.replace("</application>", """    <activity
+            android:name=".DriveAuthActivity"
+            android:exported="false"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>""", 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
 # «Abrir con» y «Compartir»: filtros de la actividad principal (generados por scripts/file-types.mjs).
 python3 -I - "$MANIFEST" scripts/android/intent-filters.xml <<'PY'
 import re, sys

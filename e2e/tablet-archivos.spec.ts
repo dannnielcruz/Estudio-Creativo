@@ -65,11 +65,16 @@ test("Tablet: Abrir una imagen crea el proyecto con su nombre", async ({ page })
   await expect.poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().doc?.name)).toBe("playa");
 });
 
-test("Tablet: no se ofrecen carpetas de nube ni otras ventanas", async ({ page }) => {
+test("Tablet: no se ofrecen carpetas sincronizadas ni otras ventanas", async ({ page }) => {
   await boot(page);
-  await expect(page.getByTestId("home-cloud")).toHaveCount(0);
+  await page.getByTestId("home-cloud").tap();
+  await expect(page.getByTestId("cloud-dialog")).toBeVisible();
+  await expect(page.getByTestId("cloud-root")).toHaveCount(0);
+  await expect(page.getByText("En este equipo")).toHaveCount(0);
+  await expect(page.getByText("iCloud Drive: Apple")).toHaveCount(0);
+  expect(await fs<number>(page, `fs.calls.filter((c) => c === "cloud_folders").length`)).toBe(0);
+  await page.keyboard.press("Escape");
   await createFromHome(page, "Foto");
-  await expect(page.getByTestId("cloud-menu")).toHaveCount(0);
   await expect(page.getByTestId("save-as-button")).toBeVisible();
   await page.getByTestId("window-menu").tap();
   await expect(page.getByTestId("pen-pad")).toBeVisible();

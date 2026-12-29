@@ -3,6 +3,7 @@ import { FxOverlays } from "./FxOverlays";
 import { NumberInput } from "./NumberInput";
 import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
+import { endTextPatch, keepTextFocus, patchText, useShownText } from "../textOps";
 import { getBitmap, onBitmapLoaded, textMetrics } from "../render";
 import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
@@ -286,6 +287,8 @@ export function LayersPanel() {
 /** Controles de una capa de texto (contenido, tipografía, color, alineación, interlineado, espaciado, giro). */
 export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const patchLayer = useApp((st) => st.patchLayer);
+  const shown = useShownText(l)!;
+  const patch = (p: Partial<typeof l>, label: string, live?: boolean) => patchText(l.id, p, label, live);
   const focusTextTick = useApp((st) => st.focusTextTick);
   const allLayers = useApp((st) => st.doc?.layers);
   const paths = (allLayers ?? []).filter((x) => x.kind === "path");
@@ -296,32 +299,36 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
     return () => clearTimeout(t);
   }, [focusTextTick]);
   const num = (label: string, key: string, v: number, min = -99999) => (
-    <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patchLayer(l.id, { [key]: n } as any, "Editar capa")} /></label>
+    <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patch({ [key]: n } as any, "Editar capa")} /></label>
   );
   return (<>
         <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
-        <label className="opt">Tipografía<FontSelect value={l.fontFamily} onChange={(f) => patchLayer(l.id, { fontFamily: f } as Partial<Layer>, "Tipografía")} testId="text-font" /></label>
-        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patchLayer(l.id, { boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<Layer>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
-          {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patchLayer(l.id, { boxWidth: n } as Partial<Layer>, "Ancho del cuadro")} /></label> : null}</div>
-        <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
-          <div className="opt">Color<ColorControl label="Color del texto" value={l.color} onChange={(c) => patchLayer(l.id, { color: c }, "Color de texto", true)} onCommit={() => useApp.getState().endPreview("Color de texto")} /></div></div>
-        <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
+        <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" /></label>
+        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
+          {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patch({ boxWidth: n } as Partial<typeof l>, "Ancho del cuadro")} /></label> : null}</div>
+        <div className="grid2">{num("Tamaño", "fontSize", shown.fontSize, 4)}
+          <div className="opt">Color<ColorControl label="Color del texto" value={shown.color} onChange={(c) => patch({ color: c }, "Color de texto", true)} onCommit={() => endTextPatch(l.id, "Color de texto")} /></div></div>
+        <BrandDots current={shown.color} onPick={(c) => patch({ color: c }, "Color de marca")} />
+        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patch({ align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
-          <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patchLayer(l.id, { lineHeight: n } as Partial<Layer>, "Interlineado")} /></label>
-          <label className="opt">Espaciado<NumberInput step={1} min={-50} max={500} data-testid="text-ls" value={l.letterSpacing ?? 0} onValue={(n) => patchLayer(l.id, { letterSpacing: n } as Partial<Layer>, "Espaciado de letras")} /></label>
+          <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patch({ lineHeight: n } as Partial<typeof l>, "Interlineado")} /></label>
+          <label className="opt">Espaciado<NumberInput step={1} min={-50} max={500} data-testid="text-ls" value={shown.letterSpacing ?? 0} onValue={(n) => patch({ letterSpacing: n } as Partial<typeof l>, "Espaciado de letras")} /></label>
         </div>
-        <label className="opt">Giro (°)<NumberInput step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onValue={(n) => patchLayer(l.id, { rotation: n } as Partial<Layer>, "Girar texto")} /></label>
+        <label className="opt">Giro (°)<NumberInput step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onValue={(n) => patch({ rotation: n } as Partial<typeof l>, "Girar texto")} /></label>
+        </div>
         <label className="opt">Texto sobre trazado
-          <select data-testid="text-path" aria-label="Texto sobre trazado" value={l.pathId ?? ""} onChange={(e) => patchLayer(l.id, { pathId: e.target.value || undefined, pathOffset: e.target.value ? l.pathOffset ?? 0 : undefined } as Partial<Layer>, "Texto sobre trazado")}>
+          <select data-testid="text-path" aria-label="Texto sobre trazado" value={l.pathId ?? ""} onChange={(e) => patch({ pathId: e.target.value || undefined, pathOffset: e.target.value ? l.pathOffset ?? 0 : undefined } as Partial<typeof l>, "Texto sobre trazado")}>
             <option value="">Ninguno</option>
             {paths.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        {l.pathId && <label className="opt">Inicio en el trazado (%)<NumberInput step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onValue={(n) => patchLayer(l.id, { pathOffset: n } as Partial<Layer>, "Inicio del texto en el trazado")} /></label>}
-        <div className="row"><button className={"chip" + (l.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!l.underline} onClick={() => patchLayer(l.id, { underline: !l.underline } as Partial<Layer>, "Subrayado")}><u>S</u></button>
-          <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
-          <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
+        {l.pathId && <label className="opt">Inicio en el trazado (%)<NumberInput step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onValue={(n) => patch({ pathOffset: n } as Partial<typeof l>, "Inicio del texto en el trazado")} /></label>}
+        <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
+        <div className="row"><button className={"chip" + (shown.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!shown.underline} onClick={() => patch({ underline: !shown.underline } as Partial<typeof l>, "Subrayado")}><u>S</u></button>
+          <button className={"chip" + (shown.bold ? " on" : "")} onClick={() => patch({ bold: !shown.bold }, "Negrita")}><b>N</b></button>
+          <button className={"chip" + (shown.italic ? " on" : "")} onClick={() => patch({ italic: !shown.italic }, "Cursiva")}><i>K</i></button></div>
+        </div>
       </>);
 }
 

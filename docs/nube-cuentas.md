@@ -1,6 +1,6 @@
 # Nube con cuentas (OAuth): Google Drive, OneDrive y Dropbox
 
-Además de las [carpetas sincronizadas](nube-por-carpeta.md), la app de escritorio (y la tablet, solo con Google Drive) puede **conectarse directamente** a tu cuenta de Google Drive, OneDrive o Dropbox para explorar sus carpetas, **abrir y guardar proyectos `.estudio`** e **importar** imágenes, SVG y medios de video al proyecto abierto. No hace falta instalar el cliente de escritorio de cada servicio.
+Además de las [carpetas sincronizadas](nube-por-carpeta.md), la app de escritorio (y la tablet) puede **conectarse directamente** a tu cuenta de Google Drive, OneDrive o Dropbox para explorar sus carpetas, **abrir y guardar proyectos `.estudio`** e **importar** imágenes, SVG y medios de video al proyecto abierto. No hace falta instalar el cliente de escritorio de cada servicio.
 
 Estado: **implementado y probado con proveedores simulados**; todavía no se ha probado con cuentas reales porque falta registrar la app en cada proveedor (ver la lista de abajo). Un servicio sin `client_id` registrado **no muestra su botón «Conectar …»**: no hay botones muertos. Si ninguno está registrado, la app solo ofrece las carpetas sincronizadas.
 
@@ -20,7 +20,9 @@ Apple no ofrece una API de archivos para apps de terceros: CloudKit solo da acce
 
 ## Tablet Android
 
-Solo Google Drive, con la autorización propia de Android (ADR 0074): se elige la cuenta en una ventana de Google, sin navegador ni secretos, y la app no guarda ningún permiso. Explorar, abrir, importar y guardar funcionan igual que en escritorio. El selector de archivos de Android sigue sirviendo para usar Drive con su app instalada.
+OneDrive y Dropbox usan el mismo inicio de sesión que el escritorio (navegador del sistema y redirección local, con las mismas direcciones registradas) y su permiso se guarda cifrado con Android Keystore (ADR 0077). El APK los compila con las mismas variables `ESTUDIO_MICROSOFT_CLIENT_ID` y `ESTUDIO_DROPBOX_CLIENT_ID`.
+
+Google Drive va con la autorización propia de Android (ADR 0074): se elige la cuenta en una ventana de Google, sin navegador ni secretos, y la app no guarda ningún permiso. Explorar, abrir, importar y guardar funcionan igual que en escritorio. El selector de archivos de Android sigue sirviendo para usar Drive con su app instalada.
 
 **Registro (una vez, ya hecho el 2026-12-29):** en el mismo proyecto de Google, **Clientes → Crear cliente → Android**, paquete `app.estudiocreativo.desktop` y SHA-1 de la llave de publicación `29:85:1C:E6:6B:39:23:88:94:5A:23:B7:CA:57:0C:66:C3:63:1C:06` (se obtiene de un APK publicado con `apksigner verify --print-certs`). Si cambia la llave, hay que cambiarla también en Google.
 

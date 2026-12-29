@@ -6,7 +6,8 @@
 //! * Toda la red sale de Rust; la CSP de la ventana sigue sin permitir ningún dominio externo.
 //! * La lista de cuentas (sin secretos) se guarda en `cuentas.json` dentro de la carpeta de datos de la app.
 //! * Los `client_id` son públicos y se compilan en la app; no hay secretos (ver docs/nube-cuentas.md).
-//! * En la tablet Android solo existe Google Drive y lo autoriza el sistema (`google_native.rs`).
+//! * En la tablet Android, Google Drive lo autoriza el sistema (`google_native.rs`); OneDrive y Dropbox
+//!   usan el mismo navegador y redirección local que el escritorio, con el permiso cifrado por Keystore.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -101,13 +102,42 @@ impl SecretStore for KeyringStore {
     }
 }
 
-/// Almacén real de esta plataforma (Keychain, Administrador de credenciales o Secret Service).
+/// Android: cifrado con una llave de Android Keystore (`CloudAuth.kt`).
+#[cfg(target_os = "android")]
+pub struct KeystoreStore;
+#[cfg(target_os = "android")]
+fn cloud_auth(method: &str, arg: &str) -> Result<Option<String>, String> {
+    let r = google_native::call_static("CloudAuth", method, Some(arg)).map_err(|e| format!("La tablet no respondió: {e}"))?;
+    match r.split_once(':') {
+        Some(("ok", v)) => Ok(Some(v.into())),
+        Some(("error", m)) => Err(m.into()),
+        _ => Ok(None),
+    }
+}
+#[cfg(target_os = "android")]
+impl SecretStore for KeystoreStore {
+    fn get(&self, a: &str) -> Result<Option<String>, String> {
+        cloud_auth("load", a)
+    }
+    fn set(&self, a: &str, s: &str) -> Result<(), String> {
+        cloud_auth("save", &format!("{a}\n{s}")).map(drop)
+    }
+    fn delete(&self, a: &str) -> Result<(), String> {
+        cloud_auth("delete", a).map(drop)
+    }
+}
+
+/// Almacén real de esta plataforma (Keychain, Administrador de credenciales, Secret Service o Keystore).
 pub fn default_store() -> Box<dyn SecretStore> {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         Box::new(KeyringStore)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(target_os = "android")]
+    {
+        Box::new(KeystoreStore)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "android")))]
     {
         Box::new(MemoryStore::default())
     }
@@ -127,8 +157,14 @@ pub struct Config {
     pub ports: Vec<u16>,
     pub chunk: usize,
     pub login_timeout: Duration,
-    /// Autorización del sistema (Android): si existe, es la única forma de conectar y solo para Drive.
+    /// Autorización del sistema (Android): si existe, es la única forma de conectar Google Drive.
     pub native: Option<Arc<dyn NativeAuth>>,
+}
+
+impl Config {
+    fn native_for(&self, p: Provider) -> Option<Arc<dyn NativeAuth>> {
+        self.native.clone().filter(|_| p == Provider::Gdrive)
+    }
 }
 
 impl Config {
@@ -141,7 +177,14 @@ impl Config {
                 if !u.starts_with("https://") {
                     return Err("URL de inicio de sesión no válida.".into());
                 }
-                open::that(u).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+                #[cfg(target_os = "android")]
+                {
+                    cloud_auth("open", &u).map(drop)
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    open::that(u).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+                }
             }),
             ports: oauth::LOOPBACK_PORTS.to_vec(),
             chunk: remote::DEFAULT_CHUNK,
@@ -173,7 +216,7 @@ impl Accounts {
     }
 
     pub fn providers(&self) -> Vec<ProviderInfo> {
-        Provider::ALL.iter().map(|&p| ProviderInfo { provider: p.id().into(), label: p.label().into(), configured: match self.cfg.native { Some(_) => p == Provider::Gdrive, None => (self.cfg.client_id)(p).is_some() } }).collect()
+        Provider::ALL.iter().map(|&p| ProviderInfo { provider: p.id().into(), label: p.label().into(), configured: self.cfg.native_for(p).is_some() || (self.cfg.client_id)(p).is_some() }).collect()
     }
 
     pub fn accounts(&self) -> Vec<AccountInfo> {
@@ -224,9 +267,6 @@ impl Accounts {
 
     /// Inicio de sesión del sistema: abre la ventana de Google y espera su resultado.
     async fn connect_native(&self, p: Provider, native: &Arc<dyn NativeAuth>) -> Result<AccountInfo, String> {
-        if p != Provider::Gdrive {
-            return Err(format!("{} no está disponible en la tablet.", p.label()));
-        }
         let (tx, mut rx) = oneshot::channel();
         if let Some(old) = self.cancel.lock().unwrap().replace(tx) {
             let _ = old.send(());
@@ -279,7 +319,7 @@ impl Accounts {
     /// Abre el navegador, espera la redirección local y guarda la cuenta. Devuelve la cuenta conectada.
     pub async fn connect(&self, provider: &str) -> Result<AccountInfo, String> {
         let p = Provider::parse(provider).ok_or("Proveedor desconocido.")?;
-        if let Some(native) = self.cfg.native.clone() {
+        if let Some(native) = self.cfg.native_for(p) {
             return self.connect_native(p, &native).await;
         }
         let client_id = (self.cfg.client_id)(p).ok_or_else(|| format!("{} todavía no está configurado en esta versión de la app (falta registrar la aplicación y su identificador de cliente).", p.label()))?;
@@ -313,11 +353,11 @@ impl Accounts {
     }
 
     pub fn disconnect(&self, id: &str) -> Result<(), String> {
-        self.find(id)?;
+        let (_, p) = self.find(id)?;
         self.store.delete(id)?;
         let cached = self.cache.lock().unwrap().remove(id);
         // Android: se olvida también el token que guarda Play Services (sin esperar la respuesta).
-        if let (Some(native), Some((token, _))) = (self.cfg.native.clone(), cached) {
+        if let (Some(native), Some((token, _))) = (self.cfg.native_for(p), cached) {
             std::thread::spawn(move || native.clear(&token));
         }
         let mut list = self.list.lock().unwrap();
@@ -331,8 +371,8 @@ impl Accounts {
         let cached = self.cache.lock().unwrap().get(&acc.id).cloned();
         let token = match cached {
             Some((t, exp)) if !force && exp > oauth::now_secs() + 60 => t,
-            cached if self.cfg.native.is_some() => {
-                let native = self.cfg.native.clone().expect("comprobado arriba");
+            cached if self.cfg.native_for(p).is_some() => {
+                let native = self.cfg.native_for(p).expect("comprobado arriba");
                 let stale = cached.filter(|_| force).map(|(t, _)| t);
                 let access = self.native_token(native, acc.name.clone(), stale).await?;
                 self.cache.lock().unwrap().insert(acc.id.clone(), (access.clone(), oauth::now_secs() + NATIVE_TOKEN_SECS));
@@ -678,14 +718,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn en_android_solo_drive_y_sin_guardar_permisos() {
+    async fn en_android_drive_usa_el_sistema_sin_guardar_permisos() {
         let m = serve(drive_server()).await;
         let fake = Arc::new(FakeNative::default());
         fake.login.lock().unwrap().push(Login::Token("N1".into()));
         let acc = native_accounts(&m, fake.clone(), "android");
         let configured: Vec<String> = acc.providers().into_iter().filter(|p| p.configured).map(|p| p.provider).collect();
-        assert_eq!(configured, ["gdrive"]);
-        assert!(acc.connect("dropbox").await.unwrap_err().contains("tablet"));
+        assert_eq!(configured, ["gdrive", "onedrive", "dropbox"]);
         let info = acc.connect("gdrive").await.unwrap();
         assert_eq!(info.name, "dani@example.com");
         assert_eq!(acc.store.get(&info.id).unwrap(), None, "no se guarda ningún permiso");
@@ -703,6 +742,20 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         assert!(fake.log.lock().unwrap().contains(&"clear N2".to_string()), "al quitar la cuenta se olvida su token");
+    }
+
+    #[tokio::test]
+    async fn en_android_dropbox_va_por_el_navegador_y_guarda_su_permiso() {
+        let m = serve(provider_server(Arc::new(AtomicUsize::new(0)))).await;
+        let fake = Arc::new(FakeNative::default());
+        let mut c = cfg(&m, browser(true));
+        c.native = Some(fake.clone());
+        let acc = Accounts::new(tmp_index("android-dropbox"), Box::new(MemoryStore::default()), c);
+        let info = acc.connect("dropbox").await.unwrap();
+        assert!(acc.store.get(&info.id).unwrap().is_some(), "el permiso duradero queda en el almacén");
+        acc.disconnect(&info.id).unwrap();
+        assert_eq!(acc.store.get(&info.id).unwrap(), None);
+        assert!(fake.log.lock().unwrap().is_empty(), "no pasa por Google");
     }
 
     #[tokio::test]

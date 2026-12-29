@@ -162,6 +162,9 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+      # OneDrive y Dropbox en la tablet (identificadores públicos; Google usa la autorización de Android).
+      ESTUDIO_MICROSOFT_CLIENT_ID: ${{ vars.ESTUDIO_MICROSOFT_CLIENT_ID }}
+      ESTUDIO_DROPBOX_CLIENT_ID: ${{ vars.ESTUDIO_DROPBOX_CLIENT_ID }}
     steps:
       - name: ¿Hay llave de firma?
         id: key

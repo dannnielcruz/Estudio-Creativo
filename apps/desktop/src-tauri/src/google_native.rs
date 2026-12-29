@@ -42,38 +42,43 @@ pub fn platform() -> Option<std::sync::Arc<dyn NativeAuth>> {
     }
 }
 
+/// Llama `<class>.<method>(context[, arg]): String` de la app por JNI (DriveAuth.kt y CloudAuth.kt).
+#[cfg(target_os = "android")]
+pub(crate) fn call_static(class: &str, method: &str, arg: Option<&str>) -> Result<String, String> {
+    use jni::objects::{JClass, JObject, JString, JValue};
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+    let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+    let context = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let mut run = || -> jni::errors::Result<String> {
+        let loader = env.call_method(&context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+        let name = env.new_string(format!("app.estudiocreativo.desktop.{class}"))?;
+        let cls = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
+        let cls = JClass::from(cls);
+        let r = match arg {
+            Some(a) => {
+                let a = env.new_string(a)?;
+                env.call_static_method(cls, method, "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(&context), JValue::Object(&a)])?
+            }
+            None => env.call_static_method(cls, method, "(Landroid/content/Context;)Ljava/lang/String;", &[JValue::Object(&context)])?,
+        }
+        .l()?;
+        Ok(env.get_string(&JString::from(r))?.into())
+    };
+    run().map_err(|e| {
+        let _ = env.exception_clear();
+        e.to_string()
+    })
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use super::{Login, NativeAuth, NativeToken};
-    use jni::objects::{JClass, JObject, JString, JValue};
 
     pub struct PlayServices;
 
-    /// Llama `DriveAuth.<method>(context[, arg]): String` por JNI.
     fn call(method: &str, arg: Option<&str>) -> Result<String, String> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
-        let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-        let context = unsafe { JObject::from_raw(ctx.context().cast()) };
-        let mut run = || -> jni::errors::Result<String> {
-            let loader = env.call_method(&context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-            let name = env.new_string("app.estudiocreativo.desktop.DriveAuth")?;
-            let cls = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
-            let cls = JClass::from(cls);
-            let r = match arg {
-                Some(a) => {
-                    let a = env.new_string(a)?;
-                    env.call_static_method(cls, method, "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(&context), JValue::Object(&a)])?
-                }
-                None => env.call_static_method(cls, method, "(Landroid/content/Context;)Ljava/lang/String;", &[JValue::Object(&context)])?,
-            }
-            .l()?;
-            Ok(env.get_string(&JString::from(r))?.into())
-        };
-        run().map_err(|e| {
-            let _ = env.exception_clear();
-            format!("No se pudo usar la cuenta de Google de la tablet: {e}")
-        })
+        super::call_static("DriveAuth", method, arg).map_err(|e| format!("No se pudo usar la cuenta de Google de la tablet: {e}"))
     }
 
     impl NativeAuth for PlayServices {

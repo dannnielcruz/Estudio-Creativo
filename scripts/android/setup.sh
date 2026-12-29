@@ -37,6 +37,7 @@ cp scripts/android/Immersive.kt "$JAVA_DIR/Immersive.kt"
 cp scripts/android/ExternalMonitor.kt "$JAVA_DIR/ExternalMonitor.kt"
 cp scripts/android/IncomingFiles.kt "$JAVA_DIR/IncomingFiles.kt"
 cp scripts/android/DriveAuth.kt "$JAVA_DIR/DriveAuth.kt"
+cp scripts/android/CloudAuth.kt "$JAVA_DIR/CloudAuth.kt"
 python3 - "$MANIFEST" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
@@ -47,7 +48,7 @@ PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
 # La plantilla de Tauri termina sin salto de línea: sin esto la primera regla queda dentro de un comentario.
 [ -z "$(tail -c1 "$PRO")" ] || echo >> "$PRO"
-for c in ApkInstaller Immersive ExternalMonitor IncomingFiles DriveAuth; do
+for c in ApkInstaller Immersive ExternalMonitor IncomingFiles DriveAuth CloudAuth; do
   rule="-keep class app.estudiocreativo.desktop.$c { *; }"
   grep -qxF -- "$rule" "$PRO" || echo "$rule" >> "$PRO"
 done

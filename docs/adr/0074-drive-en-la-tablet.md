@@ -18,6 +18,6 @@ Usar `AuthorizationClient` de Google Play Services (`scripts/android/DriveAuth.k
 
 ## Consecuencias
 
-- Requiere Google Play Services. Solo Google Drive; OneDrive y Dropbox siguen solo en Mac y Windows.
+- Requiere Google Play Services. Esta vía es solo para Google Drive; OneDrive y Dropbox en la tablet se describen en el ADR 0077.
 - Un APK firmado con otra llave (depuración o local) no puede conectar: Google responde «error 10».
 - En Android el cuerpo binario de un comando llega como lista JSON (`body_bytes`): guardar un proyecto muy grande en Drive usa bastante más memoria que en escritorio.

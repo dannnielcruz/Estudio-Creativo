@@ -89,3 +89,34 @@ export function canEmbed(b: Uint8Array): boolean {
     return true; // sin tabla OS/2 (fuentes antiguas de Mac): no declara restricciones
   } catch { return false; }
 }
+
+/** Cuántas caras trae un archivo (las colecciones `.ttc` traen varias). */
+export function faceCount(b: Uint8Array): number {
+  try { return tag(b, 0) === "ttcf" ? Math.min(view(b).getUint32(8), 64) : 1; } catch { return 0; }
+}
+
+/** Familia y estilo que declara una tipografía suelta, o null si no se puede leer. */
+export function fontInfo(b: Uint8Array): FontUse | null {
+  try {
+    if (!isSfnt(b)) return null;
+    const d = view(b), tables = new Map<string, number>();
+    for (let i = 0; i < d.getUint16(4); i++) { const at = 12 + i * 16; tables.set(tag(b, at), d.getUint32(at + 8)); }
+    const name = tables.get("name");
+    if (name === undefined) return null;
+    const strings = name + d.getUint16(name + 4);
+    const found = new Map<number, string>();
+    for (let i = 0; i < d.getUint16(name + 2); i++) {
+      const r = name + 6 + i * 12, platform = d.getUint16(r), id = d.getUint16(r + 6);
+      if ((id !== 1 && id !== 16) || found.has(id) || (platform !== 0 && platform !== 3)) continue;
+      const len = d.getUint16(r + 8), off = strings + d.getUint16(r + 10);
+      let s = "";
+      for (let k = 0; k + 1 < len; k += 2) s += String.fromCharCode(d.getUint16(off + k));
+      if (s.trim()) found.set(id, s.trim());
+    }
+    const family = (found.get(16) ?? found.get(1))?.replace(/['"|,]/g, "").slice(0, 190);
+    if (!family || family.startsWith(".")) return null;
+    const os2 = tables.get("OS/2"), head = tables.get("head");
+    const sel = os2 !== undefined ? d.getUint16(os2 + 62) : 0, mac = head !== undefined ? d.getUint16(head + 44) : 0;
+    return { family, bold: !!(sel & 0x20) || !!(mac & 1), italic: !!(sel & 0x201) || !!(mac & 2) };
+  } catch { return null; }
+}

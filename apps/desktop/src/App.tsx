@@ -43,6 +43,7 @@ import { startAndroidUpdates } from "./androidUpdate";
 import { UpdateCard } from "./components/UpdateCard";
 import { UpdateLock } from "./components/UpdateLock";
 import { startDesktopUpdateListener } from "./desktopUpdate";
+import { loadImportedFonts } from "./projectFonts";
 import { fileActions, useFile, warnInterruptedSave } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
@@ -166,6 +167,7 @@ export default function App() {
   }, [onOpen, onSave, onExport]);
 
   useEffect(() => startAndroidUpdates(), []);
+  useEffect(() => void loadImportedFonts(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);

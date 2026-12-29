@@ -1,49 +1,34 @@
-/* Cristal esmerilado de la capa funcional (regla de material del 2026-12-20): barra superior, menús,
-   barra de opciones, herramientas, paneles y barra de estado. El lienzo, el fondo y las tarjetas son mates.
-   En Foto y Vector la obra pasa por debajo de las barras de dentro del espacio de trabajo, sin salir nunca de él. */
+/* Material de la capa funcional (regla del 2026-12-20): barra superior, menús, barra de opciones, herramientas
+   y paneles, sobre el fondo. El lienzo vive en su propia caja: ninguna barra lo tapa ni se ve a través de ellas. */
 
 .app {
   --mat: color-mix(in srgb, var(--accent) var(--tint-small), var(--mat-base));
   --mat-panel: color-mix(in srgb, var(--accent) var(--tint-large), var(--mat-base));
-  --mat-pop: color-mix(in srgb, var(--accent) var(--tint-small), var(--mat-pop-base));
+  --mat-pop: var(--surface-t);
   --mat-filter: blur(12px) saturate(180%);   /* 12 px: con 20 px mover el lienzo costaba bastante más */
   --mat-shadow: inset 0 1px 0 var(--mat-light), var(--island-shadow);
 }
 
 /* Superficies sin menús colgando: el cristal va en el propio elemento. */
-.app .ws :is(.optionsbar, .toolbar, .statusbar):not(.draw-pop *) {
+.app .ws :is(.optionsbar, .toolbar):not(.draw-pop *) {
   background: var(--mat); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); box-shadow: var(--mat-shadow); }
 .app .ws :is(.sidepanel:not(:has(> .side-section)), .sidepanel > .side-section) {
   background: var(--mat-panel); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
 .app .ws .sidepanel > .side-section { box-shadow: inset 0 1px 0 var(--mat-light), var(--panel-card-shadow); }
 
-/* Barras con menús colgando: el cristal va en una capa propia para que los menús también difuminen lo que hay detrás
-   (un backdrop-filter en la barra impediría que sus menús vieran el lienzo). */
+/* Barras con menús colgando: el cristal va en una capa propia para que sus menús no hereden el desenfoque. */
 .app:not([data-workspace="home"]) > .topbar, .app .photo-menus { isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .app:not([data-workspace="home"]) > .topbar::before, .app .photo-menus::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: var(--mat); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); box-shadow: var(--mat-shadow); }
-.app .menu-pop { background: var(--mat-pop); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
+.app .menu-pop { background: var(--mat-pop); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* Modo Dibujo: sus barras flotantes usan el mismo material. */
-.app :is(.draw-bar, .draw-confirm, .draw-first) { background: var(--mat); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
-.app .draw-pop { background: var(--mat-pop); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
-
-/* En tablet, donde no pasa obra por detrás (resto de modos) los paneles siguen opacos, como hasta ahora. */
+/* En tablet, en el resto de modos los paneles siguen opacos, como hasta ahora. */
 .app[data-input="touch"] .ws:not(.ws-photo, .ws-vector) .sidepanel > .side-section { background: var(--surface-t); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* Espacio de trabajo de Foto y Vector: un solo recuadro opaco que empieza bajo la barra de menús. La obra pasa
-   por debajo de las barras flotantes de dentro y el borde del recuadro la corta: nunca llega a la barra superior,
-   a los menús ni al fondo. */
-:root:not([data-transparency="reduced"]) .app:not([data-draw="true"]) .ws .workarea {
-  position: relative; overflow: hidden; overflow: clip; margin: calc(-1 * var(--sp-1)); padding: var(--sp-1);  /* el visor no cambia de tamaño */
-  background: var(--canvas); border-radius: var(--r-card); box-shadow: var(--island-shadow); }
-:root:not([data-transparency="reduced"]) .app:not([data-draw="true"]) .workarea .viewport {
-  overflow: visible; z-index: 0; border-radius: 0; box-shadow: none; }
-.ws-vector .voverlay { overflow: visible; }
-.app .workarea .optionsbar-slot, .app .workarea .optionsbar { position: relative; z-index: 12; }
-.app:not([data-draw="true"]) .workarea :is(.toolbar, .sidepanel) { position: relative; z-index: 6; }
-
-/* Reducir transparencia (sistema o Apariencia): superficies opacas y el lienzo vuelve a su recuadro. */
+/* Encima del lienzo nada es translúcido: la obra queda en su caja y lo que flota sobre ella es sólido. */
+.app :is(.viewport .statusbar, .draw-bar, .draw-confirm, .draw-first, .draw-pop, .context-bar, .mod-bar:not(.inline)) {
+  background: var(--surface-t); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Reducir transparencia (sistema): superficies opacas. */
 :root[data-transparency="reduced"] { --blur: none; --glass: var(--surface); --glass-strong: var(--surface); }
-:root[data-transparency="reduced"] .app { --mat: var(--surface-t); --mat-panel: var(--surface-t); --mat-pop: var(--surface-t); --mat-filter: none; }
+:root[data-transparency="reduced"] .app { --mat: var(--surface-t); --mat-panel: var(--surface-t); --mat-filter: none; }

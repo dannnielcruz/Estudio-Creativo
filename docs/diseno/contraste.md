@@ -18,42 +18,6 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | --muted                                                   | --surface          | 7.88  | 4.5                         | ✅  |
 | --muted                                                   | --glass sobre --bg | 7.69  | 4.5                         | ✅  |
 | --muted                                                   | --surface2         | 6.79  | 4.5                         | ✅  |
-| --text en cristal sobre lienzo negro                      | --mat              | 10.83 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo negro              | --mat-pop          | 13.78 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo blanco                     | --mat              | 16.62 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo blanco             | --mat-pop          | 16.49 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo rojo                       | --mat              | 12.08 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo rojo               | --mat-pop          | 14.36 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo verde                      | --mat              | 14.97 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo verde              | --mat-pop          | 15.71 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo azul                       | --mat              | 11.24 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo azul               | --mat-pop          | 13.99 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo amarillo                   | --mat              | 16.22 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo amarillo           | --mat-pop          | 16.29 | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo negro                    | --mat              | 6.09  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo negro            | --mat-pop          | 7.75  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo blanco                   | --mat              | 9.35  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo blanco           | --mat-pop          | 9.28  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo rojo                     | --mat              | 6.79  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo rojo             | --mat-pop          | 8.08  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo verde                    | --mat              | 8.42  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo verde            | --mat-pop          | 8.84  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo azul                     | --mat              | 6.32  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo azul             | --mat-pop          | 7.87  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo amarillo                 | --mat              | 9.12  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo amarillo         | --mat-pop          | 9.16  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo negro                     | --mat              | 5.18  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo negro             | --mat-pop          | 6.60  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo blanco                    | --mat              | 7.96  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo blanco            | --mat-pop          | 7.89  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo rojo                      | --mat              | 5.78  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo rojo              | --mat-pop          | 6.88  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo verde                     | --mat              | 7.17  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo verde             | --mat-pop          | 7.52  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo azul                      | --mat              | 5.38  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo azul              | --mat-pop          | 6.69  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo amarillo                  | --mat              | 7.76  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo amarillo          | --mat-pop          | 7.80  | 4.5                         | ✅  |
 | --text sobre menú teñido · foto                           | --glass-strong-t   | 15.02 | 4.5                         | ✅  |
 | --text sobre panel teñido · foto                          | --glass-panel-t    | 15.07 | 4.5                         | ✅  |
 | --text-2 sobre menú teñido · foto                         | --glass-strong-t   | 8.45  | 4.5                         | ✅  |
@@ -186,42 +150,6 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | --muted                                              | --surface          | 7.37  | 4.5                         | ✅  |
 | --muted                                              | --glass sobre --bg | 7.47  | 4.5                         | ✅  |
 | --muted                                              | --surface2         | 6.45  | 4.5                         | ✅  |
-| --text en cristal sobre lienzo negro                 | --mat              | 14.71 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo negro         | --mat-pop          | 13.74 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo blanco                | --mat              | 9.66  | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo blanco        | --mat-pop          | 11.23 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo rojo                  | --mat              | 13.18 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo rojo          | --mat-pop          | 13.09 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo verde                 | --mat              | 10.72 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo verde         | --mat-pop          | 11.85 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo azul                  | --mat              | 14.20 | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo azul          | --mat-pop          | 13.54 | 4.5                         | ✅  |
-| --text en cristal sobre lienzo amarillo              | --mat              | 9.89  | 4.5                         | ✅  |
-| --text en menú de cristal sobre lienzo amarillo      | --mat-pop          | 11.36 | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo negro               | --mat              | 10.00 | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo negro       | --mat-pop          | 9.34  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo blanco              | --mat              | 6.56  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo blanco      | --mat-pop          | 7.63  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo rojo                | --mat              | 8.96  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo rojo        | --mat-pop          | 8.90  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo verde               | --mat              | 7.29  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo verde       | --mat-pop          | 8.06  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo azul                | --mat              | 9.65  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo azul        | --mat-pop          | 9.20  | 4.5                         | ✅  |
-| --text-2 en cristal sobre lienzo amarillo            | --mat              | 6.72  | 4.5                         | ✅  |
-| --text-2 en menú de cristal sobre lienzo amarillo    | --mat-pop          | 7.73  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo negro                | --mat              | 7.45  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo negro        | --mat-pop          | 6.96  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo blanco               | --mat              | 4.89  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo blanco       | --mat-pop          | 5.69  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo rojo                 | --mat              | 6.68  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo rojo         | --mat-pop          | 6.63  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo verde                | --mat              | 5.43  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo verde        | --mat-pop          | 6.00  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo azul                 | --mat              | 7.19  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo azul         | --mat-pop          | 6.86  | 4.5                         | ✅  |
-| --muted en cristal sobre lienzo amarillo             | --mat              | 5.01  | 4.5                         | ✅  |
-| --muted en menú de cristal sobre lienzo amarillo     | --mat-pop          | 5.76  | 4.5                         | ✅  |
 | --text sobre menú teñido · foto                      | --glass-strong-t   | 12.11 | 4.5                         | ✅  |
 | --text sobre panel teñido · foto                     | --glass-panel-t    | 13.46 | 4.5                         | ✅  |
 | --text-2 sobre menú teñido · foto                    | --glass-strong-t   | 8.23  | 4.5                         | ✅  |

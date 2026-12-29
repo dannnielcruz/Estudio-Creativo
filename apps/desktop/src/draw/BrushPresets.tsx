@@ -4,8 +4,27 @@ import { presetOf, useImportedBrushes } from "./abrBrushes";
 import { androidApp, pickFiles } from "../platform";
 import { applyTexture, stampTip, sweep, wetEdge } from "./brushEngine";
 import { useApp } from "../store";
+import { createWetStroke } from "./wet";
 
 const W = 120, H = 34;
+
+/** Muestra de un pincel húmedo: pintada con el propio motor, sobre un lienzo vacío. */
+function wetSample(g: CanvasRenderingContext2D, kind: "water" | "oil", css: string) {
+  const w = W * 2, h = H * 2;
+  const rgb = css.match(/\d+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+  const hex = "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+  const stroke = createWetStroke(kind, { width: w, height: h, read: (_x, _y, rw, rh) => new Uint8ClampedArray(rw * rh * 4), color: hex, opacity: 90, mix: 55, layer: "muestra" });
+  let from = { x: 20, y: h / 2 };
+  for (let i = 1; i <= 24; i++) {
+    const t = i / 24, to = { x: 20 + t * (w - 40), y: h / 2 + Math.sin(t * Math.PI * 2) * 14 };
+    stroke.segment(0, from, to, 26, 0.75);
+    from = to;
+  }
+  stroke.finish();
+  const img = g.createImageData(w, h);
+  stroke.read(0, 0, w, h, img.data);
+  g.putImageData(img, 0, 0);
+}
 
 /** Trazo de muestra: una onda con la dureza, opacidad y presión del preajuste, a escala. */
 export function Sample({ preset }: { preset: BrushPreset }) {
@@ -21,6 +40,7 @@ export function Sample({ preset }: { preset: BrushPreset }) {
     const soft = (1 - o.brushHardness / 100) * size * 0.45;
     // La sombra desenfocada dibuja el borde suave (el punto real queda fuera del lienzo).
     const hard = o.brushHardness;
+    if (o.brushWet !== "none") { wetSample(g, o.brushWet, color); return; }
     const swept = o.brushTip === "square" || o.brushTip === "bristle" ? o.brushTip : null;
     let prev: { x: number; y: number; nx: number; ny: number } | null = null, prevSize = 0;
     for (let i = 0, n = Math.round(90 * Math.min(1, 12 / o.brushSpacing)); i <= n; i++) {
@@ -55,7 +75,7 @@ const isActive = (p: BrushPreset, o: ReturnType<typeof useApp.getState>["options
 export function activePreset(o: ReturnType<typeof useApp.getState>["options"]): BrushPreset | undefined {
   const all = [...BRUSH_PRESETS, ...useImportedBrushes.getState().brushes.map(presetOf)];
   return all.find((p) => isActive(p, o))
-    ?? all.find((p) => Object.entries(p.opts).every(([k, v]) => k === "brushSize" || k === "brushOpacity" || o[k as keyof BrushPreset["opts"]] === v));
+    ?? all.find((p) => Object.entries(p.opts).every(([k, v]) => k === "brushSize" || k === "brushOpacity" || k === "brushMix" || o[k as keyof BrushPreset["opts"]] === v));
 }
 
 const FAVS = "estudio.draw.favs";

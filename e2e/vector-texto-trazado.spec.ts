@@ -13,8 +13,6 @@ const addText = (page: Page, extra: Record<string, unknown>) =>
         text: "Año Ágil\nsegunda línea",
         fontSize: 90,
         color: "#101010",
-        // La Inter que viaja con la app: la comparación no depende de las fuentes instaladas en la máquina.
-        fontFamily: "Inter Variable",
         ...(extra as object),
       });
       st.useApp.getState().commit("Texto", (d: any) => D.addLayer(d, layer, null));
@@ -58,13 +56,6 @@ for (const [name, url] of [
     await page.goto(url);
     await page.waitForFunction(() => !!(window as any).__studio);
     await createFromHome(page, "Vector");
-    // La app solo registra la redonda de «Inter Variable»; sin la cursiva el lienzo la inclinaría a mano.
-    await page.evaluate(async () => {
-      const face = new FontFace("Inter Variable", "url(/node_modules/@fontsource/inter/files/inter-latin-400-italic.woff)", {
-        style: "italic",
-      });
-      document.fonts.add(await face.load());
-    });
     for (const [i, extra] of [
       {},
       { bold: true, align: "center", letterSpacing: 6, rotation: 12 },

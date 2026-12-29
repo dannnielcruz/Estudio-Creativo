@@ -66,3 +66,4 @@ export * from "./subject";
 export * from "./reel";
 export * from "./voice";
 export * from "./snap";
+export * from "./interfont";

@@ -1,3 +1,4 @@
+import { APP_INTER } from "../interfont";
 import { addNode, createUiData, newUiNode, updateNode } from "./model";
 import { addVariant, instantiate, makeComponent, setInstanceVariant, setOverride } from "./components";
 import { addColorStyle, addEffectStyle, addTextStyle, applyStyle, syncBrandStyles } from "./styles";
@@ -15,9 +16,9 @@ export function buildDemoUi(base = "#6d5efc"): UiData {
   const brand = Object.values(ui.styles.colors).sort((a, b) => (a.source!.index - b.source!.index));
   const primary = brand[2], accent = brand[4];
   const P = primary.value as string, A = accent.value as string;
-  const title = addTextStyle(ui, "Título", { fontFamily: "Inter, system-ui, sans-serif", fontSize: 30, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.4 }); ui = title.ui;
-  const body = addTextStyle(ui, "Cuerpo", { fontFamily: "Inter, system-ui, sans-serif", fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0 }); ui = body.ui;
-  const label = addTextStyle(ui, "Etiqueta", { fontFamily: "Inter, system-ui, sans-serif", fontSize: 15, fontWeight: 600, lineHeight: 1.2, letterSpacing: 0 }); ui = label.ui;
+  const title = addTextStyle(ui, "Título", { fontFamily: APP_INTER, fontSize: 30, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.4 }); ui = title.ui;
+  const body = addTextStyle(ui, "Cuerpo", { fontFamily: APP_INTER, fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0 }); ui = body.ui;
+  const label = addTextStyle(ui, "Etiqueta", { fontFamily: APP_INTER, fontSize: 15, fontWeight: 600, lineHeight: 1.2, letterSpacing: 0 }); ui = label.ui;
   const soft = addEffectStyle(ui, "Sombra suave", [{ kind: "shadow", x: 0, y: 8, blur: 24, spread: 0, color: "#1a1b2a22" }]); ui = soft.ui;
   const ink = addColorStyle(ui, "Texto / Principal", "#191b24"); ui = ink.ui;
   const muted = addColorStyle(ui, "Texto / Suave", "#6b7185"); ui = muted.ui;

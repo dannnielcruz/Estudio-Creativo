@@ -1,3 +1,4 @@
+import { APP_INTER } from "../interfont";
 import { uid } from "../ids";
 import type { Asset, StudioDocument } from "../types";
 
@@ -19,7 +20,7 @@ export interface BrandKit { name: string; colors: BrandColor[]; fonts: BrandFont
 
 /** Pilas de fuentes seguras (no se incrustan archivos de fuente: ver límites en docs/contenido.md). */
 export const FONT_CHOICES: { label: string; value: string }[] = [
-  { label: "Moderna (Inter)", value: "Inter, system-ui, sans-serif" },
+  { label: "Moderna (Inter)", value: APP_INTER },
   { label: "Clásica con serifa (Georgia)", value: "Georgia, 'Times New Roman', serif" },
   { label: "Neutra (Helvetica/Arial)", value: "'Helvetica Neue', Arial, sans-serif" },
   { label: "Humanista (Trebuchet)", value: "'Trebuchet MS', 'Segoe UI', sans-serif" },

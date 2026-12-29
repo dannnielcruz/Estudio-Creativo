@@ -374,3 +374,6 @@ label.opt { min-height:var(--hit-min); }
 :root[data-theme="dark"] :is(input[type="date"],input[type="time"]) { color-scheme:dark; }
 .update-lock { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:var(--sp-4); background:var(--glass-strong); backdrop-filter:var(--blur); color:var(--text); text-align:center; }
 .update-lock div { display:flex; flex-direction:column; gap:var(--sp-2); font-size:var(--fs-md); }
+.grad-size { display:flex; flex-direction:column; gap:var(--sp-2); }
+.grad-size .row { align-items:center; }
+.grad-size input[type="range"] { flex:1; min-width:0; }

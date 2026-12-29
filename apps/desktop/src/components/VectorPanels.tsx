@@ -1,6 +1,8 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { useTouch } from "../touch/touchStore";
+import { canPinPanels } from "../touch/PanelPin";
 import { NumberInput } from "./NumberInput";
-import { BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
+import { GRADIENT_SCALE, BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
 import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
@@ -81,6 +83,8 @@ const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "d
 function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
 }) {
+  // El tamaño del degradado se edita en la tablet (táctil o DeX); en Mac y Windows solo se respeta.
+  const tablet = useTouch((s) => canPinPanels(s.isTouch));
   const pat = paint && typeof paint !== "string" && paint.type === "pattern" ? paint : null;
   const mode = paint === null ? "none" : pat ? "pattern" : isGradient(paint) ? "gradient" : "solid";
   const g = isGradient(paint) ? paint : null;
@@ -127,6 +131,7 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
             </select>
             {g.type !== "radial" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
           </div>
+          {tablet && g.type !== "conic" && <GradientSize value={g.scale ?? 1} onChange={(scale, live) => setG({ scale }, live)} onDone={onDone} />}
           {g.stops.map((s, i) => {
             const { alpha } = colorAlpha(s.color);
             const stop = (patch: Partial<Gradient["stops"][number]>) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
@@ -155,6 +160,22 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
 }
 
 const PATTERN_LABELS: Record<PatternKind, string> = { dots: "Puntos", stripes: "Rayas", grid: "Cuadrícula", checker: "Ajedrez", zigzag: "Zigzag", diamonds: "Rombos" };
+
+/** Deslizador grueso y botones de 1 % para ajustar fino con el dedo o el S Pen; cada ajuste es un solo paso de deshacer. */
+function GradientSize({ value, onChange, onDone }: { value: number; onChange(scale: number, live: boolean): void; onDone(): void }) {
+  const pct = Math.round(value * 100), min = GRADIENT_SCALE.min * 100, max = GRADIENT_SCALE.max * 100;
+  const to = (v: number) => Math.min(max, Math.max(min, v)) / 100;
+  return (
+    <div className="grad-size" data-testid="grad-size">
+      <div className="row"><span>Tamaño</span><NumberInput min={min} max={max} value={pct} onValue={(v) => onChange(to(v), true)} onBlur={onDone} aria-label="Tamaño del degradado en %" /><b>%</b></div>
+      <div className="row">
+        <button className="icon-btn" aria-label="Reducir tamaño del degradado 1 %" disabled={pct <= min} onClick={() => onChange(to(pct - 1), false)}>−</button>
+        <input type="range" min={min} max={max} value={pct} onChange={(e) => onChange(to(+e.target.value), true)} onPointerUp={onDone} onKeyUp={onDone} aria-label="Tamaño del degradado" />
+        <button className="icon-btn" aria-label="Aumentar tamaño del degradado 1 %" disabled={pct >= max} onClick={() => onChange(to(pct + 1), false)}>+</button>
+      </div>
+    </div>
+  );
+}
 
 function gradCss(g: Gradient): string {
   const stops = [...g.stops].sort((a, b) => a.offset - b.offset).map((s) => `${s.color} ${Math.round(s.offset * 100)}%`).join(", ");

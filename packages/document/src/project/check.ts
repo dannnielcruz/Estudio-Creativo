@@ -1,6 +1,6 @@
 import { normalizeSetup } from "../setup";
 import { normalizeVoiceData } from "../voice/project";
-import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { GRADIENT_SCALE, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -115,7 +115,7 @@ function readPaint(raw: unknown, path: string): Paint | null {
     return { offset: num(so, "offset", `${path}.stops[${i}]`, undefined, 0, 1), color: str(so, "color", `${path}.stops[${i}]`, undefined, 200) };
   });
   if (!stops.length) bad(path, "no tiene paradas de color");
-  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial", "conic"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops };
+  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial", "conic"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops, ...(o.scale === undefined ? {} : { scale: num(o, "scale", path, 1, GRADIENT_SCALE.min, GRADIENT_SCALE.max) }) };
   return g;
 }
 

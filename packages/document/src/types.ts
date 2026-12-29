@@ -151,7 +151,11 @@ export interface Gradient {
   /** grados, 0 = de izquierda a derecha (lineal); en el cónico, dónde empieza el giro (0 = a la derecha, sentido horario) */
   angle: number;
   stops: GradientStop[];
+  /** Tamaño (largo del lineal o radio del radial) respecto a la caja de la forma: 1 = justo la forma. Sin efecto en el cónico. */
+  scale?: number;
 }
+/** Límites de `Gradient.scale`. */
+export const GRADIENT_SCALE = { min: 0.1, max: 4 };
 /** Motivos de relleno repetidos (ADR 0043). */
 export type PatternKind = "dots" | "stripes" | "grid" | "checker" | "zigzag" | "diamonds";
 export const PATTERN_KINDS: PatternKind[] = ["dots", "stripes", "grid", "checker", "zigzag", "diamonds"];

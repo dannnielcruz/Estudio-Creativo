@@ -24,7 +24,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
+export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "magLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -386,7 +386,7 @@ export const useApp = create<AppState>((set, get) => {
         } else if (isRawFile(file)) {
           (await import("./rawImport")).useRaw.getState().ask(file);
         } else if (/\.(pdf|ai)$/i.test(file.name) || file.type === "application/pdf") {
-          await (await import("./pdfImport")).openPdfFile(file);
+          (await import("./pdfImport")).usePdfChoice.setState({ file });
         } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
           await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {

@@ -3,7 +3,7 @@ import { useSidewaysWheel } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nominalFps,
-  PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
+  CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
   type Composition, type KeyRef, type Keyframe, type Layer, type PropId, type StudioDocument,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -106,6 +106,40 @@ export function MotionTimeline() {
   };
 
   const rows: React.ReactNode[] = [];
+  // La cámara, si existe, es la primera fila: sin ojo ni duración.
+  if (comp.anims[CAMERA_ID]) {
+    const a = comp.anims[CAMERA_ID];
+    const times = Array.from(new Set(Object.values(a.tracks).flatMap((tr) => tr?.map((k) => k.t) ?? [])));
+    rows.push(
+      <div key={CAMERA_ID} className="mt-row layer" style={{ height: rowH }} data-testid="camera-row">
+        <div className="mt-label">
+          <button className={"mt-twirl" + (expanded[CAMERA_ID] ? " open" : "")} aria-label={expanded[CAMERA_ID] ? "Plegar" : "Desplegar"} aria-expanded={!!expanded[CAMERA_ID]} onClick={() => mo().toggleExpanded(CAMERA_ID)}><Icon name="chevron" size={13} /></button>
+          <span className="mt-name">Cámara</span>
+        </div>
+        <div className="mt-track" style={{ width: trackW }}>{times.map((tt) => <i key={tt} className="kf-sum" style={{ left: tt * pps }} />)}</div>
+      </div>,
+    );
+    if (expanded[CAMERA_ID]) {
+      for (const p of CAMERA_PROPS) {
+        const tr = a.tracks[p] ?? []; const animated = tr.length > 0;
+        const onKey = tr.some((k) => Math.abs(k.t - t) < 0.5 / comp.fps);
+        rows.push(
+          <div key={CAMERA_ID + p} className="mt-row prop" style={{ height: rowH }}>
+            <div className="mt-label sub">
+              <button className={"mo-watch" + (animated ? " on" : "")} title={animated ? "Quitar animación" : "Animar"} aria-pressed={animated} onClick={() => useApp.getState().commit("Animar cámara", (d) => toggleAnimated(d, null, CAMERA_ID, p, t))}><Icon name="stopwatch" size={14} /></button>
+              <button className="mt-propname" onClick={() => mo().setGraphProp({ layerId: CAMERA_ID, prop: p })}>{CAMERA_LABELS[p]}</button>
+              <NumField value={numAt(a, p, t)} width={58} step={PROPS[p].step} min={PROPS[p].min} max={PROPS[p].max} decimals={p === "rotation" ? 1 : 0} onCommit={(v) => setProps(CAMERA_ID, [[p, v]], "Cámara")} />
+              <button className={"mo-keybtn" + (onKey ? " on" : "")} disabled={!animated} title={onKey ? "Quitar fotograma" : "Agregar fotograma en el cabezal"} onClick={() => useApp.getState().commit("Fotograma", (d) => toggleKeyframe(d, null, CAMERA_ID, p, t))}><i /></button>
+            </div>
+            <div className="mt-track" style={{ width: trackW }}>
+              {tr.map((k) => <KfDot key={k.id} k={k} left={k.t * pps} selected={sel.some((r) => r.id === k.id)}
+                onDown={(e) => startKeyDrag(e, { layerId: CAMERA_ID, prop: p, id: k.id })} onJump={() => mo().setT(k.t)} />)}
+            </div>
+          </div>,
+        );
+      }
+    }
+  }
   const layers = doc.layers.slice().reverse();
   for (const l of layers) {
     const a = comp.anims[l.id]; const open = !!expanded[l.id]; const isActive = l.id === activeId;
@@ -206,7 +240,7 @@ function MotionGraph({ doc, comp }: { doc: StudioDocument; comp: Composition }) 
     const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el);
     setSize({ w: el.clientWidth, h: el.clientHeight }); return () => ro.disconnect();
   }, []);
-  const layer = doc.layers.find((l) => l.id === (gp?.layerId ?? activeId));
+  const layer = gp?.layerId === CAMERA_ID && comp.anims[CAMERA_ID] ? { id: CAMERA_ID, name: "Cámara" } : doc.layers.find((l) => l.id === (gp?.layerId ?? activeId));
   const a = layer ? comp.anims[layer.id] : undefined;
   const animated = (Object.keys(a?.tracks ?? {}) as PropId[]).filter((p) => p !== "color" && (a!.tracks[p]?.length ?? 0) > 0);
   const prop: PropId | null = gp && gp.layerId === layer?.id && animated.includes(gp.prop) ? gp.prop : animated[0] ?? null;

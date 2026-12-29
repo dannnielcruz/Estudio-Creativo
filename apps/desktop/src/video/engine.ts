@@ -8,17 +8,18 @@ import { developInto } from "../develop";
 import { buildFxChain, fxChains, type FxChain } from "./audioFx";
 import { createCanvas } from "../render";
 import { imageFor, loadImageFor, mediaUrl } from "./mediaStore";
+import { previewUrl } from "./proxyStore";
 
 /** Un elemento <video>/<audio> por clip, creado cuando hace falta y liberado cuando deja de usarse. */
 interface PoolEntry { el: HTMLVideoElement | HTMLAudioElement; url: string; used: number; gain?: GainNode; fx?: FxChain }
 
 export class MediaPool {
   private map = new Map<string, PoolEntry>();
-  constructor(private audioCtx: () => AudioContext | null) {}
+  constructor(private audioCtx: () => AudioContext | null, private urlFor: (mediaId: string) => string | null = mediaUrl) {}
 
   get(clip: VClip, project: VideoProject): PoolEntry | null {
     const m = project.media[clip.mediaId ?? ""]; if (!m || m.kind === "image") return null;
-    const url = mediaUrl(m.id); if (!url) return null;
+    const url = this.urlFor(m.id); if (!url) return null;
     let e = this.map.get(clip.id);
     if (e && e.url !== url) { this.drop(clip.id); e = undefined; }
     if (!e) {
@@ -240,7 +241,7 @@ export class Player {
   private canvas: HTMLCanvasElement | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
   private audio: AudioContext | null = null;
-  readonly pool = new MediaPool(() => this.audio);
+  readonly pool = new MediaPool(() => this.audio, previewUrl);
   private remap = new RemapAudio(() => this.audio);
   time = 0; playing = false; rate = 1; direction: 1 | -1 = 1;
   private raf = 0; private wallStart = 0; private tStart = 0; private token = 0; private busy = false;
@@ -275,7 +276,12 @@ export class Player {
     const items = frameAt(p, t).filter((i) => i.clip.id === clipId);
     if (!items.length) return null;
     const c = document.createElement("canvas"); c.width = w; c.height = h;
-    drawFrame(c.getContext("2d")!, p, projW, t, this.drawSrc, items);
+    // Con proxies la vista es de baja resolución: la captura sale siempre del original.
+    const full = new MediaPool(() => null); const it = items[0];
+    const e = it.clip.kind === "media" ? full.get(it.clip, p) : null;
+    if (e) await seekElement(e.el, it.sourceTime);
+    drawFrame(c.getContext("2d")!, p, projW, t, { video: (clip) => (full.entry(clip.id)?.el as HTMLVideoElement) ?? null, image: this.drawSrc.image }, items);
+    full.dispose();
     return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
   }
 

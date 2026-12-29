@@ -12,6 +12,8 @@ import { addTitle, addToTimeline, insertAtPlayhead, deleteMedia, importFiles, pl
 import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 import { PanelPin } from "../touch/PanelPin";
+import { MulticamDialog } from "./Multicam";
+import { ensureProxies, setProxies, useProxies } from "./proxyStore";
 
 const TABS: { id: VideoPanel; label: string; icon: string }[] = [
   { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" }, { id: "stickers", label: "Stickers", icon: "sticker" }, { id: "voice", label: "Guion", icon: "mic" },
@@ -38,6 +40,7 @@ export function LeftPanel() {
 
 function MediaCard({ item }: { item: MediaItem }) {
   const present = hasMedia(item.id);
+  const proxy = useProxies((s) => (!s.on ? "" : s.working[item.id] !== undefined ? `Proxy ${Math.round(s.working[item.id] * 100)} %` : s.ready[item.id] ? "Proxy" : ""));
   const reconnect = async () => { const f = (await pickFiles(item.kind + "/*,.mkv,.mov"))[0]; if (f) { await relinkMedia(item, f); useApp.getState().toast("Archivo reconectado"); } };
   return (
     <div className={"media-card" + (present ? "" : " missing")} draggable={present} data-testid="media-card"
@@ -46,6 +49,7 @@ function MediaCard({ item }: { item: MediaItem }) {
       <div className="mc-thumb" style={item.thumb ? { backgroundImage: `url(${item.thumb})` } : undefined}>
         {!item.thumb && <Icon name={item.kind === "audio" ? "music" : "film"} size={26} />}
         <span className="mc-dur">{item.kind === "image" ? "Imagen" : formatDuration(item.duration)}</span>
+        {proxy && <span className="mc-proxy" data-testid="proxy-badge">{proxy}</span>}
         {item.kind === "video" && !item.hasAudio && <span className="mc-mute" title="Sin audio"><Icon name="mute" size={11} /></span>}
       </div>
       <div className="mc-name" title={item.name}>{item.name}</div>
@@ -66,6 +70,10 @@ function MediaBin() {
   const items = Object.values(getVideo(doc).media);
   const [over, setOver] = useState(false);
   const absent = items.filter((m) => !hasMedia(m.id));
+  const [multicam, setMulticam] = useState(false);
+  const proxiesOn = useProxies((s) => s.on);
+  const ids = items.map((m) => m.id).join();
+  useEffect(() => { ensureProxies(items); }, [ids, proxiesOn, absent.length]);
   const relinkBatch = async (dir: boolean) => {
     const files = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true, dir);
     if (!files.length) return;
@@ -78,6 +86,13 @@ function MediaBin() {
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
       <button className="btn primary wide" onClick={pick} data-testid="import"><Icon name="upload" size={16} /> Importar medios</button>
+      {items.filter((m) => m.kind === "video").length > 1 && <button className="btn wide" onClick={() => setMulticam(true)} data-testid="multicam-open"><Icon name="film" size={15} /> Crear multicámara…</button>}
+      {multicam && <MulticamDialog items={items} close={() => setMulticam(false)} />}
+      {items.some((m) => m.kind === "video") && (
+        <label className="vid-proxies" title="Copias pequeñas solo para ver y editar con fluidez. Al exportar se usan los originales.">
+          <input type="checkbox" data-testid="proxies-on" checked={proxiesOn} onChange={(e) => setProxies(e.target.checked)} /> Usar proxies (vista más ligera)
+        </label>
+      )}
       {absent.length > 0 && (
         <div className="relink-banner" role="status" data-testid="relink-banner">
           <b>Faltan {absent.length} archivo{absent.length > 1 ? "s" : ""} de medios</b>

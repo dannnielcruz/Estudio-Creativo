@@ -1,4 +1,5 @@
 import { FILTERS } from "@estudio/document";
+import { toggleQuickMask } from "../../quickMask";
 import { useApp } from "../../store";
 import { useAi } from "../../ai/aiStore";
 import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleAlphaLock, toggleClip, toggleMask, toggleReference } from "../../maskOps";
@@ -68,6 +69,7 @@ defineCommands(<Command[]>[
   { id: "capa.nueva", title: "Nueva capa de pintura", group: "Capa", ...base, keywords: "new layer capa vacia en blanco", run: () => { useApp.getState().addPaintLayer(); } },
   { id: "seleccion.todo", title: "Seleccionar todo", group: "Selección", ...base, shortcut: "Ctrl/⌘ A", keywords: "select all", run: () => { const d = useApp.getState().doc!; useApp.getState().setSelection({ x: 0, y: 0, width: d.width, height: d.height }); } },
   { id: "seleccion.ninguna", title: "Deseleccionar", group: "Selección", ...base, shortcut: "Ctrl/⌘ D", keywords: "deselect quitar seleccion", run: () => useApp.getState().setSelection(null) },
+  { id: "seleccion.mascara-rapida", title: "Máscara rápida", hint: "Pinta la selección con el pincel", group: "Selección", ...base, shortcut: "⇧Q", keywords: "quick mask mascara rapida pintar seleccion velo rojo", run: () => toggleQuickMask() },
   { id: "seleccion.invertir", title: "Invertir selección", group: "Selección", ...base, keywords: "inverse select seleccionar lo contrario fondo", run: () => invertSelection() },
   { id: "seleccion.ampliar", title: "Ampliar selección…", group: "Selección", ...base, keywords: "grow expand agrandar", run: pd("selGrow") },
   { id: "seleccion.contraer", title: "Contraer selección…", group: "Selección", ...base, keywords: "shrink contract achicar reducir", run: pd("selShrink") },

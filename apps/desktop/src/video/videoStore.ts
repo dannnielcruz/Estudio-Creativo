@@ -1,13 +1,13 @@
 import { create } from "zustand";
 import {
-  addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
+  angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
   editClip, freezeFrame, setClipReverse, setClipCurve, type TimeCurve, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { Player } from "./engine";
-import { importMediaFile, kindOfFile } from "./mediaStore";
+import { PEAKS_PER_SEC, ensurePeaks, importMediaFile, kindOfFile, peaksFor } from "./mediaStore";
 import { withTask } from "../busy";
 
 export type VideoTool = "select" | "razor";
@@ -272,3 +272,45 @@ async function runStabilize(clipId: string, onProgress: (v: number) => void): Pr
   } finally { stabState.running = null; }
 }
 export const cancelStabilize = () => stabState.running?.abort.abort();
+
+// ---------- Multicámara ----------
+
+/** El clip multicámara que se ve en `t` (el de la pista más alta). */
+export function multicamAt(t: number): VClip | null {
+  const v = video();
+  for (let i = v.tracks.length - 1; i >= 0; i--) {
+    const track = v.tracks[i]; if (track.kind !== "video" || track.hidden) continue;
+    const clip = track.clips.find((c) => c.multicam && c.start <= t + 1e-4 && clipEnd(c) > t);
+    if (clip) return clip;
+  }
+  return null;
+}
+
+export function switchCamera(angle: number) {
+  const t = player.time; const clip = multicamAt(t);
+  if (!clip || angle === clip.multicam!.active || !clip.multicam!.angles[angle]) return false;
+  const r = switchAngle(video(), clip.id, t, angle);
+  app().commit("Cambiar de cámara", (d) => updateVideo(d, () => r.video));
+  select([r.clipId]);
+  // En marcha no se busca de nuevo: el reproductor toma el clip nuevo en el siguiente cuadro.
+  if (!player.playing) setTimeout(() => player.refresh(), 0);
+  return true;
+}
+
+export async function createMulticamFrom(mediaIds: string[], bySound: boolean) {
+  const v = video(); const items = mediaIds.map((id) => v.media[id]).filter(Boolean);
+  if (items.length < 2) return;
+  let lags = items.map(() => 0);
+  if (bySound) {
+    await Promise.all(items.map((m) => ensurePeaks(m)));
+    const ref = peaksFor(items[0].id);
+    const found = items.map((m, i) => (i && ref && peaksFor(m.id) ? syncLag(ref, peaksFor(m.id)!, PEAKS_PER_SEC * 600) / PEAKS_PER_SEC : 0));
+    if (found.every((l, i) => !i || l === 0)) app().toast("No se halló sonido en común: las cámaras quedan alineadas por el inicio.", "info");
+    lags = found;
+  }
+  const offsets = angleOffsets(lags);
+  const r = createMulticam(video(), items.map((m, i) => ({ mediaId: m.id, offset: offsets[i] })), player.time);
+  if (!r.clipId) { app().toast("Las cámaras no coinciden en ningún momento.", "error"); return; }
+  edit("Crear multicámara", () => r.video);
+  select([r.clipId]);
+}

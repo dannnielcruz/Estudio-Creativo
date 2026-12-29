@@ -36,6 +36,7 @@ const PHOTO: Record<string, TouchMod[]> = {
   lasso: [add, subtract],
   wand: [add, subtract],
   polyLasso: [add, subtract],
+  magLasso: [add, subtract],
   quickSelect: [add, subtract],
   shape: [ratio, center],
   clone: [m("source", "Elegir origen", { alt: true, once: true })],

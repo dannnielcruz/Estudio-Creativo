@@ -1,4 +1,7 @@
-import { patchByRid, uiStyled } from "@estudio/document";
+import { useState } from "react";
+import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "../TypographyPanel";
+import { useUiText } from "../../uiStore";
+import { patchByRid, uiStyled, styleRange, type TextRun } from "@estudio/document";
 import { StyledTextarea } from "../StyledTextarea";
 import { FontSelect } from "../FontSelect";
 import { previewText } from "../../textPreview";
@@ -439,12 +442,24 @@ const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "ui-monospace, Menlo, 
 function TextSection() {
   const c = useCtx(); const n = c.cur!.node; const linked = !!n.styles.text; const live = (p: Partial<UiNode>) => patchLive(p);
   const { live: lv } = useLive("Texto");
+  const [panelSel, setPanelSel] = useState<Caret>(null);
+  const canvas = useUiText((s) => (s.rid === c.cur!.id && s.draft ? s : null));
+  const styled = canvas?.draft ?? uiStyled(n);
+  const at = canvas ? canvas.sel : panelSel;
+  const caret: Caret = at && { start: Math.min(at.start, styled.text.length), end: Math.min(at.end, styled.text.length) };
+  const sel = caret ?? { start: 0, end: 0 };
+  const setRuns = (runs: TextRun[] | undefined) => (canvas ? canvas.setRuns(runs) : commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] })));
+  const whole = ({ align, weight, bold: _b, ...rest }: TextPatch) => { canvas?.flush(); patchSelection({
+    ...rest, ...(align ? { textAlign: align } : {}),
+    // El grosor de todo el nodo es su «Peso», que va de 300 a 800.
+    ...(weight ? { fontWeight: Math.min(800, Math.max(300, weight)) as UiNode["fontWeight"] } : {}),
+  }, "Tipografía"); };
   return (
     <Section title="Texto">
-      <StyledTextarea key={c.cur!.id} rows={2} value={uiStyled(n)} previewId={c.cur!.id} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
+      <StyledTextarea key={c.cur!.id} rows={2} value={styled} previewId={c.cur!.id} onSel={setPanelSel} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
         onRuns={(runs) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] }))} />
       <StylePicker kind="text" />
-      <div className="opt">Fuente<FontSelect label="Fuente" testId="ui-font" value={n.fontFamily} extra={FONTS} disabled={linked} onChange={(fontFamily) => patchSelection({ fontFamily }, "Fuente")}
+      <div className="opt">Fuente<FontSelect label="Fuente" testId="ui-font" value={n.fontFamily} extra={FONTS} disabled={linked} onChange={(fontFamily) => { canvas?.flush(); patchSelection({ fontFamily }, "Fuente"); }}
         onPreview={(css) => previewText(useUi.getState().sel, css ? { fontFamily: css } : null)} /></div>
       <div className="grid2">
         <NumField label="Tamaño" value={n.fontSize} min={4} disabled={linked} onLive={(v) => live({ fontSize: v })} testid="font-size" />
@@ -453,7 +468,9 @@ function TextSection() {
         <NumField label="Interlín." value={n.lineHeight} step={0.1} min={0.5} disabled={linked} onLive={(v) => live({ lineHeight: v })} />
         <NumField label="Espaciado" value={n.letterSpacing} step={0.1} disabled={linked} onLive={(v) => live({ letterSpacing: v })} />
       </div>
-      <Seg value={n.textAlign} options={[{ id: "left", label: "Izq." }, { id: "center", label: "Centro" }, { id: "right", label: "Der." }]} onChange={(v) => patchSelection({ textAlign: v }, "Alinear texto")} />
+      <div {...keepCaret}><Seg value={paragraphValue(styled, caret).align ?? "left"} options={[{ id: "left", label: "Izq." }, { id: "center", label: "Centro" }, { id: "right", label: "Der." }]} onChange={(v) => applyParagraph(styled, caret, { align: v, justify: "none" }, setRuns, whole)} /></div>
+      <TypographyPanel value={styled} sel={sel} caret={caret} onRuns={setRuns} box={n.sizeW !== "hug"} underline onWhole={whole}
+        onRange={(patch) => setRuns(styleRange(styled, sel.start, sel.end, patch))} />
     </Section>
   );
 }

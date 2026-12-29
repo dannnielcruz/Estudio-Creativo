@@ -84,3 +84,5 @@ export * from "./livewire";
 export * from "./pdfimport";
 export * from "./particles";
 export * from "./multicam";
+export * from "./typography";
+export * from "./hyphenate";

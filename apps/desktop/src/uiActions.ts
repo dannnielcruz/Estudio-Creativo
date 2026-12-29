@@ -9,13 +9,15 @@ import { useUi } from "./uiStore";
 import { loadImage } from "./render";
 import { readFileAsDataURL, saveFile } from "./platform";
 import { encodeCanvas } from "./encodeImage";
+import { otFamily } from "./otFonts";
 
 // ---------- Texto real del navegador ----------
 
 let ctx: CanvasRenderingContext2D | null = null;
 const widthFn = (s: string, n: TextSpec) => {
   ctx ??= document.createElement("canvas").getContext("2d")!;
-  setFont(ctx, `${n.fontWeight} ${n.fontSize}px ${n.fontFamily}`);
+  setFont(ctx, `${n.italic ? "italic " : ""}${n.fontWeight} ${n.fontSize}px ${otFamily(n.fontFamily, n.features ?? "", n.fontWeight >= 600, !!n.italic)}`);
+  ctx.fontKerning = n.kerning === false ? "none" : "auto";
   return ctx.measureText(s).width + s.length * n.letterSpacing;
 };
 export const measurer: Measurer = createMeasurer(widthFn);

@@ -141,14 +141,21 @@ test.describe("con el dedo en la tablet", () => {
 });
 
 /** Huella del lienzo, para saber si lo pintado cambió. */
-const painted = (page: Page) => page.locator(".viewport canvas").first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+const painted = (page: Page) =>
+  page
+    .locator(".viewport canvas")
+    .first()
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
 const history = (page: Page) => st(page, (s) => `${s.histIndex}/${s.histLabels.length}`);
 
 for (const mode of ["escribiendo", "con la capa elegida", "solo unas letras"] as const) {
   test(`al recorrer la lista, el texto muestra la fuente bajo el puntero sin aplicarla (${mode})`, async ({ page }) => {
     const errors = await boot(page);
     await write(page, (x, y) => page.mouse.click(x, y));
-    if (mode === "con la capa elegida") { await page.keyboard.press("Escape"); await page.keyboard.press("t"); }
+    if (mode === "con la capa elegida") {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("t");
+    }
     if (mode === "solo unas letras") await input(page).evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 3));
     const before = await layer(page);
     const doc0 = await st(page, (s) => JSON.stringify(s.doc.layers));

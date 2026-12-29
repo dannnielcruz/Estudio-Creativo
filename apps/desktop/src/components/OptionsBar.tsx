@@ -29,7 +29,7 @@ function TextOptions({ layer }: { layer: TextLayer | null }) {
     <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
       <FontSelect value={shown?.fontFamily ?? o.fontFamily} onChange={(fontFamily) => set({ fontFamily }, "Tipografía")} testId="opt-font" onPreview={(css) => previewTextFont(layer?.id ?? null, css)} />
       <label className="opt">Tamaño <NumberInput min={6} max={800} value={Math.round(shown?.fontSize ?? o.fontSize)} onValue={(fontSize) => set({ fontSize }, "Tamaño de texto")} data-testid="opt-font-size" /></label>
-      <button className={"chip" + (bold ? " on" : "")} aria-pressed={!!bold} data-testid="opt-bold" onClick={() => set({ bold: !bold }, "Negrita")}><b>N</b></button>
+      <button className={"chip" + (bold ? " on" : "")} aria-pressed={!!bold} data-testid="opt-bold" onClick={() => set({ bold: !bold, weight: undefined }, "Negrita")}><b>N</b></button>
       <button className={"chip" + (italic ? " on" : "")} aria-pressed={!!italic} data-testid="opt-italic" onClick={() => set({ italic: !italic }, "Cursiva")}><i>K</i></button>
       <span className="hint small">Clic: texto libre · arrastrar: cuadro</span>
     </div>

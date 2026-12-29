@@ -10,7 +10,11 @@ async function open(page: Page, mode: string) {
 }
 const doc = (page: Page) => page.evaluate(() => JSON.stringify((window as any).__studio.useApp.getState().doc));
 const option = (page: Page, name: string) => page.locator(`.font-pop [data-font="${name}"]`).first();
-const pixels = (page: Page, sel: string) => page.locator(sel).first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+const pixels = (page: Page, sel: string) =>
+  page
+    .locator(sel)
+    .first()
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
 
 test("Video: título probado en el fotograma; elegir lo aplica", async ({ page }) => {
   const errors = await open(page, "Video");
@@ -25,7 +29,8 @@ test("Video: título probado en el fotograma; elegir lo aplica", async ({ page }
     await V.player.seek(1.5);
   });
   await page.waitForTimeout(500);
-  const d0 = await doc(page), img0 = await pixels(page, '[data-testid="video-canvas"]');
+  const d0 = await doc(page),
+    img0 = await pixels(page, '[data-testid="video-canvas"]');
   await page.getByTestId("title-font").click();
   await option(page, "Courier New").hover();
   await expect.poll(() => pixels(page, '[data-testid="video-canvas"]')).not.toBe(img0);
@@ -47,7 +52,16 @@ test("UI/Web: la fuente del nodo se prueba sin cambiar el documento", async ({ p
     let made = "";
     A.commitUi("Texto", (ui: any) => {
       const s = D.addScreen(ui, U.useUi.getState().pageId ?? ui.pages[0].id, { w: 400, h: 300, name: "Pantalla" });
-      const n = D.newUiNode("text", { text: "Hola mundo", x: 40, y: 40, w: 300, fontSize: 40, sizeW: "hug", sizeH: "hug", fill: "#111111" });
+      const n = D.newUiNode("text", {
+        text: "Hola mundo",
+        x: 40,
+        y: 40,
+        w: 300,
+        fontSize: 40,
+        sizeW: "hug",
+        sizeH: "hug",
+        fill: "#111111",
+      });
       made = n.id;
       return D.addNode(s.ui, n, s.id);
     });
@@ -76,7 +90,16 @@ test("UI/Web escribiendo en el lienzo: se prueban solo las letras elegidas sin c
     let made = "";
     A.commitUi("Texto", (ui: any) => {
       const s = D.addScreen(ui, U.useUi.getState().pageId ?? ui.pages[0].id, { w: 400, h: 300, name: "Pantalla" });
-      const n = D.newUiNode("text", { text: "Hola mundo", x: 40, y: 40, w: 300, fontSize: 40, sizeW: "hug", sizeH: "hug", fill: "#111111" });
+      const n = D.newUiNode("text", {
+        text: "Hola mundo",
+        x: 40,
+        y: 40,
+        w: 300,
+        fontSize: 40,
+        sizeW: "hug",
+        sizeH: "hug",
+        fill: "#111111",
+      });
       made = n.id;
       return D.addNode(s.ui, n, s.id);
     });
@@ -113,7 +136,8 @@ test("Contenido: el estilo de párrafo se prueba en la página", async ({ page }
   await page.getByTestId("style-row").nth(2).getByRole("button").first().click();
   await page.waitForTimeout(500);
   const stage = '[data-testid="book-frame"] canvas';
-  const d0 = await doc(page), img0 = await pixels(page, stage);
+  const d0 = await doc(page),
+    img0 = await pixels(page, stage);
   await page.locator(".book-style-edit .font-trigger").click();
   await option(page, "Courier New").hover();
   await expect.poll(() => pixels(page, stage)).not.toBe(img0);
@@ -131,7 +155,8 @@ test("barra de la selección: prueba y aplica solo a esas letras", async ({ page
   await page.keyboard.type("Requisitos");
   await page.getByTestId("text-canvas-input").evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 4));
   await page.waitForTimeout(300);
-  const d0 = await doc(page), img0 = await pixels(page, ".viewport canvas");
+  const d0 = await doc(page),
+    img0 = await pixels(page, ".viewport canvas");
   await page.getByTestId("style-font").click();
   await option(page, "Courier New").hover();
   await expect.poll(() => pixels(page, ".viewport canvas")).not.toBe(img0);
@@ -154,7 +179,8 @@ test.describe("tablet", () => {
     await page.keyboard.type("Requisitos");
     await page.getByTestId("opt-font").tap();
     const pop = page.locator(".font-pop");
-    const d0 = await doc(page), img0 = await pixels(page, ".viewport canvas");
+    const d0 = await doc(page),
+      img0 = await pixels(page, ".viewport canvas");
     const item = option(page, "Courier New");
     await item.dispatchEvent("pointerover", { pointerType: "pen", bubbles: true });
     await expect.poll(() => pixels(page, ".viewport canvas")).not.toBe(img0);
@@ -163,7 +189,11 @@ test.describe("tablet", () => {
 
     const r = (await item.boundingBox())!;
     const cdp = await page.context().newCDPSession(page);
-    const touch = (type: string) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: type === "touchEnd" ? [] : [{ x: r.x + 40, y: r.y + r.height / 2 }] });
+    const touch = (type: string) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type: type as "touchStart",
+        touchPoints: type === "touchEnd" ? [] : [{ x: r.x + 40, y: r.y + r.height / 2 }],
+      });
     await touch("touchStart");
     await expect(pop).toHaveAttribute("data-holding", "true");
     await expect.poll(() => pixels(page, ".viewport canvas")).not.toBe(img0);

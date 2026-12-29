@@ -1,3 +1,4 @@
+import { isRich } from "./textruns";
 /**
  * PDF vectorial de una mesa de trabajo (una página). Trazados y formas salen como curvas reales (rellenos sólidos,
  * degradados lineales y radiales, bordes con guiones, remates y uniones, opacidad y mezcla). Lo que no es vector
@@ -203,7 +204,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
       continue;
     }
     // Texto real: se incrusta la tipografía y el texto queda seleccionable y escalable.
-    if (l.kind === "text" && !l.pathId && !l.runs?.length && o.fontFor && o.textLayout && !l.mask && !l.clip && !hasFx(l)) {
+    if (l.kind === "text" && !l.pathId && !isRich(l) && (l.antialias ?? "smooth") === "smooth" && o.fontFor && o.textLayout && !l.mask && !l.clip && !hasFx(l)) {
       const font = await o.fontFor(l);
       if (font && font.embeddable) {
         const lay = o.textLayout(l);

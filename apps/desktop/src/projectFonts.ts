@@ -3,10 +3,11 @@
  * al abrirlo en un equipo que no las tiene se cargan desde el archivo y se recuerdan en este equipo (para
  * reabrir desde Recientes y para que no se pierdan al volver a guardar).
  */
-import { canEmbed, extractFace, faceCount, fontInfo, fontKey, fontsUsed, type FontUse, type ProjectFont, type StudioDocument } from "@estudio/document";
+import { canEmbed, extractFace, faceCount, fontInfo, fontKey, featureFontsUsed, fontsUsed, type FontUse, type ProjectFont, type StudioDocument } from "@estudio/document";
 import { create } from "zustand";
 import { fontInstalled, useFonts } from "./fonts";
 import { desktopFiles } from "./fileio";
+import { loadOtFont } from "./otFonts";
 import { androidApp, fileName, pickFiles, runningInTauri } from "./platform";
 import { useApp } from "./store";
 
@@ -151,6 +152,7 @@ export async function ensureFonts(doc: StudioDocument): Promise<void> {
       if (f) await register(f);
     }
   }
+  for (const use of featureFontsUsed(doc)) await loadOtFont(use);
 }
 
 /** La cara instalada en este equipo, tal como la entrega la app (escritorio y tablet). */

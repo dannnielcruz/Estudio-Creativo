@@ -1,13 +1,14 @@
 import { applyConstraints, rootOf, updateNode } from "./model";
 import { resolveNode, type RNode } from "./components";
-import { layoutRuns, type Row } from "../textruns";
+import { layoutText, type Row } from "../textruns";
+import type { Typography } from "../typography";
 import type { TextRun } from "../types";
-import { runWeight, uiStyled } from "./textruns";
+import { runWeight, uiRich, uiStyled } from "./textruns";
 import type { UiData, UiNode } from "./types";
 
 // ---------- Medición de texto ----------
 
-export interface TextSpec { text: string; fontFamily: string; fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number; italic?: boolean; runs?: TextRun[] }
+export interface TextSpec extends Typography { text: string; fontFamily: string; fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number; textAlign?: "left" | "center" | "right"; underline?: boolean; italic?: boolean; runs?: TextRun[] }
 export interface TextMeasure { w: number; h: number; lines: string[]; /** Solo en textos con estilos por tramo: líneas con sus trozos. */ rows?: Row[] }
 export interface Measurer { text(n: TextSpec, maxW?: number): TextMeasure }
 export type WidthFn = (s: string, n: TextSpec) => number;
@@ -19,10 +20,14 @@ export function createMeasurer(width: WidthFn = approxWidth): Measurer {
   return {
     text(n, maxW) {
       const lh = n.fontSize * n.lineHeight;
-      if (n.runs?.length) {
-        const styled = { ...uiStyled({ ...n, fill: "#000000" }), boxWidth: maxW };
-        const rows = layoutRuns(styled, (s, st) => width(s, { ...n, runs: undefined, fontFamily: st.fontFamily, fontSize: st.fontSize, fontWeight: runWeight(n.fontWeight, st.bold), letterSpacing: st.letterSpacing, italic: st.italic }));
-        return { w: Math.ceil(Math.max(0, ...rows.map((r) => r.width))), h: Math.max(lh, rows.reduce((h, r) => h + r.height, 0)), lines: rows.map((r) => r.segments.map((s) => s.text).join("")), rows };
+      if (uiRich({ ...n, fill: "#000000", textAlign: n.textAlign ?? "left" })) {
+        const styled = { ...uiStyled({ ...n, fill: "#000000", textAlign: n.textAlign ?? "left" }), boxWidth: maxW };
+        const box = layoutText(styled, (s, st) => width(s, {
+          text: s, fontFamily: st.fontFamily, fontSize: st.fontSize, lineHeight: n.lineHeight,
+          fontWeight: st.weight || runWeight(n.fontWeight, st.bold), letterSpacing: st.letterSpacing + st.kern, italic: st.italic, features: st.features, kerning: st.kerning,
+        }));
+        const w = maxW && maxW > 0 ? Math.max(0, ...box.rows.map((r) => r.width)) : box.width;
+        return { w: Math.ceil(w), h: Math.max(lh, box.height), lines: box.rows.map((r) => r.segments.map((s) => s.text).join("")), rows: box.rows };
       }
       const lines: string[] = [];
       for (const para of (n.text ?? "").split("\n")) {

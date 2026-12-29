@@ -433,7 +433,7 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   const [sel, setSel] = useState({ start: 0, end: 0 });
   const latest = useRef(draft); latest.current = draft;
   const closed = useRef(false);
-  const styled = !!draft.runs?.length;
+  const styled = isRich(draft);
   useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
   useEffect(() => {
     const track = () => {
@@ -444,6 +444,26 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
     document.addEventListener("selectionchange", track);
     return () => document.removeEventListener("selectionchange", track);
   }, []);
+  // El panel derecho trabaja sobre este borrador mientras se escribe.
+  useEffect(() => {
+    useUiText.setState({
+      rid: l.id, draft, sel,
+      setRuns: (runs) => setDraft((d) => ({ ...d, runs })),
+      flush: () => {
+        const { text, runs } = latest.current;
+        commitUi("Editar texto", (u) => patchByRid(u, l.id, { text, runs: runs ?? [] }));
+      },
+    });
+  }, [draft, sel, l.id]);
+  useEffect(() => () => useUiText.setState({ rid: null, draft: null }), []);
+  // Un cambio a todo el nodo (desde el panel) rehace el borrador.
+  const nodeKey = JSON.stringify(uiStyled(n));
+  const seen = useRef(nodeKey);
+  useEffect(() => {
+    if (seen.current === nodeKey) return;
+    seen.current = nodeKey;
+    setDraft(uiStyled(n));
+  }, [nodeKey, n]);
   const done = (cancel = false) => {
     if (closed.current) return; closed.current = true;
     useUi.getState().setEditing(null);
@@ -492,9 +512,10 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
     )}
   </>);
 }
-import { layoutRuns, patchByRid, patchStyled, styleRange, uiStyled, type StyledText } from "@estudio/document";
+import { layoutRuns, patchByRid, patchStyled, styleRange, uiStyled, type StyledText, isRich } from "@estudio/document";
 import { RichTextInput, select as selectIn, selectedRange } from "../RichTextInput";
 import { StyleBar } from "../TextStyleBar";
 import { runFont } from "../../render";
 import { useTextPreview } from "../../textPreview";
+import { useUiText } from "../../uiStore";
 import { typing } from "../../shortcuts/keys";

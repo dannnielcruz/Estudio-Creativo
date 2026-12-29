@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, paragraphStylesOf, updateParagraphStyle, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
+import { addLayer, newTextLayer, paragraphStylesOf, updateParagraphStyle, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer, isRich } from "@estudio/document";
 import { useApp } from "./store";
 import { previewText, useTextPreview } from "./textPreview";
 import { textMetrics } from "./render";
@@ -30,7 +30,7 @@ export function hiddenWhileEditing(doc: StudioDocument): string | null {
   const id = useTextEdit.getState().id;
   if (id && useTextPreview.getState().ids.includes(id)) return null; // al probar una fuente, pinta el lienzo
   const l = id ? doc.layers.find((x) => x.id === id) : null;
-  return l?.kind === "text" && l.runs?.length ? null : id;
+  return l?.kind === "text" && isRich(l) ? null : id;
 }
 
 /** Mínimo de ancho de un cuadro de texto (px de documento). */
@@ -93,7 +93,7 @@ export function keepTextFocus(e: { target: EventTarget; preventDefault(): void }
   if (useTextEdit.getState().id && (e.target as Element).closest("button")) e.preventDefault();
 }
 
-const RUN_STYLE_KEYS = ["color", "fontSize", "bold", "italic", "underline", "fontFamily", "letterSpacing"];
+const RUN_STYLE_KEYS = ["color", "fontSize", "bold", "italic", "underline", "fontFamily", "letterSpacing", "weight"];
 const partialSel = (sel: { start: number; end: number }, text: string) => sel.end > sel.start && sel.end - sel.start < text.length;
 
 /** Lo que muestran los controles: el estilo de las letras seleccionadas, o el de todo el texto. */

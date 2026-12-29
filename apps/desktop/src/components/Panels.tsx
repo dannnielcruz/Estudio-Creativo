@@ -1,3 +1,5 @@
+import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
+import { useTextEdit } from "../textOps";
 import { StyledTextarea } from "./StyledTextarea";
 import { xferDragEnd } from "../multiwin/xfer";
 import { FxOverlays } from "./FxOverlays";
@@ -10,7 +12,7 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
+import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle, type TextRun } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
 import { deleteLayers, duplicateLayers, reorderLayers } from "../commands/layerCommands";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
@@ -302,8 +304,17 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const num = (label: string, key: string, v: number, min = -99999) => (
     <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patch({ [key]: n } as any, "Editar capa")} /></label>
   );
+  const [panelSel, setPanelSel] = useState<Caret>(null);
+  const canvasSel = useTextEdit((st) => (st.id === l.id ? st.sel : null));
+  const caret: Caret = canvasSel ?? (panelSel && { start: Math.min(panelSel.start, l.text.length), end: Math.min(panelSel.end, l.text.length) });
+  const sel = caret ?? { start: 0, end: 0 };
+  // Con `patch`, usar el panel no cierra la escritura en el lienzo. Fuera de ella, antes se guarda lo escrito en el cuadro.
+  const typo = (p: Partial<typeof l>, label: string) => { if (useTextEdit.getState().id !== l.id) useApp.getState().endPreview("Editar texto"); patch(p, label); };
+  const setRuns = (runs: TextRun[] | undefined) => typo({ runs } as Partial<typeof l>, "Formato de párrafo");
+  const whole = (p: TextPatch) => typo(p as Partial<typeof l>, "Tipografía");
+  const restyle = (style: TextRunStyle) => typo({ runs: styleRange(l, sel.start, sel.end, style) } as Partial<typeof l>, "Estilo de texto");
   return (<>
-        <StyledTextarea ref={ta} rows={3} value={l} previewId={l.id} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
+        <StyledTextarea ref={ta} rows={3} value={l} onSel={setPanelSel} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
           onRuns={(runs) => { useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto"); }} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>
@@ -312,7 +323,7 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         <div className="grid2">{num("Tamaño", "fontSize", shown.fontSize, 4)}
           <div className="opt">Color<ColorControl label="Color del texto" value={shown.color} onChange={(c) => patch({ color: c }, "Color de texto", true)} onCommit={() => endTextPatch(l.id, "Color de texto")} /></div></div>
         <BrandDots current={shown.color} onPick={(c) => patch({ color: c }, "Color de marca")} />
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patch({ align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div className="seg sm" {...keepCaret}>{(["left", "center", "right"] as const).map((a) => <button key={a} className={paragraphValue(l, caret).align === a && paragraphValue(l, caret).justify === "none" ? "on" : ""} onClick={() => applyParagraph(l, caret, { align: a, justify: "none" }, setRuns, whole)}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
           <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patch({ lineHeight: n } as Partial<typeof l>, "Interlineado")} /></label>
           <label className="opt">Espaciado<NumberInput step={1} min={-50} max={500} data-testid="text-ls" value={shown.letterSpacing ?? 0} onValue={(n) => patch({ letterSpacing: n } as Partial<typeof l>, "Espaciado de letras")} /></label>
@@ -326,9 +337,10 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
           </select>
         </label>
         {l.pathId && <label className="opt">Inicio en el trazado (%)<NumberInput step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onValue={(n) => patch({ pathOffset: n } as Partial<typeof l>, "Inicio del texto en el trazado")} /></label>}
+        <TypographyPanel value={l} sel={sel} caret={caret} onRuns={setRuns} box={!!l.boxWidth && !l.pathId} antialias onRange={restyle} onWhole={whole} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <div className="row"><button className={"chip" + (shown.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!shown.underline} onClick={() => patch({ underline: !shown.underline } as Partial<typeof l>, "Subrayado")}><u>S</u></button>
-          <button className={"chip" + (shown.bold ? " on" : "")} onClick={() => patch({ bold: !shown.bold }, "Negrita")}><b>N</b></button>
+          <button className={"chip" + (shown.bold ? " on" : "")} onClick={() => patch({ bold: !shown.bold, weight: undefined }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (shown.italic ? " on" : "")} onClick={() => patch({ italic: !shown.italic }, "Cursiva")}><i>K</i></button></div>
         </div>
       </>);
@@ -347,7 +359,7 @@ export function PropertiesPanel() {
     <Section title="Propiedades">
       <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
       <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
-      {l.kind === "text" && <TextControls l={l} />}
+      {l.kind === "text" && <TextControls key={l.id} l={l} />}
       {l.kind === "shape" && (<>
         <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
         {l.shape !== "line" && <div className="opt">Relleno<ColorControl label="Relleno" value={l.fill ?? "#000000"} onChange={(c) => patchLayer(l.id, { fill: c }, "Relleno", true)} onCommit={() => useApp.getState().endPreview("Relleno")} /></div>}

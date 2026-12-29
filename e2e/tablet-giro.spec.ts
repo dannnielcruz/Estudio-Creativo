@@ -150,7 +150,11 @@ test("Tablet en Vector girado: la forma se dibuja donde se arrastra", async ({ p
       (el, [dx, dy]) => {
         const k = el as HTMLCanvasElement;
         const d = window.devicePixelRatio || 1;
-        const p = k.getContext("2d")!.getImageData((k.clientWidth / 2 + dx) * d, (k.clientHeight / 2 + dy) * d, 1, 1).data;
+        // El <canvas> cubre la ventana (la obra pasa bajo el cristal): el centro que importa es el del visor.
+        const vp = k.parentElement!;
+        const p = k
+          .getContext("2d")!
+          .getImageData((vp.clientWidth / 2 - k.offsetLeft + dx) * d, (vp.clientHeight / 2 - k.offsetTop + dy) * d, 1, 1).data;
         return [p[0], p[1], p[2]].join();
       },
       [dx, dy],

@@ -26,6 +26,8 @@ export async function createFromHome(page: Page, space = "Foto") {
     .locator("button.card", { hasText: new RegExp(`^\\s*${space}`) })
     .first()
     .click();
+  // Sin preguntar no se crea nada: la tarjeta abre la configuración con el modo ya elegido.
+  await page.getByTestId("np-create").click();
   await expect(page.locator("header.topbar .ws-tab.active")).toContainText(space);
 }
 

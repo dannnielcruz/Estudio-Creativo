@@ -17,6 +17,7 @@ import type { Command } from "../types";
 import { agentsSupported } from "../../agent/access";
 import { useAgentsDialog } from "../../components/AgentsDialog";
 import { useProposalDialog } from "../../components/ProposalDialog";
+import { useNewProject } from "../../components/newProject/store";
 
 const app = () => useApp.getState();
 
@@ -44,7 +45,9 @@ export function goSpace(id: WorkspaceId) {
 defineCommands([
   ...WORKSPACES.map<Command>((w) => ({
     id: `espacio.${w.id}`, title: `Ir a ${w.label}`, hint: w.tagline, group: "Espacio", icon: w.icon, space: undefined,
-    keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`, run: () => goSpace(w.id),
+    keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`,
+    // Igual que la barra de modos: sin proyecto abierto pide la configuración del lienzo; con proyecto cambia al instante.
+    run: () => { if (app().doc) app().switchWorkspace(w.id); else useNewProject.getState().open(w.id); },
   })),
   { id: "app.inicio", title: "Ir al inicio", hint: "Pantalla principal con proyectos recientes", group: "Archivo", icon: "home", keywords: "home principal portada nuevo proyecto recientes hub", run: () => app().goHome() },
   { id: "archivo.abrir", title: "Abrir archivo…", hint: "Un proyecto .estudio, un PSD o una imagen", group: "Archivo", shortcut: "Ctrl/⌘ O", keywords: "open importar cargar traer imagen foto proyecto psd photoshop", run: () => appActions().open() },

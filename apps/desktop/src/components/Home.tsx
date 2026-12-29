@@ -11,7 +11,7 @@ import { useTouch } from "../touch/touchStore";
 import { Collapse } from "../chrome/Collapse";
 import { useSchool } from "../school/schoolStore";
 import { fileActions, useFile } from "../fileStore";
-import { NewProjectDialog } from "./NewProjectDialog";
+import { useNewProject } from "./newProject/store";
 import { cloudAvailable, cloudFolders, cloudScan, desktopFiles, type CloudFolder, type Entry } from "../fileio";
 
 interface CloudProject extends Entry { provider: CloudFolder["label"] }
@@ -102,7 +102,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
   const cloud = useCloudRecents();
   const setDialog = useFile((s) => s.setDialog);
   const isTouch = useTouch((s) => s.isTouch);
-  const [dialog, setNewDialog] = useState<WorkspaceId | null | false>(false);
+  const openNewProject = useNewProject((s) => s.open);
   const scroller = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = scroller.current; const app = el?.closest<HTMLElement>(".app");
@@ -136,22 +136,19 @@ export function Home({ onOpen }: { onOpen(): void }) {
           <span className="eyebrow"><Icon name="plus" size={14} /> Nuevo</span>
           <h2>Crear proyecto</h2>
           <p>Elige el espacio y los ajustes de tu proyecto. Todo se puede cambiar después.</p>
-          <button className="btn primary big" onClick={() => setNewDialog(null)} data-testid="home-create-open"><Icon name="plus" size={18} /> Crear proyecto</button>
+          <button className="btn primary big" onClick={() => openNewProject()} data-testid="home-create-open"><Icon name="plus" size={18} /> Crear proyecto</button>
           <div className="bento-chips" aria-label="Tamaños frecuentes">
             {QUICK.map((q) => <button key={q.label} className="chip" onClick={() => create(q.label, q.w, q.h, q.ws)} data-testid={`quick-${q.ws}`}>{q.label}</button>)}
           </div>
         </div>
-        {BENTO.map((w) => {
-          const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
-          return (
+        {BENTO.map((w) => (
             <button key={w.id} className="card" data-ws={w.id} data-size={SIZE[w.id]} style={{ ["--ws" as string]: `var(--ws-${w.id})`, ["--ws-s" as string]: `var(--ws-strong-${w.id})` }} title={w.tagline}
-              onClick={() => create(w.label === "Foto" ? "Proyecto de foto" : `Proyecto ${w.label}`, preset.width, preset.height, w.id)}>
+              onClick={() => openNewProject(w.id)}>
               {SIZE[w.id] !== "s" && <ModePreview id={w.id} />}
               <span className="card-icon"><Icon name={w.icon} size={SIZE[w.id] === "s" ? 20 : 26} /></span>
               <span className="card-body"><strong>{w.label}</strong><small>{SIZE[w.id] === "s" ? w.tagline : w.createTitle}</small></span>
             </button>
-          );
-        })}
+        ))}
       </section>
 
       <section className="panel-block recents-strip" data-testid="recents-strip">
@@ -244,7 +241,6 @@ export function Home({ onOpen }: { onOpen(): void }) {
         <div className="block-head"><h2>Aprende en la Escuela</h2><p className="hint">Lecciones prácticas con un maestro dentro de la app.</p></div>
         <div className="row"><button className="btn primary" onClick={() => useSchool.getState().openCatalog()} data-testid="home-school"><Icon name="title" size={16} /> Abrir la Escuela</button></div>
       </section>
-      {dialog !== false && <NewProjectDialog initial={dialog ?? undefined} onClose={() => setNewDialog(false)} />}
     </main>
   );
 }

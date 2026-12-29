@@ -37,6 +37,7 @@ test("cada modo tiene menú de clic secundario aunque no haya nada seleccionado"
     await page.goto("/");
     await page.waitForFunction(() => !!(window as any).__studio);
     await page.locator("button.card", { hasText: space }).first().click();
+    await page.getByTestId("np-create").click();
     await expect(page.locator("header.topbar .ws-tab.active")).toContainText(space);
     await page.locator(".ws").first().click({ button: "right" });
     await expect(page.locator(".touch-ctx"), space).toBeVisible();

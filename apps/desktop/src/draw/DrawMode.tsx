@@ -38,6 +38,23 @@ const SELECT: { id: ToolId; icon: string; label: string }[] = [
   { id: "move", icon: "move", label: "Mover capa" },
 ];
 
+/**
+ * La columna cabe siempre en el alto del lienzo (menos la barra de estado): primero con botones más juntos y,
+ * si aún no alcanza, en varias columnas. Se usa rejilla porque una columna flexible que se parte no ensancha
+ * su fondo y los botones sobrantes quedaban flotando fuera de la cápsula.
+ */
+function fitColumn(bar: HTMLElement, height: number | null) {
+  delete bar.dataset.fit;
+  delete bar.dataset.cols;
+  bar.style.removeProperty("--draw-cols");
+  if (height === null || bar.offsetHeight <= height) return;
+  bar.dataset.fit = "compact";
+  for (let cols = 2; cols <= 5 && bar.offsetHeight > height; cols++) {
+    bar.dataset.cols = String(cols);
+    bar.style.setProperty("--draw-cols", String(cols));
+  }
+}
+
 /** Color principal y de fondo. Aislado para poder cambiarlo por el selector de color de la app. */
 function DrawColor() {
   const { fg, bg, setColors, swapColors } = useApp();
@@ -178,8 +195,7 @@ export function DrawMode() {
     const view = document.querySelector(".viewport")?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
     // Fila abajo solo si el hueco del lienzo es más alto que ancho; si no, columna al lado, sin tapar el papel.
     if ((view.height > view.width) !== tall) { setTall(view.height > view.width); return; }
-    // En columna no pasa del alto del lienzo (menos la barra de estado): si no cabe, se parte en dos.
-    b.style.maxHeight = tall ? "" : Math.max(200, view.height - (full ? 16 : 56)) + "px";
+    fitColumn(b, tall ? null : view.height - (full ? 16 : 56));
     const clamp = (v: number, max: number) => Math.max(8, Math.min(v, Math.max(8, max - 8)));
     if (pos) { b.style.left = clamp(pos.x, innerWidth - b.offsetWidth) + "px"; b.style.top = clamp(pos.y, innerHeight - b.offsetHeight) + "px"; }
     else {
@@ -189,7 +205,7 @@ export function DrawMode() {
     }
     const p = popRef.current; if (!p) return;
     const r = b.getBoundingClientRect(), gap = 8;
-    const vertical = r.height >= r.width;
+    const vertical = !tall;
     const x = vertical ? (r.left + r.width / 2 < innerWidth / 2 ? r.right + gap : r.left - p.offsetWidth - gap) : r.left + r.width / 2 - p.offsetWidth / 2;
     const y = vertical ? r.top : r.top + r.height / 2 > innerHeight / 2 ? r.top - p.offsetHeight - gap : r.bottom + gap;
     p.style.left = clamp(x, innerWidth - p.offsetWidth) + "px";

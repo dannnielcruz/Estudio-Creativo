@@ -20,6 +20,8 @@ import { TopBar } from "./components/TopBar";
 import { DocTabs } from "./components/DocTabs";
 import { RecordingPill } from "./components/RecordingPill";
 import { Home } from "./components/Home";
+import { NewProjectDialog } from "./components/NewProjectDialog";
+import { useNewProject } from "./components/newProject/store";
 import { PhotoWorkspace } from "./workspaces/PhotoWorkspace";
 import { VectorWorkspace } from "./workspaces/VectorWorkspace";
 import { RevealWorkspace } from "./workspaces/RevealWorkspace";
@@ -95,6 +97,7 @@ const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
 export default function App() {
   const { screen, workspace, theme, doc, readOnly } = useApp();
   const disk = useFile((s) => s.disk);
+  const newProjectRequest = useNewProject((s) => s.request);
   const dropRef = useRef<HTMLDivElement>(null);
   const { focus, panelCollapsed, unpinned, peek } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
@@ -317,6 +320,7 @@ export default function App() {
       )}
       <button className="btn focus-exit" onClick={() => useChrome.getState().setFocus(false)} tabIndex={focus ? 0 : -1} title="Salir del modo enfoque (Esc)"><Icon name="fit" size={16} /> Salir del enfoque</button>
       {drawing && editor && <DrawMode />}
+      {newProjectRequest && <NewProjectDialog initial={newProjectRequest.mode} onClose={useNewProject.getState().close} />}
       <ChromeLayer />
       <ColorRequestHost />
       <CloudDialog />

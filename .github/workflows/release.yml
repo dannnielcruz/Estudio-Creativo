@@ -120,17 +120,23 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Dibujo es ahora un modo de trabajo junto a Foto, con panel de capas completo y «Lienzo completo» (Ctrl/⌘+Alt+0).
-            - Google Drive en la tablet: conectar tu cuenta, abrir, importar y guardar.
-            - Google Drive en Windows: también se detecta la carpeta en modo duplicado, y puedes volver a conectar sin perder el trabajo.
-            - Las mismas teclas y gestos en todos los modos: elegir varios objetos, copiar, cortar, pegar, duplicar, agrupar y ordenar, también clips en Video y fotogramas en Motion.
-            - Guías automáticas con imán al mover en Foto, Vector, UI/Web, Motion y Contenido.
-            - Fuentes: las que usa un proyecto viajan dentro de él (salvo las que su licencia no permite) y puedes «Importar fuente».
-            - Vector: cada color del degradado tiene su propia opacidad.
-            - Doble clic en un texto del lienzo elige la herramienta Texto.
+            - Dibujo: pinceles de óleo y acuarela que mueven la pintura, importar pinceles de Photoshop (.abr) y transformar solo lo seleccionado.
+            - Dibujo: la barra de herramientas ya no deja botones fuera en pantallas bajas.
+            - Al elegir un modo sin proyecto abierto, primero se configura el lienzo.
+            - Foto: lazo poligonal y magnético, selección rápida, máscara rápida, parche, pincel de historial, patrones, gama de colores, desenfocar, enfocar y esponja.
+            - Foto y Revelado: niveles con «Automático», mapa de degradado, color selectivo y reemplazar color.
+            - Vector: alinear a un objeto clave, repartir con espacio exacto, mezcla de formas y convertir texto en trazados.
+            - UI/Web: línea, flecha, polígono, estrella y radio por esquina.
+            - Video: color por clip, parada RGB, multicámara sincronizada por sonido y vista previa ligera (proxies).
+            - Motion: efectos animables, cámara 2.5D, profundidad por capa y partículas.
+            - Abrir PDF y AI (Illustrator), como imagen o editable.
+            - Tablet: anclar cada panel por separado y cambiar el tamaño del degradado. Colores y degradados apilados en una capa, y estilos distintos dentro de un mismo texto.
+            - Aspecto de cristal esmerilado sobre el lienzo (puedes dejarlo opaco en Apariencia).
+            - Escuela: cursos de Dibujo y de Video profesional.
+            - Agentes de IA (Mac y Windows), apagado de fábrica: permiso para que un agente lea y exporte, y revisión de sus propuestas.
 
-            Actualiza Mac, Windows y tablet: las versiones hasta la 0.1.6 abren los proyectos guardados con esta solo para ver.
-            En la tablet con la 0.1.6, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
+            Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
+            En la tablet con la 0.1.6 o la 0.1.7, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
             Instaladores para Mac, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
           releaseDraft: false

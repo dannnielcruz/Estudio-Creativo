@@ -1,6 +1,6 @@
 import { setFont } from "./canvasFont";
 import { brushSubpaths, repeatCopy, repeatCount,
-  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, layoutRuns, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
+  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isMesh, meshQuads, type MeshPaint, layoutRuns, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
@@ -288,7 +288,32 @@ function patternTile(p: Pattern): HTMLCanvasElement {
   return t;
 }
 
+const MESH_SIDE = 256;
+const meshCache = new Map<string, HTMLCanvasElement>();
+function meshTile(m: MeshPaint): HTMLCanvasElement {
+  const key = JSON.stringify(m);
+  let t = meshCache.get(key);
+  if (!t) {
+    t = document.createElement("canvas"); t.width = t.height = MESH_SIDE;
+    const c = t.getContext("2d")!; c.lineWidth = 1;
+    for (const { pts, rgba: [r, g, b, a] } of meshQuads(m, 16)) {
+      c.fillStyle = c.strokeStyle = `rgba(${r},${g},${b},${a})`;
+      c.beginPath(); pts.forEach((q, i) => c[i ? "lineTo" : "moveTo"](q.x * MESH_SIDE, q.y * MESH_SIDE)); c.closePath(); c.fill();
+      if (a === 1) c.stroke(); // tapa las juntas entre cuadros
+    }
+    if (meshCache.size > 24) meshCache.clear();
+    meshCache.set(key, t);
+  }
+  return t;
+}
+
 function paintFor(ctx: CanvasRenderingContext2D, p: Paint, box: Rect): string | CanvasGradient | CanvasPattern {
+  if (isMesh(p)) {
+    const pat = ctx.createPattern(meshTile(p), "no-repeat");
+    if (!pat) return paintFallbackColor(p);
+    pat.setTransform(new DOMMatrix().translate(box.x, box.y).scale((box.width || 1) / MESH_SIDE, (box.height || 1) / MESH_SIDE));
+    return pat;
+  }
   if (typeof p !== "string" && p.type === "pattern") {
     const pat = ctx.createPattern(patternTile(p), "repeat");
     if (!pat) return paintFallbackColor(p);

@@ -52,7 +52,7 @@ function vectorMenus(): MenuDef[] {
       { label: "Todo", keys: "mod+a", run: () => { const d = useApp.getState().doc; if (d) V.selectIds(d.layers.filter((l) => l.visible && !l.locked).map((l) => l.id)); } },
       { label: "Deseleccionar", keys: "mod+shift+a", run: () => V.selectIds([]) },
     ] },
-    { id: "file", label: "Archivo", icon: "download", items: [{ label: "Importar SVG…", run: () => void (async () => { const f = await pickFiles(".svg,image/svg+xml"); if (f[0]) await V.importSvgFile(f[0]); })() }, { label: "Exportar SVG…", run: () => void V.exportSvgFile() }, { label: "Exportar PDF vectorial…", run: () => void V.exportPdfFile() }, ...exportMenu(["png", "jpg"]).items] },
+    { id: "file", label: "Archivo", icon: "download", items: [{ label: "Importar SVG…", run: () => void (async () => { const f = await pickFiles(".svg,image/svg+xml"); if (f[0]) await V.importSvgFile(f[0]); })() }, { label: "Exportar SVG…", run: () => void V.exportSvgFile() }, { label: "Exportar PDF vectorial…", run: () => void V.exportPdfFile() }, { label: "Importar EPS…", run: () => void (async () => { const f = await pickFiles(".eps,application/postscript"); if (f[0]) await V.importEpsFile(f[0]); })() }, { label: "Exportar EPS…", run: () => void V.exportEpsFile() }, ...exportMenu(["png", "jpg"]).items] },
   ];
 }
 

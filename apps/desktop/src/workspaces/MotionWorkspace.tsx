@@ -1,3 +1,4 @@
+import { GeneratorSection } from "../components/GeneratorSection";
 import { useEffect } from "react";
 import { fpsLabel, buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer } from "@estudio/document";
 import { useApp } from "../store";
@@ -104,6 +105,7 @@ export function MotionWorkspace() {
           <PresetsSection />
           <EaseSection />
           <LayerSection />
+          <GeneratorSection animated />
           <OnionSection />
           <ExportSection />
           <HistoryPanel />

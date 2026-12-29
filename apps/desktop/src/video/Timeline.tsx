@@ -5,14 +5,14 @@ import { useTouchGestures } from "../touch/gestures";
 import { openCtxAt } from "../touch/ctxMenu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  clipBeatTimes, clipEnd, clipFitsTrack, formatDuration, fpsLabel, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
+  clipBeatTimes, clipEnd, clipFitsTrack, openSequenceName, formatDuration, fpsLabel, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
   type VClip, type VTrack, type VideoProject,
 } from "@estudio/document";
 import type { TimelineMarker } from "@estudio/document";
 import { useApp } from "../store";
 import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore";
 import {
-  addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
+  addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, nestSelected, leaveSequence, openClipSequence, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
 
@@ -54,12 +54,13 @@ function ClipView({ clip, track, project, pps, selected, razor, onDown }: ClipPr
   const h = rowH(track) - 8;
   const missing = clip.kind === "media" && !!m && !hasMedia(m.id);
   const isAudio = m?.kind === "audio";
-  const cls = ["clip", clip.kind === "title" ? "title" : isAudio ? "audio" : "video", selected ? "sel" : "", razor ? "razor" : "", missing ? "missing" : "", clip.transition ? "has-tr" : ""].join(" ");
+  const cls = ["clip", clip.kind === "title" ? "title" : clip.kind === "sequence" ? "sequence" : isAudio ? "audio" : "video", selected ? "sel" : "", razor ? "razor" : "", missing ? "missing" : "", clip.transition ? "has-tr" : ""].join(" ");
   const style: React.CSSProperties = { left, width };
   if (m?.thumb && !isAudio) style.backgroundImage = `url(${m.thumb})`;
   return (
     <div className={cls} style={style} data-clip={clip.id} data-testid="clip" title={`${clip.name} · ${formatDuration(clip.duration)}`}
-      onPointerDown={(e) => onDown(e, "move")}>
+      onPointerDown={(e) => onDown(e, "move")}
+      onDoubleClick={clip.kind === "sequence" ? () => openClipSequence(clip.id) : undefined}>
       {m && (m.kind === "audio" || m.hasAudio) && width > 8 && <Wave mediaId={m.id} from={clip.in} duration={clip.duration} width={width} height={m.kind === "audio" ? h : Math.round(h * 0.38)} />}
       {clip.transition && <div className="clip-tr" style={{ width: clip.transition.duration * pps }} title="Transición"><Icon name={clip.transition.type === "wipe" || clip.transition.type === "slide" ? clip.transition.type : "dissolve"} size={12} /></div>}
       {clip.fadeIn > 0 && <svg className="clip-fade in" width={clip.fadeIn * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 0,10" /></svg>}
@@ -101,6 +102,7 @@ export function Timeline() {
   const { selected, tool, snap, pps } = useVideo();
   const set = useVideo((s) => s.set);
   const project = getVideo(doc); const dur = projectDuration(project);
+  const openName = openSequenceName(project);
   const scroller = useRef<HTMLDivElement>(null);
   const lanes = useRef(new Map<string, HTMLDivElement>());
   const [snapLine, setSnapLine] = useState<number | null>(null);
@@ -241,6 +243,8 @@ export function Timeline() {
         <button className="btn sm" onClick={() => void freezeAtPlayhead()} title="Congelar el fotograma bajo el cabezal durante 2 s (F)" aria-label="Congelar" data-testid="freeze"><Icon name="image" size={14} /><span className="tl-lbl"> Congelar</span></button>
         <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(false)} title="Borrar (Supr)" aria-label="Borrar" data-testid="delete"><Icon name="trash" size={14} /><span className="tl-lbl"> Borrar</span></button>
         <button className="btn sm" disabled={!selected.length} onClick={() => deleteSelected(true)} title="Borrar y cerrar el hueco (Mayús+Supr)" aria-label="Borrar y unir" data-testid="ripple"><Icon name="ripple" size={14} /><span className="tl-lbl"> Borrar y unir</span></button>
+        <button className="btn sm" disabled={!selected.length} onClick={nestSelected} title="Agrupar los clips elegidos en una secuencia" aria-label="Secuencia" data-testid="nest"><Icon name="group" size={14} /><span className="tl-lbl"> Secuencia</span></button>
+        {openName && <button className="btn sm active" onClick={leaveSequence} title="Volver a la línea de tiempo anterior" data-testid="seq-back">← Salir de «{openName}»</button>}
         <button className="btn sm" disabled={!selected.length} onClick={duplicateSelected} title="Duplicar (Ctrl/⌘+D)" aria-label="Duplicar"><Icon name="copy" size={14} /><span className="tl-lbl"> Duplicar</span></button>
         <span className="vsep" />
         <button className={"btn sm" + (snap ? " active" : "")} aria-pressed={snap} onClick={() => set({ snap: !snap })} title="Imán: pega los clips a bordes y al cabezal (Alt al arrastrar lo desactiva)" aria-label="Imán" data-testid="snap"><Icon name="magnet" size={14} /><span className="tl-lbl"> Imán</span></button>

@@ -93,8 +93,8 @@ test.describe("Vector: herramientas y barra de opciones", () => {
     expect(new Set(icons).size).toBe(icons.length);
     await page.getByTestId("tools-more").click();
     const fly = await page.locator('[data-testid="tool-fly"] svg').evaluateAll((els) => els.map((e) => e.innerHTML));
-    expect(fly.length).toBe(11);
-    expect(new Set(fly).size).toBe(11);
+    expect(fly.length).toBe(12);
+    expect(new Set(fly).size).toBe(12);
     await page.keyboard.press("Escape");
     const h = (await page.locator(".optionsbar.vector-opts").boundingBox())!.height;
     expect(h).toBeLessThanOrEqual(48);

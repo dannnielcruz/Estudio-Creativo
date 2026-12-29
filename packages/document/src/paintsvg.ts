@@ -1,5 +1,5 @@
 import { fmt } from "./path";
-import { colorAlpha, hasStopAlpha, gradientColorAt, gradientGeometry, isGradient, patternShapes } from "./vector";
+import { colorAlpha, hasStopAlpha, gradientColorAt, gradientGeometry, isGradient, meshQuads, patternShapes } from "./vector";
 import type { Paint } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -17,6 +17,16 @@ export function paintDef(p: Paint, box: { x: number; y: number; width: number; h
     const bg = p.bg ? `<rect width="${fmt(s)}" height="${fmt(s)}" fill="${esc(p.bg)}"/>` : "";
     const rot = p.angle ? ` patternTransform="rotate(${fmt(p.angle)})"` : "";
     return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${fmt(s)}" height="${fmt(s)}"${rot}>${bg}${shapes}</pattern>`;
+  }
+  if (p.type === "mesh") {
+    // SVG no tiene mallas: cuadriláteros de color liso dentro de un patrón del tamaño de la caja, con un leve solape.
+    const pt = (q: { x: number; y: number }) => `${fmt(box.x + q.x * box.width)} ${fmt(box.y + q.y * box.height)}`;
+    const quads = meshQuads(p).map(({ pts, rgba }) => {
+      const fill = `#${rgba.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+      return `<path d="M${pts.map(pt).join("L")}Z" fill="${fill}"${rgba[3] < 1 ? ` fill-opacity="${fmt(rgba[3])}"` : ` stroke="${fill}" stroke-width="0.7"`}/>`;
+    }).join("");
+    const v = `${fmt(box.x)} ${fmt(box.y)} ${fmt(box.width || 1)} ${fmt(box.height || 1)}`;
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width || 1)}" height="${fmt(box.height || 1)}" viewBox="${v}">${quads}</pattern>`;
   }
   if (!isGradient(p)) return null;
   const geo = gradientGeometry(p, box);

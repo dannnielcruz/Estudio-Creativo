@@ -12,7 +12,8 @@ import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
 import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
+import { cancelTracking, followPoint } from "./trackStore";
 import { ColorControl } from "../color";
 import { BeatSection, CaptionSection, MotionSection, ZoomSection } from "./ReelPanels";
 import { TRANSITIONS } from "./transitions";
@@ -294,6 +295,46 @@ function StabilizeSection({ clip }: { clip: VClip }) {
   );
 }
 
+/** Seguir un punto del video y pegarle un título o una imagen. */
+function TrackSection({ clip }: { clip: VClip }) {
+  const doc = useApp((s) => s.doc)!;
+  const pick = useVideo((s) => s.trackPick), busy = useVideo((s) => s.tracking);
+  const [target, setTarget] = useState("");
+  const v = getVideo(doc);
+  const others = v.tracks.filter((t) => t.kind === "video" && !t.clips.some((c) => c.id === clip.id)).flatMap((t) => t.clips)
+    .filter((c) => c.start < clip.start + clip.duration && clip.start < c.start + c.duration);
+  const chosen = others.some((c) => c.id === target) ? target : others[0]?.id ?? "";
+  return (
+    <Section title="Seguimiento" defaultOpen={false}>
+      {busy !== null ? (
+        <>
+          <div className="vid-progress" data-testid="track-progress" aria-label="Siguiendo"><div style={{ width: `${Math.round(busy * 100)}%` }} /><span>Siguiendo {Math.round(busy * 100)} %</span></div>
+          <button className="btn sm" onClick={cancelTracking}>Cancelar</button>
+        </>
+      ) : (
+        <button className={`btn sm${pick === clip.id ? " active" : ""}`} data-testid="track-start" onClick={() => useVideo.getState().set({ trackPick: pick === clip.id ? null : clip.id })}>
+          {pick === clip.id ? "Cancelar" : clip.tracker ? "Elegir otro punto" : "Elegir punto a seguir"}
+        </button>
+      )}
+      {clip.tracker && busy === null && (
+        <>
+          {others.length ? (
+            <>
+              <label className="opt-line"><span>Que lo siga</span>
+                <select data-testid="track-target" value={chosen} onChange={(e) => setTarget(e.target.value)}>
+                  {others.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select></label>
+              <button className="btn sm" data-testid="track-apply" onClick={() => followPoint(clip.id, chosen)}>Pegar al punto</button>
+            </>
+          ) : <span className="hint small">Pon un título o una imagen en otra pista, a la vez que este clip, para pegarlo al punto.</span>}
+          <button className="link" onClick={() => patchClip(clip.id, { tracker: undefined }, false, "Quitar seguimiento")}>Quitar seguimiento</button>
+        </>
+      )}
+      <span className="hint small">Lleva el cabezal a un fotograma donde se vea bien y pulsa una esquina o un detalle marcado. No sigue giros ni cambios grandes de tamaño.</span>
+    </Section>
+  );
+}
+
 /** Medidor de nivel de pico del clip (solo vive mientras suena). */
 function LevelMeter({ id }: { id: string }) {
   const [lvl, setLvl] = useState(0);
@@ -386,8 +427,8 @@ export function Inspector() {
     );
   }
   const { clip, track } = f; const m = clip.mediaId ? v.media[clip.mediaId] : undefined;
-  const visual = clip.kind === "title" || m?.kind === "video" || m?.kind === "image";
-  const sound = !!m && m.kind !== "image" && m.hasAudio;
+  const visual = clip.kind !== "media" || m?.kind === "video" || m?.kind === "image";
+  const sound = clip.kind === "sequence" || (!!m && m.kind !== "image" && m.hasAudio);
   const dissolveFrom = clip.transition;
   return (
     <>
@@ -399,6 +440,15 @@ export function Inspector() {
           <div><span>Pista</span><b>{track.name}</b></div>
         </div>
       </Section>
+      {clip.kind === "sequence" && (
+        <Section title="Secuencia">
+          <p className="hint small">Un grupo de clips que se mueve y se ajusta como uno solo. Lo que cambies dentro se ve en todas sus copias.</p>
+          <div className="btn-row">
+            <button className="btn sm" data-testid="seq-open" onClick={() => openClipSequence(clip.id)}>Abrir y editar</button>
+            <button className="btn sm" data-testid="seq-unnest" onClick={unnestSelected}>Deshacer secuencia</button>
+          </div>
+        </Section>
+      )}
       {visual && (
         <Section title="Transformar">
           <AnimSlider clip={clip} k="opacity" label="Opacidad" min={0} max={100} reset={1} scale={100} />
@@ -450,7 +500,9 @@ export function Inspector() {
         </Section>
       )}
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
+      {clip.kind === "sequence" && <CompositeSection clip={clip} />}
       {m && m.kind === "video" && <StabilizeSection clip={clip} />}
+      {m && m.kind === "video" && <TrackSection key={"track-" + clip.id} clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
       {clip.kind === "title" && <CaptionSection clip={clip} />}
       {visual && <MotionSection clip={clip} />}

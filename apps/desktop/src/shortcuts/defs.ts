@@ -98,6 +98,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "vector", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
   { ws: "vector", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
   { ws: "vector", group: "Herramientas", label: "Constructor de formas (unir o borrar regiones; Alt = borrar)", keys: "shift+m" },
+  { ws: "vector", group: "Herramientas", label: "Pintura interactiva (rellenar recintos entre trazos)", keys: "k" },
   { ws: "vector", group: "Dibujo", label: "Terminar el trazado de la pluma", keys: "enter" },
   { ws: "vector", group: "Dibujo", label: "Cancelar el trazado (⌫ quita el último punto)", keys: "esc" },
   { ws: "vector", group: "Dibujo", label: "Mover la vista", keys: "space" },

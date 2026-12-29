@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { computeScopes, formatById, formatTimecode, getVideo, projectDuration, type ScopeData } from "@estudio/document";
+import { clipEnd, computeScopes, findClip, formatById, formatTimecode, getVideo, projectDuration, trackedPoint, type ScopeData } from "@estudio/document";
 import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
 import { MulticamBar } from "./Multicam";
+import { pickTrackPoint } from "./trackStore";
 import { Icon } from "../components/Icon";
 import { useTouchNav, type NavAdapter, type View } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
@@ -46,6 +47,7 @@ export function Preview() {
         <div className="vid-zoom" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
         {doc.height > doc.width && <SafeGuides id={guides} />}
+        <TrackOverlay />
         {empty && (
           <div className="vid-empty">
             <Icon name="film" size={34} />
@@ -58,6 +60,27 @@ export function Preview() {
       <MulticamBar />
       {scopesOn && <Scopes source={ref} />}
     </div>
+  );
+}
+
+/** Capa de seguimiento: pide el punto y marca dónde está en el fotograma actual. */
+function TrackOverlay() {
+  const doc = useApp((s) => s.doc)!;
+  const pick = useVideo((s) => s.trackPick), time = useVideo((s) => s.time), selected = useVideo((s) => s.selected);
+  const v = getVideo(doc);
+  const clip = selected.length === 1 ? findClip(v, selected[0])?.clip : undefined;
+  const at = clip && !pick && time >= clip.start - 1e-3 && time < clipEnd(clip) ? trackedPoint(v, clip, { projW: doc.width, projH: doc.height }, time) : null;
+  return (
+    <>
+      {pick && (
+        <div className="vid-track-pick" data-testid="track-pick" onPointerDown={(e) => {
+          e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          pickTrackPoint({ x: ((e.clientX - r.left) / r.width - 0.5) * doc.width, y: ((e.clientY - r.top) / r.height - 0.5) * doc.height });
+        }}><span>Pulsa el punto que quieres seguir</span></div>
+      )}
+      {at && <i className="vid-track-mark" data-testid="track-mark" style={{ left: `${(0.5 + at.x / doc.width) * 100}%`, top: `${(0.5 + at.y / doc.height) * 100}%` }} />}
+    </>
   );
 }
 

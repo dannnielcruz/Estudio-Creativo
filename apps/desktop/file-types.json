@@ -24,6 +24,15 @@
     { "id": "gif", "name": "Imagen GIF", "ext": ["gif"], "open": "image", "uti": ["com.compuserve.gif"], "mime": ["image/gif"] },
     { "id": "bmp", "name": "Imagen BMP", "ext": ["bmp"], "open": "image", "uti": ["com.microsoft.bmp"], "mime": ["image/bmp"] },
     { "id": "avif", "name": "Imagen AVIF", "ext": ["avif"], "open": "image", "uti": ["public.avif"], "mime": ["image/avif"] },
+    {
+      "id": "eps",
+      "name": "Gráfico EPS",
+      "ext": ["eps"],
+      "open": "eps",
+      "uti": ["com.adobe.encapsulated-postscript"],
+      "mime": ["application/postscript"],
+      "androidByExtension": true
+    },
     { "id": "svg", "name": "Gráfico SVG", "ext": ["svg"], "open": "svg", "uti": ["public.svg-image"], "mime": ["image/svg+xml"] },
     {
       "id": "raw",

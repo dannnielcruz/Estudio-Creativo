@@ -21,6 +21,9 @@ interface VectorState {
   keyId: string | null;
   /** trazado que se está dibujando con la pluma (coordenadas de documento) */
   draft: Anchor[] | null;
+  /** punto elegido de la malla de degradado */
+  meshPoint: number | null;
+  setMeshPoint(i: number | null): void;
   setSel(ids: string[]): void;
   setNodes(n: NodeRef[]): void;
   setArtboard(id: string | null): void;
@@ -34,8 +37,9 @@ interface VectorState {
 
 export const useVector = create<VectorState>((set, get) => ({
   sel: [], nodes: [], artboardId: null, shape: "rect", shapeOpts: defaultShapeOptions(),
-  style: { fill: "#6d5efc", stroke: "#111111", strokeWidth: 0 }, alignTo: "selection", keyId: null, draft: null,
-  setSel: (sel) => set((s) => ({ sel, nodes: [], keyId: s.keyId && sel.includes(s.keyId) ? s.keyId : null })),
+  style: { fill: "#6d5efc", stroke: "#111111", strokeWidth: 0 }, alignTo: "selection", keyId: null, draft: null, meshPoint: null,
+  setMeshPoint: (meshPoint) => set({ meshPoint }),
+  setSel: (sel) => set((s) => ({ sel, nodes: [], meshPoint: null, keyId: s.keyId && sel.includes(s.keyId) ? s.keyId : null })),
   setKey: (keyId) => set({ keyId }),
   setNodes: (nodes) => set({ nodes }),
   setArtboard: (artboardId) => set({ artboardId }),

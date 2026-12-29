@@ -7,12 +7,13 @@ import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
 import {
-  addArtboard, colorAlpha, withStopAlpha, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  addArtboard, isMesh, defaultMesh, colorAlpha, withStopAlpha, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
   updateLayer, type Gradient, type Pattern, type PatternKind, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
 import { useVector } from "../vectorStore";
+import { MeshEditor } from "./VectorAdvanced";
 import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
@@ -80,15 +81,17 @@ const DASHES: { id: string; label: string; v: number[] }[] = [
 ];
 const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "dash");
 
-export function PaintEditor({ label, paint, onChange, onDone, allowGradient = true, bare = false }: {
+export function PaintEditor({ label, paint, onChange, onDone, allowGradient = true, bare = false, allowMesh = false }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
   /** Sin la cabecera para elegir el tipo de relleno (quien lo usa ya lo decidió). */
   bare?: boolean;
+  /** Malla de degradado (solo el relleno de Vector). */
+  allowMesh?: boolean;
 }) {
   // El tamaño del degradado se edita en la tablet (táctil o DeX); en Mac y Windows solo se respeta.
   const tablet = useTouch((s) => canPinPanels(s.isTouch));
   const pat = paint && typeof paint !== "string" && paint.type === "pattern" ? paint : null;
-  const mode = paint === null ? "none" : pat ? "pattern" : isGradient(paint) ? "gradient" : "solid";
+  const mode = paint === null ? "none" : pat ? "pattern" : isMesh(paint) ? "mesh" : isGradient(paint) ? "gradient" : "solid";
   const g = isGradient(paint) ? paint : null;
   const setP = (patch: Partial<Pattern>, live = true) => onChange({ ...(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color)), ...patch }, live);
   const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
@@ -102,6 +105,7 @@ export function PaintEditor({ label, paint, onChange, onDone, allowGradient = tr
             <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g ? colorAlpha(g.stops[0].color).color : "#6d5efc", false)}>Sólido</button>
             {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
             {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
+            {allowMesh && <button className={mode === "mesh" ? "on" : ""} onClick={() => onChange(isMesh(paint) ? paint : defaultMesh(typeof paint === "string" ? paint : g?.stops[0].color), false)} data-mesh>Malla</button>}
           </div>
         </div>
       )}
@@ -111,6 +115,7 @@ export function PaintEditor({ label, paint, onChange, onDone, allowGradient = tr
           <BrandDots current={paint as string} onPick={(c) => { onChange(c, false); }} />
         </>
       )}
+      {isMesh(paint) && <MeshEditor mesh={paint} onChange={onChange} onDone={onDone} />}
       {pat && (
         <div className="grad" data-testid="pattern-editor">
           <div className="grad-bar" style={{ background: pat.bg ?? "transparent", backgroundImage: `repeating-linear-gradient(${pat.angle + 45}deg, ${pat.fg} 0 3px, transparent 3px 8px)` }} />
@@ -234,7 +239,7 @@ export function VectorAppearance() {
   if (!doc) return null;
   return (
     <Section title={allSel.length ? "Apariencia" : "Estilo de objetos nuevos"}>
-      <PaintEditor label="Relleno" paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
+      <PaintEditor label="Relleno" allowMesh paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
       <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
       {cur.stroke && (
         <>

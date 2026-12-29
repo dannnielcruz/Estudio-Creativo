@@ -4,7 +4,7 @@
  * Los archivos se leen y escriben siempre con estos comandos para que el guardado sea atómico y
  * se detecten cambios hechos por fuera (otro equipo, el sincronizador, otra ventana).
  */
-import { androidApp, runningInTauri } from "./platform";
+import { runningInTauri } from "./platform";
 
 /** Firma de un archivo: fecha de modificación (µs) y tamaño. Si cambia, el archivo cambió. */
 export interface Stat { mtime: number; size: number }
@@ -16,8 +16,8 @@ export type WriteOutcome = { status: "ok"; stat: Stat } | { status: "conflict"; 
 export type Expect = { kind: "absent" } | { kind: "same"; sig: Stat } | { kind: "force" };
 
 export const desktopFiles = runningInTauri;
-/** Carpetas de nube y cuentas conectadas: solo Mac y Windows. En la tablet, Abrir y Guardar como ya muestran Drive y compañía. */
-export const cloudAvailable = () => runningInTauri() && !androidApp();
+/** Abrir, guardar e importar desde la nube. En la tablet solo hay cuenta de Google Drive (sin carpetas sincronizadas). */
+export const cloudAvailable = () => runningInTauri();
 
 async function call<T>(cmd: string, args?: unknown, headers?: Record<string, string>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");

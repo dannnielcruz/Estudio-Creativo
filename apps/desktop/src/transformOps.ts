@@ -1,8 +1,10 @@
 import { create } from "zustand";
-import { addAsset, boxOfLayer, expandGroups, transformLayers, updateLayer, type Layer, type RasterLayer, type StudioDocument, type TextLayer } from "@estudio/document";
+import { addAsset, maskAt, boxOfLayer, expandGroups, transformLayers, updateLayer, type Layer, type RasterLayer, type StudioDocument, type TextLayer } from "@estudio/document";
 import { selectedLayerIds, useApp } from "./store";
 import { commitFull } from "./raster";
-import { createCanvas, getBitmap, textMetrics } from "./render";
+import { createCanvas, getBitmap, setLayerOverride, textMetrics } from "./render";
+import { currentMask, setMask } from "./selectionOps";
+import { compose, lift, moveMask, type Floating } from "./floatOps";
 import { MAX_SIDE, normRot, toDoc as boxToDoc, type TBox } from "./transformMath";
 
 /** Transformación libre (Ctrl/⌘ T): se previsualiza con el tamaño y el giro de la capa y, al aplicar, se remuestrean los píxeles. */
@@ -14,9 +16,11 @@ interface TState {
   keep: boolean;
   /** Pasos para ⌘Z / ⇧⌘Z mientras la transformación está abierta (cajas anteriores y posteriores). */
   past: TBox[]; future: TBox[];
+  /** Se transforma solo lo seleccionado (no la capa entera). */
+  floating: Floating | null;
   set(p: Partial<Pick<TState, "keep">>): void;
 }
-export const useTransform = create<TState>((set) => ({ active: false, layerId: null, ids: null, box: null, start: null, startBox: null, keep: false, past: [], future: [], set: (p) => set(p) }));
+export const useTransform = create<TState>((set) => ({ active: false, layerId: null, ids: null, box: null, start: null, startBox: null, keep: false, past: [], future: [], floating: null, set: (p) => set(p) }));
 
 const boxOf = (l: RasterLayer | TextLayer): TBox => {
   if (l.kind === "text") { const m = textMetrics(l); return { cx: l.x + m.width / 2, cy: l.y + m.height / 2, w: m.width, h: m.height, rot: l.rotation ?? 0 }; }
@@ -93,8 +97,43 @@ function beginMany(): boolean {
   return true;
 }
 
+const IDLE = { active: false, layerId: null, ids: null, box: null, start: null, startBox: null, past: [], future: [], floating: null };
+
+/**
+ * Con una selección sobre una capa de pintura se transforma solo lo seleccionado.
+ * Devuelve false si no es el caso (sin selección, texto, varias capas…) y sigue la transformación de capas.
+ */
+function beginFloating(): boolean {
+  const st = useApp.getState(); const doc = st.doc; const mask = currentMask();
+  const l = doc?.layers.find((x) => x.id === st.activeLayerId);
+  if (!doc || !mask || l?.kind !== "raster") return false;
+  const no = (message: string) => { st.toast(message, "info"); return true; };
+  if (l.locked) return no("La capa está bloqueada.");
+  if (l.adjustsBelow) return no("Las capas de ajuste no se transforman.");
+  if (l.smart) return no("Es un objeto inteligente: rasterízalo para transformar solo una parte, o quita la selección para transformarlo entero.");
+  if (st.editTarget === "mask" && l.mask) return no("Estás editando la máscara: vuelve a la capa para transformar lo seleccionado.");
+  const src = getBitmap(l.assetId);
+  const floating = src ? lift(l, src, mask) : null;
+  if (!floating) return no("La selección no toca nada pintado en esta capa.");
+  const box = floating.box;
+  useTransform.setState({ ...IDLE, active: true, layerId: l.id, box, start: doc, startBox: box, floating });
+  showFloating(floating, l.id, box);
+  return true;
+}
+function showFloating(f: Floating, layerId: string, box: TBox) {
+  const o = compose(f, box);
+  if (o) setLayerOverride(layerId, o);
+}
+
+/** ¿El punto cae dentro de lo seleccionado en la capa activa? (para moverlo arrastrando con Mover). */
+export function overSelection(x: number, y: number): boolean {
+  const st = useApp.getState(); const l = st.doc?.layers.find((v) => v.id === st.activeLayerId); const m = currentMask();
+  return !!m && l?.kind === "raster" && maskAt(m, x, y) > 0;
+}
+
 export function beginTransform() {
   if (useTransform.getState().active) return;
+  if (beginFloating()) return;
   if (beginMany()) return;
   const l = target(); const st = useApp.getState(); if (!l || !st.doc) return;
   const box = boxOf(l);
@@ -106,6 +145,7 @@ export function setTransformBox(box: TBox) {
   const t = useTransform.getState(); if (!t.active || !t.layerId) return;
   const b = { ...box, rot: normRot(box.rot) };
   useTransform.setState({ box: b });
+  if (t.floating) { showFloating(t.floating, t.layerId, b); return; }
   if (t.ids) { useApp.getState().preview(() => transformMany(t.start!, t.ids!, t.startBox!, b)); return; }
   const l0 = t.start?.layers.find((x) => x.id === t.layerId);
   if (l0) useApp.getState().preview((d) => updateLayer(d, t.layerId!, patchForLayer(l0, t.startBox!, b)));
@@ -136,20 +176,57 @@ export function redoTransformStep(): boolean {
 
 export function cancelTransform() {
   const t = useTransform.getState(); if (!t.active) return;
-  useTransform.setState({ active: false, layerId: null, ids: null, box: null, start: null, startBox: null, past: [], future: [] });
+  useTransform.setState(IDLE);
+  if (t.floating) { setLayerOverride(t.layerId!, null); return; }
   if (t.start) useApp.getState().preview(() => t.start!);
 }
+
+/** La selección no vive en el historial: se recuerda cuál iba con cada estado para que deshacer también la devuelva. */
+type Sel = Pick<ReturnType<typeof useApp.getState>, "selection" | "selMask">;
+const selectionFor = new WeakMap<StudioDocument, Sel>();
+let watching = false;
+function watchSelection() {
+  if (watching) return;
+  watching = true;
+  useApp.subscribe((s, prev) => { if (s.doc && s.doc !== prev.doc && selectionFor.has(s.doc)) useApp.setState(selectionFor.get(s.doc)!); });
+}
+
+function applyFloating(t: TState) {
+  const st = useApp.getState(); const f = t.floating!, box = t.box!, sb = t.startBox!;
+  useTransform.setState(IDLE);
+  const done = () => setLayerOverride(t.layerId!, null);
+  if (sameBox(box, sb)) { done(); return; }
+  const l = st.doc?.layers.find((x) => x.id === t.layerId);
+  const before = t.start!.layers.find((x) => x.id === t.layerId);
+  // Si mientras tanto otra cosa cambió la capa, no se pisa.
+  if (l?.kind !== "raster" || before?.kind !== "raster" || l.assetId !== before.assetId) { done(); return; }
+  const r = compose(f, box, true);
+  if (!r) { done(); st.toast("El resultado sería demasiado grande.", "error"); return; }
+  const asset = commitFull(null, r.canvas);
+  const mask = l.mask ? { ...l.mask, x: l.mask.x + l.x - r.x, y: l.mask.y + l.y - r.y } : undefined;
+  const next = moveMask(f.mask, sb, box, st.doc!.width, st.doc!.height);
+  const old = st.doc!;
+  const had: Sel = { selection: st.selection, selMask: st.selMask };
+  watchSelection();
+  st.commit("Transformar selección", (d) => updateLayer(addAsset(d, asset), l.id, { assetId: asset.id, x: r.x, y: r.y, width: r.width, height: r.height, rotation: undefined, ...(mask ? { mask } : {}) } as Partial<RasterLayer>));
+  setMask(next);
+  const now = useApp.getState();
+  selectionFor.set(old, had); selectionFor.set(now.doc!, { selection: now.selection, selMask: now.selMask });
+  done();
+}
+
+const sameBox = (a: TBox, b: TBox) => Math.abs(a.cx - b.cx) < 1e-6 && Math.abs(a.cy - b.cy) < 1e-6 && Math.abs(a.w - b.w) < 1e-6 && Math.abs(a.h - b.h) < 1e-6 && Math.abs(a.rot - b.rot) < 1e-6;
 
 export function applyTransform() {
   const t = useTransform.getState(); if (!t.active || !t.box || !t.layerId || !t.start) return;
   const st = useApp.getState(); const box = t.box, sb = t.startBox!;
+  if (t.floating) { applyFloating(t); return; }
   if (t.ids) { applyMany(t.start, t.ids, sb, box); return; }
   const origAny = t.start.layers.find((x) => x.id === t.layerId);
   const orig = origAny?.kind === "raster" ? origAny : undefined;
-  useTransform.setState({ active: false, layerId: null, ids: null, box: null, start: null, startBox: null, past: [], future: [] });
+  useTransform.setState(IDLE);
   if (!orig && origAny?.kind !== "text") return;
-  const same = Math.abs(box.cx - sb.cx) < 1e-6 && Math.abs(box.cy - sb.cy) < 1e-6 && Math.abs(box.w - sb.w) < 1e-6 && Math.abs(box.h - sb.h) < 1e-6 && Math.abs(box.rot - sb.rot) < 1e-6;
-  if (same) { st.preview(() => t.start!); return; }
+  if (sameBox(box, sb)) { st.preview(() => t.start!); return; }
   if (origAny?.kind === "text") { st.preview(() => t.start!); st.commit("Transformación libre", (d) => updateLayer(d, origAny.id, textPatchOf(origAny, sb, box))); return; }
   if (!orig) return;
   const done = resample(orig, box);
@@ -178,10 +255,10 @@ function resample(orig: RasterLayer, box: TBox): ((d: StudioDocument) => StudioD
 
 function applyMany(start: StudioDocument, ids: string[], from: TBox, to: TBox) {
   const st = useApp.getState();
-  useTransform.setState({ active: false, layerId: null, ids: null, box: null, start: null, startBox: null, past: [], future: [] });
+  useTransform.setState(IDLE);
   const moved = transformMany(start, ids, from, to);
   st.preview(() => start);
-  if (Math.abs(to.cx - from.cx) < 1e-6 && Math.abs(to.cy - from.cy) < 1e-6 && Math.abs(to.w - from.w) < 1e-6 && Math.abs(to.h - from.h) < 1e-6 && Math.abs(to.rot - from.rot) < 1e-6) return;
+  if (sameBox(to, from)) return;
   // Las capas de pintura que cambian de tamaño se remuestrean, igual que al transformar una sola.
   const steps: ((d: StudioDocument) => StudioDocument)[] = [];
   for (const id of ids) {

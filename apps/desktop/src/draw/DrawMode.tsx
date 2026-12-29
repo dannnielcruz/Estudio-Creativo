@@ -282,7 +282,7 @@ export function DrawMode() {
                   <Icon name={t.icon} size={18} /> {t.label}
                 </button>
               ))}
-              <button className="draw-item" data-testid="draw-transform" onClick={() => { setTool("move"); beginTransform(); setPop(null); }}>Transformar la capa (escalar y girar)</button>
+              <button className="draw-item" data-testid="draw-transform" onClick={() => { setTool("move"); beginTransform(); setPop(null); }}>{selection || selMask ? "Transformar lo seleccionado" : "Transformar la capa (escalar y girar)"}</button>
               <button className="draw-item" disabled={!selection && !selMask} data-testid="draw-deselect" onClick={() => { setSelection(null); setPop(null); }}>Quitar selección</button>
             </div>
           )}

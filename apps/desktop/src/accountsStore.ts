@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { accountsAvailable, cancelConnect, connectAccount, disconnectAccount, listAccounts, listProviders, type Account, type ProviderInfo, type RemoteProvider } from "./remoteio";
 
-/** Cuentas de nube conectadas (solo escritorio). Estado de interfaz: ni documento ni historial. */
+/** Cuentas de nube conectadas (app instalada). Estado de interfaz: ni documento ni historial. */
 interface AccountsState {
   loaded: boolean;
   providers: ProviderInfo[];

@@ -6,17 +6,17 @@ Los puntos 1 a 4 se revisaron contra `main` 79d0ed6; el 1 se actualizó, y los 5
 
 ## 1. Anclar los paneles izquierdo y derecho, cada uno por separado (todos los modos)
 
-**Hoy (con el PR #154):** los paneles van fijos en todos los modos y no se auto-ocultan. Un solo botón (también ☰ y
-Ctrl/⌘+.) oculta los paneles, y esa elección se recuerda. Al ocultarlos queda una pestaña con nombre en cada borde. Es
-decir, hoy todo está «anclado», sin control por lado. En escritorio y DeX solo se oculta el derecho.
+**Hecho** (ADR 0073), probado solo en emulación. Cada panel tiene el botón «Anclado / Anclar» en su cabecera. Desanclado
+se esconde al tocar el lienzo y vuelve con la pestaña del borde o deslizando desde él. Se recuerda por lado. Funciona en la
+tablet (horizontal y vertical) y en DeX.
 
-**Qué significaría «anclar» (propuesta):** un control por lado en la cabecera del panel, de 48 px. Anclado = como hoy,
-fijo. Desanclado = el cajón anterior a #154, que se abre desde la pestaña y se cierra al tocar el lienzo, porque la
-petición de Jesús dice «desanclado, vuelve al comportamiento actual» refiriéndose a ese. Anclado por defecto, como pidió
-Dani. El botón de ocultar sigue igual.
-
-**Falta:** el control por lado, recordar cada lado (junto a `estudio.chrome.v1`), recuperar el cajón como opción,
-el acomodo del lienzo en horizontal y vertical, DeX, y pruebas y capturas en claro y oscuro.
+Para probar en la Galaxy Tab S9 Ultra:
+1. En Vector, toca «Anclado» arriba del panel derecho: el botón pasa a «Anclar».
+2. Toca o dibuja en el lienzo: el panel se esconde y queda la pestaña «Capas y propiedades».
+3. Toca la pestaña, o desliza desde el borde derecho, para abrirlo.
+4. Cierra la app y ábrela: sigue desanclado. Toca «Anclar» para dejarlo fijo.
+5. En Video repite con el panel izquierdo («Medios») y comprueba que el derecho no cambia.
+6. Repite con tema oscuro, en vertical y en DeX.
 
 ## 2. Vector: editar el relleno de una forma ya creada
 

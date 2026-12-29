@@ -11,6 +11,7 @@ import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore
 import { EXPORT_INFO } from "../motion/motionExport";
 import "../motion/motion.css";
 import { typing } from "../shortcuts/keys";
+import { PanelPin } from "../touch/PanelPin";
 
 function MotionOptions() {
   const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit); const activeId = useApp((s) => s.activeLayerId);
@@ -96,7 +97,7 @@ export function MotionWorkspace() {
           <MotionCanvas />
           <MotionTimeline />
         </div>
-        <aside className="sidepanel">
+        <aside className="sidepanel"><PanelPin side="right" />
           <CompositionSection />
           <PropertiesSection />
           <PresetsSection />

@@ -1,3 +1,4 @@
 /target/
 /gen/
 tauri.release.conf.json
+binaries/

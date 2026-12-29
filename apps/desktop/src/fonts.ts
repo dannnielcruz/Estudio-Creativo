@@ -29,6 +29,9 @@ interface FontState {
   /** Familias instaladas, ordenadas. */
   families: string[]; loaded: boolean; canQuery: boolean;
   load(): void;
+  /** Añade a la lista una familia que llegó dentro de un proyecto. */
+  add(family: string): void;
+  remove(family: string): void;
   /** Pide permiso al sistema para leer todas las tipografías (Local Font Access, donde exista). */
   queryAll(): Promise<void>;
 }
@@ -45,6 +48,10 @@ export const useFonts = create<FontState>((set, get) => ({
     const found = ctx ? CANDIDATES.filter((f) => fontInstalled(f, ctx)) : [];
     set({ families: [...new Set(found)].sort((a, b) => a.localeCompare(b)), loaded: true });
   },
+  add(family) {
+    if (!get().families.includes(family)) set({ families: [...get().families, family].sort((a, b) => a.localeCompare(b)) });
+  },
+  remove(family) { set({ families: get().families.filter((f) => f !== family) }); },
   async queryAll() {
     try {
       // En la app de escritorio la lista sale de Rust (WKWebView y WebView2 no tienen queryLocalFonts).

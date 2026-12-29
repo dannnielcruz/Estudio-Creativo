@@ -3,6 +3,7 @@ import { useApp } from "../store";
 import { fileActions, useFile } from "../fileStore";
 import { cloudFolders, cloudList, joinPath, type CloudFolder, type Entry } from "../fileio";
 import { useAccounts } from "../accountsStore";
+import { androidApp } from "../platform";
 import type { Account } from "../remoteio";
 import { Icon } from "./Icon";
 import { RemoteBrowser } from "./RemoteBrowser";
@@ -49,7 +50,8 @@ export function CloudDialog() {
     setRoots(null); setSource(null); setEntries(null); setError(""); setBusy(false);
     setName(`${readOnly ? `${docName} (copia)` : docName}.estudio`);
     void accounts.refresh();
-    cloudFolders().then((r) => {
+    // En la tablet no hay carpetas sincronizadas: solo la cuenta conectada.
+    (androidApp() ? Promise.resolve<CloudFolder[]>([]) : cloudFolders()).then((r) => {
       setRoots(r);
       if (mode !== "import" && r[0]) { setSource({ kind: "folder", id: r[0].id }); setDir(r[0].path); }
     }).catch((e: Error) => { setRoots([]); setError(e.message); });
@@ -98,6 +100,7 @@ export function CloudDialog() {
   const showFolders = mode !== "import" && roots && roots.length > 0;
   // Los servicios sin registrar (falta el client ID) no se ofrecen: un botón muerto confunde.
   const available = accounts.providers.filter((p) => p.configured);
+  const tablet = androidApp();
 
   return (
     <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && setDialog(null)}>
@@ -126,21 +129,21 @@ export function CloudDialog() {
               ))}
               {available.map((p) => (
                 <button key={p.provider} className="cloud-root cloud-connect" data-testid={`connect-${p.provider}`} disabled={!!accounts.connecting}
-                  title={`Iniciar sesión en ${p.label} desde tu navegador`}
+                  title={tablet ? `Elegir tu cuenta de ${p.label}` : `Iniciar sesión en ${p.label} desde tu navegador`}
                   onClick={async () => { const a = await accounts.connect(p.provider); if (a) setSource({ kind: "account", id: a.id }); }}>
                   <span>+ Conectar {p.label}</span>
                 </button>
               ))}
               {accounts.loaded && accounts.providers.length > 0 && available.length === 0 && accounts.accounts.length === 0 && (
-                <small className="cloud-note" data-testid="accounts-unavailable">Esta versión todavía no puede conectar Google Drive, OneDrive ni Dropbox en línea. Mientras tanto, instala la app de escritorio de tu nube: su carpeta aparecerá en «En este equipo».</small>
+                <small className="cloud-note" data-testid="accounts-unavailable">{tablet ? "Esta versión no puede conectar Google Drive. Puedes usar Abrir y Guardar como, que muestran Drive si tienes su app." : "Esta versión todavía no puede conectar Google Drive, OneDrive ni Dropbox en línea. Mientras tanto, instala la app de escritorio de tu nube: su carpeta aparecerá en «En este equipo»."}</small>
               )}
               {accounts.error && !account && <small className="cloud-note err" role="alert">{accounts.error}</small>}
-              <small className="cloud-note">iCloud Drive: Apple no permite conectarlo directamente; usa su carpeta sincronizada (aparece arriba si está instalada).</small>
+              {!tablet && <small className="cloud-note">iCloud Drive: Apple no permite conectarlo directamente; usa su carpeta sincronizada (aparece arriba si está instalada).</small>}
             </nav>
             {accounts.connecting ? (
               <div className="cloud-main"><div className="empty" role="status" data-testid="connecting">
                 <p><b>Esperando el inicio de sesión…</b></p>
-                <p>Termina de iniciar sesión y aceptar los permisos en la ventana del navegador que se abrió. Tu contraseña nunca pasa por esta app.</p>
+                <p>{tablet ? "Elige tu cuenta y acepta los permisos en la ventana de Google." : "Termina de iniciar sesión y aceptar los permisos en la ventana del navegador que se abrió."} Tu contraseña nunca pasa por esta app.</p>
                 <button className="btn" onClick={() => accounts.cancel()} data-testid="connect-cancel">Cancelar</button>
               </div></div>
             ) : account ? (
@@ -183,7 +186,7 @@ export function CloudDialog() {
               </div>
             ) : (
               <div className="cloud-main"><div className="empty" data-testid="cloud-none">
-                {roots.length === 0 && mode !== "import" ? (
+                {roots.length === 0 && mode !== "import" && !tablet ? (
                   <>
                     <p><b>No encontramos carpetas de nube en este equipo.</b></p>
                     <p>Instala e inicia sesión en la app de escritorio de iCloud Drive, OneDrive, Dropbox o Google Drive: su carpeta sincronizada aparecerá aquí sola. Mientras tanto puedes usar Abrir y Guardar como con cualquier carpeta.</p>

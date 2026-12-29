@@ -3,6 +3,7 @@ mod ai;
 mod cloud;
 mod content;
 mod fonts;
+mod google_native;
 mod external;
 #[cfg(target_os = "macos")]
 mod tablet_mac;

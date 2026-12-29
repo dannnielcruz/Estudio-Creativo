@@ -305,6 +305,9 @@ label.opt { min-height:var(--hit-min); }
 .ruler-v span { left:2px; padding-top:2px; border-top:1px solid currentColor; line-height:12px; writing-mode:vertical-rl; transform:rotate(180deg); transform-origin:center; }
 .guide-line { stroke:#06b6d4; stroke-width:1; }
 .snap-line { stroke:#ec4899; stroke-width:1; }
+.snap-gap { stroke:#ec4899; stroke-width:1; fill:none; }
+.snap-gap-label { fill:#ec4899; stroke:#fff; paint-order:stroke; font-weight:600; }
+.app[data-input="touch"] :is(.snap-line, .snap-gap) { stroke-width:2; }
 .guide-hit { stroke:transparent; pointer-events:stroke; }
 .proof { pointer-events:none; }
 .rv-local-overlay { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; fill:none; stroke:#fff; stroke-width:1.5; filter:drop-shadow(0 0 1px rgba(0,0,0,.8)); }

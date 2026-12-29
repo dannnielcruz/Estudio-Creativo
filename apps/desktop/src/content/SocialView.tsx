@@ -1,3 +1,4 @@
+import { StyledTextarea } from "../components/StyledTextarea";
 import { useEffect, useMemo } from "react";
 import { NumberInput } from "../components/NumberInput";
 import {
@@ -11,6 +12,8 @@ import { Section } from "../components/Panels";
 import { Icon } from "../components/Icon";
 import { saveFile } from "../platform";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
+import { useTextPreview } from "../textPreview";
+import { withTextPreview } from "../textOps";
 import { useContent } from "./contentStore";
 import { exportSocial } from "./export";
 import { ColorControl } from "../color";
@@ -116,6 +119,7 @@ export function useSelected(): { doc: StudioDocument; ab: Artboard } | null {
 export function SocialStage() {
   const sel = useSelected(); const ui = useContent();
   const [boxRef, size] = useBox<HTMLDivElement>();
+  const trying = useTextPreview((s) => s.patch); // repinta al probar una fuente
   if (!sel) return null;
   const { doc, ab } = sel; const fmt = formatOf(ab);
   const fit = fitBox(ab.width, ab.height, Math.max(50, size.width - 48), Math.max(50, size.height - 24), 1.5);
@@ -131,7 +135,7 @@ export function SocialStage() {
       </div>
       <div className="ct-stage-main" ref={boxRef}>
         <div className="ct-frame" style={{ width: fit.width, height: fit.height }} data-testid="stage-frame">
-          <ArtboardCanvas doc={doc} ab={ab} width={fit.width} height={fit.height} />
+          <ArtboardCanvas doc={trying ? withTextPreview(doc) : doc} ab={ab} width={fit.width} height={fit.height} />
           {ui.showSafe && <SafeOverlay ab={ab} format={fmt} />}
           {car && <SpanOverlay doc={doc} car={car} ab={ab} scale={fit.width / ab.width} />}
           {empty && <div className="ct-empty"><Icon name="post" size={22} /><p>Mesa vacía. Elige una plantilla a la izquierda o dibuja en Vector.</p></div>}
@@ -152,8 +156,9 @@ function TextEditor({ doc, ab }: { doc: StudioDocument; ab: Artboard }) {
       {texts.map((l) => (
         <div key={l.id} className="ct-text">
           <label><span>{l.name}</span>
-            <textarea rows={l.text.includes("\n") || l.text.length > 28 ? 3 : 1} value={l.text} data-testid="text-field" aria-label={l.name}
-              onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onBlur={() => endPreview("Editar texto")} /></label>
+            <StyledTextarea previewId={l.id} rows={l.text.includes("\n") || l.text.length > 28 ? 3 : 1} value={l} data-testid="text-field" aria-label={l.name}
+              onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onLeave={() => endPreview("Editar texto")}
+              onRuns={(runs) => { endPreview("Editar texto"); commit("Estilo de texto", (d) => updateLayer(d, l.id, { runs } as never)); }} /></label>
           <div className="ct-text-tools">
             <label className="opt" title="Tamaño"><Icon name="text" size={14} /><NumberInput min={8} max={1000} value={Math.round(l.fontSize)} aria-label={`Tamaño de ${l.name}`}
               onValue={(fontSize) => commit("Tamaño de texto", (d) => updateLayer(d, l.id, { fontSize } as never))} /></label>

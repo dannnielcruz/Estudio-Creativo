@@ -6,7 +6,7 @@ import { fontString, textMetrics } from "../render";
 import { useTransform } from "../transformOps";
 import { RichTextInput, selectedRange } from "./RichTextInput";
 import { TextStyleBar } from "./TextStyleBar";
-import { finishTextEdit, resizeTextBox, scaleTextBox, setEditingText, useTextEdit } from "../textOps";
+import { finishTextEdit, resizeTextBox, scaleTextBox, setEditingText, useTextEdit, useTextPreview, withTextPreview } from "../textOps";
 
 interface View { zoom: number; panX: number; panY: number; rot?: number }
 
@@ -21,6 +21,8 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const ta = useRef<HTMLTextAreaElement>(null);
   const rich = useRef<HTMLDivElement>(null);
   const styled = !!layer?.runs?.length;
+  // Al recorrer la lista de fuentes, el marco y el cursor siguen a la fuente bajo el puntero; las letras las pinta el lienzo.
+  const trying = useTextPreview((s) => !!layer && s.ids.includes(layer.id) && s.patch);
   const transforming = useTransform((s) => s.active);
   /** Termina de escribir y pasa a Mover para poder girar, mover o transformar el texto recién creado. */
   const done = (keepEmpty = false) => { finishTextEdit(keepEmpty); const st = useApp.getState(); if (st.wsUi[st.workspace].tool === "text") st.setTool("move"); };
@@ -66,13 +68,15 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   );
   if (!layer || (!editId && (!showFrame || activeId !== layer.id || layer.pathId || layer.locked))) return draftEl || null;
 
-  const m = textMetrics(layer);
+  const doc = useApp.getState().doc;
+  const shown = (trying && doc ? withTextPreview(doc).layers.find((x) => x.id === layer.id) : layer) as TextLayer;
+  const m = textMetrics(shown);
   const rot = layer.rotation ?? 0;
   const place: React.CSSProperties = { position: "absolute", left: sx(layer.x), top: sy(layer.y), width: m.width * view.zoom, height: m.height * view.zoom, transform: rot ? `rotate(${rot}deg)` : undefined, transformOrigin: "50% 50%", zIndex: 10, pointerEvents: "none" };
 
   const inputStyle: React.CSSProperties = { position: "absolute", left: 0, top: 0, margin: 0, padding: 0, border: 0, outline: `${1.5}px dashed ${accent}`, outlineOffset: 2, background: "transparent", resize: "none", overflow: "hidden",
             // El interlineado va dentro de `font`: mezclar la forma corta y la larga falla al cambiar de fuente mientras se escribe.
-            font: fontString(layer).replace("px ", `px/${m.lh}px `), color: layer.color, caretColor: layer.color, letterSpacing: `${m.sp}px`, textAlign: layer.align, textDecoration: layer.underline ? "underline" : "none",
+            font: fontString(shown).replace("px ", `px/${m.lh}px `), color: trying ? "transparent" : layer.color, caretColor: layer.color, letterSpacing: `${m.sp}px`, textAlign: layer.align, textDecoration: layer.underline ? "underline" : "none",
             whiteSpace: layer.boxWidth ? "pre-wrap" : "pre", wordBreak: layer.boxWidth ? "break-word" : "normal", transform: `scale(${view.zoom})`, transformOrigin: "0 0",
             pointerEvents: "auto", width: layer.boxWidth ? m.width : m.width + layer.fontSize * 0.4, minHeight: m.lh };
   const shared = {
@@ -130,7 +134,7 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
     {editId && <TextStyleBar layer={layer} />}
     <div style={place} data-testid={editId ? "text-editor" : "text-frame"}>
       {editId && styled ? (
-        <RichTextInput key={editId} ref={rich} layer={layer} initial={useTextEdit.getState().sel.end ? useTextEdit.getState().sel : { start: layer.text.length, end: layer.text.length }} onText={setEditingText} {...shared} data-testid="text-canvas-input" style={{ ...inputStyle, color: "transparent", caretColor: layer.color, textDecoration: "none" }} />
+        <RichTextInput key={editId} ref={rich} layer={shown} initial={useTextEdit.getState().sel.end ? useTextEdit.getState().sel : { start: layer.text.length, end: layer.text.length }} onText={setEditingText} {...shared} data-testid="text-canvas-input" style={{ ...inputStyle, color: "transparent", caretColor: layer.color, textDecoration: "none" }} />
       ) : editId ? (
         <textarea key={editId} ref={ta} value={layer.text} spellCheck={false} wrap={layer.boxWidth ? "soft" : "off"} data-testid="text-canvas-input"
           onChange={(e) => setEditingText(e.target.value)} {...shared}

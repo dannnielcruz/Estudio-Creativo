@@ -1,3 +1,4 @@
+import { patchUiNode } from "./textruns";
 import { uid } from "../ids";
 import { colorIn, effectiveMode } from "./modes";
 import { addNode, cloneSubtree, descendantsOf, getNode, newUiNode, pageOf, updateNode } from "./model";
@@ -41,7 +42,7 @@ function build(ui: UiData, srcId: string, ov: UiNode["overrides"], keyPrefix: st
   const base = ui.nodes[srcId]; if (!base) return null;
   const key = keyPrefix + srcId;
   const patch = ov[key];
-  const merged: UiNode = patch ? { ...base, ...patch } as UiNode : base;
+  const merged: UiNode = patch ? patchUiNode(base, patch as Partial<UiNode>) : base;
   const rid = ridPrefix + srcId;
   const mode = effectiveMode(ui, inherited, merged.mode);
   if (merged.type === "instance") {
@@ -75,7 +76,7 @@ function buildRoot(ui: UiData, comp: UiComponent, ov: UiNode["overrides"], rid: 
   const root = ui.nodes[comp.rootId]; if (!root) return null;
   const patch = ov[root.id];
   const m = effectiveMode(ui, mode, root.mode);
-  const merged = applyStyles(ui, patch ? { ...root, ...patch } as UiNode : root, m);
+  const merged = applyStyles(ui, patch ? patchUiNode(root, patch as Partial<UiNode>) : root, m);
   const children: RNode[] = [];
   for (const c of root.children) { const r = build(ui, c, ov, "", rid + "/", depth, inInstance, m); if (r) children.push(r); }
   return { id: rid, src: root.id, node: { ...merged, id: rid }, children, inInstance };
@@ -105,7 +106,11 @@ export function patchByRid(ui: UiData, rid: string, patch: Partial<UiNode>): UiD
 
 export function setOverride(ui: UiData, instId: string, key: string, patch: Partial<UiNode>): UiData {
   const inst = ui.nodes[instId]; if (!inst || inst.type !== "instance") return ui;
-  const cur = { ...(inst.overrides[key] ?? {}), ...patch } as Record<string, unknown>;
+  const prev = (inst.overrides[key] ?? {}) as Partial<UiNode>;
+  const cur = { ...prev, ...patch } as Record<string, unknown>;
+  // Si la instancia ya tenía tramos propios, siguen al texto que se escribe en ella.
+  const source = ui.nodes[key.slice(key.lastIndexOf("/") + 1)];
+  if (prev.runs && source && !("runs" in patch)) cur.runs = patchUiNode({ ...source, ...prev } as UiNode, patch).runs ?? [];
   return updateNode(ui, instId, { overrides: { ...inst.overrides, [key]: cur as UiNode["overrides"][string] } });
 }
 

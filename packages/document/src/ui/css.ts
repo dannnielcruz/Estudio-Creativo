@@ -1,3 +1,4 @@
+import { textToHtml } from "./textruns";
 import { shapePoints } from "./shape";
 import { fmt } from "../path";
 import { isGradient, paintFallbackColor } from "../vector";
@@ -134,7 +135,7 @@ export function frameToCode(root: LNode): { html: string; css: string } {
     const n = l.node; if (!n.visible) return;
     const c = cls(n); const pad = "  ".repeat(depth);
     rules.push(`.${c} {\n${cssText(cssDecls(l, parent), "  ")}\n}`);
-    if (n.type === "text") { lines.push(`${pad}<p class="${c}">${esc(n.text).replace(/\n/g, "<br>")}</p>`); return; }
+    if (n.type === "text") { lines.push(`${pad}<p class="${c}">${textToHtml(n)}</p>`); return; }
     if (n.type === "image") { lines.push(`${pad}<img class="${c}" src="${n.assetId ? `assets/${slug(n.name)}.png` : ""}" alt="${esc(n.name)}">`); return; }
     const kids = l.children.filter((k) => k.node.visible);
     if (!kids.length) { lines.push(`${pad}<div class="${c}"></div>`); return; }

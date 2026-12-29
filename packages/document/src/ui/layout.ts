@@ -1,11 +1,14 @@
 import { applyConstraints, rootOf, updateNode } from "./model";
 import { resolveNode, type RNode } from "./components";
+import { layoutRuns, type Row } from "../textruns";
+import type { TextRun } from "../types";
+import { runWeight, uiStyled } from "./textruns";
 import type { UiData, UiNode } from "./types";
 
 // ---------- Medición de texto ----------
 
-export interface TextSpec { text: string; fontFamily: string; fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number }
-export interface TextMeasure { w: number; h: number; lines: string[] }
+export interface TextSpec { text: string; fontFamily: string; fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number; italic?: boolean; runs?: TextRun[] }
+export interface TextMeasure { w: number; h: number; lines: string[]; /** Solo en textos con estilos por tramo: líneas con sus trozos. */ rows?: Row[] }
 export interface Measurer { text(n: TextSpec, maxW?: number): TextMeasure }
 export type WidthFn = (s: string, n: TextSpec) => number;
 
@@ -16,6 +19,11 @@ export function createMeasurer(width: WidthFn = approxWidth): Measurer {
   return {
     text(n, maxW) {
       const lh = n.fontSize * n.lineHeight;
+      if (n.runs?.length) {
+        const styled = { ...uiStyled({ ...n, fill: "#000000" }), boxWidth: maxW };
+        const rows = layoutRuns(styled, (s, st) => width(s, { ...n, runs: undefined, fontFamily: st.fontFamily, fontSize: st.fontSize, fontWeight: runWeight(n.fontWeight, st.bold), letterSpacing: st.letterSpacing, italic: st.italic }));
+        return { w: Math.ceil(Math.max(0, ...rows.map((r) => r.width))), h: Math.max(lh, rows.reduce((h, r) => h + r.height, 0)), lines: rows.map((r) => r.segments.map((s) => s.text).join("")), rows };
+      }
       const lines: string[] = [];
       for (const para of (n.text ?? "").split("\n")) {
         if (maxW === undefined || maxW <= 0) { lines.push(para); continue; }
@@ -49,6 +57,7 @@ export interface LNode {
   ax: number; ay: number;
   children: LNode[];
   lines?: string[];
+  rows?: Row[];
 }
 
 // ---------- Tamaños naturales ----------
@@ -207,7 +216,7 @@ function arrangeWrap(rn: RNode, m: Measurer, W: number | null, H: number | null,
 function place(rn: RNode, m: Measurer, w: number, h: number, x: number, y: number, ax: number, ay: number): LNode {
   const n = rn.node;
   const out: LNode = { id: rn.id, rn, node: n, x, y, w, h, ax, ay, children: [] };
-  if (n.type === "text") { out.lines = m.text(textSpec(n), n.sizeW === "hug" ? undefined : w).lines; return out; }
+  if (n.type === "text") { const me = m.text(textSpec(n), n.sizeW === "hug" ? undefined : w); out.lines = me.lines; if (me.rows) out.rows = me.rows; return out; }
   if (n.type !== "frame") return out;
   if (n.layout) {
     const a = arrange(rn, m, w, h);

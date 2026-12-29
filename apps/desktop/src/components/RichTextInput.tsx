@@ -1,4 +1,4 @@
-import { layoutRuns, type TextLayer } from "@estudio/document";
+import { layoutRuns, type StyledText } from "@estudio/document";
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { runFont } from "../render";
 
@@ -15,7 +15,7 @@ export function selectedRange(root: HTMLElement): { start: number; end: number }
   const a = offsetOf(root, s.anchorNode!, s.anchorOffset), b = offsetOf(root, s.focusNode!, s.focusOffset);
   return { start: Math.min(a, b), end: Math.max(a, b) };
 }
-function select(root: HTMLElement, start: number, end: number) {
+export function select(root: HTMLElement, start: number, end: number) {
   const point = (at: number): [Node, number] => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -40,19 +40,19 @@ export function focusEditor(start: number, end: number) {
   else select(el, start, end);
 }
 
-type Props = Omit<React.HTMLAttributes<HTMLDivElement>, "onChange"> & { layer: TextLayer; initial: { start: number; end: number }; onText(text: string): void };
+type Props = Omit<React.HTMLAttributes<HTMLDivElement>, "onChange"> & { layer: StyledText; initial: { start: number; end: number }; onText(text: string): void; /** Las letras se ven con su color (si no, son transparentes y las pinta el lienzo). */ paint?: boolean };
 
 /**
  * Escritura sobre el lienzo de un texto con varios estilos. Las letras son transparentes (las pinta el lienzo, debajo);
  * aquí viven el cursor y la selección, con la misma fuente y tamaño por tramo para que caigan en su sitio.
  */
-export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichTextInput({ layer, initial, onText, ...rest }, ref) {
+export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichTextInput({ layer, initial, onText, paint, ...rest }, ref) {
   const root = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => root.current!, []);
   const composing = useRef(false);
   const drawn = useRef("");
   const mounted = useRef(false);
-  const styleKey = JSON.stringify([layer.runs, layer.fontFamily, layer.fontSize, layer.bold, layer.italic, layer.letterSpacing]);
+  const styleKey = JSON.stringify([layer.runs, layer.color, layer.fontFamily, layer.fontSize, layer.bold, layer.italic, layer.letterSpacing]);
 
   // El DOM se rehace solo cuando cambian los estilos o el texto viene de fuera: rehacerlo al teclear movería el cursor.
   useLayoutEffect(() => {
@@ -66,10 +66,15 @@ export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichText
       span.textContent = s.text.replace(/\u2028/g, "\n");
       span.style.font = runFont(s.style);
       span.style.letterSpacing = `${s.style.letterSpacing}px`;
+      if (paint) { span.style.color = s.style.color; span.style.textDecoration = s.style.underline ? "underline" : "none"; }
       return span;
     }));
     drawn.current = styleKey;
-    if (keep) { if (!mounted.current) el.focus(); select(el, keep.start, keep.end); }
+    // El primer estilo puede llegar desde el selector de color: el foco se queda ahí (robarlo metería su Intro en el
+    // texto y cerraría el selector); al cerrarlo, la barra devuelve el cursor a la escritura.
+    // (Tras Intro el foco puede haber caído en la página: basta con que el selector siga abierto.)
+    const inBar = !mounted.current && (!!document.querySelector(".color-window") || !!document.activeElement?.closest("[data-text-style]"));
+    if (keep && !inBar) { if (!mounted.current) el.focus(); select(el, keep.start, keep.end); }
     mounted.current = true;
   });
 

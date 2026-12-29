@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
+import { addLayer, newTextLayer, paragraphStylesOf, updateParagraphStyle, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
 import { useApp } from "./store";
+import { previewText, useTextPreview } from "./textPreview";
 import { textMetrics } from "./render";
 import { focusEditor } from "./components/RichTextInput";
 
@@ -27,6 +28,7 @@ export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, origi
  */
 export function hiddenWhileEditing(doc: StudioDocument): string | null {
   const id = useTextEdit.getState().id;
+  if (id && useTextPreview.getState().ids.includes(id)) return null; // al probar una fuente, pinta el lienzo
   const l = id ? doc.layers.find((x) => x.id === id) : null;
   return l?.kind === "text" && l.runs?.length ? null : id;
 }
@@ -101,6 +103,28 @@ export function useShownText(l: TextLayer | null): TextLayer | null {
   return { ...l, ...rangeStyle(l, sel.start, sel.end) } as TextLayer;
 }
 
+/** Lo que cambia en la capa: si es parte del texto y el cambio lo permite, solo esas letras; si no, toda. */
+function textPatch(l: TextLayer, patch: Partial<TextLayer>): Partial<TextLayer> {
+  const t = useTextEdit.getState();
+  const part = t.id === l.id && partialSel(t.sel, l.text) && Object.keys(patch).every((k) => RUN_STYLE_KEYS.includes(k));
+  return part ? { runs: styleRange(l, t.sel.start, t.sel.end, patch as TextRunStyle) } : patch;
+}
+
+export { useTextPreview } from "./textPreview";
+
+export function previewTextFont(id: string | null, fontFamily: string | null) {
+  const l = id && fontFamily ? useApp.getState().doc?.layers.find((x) => x.id === id) : null;
+  previewText(l && l.kind === "text" ? [l.id] : [], l && l.kind === "text" ? textPatch(l, { fontFamily: fontFamily! }) : null);
+}
+
+/** El documento como se ve mientras se prueba una tipografía (capas de texto o un estilo de párrafo). */
+export function withTextPreview(doc: StudioDocument): StudioDocument {
+  const { ids, patch } = useTextPreview.getState();
+  if (!patch) return doc;
+  if (patch.fontFamily && paragraphStylesOf(doc).some((s) => s.id === ids[0])) return updateParagraphStyle(doc, ids[0], { fontFamily: patch.fontFamily });
+  return ids.reduce((d, id) => (d.layers.find((x) => x.id === id)?.kind === "text" ? updateLayer(d, id, patch as Partial<TextLayer>) : d), doc);
+}
+
 /**
  * Cambio desde un control de texto. Mientras se escribe en esa capa: a las letras seleccionadas si es parte del texto
  * y el control lo permite, y si no a toda la capa, sin cerrar la escritura. `live` = arrastre; termina con `endTextPatch`.
@@ -109,8 +133,7 @@ export function patchText(id: string, patch: Partial<TextLayer>, label: string, 
   const t = useTextEdit.getState(); const st = useApp.getState();
   const l = st.doc?.layers.find((x) => x.id === id);
   if (t.id !== id || !l || l.kind !== "text") { st.patchLayer(id, patch as Partial<Layer>, label, live); return; }
-  const part = partialSel(t.sel, l.text) && Object.keys(patch).every((k) => RUN_STYLE_KEYS.includes(k));
-  const next = part ? { runs: styleRange(l, t.sel.start, t.sel.end, patch as TextRunStyle) } : patch;
+  const next = textPatch(l, patch);
   st.preview((d) => updateLayer(d, id, next as Partial<TextLayer>));
   if (!live) endTextPatch(id, label);
   // Al pasar de uno a varios estilos (o al revés) cambia el cuadro de escritura y pierde el foco.

@@ -1,3 +1,4 @@
+import { StyledTextarea } from "../components/StyledTextarea";
 import { useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import {
@@ -12,6 +13,8 @@ import { Icon } from "../components/Icon";
 import { FontSelect } from "../components/FontSelect";
 import { exportBookPdf } from "../vectorActions";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
+import { previewText, useTextPreview } from "../textPreview";
+import { withTextPreview } from "../textOps";
 import { useContent } from "./contentStore";
 import { ColorControl } from "../color";
 import { PanelPin } from "../touch/PanelPin";
@@ -57,7 +60,8 @@ export function BookLeft() {
             {open === s.id && (
               <div className="book-style-edit">
                 <label className="opt">Nombre<input value={s.name} onChange={(e) => commit("Renombrar estilo", (d) => updateParagraphStyle(d, s.id, { name: e.target.value.slice(0, 60) || "Estilo" }))} /></label>
-                <FontSelect value={s.fontFamily} onChange={(f) => commit("Tipografía del estilo", (d) => updateParagraphStyle(d, s.id, { fontFamily: f }))} />
+                <FontSelect value={s.fontFamily} onChange={(f) => commit("Tipografía del estilo", (d) => updateParagraphStyle(d, s.id, { fontFamily: f }))}
+                  onPreview={(css) => previewText([s.id], css ? { fontFamily: css } : null)} />
                 <div className="grid2">
                   <label className="opt">Tamaño<NumberInput min={6} max={400} data-testid="style-size" value={s.fontSize} onValue={(n) => commit("Tamaño del estilo", (d) => updateParagraphStyle(d, s.id, { fontSize: n }))} /></label>
                   <label className="opt">Interlineado<NumberInput min={0.8} max={3} step={0.1} value={s.lineHeight} onValue={(n) => commit("Interlineado del estilo", (d) => updateParagraphStyle(d, s.id, { lineHeight: n }))} /></label>
@@ -81,6 +85,7 @@ export function BookLeft() {
 
 export function BookStage() {
   const sel = usePage(); const ui = useContent();
+  const trying = useTextPreview((s) => s.patch); // repinta al probar una fuente
   const [boxRef, size] = useBox<HTMLDivElement>();
   if (!sel) return null;
   const { doc, page } = sel; const pages = bookPages(doc);
@@ -96,7 +101,7 @@ export function BookStage() {
       </div>
       <div className="ct-stage-main" ref={boxRef}>
         <div className="ct-frame" style={{ width: fit.width, height: fit.height }} data-testid="book-frame">
-          <ArtboardCanvas doc={view} ab={page} width={fit.width} height={fit.height} label={`Página ${pageNumber(doc, page.id)}`} />
+          <ArtboardCanvas doc={trying ? withTextPreview(view) : view} ab={page} width={fit.width} height={fit.height} label={`Página ${pageNumber(doc, page.id)}`} />
           {empty && <div className="ct-empty"><Icon name="file" size={22} /><p>Página vacía. Añade texto o una tabla en el panel de la derecha.</p></div>}
         </div>
       </div>
@@ -154,7 +159,8 @@ function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
       {texts.map((l) => (
         <div key={l.id} className="ct-text" data-testid="book-text">
           <label><span>{l.name}</span>
-            <textarea rows={3} value={l.text} aria-label={l.name} onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onBlur={() => endPreview("Editar texto")} /></label>
+            <StyledTextarea previewId={l.id} rows={3} value={l} aria-label={l.name} onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onLeave={() => endPreview("Editar texto")}
+              onRuns={(runs) => { endPreview("Editar texto"); commit("Estilo de texto", (d) => updateLayer(d, l.id, { runs } as never)); }} /></label>
           <div className="ct-text-tools">
             <select aria-label={`Estilo de ${l.name}`} data-testid="text-style" value={l.styleId ?? ""} onChange={(e) => { const v = e.target.value; commit("Estilo de párrafo", (d) => (v ? applyParagraphStyle(d, [l.id], v) : detachParagraphStyle(d, [l.id]))); }}>
               <option value="">Sin estilo</option>{styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

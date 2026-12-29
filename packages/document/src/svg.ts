@@ -2,7 +2,7 @@ import { uid } from "./ids";
 import { wrapText } from "./content/text";
 import { hasFx } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
-import { newPathLayer, paintFallbackColor } from "./vector";
+import { colorAlpha, newPathLayer, paintFallbackColor, withStopAlpha } from "./vector";
 import { paintDef } from "./paintsvg";
 import { brushSubpaths } from "./brush";
 import { repeatCopy, repeatCount } from "./repeater";
@@ -303,7 +303,11 @@ export function parseSvg(text: string): SvgImportResult {
       const parsed = stops.map((s) => {
         const st = styleOf(s.attrs);
         const off = (s.attrs.offset ?? "0").trim();
-        return { offset: Math.max(0, Math.min(1, off.endsWith("%") ? parseFloat(off) / 100 : parseFloat(off) || 0)), color: parseColor(st["stop-color"] ?? s.attrs["stop-color"] ?? "#000") ?? "#000000" };
+        const raw = (st["stop-color"] ?? s.attrs["stop-color"] ?? "#000").trim();
+        const op = (st["stop-opacity"] ?? s.attrs["stop-opacity"] ?? "1").trim();
+        const alpha = (op.endsWith("%") ? parseFloat(op) / 100 : parseFloat(op));
+        const color = withStopAlpha(parseColor(raw) ?? "#000000", colorAlpha(raw).alpha * (Number.isFinite(alpha) ? alpha : 1));
+        return { offset: Math.max(0, Math.min(1, off.endsWith("%") ? parseFloat(off) / 100 : parseFloat(off) || 0)), color };
       });
       src = n;
       let angle = 0;

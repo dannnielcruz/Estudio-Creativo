@@ -15,6 +15,7 @@ import { isRawFile } from "./rawExt";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
+import { adoptProjectFonts, ensureFonts, missingFonts } from "./projectFonts";
 import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
@@ -330,6 +331,7 @@ export const useApp = create<AppState>((set, get) => {
       flushGesture();
       if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       await ensureAssets(doc);
+      await ensureFonts(doc);
       if (get().doc && get().doc!.id !== doc.id) await settle();
       adoptTab(doc);
       pinDocument(doc);
@@ -346,11 +348,14 @@ export const useApp = create<AppState>((set, get) => {
     async openProjectBytes(bytes) {
       const opened: OpenedProject = await readProjectBytes(bytes);
       await adoptPackageMedia(opened.doc.timeline.media, opened.media);
+      await adoptProjectFonts(opened.fonts);
       await get().openDocument(opened.doc, "foto", opened.readOnly);
       const notes: string[] = [];
       if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");
       else if (opened.migratedFrom !== null) notes.push(`Proyecto actualizado desde el formato v${opened.migratedFrom}. Al guardar se convierte al paquete nuevo.`);
       if (opened.missingMedia.length) notes.push(`Faltan ${opened.missingMedia.length} archivos de medios: reconéctalos en Video.`);
+      const missing = missingFonts(opened.doc);
+      if (missing.length) notes.push(`Este equipo no tiene ${missing.map((f) => `«${f}»`).join(", ")}: se ve con otra letra.`);
       if (notes.length) get().toast(notes.join(" "), opened.readOnly || opened.missingMedia.length ? "error" : "info");
     },
     async openRecent(id, ws) {

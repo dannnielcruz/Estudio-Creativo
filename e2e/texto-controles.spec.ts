@@ -6,16 +6,32 @@ const st = <T>(page: Page, f: (s: any) => T) =>
 const layer = (page: Page) =>
   st(page, (s) => {
     const l = s.doc.layers.find((x: any) => x.id === s.activeLayerId);
-    return l && { text: l.text, font: l.fontFamily, size: l.fontSize, bold: l.bold, italic: l.italic, color: l.color, lh: l.lineHeight, runs: l.runs ?? null };
+    return (
+      l && {
+        text: l.text,
+        font: l.fontFamily,
+        size: l.fontSize,
+        bold: l.bold,
+        italic: l.italic,
+        color: l.color,
+        lh: l.lineHeight,
+        runs: l.runs ?? null,
+      }
+    );
   });
 const tool = (page: Page) => st(page, (s) => s.wsUi[s.workspace].tool);
 const input = (page: Page) => page.getByTestId("text-canvas-input");
 
 /** WebKit (Mac) no enfoca los botones al hacer clic; Chromium sí. Se imita para que la prueba cubra los dos. */
 const webkitButtons = (page: Page) =>
-  page.addInitScript(() => document.addEventListener("mousedown", (e) => {
-    if (!e.defaultPrevented && (e.target as Element).closest("button")) { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }
-  }));
+  page.addInitScript(() =>
+    document.addEventListener("mousedown", (e) => {
+      if (!e.defaultPrevented && (e.target as Element).closest("button")) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
+    }),
+  );
 
 async function write(page: Page, press: (x: number, y: number) => Promise<void>) {
   await createFromHome(page, "Foto");
@@ -56,7 +72,10 @@ for (const engine of ["Chromium", "WebKit (imitado)"]) {
     expect(await tool(page)).toBe("text");
     await expect(input(page)).toBeVisible();
     // Un clic fuera, con el foco en el número, cierra la escritura.
-    await page.locator(".viewport").first().click({ position: { x: 8, y: 8 } });
+    await page
+      .locator(".viewport")
+      .first()
+      .click({ position: { x: 8, y: 8 } });
     expect(errors).toEqual([]);
   });
 }

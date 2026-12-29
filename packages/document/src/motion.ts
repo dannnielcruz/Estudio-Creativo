@@ -10,12 +10,13 @@ import {
 import { flattenSubpath, type Box, type Matrix } from "./path";
 import type { Layer, PathLayer, StudioDocument } from "./types";
 import { boxOfLayer } from "./vector";
+import { sanitizeParticles, type Particles } from "./particles";
 
 // ---------- Tipos ----------
 
 /** Propiedades animables. Posición, ancla y trayecto son desplazamientos respecto a la capa original. */
 export type PropId =
-  | "x" | "y" | "scaleX" | "scaleY" | "rotation" | "opacity" | "anchorX" | "anchorY"
+  | "x" | "y" | "scaleX" | "scaleY" | "rotation" | "opacity" | "anchorX" | "anchorY" | "z"
   | "color" | "reveal" | "pathT" | "blur" | "shadowOpacity" | "shadowX" | "shadowY" | "shadowBlur"
   | "glow" | "tint" | "tintHue" | "noise" | "waveAmp" | "waveLength" | "waveSpeed"
   | "gradAmount" | "gradHue" | "gradHue2" | "gradAngle"
@@ -34,7 +35,14 @@ export interface LayerAnim {
   outT: number | null;
   /** Mate de pista: otra capa de la composición recorta o enmascara a esta. */
   matte?: LayerMatte;
+  /** Si existe, la capa se emite como partículas. */
+  particles?: Particles;
 }
+
+/** La cámara 2.5D se anima como una capa más, con este id: paneo (x, y), avance (z) y giro. */
+export const CAMERA_ID = "@camera";
+export const CAMERA_PROPS: PropId[] = ["x", "y", "z", "rotation"];
+export const CAMERA_LABELS: Partial<Record<PropId, string>> = { x: "Paneo X", y: "Paneo Y", z: "Acercar", rotation: "Giro" };
 
 export type MatteMode = "alpha" | "alphaInv" | "luma" | "lumaInv";
 export interface LayerMatte { layerId: string; mode: MatteMode }
@@ -87,9 +95,10 @@ export const PROPS: Record<PropId, PropInfo> = {
   wiggleSpeed: { id: "wiggleSpeed", label: "Oscilación: velocidad", group: "Oscilación", def: 2, min: 0.1, max: 20, step: 0.1, unit: "Hz" },
   trimStart: { id: "trimStart", label: "Recortar trazo: inicio", group: "Recortar trazo", def: 0, min: 0, max: 100, step: 1, unit: "%" },
   trimEnd: { id: "trimEnd", label: "Recortar trazo: fin", group: "Recortar trazo", def: 100, min: 0, max: 100, step: 1, unit: "%" },
+  z: { id: "z", label: "Profundidad", group: "Cámara", def: 0, min: -20000, max: 20000, step: 10, unit: "px" },
   pathT: { id: "pathT", label: "Recorrido", group: "Trayecto", def: 0, min: 0, max: 100, step: 1, unit: "%" },
 };
-export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "gradAmount", "gradHue", "gradHue2", "gradAngle", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
+export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "z", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "gradAmount", "gradHue", "gradHue2", "gradAngle", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
 
 /** Efectos animables: desenfoque, sombra paralela, brillo, tinte, ruido, ondas y degradado. */
 export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "gradAmount", "gradHue", "gradHue2", "gradAngle"];
@@ -103,7 +112,7 @@ const isSet = (a: LayerAnim | undefined, p: PropId) => !!a?.tracks[p]?.length ||
 
 /** Propiedades aplicables a una capa concreta. */
 export function propsFor(layer: Layer, anim?: LayerAnim): PropId[] {
-  const base: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY"];
+  const base: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "z"];
   if (layer.kind !== "raster") base.push("color");
   if (layer.kind === "text") base.push("reveal");
   base.push(...EFFECT_PROPS, ...WIGGLE_PROPS);
@@ -350,7 +359,7 @@ export function findKeyframe(doc: StudioDocument, compId: string | null, ref: Ke
   return activeOrId(doc, compId).anims[ref.layerId]?.tracks[ref.prop]?.find((k) => k.id === ref.id);
 }
 
-export function setLayerAnim(doc: StudioDocument, compId: string | null, layerId: string, patch: Partial<Pick<LayerAnim, "autoOrient" | "pathLayerId" | "inT" | "outT">>): StudioDocument {
+export function setLayerAnim(doc: StudioDocument, compId: string | null, layerId: string, patch: Partial<Pick<LayerAnim, "autoOrient" | "pathLayerId" | "inT" | "outT" | "particles">>): StudioDocument {
   return withAnim(doc, compId, layerId, (a) => ({ ...a, ...patch }));
 }
 
@@ -444,8 +453,10 @@ function motionFx(a: LayerAnim | undefined, t: number, fps: number): MotionFx | 
   return { grad, gradHue: Number(valueAt(a, "gradHue", t)), gradHue2: Number(valueAt(a, "gradHue2", t)), gradAngle: Number(valueAt(a, "gradAngle", t)), glow, tint, tintHue: at("tintHue"), noise, waveAmp, waveLength: Math.max(8, at("waveLength")), wavePhase: t * at("waveSpeed") * Math.PI * 2, seed: Math.floor(t * fps + 1e-6) };
 }
 export interface Resolved {
-  /** Matriz completa (incluye principales) que se aplica al contenido original de la capa. */
+  /** Matriz completa (incluye principales y cámara) que se aplica al contenido original de la capa. */
   matrix: Matrix;
+  /** Profundidad 2.5D (px): a mayor valor, más lejos. */
+  depth: number;
   /** Multiplicador de opacidad (0..1) */
   opacity: number;
   /** Color que sustituye al relleno/texto, o null */
@@ -545,6 +556,7 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     visiting.delete(id);
     const res: Resolved = {
       matrix: parent ? mul(parent.matrix, r.local) : r.local,
+      depth: numAt(a, "z", t),
       opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, fx: r.fx, shadow: r.shadow, trim: r.trim, center: r.center, anchor: r.anchor,
       visible: r.visible,
     };
@@ -552,7 +564,27 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     return res;
   };
   for (const l of doc.layers) go(l.id);
+  projectCamera(doc, comp, t, out);
   return out;
+}
+
+/** Distancia focal de la cámara: a esta distancia una capa se ve a su tamaño. */
+export const cameraFocal = (doc: StudioDocument) => Math.max(doc.width, doc.height) * 1.2;
+
+/** Aplica la perspectiva a cada capa (los principales se componen antes, en el plano sin cámara). */
+function projectCamera(doc: StudioDocument, comp: Composition, t: number, out: Map<string, Resolved>) {
+  const cam = comp.anims[CAMERA_ID];
+  if (!cam && ![...out.values()].some((r) => r.depth)) return;
+  const f = cameraFocal(doc), cx = doc.width / 2, cy = doc.height / 2;
+  const px = numAt(cam, "x", t), py = numAt(cam, "y", t), pz = numAt(cam, "z", t), roll = (-numAt(cam, "rotation", t) * Math.PI) / 180;
+  const cs = Math.cos(roll), sn = Math.sin(roll);
+  for (const [id, r] of out) {
+    const d = f + r.depth - pz;
+    if (d < f * 0.05) { out.set(id, { ...r, visible: false }); continue; }
+    const s = f / d;
+    const view = mul(T(cx, cy), mul([cs, sn, -sn, cs, 0, 0], mul([s, 0, 0, s, 0, 0], T(-cx - px, -cy - py))));
+    out.set(id, { ...r, matrix: mul(view, r.matrix) });
+  }
 }
 
 /** Trayectoria de movimiento (posición del centro de la capa) muestreada a lo largo del tiempo. */
@@ -727,6 +759,7 @@ export function sanitizeMotion(raw: unknown): Motion | undefined {
         parentId: typeof a?.parentId === "string" ? a.parentId : null,
         pathLayerId: typeof a?.pathLayerId === "string" ? a.pathLayerId : null,
         autoOrient: !!a?.autoOrient, inT: num(a?.inT, 0), outT: a?.outT == null ? null : num(a.outT, 0),
+        ...(sanitizeParticles(a?.particles) ? { particles: sanitizeParticles(a.particles) } : {}),
         ...(a?.matte && typeof a.matte.layerId === "string" && a.matte.layerId !== lid
           ? { matte: { layerId: a.matte.layerId, mode: (["alpha", "alphaInv", "luma", "lumaInv"].includes(a.matte.mode) ? a.matte.mode : "alpha") as MatteMode } }
           : {}),

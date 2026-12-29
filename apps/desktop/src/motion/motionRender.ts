@@ -1,5 +1,5 @@
 import {
-  applyMotionFx, resolveFrame, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
+  applyMotionFx, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { trimSubpaths } from "@estudio/document";
 import { createCanvas, fontString, layerBounds, renderLayers, textMetrics } from "../render";
@@ -35,10 +35,34 @@ export function styledLayer(l: Layer, r: Resolved): Layer {
   return out;
 }
 
-function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved) {
+/** La capa como molde: copias que nacen, vuelan y se apagan. El molde se dibuja una sola vez. */
+function drawParticles(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, a: LayerAnim, t: number) {
+  const b = layerBounds(l), pad = 4;
+  const w = Math.max(1, Math.ceil(b.width) + pad * 2), h = Math.max(1, Math.ceil(b.height) + pad * 2);
+  if (w > 8192 || h > 8192) return;
+  const sprite = createCanvas(w, h), sx = sprite.getContext("2d")!;
+  sx.translate(pad - b.x, pad - b.y);
+  renderLayers(sx, { ...doc, layers: [{ ...l, opacity: 1, blendMode: "normal" }] }, { allLayers: doc.layers });
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const nowX = numAt(a, "x", t), nowY = numAt(a, "y", t);
+  ctx.globalCompositeOperation = l.blendMode === "normal" ? "source-over" : (l.blendMode as GlobalCompositeOperation);
+  for (const p of particlesAt(a.particles!, t, wiggleSeed(l.id))) {
+    if (p.scale <= 0 || p.opacity <= 0) continue;
+    // Un emisor que se mueve deja estela: cada partícula salió de donde estaba la capa al nacer.
+    const ex = numAt(a, "x", Math.max(0, p.birth)) - nowX, ey = numAt(a, "y", Math.max(0, p.birth)) - nowY;
+    ctx.save();
+    ctx.globalAlpha = l.opacity * p.opacity;
+    ctx.translate(cx + ex + p.dx, cy + ey + p.dy); ctx.rotate((p.rotation * Math.PI) / 180); ctx.scale(p.scale, p.scale);
+    ctx.drawImage(sprite, -w / 2, -h / 2);
+    ctx.restore();
+  }
+}
+
+function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, anim?: LayerAnim, t = 0) {
   ctx.save();
   ctx.transform(...r.matrix);
   const sl = styledLayer(l, r);
+  if (anim?.particles) { drawParticles(ctx, doc, sl, anim, t); ctx.restore(); return; }
   if (sl.kind === "path" && r.trim && (r.trim.start > 0 || r.trim.end < 1)) {
     // el recorte afecta al trazo: el relleno se dibuja entero y el trazo recortado va encima
     const layers: Layer[] = [];
@@ -85,23 +109,23 @@ export function cpuBlur(c: HTMLCanvasElement, radius: number) {
 }
 
 /** Dibuja la capa; con efectos animados la pasa antes por un lienzo temporal. */
-function drawLayerFx(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved) {
+function drawLayerFx(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, anim?: LayerAnim, t = 0) {
   const fx = r.fx;
-  if (r.blur <= 0.05 && !fx) { drawResolved(ctx, doc, l, r); return; }
+  if (r.blur <= 0.05 && !fx) { drawResolved(ctx, doc, l, r, anim, t); return; }
   const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform(), scale = Math.hypot(tf.a, tf.b);
-  const t = createCanvas(w, h), tx = t.getContext("2d", { willReadFrequently: !!fx })!;
-  tx.setTransform(tf); drawResolved(tx, doc, l, r);
+  const buf = createCanvas(w, h), tx = buf.getContext("2d", { willReadFrequently: !!fx })!;
+  tx.setTransform(tf); drawResolved(tx, doc, l, r, anim, t);
   if (fx && (fx.waveAmp || fx.tint || fx.noise || fx.grad)) {
     const img = tx.getImageData(0, 0, w, h);
     applyMotionFx(img.data, w, h, fx, scale);
     tx.putImageData(img, 0, 0);
   }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  drawBlurred(ctx, t, r.blur * scale);
+  drawBlurred(ctx, buf, r.blur * scale);
   if (fx?.glow) {
     // el brillo es una copia desenfocada sumada encima
     ctx.globalCompositeOperation = "lighter";
-    const copy = createCanvas(w, h); copy.getContext("2d")!.drawImage(t, 0, 0);
+    const copy = createCanvas(w, h); copy.getContext("2d")!.drawImage(buf, 0, 0);
     drawBlurred(ctx, copy, fx.glow * scale);
   }
   ctx.restore();
@@ -131,11 +155,11 @@ function toMatteAlpha(c: HTMLCanvasElement, mode: MatteMode) {
 }
 
 /** Dibuja `l` recortada por su mate de pista: capa y fuente en lienzos temporales con la misma transformación. */
-function drawWithMatte(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, src: Layer | null, sr: Resolved | undefined, mode: MatteMode) {
+function drawWithMatte(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, src: Layer | null, sr: Resolved | undefined, mode: MatteMode, anim?: LayerAnim, t = 0) {
   const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform();
   const a = createCanvas(w, h), b = createCanvas(w, h);
   const ax = a.getContext("2d")!, bx = b.getContext("2d")!;
-  ax.setTransform(tf); drawLayerFx(ax, doc, l, r);
+  ax.setTransform(tf); drawLayerFx(ax, doc, l, r, anim, t);
   if (src && sr && sr.visible && sr.opacity > 0) { bx.setTransform(tf); drawResolved(bx, doc, src, sr); }
   toMatteAlpha(b, mode);
   ax.setTransform(1, 0, 0, 1, 0, 0); ax.globalCompositeOperation = "destination-in"; ax.drawImage(b, 0, 0);
@@ -154,15 +178,17 @@ export function renderMotionFrame(ctx: CanvasRenderingContext2D, doc: StudioDocu
   const res = resolveFrame(doc, comp, t, layerBounds);
   const hidden = new Set<string>();
   for (const l of doc.layers) { const m = comp.anims[l.id]?.matte; if (m && doc.layers.some((x) => x.id === m.layerId)) hidden.add(m.layerId); }
-  for (const l of doc.layers) {
+  // Lo lejano se dibuja primero; a igual profundidad manda el orden de las capas.
+  const ordered = [...doc.layers].sort((a, b) => (res.get(b.id)?.depth ?? 0) - (res.get(a.id)?.depth ?? 0));
+  for (const l of ordered) {
     if (opts.only && l.id !== opts.only) continue;
     if (hidden.has(l.id) && !opts.only) continue;
     const r = res.get(l.id);
     if (!r || !r.visible || r.opacity <= 0) continue;
     const m = comp.anims[l.id]?.matte;
     const src = m ? doc.layers.find((x) => x.id === m.layerId) ?? null : null;
-    if (m && src && !opts.only) drawWithMatte(ctx, doc, l, r, src, res.get(src.id), m.mode);
-    else drawLayerFx(ctx, doc, l, r);
+    if (m && src && !opts.only) drawWithMatte(ctx, doc, l, r, src, res.get(src.id), m.mode, comp.anims[l.id], t);
+    else drawLayerFx(ctx, doc, l, r, comp.anims[l.id], t);
   }
   ctx.restore();
 }

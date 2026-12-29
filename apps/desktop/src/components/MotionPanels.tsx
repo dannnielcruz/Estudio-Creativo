@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatTimecode, fpsLabel, VIDEO_FPS,
-  EASE_PRESETS, MATTE_MODES, MOTION_PRESETS, PROPS, activeComp, addComposition, applyMotionPreset, clearLayerAnim, duplicateComposition,
+  CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PARTICLE_LIMITS, PARTICLE_PRESETS, type Particles, EASE_PRESETS, MATTE_MODES, MOTION_PRESETS, PROPS, activeComp, addComposition, applyMotionPreset, clearLayerAnim, duplicateComposition,
   findKeyframe, getMotion, isAnimated, isAncestor, numAt, propsFor, removeComposition, setActiveComp, setKeyframeEase,
   setKeyframeValue, setLayerAnim, setMatte, setParent, setPropValue, toggleAnimated, toggleKeyframe, updateComposition, valueAt,
   type Ease, type KeyRef, type Layer, type MatteMode, type MotionPresetDef, type PropId,
@@ -65,6 +65,69 @@ export function CompositionSection() {
           <NumField value={c.duration} step={0.5} min={0.1} max={600} decimals={2} suffix="s" onCommit={(v) => commit("Cambiar duración", (d) => updateComposition(d, c.id, { duration: v }))} />
         </label>
         <div className="hint small">{doc.width} × {doc.height} px · usa el tamaño del proyecto</div>
+      </div>
+    </Section>
+  );
+}
+
+// ---------- Cámara 2.5D ----------
+export function CameraSection() {
+  const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit);
+  const t = useMotion((s) => s.t);
+  const comp = compOf(doc)!;
+  const a = comp.anims[CAMERA_ID];
+  const onKey = (p: PropId) => (a?.tracks[p] ?? []).some((k) => Math.abs(k.t - t) < 0.5 / comp.fps);
+  return (
+    <Section title="Cámara 2.5D" defaultOpen={!!a}>
+      <label className="opt-line"><span>Usar cámara</span>
+        <input type="checkbox" data-testid="camera-on" checked={!!a} onChange={(e) => commit(e.target.checked ? "Activar cámara" : "Quitar cámara", (d) => (e.target.checked ? setLayerAnim(d, null, CAMERA_ID, {}) : clearLayerAnim(d, null, CAMERA_ID)))} />
+      </label>
+      {a ? (
+        <div className="mo-props">
+          {CAMERA_PROPS.map((p) => (
+            <div className="mo-prop" key={p} data-scrub-group>
+              <button className={"mo-watch" + (isAnimated(a, p) ? " on" : "")} title={isAnimated(a, p) ? "Quitar animación (conserva el valor actual)" : "Animar esta propiedad"} aria-pressed={isAnimated(a, p)} onClick={() => commit("Animar cámara", (d) => toggleAnimated(d, null, CAMERA_ID, p, t))}><Icon name="stopwatch" size={15} /></button>
+              <span className="lbl" data-scrub>{CAMERA_LABELS[p]}</span>
+              <NumField value={numAt(a, p, t)} step={p === "rotation" ? 1 : 10} min={PROPS[p].min} max={PROPS[p].max} suffix={PROPS[p].unit} decimals={p === "rotation" ? 1 : 0} onCommit={(v) => setProps(CAMERA_ID, [[p, v]], "Cámara")} />
+              <button className={"mo-keybtn" + (onKey(p) ? " on" : "")} disabled={!isAnimated(a, p)} title={onKey(p) ? "Quitar fotograma aquí" : "Agregar fotograma aquí"} onClick={() => commit("Fotograma", (d) => toggleKeyframe(d, null, CAMERA_ID, p, t))}><i /></button>
+            </div>
+          ))}
+          <div className="hint small">Da «Profundidad» a las capas (en Propiedades): las lejanas se ven más chicas y se mueven menos.</div>
+        </div>
+      ) : <div className="hint small">Mueve el punto de vista sobre capas a distinta profundidad.</div>}
+    </Section>
+  );
+}
+
+// ---------- Partículas ----------
+const PARTICLE_FIELDS: { key: keyof Omit<Particles, "fade" | "prewarm">; label: string; unit: string; step: number }[] = [
+  { key: "rate", label: "Por segundo", unit: "", step: 1 }, { key: "life", label: "Duran", unit: "s", step: 0.1 },
+  { key: "speed", label: "Velocidad", unit: "px/s", step: 10 }, { key: "angle", label: "Dirección", unit: "°", step: 5 },
+  { key: "spread", label: "Abanico", unit: "°", step: 5 }, { key: "gravity", label: "Gravedad", unit: "", step: 20 },
+  { key: "startScale", label: "Tamaño al nacer", unit: "%", step: 1 }, { key: "endScale", label: "Tamaño al morir", unit: "%", step: 1 },
+  { key: "spin", label: "Giro", unit: "°/s", step: 10 }, { key: "areaW", label: "Ancho de emisión", unit: "px", step: 10 }, { key: "areaH", label: "Alto de emisión", unit: "px", step: 10 },
+];
+function ParticlesSection({ l }: { l: Layer }) {
+  const doc = useApp((s) => s.doc)!; const commit = useApp((s) => s.commit);
+  const p = compOf(doc)!.anims[l.id]?.particles;
+  const set = (value: Particles | undefined) => commit("Partículas", (d) => setLayerAnim(d, null, l.id, { particles: value }));
+  return (
+    <Section title="Partículas" defaultOpen={!!p}>
+      <div className="mo-form">
+        <label className="opt-line"><span>Emitir esta capa como</span>
+          <select data-testid="particles-preset" value="" onChange={(e) => set(e.target.value === "none" ? undefined : PARTICLE_PRESETS.find((x) => x.id === e.target.value)!.value)}>
+            <option value="" disabled>{p ? "Personalizadas" : "Sin partículas"}</option>
+            {PARTICLE_PRESETS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            {p && <option value="none">Quitar partículas</option>}
+          </select>
+        </label>
+        {p && PARTICLE_FIELDS.map((f) => (
+          <label className="opt-line" key={f.key}><span>{f.label}</span>
+            <NumField value={p[f.key]} step={f.step} min={PARTICLE_LIMITS[f.key][0]} max={PARTICLE_LIMITS[f.key][1]} suffix={f.unit} decimals={f.step < 1 ? 1 : 0} onCommit={(v) => set({ ...p, [f.key]: v })} />
+          </label>
+        ))}
+        {p && <label className="opt-line"><span>Desvanecer</span><input type="checkbox" checked={p.fade} onChange={(e) => set({ ...p, fade: e.target.checked })} /></label>}
+        {p && <label className="opt-line"><span>Ya en el aire al empezar</span><input type="checkbox" checked={p.prewarm} onChange={(e) => set({ ...p, prewarm: e.target.checked })} /></label>}
       </div>
     </Section>
   );
@@ -274,6 +337,7 @@ export function LayerSection() {
         <button className="btn sm" disabled={!a} onClick={() => commit("Quitar animación", (d) => clearLayerAnim(d, null, layer.id))}><Icon name="trash" size={14} /> Quitar toda la animación de la capa</button>
       </div>
     </Section>
+    <ParticlesSection l={layer} />
     <RepeaterSection l={layer} />
     </>
   );

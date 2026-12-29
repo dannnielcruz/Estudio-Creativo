@@ -111,6 +111,7 @@ const groupTransform = () => ({ ty: "tr", p: staticProp([0, 0]), a: staticProp([
 export function exportLottie(doc: StudioDocument, comp: Composition): LottieResult {
   const warnings: string[] = [];
   const warn = (s: string) => { if (!warnings.includes(s)) warnings.push(s); };
+  if (comp.anims["@camera"]) warn("La cámara 2.5D no se exporta a Lottie.");
   const fps = comp.fps, W = doc.width, H = doc.height;
   const op = Math.max(1, Math.round(comp.duration * fps));
   const layers: any[] = [];
@@ -135,6 +136,8 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
     if (l.repeater) warn(`“${l.name}”: el repetidor no se exporta a Lottie (sale una sola copia).`);
     if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: los efectos animados (desenfoque, sombra, brillo, tinte, ruido, ondas y degradado) no se exportan a Lottie.`);
     if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);
+    if (a?.particles) warn(`“${l.name}”: las partículas no se exportan a Lottie.`);
+    if (a && (a.tracks.z?.length || a.values.z !== undefined)) warn(`“${l.name}”: la profundidad 2.5D no se exporta a Lottie.`);
     if (a?.matte) warn(`“${l.name}”: el mate de pista no se exporta a Lottie (la capa se verá sin recorte).`);
     const hasPath = !!(a?.pathLayerId && doc.layers.find((x) => x.id === a.pathLayerId)?.kind === "path");
     const sampler = hasPath ? pathSampler(doc.layers.find((x) => x.id === a!.pathLayerId) as PathLayer) : null;

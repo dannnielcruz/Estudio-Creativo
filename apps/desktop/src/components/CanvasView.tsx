@@ -27,6 +27,7 @@ import { bucketFill, eyedrop, magicErase, paintGradient, keepAlpha } from "../ph
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
+import { historyPast } from "../historyBrush";
 import { addPoint, cancelPolyLasso, closePolyLasso, dropLastPoint, usePolyLasso } from "../polyLasso";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, quickDab, setMask, wandSelect } from "../selectionOps";
 import { mirrors, perspectiveDirs, pickDir, project, recognizeShape } from "../draw/assist";
@@ -611,15 +612,17 @@ export function CanvasView() {
     } else if (tool === "magicEraser") {
       if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel.", "info"); return; }
       const layer = ensureRaster(); if (layer) magicErase(layer, p.x, p.y);
-    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge") {
+    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge" || tool === "historyBrush") {
       if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
       if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); force((n) => n + 1); st.toast("Origen del sello fijado.", "info"); return; }
       const layer = ensureRaster(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
-      const rs = beginRetouch(tool === "bgEraser" ? "bgerase" : tool === "blurBrush" ? "blur" : tool === "sharpenBrush" ? "sharpen" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
+      const past = tool === "historyBrush" ? historyPast(layer) : undefined;
+      if (past === null) return;
+      const rs = beginRetouch(tool === "historyBrush" ? "history" : tool === "bgEraser" ? "bgerase" : tool === "blurBrush" ? "blur" : tool === "sharpenBrush" ? "sharpen" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y }, past);
       if (!rs) return;
       paintState.active = true;
-      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "bgEraser" ? "Borrador de fondo" : tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : tool === "blurBrush" ? "Desenfocar" : tool === "sharpenBrush" ? "Enfocar" : tool === "sponge" ? "Esponja" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
+      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "bgEraser" ? "Borrador de fondo" : tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : tool === "blurBrush" ? "Desenfocar" : tool === "sharpenBrush" ? "Enfocar" : tool === "sponge" ? "Esponja" : tool === "historyBrush" ? "Pincel de historial" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
       drag.current = d;
       const rect = retouchTo(rs, rs.p0, true);
       live.current.set(layer.id, rs.work);

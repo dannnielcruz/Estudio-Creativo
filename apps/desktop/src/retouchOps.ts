@@ -7,7 +7,7 @@ import { useApp, type Rect } from "./store";
 export const cloneSource: { x: number; y: number; set: boolean; offset: { x: number; y: number } | null } = { x: 0, y: 0, set: false, offset: null };
 export function setCloneSource(x: number, y: number) { cloneSource.x = x; cloneSource.y = y; cloneSource.offset = null; cloneSource.set = true; }
 
-export type RetouchTool = "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "bgerase" | "blur" | "sharpen" | "sponge";
+export type RetouchTool = "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "bgerase" | "blur" | "sharpen" | "sponge" | "history";
 export interface RetouchSession {
   tool: RetouchTool; work: HTMLCanvasElement; img: ImageData; snap: Uint8ClampedArray | null; lp: Uint8ClampedArray | null;
   ox: number; oy: number; last: { x: number; y: number }; dirty: Rect | null; offset: { x: number; y: number } | null; p0: { x: number; y: number };
@@ -23,7 +23,7 @@ function coverOf(ox: number, oy: number): Cover | undefined {
   return (x, y) => { const px = x + ox, py = y + oy; return px >= sel!.x && py >= sel!.y && px < sel!.x + sel!.width && py < sel!.y + sel!.height ? 1 : 0; };
 }
 
-export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, width: number, height: number, ox: number, oy: number, p: { x: number; y: number }): RetouchSession | null {
+export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, width: number, height: number, ox: number, oy: number, p: { x: number; y: number }, past?: HTMLCanvasElement): RetouchSession | null {
   const st = useApp.getState();
   if ((tool === "clone" || tool === "heal") && !cloneSource.set) { st.toast(useTouch.getState().isTouch ? "Toca «Elegir origen» y luego el punto que quieres copiar." : "Alt+clic para elegir el origen del sello.", "info"); return null; }
   const work = createCanvas(width, height); const ctx = work.getContext("2d", { willReadFrequently: true })!;
@@ -32,7 +32,8 @@ export function beginRetouch(tool: RetouchTool, base: HTMLCanvasElement | null, 
   const usesSource = tool === "clone" || tool === "heal";
   const offset = usesSource ? (cloneSource.offset ?? { x: cloneSource.x - p.x, y: cloneSource.y - p.y }) : null;
   if (usesSource) cloneSource.offset = offset;
-  const snap = usesSource ? new Uint8ClampedArray(img.data) : null;
+  let snap = usesSource ? new Uint8ClampedArray(img.data) : null;
+  if (tool === "history" && past) snap = new Uint8ClampedArray(past.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, width, height).data);
   const lp = tool === "heal" && snap ? gaussianBlur(new Uint8ClampedArray(snap), width, height, Math.max(2, Math.round(st.options.retouchSize / 4))) : null;
   let sample: number[] | undefined;
   if (tool === "bgerase") {
@@ -58,6 +59,7 @@ export function retouchTo(s: RetouchSession, p: { x: number; y: number }, first:
     const cx = first ? p.x : s.last.x + (dx * i) / n, cy = first ? p.y : s.last.y + (dy * i) / n;
     const px = first ? cx : s.last.x + (dx * (i - 1)) / n, py = first ? cy : s.last.y + (dy * (i - 1)) / n;
     if (s.tool === "clone" && s.snap && s.offset) stampClone(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
+    else if (s.tool === "history" && s.snap) stampClone(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, cx, cy, 0, 0, r, o.brushHardness, strength, cover);
     else if (s.tool === "heal" && s.snap && s.lp && s.offset) stampHeal(full, { x: 0, y: 0, width: W, height: H, data: s.snap }, s.lp, cx, cy, s.offset.x, s.offset.y, r, o.brushHardness, strength, cover);
     else if (s.tool === "bgerase" && s.sample) eraseBackgroundDisc(s.img.data, W, H, cx, cy, r, s.sample, o.bgTolerance, o.brushHardness / 100, cover);
     else if (s.tool === "spot") stampSpot(full, cx, cy, r, o.brushHardness, 1, cover);

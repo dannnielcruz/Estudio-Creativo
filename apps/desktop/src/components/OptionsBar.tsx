@@ -66,6 +66,7 @@ function OptionsBarInner() {
     blurBrush: "Pinta para desenfocar.",
     sharpenBrush: "Pinta para enfocar.",
     sponge: "Pinta para subir o bajar el color.",
+    historyBrush: "Pinta para recuperar cómo estaba la capa en el paso elegido.",
     wand: "Clic selecciona la zona contigua de color parecido. Mayús suma, Alt resta.",
     text: "Haz clic en el lienzo para añadir texto.",
     zoom: "Clic para acercar, Alt+clic para alejar.",
@@ -142,7 +143,8 @@ function OptionsBarInner() {
         <Slider label="Cerrar huecos" value={o.bucketGap} min={0} max={20} unit=" px" onChange={(v) => setOptions({ bucketGap: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
-      {(tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge") && (<>
+      {(tool === "historyBrush" || tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge") && (<>
+        {tool === "historyBrush" && <HistorySource />}
         {tool === "sponge" && <div className="seg sm">
           {(["desaturate", "saturate"] as const).map((m) => <button key={m} className={o.spongeMode === m ? "on" : ""} onClick={() => setOptions({ spongeMode: m })}>{m === "saturate" ? "Saturar" : "Desaturar"}</button>)}
         </div>}
@@ -240,4 +242,15 @@ function PolyLassoButtons() {
     <button className="btn sm" data-testid="poly-close" disabled={n < 3} onClick={closePolyLasso}>Cerrar selección</button>
     <button className="btn sm" data-testid="poly-cancel" onClick={cancelPolyLasso}>Cancelar</button>
   </>);
+}
+
+function HistorySource() {
+  const labels = useApp((s) => s.histLabels);
+  const step = useApp((s) => s.options.historyStep);
+  const setOptions = useApp((s) => s.setOptions);
+  return (
+    <label className="opt">Pintar desde <select data-testid="history-source" aria-label="Paso del historial" value={Math.min(step, Math.max(0, labels.length - 1))} onChange={(e) => setOptions({ historyStep: +e.target.value })}>
+      {labels.map((l, i) => <option key={i} value={i}>{i + 1}. {l}</option>)}
+    </select></label>
+  );
 }

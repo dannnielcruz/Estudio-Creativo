@@ -46,12 +46,12 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 ## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-29)
 
-Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y perspectiva, canales y selecciones guardadas, punta, dispersión y textura de pincel, simetría, lazo poligonal, selección rápida, desenfocar, enfocar y esponja. Sigue sin existir, de más a menos importante:
+Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y perspectiva, canales y selecciones guardadas, punta, dispersión y textura de pincel, simetría, lazo poligonal, selección rápida, desenfocar, enfocar, esponja y pincel de historial. Sigue sin existir, de más a menos importante:
 
 1. Ajustes como capa: niveles con automático, mapa de degradado, color selectivo y reemplazar color ya están.
 2. **Parche** y «mover según contenido»; relleno según contenido solo vía IA con llave propia — B.
-3. **Pincel de historial**; el pincel mezclador llega con la acuarela y el óleo — B.
-4. **Patrones** (definir, rellenar, sello de patrón) y filtro mosaico — B.
+3. Pincel de historial: ya está (⇧Y); el pincel mezclador llega con la acuarela y el óleo.
+4. **Patrones** (definir, rellenar, sello de patrón) — B. El filtro mosaico es «Pixelar».
 5. **Lazo magnético**, marco de una fila o columna, gama de colores y máscara rápida — C.
 6. **Deformar con malla**, recortar en perspectiva, notas y segmentos — C.
 7. **Texto**: viñetas, estilos de carácter, deformar texto, OpenType — C.

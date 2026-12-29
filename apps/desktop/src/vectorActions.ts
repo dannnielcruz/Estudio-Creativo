@@ -1,5 +1,5 @@
 import { fontForLayer, pdfTextLayout } from "./pdfFonts";
-import {
+import { type TextLayer,
   alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
   removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector, pdfPages,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
@@ -376,6 +376,28 @@ export function cutSelectedNodes() {
     return { ...d, layers, updatedAt: Date.now() };
   });
   v.setNodes([]);
+}
+
+// ---------- Texto a trazados ----------
+
+/** Cada texto seleccionado gana una copia en trazados justo encima; el original queda oculto, no se borra. */
+export async function textSelectionToPaths() {
+  const app = useApp.getState(), v = useVector.getState();
+  const texts = app.doc ? selectedLayers(app.doc, v.sel).filter((l) => l.kind === "text") : [];
+  if (!texts.length) return app.toast("Selecciona un texto para convertirlo en trazado.", "info");
+  const { textToPathLayer, TextToPathError } = await import("./textToPath");
+  try {
+    const made = new Map(await Promise.all(texts.map(async (t) => [t.id, await textToPathLayer(t as TextLayer)] as const)));
+    app.commit("Convertir texto en trazado", (d) => ({
+      ...d,
+      layers: d.layers.flatMap((l) => (made.has(l.id) ? [{ ...l, visible: false }, made.get(l.id)!] : [l])),
+      updatedAt: Date.now(),
+    }));
+    selectIds([...made.values()].map((l) => l.id));
+    app.toast("Texto convertido en trazado. El texto original quedó oculto en Capas.");
+  } catch (e) {
+    app.toast(e instanceof TextToPathError ? e.message : "No se pudo convertir el texto.", "error");
+  }
 }
 
 // ---------- Símbolos ----------

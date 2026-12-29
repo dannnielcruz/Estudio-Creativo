@@ -119,7 +119,7 @@ function pathOf(l: TextLayer): PathLayer | null {
   const p = lookupLayers.find((x) => x.id === l.pathId);
   return p && p.kind === "path" ? p : null;
 }
-function pathGlyphs(l: TextLayer) {
+export function pathGlyphs(l: TextLayer) {
   const p = pathOf(l);
   if (!p) return null;
   measureCtx.font = fontString(l);

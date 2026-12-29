@@ -56,19 +56,13 @@ cambia el orden con las flechas, apaga uno, baja la opacidad, deshaz, rehaz, gua
 
 ## 6. Vector: convertir texto en trazados (ambas versiones)
 
-**Falta.** «Vectorizar capa…» solo acepta capas de pintura, así que no sirve para texto. `shapeToPath` solo convierte
-formas. El lector de fuentes propio (`truetype.ts`) no extrae contornos ni lee OpenType CFF. Aparte, un aviso de
-Símbolos menciona «Objeto ▸ Convertir en trazado», que no aparece en ningún menú.
+**Hecho**, probado solo en emulación. En Vector, «Trazado» → «Convertir texto en trazado» crea encima un trazado editable
+por nodos, con la misma fuente, tamaño, espaciado, alineación, líneas, giro, subrayado, color y estilos de capa. El texto
+original queda oculto en Capas. Con Inter funciona en todos los equipos; con otra fuente hace falta su archivo en el
+equipo, y si no está la app avisa y no convierte. Falta: fuentes en colección (.ttc) y las que viajan dentro del proyecto.
 
-**Propuesta:**
-
-- «Convertir texto en trazados» crea una capa de trazado encima y **oculta el original**, en un solo paso de deshacer.
-- Respeta fuente, tamaño, espaciado, interlineado, alineación, varias líneas, cuadro, giro, subrayado, color y texto
-  sobre trazado, además de los estilos por tramo del punto 7.
-- Dependencia nueva para leer contornos (`opentype.js`, licencia MIT). Sin cambio de formato.
-- **Riesgo en tablet:** según el código, la app no busca fuentes en las carpetas de Android, y la fuente por defecto
-  (Inter) va como WOFF2 variable. Hay que añadir `/system/fonts` e incluir Inter en TTF. Si no se encuentra el archivo
-  de una fuente (o de su negrita o cursiva), se avisa y no se convierte.
+Para probar (tablet y escritorio): escribe un texto de dos líneas en Vector, selecciónalo, convierte, mueve un nodo con la
+flecha blanca, deshaz, rehaz, guarda, reabre y exporta SVG o PNG.
 
 ## 7. Estilos por tramo dentro de un texto (ambas versiones)
 

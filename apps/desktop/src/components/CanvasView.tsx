@@ -44,7 +44,7 @@ import { appViewAdapter } from "../touch/adapters";
 import { useDrawHands } from "../draw/useDrawHands";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
-import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
+import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit } from "../textOps";
 import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import { typing } from "../shortcuts/keys";
@@ -538,6 +538,7 @@ export function CanvasView() {
       const hit = pickLayer(st.doc!, p.x, p.y);
       const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null;
       if (hl?.kind === "text") { e.preventDefault(); editText(hl.id); return; }
+      if (useTextEdit.getState().fromDouble) return; // el clic fuera solo cierra lo abierto con doble clic
       drag.current = { kind: "textbox", x0: p.x, y0: p.y, moved: false };
     } else if (tool === "shape") {
       const l = newShapeLayer({ x: Math.round(p.x), y: Math.round(p.y), shape: o.shapeType, width: 1, height: 1,
@@ -746,7 +747,14 @@ export function CanvasView() {
   return (
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={() => setCursor(null)}
-      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") editText(activeLayer.id); }}>
+      onDoubleClick={(e) => {
+        if (tool !== "move") return;
+        const p = toDoc(e); const hit = pickLayer(useApp.getState().doc!, p.x, p.y);
+        if (!hit || doc.layers.find((l) => l.id === hit)?.kind !== "text") return;
+        // Solo Foto tiene herramienta Texto; en los modos de dibujo se edita sin cambiar de herramienta.
+        if (useApp.getState().workspace === "foto" && !useDraw.getState().active) editTextByDoubleClick(hit);
+        else editText(hit);
+      }}>
       <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />

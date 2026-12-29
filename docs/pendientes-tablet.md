@@ -46,27 +46,10 @@ El control de tamaño se muestra en tablet, como se pidió; escritorio respeta e
 
 ## 4. Vector: opacidad por color del degradado (tablet y escritorio)
 
-**Falta en Vector.** El lienzo ya dibuja un color `#rrggbbaa` y el archivo lo acepta, pero el panel no deja elegirlo
-(`ColorControl` sin `alpha`). UI/Web sí tiene alfa en sus paradas.
-
-**Estado de las salidas con una parada transparente (revisado en `main` 79d0ed6):**
-
-| Salida                       | Hoy                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Lienzo, PNG y demás imágenes | Usan el color tal cual; falta prueba de píxeles                                                        |
-| `.estudio`                   | Lo conserva                                                                                            |
-| CSS (UI/Web)                 | Lo conserva                                                                                            |
-| SVG, lineal y radial         | Sale como `stop-color="#rrggbbaa"`; cambiar a `stop-opacity` por compatibilidad                        |
-| SVG, cónico                  | No interpola el alfa entre paradas                                                                     |
-| PDF                          | **Pierde la transparencia**; requiere máscara suave (`SMask`)                                          |
-| Lottie                       | **Sale negro** (`parseHexColor` no lee 8 dígitos; visto en el código) y no escribe paradas de opacidad |
-| Importar SVG                 | **Ignora `stop-opacity`**                                                                              |
-
-**Propuesta:** guardar el alfa dentro del color de cada parada (`#rrggbbaa`). No necesita migración y los proyectos
-actuales se ven igual. Se hace junto con el tamaño (punto 3), con una sola subida del formato (v41) por el campo
-`scale`. Control de opacidad por parada en el panel, con vista previa y un solo paso de deshacer. Corregir las salidas
-de la tabla, con una prueba por cada una. El PDF cónico y el borde con degradado seguirán saliendo en color sólido, como
-hoy.
+**Hecho.** Cada color del degradado tiene su opacidad de 0 a 100 %. Se guarda dentro del color (`#rrggbbaa`), sin cambio
+de formato. SVG (salida e importación, con `stop-opacity`), PDF (máscara suave) y Lottie la respetan. En PDF, un
+degradado cónico o un borde con paradas transparentes sale como imagen, y en Lottie el borde con degradado sigue siendo
+de un solo color. Probado en emulación; falta la tablet real.
 
 ## 5. Foto: colores y degradados apilados sobre una capa (ambas versiones)
 

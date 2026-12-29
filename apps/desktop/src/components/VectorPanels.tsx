@@ -5,7 +5,7 @@ import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
 import {
-  addArtboard, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  addArtboard, colorAlpha, withStopAlpha, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
   updateLayer, type Gradient, type Pattern, type PatternKind, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -92,7 +92,7 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
         <b>{label}</b>
         <div className="seg sm">
           <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
-          <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g?.stops[0].color ?? "#6d5efc", false)}>Sólido</button>
+          <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g ? colorAlpha(g.stops[0].color).color : "#6d5efc", false)}>Sólido</button>
           {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
           {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
         </div>
@@ -120,20 +120,33 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
       )}
       {g && (
         <div className="grad">
-          <div className="grad-bar" style={{ background: gradCss(g) }} />
+          <div className="grad-bar alpha-bg"><i style={{ background: gradCss(g) }} /></div>
           <div className="row">
             <select value={g.type} onChange={(e) => setG({ type: e.target.value as Gradient["type"] }, false)} aria-label="Tipo de degradado">
               <option value="linear">Lineal</option><option value="radial">Radial</option><option value="conic">Cónico</option>
             </select>
             {g.type !== "radial" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
           </div>
-          {g.stops.map((s, i) => (
-            <div className="row stop" key={i}>
-              <ColorControl label={`Color ${i + 1}`} value={s.color} onChange={(c) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, color: c } : x)) })} onCommit={onDone} />
-              <input type="range" min={0} max={100} value={Math.round(s.offset * 100)} onChange={(e) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, offset: +e.target.value / 100 } : x)) })} onPointerUp={onDone} aria-label={`Posición ${i + 1}`} />
-              <button className="icon-btn sm" disabled={g.stops.length <= 2} title="Quitar color" onClick={() => setG({ stops: g.stops.filter((_, k) => k !== i) }, false)}><Icon name="x" size={13} /></button>
-            </div>
-          ))}
+          {g.stops.map((s, i) => {
+            const { alpha } = colorAlpha(s.color);
+            const stop = (patch: Partial<Gradient["stops"][number]>) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
+            const pct = Math.round(alpha * 100);
+            return (
+              <div className="stop-item" key={i}>
+                <div className="row stop">
+                  <ColorControl label={`Color ${i + 1}`} alpha value={s.color} onChange={(c) => stop({ color: c })} onCommit={onDone} />
+                  <input type="range" min={0} max={100} value={Math.round(s.offset * 100)} onChange={(e) => stop({ offset: +e.target.value / 100 })} onPointerUp={onDone} aria-label={`Posición ${i + 1}`} />
+                  <button className="icon-btn sm" disabled={g.stops.length <= 2} title="Quitar color" onClick={() => setG({ stops: g.stops.filter((_, k) => k !== i) }, false)}><Icon name="x" size={13} /></button>
+                </div>
+                <div className="row stop-alpha">
+                  <span>Opacidad</span>
+                  <input type="range" min={0} max={100} value={pct} onChange={(e) => stop({ color: withStopAlpha(s.color, +e.target.value / 100) })} onPointerUp={onDone} onKeyUp={onDone} aria-label={`Opacidad del color ${i + 1}`} />
+                  <NumberInput min={0} max={100} value={pct} onValue={(v) => stop({ color: withStopAlpha(s.color, v / 100) })} onBlur={onDone} aria-label={`Opacidad del color ${i + 1} en %`} />
+                  <b>%</b>
+                </div>
+              </div>
+            );
+          })}
           <button className="btn sm" onClick={() => setG({ stops: [...g.stops, { offset: 0.5, color: "#ffd166" }].sort((a, b) => a.offset - b.offset) }, false)}><Icon name="plus" size={13} /> Agregar color</button>
         </div>
       )}

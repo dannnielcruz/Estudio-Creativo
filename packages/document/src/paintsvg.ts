@@ -1,5 +1,5 @@
 import { fmt } from "./path";
-import { gradientColorAt, gradientGeometry, isGradient, patternShapes } from "./vector";
+import { colorAlpha, hasStopAlpha, gradientColorAt, gradientGeometry, isGradient, patternShapes } from "./vector";
 import type { Paint } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -20,15 +20,20 @@ export function paintDef(p: Paint, box: { x: number; y: number; width: number; h
   }
   if (!isGradient(p)) return null;
   const geo = gradientGeometry(p, box);
-  const stops = p.stops.map((s) => `<stop offset="${fmt(s.offset)}" stop-color="${esc(s.color)}"/>`).join("");
+  // La opacidad de cada parada va aparte (`stop-opacity`): muchos programas no leen `#rrggbbaa`.
+  const stops = p.stops.map((s) => {
+    const { color, alpha } = colorAlpha(s.color);
+    return `<stop offset="${fmt(s.offset)}" stop-color="${esc(color)}"${alpha < 1 ? ` stop-opacity="${fmt(alpha)}"` : ""}/>`;
+  }).join("");
   if ("start" in geo) {
     // SVG no tiene degradado cónico: se aproxima con cuñas dentro de un patrón del tamaño de la caja.
     const N = 90, R = Math.hypot(box.width, box.height);
     const wedges: string[] = [];
     for (let i = 0; i < N; i++) {
-      const a0 = geo.start - Math.PI / 2 + (i / N) * Math.PI * 2, a1 = a0 + (Math.PI * 2) / N + 0.012;
+      const a0 = geo.start - Math.PI / 2 + (i / N) * Math.PI * 2, a1 = a0 + (Math.PI * 2) / N + (hasStopAlpha(p) ? 0 : 0.012); // con transparencia, solaparse oscurece las juntas
       const pt = (a: number) => `${fmt(geo.cx + Math.cos(a) * R)} ${fmt(geo.cy + Math.sin(a) * R)}`;
-      wedges.push(`<path d="M${fmt(geo.cx)} ${fmt(geo.cy)}L${pt(a0)}L${pt(a1)}Z" fill="${esc(gradientColorAt(p, (i + 0.5) / N))}"/>`);
+      const { color, alpha } = colorAlpha(gradientColorAt(p, (i + 0.5) / N));
+      wedges.push(`<path d="M${fmt(geo.cx)} ${fmt(geo.cy)}L${pt(a0)}L${pt(a1)}Z" fill="${esc(color)}"${alpha < 1 ? ` fill-opacity="${fmt(alpha)}"` : ""}/>`);
     }
     return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" viewBox="${fmt(box.x)} ${fmt(box.y)} ${fmt(box.width)} ${fmt(box.height)}">${wedges.join("")}</pattern>`;
   }

@@ -11,6 +11,8 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "move", icon: "move", label: "Mover", key: "V" },
   { id: "marquee", icon: "marquee", label: "Selección rectangular o elíptica", key: "M" },
   { id: "lasso", icon: "lasso", label: "Lazo", key: "L" },
+  { id: "polyLasso", icon: "polyLasso", label: "Lazo poligonal", key: "⇧L" },
+  { id: "quickSelect", icon: "quickSelect", label: "Selección rápida", key: "⇧W" },
   { id: "wand", icon: "wand", label: "Varita mágica", key: "W" },
   { id: "brush", icon: "brush", label: "Pincel", key: "B" },
   { id: "eraser", icon: "eraser", label: "Borrador", key: "E" },
@@ -22,6 +24,9 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
   { id: "redeye", icon: "redeye", label: "Ojos rojos", key: "Y" },
   { id: "smudge", icon: "smudge", label: "Dedo (difuminar)", key: "R" },
   { id: "dodge", icon: "dodge", label: "Esquivar / quemar", key: "O" },
+  { id: "blurBrush", icon: "blurBrush", label: "Desenfocar", key: "⇧R" },
+  { id: "sharpenBrush", icon: "sharpenBrush", label: "Enfocar", key: "⇧R" },
+  { id: "sponge", icon: "sponge", label: "Esponja (saturar o desaturar)", key: "⇧R" },
   { id: "gradient", icon: "gradient", label: "Degradado", key: "G" },
   { id: "bucket", icon: "bucket", label: "Bote de pintura", key: "K" },
   { id: "eyedropper", icon: "eyedropper", label: "Cuentagotas", key: "I" },
@@ -38,10 +43,10 @@ export const TOOLS: { id: ToolId; icon: string; label: string; key: string }[] =
  * Los atajos y los ids de cada herramienta no cambian; es solo la presentación.
  */
 export const FAMILIES: { id: string; label: string; members: ToolId[] }[] = [
-  { id: "select", label: "Selección", members: ["marquee", "lasso", "wand"] },
+  { id: "select", label: "Selección", members: ["marquee", "lasso", "polyLasso", "quickSelect", "wand"] },
   { id: "brush", label: "Pincel", members: ["brush"] },
   { id: "erase", label: "Borrador", members: ["eraser", "bgEraser", "magicEraser"] },
-  { id: "retouch", label: "Retoque", members: ["clone", "spot", "heal", "redeye", "smudge", "dodge"] },
+  { id: "retouch", label: "Retoque", members: ["clone", "spot", "heal", "redeye", "smudge", "blurBrush", "sharpenBrush", "dodge", "sponge"] },
   { id: "fill", label: "Relleno", members: ["gradient", "bucket"] },
   { id: "measure", label: "Medir", members: ["eyedropper", "ruler"] },
   { id: "text", label: "Texto", members: ["text"] },
@@ -70,7 +75,7 @@ export function ToolModes() {
   const fam = list.find((f) => f.members.includes(tool));
   if (!fam || fam.members.length < 2) return null;
   const toolById = (id: ToolId) => defs.find((t) => t.id === id)!;
-  const short: Partial<Record<ToolId, string>> = { pen: "Pluma", pencil: "Lápiz", shape: "Formas", builder: "Constructor", eraser: "Normal", bgEraser: "De fondo", magicEraser: "Mágico", marquee: "Marco", lasso: "Lazo", wand: "Varita", clone: "Clonar", spot: "Puntual", heal: "Corrector", redeye: "Ojos rojos", smudge: "Dedo", dodge: "Esquivar", gradient: "Degradado", bucket: "Bote", eyedropper: "Cuentagotas", ruler: "Regla", zoom: "Zoom", hand: "Mano" };
+  const short: Partial<Record<ToolId, string>> = { pen: "Pluma", pencil: "Lápiz", shape: "Formas", builder: "Constructor", eraser: "Normal", bgEraser: "De fondo", magicEraser: "Mágico", marquee: "Marco", lasso: "Lazo", polyLasso: "Poligonal", quickSelect: "Rápida", wand: "Varita", blurBrush: "Desenfocar", sharpenBrush: "Enfocar", sponge: "Esponja", clone: "Clonar", spot: "Puntual", heal: "Corrector", redeye: "Ojos rojos", smudge: "Dedo", dodge: "Esquivar", gradient: "Degradado", bucket: "Bote", eyedropper: "Cuentagotas", ruler: "Regla", zoom: "Zoom", hand: "Mano" };
   return (
     <div className="seg sm tool-modes" role="group" aria-label={`Modo de ${fam.label}`} data-testid="tool-modes">
       {fam.members.map((m) => (

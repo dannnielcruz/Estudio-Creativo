@@ -11,7 +11,7 @@ Matriz función por función contra todo el software comparable, no solo Adobe:
 - **Motion:** After Effects, Apple Motion, Rive, Lottie/Jitter.
 - **Color/paletas:** Coolors, Adobe Color.
 
-Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo lo marcado). Código revisado en `main` (`.estudio` v30; sincronizada con el código el 2026-12-19) con búsquedas en el código; lo que figura ❌ no aparece implementado.
+Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo lo marcado). Código revisado en `main` (`.estudio` v30; sección de Foto revisada el 2026-12-29) con búsquedas en el código; lo que figura ❌ no aparece implementado.
 
 **Leyenda:** ✅ hecho · 🟡 parcial · ❌ falta · ⛔ no se hará (motivo). **Apps** = cuántas de las comparables lo tienen (cuenta de unas 6 por espacio, más = más esperado). **P** = prioridad por uso real: A (lo esperan todos), B (frecuente), C (nicho). **Bloque** = en cuál se construye en esta tanda (ver al final).
 
@@ -20,8 +20,8 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Función                                                                                                            | Apps | Estado                                                                                     | P   | Bloque   |
 | ------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------ | --- | -------- |
 | Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes     | 7    | ✅                                                                                         | A   |          |
-| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅                                                                                         | A   |          |
-| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅                                                                                         | A   |          |
+| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅ más lazo poligonal y selección rápida                                                   | A   |          |
+| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅ más desenfocar, enfocar y esponja                                                       | A   |          |
 | Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                                         | A   |          |
 | Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                                         | A   |          |
 | Historial de deshacer con salto                                                                                    | 6    | ✅                                                                                         | A   |          |
@@ -44,25 +44,19 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Lienzo infinito y rotación de vista                                                                                | 3    | ❌                                                                                         | C   |          |
 | 3D, vídeo en Photoshop, plugins de terceros                                                                        | 2    | ⛔ fuera de alcance                                                                        | C   |          |
 
-## Foto: lo que aún falta frente a Photoshop (priorizado, 2026-12-19)
+## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-29)
 
-Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con cuadro, transformación libre en texto, imán al borde y opacidad más visible (ADR 0038). Lo que sigue sin existir en el código, de más a menos importante para el uso real:
+Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y perspectiva, canales y selecciones guardadas, punta, dispersión y textura de pincel, simetría, lazo poligonal, selección rápida, desenfocar, enfocar y esponja. Sigue sin existir, de más a menos importante:
 
-1. ~~Grupos de capas~~ ✅ hechos (ADR 0039).
-2. **Selección de sujeto / «Seleccionar y enmascarar»** (refinar borde, pelo) y herramienta de **selección rápida** — A.
-3. **Licuar** (empujar, hinchar, contraer, remolino) — B.
-4. **Transformar: sesgar, distorsionar, perspectiva y deformar con malla** (hoy solo escala y giro) — B.
-5. **Pincel de historial / borrador de historial** y **pincel mezclador** — B.
-6. **Pincel: forma, dispersión, textura y simetría**; **patrones** (definir, relleno con patrón, sello de patrón) — B.
-7. **Lazo poligonal y magnético**, marco de una fila o columna — B.
-8. **Canales** (R, G, B, alfa) y **selecciones guardadas**; **trazados/pluma en Foto** convertibles en selección — B.
-9. **Parche y «mover según contenido»**; relleno según contenido solo vía IA con llave propia — B.
-10. **Ajustes que faltan como capa de ajuste**: mapa de degradado, color selectivo (HSL por banda existe en Revelado), reemplazar color, igualar color, sombras/luces, tono automático — B.
-11. **Herramientas de dedo auxiliares**: desenfocar, enfocar y esponja (saturar/desaturar) — C.
-12. **Texto**: viñetas, estilos de párrafo y de carácter, deformar texto, OpenType — C.
-13. **Recortar en perspectiva**, regla y notas, segmentos (slices) — C.
-14. **Acciones/lotes**, rotación de vista, lienzo infinito — C.
-15. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
+1. **Niveles** y otros ajustes como capa (mapa de degradado, color selectivo, reemplazar color, tono automático) — B.
+2. **Parche** y «mover según contenido»; relleno según contenido solo vía IA con llave propia — B.
+3. **Pincel de historial**; el pincel mezclador llega con la acuarela y el óleo — B.
+4. **Patrones** (definir, rellenar, sello de patrón) y filtro mosaico — B.
+5. **Lazo magnético**, marco de una fila o columna, gama de colores y máscara rápida — C.
+6. **Deformar con malla**, recortar en perspectiva, notas y segmentos — C.
+7. **Texto**: viñetas, estilos de carácter, deformar texto, OpenType — C.
+8. Lienzo infinito y lotes sobre archivos — C.
+9. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 
 ## Revelado (Lightroom, Capture One, Darktable)
 

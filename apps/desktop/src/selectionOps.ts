@@ -1,5 +1,5 @@
 import {
-  combineMasks, ellipseMask, featherMask, growMask, invertMask, maskIsEmpty, polygonMask, rectMask, wandMask,
+  combineMasks, ellipseMask, featherMask, growMask, invertMask, maskIsEmpty, polygonMask, quickMask, rectMask, wandMask,
   type Mask, type MaskMode,
 } from "@estudio/document";
 import { useApp, type Rect } from "./store";
@@ -73,4 +73,14 @@ export function maskInto(ctx: CanvasRenderingContext2D, m: Mask, ox: number, oy:
   ctx.save(); ctx.globalCompositeOperation = "destination-in"; ctx.globalAlpha = 1;
   ctx.drawImage(maskCanvas(m), m.x - ox, m.y - oy);
   ctx.restore();
+}
+
+/** Una pincelada de selección rápida sobre los píxeles visibles: suma (o resta) a `base`. */
+export function quickDab(rgba: Uint8ClampedArray, W: number, H: number, x: number, y: number, base: Mask | null, subtract: boolean): Mask | null {
+  const st = useApp.getState();
+  const dab = quickMask(rgba, W, H, x, y, st.options.quickSize / 2, st.options.wandTolerance);
+  if (maskIsEmpty(dab)) return base;
+  const out = subtract ? (base ? combineMasks(base, dab, "subtract") : null) : base ? combineMasks(base, dab, "add") : dab;
+  setMask(out);
+  return out && !maskIsEmpty(out) ? out : null;
 }

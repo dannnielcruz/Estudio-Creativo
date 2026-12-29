@@ -60,6 +60,11 @@ function OptionsBarInner() {
     move: "Arrastra para mover la capa.",
     marquee: "Arrastra para seleccionar. Mayús suma, Alt resta, Mayús+Alt interseca. Supr borra lo seleccionado.",
     lasso: "Dibuja a mano alzada el contorno de la selección. Mayús suma, Alt resta.",
+    polyLasso: "Haz clic en cada esquina. Cierra en el primer punto, con doble clic o Enter. ⌫ quita el último.",
+    quickSelect: "Pinta sobre lo que quieres elegir: la selección se extiende hasta los bordes. Alt resta.",
+    blurBrush: "Pinta para desenfocar.",
+    sharpenBrush: "Pinta para enfocar.",
+    sponge: "Pinta para subir o bajar el color.",
     wand: "Clic selecciona la zona contigua de color parecido. Mayús suma, Alt resta.",
     text: "Haz clic en el lienzo para añadir texto.",
     zoom: "Clic para acercar, Alt+clic para alejar.",
@@ -80,6 +85,8 @@ function OptionsBarInner() {
     Object.assign(hints, {
       marquee: "Arrastra para seleccionar. Abajo: sumar, restar, cuadrado o desde el centro.",
       lasso: "Dibuja el contorno de la selección. Abajo: sumar o restar.",
+      polyLasso: "Toca cada esquina y vuelve a tocar el primer punto para cerrar.",
+      quickSelect: "Pinta sobre lo que quieres elegir. Abajo: restar.",
       wand: "Toca para elegir la zona de color parecido. Abajo: sumar o restar.",
       zoom: "Toca para acercar; con «Alejar», para alejar. También con dos dedos.",
       eyedropper: "Toca para tomar el color; con «Color de fondo», como fondo.",
@@ -129,7 +136,10 @@ function OptionsBarInner() {
         <Slider label="Cerrar huecos" value={o.bucketGap} min={0} max={20} unit=" px" onChange={(v) => setOptions({ bucketGap: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
-      {(tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye") && (<>
+      {(tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge") && (<>
+        {tool === "sponge" && <div className="seg sm">
+          {(["desaturate", "saturate"] as const).map((m) => <button key={m} className={o.spongeMode === m ? "on" : ""} onClick={() => setOptions({ spongeMode: m })}>{m === "saturate" ? "Saturar" : "Desaturar"}</button>)}
+        </div>}
         {tool === "dodge" && <div className="seg sm">
           {(["dodge", "burn"] as const).map((m) => <button key={m} className={o.dodgeMode === m ? "on" : ""} onClick={() => setOptions({ dodgeMode: m })}>{m === "dodge" ? "Esquivar" : "Quemar"}</button>)}
         </div>}
@@ -171,7 +181,9 @@ function OptionsBarInner() {
           </select>
         </label>
       )}
-      {tool === "wand" && <Slider label="Tolerancia" value={o.wandTolerance} min={0} max={128} onChange={(v) => setOptions({ wandTolerance: v })} />}
+      {tool === "quickSelect" && <Slider label="Tamaño" value={o.quickSize} min={4} max={300} unit=" px" onChange={(v) => setOptions({ quickSize: v })} />}
+      {(tool === "wand" || tool === "quickSelect") && <Slider label="Tolerancia" value={o.wandTolerance} min={0} max={128} onChange={(v) => setOptions({ wandTolerance: v })} />}
+      {tool === "polyLasso" && <PolyLassoButtons />}
       {tool === "marquee" && doc && (<>
         <div className="seg sm">
           {(["rect", "ellipse"] as const).map((t) => <button key={t} className={o.marqueeShape === t ? "on" : ""} onClick={() => setOptions({ marqueeShape: t })} data-testid={"marquee-" + t}>{t === "rect" ? "Rectángulo" : "Elipse"}</button>)}
@@ -194,6 +206,7 @@ import { commitVersion } from "../raster";
 import { blockSmart } from "../smartOps";
 import { ColorControl } from "../color";
 import { scrollCue } from "../chrome/scrollCue";
+import { cancelPolyLasso, closePolyLasso, usePolyLasso } from "../polyLasso";
 
 export function clearSelection(commit: ReturnType<typeof useApp.getState>["commit"], sel: { x: number; y: number; width: number; height: number }, layerId: string) {
   const st = useApp.getState();
@@ -211,4 +224,14 @@ export function clearSelection(commit: ReturnType<typeof useApp.getState>["commi
   } else ctx.clearRect(sel.x - l.x, sel.y - l.y, sel.width, sel.height);
   const a = commitVersion((l as RasterLayer).assetId, c, { x: sel.x - l.x, y: sel.y - l.y, width: sel.width, height: sel.height });
   commit("Borrar selección", (d) => updateLayer(addAsset(d, a), l.id, { assetId: a.id } as any));
+}
+
+/** Con un dedo no hay Enter ni Esc: botones para cerrar o descartar el lazo poligonal. */
+function PolyLassoButtons() {
+  const n = usePolyLasso((s) => s.pts.length);
+  if (!n) return null;
+  return (<>
+    <button className="btn sm" data-testid="poly-close" disabled={n < 3} onClick={closePolyLasso}>Cerrar selección</button>
+    <button className="btn sm" data-testid="poly-cancel" onClick={cancelPolyLasso}>Cancelar</button>
+  </>);
 }

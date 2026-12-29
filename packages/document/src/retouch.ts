@@ -56,3 +56,38 @@ export function stampDodgeBurn(dst: Region, cx: number, cy: number, radius: numb
     }
   });
 }
+
+/**
+ * Desenfocar o enfocar bajo el pincel. `before` es la región (algo mayor que el sello) antes de este sello.
+ * Cada color vecino pesa según su opacidad, para que los bordes de una capa no se oscurezcan.
+ */
+export function stampFocus(dst: Region, before: Region, cx: number, cy: number, radius: number, hardness: number, strength: number, mode: "blur" | "sharpen", cover?: Cover) {
+  each(dst, cx, cy, radius, hardness, cover, (i, w, x, y) => {
+    if (dst.data[i + 3] === 0 && mode === "sharpen") return;
+    let r = 0, g = 0, b = 0, a = 0, n = 0;
+    for (let yy = Math.max(before.y, y - 2); yy <= Math.min(before.y + before.height - 1, y + 2); yy++)
+      for (let xx = Math.max(before.x, x - 2); xx <= Math.min(before.x + before.width - 1, x + 2); xx++) {
+        const j = ((yy - before.y) * before.width + (xx - before.x)) * 4; const al = before.data[j + 3];
+        r += before.data[j] * al; g += before.data[j + 1] * al; b += before.data[j + 2] * al; a += al; n++;
+      }
+    if (!a) return;
+    const avg = [r / a, g / a, b / a];
+    const t = w * strength;
+    if (mode === "blur") {
+      // Un píxel transparente que gana opacidad toma directamente el color de sus vecinos.
+      const own = dst.data[i + 3] === 0 ? 1 : t;
+      for (let c = 0; c < 3; c++) dst.data[i + c] = lerp(dst.data[i + c], avg[c], own);
+      dst.data[i + 3] = lerp(dst.data[i + 3], a / n, t);
+    } else for (let c = 0; c < 3; c++) dst.data[i + c] = dst.data[i + c] + (dst.data[i + c] - avg[c]) * t * 0.6;
+  });
+}
+
+/** Esponja: subir o bajar la saturación de lo que se pinta. */
+export function stampSponge(dst: Region, cx: number, cy: number, radius: number, hardness: number, strength: number, mode: "saturate" | "desaturate", cover?: Cover) {
+  each(dst, cx, cy, radius, hardness, cover, (i, w) => {
+    if (dst.data[i + 3] === 0) return;
+    const gray = 0.299 * dst.data[i] + 0.587 * dst.data[i + 1] + 0.114 * dst.data[i + 2];
+    const k = w * strength * 0.35, f = mode === "saturate" ? 1 + k : 1 - k;
+    for (let c = 0; c < 3; c++) dst.data[i + c] = gray + (dst.data[i + c] - gray) * f;
+  });
+}

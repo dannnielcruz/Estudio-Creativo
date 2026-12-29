@@ -27,6 +27,14 @@ export function setPreview(layerId: string, canvas: HTMLCanvasElement | null) {
   listeners.forEach((f) => f());
 }
 
+/** Transformación de la selección: la capa se ve con otro contenido y otro tamaño sin tocar el documento. */
+export interface LayerOverride { canvas: HTMLCanvasElement; x: number; y: number; width: number; height: number }
+const overrides = new Map<string, LayerOverride>();
+export function setLayerOverride(layerId: string, o: LayerOverride | null) {
+  if (o) overrides.set(layerId, o); else if (!overrides.delete(layerId)) return;
+  listeners.forEach((f) => f());
+}
+
 export const onBitmapLoaded = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 
 export function setBitmap(assetId: string, canvas: HTMLCanvasElement) { bitmaps.set(assetId, canvas); }
@@ -528,6 +536,8 @@ function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderO
     return;
   }
   if (l.kind === "raster") {
+    const o = overrides.get(l.id);
+    if (o) { ctx.drawImage(developedBitmap(l, o.canvas, true), o.x, o.y, o.width, o.height); return; }
     const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);
     if (bmp) {

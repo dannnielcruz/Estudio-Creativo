@@ -106,3 +106,6 @@
 .draw-side-note { display: flex; gap: var(--sp-2); align-items: center; margin: 0; padding: var(--sp-2) var(--sp-3); color: var(--muted); font-size: var(--fs-sm); }
 .ws-dibujo .layers { max-height: min(40dvh, 420px); }
 .layer-thumb { flex: none; width: 34px; height: 34px; border-radius: var(--r-control); background: repeating-conic-gradient(#d6d3ce 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
+/* Pinceles importados de Photoshop. */
+.draw-del { position: absolute; bottom: 4px; left: 4px; width: 30px; height: 30px; min-height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.draw-hint p { margin: 0 0 var(--sp-1); }

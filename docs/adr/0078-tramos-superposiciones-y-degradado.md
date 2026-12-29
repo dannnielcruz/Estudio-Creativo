@@ -1,4 +1,4 @@
-# ADR 0076: estilos por tramo, superposiciones y tamaño del degradado (.estudio v42)
+# ADR 0078: estilos por tramo, superposiciones y tamaño del degradado (.estudio v42)
 
 Fecha: 2026-12-29.
 

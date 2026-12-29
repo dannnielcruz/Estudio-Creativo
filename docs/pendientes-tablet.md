@@ -77,6 +77,6 @@ color y tamaño, escribe antes de la palabra, deshaz, rehaz, sal, guarda, reabre
 
 ## Formato
 
-Una sola subida, `.estudio` v41 → v42 (ADR 0076), con tres campos opcionales: `Gradient.scale`, `fx.overlays` y
+Una sola subida, `.estudio` v41 → v42 (ADR 0078), con tres campos opcionales: `Gradient.scale`, `fx.overlays` y
 `TextLayer.runs`. Los proyectos actuales se ven igual. La opacidad por parada y el texto en trazados no la necesitan. Un
 proyecto guardado en v42 no abre en una versión anterior.

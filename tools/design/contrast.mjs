@@ -71,6 +71,13 @@ for (const [name, t] of Object.entries(themes)) {
   const mix = (a, b, pct) => [0, 1, 2].map((i) => Math.round(a[i] * pct + b[i] * (1 - pct)));
   const pctOf = (v) => parseFloat(v) / 100;
   const strongBase = over(t["glass-strong"], t.bg);
+  // Cristal de la capa funcional con el lienzo debajo: peor caso negro, blanco y colores saturados.
+  const behind = { negro: "#000000", blanco: "#ffffff", rojo: "#ff0000", verde: "#00ff00", azul: "#0000ff", amarillo: "#ffff00" };
+  for (const k of ["text", "text-2", "muted"])
+    for (const [under, color] of Object.entries(behind)) {
+      add(`--${k} en cristal sobre lienzo ${under}`, hex(t[k]), over(t["mat-base"], color), "--mat", 4.5);
+      add(`--${k} en menú de cristal sobre lienzo ${under}`, hex(t[k]), over(t["mat-pop-base"], color), "--mat-pop", 4.5);
+    }
   for (const [ws, v] of Object.entries(accents)) {
     const acc = root[`ws-${ws}`] ? hex(root[`ws-${ws}`]) : null;
     if (!acc) continue;

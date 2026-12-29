@@ -16,6 +16,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
 pub const KEYRING_SERVICE: &str = "estudio-creativo-mcp";
@@ -55,8 +56,10 @@ impl Host for AppHost {
             let (send, receive) = oneshot::channel();
             window.pending.lock().unwrap().insert(id, send);
             let request = json!({ "id": id, "method": method, "params": params, "projectId": project.id });
+            // Exportar puede tardar; lo demás, un minuto.
+            let limit = Duration::from_secs(if method == "project.export" { 600 } else { 60 });
             let sent = app.emit_to("main", EVENT, request).is_ok();
-            let reply = if sent { tokio::time::timeout(Duration::from_secs(60), receive).await.ok().and_then(Result::ok) } else { None };
+            let reply = if sent { tokio::time::timeout(limit, receive).await.ok().and_then(Result::ok) } else { None };
             window.pending.lock().unwrap().remove(&id);
             reply.unwrap_or_else(|| Err("La app no respondió a tiempo.".into()))
         })
@@ -97,6 +100,7 @@ pub struct AgentInfo {
     project_id: String,
     expires_at: u64,
     paused: bool,
+    export_dir: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -121,7 +125,7 @@ fn status(app: &AppHandle, agents: &Agents) -> Result<Status, String> {
         enabled: agents.server.lock().unwrap().is_some(),
         agents: list
             .into_iter()
-            .map(|g| AgentInfo { id: g.agent_id, name: g.agent_name, project_id: g.project.id, expires_at: g.expires_at, paused: g.paused })
+            .map(|g| AgentInfo { id: g.agent_id, name: g.agent_name, project_id: g.project.id, expires_at: g.expires_at, paused: g.paused, export_dir: g.export_dir })
             .collect(),
         dir: folder(app)?.display().to_string(),
         bridge: bridge.map(|p| p.display().to_string()),
@@ -150,21 +154,33 @@ pub async fn agent_enable(window: WebviewWindow, app: AppHandle, agents: State<'
 }
 
 /// La persona lo pide desde la pantalla (esa es la confirmación). El secreto va al llavero y no vuelve a la interfaz.
+/// Exportar pide además elegir la carpeta en el diálogo del sistema (la interfaz nunca la dicta) y dura 8 horas.
 #[tauri::command]
-pub fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_, Agents>, name: String, days: u64) -> Result<String, String> {
+pub async fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_, Agents>, name: String, days: u64, export: bool) -> Result<String, String> {
     main_only(&window)?;
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 60 {
         return Err("Escribe un nombre de hasta 60 caracteres.".into());
     }
     let project = agents.window.project.lock().unwrap().clone().ok_or("Abre el proyecto que quieres compartir.")?;
+    let folder = if export {
+        let picked = app.dialog().file().set_parent(&window).set_title("Carpeta donde el agente puede exportar").blocking_pick_folder();
+        let picked = picked.ok_or("No se eligió ninguna carpeta.")?.into_path().map_err(|e| e.to_string())?;
+        Some(picked.display().to_string())
+    } else {
+        None
+    };
     let mut bytes = [0u8; 8];
     getrandom::getrandom(&mut bytes).map_err(|e| e.to_string())?;
     let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     let shared = shared(&app, &agents)?;
     let mut grants = shared.grants.lock().unwrap();
+    let level = if folder.is_some() { Level::Export } else { Level::Read };
     let seconds = days.clamp(1, 7) * 24 * 3600;
-    let secret = grants.pair(&id, name, project, Level::Read, seconds, now()).map_err(|e| e.to_string())?;
+    let secret = grants.pair(&id, name, project, level, seconds, now()).map_err(|e| e.to_string())?;
+    if let Some(folder) = folder {
+        grants.set_export_dir(&id, folder).map_err(|e| e.to_string())?;
+    }
     let stored = keyring::Entry::new(KEYRING_SERVICE, &id).and_then(|entry| entry.set_password(&secret));
     if let Err(e) = stored {
         let _ = grants.revoke(&id);

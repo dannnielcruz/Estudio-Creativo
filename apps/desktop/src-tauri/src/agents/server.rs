@@ -3,7 +3,8 @@
 //! En Mac y Linux es un socket; en Windows, una tubería con nombre (`listener.rs`).
 
 use super::{
-    grants::{Grants, Level, ProjectRef},
+    export,
+    grants::{Denied, Grants, Level, ProjectRef},
     listener::Listener,
     log::{ActionLog, Entry},
 };
@@ -16,7 +17,10 @@ use std::{
     io,
     path::Path,
     pin::Pin,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 use tokio::{
@@ -26,6 +30,7 @@ use tokio::{
 
 const MAX_REQUEST: u64 = 1024 * 1024;
 const CALLS_PER_MINUTE: usize = 60;
+const EXPORTS_PER_HOUR: usize = 10;
 
 pub type Reply = Pin<Box<dyn Future<Output = Result<Value, String>> + Send>>;
 
@@ -35,10 +40,11 @@ pub trait Host: Send + Sync + 'static {
     fn call(&self, method: String, params: Value, project: ProjectRef) -> Reply;
 }
 
-/// Los únicos métodos que existen, con el permiso que pide cada uno. Esta versión solo lee.
+/// Los únicos métodos que existen, con el permiso que pide cada uno. Ninguno cambia el proyecto.
 fn required_level(method: &str) -> Option<Level> {
     match method {
         "project.summary" | "project.preview" => Some(Level::Read),
+        "project.export" => Some(Level::Export),
         _ => None,
     }
 }
@@ -57,6 +63,8 @@ pub struct Shared {
     pub grants: Mutex<Grants>,
     log: ActionLog,
     recent: Mutex<HashMap<String, Vec<u64>>>,
+    exports: Mutex<HashMap<String, Vec<u64>>>,
+    exporting: AtomicBool,
 }
 
 fn now() -> u64 {
@@ -85,13 +93,15 @@ async fn answer(shared: &Shared, host: &dyn Host, line: &[u8]) -> Value {
         .err();
     let result = if let Some(denied) = denied {
         failure(denied.code(), denied.message())
-    } else if !allow(&mut shared.recent.lock().unwrap(), &request.agent_id, at) {
+    } else if !allow(&mut shared.recent.lock().unwrap(), &request.agent_id, at, 60, CALLS_PER_MINUTE) {
         failure("not_available", "Demasiadas llamadas: espera un minuto.")
+    } else if request.method == "project.export" {
+        export_file(shared, host, &request, open.clone(), at).await
     } else {
         // `authorize` ya comprobó que hay proyecto abierto y que es el autorizado.
-        match host.call(request.method.clone(), request.params, open.clone().unwrap_or(ProjectRef { id: String::new(), path: String::new() })).await {
-            // Revocar o pausar mientras la app preparaba la respuesta también la detiene.
-            Ok(value) => match shared.grants.lock().unwrap().authorize(&request.agent_id, &request.secret, need, host.open_project().as_ref(), now()).err() {
+        let project = open.clone().unwrap_or(ProjectRef { id: String::new(), path: String::new() });
+        match host.call(request.method.clone(), request.params.clone(), project).await {
+            Ok(value) => match still_allowed(shared, host, &request, need) {
                 Some(denied) => failure(denied.code(), denied.message()),
                 None => json!({ "ok": true, "result": value }),
             },
@@ -111,10 +121,64 @@ async fn answer(shared: &Shared, host: &dyn Host, line: &[u8]) -> Value {
     result
 }
 
-fn allow(recent: &mut HashMap<String, Vec<u64>>, agent: &str, at: u64) -> bool {
+/// Revocar o pausar mientras la app preparaba la respuesta también la detiene.
+fn still_allowed(shared: &Shared, host: &dyn Host, request: &Request, need: Level) -> Option<Denied> {
+    shared.grants.lock().unwrap().authorize(&request.agent_id, &request.secret, need, host.open_project().as_ref(), now()).err()
+}
+
+struct Busy<'a>(&'a AtomicBool);
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// La app dibuja la imagen; el archivo lo escribe Rust, en la carpeta del permiso y solo si sigue vigente.
+async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: Option<ProjectRef>, at: u64) -> Value {
+    let (extension, format) = match request.params["format"].as_str().unwrap_or("png") {
+        "png" => ("png", "png"),
+        "jpg" => ("jpg", "jpg"),
+        _ => return failure("invalid_request", "Solo se exporta PNG o JPG."),
+    };
+    let folder = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).and_then(|g| g.export_dir.clone());
+    let (Some(folder), Some(project)) = (folder, open) else {
+        return failure("permission_denied", "Este permiso no tiene carpeta para exportar.");
+    };
+    if shared.exporting.swap(true, Ordering::SeqCst) {
+        return failure("not_available", "Ya hay una exportación en curso.");
+    }
+    let _busy = Busy(&shared.exporting);
+    if !allow(&mut shared.exports.lock().unwrap(), &request.agent_id, at, 3600, EXPORTS_PER_HOUR) {
+        return failure("not_available", "Demasiadas exportaciones: máximo 10 por hora.");
+    }
+    let drawn = match host.call("project.export".into(), json!({ "format": format }), project).await {
+        Ok(value) => value,
+        Err(message) => return failure("not_available", &message),
+    };
+    let bytes = match export::decode(drawn["data"].as_str().unwrap_or_default(), extension) {
+        Ok(bytes) => bytes,
+        Err(message) => return failure("not_available", message),
+    };
+    let stem = export::file_stem(request.params["name"].as_str().or(drawn["name"].as_str()).unwrap_or_default());
+    let folder = Path::new(&folder);
+    let written = export::Partial::write(folder, &bytes).and_then(|partial| {
+        if let Some(denied) = still_allowed(shared, host, request, Level::Export) {
+            return Ok(Err(denied));
+        }
+        partial.publish(folder, &stem, extension).map(Ok)
+    });
+    match written {
+        Ok(Ok(file)) => json!({ "ok": true, "result": { "file": file, "bytes": bytes.len(), "width": drawn["width"], "height": drawn["height"] } }),
+        Ok(Err(denied)) => failure(denied.code(), denied.message()),
+        Err(_) => failure("not_available", "No se pudo escribir en la carpeta elegida."),
+    }
+}
+
+fn allow(recent: &mut HashMap<String, Vec<u64>>, agent: &str, at: u64, window: u64, limit: usize) -> bool {
     let calls = recent.entry(agent.into()).or_default();
-    calls.retain(|t| t + 60 > at);
-    if calls.len() >= CALLS_PER_MINUTE {
+    calls.retain(|t| t + window > at);
+    if calls.len() >= limit {
         return false;
     }
     calls.push(at);
@@ -158,6 +222,8 @@ impl Shared {
             grants: Mutex::new(Grants::load(&dir.join("agentes.json"))),
             log: ActionLog(dir.join("registro.jsonl")),
             recent: Mutex::default(),
+            exports: Mutex::default(),
+            exporting: AtomicBool::new(false),
         }))
     }
 
@@ -203,8 +269,13 @@ mod tests {
         fn open_project(&self) -> Option<ProjectRef> {
             Some(ProjectRef { id: "doc_1".into(), path: "/a.estudio".into() })
         }
-        fn call(&self, _method: String, _params: Value, project: ProjectRef) -> Reply {
-            Box::pin(async move { Ok(json!({ "name": "Prueba", "projectId": project.id })) })
+        fn call(&self, method: String, _params: Value, project: ProjectRef) -> Reply {
+            Box::pin(async move {
+                if method == "project.export" {
+                    return Ok(json!({ "data": "iVBORw0KGgo=", "name": "Cartel", "width": 1, "height": 1 }));
+                }
+                Ok(json!({ "name": "Prueba", "projectId": project.id }))
+            })
         }
     }
 
@@ -236,6 +307,33 @@ mod tests {
         assert!(log.contains("project.summary") && !log.contains(&secret) && !log.contains("Prueba"));
         drop(server);
         assert!(!dir.join("mcp.sock").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn exporta_solo_con_permiso_y_a_la_carpeta_elegida() {
+        let dir = std::env::temp_dir().join(format!("estudio-mcp-exp-{}", std::process::id()));
+        let out = dir.join("salida");
+        fs::create_dir_all(&out).unwrap();
+        let shared = Shared::open(&dir).unwrap();
+        let project = Fake.open_project().unwrap();
+        let reader = shared.grants.lock().unwrap().pair("lee", "Lee", project.clone(), Level::Read, 60, now()).unwrap();
+        let writer = shared.grants.lock().unwrap().pair("sky", "Sky", project, Level::Export, 60, now()).unwrap();
+        shared.grants.lock().unwrap().set_export_dir("sky", out.display().to_string()).unwrap();
+        let call = |agent: &str, secret: &str, params: Value| {
+            serde_json::to_vec(&json!({ "agentId": agent, "secret": secret, "method": "project.export", "params": params })).unwrap()
+        };
+
+        let denied = answer(&shared, &Fake, &call("lee", &reader, json!({}))).await;
+        assert_eq!(denied["error"]["code"], "permission_denied");
+        let done = answer(&shared, &Fake, &call("sky", &writer, json!({ "name": "../../fuera" }))).await;
+        assert_eq!(done["result"]["file"], "fuera.png");
+        assert!(done["result"].get("data").is_none() && out.join("fuera.png").is_file() && !dir.join("fuera.png").exists());
+        for _ in 1..EXPORTS_PER_HOUR {
+            assert_eq!(answer(&shared, &Fake, &call("sky", &writer, json!({}))).await["ok"], true);
+        }
+        assert_eq!(answer(&shared, &Fake, &call("sky", &writer, json!({}))).await["error"]["code"], "not_available");
+        assert_eq!(fs::read_dir(&out).unwrap().count(), EXPORTS_PER_HOUR);
         fs::remove_dir_all(dir).unwrap();
     }
 }

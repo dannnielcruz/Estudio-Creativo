@@ -6,14 +6,16 @@ import { summarizeProject } from "@estudio/commands";
 import { useApp } from "../store";
 import { agentInvoke, agentsSupported } from "./access";
 import { renderPreview } from "./preview";
+import { renderExport } from "./exporting";
 
-interface AgentRequest { id: number; method: string; params: { offset?: number; maxSize?: number }; projectId: string }
+interface AgentRequest { id: number; method: string; params: { offset?: number; maxSize?: number; format?: string }; projectId: string }
 
 export async function answerAgentRequest(request: AgentRequest): Promise<unknown> {
   const { doc, screen, agentRevision } = useApp.getState();
   if (screen !== "editor" || !doc || doc.id !== request.projectId) throw new Error("El proyecto compartido no está abierto.");
   if (request.method === "project.summary") return summarizeProject(doc, agentRevision() ?? 0, request.params.offset ?? 0);
   if (request.method === "project.preview") return renderPreview(doc, agentRevision() ?? 0, request.params.maxSize);
+  if (request.method === "project.export") return renderExport(doc, request.params.format === "jpg" ? "jpg" : "png");
   throw new Error("Esta versión de la app no admite esa petición.");
 }
 

@@ -45,6 +45,16 @@ test("dar permiso de lectura a un agente, contestarle, pausarlo y revocarlo", as
   expect(preview).toMatchObject({ id: 9, ok: true, value: { width: 200, height: 200, mimeType: "image/jpeg" } });
   expect(preview.value.data.startsWith("/9j/")).toBe(true);
 
+  // Exportar entrega la imagen a tamaño completo para que Rust la escriba.
+  await page.evaluate(
+    (id) => (window as any).__agentRequest({ id: 10, method: "project.export", params: { format: "png" }, projectId: id }),
+    projectId,
+  );
+  await expect.poll(async () => (await agents(page)).replies.length).toBe(4);
+  const exported = (await agents(page)).replies[3];
+  expect(exported).toMatchObject({ id: 10, ok: true, value: { width: 1080, height: 1080 } });
+  expect(exported.value.data.startsWith("iVBOR")).toBe(true);
+
   await dialog.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByTestId("agents-indicator")).toHaveAttribute("data-sharing", "true");
   await page.getByTestId("agents-indicator").click();

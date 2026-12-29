@@ -50,7 +50,7 @@ export * from "./project/limits";
 export * from "./project/package";
 export * from "./project/open";
 export * from "./project/relink";
-export { base64ToBytes, bytesToDataUrl, dataUrlToBytes, sha256Hex } from "./project/base64";
+export { base64ToBytes, bytesToBase64, bytesToDataUrl, dataUrlToBytes, sha256Hex } from "./project/base64";
 export * from "./layerfx";
 export * from "./curvefit";
 export * from "./trace";

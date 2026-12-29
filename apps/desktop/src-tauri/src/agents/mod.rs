@@ -3,7 +3,9 @@
 //! En Android no hay agentes locales: no se compila ni se registra nada de esto.
 
 #[cfg(desktop)]
-pub mod grants;
+pub mod export;
+#[cfg(desktop)]
+mod grants;
 #[cfg(desktop)]
 mod listener;
 #[cfg(desktop)]

@@ -41,6 +41,9 @@ pub struct Grant {
     secret_sha256: String,
     pub expires_at: u64,
     pub paused: bool,
+    /// Carpeta elegida por la persona; solo en un permiso de exportar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_dir: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -111,9 +114,18 @@ impl Grants {
             secret_sha256: hash(&secret),
             expires_at: now + seconds.min(level.max_seconds()),
             paused: false,
+            export_dir: None,
         });
         self.save()?;
         Ok(secret)
+    }
+
+    /// Solo vale para un permiso de exportar.
+    pub fn set_export_dir(&mut self, agent_id: &str, folder: String) -> io::Result<()> {
+        for g in self.list.iter_mut().filter(|g| g.agent_id == agent_id && g.level == Level::Export) {
+            g.export_dir = Some(folder.clone());
+        }
+        self.save()
     }
 
     pub fn revoke(&mut self, agent_id: &str) -> io::Result<()> {

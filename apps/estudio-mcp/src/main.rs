@@ -29,7 +29,7 @@ impl Bridge {
     /// Una conexión por llamada: así revocar o reiniciar la app no deja nada colgado.
     async fn forward(&self, method: &str, params: Value) -> Value {
         let request = json!({ "agentId": self.agent_id, "secret": self.secret, "method": method, "params": params });
-        match tokio::time::timeout(Duration::from_secs(60), self.exchange(format!("{request}\n"))).await {
+        match tokio::time::timeout(Duration::from_secs(if method == "project.export" { 610 } else { 70 }), self.exchange(format!("{request}\n"))).await {
             Ok(Ok(reply)) => reply,
             _ => failure("not_available", "La app está cerrada o el acceso de agentes está apagado."),
         }
@@ -86,6 +86,22 @@ fn preview_tool() -> Tool {
     )
 }
 
+fn export_tool() -> Tool {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "format": { "type": "string", "enum": ["png", "jpg"], "description": "png (con transparencia) si se omite" },
+            "name": { "type": "string", "maxLength": 80, "description": "Nombre del archivo, sin carpeta ni extensión" }
+        },
+        "additionalProperties": false
+    });
+    Tool::new(
+        "project_export",
+        "Guarda la página abierta como imagen en la carpeta que la persona eligió. Requiere permiso de exportar. No pisa archivos.",
+        Arc::new(schema.as_object().cloned().unwrap_or_default()),
+    )
+}
+
 /// La imagen viaja como contenido de imagen; lo demás, como texto.
 fn image_result(mut result: Value) -> CallToolResult {
     let data = result.get_mut("data").map(Value::take).unwrap_or_default();
@@ -103,13 +119,14 @@ impl ServerHandler for Bridge {
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(vec![summary_tool(), preview_tool()]))
+        Ok(ListToolsResult::with_all_items(vec![summary_tool(), preview_tool(), export_tool()]))
     }
 
     async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let method = match request.name.as_ref() {
             "project_summary" => "project.summary",
             "project_preview" => "project.preview",
+            "project_export" => "project.export",
             _ => return Err(ErrorData::invalid_params("Esa herramienta no existe.", None)),
         };
         let mut reply = self.forward(method, request.arguments.map(Value::Object).unwrap_or_else(|| json!({}))).await;

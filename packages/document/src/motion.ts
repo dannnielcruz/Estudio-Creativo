@@ -18,6 +18,7 @@ export type PropId =
   | "x" | "y" | "scaleX" | "scaleY" | "rotation" | "opacity" | "anchorX" | "anchorY"
   | "color" | "reveal" | "pathT" | "blur" | "shadowOpacity" | "shadowX" | "shadowY" | "shadowBlur"
   | "glow" | "tint" | "tintHue" | "noise" | "waveAmp" | "waveLength" | "waveSpeed"
+  | "gradAmount" | "gradHue" | "gradHue2" | "gradAngle"
   | "wiggleX" | "wiggleY" | "wiggleRot" | "wiggleSpeed" | "trimStart" | "trimEnd";
 
 export interface LayerAnim {
@@ -76,6 +77,10 @@ export const PROPS: Record<PropId, PropInfo> = {
   waveAmp: { id: "waveAmp", label: "Ondas: altura", group: "Efectos", def: 0, min: 0, max: 200, step: 1, unit: "px" },
   waveLength: { id: "waveLength", label: "Ondas: largo", group: "Efectos", def: 120, min: 8, max: 2000, step: 1, unit: "px" },
   waveSpeed: { id: "waveSpeed", label: "Ondas: velocidad", group: "Efectos", def: 1, min: -10, max: 10, step: 0.1, unit: "Hz" },
+  gradAmount: { id: "gradAmount", label: "Degradado: cantidad", group: "Efectos", def: 0, min: 0, max: 100, step: 1, unit: "%" },
+  gradHue: { id: "gradHue", label: "Degradado: tono inicial", group: "Efectos", def: 280, min: 0, max: 360, step: 1, unit: "°" },
+  gradHue2: { id: "gradHue2", label: "Degradado: tono final", group: "Efectos", def: 30, min: 0, max: 360, step: 1, unit: "°" },
+  gradAngle: { id: "gradAngle", label: "Degradado: ángulo", group: "Efectos", def: 90, min: -360, max: 360, step: 1, unit: "°" },
   wiggleX: { id: "wiggleX", label: "Oscilación: X", group: "Oscilación", def: 0, min: 0, max: 1000, step: 1, unit: "px" },
   wiggleY: { id: "wiggleY", label: "Oscilación: Y", group: "Oscilación", def: 0, min: 0, max: 1000, step: 1, unit: "px" },
   wiggleRot: { id: "wiggleRot", label: "Oscilación: giro", group: "Oscilación", def: 0, min: 0, max: 180, step: 1, unit: "°" },
@@ -84,10 +89,10 @@ export const PROPS: Record<PropId, PropInfo> = {
   trimEnd: { id: "trimEnd", label: "Recortar trazo: fin", group: "Recortar trazo", def: 100, min: 0, max: 100, step: 1, unit: "%" },
   pathT: { id: "pathT", label: "Recorrido", group: "Trayecto", def: 0, min: 0, max: 100, step: 1, unit: "%" },
 };
-export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
+export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "gradAmount", "gradHue", "gradHue2", "gradAngle", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
 
-/** Efectos animables: desenfoque, sombra paralela, brillo, tinte, ruido y ondas. */
-export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed"];
+/** Efectos animables: desenfoque, sombra paralela, brillo, tinte, ruido, ondas y degradado. */
+export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "gradAmount", "gradHue", "gradHue2", "gradAngle"];
 /** Oscilación aleatoria (wiggle) y recorte de trazo (trim paths). */
 export const WIGGLE_PROPS: PropId[] = ["wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed"];
 export const TRIM_PROPS: PropId[] = ["trimStart", "trimEnd"];
@@ -427,14 +432,16 @@ export function pathSampler(layer: PathLayer): PathSampler | null {
 export interface MotionFx {
   glow: number; tint: number; tintHue: number; noise: number;
   waveAmp: number; waveLength: number; wavePhase: number;
+  grad: number; gradHue: number; gradHue2: number; gradAngle: number;
   /** Semilla del grano: cambia en cada fotograma. */
   seed: number;
 }
 function motionFx(a: LayerAnim | undefined, t: number, fps: number): MotionFx | null {
   const at = (p: PropId) => numAt(a, p, t);
   const glow = Math.max(0, at("glow")), tint = clampNum(at("tint") / 100, 0, 1), noise = clampNum(at("noise") / 100, 0, 1), waveAmp = Math.max(0, at("waveAmp"));
-  if (!glow && !tint && !noise && !waveAmp) return null;
-  return { glow, tint, tintHue: at("tintHue"), noise, waveAmp, waveLength: Math.max(8, at("waveLength")), wavePhase: t * at("waveSpeed") * Math.PI * 2, seed: Math.floor(t * fps + 1e-6) };
+  const grad = clampNum(at("gradAmount") / 100, 0, 1);
+  if (!glow && !tint && !noise && !waveAmp && !grad) return null;
+  return { grad, gradHue: Number(valueAt(a, "gradHue", t)), gradHue2: Number(valueAt(a, "gradHue2", t)), gradAngle: Number(valueAt(a, "gradAngle", t)), glow, tint, tintHue: at("tintHue"), noise, waveAmp, waveLength: Math.max(8, at("waveLength")), wavePhase: t * at("waveSpeed") * Math.PI * 2, seed: Math.floor(t * fps + 1e-6) };
 }
 export interface Resolved {
   /** Matriz completa (incluye principales) que se aplica al contenido original de la capa. */

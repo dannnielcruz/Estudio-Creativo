@@ -133,7 +133,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
     }
     if (activeOverlays(l).length) warn(`“${l.name}”: las superposiciones de color y degradado no se exportan a Lottie.`);
     if (l.repeater) warn(`“${l.name}”: el repetidor no se exporta a Lottie (sale una sola copia).`);
-    if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: los efectos animados (desenfoque, sombra, brillo, tinte, ruido y ondas) no se exportan a Lottie.`);
+    if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: los efectos animados (desenfoque, sombra, brillo, tinte, ruido, ondas y degradado) no se exportan a Lottie.`);
     if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);
     if (a?.matte) warn(`“${l.name}”: el mate de pista no se exporta a Lottie (la capa se verá sin recorte).`);
     const hasPath = !!(a?.pathLayerId && doc.layers.find((x) => x.id === a.pathLayerId)?.kind === "path");

@@ -502,7 +502,7 @@ export function Inspector() {
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
       {clip.kind === "sequence" && <CompositeSection clip={clip} />}
       {m && m.kind === "video" && <StabilizeSection clip={clip} />}
-      {m && m.kind === "video" && <TrackSection key={clip.id} clip={clip} />}
+      {m && m.kind === "video" && <TrackSection key={"track-" + clip.id} clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
       {clip.kind === "title" && <CaptionSection clip={clip} />}
       {visual && <MotionSection clip={clip} />}

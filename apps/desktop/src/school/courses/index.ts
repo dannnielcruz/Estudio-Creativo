@@ -14,6 +14,8 @@ import { fotografia1, fotografia2, fotografia4 } from "./fotografia";
 import { dibujo1, dibujo2, dibujo3 } from "./dibujo";
 
 /** Rutas de la Escuela. Para añadir un curso: crear `courses/<tema>.ts` y registrarlo en su ruta. */
+import { videoPro } from "./videoPro";
+import { dibujoModo } from "./dibujoModo";
 import { video1, video3, video4 } from "./videoRuta";
 import { ux1, ux2, portafolio, creativo } from "./uxRuta";
 
@@ -29,7 +31,7 @@ export const TRACKS: { id: string; title: string; blurb: string; courses: Course
     id: "dibujo",
     title: "Dibujo",
     blurb: "Desde la primera línea hasta una ilustración completa.",
-    courses: [dibujo1, dibujo2, dibujo3, dibujo4, dibujo5, dibujo6],
+    courses: [dibujo1, dibujoModo, dibujo2, dibujo3, dibujo4, dibujo5, dibujo6],
   },
   {
     id: "foto",
@@ -41,7 +43,7 @@ export const TRACKS: { id: string; title: string; blurb: string; courses: Course
     id: "video",
     title: "Video y animación",
     blurb: "Montaje, color y movimiento.",
-    courses: [video1, video, video3, videoColor, video4, motion, motion2],
+    courses: [video1, video, video3, videoColor, video4, videoPro, motion, motion2],
   },
   {
     id: "ux",

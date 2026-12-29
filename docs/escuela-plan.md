@@ -73,13 +73,11 @@ Ejercicios cortos para cualquier ruta: observar y coleccionar; 30 ideas en 10 mi
 - Simulador de exposición interactivo (apertura, velocidad, ISO) dentro de la lección.
 - Guardar, exportar e importar preajustes de video propios al llegar a la ruta de Video.
 - Material de práctica real solo CC0 o dominio público, con fuente y licencia por archivo; si pesa mucho, descarga aparte.
-- El modo de dibujo llegará a Mac y Windows (hilo de multiventana); sus lecciones se escriben cuando esté hecho.
+- El modo Dibujo está en Mac, Windows y tablet; su curso está hecho.
 - En rostro, figura y portafolio se muestran varios estilos y cuerpos, sin recetas únicas.
 
 ## Lo que la app no tiene (no se da por hecho)
 
-- **Simetría, guías de perspectiva, biblioteca de pinceles y corrección de formas** solo están en el modo de dibujo, que aparece en pantallas táctiles. En Mac sin pantalla táctil no existen: las lecciones usan guías dibujadas en una capa.
-- **Sin exportar ni importar preajustes de video** como archivo (sí hay preajustes incluidos y LUT).
+- **Sin exportar ni importar preajustes de video** como archivo de video (los preajustes de color sí se exportan).
 - **Sin corrección automática** de dibujos ni de composición.
-- **Sin fotos reales ni videos de práctica**: se usan imágenes sintéticas; para fotografía real el alumno importa las suyas.
-- **Sin cámara simulada**: apertura, velocidad e ISO se explican con diagramas, no se pueden mover en la app.
+- **Sin videos de práctica reales**: se usan imágenes y un tono generados; para fotografía y video reales el alumno importa los suyos.

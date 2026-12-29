@@ -1,5 +1,6 @@
 import { useTouch } from "../touch/touchStore";
 import { NumberInput } from "./NumberInput";
+import { MIX_NAMES, WET_NAMES, type WetKind } from "../draw/wet";
 import { TEXTURE_NAMES, TIP_NAMES, type BrushTexture, type BrushTip } from "../draw/brushEngine";
 import { FontSelect } from "./FontSelect";
 import { brandOf } from "@estudio/document";
@@ -94,6 +95,10 @@ function OptionsBarInner() {
       {(tool === "brush" || tool === "eraser") && <BrushMenus brush={tool === "brush"} />}
       {tool === "brush" && (<>
         <Slider label="Tamaño" value={o.brushSize} min={1} max={400} unit=" px" onChange={(v) => setOptions({ brushSize: v })} />
+        <label className="opt">Pintura
+          <select value={o.brushWet} data-testid="brush-wet" onChange={(e) => setOptions({ brushWet: e.target.value as WetKind })}>{Object.entries(WET_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+        {o.brushWet !== "none" && <Slider label={MIX_NAMES[o.brushWet]} value={o.brushMix} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushMix: v })} />}
+        {o.brushWet === "none" && (<>
         <Slider label="Dureza" value={o.brushHardness} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushHardness: v })} />
         <label className="opt">Punta
           <select value={o.brushTip} data-testid="brush-tip" onChange={(e) => setOptions({ brushTip: e.target.value as BrushTip })}>{Object.entries(TIP_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
@@ -101,8 +106,9 @@ function OptionsBarInner() {
         <Slider label="Dispersión" value={o.brushScatter} min={0} max={100} unit="%" onChange={(v) => setOptions({ brushScatter: v })} />
         <label className="opt">Textura
           <select value={o.brushTexture} data-testid="brush-texture" onChange={(e) => setOptions({ brushTexture: e.target.value as BrushTexture })}>{Object.entries(TEXTURE_NAMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+        </>)}
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
-        <Slider label="Espaciado" value={o.brushSpacing} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushSpacing: v })} />
+        {o.brushWet === "none" && <Slider label="Espaciado" value={o.brushSpacing} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushSpacing: v })} />}
         <Slider label="Estabilizador" value={o.brushSmoothing} min={0} max={95} unit="%" onChange={(v) => setOptions({ brushSmoothing: v })} />
         <label className="opt"><input type="checkbox" checked={o.brushPressure} onChange={(e) => setOptions({ brushPressure: e.target.checked })} data-testid="brush-pressure" /> Presión del lápiz</label>
         <label className="opt"><input type="checkbox" checked={o.brushPressureOpacity} onChange={(e) => setOptions({ brushPressureOpacity: e.target.checked })} data-testid="brush-pressure-opacity" /> Presión en la opacidad</label>

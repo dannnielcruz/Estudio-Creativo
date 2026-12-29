@@ -25,6 +25,10 @@
   background: var(--mat); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); box-shadow: var(--mat-shadow); }
 .app .menu-pop { background: var(--mat-pop); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
 
+/* Modo Dibujo: sus barras flotantes usan el mismo material. */
+.app :is(.draw-bar, .draw-confirm, .draw-first) { background: var(--mat); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
+.app .draw-pop { background: var(--mat-pop); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }
+
 /* En tablet, donde no pasa obra por detrás (resto de modos) los paneles siguen opacos, como hasta ahora. */
 .app[data-input="touch"] .ws:not(.ws-photo, .ws-vector) .sidepanel > .side-section { background: var(--surface-t); -webkit-backdrop-filter: none; backdrop-filter: none; }
 

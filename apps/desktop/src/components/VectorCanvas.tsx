@@ -91,8 +91,11 @@ export function VectorCanvas() {
 
   // ---- dibujo ----
   const draw = useCallback(() => {
-    cancelAnimationFrame(raf.current);
+    // Un solo pintado pendiente: lee el estado al ejecutarse. Cancelarlo y volverlo a pedir en cada cambio dejaba
+    // la obra sin repintar mientras la vista se movía en cada cuadro (p. ej. con inercia).
+    if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
+      raf.current = 0;
       const st = useApp.getState(); const c = canvas.current, vp = viewport.current;
       if (!c || !vp || !st.doc) return;
       const dpr = window.devicePixelRatio || 1, w = vp.clientWidth, h = vp.clientHeight;

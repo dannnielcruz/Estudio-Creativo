@@ -8,6 +8,7 @@ import type { BlendMode } from "./types";
 import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
 import { sanitizeStabilize } from "./stabilize";
+import { sanitizeMulticam } from "./multicam";
 import { projectBeats, sanitizeBeats, sanitizeCaption, sanitizeEnter, sanitizeLoop, type CaptionStyle, type ClipEnter, type LoopType } from "./reel";
 
 /**
@@ -103,6 +104,8 @@ export interface VClip {
   chroma?: ClipChroma;
   /** Estabilización: recorrido medido de la cámara y cuánto suavizarlo (ADR 0052). */
   stabilize?: import("./stabilize").ClipStabilize;
+  /** Otras cámaras que grabaron lo mismo (multicámara). */
+  multicam?: import("./multicam").ClipMulticam;
   /** Frase del guion de la que salió este audio (ADR 0064). */
   speech?: import("./voice/project").ClipSpeech;
   /** Ecualizador y balance del audio del clip. */
@@ -332,7 +335,13 @@ export function setClipLut(v: VideoProject, clipId: string, lut: ClipLut | null)
 
 export function removeMedia(v: VideoProject, id: string): VideoProject {
   const media = { ...v.media }; delete media[id];
-  return { ...v, media, tracks: v.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.mediaId !== id) })) };
+  const without = (c: VClip): VClip => {
+    if (!c.multicam?.angles.some((a) => a.mediaId === id)) return c;
+    const angles = c.multicam.angles.filter((a) => a.mediaId !== id);
+    const { multicam: _m, ...rest } = c;
+    return angles.length < 2 ? rest : { ...c, multicam: { angles, active: Math.max(0, angles.findIndex((a) => a.mediaId === c.mediaId)) } };
+  };
+  return { ...v, media, tracks: v.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.mediaId !== id).map(without) })) };
 }
 
 /** Coloca un clip en una pista (en el hueco libre más cercano a su `start`). */
@@ -829,7 +838,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}), ...(t.voice === true && t.kind === "audio" ? { voice: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined,
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined, multicam: c.kind !== "title" ? sanitizeMulticam(c.multicam) : undefined,
       })),
     }))
     : base.tracks;

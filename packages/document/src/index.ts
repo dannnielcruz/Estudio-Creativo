@@ -74,3 +74,4 @@ export * from "./interfont";
 export * from "./livewire";
 export * from "./pdfimport";
 export * from "./particles";
+export * from "./multicam";

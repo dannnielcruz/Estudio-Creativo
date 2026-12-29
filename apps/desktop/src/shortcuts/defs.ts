@@ -116,6 +116,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "video", group: "Reproducción", label: "Un segundo atrás / adelante", keys: "shift+left / shift+right" },
   { ws: "video", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
   { ws: "video", group: "Edición", label: "Cortar en el cabezal", keys: "s" },
+  { ws: "video", group: "Edición", label: "Multicámara: cambiar de cámara en el cabezal", keys: "1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9" },
   { ws: "video", group: "Edición", label: "Duplicar clip", keys: "mod+d" },
   { ws: "video", group: "Edición", label: "Congelar el fotograma bajo el cabezal (2 s)", keys: "f" },
   { ws: "video", group: "Edición", label: "Invertir el clip (reproducir al revés)", keys: "r" },

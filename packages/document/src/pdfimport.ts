@@ -5,8 +5,8 @@
 import type { Anchor, BlendMode, Layer, PathLayer, Subpath, TextLayer } from "./types";
 import { newPathLayer } from "./vector";
 import { newTextLayer } from "./document";
+import type { Matrix } from "./path";
 
-export type Matrix = [number, number, number, number, number, number];
 export interface PdfImage { ref: unknown; x: number; y: number; width: number; height: number; rotation: number; opacity: number }
 /** Lo que sale de una página, en orden de dibujo. `width` de un texto = avance que tenía en el PDF. */
 export type PdfItem = { kind: "layer"; layer: Layer; width?: number } | { kind: "image"; image: PdfImage };

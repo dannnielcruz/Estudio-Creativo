@@ -497,7 +497,7 @@ export const multiplyMatrix = mul;
 export type BoxFn = (l: Layer) => Box;
 
 /** Transformación local de una capa en `t` (sin principal). */
-function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAnim | undefined, t: number, box: BoxFn): Omit<Resolved, "matrix"> & { local: Matrix } {
+function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAnim | undefined, t: number, box: BoxFn): Omit<Resolved, "matrix" | "depth"> & { local: Matrix } {
   const b = box(l);
   const center = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const anchor = { x: center.x + numAt(a, "anchorX", t), y: center.y + numAt(a, "anchorY", t) };

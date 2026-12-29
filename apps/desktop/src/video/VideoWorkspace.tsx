@@ -12,8 +12,7 @@ import { Inspector } from "./Inspector";
 import { ExportDialog } from "./ExportDialog";
 import { Icon } from "../components/Icon";
 import {
-  deleteSelected, toggleMarker, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo,
-} from "./videoStore";
+  deleteSelected, toggleMarker, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo, switchCamera } from "./videoStore";
 import "./video.css";
 import { typing } from "../shortcuts/keys";
 import { PanelPin } from "../touch/PanelPin";
@@ -39,6 +38,7 @@ function useVideoKeys() {
         case "Delete": case "Backspace": e.preventDefault(); deleteSelected(e.shiftKey); return;
         case "Escape": ui.set({ selected: [], tool: "select" }); return;
       }
+      if (/^[1-9]$/.test(k) && !mod && !e.altKey && switchCamera(Number(k) - 1)) { e.preventDefault(); return; }
       if (k === "k") transport.pause(); else if (k === "l") transport.forward(); else if (k === "j") transport.backward();
       else if (k === "s") splitAtPlayhead();
       else if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) void freezeAtPlayhead();

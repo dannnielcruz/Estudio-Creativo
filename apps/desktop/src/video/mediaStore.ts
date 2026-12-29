@@ -40,14 +40,14 @@ function openDb(): Promise<IDBDatabase> {
     req.onerror = () => reject(req.error);
   });
 }
-async function persist(id: string, blob: Blob) {
+export async function persist(id: string, blob: Blob) {
   try {
     const db = await openDb();
     await new Promise<void>((res, rej) => { const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put(blob, id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
     db.close();
   } catch { /* sin espacio: el medio sigue disponible en esta sesión */ }
 }
-async function readPersisted(id: string): Promise<Blob | null> {
+export async function readPersisted(id: string): Promise<Blob | null> {
   try {
     const db = await openDb();
     const b = await new Promise<Blob | null>((res, rej) => { const r = db.transaction(STORE).objectStore(STORE).get(id); r.onsuccess = () => res((r.result as Blob) ?? null); r.onerror = () => rej(r.error); });

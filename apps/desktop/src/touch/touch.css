@@ -237,10 +237,47 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 .panel-handle.left { left:0; border-radius:0 var(--r-control) var(--r-control) 0; }
 .app[data-focus="true"] .panel-handle { visibility:hidden; }
 /* Revelado: Luz y Color a la vista sin desplazar; Catálogo y Preajustes (2.ª y 3.ª sección) pasan al final. */
-.app[data-input="touch"] .reveal-side > .side-section:is(:nth-child(2), :nth-child(3)) { order:1; }
+.app[data-input="touch"] .reveal-side > .side-section:is(:nth-child(2 of .side-section), :nth-child(3 of .side-section)) { order:1; }
 .app[data-input="touch"] .reveal-side .hist canvas { height:64px; }
 /* El historial va justo después de las capas: los dos a la vista sin desplazar. */
-.app[data-input="touch"] :is(.ws-photo,.ws-vector) .sidepanel > .side-section:first-child { order:-2; }
+.app[data-input="touch"] :is(.ws-photo,.ws-vector) .sidepanel > .side-section:nth-child(1 of .side-section) { order:-2; }
 .app[data-input="touch"] :is(.ws-photo,.ws-vector) .sidepanel > .side-section:last-child { order:-1; }
 .app[data-input="touch"] .sidepanel .history { max-height:150px; }
 @media (orientation:landscape) { .app[data-input="touch"][data-panel="open"] .fab { right:calc(var(--sidepanel-w) + 2 * var(--gap-island) + var(--sp-3)); } }
+
+/* ===== Anclar paneles (tablet y DeX): anclado, fijo como siempre; desanclado, cajón encima del lienzo. ===== */
+.panel-pin { display:flex; justify-content:flex-end; flex:none; grid-column:1 / -1; }
+.panel-pin .pin-btn { display:inline-flex; flex:none; align-items:center; gap:var(--sp-2); min-height:48px; padding-inline:var(--sp-4); white-space:nowrap; border-radius:var(--r-control); background:var(--ctl-bg); font-size:var(--fs-sm); }
+.panel-pin .pin-btn.on { background:var(--accent-soft); color:var(--accent-text); box-shadow:inset 0 0 0 1px var(--accent-ring); }
+/* Cabecera del panel: siempre lo primero, también donde las secciones cambian de orden. */
+.app .sidepanel > .panel-pin { order:-3; }
+.app[data-dex] .panel-pin button { min-height:44px; }
+.app:is([data-unpin-left],[data-unpin-right]) .ws .ws-body { position:relative; }
+/* `!important`: el cajón manda sobre la rejilla vertical y los anchos de cada espacio. */
+.app[data-unpin-right] .ws .ws-body > :is(.sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left,.ui-left), .ui-right),
+.app[data-unpin-left] .ws .ws-body > .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left,.ui-left) {
+  position:absolute !important; grid-row:1 / -1 !important; grid-column:1 / -1 !important; top:0; bottom:0; z-index:50; width:min(380px, 46vw) !important; height:auto !important;
+  padding:var(--sp-2); border-radius:var(--r-tile); box-shadow:var(--island-shadow), var(--shadow-lg); background:color-mix(in srgb, var(--accent) var(--tint-large), var(--bg)); overflow-y:auto; visibility:hidden;
+  transition:translate var(--t-panel) var(--ease-out), visibility var(--t-panel) allow-discrete;
+}
+.app[data-unpin-right] .ws .ws-body > :is(.sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left,.ui-left), .ui-right) { right:var(--sp-2); translate:calc(100% + 24px) 0; }
+.app[data-unpin-left] .ws .ws-body > .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left,.ui-left) { left:var(--sp-2); translate:calc(-100% - 24px) 0; }
+.app[data-unpin-right][data-peek="right"] .ws .ws-body > :is(.sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left,.ui-left), .ui-right),
+.app[data-unpin-left][data-peek="left"] .ws .ws-body > .sidepanel:is(.narrow,.vid-left,.motion-left,.ct-left,.ui-left) { translate:0 0; visibility:visible; }
+.app .ws .ws-body > .ui-right > .sidepanel { min-height:0; flex:1; }
+.app[data-unpin-right] .ws .ws-body > .ui-right { display:flex; flex-direction:column; padding:0; }
+.app[data-peek] .panel-handle { visibility:hidden; }
+/* Con solo un lado anclado abajo (vertical), ese panel usa todo el ancho. */
+@media (orientation:portrait) {
+  .app[data-input="touch"][data-unpin-left] .ws .ws-body > :is(.sidepanel:not(.narrow,.vid-left,.ct-left,.ui-left), .ui-right) { grid-column:1 / -1 !important; }
+  .app[data-input="touch"][data-unpin-right] .ws .ws-body > .sidepanel:is(.narrow,.vid-left,.ct-left,.ui-left) { grid-column:1 / -1 !important; }
+}
+/* Sin paneles a ese lado, los botones flotantes no les dejan hueco. */
+.app[data-input="touch"][data-unpin-right][data-panel="open"] .fab { right:var(--sp-6); }
+@media (orientation:portrait) {
+  .app[data-input="touch"][data-unpin-left][data-unpin-right][data-panel="open"] .mod-bar:not(.inline) { bottom:140px; }
+  .app[data-input="touch"][data-unpin-left][data-unpin-right][data-panel="open"] :is(.context-bar,.fab) { bottom:64px; }
+}
+/* Con el panel desanclado la pestaña se muestra también cuando solo existe ese panel. */
+.app[data-unpin-right]:has(.ws .ui-right) .panel-handle.right { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:34px; min-height:112px; padding:var(--sp-3) 0; z-index:55; border:0; color:var(--text); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
+.app[data-dex][data-unpin-left]:has(.ws :is(.sidepanel.narrow,.vid-left,.ct-left,.ui-left)) .panel-handle.left { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:34px; min-height:112px; padding:var(--sp-3) 0; z-index:55; border:0; color:var(--text); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }

@@ -1,4 +1,5 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { FxOverlays } from "./FxOverlays";
 import { NumberInput } from "./NumberInput";
 import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
@@ -46,11 +47,14 @@ export function Section({ title, children, actions, defaultOpen = true }: { titl
   );
 }
 
-/** Estilos de capa: sombra, brillo y trazo, no destructivos. */
+/** Estilos con valores propios (las superposiciones son una lista aparte). */
+type FxKey = Exclude<keyof LayerFx, "overlays">;
+
+/** Estilos de capa: sombra, brillo, trazo y superposiciones, no destructivos. */
 export function FxSection({ l }: { l: Layer }) {
   const patchLayer = useApp((st) => st.patchLayer);
   const fx = l.fx;
-  const set = <K extends keyof LayerFx>(key: K, patch: Partial<NonNullable<LayerFx[K]>> | null, label = "Estilo de capa", live = false) =>
+  const set = <K extends FxKey>(key: K, patch: Partial<NonNullable<LayerFx[K]>> | null, label = "Estilo de capa", live = false) =>
     patchLayer(l.id, { fx: withFx(l.fx, key, patch) } as Partial<Layer>, label, live);
   const end = (label: string) => useApp.getState().endPreview(label);
   const slider = (label: string, id: string, v: number, min: number, max: number, onChange: (n: number) => void, unit = "") => (
@@ -59,11 +63,11 @@ export function FxSection({ l }: { l: Layer }) {
       <span className="val">{v}{unit}</span>
     </label>
   );
-  const head = (key: keyof LayerFx, title: string) => (
+  const head = (key: FxKey, title: string) => (
     <label className="opt fx-head"><input type="checkbox" data-testid={`fx-${key}`} checked={!!fx?.[key]?.enabled}
       onChange={(e) => set(key, fx?.[key] ? { enabled: e.target.checked } : e.target.checked ? {} : null, `${title} ${e.target.checked ? "activado" : "apagado"}`)} /> {title}</label>
   );
-  const color = (key: keyof LayerFx, v: string) => (
+  const color = (key: FxKey, v: string) => (
     <ColorControl label="Color" value={v} onChange={(c) => set(key, { color: c } as never, "Color del estilo", true)} onCommit={() => end("Color del estilo")} />
   );
   return (
@@ -82,6 +86,7 @@ export function FxSection({ l }: { l: Layer }) {
         {fx?.stroke?.enabled && <>{color("stroke", fx.stroke.color)}
           {slider("Grosor", "fx-stroke-width", fx.stroke.width, 1, 60, (n) => set("stroke", { width: n }, "Estilo de capa", true))}
           <div className="seg sm">{(["outside", "inside"] as const).map((p) => <button key={p} className={fx.stroke!.position === p ? "on" : ""} data-testid={`fx-stroke-${p}`} onClick={() => set("stroke", { position: p }, "Posición del trazo")}>{p === "outside" ? "Fuera" : "Dentro"}</button>)}</div></>}</div>
+      <FxOverlays l={l} />
       {fx && <button className="btn sm" data-testid="fx-clear" onClick={() => patchLayer(l.id, { fx: undefined } as Partial<Layer>, "Quitar estilos")}>Quitar estilos</button>}
     </Section>
   );

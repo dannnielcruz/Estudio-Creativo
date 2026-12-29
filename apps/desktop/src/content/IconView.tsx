@@ -10,6 +10,7 @@ import { saveFile } from "../platform";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
 import { useContent } from "./contentStore";
 import { exportIconBundle, exportSingleIcon } from "./export";
+import { PanelPin } from "../touch/PanelPin";
 
 export function useIcon(): { doc: StudioDocument; icon: IconProject; ab: Artboard; tpl: IconTemplate } | null {
   const doc = useApp((s) => s.doc); const id = useContent((s) => s.iconId);
@@ -27,7 +28,7 @@ export function IconLeft() {
     ui.set({ iconId: id });
   };
   return (
-    <aside className="sidepanel ct-left" aria-label="Íconos">
+    <aside className="sidepanel ct-left" aria-label="Íconos"><PanelPin side="left" />
       <Section title="Nuevo ícono">
         <div className="ct-list">
           {ICON_TEMPLATES.map((t) => (
@@ -115,13 +116,13 @@ export function IconStage() {
 
 export function IconRight() {
   const sel = useIcon(); const ui = useContent(); const commit = useApp((s) => s.commit); const toast = useApp((s) => s.toast); const switchWorkspace = useApp((s) => s.switchWorkspace);
-  if (!sel) return <aside className="sidepanel ct-right"><Section title="Exportar"><p className="hint">Crea un ícono para exportarlo a iOS, Android, macOS, Windows y web.</p></Section></aside>;
+  if (!sel) return <aside className="sidepanel ct-right"><PanelPin side="right" /><Section title="Exportar"><p className="hint">Crea un ícono para exportarlo a iOS, Android, macOS, Windows y web.</p></Section></aside>;
   const { doc, icon, ab } = sel; const icons = contentOf(doc).icons; const on = new Set(ui.iconPlatforms);
   const save = async (blob: Blob, name: string, ext: string) => { if (await saveFile({ blob, defaultName: name, filterName: ext.toUpperCase(), extensions: [ext] })) toast(`«${name}» exportado`); };
   const wrap = async (label: string, fn: () => Promise<void>) => { ui.set({ busy: label }); try { await fn(); } catch (e) { toast((e as Error).message || "No se pudo exportar.", "error"); } finally { ui.set({ busy: null }); } };
   const total = ui.iconPlatforms.reduce((n, p) => n + iconFiles(p).length, 0);
   return (
-    <aside className="sidepanel ct-right" aria-label="Exportar ícono">
+    <aside className="sidepanel ct-right" aria-label="Exportar ícono"><PanelPin side="right" />
       <Section title="Dibujo">
         <p className="hint small">Dibuja y ajusta el ícono en Vector (formas, pluma, alineado). La cuadrícula se queda como guía y no se exporta.</p>
         <div className="btn-row"><button className="btn" data-testid="icon-edit-vector" onClick={() => { useVector.getState().setArtboard(ab.id); switchWorkspace("vector"); }}><Icon name="pen" size={16} /> Editar en Vector</button></div>

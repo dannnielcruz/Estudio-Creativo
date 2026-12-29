@@ -19,6 +19,7 @@ import { CarouselPanel, CarouselShared } from "./CarouselPanel";
 import { SwipePreview } from "./SwipePreview";
 import { SpanOverlay } from "./SpanOverlay";
 import { openPreview } from "./carouselActions";
+import { PanelPin } from "../touch/PanelPin";
 
 const formatOf = (ab: Pick<Artboard, "width" | "height">): SocialFormat | undefined => SOCIAL_FORMATS.find((f) => f.width === ab.width && f.height === ab.height);
 
@@ -65,7 +66,7 @@ export function SocialLeft() {
     ui.set({ selectedId: id });
   };
   return (
-    <aside className="sidepanel ct-left" aria-label="Plantillas">
+    <aside className="sidepanel ct-left" aria-label="Plantillas"><PanelPin side="left" />
       <Section title="Plataforma">
         <div className="ct-chips" role="group" aria-label="Plataforma">
           {PLATFORMS.map((p) => (
@@ -197,7 +198,7 @@ export function SocialRight() {
     commit("Insertar logotipo", (d) => addLayer(d, layer, null));
   };
   return (
-    <aside className="sidepanel ct-right" aria-label="Ajustes de la publicación">
+    <aside className="sidepanel ct-right" aria-label="Ajustes de la publicación"><PanelPin side="right" />
       {car && <CarouselPanel doc={doc} ab={ab} />}
       <Section title="Textos"><TextEditor doc={doc} ab={ab} /></Section>
       <CarouselShared doc={doc} ab={ab} />

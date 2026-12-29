@@ -16,6 +16,7 @@ import {
 } from "./videoStore";
 import "./video.css";
 import { typing } from "../shortcuts/keys";
+import { PanelPin } from "../touch/PanelPin";
 
 function useVideoKeys() {
   useEffect(() => {
@@ -89,7 +90,7 @@ export function VideoWorkspace() {
           <Transport />
           <Timeline />
         </div>
-        <aside className="sidepanel vid-right">
+        <aside className="sidepanel vid-right"><PanelPin side="right" />
           <Inspector />
           <HistoryPanel />
         </aside>

@@ -10,6 +10,7 @@ import { useContent } from "./contentStore";
 import { useSwipe } from "./useSwipe";
 import { TILE, cover, postSource } from "./profileRender";
 import { chooseAvatar, exportProfile, importPosts, movePost, moveSelectedPost, removeSelectedPost } from "./profileActions";
+import { PanelPin } from "../touch/PanelPin";
 
 export const KIND_LABEL: Record<PostKind, string> = { foto: "Foto", carrusel: "Carrusel", reel: "Reel" };
 const KIND_ICON = { foto: "image", carrusel: "layers", reel: "play" } as const;
@@ -223,7 +224,7 @@ export function ProfileLeft() {
   const field = (key: "name" | "handle" | "bio", value: string) => preview((d) => setProfileText(d, { [key]: value }));
   const add = (post: Omit<ProfilePost, "id">) => { let id = ""; commit("Agregar al perfil", (d) => { const r = addProfilePost(d, post); id = r.id; return r.doc; }); set({ postId: id }); };
   return (
-    <aside className="sidepanel ct-left" aria-label="Cuenta y publicaciones">
+    <aside className="sidepanel ct-left" aria-label="Cuenta y publicaciones"><PanelPin side="left" />
       <Section title="Cuenta">
         <div className="ct-texts">
           <button className="pf-pick" data-testid="profile-avatar" onClick={() => void chooseAvatar()}><Avatar doc={doc} size={56} /><span>Cambiar foto</span></button>
@@ -282,7 +283,7 @@ export function ProfileRight() {
     switchWorkspace("contenido");
   };
   return (
-    <aside className="sidepanel ct-right" aria-label="Publicación del perfil">
+    <aside className="sidepanel ct-right" aria-label="Publicación del perfil"><PanelPin side="right" />
       <Section title="Publicación elegida">
         {!post ? <p className="hint">Toca una publicación de la cuadrícula. Arrástrala para cambiarla de lugar (con el dedo, mantén pulsado).</p> : (
           <div className="ct-texts" data-testid="post-detail">

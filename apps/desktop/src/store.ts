@@ -1,11 +1,15 @@
+import { APP_INTER } from "@estudio/document";
 import { create } from "zustand";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
+import type { WetKind } from "./draw/wet";
 import {
-  History, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
+  History, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
   uid, type Mask, type OpenedProject,
   type Layer, type StudioDocument, type BlendMode,
 } from "@estudio/document";
+import type { CommandResponse } from "@estudio/commands";
+import { agentRevision, applyAgentRequest } from "./agent/apply";
 import type { WorkspaceId } from "./workspaces";
 import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
 import { materializeSources, paintState } from "./raster";
@@ -25,7 +29,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface ToolOptions {
   brushSize: number; brushHardness: number; brushOpacity: number;
   /** Separación entre sellos (% del tamaño), estabilizador (0..95) y presión de lápiz sobre el tamaño. */
-  brushSpacing: number; brushSmoothing: number; brushPressure: boolean; brushPressureOpacity: boolean; brushCurve: number; brushTip: BrushTip; brushAngle: number; brushScatter: number; brushTexture: BrushTexture;
+  brushSpacing: number; brushSmoothing: number; brushPressure: boolean; brushPressureOpacity: boolean; brushCurve: number; brushTip: BrushTip; brushAngle: number; brushScatter: number; brushTexture: BrushTexture; brushWet: WetKind; brushMix: number;
   eraserSize: number;
   /** Borrador mágico y de fondo: tolerancia de color (0..128) y, en el mágico, solo píxeles contiguos. */
   magicTolerance: number; magicContiguous: boolean; bgTolerance: number;
@@ -149,6 +153,10 @@ interface AppState {
   switchTab(id: string): Promise<void>;
   /** Cierra una pestaña (el documento ya está guardado en el equipo). */
   closeTab(id: string): Promise<void>;
+  /** Revisión que un agente debe mandar en su petición; `null` si no hay proyecto abierto. */
+  agentRevision(): number | null;
+  /** Petición de un agente sobre el proyecto activo (ADR 0075). Los permisos los comprueba quien llama. */
+  runAgent(input: unknown, author: HistoryAuthor): CommandResponse;
 }
 
 /** Documentos abiertos en pestañas: el actual vive en el store; los demás esperan aquí con su historial. */
@@ -270,9 +278,9 @@ export const useApp = create<AppState>((set, get) => {
     activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: storedSnap(), proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
-      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
-      fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
+      fontFamily: APP_INTER, fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
       bucketTolerance: 32, bucketGap: 0, gradientType: "linear",
       retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge",
@@ -517,6 +525,18 @@ export const useApp = create<AppState>((set, get) => {
       else get().commit(label, (d) => updateLayer(d, id, patch));
     },
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
+
+    agentRevision() {
+      const { doc } = get();
+      return doc ? agentRevision(doc) : null;
+    },
+    runAgent(input, author) {
+      const { doc, readOnly } = get();
+      const busy = gesture !== null || !!readOnly || mirrorMode;
+      const result = applyAgentRequest({ doc, history, busy, input, author });
+      if (result.doc) { applyDoc(result.doc); syncHist(); syncHooks.local?.("commit", result.label); }
+      return result.response;
+    },
 
     async switchTab(id) {
       flushGesture();

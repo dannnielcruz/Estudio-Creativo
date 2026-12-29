@@ -1,5 +1,5 @@
 import { useApp } from "./store";
-import { importSvgFile } from "./vectorActions";
+import { importSvgFile, importEpsFile } from "./vectorActions";
 import { importImageInto } from "./uiActions";
 import { importFiles as importVideoMedia } from "./video/videoStore";
 
@@ -16,6 +16,7 @@ export async function importIntoApp(f: File): Promise<void> {
   const editing = !!st.doc && st.screen === "editor";
   if (editing && st.workspace === "video") { await importVideoMedia([f]); return; }
   if (st.workspace === "ui" && st.doc?.ui && editing && imageType(f) && !isSvg(f)) { await importImageInto(f, null); return; }
+  if (/\.eps$/i.test(f.name)) { await importEpsFile(f); return; }
   if (isSvg(f) && (st.workspace === "vector" || !st.doc)) { await importSvgFile(f); return; }
   if (editing && imageType(f)) { await st.importImage(f); return; }
   await st.openFile(f);

@@ -4,7 +4,7 @@ import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
 import type { WetKind } from "./draw/wet";
 import {
-  History, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
+  History, syncLivePaint, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
   uid, type Mask, type OpenedProject,
   type Layer, type StudioDocument, type BlendMode,
@@ -24,7 +24,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "magLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
+export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "livepaint" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "magLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -422,7 +422,7 @@ export const useApp = create<AppState>((set, get) => {
     commit(label, fn) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
-      const next = fn(doc);
+      const next = syncLivePaint(fn(doc));
       if (next === doc && (mirrorMode || history.current === doc)) return;
       if (gesture) { gesture.label = label; applyDoc(next); syncHooks.local?.("preview"); return; }
       if (!mirrorMode) history.push(next, label);
@@ -431,7 +431,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     preview(fn) {
       const { doc, readOnly } = get();
-      if (doc && !readOnly) { applyDoc(fn(doc)); syncHooks.local?.("preview"); }
+      if (doc && !readOnly) { applyDoc(syncLivePaint(fn(doc))); syncHooks.local?.("preview"); }
     },
     beginGesture() {
       const g = (gesture ??= { depth: 0, label: null });

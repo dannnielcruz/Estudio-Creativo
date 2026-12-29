@@ -180,12 +180,20 @@ export interface Pattern {
   /** giro del motivo en grados */
   angle: number;
 }
-export type Paint = string | Gradient | Pattern;
+/** Malla de degradado: un color en cada punto de una rejilla de (cols+1)×(rows+1), por filas. */
+export interface MeshPaint {
+  type: "mesh";
+  cols: number;
+  rows: number;
+  colors: string[];
+  /** posición de cada punto en 0..1 de la caja de la forma */
+  points: { x: number; y: number }[];
+}
+export type Paint = string | Gradient | Pattern | MeshPaint;
 
 export type LineCap = "butt" | "round" | "square";
 export type LineJoin = "miter" | "round" | "bevel";
 
-/** Trazado vectorial. Las coordenadas de los nodos son locales; la capa se ubica con x, y. */
 /** Pincel de arte/dispersión (ADR 0045): el trazo se sustituye por copias de una forma a lo largo del trazado. */
 export type BrushShape = "circle" | "square" | "diamond" | "star" | "leaf" | "arrow";
 export interface PathBrush {
@@ -206,6 +214,23 @@ export interface PathBrush {
   seed: number;
 }
 
+export type EnvelopePreset = "arc" | "arch" | "bulge" | "flag" | "wave" | "fish" | "rise" | "squeeze" | "inflate";
+export type EnvelopeWarp =
+  | { type: "preset"; preset: EnvelopePreset; /** -1..1 */ bend: number; vertical: boolean }
+  | { type: "mesh"; cols: number; rows: number; points: { x: number; y: number }[] };
+/** Envoltura no destructiva: `subpaths` de la capa = `m` aplicada a `source` deformado dentro de `box`. */
+export interface Envelope {
+  /** las capas envueltas juntas comparten id */
+  id: string;
+  source: Subpath[];
+  box: { x: number; y: number; width: number; height: number };
+  warp: EnvelopeWarp;
+  m: [number, number, number, number, number, number];
+}
+/** Pintura interactiva: el relleno es el recinto de `sources` que contiene `seed` (coordenadas de documento). */
+export interface LivePaint { sources: string[]; seed: { x: number; y: number }; sig: string }
+
+/** Trazado vectorial. Las coordenadas de los nodos son locales; la capa se ubica con x, y. */
 export interface PathLayer extends LayerBase {
   kind: "path";
   subpaths: Subpath[];
@@ -217,6 +242,10 @@ export interface PathLayer extends LayerBase {
   join: LineJoin;
   miterLimit: number;
   fillRule: "nonzero" | "evenodd";
+  /** envoltura activa (se invalida sola si se editan los nodos) */
+  envelope?: Envelope;
+  /** recinto de pintura interactiva */
+  live?: LivePaint;
   /** pincel de arte o dispersión; si existe, sustituye al trazo normal */
   brush?: PathBrush;
   /** Si existe, este trazado forma parte de una instancia del símbolo `id`; `w`/`h` = tamaño del maestro con el que se generó (ADR 0052). */

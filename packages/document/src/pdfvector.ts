@@ -7,9 +7,9 @@
 import { hasFx } from "./layerfx";
 import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
-import { colorAlpha, gradientGeometry, hasStopAlpha, isGradient, paintFallbackColor } from "./vector";
+import { colorAlpha, gradientGeometry, hasStopAlpha, isGradient, isMesh, meshQuads, paintFallbackColor } from "./vector";
 import { parseColor } from "./svg";
-import type { BlendMode, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath, TextLayer } from "./types";
+import type { BlendMode, Gradient, MeshPaint, Layer, Paint, PathLayer, StudioDocument, Subpath, TextLayer } from "./types";
 import type { TTFont } from "./truetype";
 
 export interface RasterPiece { x: number; y: number; width: number; height: number; rgba: Uint8ClampedArray; pxW: number; pxH: number }
@@ -161,7 +161,16 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     }
     return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n ${mask}/Sh${id} sh Q\n`;
   };
-  const solid = (p: Paint | null): string | null => (p == null ? null : typeof p !== "string" && p.type === "pattern" ? paintFallbackColor(p) : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
+  // La malla va como cuadriláteros de color liso recortados a la forma (sin transparencia por punto).
+  const paintMesh = (m: MeshPaint, subs: Subpath[], evenodd: boolean) => {
+    const b = boundsOfSubs(subs);
+    const quads = meshQuads(m).map(({ pts, rgba }) => {
+      const color = rg(`#${rgba.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`);
+      return `${color} rg ${color} RG ${pts.map((q, i) => `${n(b.x + q.x * b.width)} ${n(b.y + q.y * b.height)} ${i ? "l" : "m"}`).join(" ")} h B`;
+    }).join("\n");
+    return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n 0.7 w\n${quads}\nQ\n`;
+  };
+  const solid = (p: Paint | null): string | null => (p == null ? null : typeof p !== "string" && p.type === "pattern" ? paintFallbackColor(p) : isMesh(p) ? paintFallbackColor(p) : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
 
   for (const l of doc.layers) {
     const { visible, opacity } = effective(l);
@@ -169,9 +178,9 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     const g = gs(opacity, l.blendMode);
     const v0 = vectorItem(l);
     // El PDF no admite motivos ni degradado cónico: salen con un color sólido (se avisa).
-    const flat = (p: Paint | null): string | Gradient | null => {
+    const flat = (p: Paint | null): string | Gradient | MeshPaint | null => {
       if (p && typeof p !== "string" && (p.type === "pattern" || p.type === "conic")) { const m = `El ${p.type === "pattern" ? "motivo" : "degradado cónico"} de «${l.name}» sale con un color sólido en el PDF.`; if (!notes.includes(m)) notes.push(m); return paintFallbackColor(p); }
-      return p as string | Gradient | null;
+      return p as string | Gradient | MeshPaint | null;
     };
     const v = v0 ? { ...v0, fill: flat(v0.fill), stroke: flat(v0.stroke) } : v0;
     if (v && v.subs.length) {
@@ -179,10 +188,11 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
       c += `q ${g ? `${g} gs ` : ""}\n`;
       const hasStroke = !!v.stroke && v.strokeWidth > 0;
       if (isGradient(v.fill)) c += paintShading(v.fill, v.subs, v.evenodd);
-      const solidFill = isGradient(v.fill) ? null : v.fill;
+      if (isMesh(v.fill)) c += paintMesh(v.fill, v.subs, v.evenodd);
+      const solidFill = isGradient(v.fill) || isMesh(v.fill) ? null : v.fill;
       if (solidFill) c += `${rg(solidFill)} rg\n`;
       if (hasStroke) {
-        if (isGradient(v.stroke)) notes.push(`El borde con degradado de «${l.name}» sale con un color sólido.`);
+        if (isGradient(v.stroke) || isMesh(v.stroke)) notes.push(`El borde con degradado de «${l.name}» sale con un color sólido.`);
         c += `${rg(solid(v.stroke)!)} RG ${n(v.strokeWidth)} w ${{ butt: 0, round: 1, square: 2 }[v.cap]} J ${{ miter: 0, round: 1, bevel: 2 }[v.join]} j ${n(v.miter)} M ${v.dash.length ? `[${v.dash.map(n).join(" ")}] 0 d` : "[] 0 d"}\n`;
       }
       const ops = pathOps(v.subs);

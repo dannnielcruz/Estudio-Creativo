@@ -7,6 +7,7 @@ export const VECTOR_TOOL_DEFS: { id: ToolId; icon: string; label: string; key: s
   { id: "pen", icon: "penTool", label: "Pluma (curvas Bézier)", key: "P" },
   { id: "pencil", icon: "pen", label: "Lápiz (dibujo libre)", key: "N" },
   { id: "builder", icon: "union", label: "Constructor de formas (unir o borrar regiones)", key: "Mayús+M" },
+  { id: "livepaint", icon: "bucket", label: "Pintura interactiva (rellenar recintos)", key: "K" },
   { id: "shape", icon: "shape", label: "Formas", key: "U" },
   { id: "text", icon: "text", label: "Texto", key: "T" },
   { id: "artboard", icon: "artboard", label: "Mesas de trabajo", key: "O" },
@@ -19,7 +20,7 @@ export const VECTOR_TOOL_DEFS: { id: ToolId; icon: string; label: string; key: s
 export const VECTOR_FAMILIES: { id: string; label: string; members: ToolId[] }[] = [
   { id: "nodes", label: "Nodos", members: ["direct"] },
   { id: "draw", label: "Dibujo", members: ["pen", "pencil"] },
-  { id: "shapes", label: "Formas", members: ["shape", "builder"] },
+  { id: "shapes", label: "Formas", members: ["shape", "builder", "livepaint"] },
   { id: "text", label: "Texto", members: ["text"] },
   { id: "artboard", label: "Mesas", members: ["artboard"] },
   { id: "measure", label: "Medir", members: ["ruler"] },

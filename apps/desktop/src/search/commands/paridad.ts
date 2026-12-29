@@ -1,8 +1,11 @@
+import { pickFiles } from "../../platform";
+import { defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
+import { useVector } from "../../vectorStore";
 import { definePattern, fillWithPattern } from "../../patterns";
 import { openLevels } from "../../maskOps";
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
-import { blendSelection, cutSelectedNodes, exportPdfFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
+import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importEpsFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { freezeAtPlayhead, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { useContent } from "../../content/contentStore";
@@ -20,6 +23,11 @@ defineCommands(<Command[]>[
   { id: "ui.biblioteca", title: "Bibliotecas compartidas de componentes", hint: "Publicar e importar componentes y estilos entre proyectos", space: "ui", needsDoc: true, group: "Espacio", keywords: "shared library biblioteca componentes estilos publicar importar compartir proyectos design system sistema de diseno", run: () => goSpace("ui") },
   { id: "ui.smart-animate", title: "Animación inteligente (Smart Animate)", hint: "Transición de prototipo que mueve capas con el mismo nombre", space: "ui", needsDoc: true, group: "Espacio", keywords: "smart animate animacion inteligente transicion prototipo interpolar capas mismo nombre", run: () => goSpace("ui") },
   { id: "vector.exportar-pdf", title: "Exportar PDF vectorial", hint: "Curvas reales en una página", ...vec, group: "Archivo" as const, keywords: "export pdf vector imprimir illustrator curvas escalable ai", run: () => void exportPdfFile() },
+  { id: "vector.importar-eps", title: "Abrir un EPS", hint: "Formas, color, degradados y texto editables", space: "vector", group: "Archivo" as const, keywords: "import eps postscript encapsulado abrir corel logo vectorial", run: () => { goSpace("vector"); void (async () => { const f = await pickFiles(".eps,application/postscript"); if (f[0]) await importEpsFile(f[0]); })(); } },
+  { id: "vector.exportar-eps", title: "Exportar EPS", hint: "PostScript para imprentas", ...vec, group: "Archivo" as const, keywords: "export eps postscript encapsulado imprenta rotulos corte", run: () => void exportEpsFile() },
+  { id: "vector.pintura-interactiva", title: "Pintura interactiva", hint: "Rellenar recintos entre trazos (K)", ...vec, keywords: "live paint bote pintar recintos zonas regiones cubeta colorear dibujo lineas", run: () => { goSpace("vector"); useApp.getState().setTool("livepaint"); } },
+  { id: "vector.envoltura", title: "Envoltura: arco, bandera, onda o malla libre", hint: "Deformar sin perder el original", ...vec, keywords: "envelope distort warp envoltura deformar arco bandera abombar ola pez inflar torcer sobre", run: () => { goSpace("vector"); const ids = useVector.getState().sel; if (ids.length) useApp.getState().commit("Envoltura", (d) => setEnvelope(d, ids, defaultWarp())); else useApp.getState().toast("Selecciona primero las formas que quieres envolver."); } },
+  { id: "vector.malla-degradado", title: "Malla de degradado", hint: "Relleno > Malla, con un color por punto", ...vec, keywords: "gradient mesh malla degradado puntos color volumen sombreado realista", run: () => { goSpace("vector"); const ids = useVector.getState().sel; if (ids.length) { useApp.getState().commit("Malla de degradado", (d) => setPathStyle(d, ids, { fill: defaultMesh() })); useApp.getState().setTool("direct"); } else useApp.getState().toast("Selecciona primero una forma."); } },
   { id: "vector.contorno-trazo", title: "Contorno de trazo", hint: "Convierte el trazo en una forma rellena", ...vec, keywords: "outline stroke expand appearance expandir trazo convertir linea en forma", run: outlineStrokeSelection },
   { id: "foto.color-selectivo", title: "Color selectivo", hint: "Cian, magenta, amarillo y negro por gama", space: "foto", needsDoc: true, group: "Herramienta", keywords: "selective color selectivo cmyk tintas rojos neutros blancos negros", run: () => { goSpace("foto"); openLevels("selective"); } },
   { id: "foto.reemplazar-color", title: "Reemplazar color", hint: "Cambia un color por otro con tolerancia", space: "foto", needsDoc: true, group: "Herramienta", keywords: "replace color reemplazar sustituir cambiar color tolerancia", run: () => { goSpace("foto"); openLevels("replace"); } },

@@ -5,7 +5,7 @@ export type ToolSpace = "foto" | "vector" | "ui";
 
 export const TOOL_DEFAULTS: Record<ToolSpace, Record<string, string>> = {
   foto: { move: "v", marquee: "m", brush: "b", eraser: "e", text: "t", shape: "u", crop: "c", zoom: "z", hand: "h", lasso: "l", wand: "w", gradient: "g", bucket: "k", eyedropper: "i", clone: "s", smudge: "r", dodge: "o", spot: "j", heal: "q", redeye: "y" },
-  vector: { move: "v", direct: "a", pen: "p", pencil: "n", shape: "u", text: "t", artboard: "o", hand: "h", zoom: "z" },
+  vector: { move: "v", direct: "a", pen: "p", pencil: "n", shape: "u", text: "t", artboard: "o", hand: "h", zoom: "z", livepaint: "k" },
   ui: { move: "v", frame: "f", rect: "r", ellipse: "o", line: "l", text: "t", hand: "h" },
 };
 

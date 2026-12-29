@@ -38,6 +38,7 @@ export async function openSystemFile(file: File): Promise<void> {
     case "project": await app.openProjectBytes(new Uint8Array(await file.arrayBuffer())); return;
     case "psd": await (await import("./psdImport")).openPsdFile(file); return;
     case "svg": await (await import("./vectorActions")).importSvgFile(file, { asNew: true }); return;
+    case "eps": await (await import("./vectorActions")).importEpsFile(file, { asNew: true }); return;
     case "raw": (await import("./rawImport")).useRaw.getState().ask(file, true); return;
     case "image": await app.openFile(file); return;
     case "video":

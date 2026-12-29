@@ -106,6 +106,18 @@
       },
       {
         "ext": [
+          "eps"
+        ],
+        "contentTypes": [
+          "com.adobe.encapsulated-postscript"
+        ],
+        "name": "Gráfico EPS",
+        "description": "Gráfico EPS",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
           "svg"
         ],
         "contentTypes": [

@@ -14,7 +14,7 @@ const ALIGN = { start: "flex-start", center: "center", end: "flex-end" } as cons
 
 export function paintCss(p: Paint | null): string | null {
   if (!p) return null;
-  if (typeof p !== "string" && p.type === "pattern") return paintFallbackColor(p);
+  if (typeof p !== "string" && (p.type === "pattern" || p.type === "mesh")) return paintFallbackColor(p);
   if (!isGradient(p)) return p;
   // CSS no tiene "largo del degradado": el tamaño se traduce moviendo las paradas (el lineal crece desde el centro).
   const k = p.scale ?? 1, at = (o: number) => (p.type === "linear" ? 0.5 + (o - 0.5) * k : p.type === "radial" ? o * k : o);

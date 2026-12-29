@@ -12,13 +12,14 @@ import { appViewAdapter } from "../touch/adapters";
 import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addArtboard, addLayer, anchor, applyShapeBuilder, builderRegions, regionAtPoint, shapeToPath, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
+  addArtboard, addLayer, anchor, applyShapeBuilder, paintRegion, envelopeOf, builderRegions, regionAtPoint, shapeToPath, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
   pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
   type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector, type NodeRef } from "../vectorStore";
 import { useBuilder } from "../builderStore";
+import { gridTargets, moveGridPoint, type GridTarget } from "../vectorGrid";
 import { TextEditor } from "./TextEditor";
 import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit, hiddenWhileEditing } from "../textOps";
 import { MeasureOverlay } from "./MeasureOverlay";
@@ -48,6 +49,7 @@ type Drag =
   | { kind: "pen"; index: number }
   | { kind: "pencil"; pts: Pt[] }
   | { kind: "builder" }
+  | { kind: "gridpoint"; target: GridTarget; index: number; startDoc: StudioDocument }
   | { kind: "measure" }
   | GuideDrag
   | { kind: "artboard-new"; start: Pt }
@@ -249,7 +251,7 @@ export function VectorCanvas() {
   /** Nodo bajo el cursor entre las capas seleccionadas. */
   const nodeAt = (p: Pt, onlySelected = false): NodeRef | null => {
     const st = useApp.getState();
-    const layers = pathLayers(st.doc!, useVector.getState().sel);
+    const layers = pathLayers(st.doc!, useVector.getState().sel).filter((l) => !envelopeOf(l));
     for (const l of layers.slice().reverse()) for (let si = 0; si < l.subpaths.length; si++) {
       const sp = l.subpaths[si];
       for (let i = 0; i < sp.nodes.length; i++) {
@@ -286,6 +288,20 @@ export function VectorCanvas() {
     const p = toDoc(e); const scr = scrOf(e); const doc0 = st.doc!;
     if (st.showRulers) { const g = guideDragFromTarget(e.target, p, true, guideTargets([{ x: 0, y: 0, width: st.doc!.width, height: st.doc!.height }, ...st.doc!.artboards]), view.zoom); if (g) { drag.current = g; return; } }
     const tol = 6 / view.zoom;
+
+    if (tool === "livepaint") {
+      let made = false;
+      st.commit("Pintar recinto", (d) => { const r = paintRegion(d, vs.sel, p, vs.style.fill ?? "#6d5efc"); made = !!r.id; return r.doc; });
+      if (!made) useApp.getState().toast("Ahí no hay un recinto cerrado por los trazos.");
+      return;
+    }
+    if (tool === "direct" && !e.altKey) {
+      const hit = gridTargets(doc0, vs.sel).flatMap((t) => t.points.map((q, index) => ({ t, q, index }))).find((h) => Math.hypot(h.q.x - p.x, h.q.y - p.y) <= 9 / view.zoom);
+      if (hit) {
+        if (hit.t.kind === "mesh") vs.setMeshPoint(hit.index);
+        drag.current = { kind: "gridpoint", target: hit.t, index: hit.index, startDoc: doc0 }; return;
+      }
+    }
 
     if (tool === "zoom") { zoomAt(e.altKey ? 1 / 1.5 : 1.5, scr.x, scr.y); return; }
 
@@ -460,6 +476,8 @@ export function VectorCanvas() {
       if (fromCenter(e) && shape !== "line") { x0 = d.x0 - (x1 - d.x0); y0 = d.y0 - (y1 - d.y0); }
       const nl = newShapeFromDrag(shape, x0, y0, x1, y1, {}, vs.shapeOpts);
       st.preview((doc1) => ({ ...doc1, layers: doc1.layers.map((l) => (l.id === d.id ? { ...l, x: nl.x, y: nl.y, subpaths: nl.subpaths } : l)) }));
+    } else if (d.kind === "gridpoint") {
+      st.preview(() => moveGridPoint(d.startDoc, d.target, d.index, p));
     } else if (d.kind === "builder") {
       const b = useBuilder.getState(); const r = regionAtPoint(b.regions, p);
       b.set({ trail: [...b.trail, { x: p.x, y: p.y }], picked: r && !b.picked.includes(r.id) ? [...b.picked, r.id] : b.picked });
@@ -517,6 +535,7 @@ export function VectorCanvas() {
       selectIds(created);
     }
     else if (d.kind === "rotate") st.endPreview("Girar");
+    else if (d.kind === "gridpoint") st.endPreview(d.target.kind === "mesh" ? "Mover punto de malla" : "Mover envoltura");
     else if (d.kind === "nodes") { if (d.moved) st.endPreview("Mover nodos"); }
     else if (d.kind === "handle") st.endPreview("Editar curva");
     else if (d.kind === "shape") {
@@ -636,7 +655,22 @@ export function VectorCanvas() {
             </g>
           );
         })()}
-        {tool === "direct" && selLayers.map((l) => l.subpaths.map((sp, si) => (
+        {tool === "direct" && gridTargets(doc, v.sel).map((t) => (
+          <g key={t.kind + t.ids.join()} data-testid={`${t.kind}-grid`}>
+            {t.points.map((q, i) => {
+              const c = toScr(q), right = t.points[i + 1], down = t.points[i + t.cols + 1];
+              const line = (o: Pt) => { const b = toScr(o); return <line x1={c.x} y1={c.y} x2={b.x} y2={b.y} className="hline" />; };
+              return (
+                <g key={i}>
+                  {i % (t.cols + 1) < t.cols && line(right)}
+                  {down && line(down)}
+                  <circle cx={c.x} cy={c.y} r={t.kind === "mesh" && v.meshPoint === i ? 7 : 5} className="hdot" data-grid-point={i} style={t.colors ? { fill: t.colors[i] } : undefined} />
+                </g>
+              );
+            })}
+          </g>
+        ))}
+        {tool === "direct" && selLayers.filter((l) => !envelopeOf(l)).map((l) => l.subpaths.map((sp, si) => (
           <g key={l.id + si}>
             {sp.nodes.map((n, i) => {
               const on = v.nodes.some((r) => r.layerId === l.id && r.sub === si && r.idx === i);

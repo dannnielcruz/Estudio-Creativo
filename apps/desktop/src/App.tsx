@@ -26,7 +26,7 @@ import { RevealWorkspace } from "./workspaces/RevealWorkspace";
 import { UiWorkspace } from "./workspaces/UiWorkspace";
 import { exportSelectedFrame } from "./uiActions";
 import { importIntoApp } from "./importFile";
-import { importSvgFile } from "./vectorActions";
+import { importSvgFile, importEpsFile } from "./vectorActions";
 import { VideoWorkspace } from "./video/VideoWorkspace";
 import { BrandWorkspace } from "./workspaces/BrandWorkspace";
 import { ContentWorkspace } from "./content/ContentWorkspace";
@@ -123,7 +123,7 @@ export default function App() {
       if (kind === "video" || kind === "audio") { await openSystemFile(file); return; }
       files = [file];
     } else files = await pickFiles(".estudio,.psd,.pdf,.ai,application/pdf,image/*," + RAW_ACCEPT);
-    if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else await useApp.getState().openFile(files[0]); }
+    if (files[0]) { if (isSvg(files[0])) await importSvgFile(files[0]); else if (/\.eps$/i.test(files[0].name)) await importEpsFile(files[0]); else await useApp.getState().openFile(files[0]); }
   }, []);
 
   const onSave = useCallback(() => fileActions.save(), []);

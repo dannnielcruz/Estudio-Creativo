@@ -16,7 +16,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
@@ -99,6 +99,9 @@ fn label(base: &str, suffix: Option<String>) -> String {
     }
 }
 
+/// Nombre que Google Drive para escritorio da a la unidad personal, según el idioma.
+const MY_DRIVE: [&str; 2] = ["My Drive", "Mi unidad"];
+
 /// Encuentra las carpetas de nube existentes. Sin duplicados (se comparan rutas canónicas).
 pub fn detect(p: &Probe) -> Vec<CloudFolder> {
     let mut found: Vec<(String, String, PathBuf)> = Vec::new(); // (provider, label, path)
@@ -137,6 +140,9 @@ pub fn detect(p: &Probe) -> Vec<CloudFolder> {
             add("dropbox", label("Dropbox", suffix_after(&name, "Dropbox")), path);
         } else if name == "Google Drive" || name == "GoogleDrive" {
             add("gdrive", "Google Drive".into(), path);
+        } else if let Some(prefix) = MY_DRIVE.iter().find(|d| name == **d || name.starts_with(&format!("{d} ("))) {
+            // Google Drive en modo «duplicar archivos»: carpeta real en el perfil (una por cuenta).
+            add("gdrive", label("Google Drive", suffix_after(&name, prefix)), path);
         }
     }
 
@@ -155,7 +161,7 @@ pub fn detect(p: &Probe) -> Vec<CloudFolder> {
 
     // Google Drive para escritorio en Windows: unidad virtual con "My Drive" / "Mi unidad".
     for root in &p.drive_roots {
-        if ["My Drive", "Mi unidad"].iter().any(|d| root.join(d).is_dir()) {
+        if MY_DRIVE.iter().any(|d| root.join(d).is_dir()) {
             add("gdrive", "Google Drive".into(), root.clone());
         }
     }
@@ -282,17 +288,51 @@ fn canonical_roots() -> Vec<PathBuf> {
         .map(|p| detect(&p))
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|f| PathBuf::from(f.path).canonicalize().ok())
+        .filter_map(|f| resolve(Path::new(&f.path)))
         .collect()
+}
+
+/// Quita el prefijo «verbatim» (`\\?\`) que Windows añade al canonizar: la interfaz compara las
+/// rutas como texto con la de la carpeta de nube (migas de pan).
+fn plain(path: PathBuf) -> PathBuf {
+    let Some(s) = path.to_str() else { return path };
+    if let Some(share) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
+    }
+}
+
+/// Para sistemas de archivos virtuales que no admiten canonizar (la unidad de Google Drive en
+/// Windows): acepta la ruta tal cual solo si existe, es absoluta, sin `..` y sin enlaces.
+fn literal(path: &Path) -> Option<PathBuf> {
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    fs::symlink_metadata(path).ok()?;
+    if path.ancestors().any(|a| fs::symlink_metadata(a).is_ok_and(|m| m.file_type().is_symlink())) {
+        return None;
+    }
+    Some(path.components().collect())
+}
+
+/// Ruta real de algo que existe.
+fn resolve(path: &Path) -> Option<PathBuf> {
+    path.canonicalize().ok().or_else(|| literal(path)).map(plain)
 }
 
 /// Canónica de una ruta que puede no existir aún: se resuelve el directorio y se añade el nombre.
 fn canonical_target(path: &Path) -> Option<PathBuf> {
-    if let Ok(real) = path.canonicalize() {
+    if let Some(real) = resolve(path) {
         return Some(real);
     }
+    if fs::symlink_metadata(path).is_ok() {
+        return None; // existe pero no se puede resolver (p. ej. un enlace roto)
+    }
     let name = path.file_name()?;
-    Some(path.parent()?.canonicalize().ok()?.join(name))
+    Some(resolve(path.parent()?)?.join(name))
 }
 
 fn bad_name(path: &Path) -> bool {
@@ -315,7 +355,7 @@ pub(crate) fn authorize_file(app: &AppHandle, raw: &str) -> Result<PathBuf, Stri
 
 /// Autoriza una carpeta: solo dentro de una carpeta de nube detectada.
 fn authorize_dir(raw: &str) -> Result<PathBuf, String> {
-    let real = PathBuf::from(raw).canonicalize().map_err(|_| "La carpeta no existe.".to_string())?;
+    let real = resolve(Path::new(raw)).ok_or("La carpeta no existe.")?;
     if real.is_dir() && inside_roots(&canonical_roots(), &real) {
         Ok(real)
     } else {
@@ -553,6 +593,40 @@ mod tests {
                 ("gdrive", "Google Drive"),
             ]
         );
+    }
+
+    #[test]
+    fn detecta_google_drive_duplicado_en_el_perfil() {
+        let h = tmp("espejo");
+        mk(&h.join("Mi unidad"));
+        mk(&h.join("My Drive (ana@correo.com)"));
+        mk(&h.join("My Driver")); // no es Google Drive
+        let got = detect(&Probe { home: h, ..Default::default() });
+        assert_eq!(ids(&got), vec![("gdrive", "Google Drive"), ("gdrive", "Google Drive · ana@correo.com")]);
+    }
+
+    #[test]
+    fn quita_el_prefijo_verbatim_de_windows() {
+        let p = |s: &str| plain(PathBuf::from(s)).to_string_lossy().into_owned();
+        assert_eq!(p(r"\\?\G:\Mi unidad"), r"G:\Mi unidad");
+        assert_eq!(p(r"\\?\UNC\servidor\recurso"), r"\\servidor\recurso");
+        assert_eq!(p(r"\\?\Volume{abc}\x"), r"\\?\Volume{abc}\x");
+        assert_eq!(p("/home/ana"), "/home/ana");
+    }
+
+    #[test]
+    fn la_ruta_literal_exige_existir_sin_saltos_ni_enlaces() {
+        let d = tmp("literal");
+        mk(&d.join("sub"));
+        assert_eq!(literal(&d.join("sub")), Some(d.join("sub")));
+        assert_eq!(literal(&d.join("sub/..")), None);
+        assert_eq!(literal(&d.join("no-existe")), None);
+        assert_eq!(literal(Path::new("relativa")), None);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(d.join("sub"), d.join("enlace")).unwrap();
+            assert_eq!(literal(&d.join("enlace")), None);
+        }
     }
 
     #[test]

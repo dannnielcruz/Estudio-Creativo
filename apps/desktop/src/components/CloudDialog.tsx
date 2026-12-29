@@ -131,6 +131,10 @@ export function CloudDialog() {
                   <span>+ Conectar {p.label}</span>
                 </button>
               ))}
+              {accounts.loaded && accounts.providers.length > 0 && available.length === 0 && accounts.accounts.length === 0 && (
+                <small className="cloud-note" data-testid="accounts-unavailable">Esta versión todavía no puede conectar Google Drive, OneDrive ni Dropbox en línea. Mientras tanto, instala la app de escritorio de tu nube: su carpeta aparecerá en «En este equipo».</small>
+              )}
+              {accounts.error && !account && <small className="cloud-note err" role="alert">{accounts.error}</small>}
               <small className="cloud-note">iCloud Drive: Apple no permite conectarlo directamente; usa su carpeta sincronizada (aparece arriba si está instalada).</small>
             </nav>
             {accounts.connecting ? (

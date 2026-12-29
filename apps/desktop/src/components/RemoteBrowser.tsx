@@ -23,6 +23,7 @@ export function RemoteBrowser({ account, mode, onClose }: { account: Account; mo
   const [error, setError] = useState<{ message: string; reauth: boolean } | null>(null);
   const [name, setName] = useState(`${readOnly ? `${docName} (copia)` : docName}.estudio`);
   const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0); // tras volver a conectar se vuelve a listar la misma carpeta
   const here = trail[trail.length - 1];
 
   useEffect(() => { setTrail([{ id: null, name: account.name }]); }, [account.id, account.name]);
@@ -32,7 +33,7 @@ export function RemoteBrowser({ account, mode, onClose }: { account: Account; mo
       .then((e) => live && setEntries(e))
       .catch((e: Error & { reauth?: boolean }) => { if (live) { setEntries([]); setError({ message: e.message, reauth: !!e.reauth }); } });
     return () => { live = false; };
-  }, [account.id, here.id, mode]);
+  }, [account.id, here.id, mode, reload]);
 
   const existing = entries?.find((e) => !e.is_dir && e.name.toLowerCase() === ensureExt(name).toLowerCase());
   const doSave = async () => {
@@ -68,7 +69,7 @@ export function RemoteBrowser({ account, mode, onClose }: { account: Account; mo
         {error && (
           <li className="empty err" role="alert">
             {error.message}
-            {error.reauth && <> <button className="btn sm" onClick={() => void connect(account.provider)} data-testid="account-reconnect">Volver a conectar</button></>}
+            {error.reauth && <> <button className="btn sm" onClick={() => void connect(account.provider).then((a) => a && setReload((n) => n + 1))} data-testid="account-reconnect">Volver a conectar</button></>}
           </li>
         )}
         {entries?.length === 0 && !error && <li className="empty">Carpeta vacía{mode === "open" ? ": no hay proyectos .estudio aquí." : "."}</li>}

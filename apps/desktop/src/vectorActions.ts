@@ -6,7 +6,7 @@ import { type TextLayer,
   OP_NAMES, artboardBounds, createSymbol, deleteSymbol, detachSymbolInstance, getSymbol, insertInstance, instanceLayers, instanceOf, redefineSymbol, renameSymbol,
 } from "@estudio/document";
 import { useApp } from "./store";
-import { createCanvas, ensureAssets, layerBounds, renderDocument } from "./render";
+import { createCanvas, ensureAssets, layerBounds, renderDocument , measureRun } from "./render";
 import { deflate } from "./printOps";
 import { useVector, type NodeRef } from "./vectorStore";
 import { saveFile } from "./platform";
@@ -288,7 +288,7 @@ export async function exportSvgFile(artboardId?: string) {
   if (!app.doc) return;
   try {
     const ab = artboardId ? app.doc.artboards.find((a) => a.id === artboardId) : undefined;
-    const svg = exportSvg(app.doc, { artboardId });
+    const svg = exportSvg(app.doc, { artboardId, measure: measureRun });
     const name = ab && app.doc.artboards.length > 1 ? `${app.doc.name} - ${ab.name}` : app.doc.name;
     if (await saveFile({ blob: new Blob([svg], { type: "image/svg+xml" }), defaultName: `${name}.svg`, filterName: "SVG", extensions: ["svg"] })) app.toast("Exportado como SVG");
   } catch { app.toast("No se pudo exportar el SVG.", "error"); }

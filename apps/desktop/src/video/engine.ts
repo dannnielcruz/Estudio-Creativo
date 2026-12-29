@@ -1,5 +1,5 @@
-import { layoutRuns, sliceRuns, type RunSegment, type TitleStyle } from "@estudio/document";
-import { measureRun, runFont, textRows } from "../render";
+import { isRich, layoutRuns, sliceRuns, type RunSegment, type TitleStyle } from "@estudio/document";
+import { measureRun, paintSegments, textBox } from "../render";
 import { RemapAudio } from "./remapAudio";
 import {
   applyChroma, applyLut, audibleAt, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
@@ -103,9 +103,9 @@ const titleFont = (t: NonNullable<VClip["title"]>) => `${t.italic ? "italic " : 
 
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
   const t = clip.title!; ctx.font = titleFont(t);
-  if (t.runs?.length) {
-    const rows = textRows(t);
-    return { lines: rows.map((r) => r.segments.map((s) => s.text).join("")), lh: t.fontSize * 1.2, widths: rows.map((r) => r.width), width: Math.max(1, ...rows.map((r) => r.width)), height: Math.max(t.fontSize * 1.2, rows.reduce((h, r) => h + r.height, 0)), rows };
+  if (isRich(t)) {
+    const box = textBox(t);
+    return { lines: box.rows.map((r) => r.segments.map((s) => s.text).join("")), lh: t.fontSize * (t.lineHeight ?? 1.2), widths: box.rows.map((r) => r.width), width: box.width, height: Math.max(t.fontSize * 1.2, box.height), rows: box.rows };
   }
   const lines = t.text.split("\n"); const lh = t.fontSize * 1.2;
   const widths = lines.map((l) => ctx.measureText(l).width);
@@ -114,22 +114,13 @@ export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
 
 /** Dibuja trozos de distinto estilo desde `x0`; `left` limita las letras (escritura progresiva). */
 function drawSegments(ctx: CanvasRenderingContext2D, segments: RunSegment[], x0: number, y: number, left = Infinity, paint?: string, border = false) {
-  ctx.textAlign = "left";
-  for (const s of segments) {
-    const text = s.text.slice(0, Math.max(0, left)); left -= s.text.length;
-    if (!text) continue;
-    ctx.font = runFont(s.style); ctx.fillStyle = paint ?? s.style.color;
-    const draw = (part: string, x: number) => (border ? outlined(ctx, part, x, y, s.style.fontSize) : ctx.fillText(part, x, y));
-    let x = x0 + s.x;
-    if (s.style.letterSpacing) for (const ch of text) { draw(ch, x); x += ctx.measureText(ch).width + s.style.letterSpacing; }
-    else draw(text, x);
-    if (s.style.underline) ctx.fillRect(x0 + s.x, y + s.style.fontSize * (ctx.textBaseline === "middle" ? 0.45 : 0.1), ctx.measureText(text).width + s.style.letterSpacing * (text.length - 1), Math.max(1, s.style.fontSize / 15));
-  }
+  const outline = border ? (size: number) => { ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(10,8,14,.75)"; ctx.lineWidth = size * 0.12; } : undefined;
+  paintSegments(ctx, segments, x0, y, { left, color: paint, outline });
 }
 
 /** Trozos con estilo de una palabra (`a`–`b` sobre el texto del título). */
 function wordPieces(t: TitleStyle, a: number, b: number) {
-  const row = layoutRuns({ ...t, text: t.text.slice(a, b), runs: sliceRuns(t.runs, a, b) }, measureRun)[0];
+  const row = layoutRuns({ ...t, text: t.text.slice(a, b), runs: sliceRuns(t.runs, a, b), indentLeft: 0, indentRight: 0, indentFirst: 0, spaceBefore: 0, spaceAfter: 0 }, measureRun)[0];
   return { segments: row.segments, width: row.width };
 }
 
@@ -142,13 +133,13 @@ function drawCaption(ctx: CanvasRenderingContext2D, clip: VClip, local: number) 
     const w = words[Math.max(0, on)]; if (!w || on < 0) return;
     const p = Math.min(1, (local - w.start) / 0.12);
     ctx.scale(1.35 + 0.25 * p, 1.35 + 0.25 * p); ctx.fillStyle = cap.color;
-    const hit = t.runs && [...t.text.matchAll(/\S+/g)][on];
+    const hit = isRich(t) && [...t.text.matchAll(/\S+/g)][on];
     if (hit) { const piece = wordPieces(t, hit.index, hit.index + hit[0].length); drawSegments(ctx, piece.segments, -piece.width / 2, 0, Infinity, cap.color, true); return; }
     outlined(ctx, w.text, 0, 0, t.fontSize);
     return;
   }
   const space = ctx.measureText(" ").width; let i = 0;
-  const spans = t.runs ? [...t.text.matchAll(/\S+/g)].map((w) => wordPieces(t, w.index, w.index + w[0].length)) : null;
+  const spans = isRich(t) ? [...t.text.matchAll(/\S+/g)].map((w) => wordPieces(t, w.index, w.index + w[0].length)) : null;
   m.lines.forEach((line, n) => {
     const parts = line.split(/\s+/).filter(Boolean); const widths = parts.map((p, k) => spans?.[i + k]?.width ?? ctx.measureText(p).width);
     const full = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, parts.length - 1);
@@ -196,7 +187,7 @@ function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip, local: number, re
   if (m.rows) {
     ctx.textBaseline = "alphabetic";
     for (const row of m.rows) {
-      const start = t.align === "left" ? -m.width / 2 : t.align === "right" ? m.width / 2 - row.width : -row.width / 2;
+      const start = -m.width / 2 + row.x;
       // La línea base queda donde la pondría un texto de un solo estilo del tamaño mayor de la línea.
       drawSegments(ctx, row.segments, start, -m.height / 2 + row.top + row.height / 2 + row.size * 0.33, left);
       left -= row.segments.reduce((n, s) => n + s.text.length, 0);

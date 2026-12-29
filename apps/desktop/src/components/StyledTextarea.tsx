@@ -8,6 +8,8 @@ type Props = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "
   onRuns(runs: TextRun[] | undefined): void;
   /** El foco sale del cuadro y de su barra de estilo. */
   onLeave?(): void;
+  /** Avisa de las letras seleccionadas (para los ajustes de Carácter). */
+  onSel?(sel: { start: number; end: number }): void;
 };
 
 const keeps = (to: EventTarget | null) => to instanceof HTMLElement && !!to.closest("[data-text-style],.color-window");
@@ -16,10 +18,11 @@ const keeps = (to: EventTarget | null) => to instanceof HTMLElement && !!to.clos
  * Cuadro de texto de un panel con la barra para dar color, tamaño, negrita… solo a lo seleccionado.
  * El resultado se ve en el lienzo; el cuadro muestra el texto sin formato.
  */
-export const StyledTextarea = forwardRef<HTMLTextAreaElement, Props>(function StyledTextarea({ value, onRuns, onLeave, onSelect, onChange, ...rest }, ref) {
+export const StyledTextarea = forwardRef<HTMLTextAreaElement, Props>(function StyledTextarea({ value, onRuns, onLeave, onSel, onSelect, onChange, ...rest }, ref) {
   const ta = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => ta.current!, []);
-  const [sel, setSel] = useState({ start: 0, end: 0 });
+  const [sel, setState] = useState({ start: 0, end: 0 });
+  const setSel = (next: { start: number; end: number }) => { setState(next); onSel?.(next); };
   const clipped = { start: Math.min(sel.start, value.text.length), end: Math.min(sel.end, value.text.length) };
   const style = (patch: TextRunStyle) => onRuns(styleRange(value, clipped.start, clipped.end, patch));
   return (

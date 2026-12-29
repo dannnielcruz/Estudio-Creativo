@@ -1,4 +1,6 @@
-import { runProps } from "./textruns";
+import { featureSettings, hasTypography } from "../typography";
+import type { Row } from "../textruns";
+import { runProps, runWeight, uiTypography } from "./textruns";
 import { cornerRadii, roundRectD, shapePoints } from "./shape";
 import { fmt } from "../path";
 import { paintFallbackColor } from "../vector";
@@ -58,12 +60,30 @@ export function alphaOf(c: string): number {
   const m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/i.exec(c); return m ? Number(m[1]) : 1;
 }
 
+const uiTypographic = (n: UiNode) => !!n.underline || hasTypography(uiTypography(n)) || !!n.runs?.some((r) => hasTypography(r));
+
+/** Con ajustes de tipografía cada trozo se coloca por separado: sangrías, justificación, escala y línea base. */
+function typeMarkup(n: UiNode, rows: Row[], fill: string): string {
+  return rows.map((row) => {
+    const base = row.top + (row.height - row.size) / 2 + row.size * 0.8;
+    return row.segments.map((s) => {
+      const st = s.style, x = row.x + s.x, y = base + s.shift;
+      const deco = [st.underline && "underline", st.strike && "line-through"].filter(Boolean).join(" ");
+      const css = [st.features && `font-feature-settings: ${featureSettings(st.features)}`, !st.kerning && "font-kerning: none"].filter(Boolean).join("; ");
+      const scaled = s.sx !== 1 || s.sy !== 1;
+      return `<text${scaled ? ` transform="translate(${fmt(x)} ${fmt(y)}) scale(${fmt(s.sx)} ${fmt(s.sy)})"` : ` x="${fmt(x)}" y="${fmt(y)}"`} font-family="${esc(st.fontFamily)}" font-size="${fmt(s.size)}" font-weight="${st.weight || runWeight(n.fontWeight, st.bold)}"${st.italic ? ` font-style="italic"` : ""}${st.letterSpacing + st.kern ? ` letter-spacing="${fmt(st.letterSpacing + st.kern)}"` : ""}${deco ? ` text-decoration="${deco}"` : ""}${css ? ` style="${esc(css)}"` : ""} fill="${esc(st.color === "#000000" && typeof n.fill !== "string" ? fill : st.color)}" xml:space="preserve">${esc(s.text)}</text>`;
+    }).join("");
+  }).join("");
+}
+
 function textMarkup(l: LNode): string {
   const n = l.node; const lh = n.fontSize * n.lineHeight;
   const anchor = n.textAlign === "center" ? "middle" : n.textAlign === "right" ? "end" : "start";
   const x = n.textAlign === "center" ? l.w / 2 : n.textAlign === "right" ? l.w : 0;
   const lines = l.lines ?? [n.text];
   const base = (lh - n.fontSize) / 2 + n.fontSize * 0.8;
+  const fill = typeof n.fill === "string" ? n.fill : "#000";
+  if (l.rows && uiTypographic(n)) return typeMarkup(n, l.rows, fill);
   const tspans = l.rows ? l.rows.map((row) => {
     const y = row.top + (row.height - row.size) / 2 + row.size * 0.8;
     if (!row.segments.length) return `<tspan x="${fmt(x)}" y="${fmt(y)}">&#8203;</tspan>`;
@@ -73,7 +93,6 @@ function textMarkup(l: LNode): string {
       return `<tspan${i ? "" : ` x="${fmt(x)}" y="${fmt(y)}"`}${own}>${esc(s.text)}</tspan>`;
     }).join("");
   }).join("") : lines.map((t, i) => `<tspan x="${fmt(x)}" y="${fmt(base + i * lh)}">${esc(t) || "&#8203;"}</tspan>`).join("");
-  const fill = typeof n.fill === "string" ? n.fill : "#000";
   return `<text font-family="${esc(n.fontFamily)}" font-size="${fmt(n.fontSize)}" font-weight="${n.fontWeight}"${n.letterSpacing ? ` letter-spacing="${fmt(n.letterSpacing)}"` : ""} text-anchor="${anchor}" fill="${esc(fill)}" xml:space="preserve">${tspans}</text>`;
 }
 

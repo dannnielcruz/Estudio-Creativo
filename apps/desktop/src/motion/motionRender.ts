@@ -1,27 +1,18 @@
 import {
-  applyMotionFx, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
-} from "@estudio/document";
+  applyMotionFx, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer, isRich } from "@estudio/document";
 import { trimSubpaths } from "@estudio/document";
-import { createCanvas, fontString, layerBounds, renderLayers, runFont, textMetrics, textRows } from "../render";
+import { createCanvas, fontString, layerBounds, paintSegments, renderLayers, textMetrics, textRows } from "../render";
 
 /** Con `reveal` < 1 dibuja solo las primeras letras, conservando la posición del texto completo. */
 function drawRevealText(ctx: CanvasRenderingContext2D, l: TextLayer, reveal: number) {
   const m = textMetrics(l);
   const total = m.lines.reduce((s, x) => s + x.length, 0) + Math.max(0, m.lines.length - 1);
   let left = Math.floor(reveal * total + 1e-6);
-  if (l.runs?.length) {
-    ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  if (isRich(l)) {
+    ctx.textBaseline = "alphabetic";
     for (const row of textRows(l)) {
-      const off = l.align === "center" ? (m.width - row.width) / 2 : l.align === "right" ? m.width - row.width : 0;
-      for (const s of row.segments) {
-        const part = s.text.slice(0, Math.max(0, left)); left -= s.text.length;
-        if (!part) continue;
-        ctx.font = runFont(s.style); ctx.fillStyle = s.style.color;
-        let x = l.x + off + s.x;
-        if (s.style.letterSpacing) for (const ch of part) { ctx.fillText(ch, x, l.y + row.baseline); x += ctx.measureText(ch).width + s.style.letterSpacing; }
-        else ctx.fillText(part, x, l.y + row.baseline);
-      }
-      left -= 1;
+      paintSegments(ctx, row.segments, l.x + row.x, l.y + row.baseline, { left });
+      left -= row.segments.reduce((n, s) => n + s.text.length, 0) + 1;
     }
     return;
   }

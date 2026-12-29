@@ -1,6 +1,7 @@
 import { uid } from "./ids";
 import { wrapText } from "./content/text";
-import { baseStyle, layoutRuns, type FullStyle } from "./textruns";
+import { baseStyle, layoutRuns, layoutText, type FullStyle, type MeasureRun } from "./textruns";
+import { featureSettings, hasTypography } from "./typography";
 import { activeOverlays, hasFx, overlayBox } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
 import { colorAlpha, newPathLayer, paintFallbackColor, withStopAlpha } from "./vector";
@@ -14,6 +15,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export interface SvgExportOptions {
   /** Exportar solo una mesa de trabajo (recorta con su caja). */
   artboardId?: string;
+  /** Medidor de texto del lienzo; sin él, los anchos se estiman. */
+  measure?: MeasureRun;
 }
 
 const estimate = (t: string, s: FullStyle) => t.length * (s.fontSize * 0.55 + s.letterSpacing);
@@ -101,6 +104,7 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
         return `<text font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${common(l)}><textPath href="#${pid}" startOffset="${fmt(l.pathOffset ?? 0)}%">${inner}</textPath></text>`;
       }
     }
+    if (l.kind === "text" && hasTypography(l) || l.kind === "text" && l.runs?.some((r) => hasTypography(r))) return typeText(l as TextLayer);
     if (l.kind === "text" && l.runs?.length) return styledText(l);
     if (l.kind === "text") {
       const lines = l.boxWidth ? wrapText(l.text, l.fontSize, l.boxWidth, l.bold).split("\n") : l.text.split("\n");
@@ -132,6 +136,20 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     }
     const h = rows.reduce((n, r) => n + r.height, 0);
     return `<text x="${fmt(x)}" y="${fmt(l.y + (rows[0]?.size ?? l.fontSize))}" font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${l.rotation ? ` transform="rotate(${fmt(l.rotation)} ${fmt(l.x + w / 2)} ${fmt(l.y + h / 2)})"` : ""}${common(l)}>${out}</text>`;
+  };
+
+  /** Con ajustes de tipografía cada trozo se coloca por separado: sangrías, justificación, escala y línea base. */
+  const typeText = (l: TextLayer): string => {
+    const box = layoutText(l, opts.measure ?? estimate);
+    const runs = box.rows.map((row) => row.segments.map((s) => {
+      const st = s.style, x = l.x + row.x + s.x, y = l.y + row.top + row.size * 0.9 + s.shift;
+      const deco = [st.underline && "underline", st.strike && "line-through"].filter(Boolean).join(" ");
+      const css = [st.features && `font-feature-settings: ${featureSettings(st.features)}`, !st.kerning && "font-kerning: none"].filter(Boolean).join("; ");
+      const at = s.sx !== 1 || s.sy !== 1 ? ` transform="translate(${fmt(x)} ${fmt(y)}) scale(${fmt(s.sx)} ${fmt(s.sy)})"` : ` x="${fmt(x)}" y="${fmt(y)}"`;
+      return `<text${at} font-family="${esc(st.fontFamily)}" font-size="${fmt(s.size)}" font-weight="${st.weight || (st.bold ? 700 : 400)}"${st.italic ? ` font-style="italic"` : ""}${st.letterSpacing + st.kern ? ` letter-spacing="${fmt(st.letterSpacing + st.kern)}"` : ""}${deco ? ` text-decoration="${deco}"` : ""}${css ? ` style="${esc(css)}"` : ""} fill="${esc(st.color)}" xml:space="preserve">${esc(s.text)}</text>`;
+    }).join("")).join("");
+    const turn = l.rotation ? ` transform="rotate(${fmt(l.rotation)} ${fmt(l.x + box.width / 2)} ${fmt(l.y + box.height / 2)})"` : "";
+    return `<g${turn}${common(l)}>${runs}</g>`;
   };
 
   let fid = 0;

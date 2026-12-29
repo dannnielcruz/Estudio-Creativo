@@ -1,6 +1,6 @@
-import { layoutRuns, type StyledText } from "@estudio/document";
+import { baseStyle, layoutRuns, type StyledText } from "@estudio/document";
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { runFont } from "../render";
+import { measureRun, runFont } from "../render";
 
 /** Posición (en letras) de un punto del DOM dentro de `root`. */
 function offsetOf(root: Node, node: Node, offset: number): number {
@@ -52,7 +52,8 @@ export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichText
   const composing = useRef(false);
   const drawn = useRef("");
   const mounted = useRef(false);
-  const styleKey = JSON.stringify([layer.runs, layer.color, layer.fontFamily, layer.fontSize, layer.bold, layer.italic, layer.letterSpacing]);
+  const base = baseStyle(layer);
+  const styleKey = JSON.stringify([layer.runs, base]);
 
   // El DOM se rehace solo cuando cambian los estilos o el texto viene de fuera: rehacerlo al teclear movería el cursor.
   useLayoutEffect(() => {
@@ -60,13 +61,22 @@ export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichText
     if (composing.current || (drawn.current === styleKey && el.textContent === layer.text)) return;
     const keep = mounted.current ? selectedRange(el) : initial;
     // Sin ajuste de líneas: un tramo por estilo, con los saltos de línea dentro.
-    const runs = layoutRuns({ ...layer, text: layer.text.replace(/\n/g, "\u2028"), boxWidth: undefined }, () => 0)[0].segments;
+    const runs = layoutRuns({ ...layer, text: layer.text.replace(/\n/g, "\u2028"), boxWidth: undefined, indentLeft: 0, indentRight: 0, indentFirst: 0 }, measureRun)[0].segments;
     el.replaceChildren(...runs.map((s) => {
       const span = document.createElement("span");
-      span.textContent = s.text.replace(/\u2028/g, "\n");
-      span.style.font = runFont(s.style);
-      span.style.letterSpacing = `${s.style.letterSpacing}px`;
-      if (paint) { span.style.color = s.style.color; span.style.textDecoration = s.style.underline ? "underline" : "none"; }
+      // El texto real no cambia: las mayúsculas y la escala se imitan con CSS para que el cursor caiga en su sitio.
+      const source = layer.text.slice(s.start, s.start + s.text.length);
+      span.textContent = source;
+      span.style.font = runFont(s.style, s.size);
+      span.style.fontKerning = s.style.kerning ? "auto" : "none";
+      span.style.textTransform = s.text !== source ? "uppercase" : "none";
+      const chars = [...s.text].length || 1, natural = measureRun(s.text, { ...s.style, fontSize: s.size, letterSpacing: 0, kern: 0 });
+      span.style.letterSpacing = `${(s.width - natural) / chars}px`;
+      if (s.shift) { span.style.position = "relative"; span.style.top = `${s.shift}px`; }
+      if (paint) {
+        span.style.color = s.style.color;
+        span.style.textDecoration = [s.style.underline && "underline", s.style.strike && "line-through"].filter(Boolean).join(" ") || "none";
+      }
       return span;
     }));
     drawn.current = styleKey;
@@ -76,7 +86,7 @@ export const RichTextInput = forwardRef<HTMLDivElement, Props>(function RichText
 
   const insert = (text: string) => document.execCommand("insertText", false, text);
   return (
-    <div {...rest} ref={root} role="textbox" aria-multiline="true" contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false}
+    <div {...rest} ref={root} role="textbox" aria-multiline="true" contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} lang={layer.lang || "es"}
       onInput={() => onText(root.current!.textContent ?? "")}
       onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; onText(root.current!.textContent ?? ""); }}

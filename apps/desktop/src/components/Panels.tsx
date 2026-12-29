@@ -1,3 +1,5 @@
+import { TypographyPanel } from "./TypographyPanel";
+import { useTextEdit } from "../textOps";
 import { StyledTextarea } from "./StyledTextarea";
 import { xferDragEnd } from "../multiwin/xfer";
 import { FxOverlays } from "./FxOverlays";
@@ -9,7 +11,7 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
+import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
 import { deleteLayers, duplicateLayers, reorderLayers } from "../commands/layerCommands";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
@@ -299,8 +301,12 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const num = (label: string, key: string, v: number, min = -99999) => (
     <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patchLayer(l.id, { [key]: n } as any, "Editar capa")} /></label>
   );
+  const [panelSel, setPanelSel] = useState({ start: 0, end: 0 });
+  const canvasSel = useTextEdit((st) => (st.id === l.id && st.sel.end > st.sel.start ? st.sel : null));
+  const sel = canvasSel ?? { start: Math.min(panelSel.start, l.text.length), end: Math.min(panelSel.end, l.text.length) };
+  const restyle = (patch: TextRunStyle) => { useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs: styleRange(l, sel.start, sel.end, patch) } as Partial<Layer>, "Estilo de texto"); };
   return (<>
-        <StyledTextarea ref={ta} rows={3} value={l} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
+        <StyledTextarea ref={ta} rows={3} value={l} onSel={setPanelSel} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
           onRuns={(runs) => { useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto"); }} />
         <label className="opt">Tipografía<FontSelect value={l.fontFamily} onChange={(f) => patchLayer(l.id, { fontFamily: f } as Partial<Layer>, "Tipografía")} testId="text-font" /></label>
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patchLayer(l.id, { boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<Layer>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
@@ -308,7 +314,7 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         <div className="grid2">{num("Tamaño", "fontSize", l.fontSize, 4)}
           <div className="opt">Color<ColorControl label="Color del texto" value={l.color} onChange={(c) => patchLayer(l.id, { color: c }, "Color de texto", true)} onCommit={() => useApp.getState().endPreview("Color de texto")} /></div></div>
         <BrandDots current={l.color} onPick={(c) => patchLayer(l.id, { color: c }, "Color de marca")} />
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patchLayer(l.id, { align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a && (l.justify ?? "none") === "none" ? "on" : ""} onClick={() => patchLayer(l.id, { align: a, justify: undefined } as Partial<Layer>, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
           <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patchLayer(l.id, { lineHeight: n } as Partial<Layer>, "Interlineado")} /></label>
           <label className="opt">Espaciado<NumberInput step={1} min={-50} max={500} data-testid="text-ls" value={l.letterSpacing ?? 0} onValue={(n) => patchLayer(l.id, { letterSpacing: n } as Partial<Layer>, "Espaciado de letras")} /></label>
@@ -321,8 +327,10 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
           </select>
         </label>
         {l.pathId && <label className="opt">Inicio en el trazado (%)<NumberInput step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onValue={(n) => patchLayer(l.id, { pathOffset: n } as Partial<Layer>, "Inicio del texto en el trazado")} /></label>}
+        <TypographyPanel value={l} sel={sel} box={!!l.boxWidth && !l.pathId} antialias onRange={restyle}
+          onWhole={(patch) => patchLayer(l.id, patch as Partial<Layer>, "Tipografía")} />
         <div className="row"><button className={"chip" + (l.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!l.underline} onClick={() => patchLayer(l.id, { underline: !l.underline } as Partial<Layer>, "Subrayado")}><u>S</u></button>
-          <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold }, "Negrita")}><b>N</b></button>
+          <button className={"chip" + (l.bold ? " on" : "")} onClick={() => patchLayer(l.id, { bold: !l.bold, weight: undefined }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (l.italic ? " on" : "")} onClick={() => patchLayer(l.id, { italic: !l.italic }, "Cursiva")}><i>K</i></button></div>
       </>);
 }

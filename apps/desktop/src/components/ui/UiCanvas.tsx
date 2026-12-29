@@ -430,7 +430,7 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   const [sel, setSel] = useState({ start: 0, end: 0 });
   const latest = useRef(draft); latest.current = draft;
   const closed = useRef(false);
-  const styled = !!draft.runs?.length;
+  const styled = isRich(draft);
   useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
   useEffect(() => {
     const track = () => {
@@ -470,7 +470,7 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
           style={{ ...base, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontSize: n.fontSize * zoom, letterSpacing: n.letterSpacing * zoom }} />}
   </>);
 }
-import { patchByRid, patchStyled, styleRange, uiStyled, type StyledText } from "@estudio/document";
+import { patchByRid, patchStyled, styleRange, uiStyled, type StyledText, isRich } from "@estudio/document";
 import { RichTextInput, selectedRange } from "../RichTextInput";
 import { StyleBar } from "../TextStyleBar";
 import { typing } from "../../shortcuts/keys";

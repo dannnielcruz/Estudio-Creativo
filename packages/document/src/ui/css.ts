@@ -1,3 +1,5 @@
+import { charCss, uiTypography } from "./textruns";
+import type { CharTypography } from "../typography";
 import { textToHtml } from "./textruns";
 import { shapePoints } from "./shape";
 import { fmt } from "../path";
@@ -91,9 +93,21 @@ export function cssDecls(l: LNode, parent: LNode | null): CssDecl[] {
     d.push(["font-family", n.fontFamily], ["font-size", px(n.fontSize)], ["font-weight", String(n.fontWeight)]);
     d.push(["line-height", fmt(Math.round(n.lineHeight * 100) / 100)]);
     if (n.letterSpacing) d.push(["letter-spacing", px(n.letterSpacing)]);
-    if (n.textAlign !== "left") d.push(["text-align", n.textAlign]);
+    if (n.justify && n.justify !== "none") {
+      d.push(["text-align", "justify"]);
+      const last = n.justify === "all" ? "justify" : n.textAlign;
+      if (last !== "left") d.push(["text-align-last", last]);
+    } else if (n.textAlign !== "left") d.push(["text-align", n.textAlign]);
+    const { weight: _w, ...chars } = uiTypography(n) as CharTypography;
+    for (const decl of charCss(chars)) d.push(decl);
+    const deco = [n.underline && "underline", n.strike && "line-through"].filter(Boolean).join(" ");
+    if (deco) d.push(["text-decoration", deco]);
+    if (n.indentFirst) d.push(["text-indent", px(n.indentFirst)]);
+    if (n.indentLeft) d.push(["padding-left", px(n.indentLeft)]);
+    if (n.indentRight) d.push(["padding-right", px(n.indentRight)]);
+    if (n.hyphenate) d.push(["hyphens", "auto"]);
     const c = paintCss(n.fill); if (c && !isGradient(n.fill)) d.push(["color", c]);
-    d.push(["margin", "0"]);
+    d.push(["margin", n.spaceBefore || n.spaceAfter ? `${px(n.spaceBefore ?? 0)} 0 ${px(n.spaceAfter ?? 0)}` : "0"]);
   } else {
     const bg = paintCss(n.fill); if (bg) d.push([isGradient(n.fill) ? "background" : "background-color", bg]);
     if (n.type === "image") d.push(["object-fit", n.fit === "fill" ? "fill" : n.fit]);

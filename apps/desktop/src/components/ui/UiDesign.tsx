@@ -1,4 +1,6 @@
-import { patchByRid, uiStyled } from "@estudio/document";
+import { useState } from "react";
+import { TypographyPanel, type TextPatch } from "../TypographyPanel";
+import { patchByRid, uiStyled, styleRange } from "@estudio/document";
 import { StyledTextarea } from "../StyledTextarea";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import {
@@ -438,9 +440,17 @@ const FONT_NAMES: Record<string, string> = { [FONTS[0]]: "Inter / Sistema", [FON
 function TextSection() {
   const c = useCtx(); const n = c.cur!.node; const linked = !!n.styles.text; const live = (p: Partial<UiNode>) => patchLive(p);
   const { live: lv } = useLive("Texto");
+  const [panelSel, setPanelSel] = useState({ start: 0, end: 0 });
+  const styled = uiStyled(n);
+  const sel = { start: Math.min(panelSel.start, styled.text.length), end: Math.min(panelSel.end, styled.text.length) };
+  const whole = ({ align, weight, bold: _b, ...rest }: TextPatch) => patchSelection({
+    ...rest, ...(align ? { textAlign: align } : {}),
+    // El grosor de todo el nodo es su «Peso», que va de 300 a 800.
+    ...(weight ? { fontWeight: Math.min(800, Math.max(300, weight)) as UiNode["fontWeight"] } : {}),
+  }, "Tipografía");
   return (
     <Section title="Texto">
-      <StyledTextarea key={c.cur!.id} rows={2} value={uiStyled(n)} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
+      <StyledTextarea key={c.cur!.id} rows={2} value={styled} onSel={setPanelSel} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
         onRuns={(runs) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] }))} />
       <StylePicker kind="text" />
       <label className="opt">Fuente<select value={n.fontFamily} disabled={linked} onChange={(e) => patchSelection({ fontFamily: e.target.value }, "Fuente")}>{[...new Set([n.fontFamily, ...FONTS])].map((f) => <option key={f} value={f}>{FONT_NAMES[f] ?? f.split(",")[0]}</option>)}</select></label>
@@ -451,7 +461,9 @@ function TextSection() {
         <NumField label="Interlín." value={n.lineHeight} step={0.1} min={0.5} disabled={linked} onLive={(v) => live({ lineHeight: v })} />
         <NumField label="Espaciado" value={n.letterSpacing} step={0.1} disabled={linked} onLive={(v) => live({ letterSpacing: v })} />
       </div>
-      <Seg value={n.textAlign} options={[{ id: "left", label: "Izq." }, { id: "center", label: "Centro" }, { id: "right", label: "Der." }]} onChange={(v) => patchSelection({ textAlign: v }, "Alinear texto")} />
+      <Seg value={n.textAlign} options={[{ id: "left", label: "Izq." }, { id: "center", label: "Centro" }, { id: "right", label: "Der." }]} onChange={(v) => patchSelection({ textAlign: v, justify: undefined }, "Alinear texto")} />
+      <TypographyPanel value={styled} sel={sel} box={n.sizeW !== "hug"} underline onWhole={whole}
+        onRange={(patch) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: styleRange(styled, sel.start, sel.end, patch) ?? [] }))} />
     </Section>
   );
 }

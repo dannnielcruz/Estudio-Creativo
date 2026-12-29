@@ -1,3 +1,4 @@
+import type { CharTypography, Typography } from "./typography";
 import type { MediaItem, VTrack } from "./video";
 import type { LutItem } from "./lut";
 import type { Composition } from "./motion";
@@ -106,7 +107,7 @@ export interface SmartLink {
   size: number;
 }
 
-export interface TextLayer extends LayerBase {
+export interface TextLayer extends LayerBase, Typography {
   kind: "text";
   text: string;
   fontFamily: string;
@@ -133,7 +134,7 @@ export interface TextLayer extends LayerBase {
   /** Tramos con estilo propio; lo demás usa el estilo de la capa. */
   runs?: TextRun[];
 }
-export interface TextRunStyle { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
+export interface TextRunStyle extends CharTypography { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
 /** `start` y `end` son índices sobre `text`. */
 export interface TextRun extends TextRunStyle { start: number; end: number }
 

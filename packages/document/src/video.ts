@@ -1,3 +1,4 @@
+import { cleanTypography, type Typography } from "./typography";
 import { APP_INTER } from "./interfont";
 import { sanitizeRuns } from "./textruns";
 import { uid } from "./ids";
@@ -41,7 +42,12 @@ export const TRANSITION_TYPES: VTransitionType[] = ["dissolve", "wipe", "slide",
 /** Transición de entrada: el clip se solapa con el anterior de su pista durante `duration` segundos. */
 export interface VTransition { type: VTransitionType; duration: number }
 
-export interface TitleStyle {
+export interface TitleStyle extends Typography {
+  underline?: boolean;
+  /** Interlineado como múltiplo del tamaño (1.2 por defecto). */
+  lineHeight?: number;
+  /** Espaciado entre letras en px. */
+  letterSpacing?: number;
   text: string;
   fontFamily: string;
   /** px en la resolución del proyecto */
@@ -833,7 +839,10 @@ export function formatDuration(t: number): string {
 }
 
 function cleanTitle(t: TitleStyle): TitleStyle {
-  const { runs, ...rest } = t;
+  const { runs, underline, lineHeight, letterSpacing, ...plain } = t;
+  const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined;
+  const lh = num(lineHeight, 0.5, 10), ls = num(letterSpacing, -200, 1000);
+  const rest: TitleStyle = { ...cleanTypography(plain), ...(underline === true ? { underline } : {}), ...(lh === undefined ? {} : { lineHeight: lh }), ...(ls === undefined ? {} : { letterSpacing: ls }) };
   const ok = sanitizeRuns(runs);
   return ok ? { ...rest, runs: ok } : rest;
 }

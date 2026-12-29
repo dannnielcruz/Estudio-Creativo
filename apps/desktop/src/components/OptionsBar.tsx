@@ -171,7 +171,7 @@ function OptionsBarInner() {
       {tool === "text" && (<>
         <FontSelect value={activeText?.fontFamily ?? o.fontFamily} onChange={(f) => { setOptions({ fontFamily: f }); if (activeText) patchLayer(activeText.id, { fontFamily: f } as never, "Tipografía"); }} testId="opt-font" />
         <label className="opt">Tamaño <NumberInput min={6} max={800} value={activeText?.fontSize ?? o.fontSize} onValue={(fontSize) => { setOptions({ fontSize }); if (activeText) patchLayer(activeText.id, { fontSize } as never, "Tamaño de texto"); }} data-testid="opt-font-size" /></label>
-        <button className={"chip" + ((activeText?.bold ?? o.bold) ? " on" : "")} onClick={() => { const v = !(activeText?.bold ?? o.bold); setOptions({ bold: v }); if (activeText) patchLayer(activeText.id, { bold: v } as never, "Negrita"); }}><b>N</b></button>
+        <button className={"chip" + ((activeText?.bold ?? o.bold) ? " on" : "")} onClick={() => { const v = !(activeText?.bold ?? o.bold); setOptions({ bold: v }); if (activeText) patchLayer(activeText.id, { bold: v, weight: undefined } as never, "Negrita"); }}><b>N</b></button>
         <button className={"chip" + ((activeText?.italic ?? o.italic) ? " on" : "")} onClick={() => { const v = !(activeText?.italic ?? o.italic); setOptions({ italic: v }); if (activeText) patchLayer(activeText.id, { italic: v } as never, "Cursiva"); }}><i>K</i></button>
         <span className="hint small">Clic: texto libre · arrastrar: cuadro</span>
       </>)}

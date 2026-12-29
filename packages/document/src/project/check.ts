@@ -1,5 +1,6 @@
 import { normalizeSetup } from "../setup";
 import { MAX_RUNS } from "../textruns";
+import { CHAR_KEYS, sanitizeTypography } from "../typography";
 import { normalizeVoiceData } from "../voice/project";
 import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
@@ -164,6 +165,7 @@ function readRuns(raw: unknown, path: string): TextRun[] {
       ...(r.fontFamily === undefined ? {} : { fontFamily: str(r, "fontFamily", at, "Inter, system-ui, sans-serif", 500) }),
       ...(r.fontSize === undefined ? {} : { fontSize: num(r, "fontSize", at, 64, 1, 20000) }),
       ...(r.letterSpacing === undefined ? {} : { letterSpacing: num(r, "letterSpacing", at, 0, -200, 1000) }),
+      ...sanitizeTypography(r, CHAR_KEYS),
     };
   });
 }
@@ -235,6 +237,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
         ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
+        ...sanitizeTypography(l),
         ...(typeof l.pathId === "string" && l.pathId ? { pathId: str(l, "pathId", path, "", 200) } : {}),
         ...(l.pathOffset !== undefined ? { pathOffset: num(l, "pathOffset", path, 0, 0, 100) } : {}),
         ...(l.rotation !== undefined ? { rotation: num(l, "rotation", path, 0, -3600, 3600) } : {}) };

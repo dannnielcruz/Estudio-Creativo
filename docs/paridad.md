@@ -54,7 +54,7 @@ Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y
 4. Patrones: definir desde la selección, rellenar y sello de patrón (⇧S) ya están. El filtro mosaico es «Pixelar».
 5. Lazo magnético (⇧L) y máscara rápida (⇧Q): ya están. Falta el marco de una fila o columna — C.
 6. **Deformar con malla**, recortar en perspectiva, notas y segmentos — C.
-7. **Texto**: viñetas, estilos de carácter, deformar texto, OpenType — C.
+7. **Texto**: viñetas, estilos de carácter, deformar texto — C. Carácter y párrafo completos con OpenType: ya están (ADR 0085).
 8. Lienzo infinito y lotes sobre archivos — C.
 9. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 

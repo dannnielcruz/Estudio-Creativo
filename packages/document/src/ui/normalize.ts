@@ -1,4 +1,5 @@
 import { sanitizeRuns } from "../textruns";
+import { TYPOGRAPHY_KEYS, sanitizeTypography } from "../typography";
 import { newUiNode } from "./model";
 import { SHAPE_KINDS } from "./shape";
 import { DEFAULT_MODE } from "./modes";
@@ -32,6 +33,8 @@ export function normalizeUi(raw: any): UiData {
     if (n.corners !== undefined && !(Array.isArray(n.corners) && n.corners.length === 4 && n.corners.every((r) => typeof r === "number" && r >= 0))) delete n.corners;
     if (n.shape !== undefined && !SHAPE_KINDS.includes(n.shape?.kind)) delete n.shape;
     cleanRuns(n);
+    cleanTypographyIn(n as unknown as Record<string, unknown>);
+    for (const o of Object.values(n.overrides ?? {})) cleanTypographyIn(o as Record<string, unknown>);
     for (const o of Object.values(n.overrides ?? {})) cleanRuns(o as { runs?: unknown }, true);
   }
   for (const n of Object.values(nodes)) if (n.mode !== undefined && !modes.some((m) => m.id === n.mode)) delete n.mode;
@@ -41,6 +44,14 @@ export function normalizeUi(raw: any): UiData {
     nodes, components: normalizeComponents(raw?.components, nodes), componentSets: raw?.componentSets ?? {},
     styles: { colors, modes, activeMode: modes.some((m) => m.id === raw?.styles?.activeMode) ? raw.styles.activeMode : modes[0].id, texts: raw?.styles?.texts ?? {}, effects: raw?.styles?.effects ?? {}, brand: raw?.styles?.brand ?? null },
   };
+}
+
+/** Quita los ajustes de tipografía con valores que no se entienden. */
+function cleanTypographyIn(n: Record<string, unknown>) {
+  if (!n) return;
+  const clean = sanitizeTypography(n) as Record<string, unknown>;
+  for (const k of TYPOGRAPHY_KEYS) if (k in n) { if (k in clean) n[k] = clean[k]; else delete n[k]; }
+  if (n.underline !== undefined && typeof n.underline !== "boolean") delete n.underline;
 }
 
 /** `keepEmpty`: en una instancia, una lista vacía significa «sin los tramos del componente». */

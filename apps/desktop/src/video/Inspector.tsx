@@ -1,5 +1,6 @@
+import { TypographyPanel } from "../components/TypographyPanel";
 import { StyledTextarea } from "../components/StyledTextarea";
-import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
+import { APP_INTER, SYSTEM_INTER, styleRange } from "@estudio/document";
 import { useEffect, useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import { fxChains } from "./audioFx";
@@ -337,9 +338,11 @@ function AudioFxControls({ clip }: { clip: VClip }) {
 
 function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
+  const [panelSel, setPanelSel] = useState({ start: 0, end: 0 });
+  const sel = { start: Math.min(panelSel.start, t.text.length), end: Math.min(panelSel.end, t.text.length) };
   return (
     <Section title="Título">
-      <StyledTextarea className="vid-text" rows={3} value={t} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
+      <StyledTextarea className="vid-text" rows={3} value={t} onSel={setPanelSel} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
         onRuns={(runs) => { endPatch("Editar título"); patchTitle(clip.id, { runs }); }} />
       <label className="opt-line"><span>Tipografía</span>
         <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
@@ -348,10 +351,12 @@ function TitleSection({ clip }: { clip: VClip }) {
         <div className="opt">Color <ColorControl label="Color del título" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(c) => patchTitle(clip.id, { color: c }, true)} onCommit={() => endPatch("Editar título")} /></div>
       </div>
       <div className="row">
-        <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold })}><b>N</b></button>
+        <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold, weight: undefined })}><b>N</b></button>
         <button className={"chip" + (t.italic ? " on" : "")} title="Cursiva" onClick={() => patchTitle(clip.id, { italic: !t.italic })}><i>K</i></button>
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={t.align === a ? "on" : ""} onClick={() => patchTitle(clip.id, { align: a })}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={t.align === a ? "on" : ""} onClick={() => patchTitle(clip.id, { align: a, justify: undefined })}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
       </div>
+      <TypographyPanel value={t} sel={sel} box={false} basics onRange={(patch) => { endPatch("Editar título"); patchTitle(clip.id, { runs: styleRange(t, sel.start, sel.end, patch) }); }}
+        onWhole={(patch) => patchTitle(clip.id, patch)} />
       <label className="opt-line"><span>Fondo</span>
         <span className="row"><input type="checkbox" checked={!!t.background} onChange={(e) => patchTitle(clip.id, { background: e.target.checked ? "rgba(0,0,0,.55)" : null })} /> Caja detrás del texto</span></label>
       <div className="vid-presetrow">

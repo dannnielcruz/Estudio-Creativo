@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { updateLayer, type TextLayer } from "@estudio/document";
+import { isRich, updateLayer, type TextLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { viewDelta, viewPoint } from "../viewRotate";
 import { fontString, textMetrics } from "../render";
@@ -20,7 +20,7 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const layer = useApp((s) => { const id = useTextEdit.getState().id ?? (frameId !== undefined ? frameId : s.activeLayerId); const l = s.doc?.layers.find((x) => x.id === id); return l && l.kind === "text" ? l : null; });
   const ta = useRef<HTMLTextAreaElement>(null);
   const rich = useRef<HTMLDivElement>(null);
-  const styled = !!layer?.runs?.length;
+  const styled = !!layer && isRich(layer);
   const transforming = useTransform((s) => s.active);
   /** Termina de escribir y pasa a Mover para poder girar, mover o transformar el texto recién creado. */
   const done = (keepEmpty = false) => { finishTextEdit(keepEmpty); const st = useApp.getState(); if (st.wsUi[st.workspace].tool === "text") st.setTool("move"); };

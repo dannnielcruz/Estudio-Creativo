@@ -2,7 +2,7 @@
  * Convierte una capa de texto en un trazado editable: toma los contornos del archivo de la tipografía y los coloca
  * donde el lienzo dibuja cada letra. El texto original se conserva oculto.
  */
-import { baseStyle, parsePathData, transformSubpaths, newPathLayer, rectPath, extractFace, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
+import { baseStyle, isRich, type RunSegment, parsePathData, transformSubpaths, newPathLayer, rectPath, extractFace, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
 import opentype from "opentype.js";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
 import inter400i from "@fontsource/inter/files/inter-latin-400-italic.woff?url";
@@ -15,7 +15,7 @@ import ext700i from "@fontsource/inter/files/inter-latin-ext-700-italic.woff?url
 import { primaryFamily } from "./pdfFonts";
 import { storedFont } from "./projectFonts";
 import { runningInTauri } from "./platform";
-import { pathGlyphs, runAscent, runFont, textCenter, textMetrics, textRows } from "./render";
+import { applyRunFont, pathGlyphs, runAscent, textCenter, textMetrics, textRows } from "./render";
 
 /** La Inter que trae la app (la fuente del sistema suele venir en un formato que no deja leer los contornos). */
 const INTER = [[inter400, ext400], [inter400i, ext400i], [inter700, ext700], [inter700i, ext700i]];
@@ -27,7 +27,7 @@ export class TextToPathError extends Error {}
  * dibuja una letra de respaldo y el trazado (que sí usa Inter) no puede verse igual.
  */
 export function canvasSubstitutesInter(l: TextLayer): boolean {
-  const styles = [baseStyle(l), ...(l.runs?.length ? textRows(l).flatMap((r) => r.segments.map((s) => s.style)) : [])];
+  const styles = [baseStyle(l), ...(isRich(l) ? textRows(l).flatMap((r) => r.segments.map((s) => s.style)) : [])];
   if (!styles.some((s) => /^inter$/i.test(primaryFamily(s.fontFamily) ?? ""))) return false;
   const ctx = document.createElement("canvas").getContext("2d")!;
   const width = (font: string) => ((ctx.font = `100px ${font}`), ctx.measureText("Hamburgefonstiv 0123").width);
@@ -63,46 +63,51 @@ async function installed(family: string, bold: boolean, italic: boolean): Promis
   } catch { return null; }
 }
 
-interface Placed { ch: string; x: number; y: number; angle: number; style: FullStyle }
+interface Placed { ch: string; x: number; y: number; angle: number; style: FullStyle; size: number; sx: number; sy: number }
 interface Underline { color: string; subs: Subpath[] }
 
 const bar = (x: number, y: number, w: number, h: number): Subpath[] => rectPath(w, h, 0).map((s) => ({ ...s, nodes: s.nodes.map((n) => ({ ...n, x: n.x + x, y: n.y + y })) }));
 
-/** Dónde cae cada letra (origen en la línea base) y los subrayados, con las mismas medidas que el lienzo. */
+/** Dónde cae cada letra (origen en la línea base), los subrayados y los tachados, con las mismas medidas que el lienzo. */
 function layout(l: TextLayer): { glyphs: Placed[]; underlines: Underline[] } {
   const ctx = document.createElement("canvas").getContext("2d")!;
+  const plain = (style: FullStyle) => ({ style, size: style.fontSize, sx: 1, sy: 1 });
   if (l.pathId) {
     const g = pathGlyphs(l);
     // Sobre un trazado, el lienzo centra cada letra en su punto.
     if (g) return {
       underlines: [],
-      glyphs: (g.glyphs as (typeof g.glyphs[number] & { style?: FullStyle })[]).map((q) => {
-        const style = q.style ?? baseStyle(l);
-        ctx.font = runFont(style);
-        const a = (q.angle * Math.PI) / 180, half = ctx.measureText(q.ch).width / 2;
-        return { ch: q.ch, x: q.x - Math.cos(a) * half, y: q.y - Math.sin(a) * half, angle: q.angle, style };
+      glyphs: (g.glyphs as (typeof g.glyphs[number] & { seg?: RunSegment })[]).map((q) => {
+        const seg = q.seg ?? plain(baseStyle(l)), shift = q.seg?.shift ?? 0;
+        applyRunFont(ctx, seg.style, seg.size);
+        const a = (q.angle * Math.PI) / 180, half = (ctx.measureText(q.ch).width * seg.sx) / 2;
+        return { ch: q.ch, x: q.x - Math.cos(a) * half - Math.sin(a) * shift, y: q.y - Math.sin(a) * half + Math.cos(a) * shift, angle: q.angle, style: seg.style, size: seg.size, sx: seg.sx, sy: seg.sy };
       }),
     };
   }
   const m = textMetrics(l);
-  // Con un solo estilo las líneas salen de `textMetrics`; con varios, de los mismos tramos que dibuja el lienzo.
-  const rows = l.runs?.length
+  // Sin ajustes las líneas salen de `textMetrics`; si no, de los mismos tramos que dibuja el lienzo.
+  const rows = isRich(l)
     ? textRows(l)
-    : m.lines.map((t, i) => ({ width: m.widths[i], baseline: i * m.lh + runAscent(baseStyle(l)), segments: [{ text: t, style: baseStyle(l), x: 0, width: m.widths[i] }] }));
+    : m.lines.map((t, i) => ({
+      x: l.align === "center" ? (m.width - m.widths[i]) / 2 : l.align === "right" ? m.width - m.widths[i] : 0, baseline: i * m.lh + runAscent(baseStyle(l)),
+      segments: [{ ...plain(baseStyle(l)), text: t, x: 0, width: m.widths[i], shift: 0 }],
+    }));
   const glyphs: Placed[] = [], underlines: Underline[] = [];
   for (const row of rows) {
-    const off = l.align === "center" ? (m.width - row.width) / 2 : l.align === "right" ? m.width - row.width : 0;
-    const y = l.y + row.baseline;
     for (const s of row.segments) {
-      const x0 = l.x + off + s.x, sp = s.style.letterSpacing;
-      ctx.font = runFont(s.style);
-      let x = x0, prefix = "";
+      const x0 = l.x + row.x + s.x, y = l.y + row.baseline + s.shift, sp = s.style.letterSpacing + s.style.kern;
+      applyRunFont(ctx, s.style, s.size);
+      let x = 0, prefix = "";
       for (const ch of s.text) {
-        glyphs.push({ ch, x: sp ? x : x0 + ctx.measureText(prefix).width, y, angle: 0, style: s.style });
+        glyphs.push({ ch, x: x0 + (sp ? x : ctx.measureText(prefix).width) * s.sx, y, angle: 0, style: s.style, size: s.size, sx: s.sx, sy: s.sy });
         x += ctx.measureText(ch).width + sp;
         prefix += ch;
       }
-      if (s.style.underline && s.text) underlines.push({ color: s.style.color, subs: bar(x0, y - runAscent(s.style) + s.style.fontSize * 1.02, s.width - sp, Math.max(1, s.style.fontSize / 15)) });
+      if (!s.text) continue;
+      const length = s.width - sp * s.sx, thickness = Math.max(1, s.size / 15) * s.sy;
+      if (s.style.underline) underlines.push({ color: s.style.color, subs: bar(x0, y + (s.size * 1.02 - runAscent({ ...s.style, fontSize: s.size })) * s.sy, length, thickness) });
+      if (s.style.strike) underlines.push({ color: s.style.color, subs: bar(x0, y - s.size * 0.28 * s.sy, length, thickness) });
     }
   }
   return { glyphs, underlines };
@@ -117,12 +122,14 @@ export async function textToPathLayers(l: TextLayer): Promise<PathLayer[]> {
   for (const u of underlines) add(u.color, u.subs);
   for (const g of glyphs) {
     if (!g.ch.trim()) continue;
-    const key = `${g.style.fontFamily}|${g.style.bold}|${g.style.italic}`;
+    const bold = g.style.weight ? g.style.weight >= 600 : g.style.bold;
+    const key = `${g.style.fontFamily}|${bold}|${g.style.italic}`;
     let fonts = loaded.get(key);
-    if (!fonts) loaded.set(key, (fonts = faces(g.style)));
+    if (!fonts) loaded.set(key, (fonts = faces({ ...g.style, bold })));
     const font = (await fonts).find((f) => f.charToGlyphIndex(g.ch) > 0);
     if (!font) throw new TextToPathError(`La tipografía no tiene contornos para «${g.ch}», así que el texto no se convirtió.`);
-    let part = parsePathData(font.charToGlyph(g.ch).getPath(g.x, g.y, g.style.fontSize).toPathData(3));
+    let part = parsePathData(font.charToGlyph(g.ch).getPath(0, 0, g.size).toPathData(3));
+    part = transformSubpaths(part, [g.sx, 0, 0, g.sy, g.x, g.y]);
     if (g.angle) part = rotated(part, g.angle, g.x, g.y);
     add(g.style.color, part);
   }

@@ -54,7 +54,7 @@ export function screenToHtml(ui: UiData, rootId: string, o: HtmlOptions = {}): s
     const go = n.interactions.find((i) => i.trigger === "click" && i.action === "navigate" && i.target);
     const href = go && o.fileFor ? o.fileFor(go.target!) : undefined;
     const extra = href ? ` data-href="${esc(href)}" role="link" tabindex="0"` : "";
-    if (n.type === "text") { html.push(`${pad}<p class="${t.cls}"${extra}>${textToHtml(n)}</p>`); return; }
+    if (n.type === "text") { html.push(`${pad}<p class="${t.cls}"${n.hyphenate ? ` lang="${n.lang || "es"}"` : ""}${extra}>${textToHtml(n)}</p>`); return; }
     if (n.type === "image") { html.push(`${pad}<img class="${t.cls}" src="${n.assetId && o.asset?.(n.assetId) ? esc(o.asset(n.assetId)!) : ""}" alt="${esc(n.name)}"${extra}>`); return; }
     if (!t.kids.length) { html.push(`${pad}<div class="${t.cls}"${extra}></div>`); return; }
     html.push(`${pad}<${depth === 0 ? "main" : "div"} class="${t.cls}"${extra}>`); t.kids.forEach((k) => walk(k, depth + 1)); html.push(`${pad}</${depth === 0 ? "main" : "div"}>`);

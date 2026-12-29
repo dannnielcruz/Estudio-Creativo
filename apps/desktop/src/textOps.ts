@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, removeLayer, runsAfterPatch, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument } from "@estudio/document";
+import { addLayer, newTextLayer, removeLayer, runsAfterPatch, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, isRich } from "@estudio/document";
 import { useApp } from "./store";
 import { textMetrics } from "./render";
 
@@ -27,7 +27,7 @@ export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, origi
 export function hiddenWhileEditing(doc: StudioDocument): string | null {
   const id = useTextEdit.getState().id;
   const l = id ? doc.layers.find((x) => x.id === id) : null;
-  return l?.kind === "text" && l.runs?.length ? null : id;
+  return l?.kind === "text" && isRich(l) ? null : id;
 }
 
 /** Mínimo de ancho de un cuadro de texto (px de documento). */

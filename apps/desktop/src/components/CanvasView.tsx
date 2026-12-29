@@ -27,6 +27,7 @@ import { bucketFill, eyedrop, magicErase, paintGradient, keepAlpha } from "../ph
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
+import { applyPatch, patchTarget } from "../patchOps";
 import { patternSheet } from "../patterns";
 import { historyPast } from "../historyBrush";
 import { addPoint, cancelPolyLasso, closePolyLasso, dropLastPoint, usePolyLasso } from "../polyLasso";
@@ -76,6 +77,7 @@ type Drag =
   | { kind: "crop"; x0: number; y0: number }
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
+  | { kind: "patch"; x0: number; y0: number; dx: number; dy: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
   | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number; mirrors: ((p: { x: number; y: number }) => { x: number; y: number })[]; path: { x: number; y: number; pressure: number }[]; assist: boolean; frozen?: boolean; seed: number; wet: WetStroke | null; raf?: number; still?: number; edges: (Edge & { size: number; run: number })[]; hold?: { x: number; y: number; timer: number }; persp: { start: { x: number; y: number }; dirs: { x: number; y: number }[]; dir?: { x: number; y: number } } | null };
 
@@ -120,6 +122,8 @@ export function CanvasView() {
   const drag = useRef<Drag | null>(null);
   const live = useRef(new Map<string, HTMLCanvasElement>());
   const liveMask = useRef(new Map<string, HTMLCanvasElement>());
+  /** Parche: desplazamiento de la zona de origen mientras se arrastra. */
+  const [patchAt, setPatchAt] = useState<{ dx: number; dy: number } | null>(null);
   const space = useRef(false);
   const [, force] = useState(0);
   // Enderezar al recortar: el giro se previsualiza con la rotación no destructiva y se confirma al aplicar el recorte.
@@ -553,6 +557,8 @@ export function CanvasView() {
       const movers = new Set([l.id, ...extra.map((x) => x.id)]);
       const box = movingBox(dd, movers);
       snapper.current = box ? createSnapper(box, docTargets(dd, movers, { grid: st.gridSize })) : null;
+    } else if (tool === "patch") {
+      if (patchTarget()) drag.current = { kind: "patch", x0: p.x, y0: p.y, dx: 0, dy: 0 };
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);
       drag.current = { kind: "marquee", x0: p.x, y0: p.y, base: mode === "replace" ? null : currentMask(), mode };
@@ -662,6 +668,7 @@ export function CanvasView() {
     const p = toDoc(e); setCursor({ x: Math.round(p.x), y: Math.round(p.y) });
     const d = drag.current; if (!d) return;
     const st = useApp.getState();
+    if (d.kind === "patch") { d.dx = p.x - d.x0; d.dy = p.y - d.y0; setPatchAt({ dx: d.dx, dy: d.dy }); return; }
     if (d.kind === "measure") { const m = useMeasure.getState(); if (m.a) { let b = { x: p.x, y: p.y }; if (e.shiftKey) { const [sx, sy] = snap45(b.x - m.a.x, b.y - m.a.y); b = { x: m.a.x + sx, y: m.a.y + sy }; } m.set({ a: m.a, b }); } return; }
     if (d.kind === "guide") {
       d.raw = d.axis === "x" ? p.x : p.y;
@@ -763,6 +770,7 @@ export function CanvasView() {
     delete viewport.current?.dataset.lift;
     const st = useApp.getState();
     if (d.kind === "measure") return;
+    if (d.kind === "patch") { setPatchAt(null); if (Math.hypot(d.dx, d.dy) > 2) applyPatch(d.dx, d.dy); return; }
     if (d.kind === "guide") {
       const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
       if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }
@@ -898,6 +906,7 @@ export function CanvasView() {
         <canvas ref={canvas} width={doc.width} height={doc.height} />
         {(s.proofCmyk || doc.colorMode === "cmyk") && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
         {s.selMask && !floating && <SelectionShape mask={s.selMask} />}
+        {patchAt && s.selection && <div className="patch-source" data-testid="patch-source" style={{ left: s.selection.x + patchAt.dx, top: s.selection.y + patchAt.dy, width: s.selection.width, height: s.selection.height }} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {tool === "move" && selectedLayerIds(s).length > 1 && doc.layers.filter((l) => l.id !== s.activeLayerId && selectedLayerIds(s).includes(l.id)).map((l) => { const b = layerBounds(l); return <rect key={l.id} x={b.x} y={b.y} width={b.width} height={b.height} className="bounds" data-testid="bounds-extra" vectorEffect="non-scaling-stroke" />; })}
           {layerBox && <rect x={layerBox.x} y={layerBox.y} width={layerBox.width} height={layerBox.height} className="bounds" data-testid="layer-box" vectorEffect="non-scaling-stroke" />}

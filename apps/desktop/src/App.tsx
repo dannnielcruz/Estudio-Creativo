@@ -219,6 +219,7 @@ export default function App() {
       if (e.shiftKey && k === "w") { st.setTool("quickSelect"); return; }
       if (e.shiftKey && k === "y") { st.setTool("historyBrush"); return; }
       if (e.shiftKey && k === "s") { st.setTool("patternStamp"); return; }
+      if (e.shiftKey && k === "j") { st.setTool("patch"); return; }
       if (e.shiftKey && k === "r") { const g: ToolId[] = ["blurBrush", "sharpenBrush", "sponge", "smudge"]; st.setTool(g[(g.indexOf(tool) + 1) % g.length]); return; }
       const ft = toolForKey("foto", k); if (ft) st.setTool(ft as ToolId);
     };

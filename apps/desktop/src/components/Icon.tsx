@@ -119,6 +119,7 @@ const P: Record<string, string> = {
   quickSelect: "M13 11l7-7 M10 12a3 3 0 013 3c0 2.5-3 4-7 4 1.5-1.5 1-7 4-7z M4 8V4h4 M11 3h3",
   blurBrush: "M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z",
   sharpenBrush: "M12 3l7 16H5z M12 3v16",
+  patch: "M4 8l4-4 12 12-4 4z M10 10h.01 M14 14h.01 M10 14h.01 M14 10h.01",
   patternStamp: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
   historyBrush: "M3 12a9 9 0 1 0 3-6.7 M3 4v4h4 M9 15l6-6 2 2-6 6H9z",
   sponge: "M4 9c0-2 3-4 8-4s8 2 8 4v6c0 2-3 4-8 4s-8-2-8-4z M9 10h.01 M14 9h.01 M11 14h.01 M16 13h.01",

@@ -564,3 +564,4 @@ button[aria-disabled="true"]:hover { background: inherit; }
 :where(label) > input { cursor:auto; }
 :where(label) > input[type="range"] { cursor:pointer; }
 [data-scrubbing], [data-scrubbing] * { cursor:ew-resize !important; }
+.patch-source { position: absolute; pointer-events: none; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #000; }

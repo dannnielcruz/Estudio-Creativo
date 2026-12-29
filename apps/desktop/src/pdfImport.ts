@@ -3,6 +3,8 @@ import { addAsset, addLayer, createDocument, newAsset, newRasterLayer, type Stud
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { createCanvas, setBitmap } from "./render";
 import { useApp } from "./store";
+import { create } from "zustand";
+import { pdfVectorDocument } from "./pdfVector";
 
 const MAX_PAGES = 30;
 const MAX_SIDE = 4096;
@@ -10,8 +12,11 @@ const MAX_SIDE = 4096;
 /** PDF y los archivos de Illustrator (que por dentro son PDF). */
 export const isPdfFile = (f: { name: string; type: string }) => /\.(pdf|ai)$/i.test(f.name) || f.type === "application/pdf";
 
-/** Abre un PDF o AI como proyecto nuevo: una capa por página, a 144 ppp; solo la primera queda visible. */
-export async function openPdfFile(file: File): Promise<void> {
+/** Archivo que espera la elección «vectores editables» o «imagen». */
+export const usePdfChoice = create<{ file: File | null }>(() => ({ file: null }));
+
+/** Abre un PDF o AI como proyecto nuevo. `vector`: trazados y texto editables (una mesa por página); `image`: fiel, una capa por página a 144 ppp. */
+export async function openPdfFile(file: File, how: "image" | "vector" = "image"): Promise<void> {
   const st = useApp.getState();
   try {
     if (file.size > 300 * 1024 * 1024) throw new Error("El archivo es demasiado grande (máximo 300 MB).");
@@ -20,6 +25,13 @@ export async function openPdfFile(file: File): Promise<void> {
     const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
     try {
       const pdf = await task.promise;
+      if (how === "vector") {
+        const r = await pdfVectorDocument(pdfjs, pdf, file.name.replace(/\.[^.]+$/, ""));
+        await st.openDocument(r.doc, "vector");
+        const done = pdf.numPages > r.pages ? `Importadas las primeras ${r.pages} de ${pdf.numPages} páginas.` : "Importado con trazados y texto editables.";
+        st.toast(r.warning ? `${done} ${r.warning}` : done, r.warning ? "info" : undefined);
+        return;
+      }
       let doc: StudioDocument | null = null;
       const bitmaps: Record<string, HTMLCanvasElement> = {};
       const pages = Math.min(pdf.numPages, MAX_PAGES);

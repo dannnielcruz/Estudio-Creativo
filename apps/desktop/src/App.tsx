@@ -62,6 +62,7 @@ import { PhotoDialog } from "./components/PhotoDialog";
 import { ProjectSettingsDialog } from "./components/ProjectSettingsDialog";
 import { FilterDialog } from "./components/FilterDialog";
 import { RawDialog } from "./components/RawDialog";
+import { PdfDialog } from "./components/PdfDialog";
 import { RAW_ACCEPT, RAW_EXTENSIONS } from "./rawExt";
 import { useAi } from "./ai/aiStore";
 import { ColorRequestHost } from "./color";
@@ -329,6 +330,7 @@ export default function App() {
       <ProjectSettingsDialog />
       <FilterDialog />
       <RawDialog />
+      <PdfDialog />
       <School />
       <TeacherPanel />
       <Palette />

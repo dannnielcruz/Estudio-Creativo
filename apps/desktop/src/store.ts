@@ -386,7 +386,7 @@ export const useApp = create<AppState>((set, get) => {
         } else if (isRawFile(file)) {
           (await import("./rawImport")).useRaw.getState().ask(file);
         } else if (/\.(pdf|ai)$/i.test(file.name) || file.type === "application/pdf") {
-          await (await import("./pdfImport")).openPdfFile(file);
+          (await import("./pdfImport")).usePdfChoice.setState({ file });
         } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
           await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {

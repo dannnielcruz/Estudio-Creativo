@@ -46,6 +46,9 @@ test("simetría en espejo: el trazo aparece a los dos lados", async ({ page }) =
   await enter(page);
   await page.getByTestId("draw-assist").click();
   await page.getByTestId("draw-sym-vertical").click();
+  // El menú de ayudas tapa parte del lienzo: se cierra antes de dibujar.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("draw-sym-vertical")).toBeHidden();
   await drag(page, [
     [0.2, 0.6],
     [0.35, 0.6],
@@ -74,6 +77,8 @@ test("perspectiva de un punto: el trazo sigue la línea hacia el punto de fuga",
   await page.getByTestId("draw-assist").click();
   await page.getByTestId("draw-persp-one").click();
   await expect(page.getByTestId("draw-vp-0")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("draw-persp-one")).toBeHidden();
   // Desde abajo a la izquierda hacia el centro (punto de fuga), con pulso torcido.
   await drag(page, [
     [0.15, 0.85],

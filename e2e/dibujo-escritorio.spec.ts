@@ -28,7 +28,7 @@ test("escritorio: «Dibujar» funciona con ratón, sin reglas de la mano, y May�
   await boot(page);
   await createFromHome(page, "Foto");
   await page.getByTestId("draw-enter").click();
-  await expect(page.locator(".app")).toHaveAttribute("data-draw", "true");
+  await expect(page.locator(".app")).toHaveAttribute("data-workspace", "dibujo");
   await expect(page.getByTestId("draw-first-hint")).toHaveCount(0);
   await page.evaluate(() => (window as any).__studio.useApp.getState().setColors({ fg: "#000000" }));
   await page.waitForTimeout(300);
@@ -39,9 +39,9 @@ test("escritorio: «Dibujar» funciona con ratón, sin reglas de la mano, y May�
   await expect(page.getByTestId("draw-pen-only")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".app")).not.toHaveAttribute("data-draw", "true");
+  await expect(page.locator(".app")).toHaveAttribute("data-workspace", "foto");
   await page.keyboard.press("Shift+D");
-  await expect(page.locator(".app")).toHaveAttribute("data-draw", "true");
+  await expect(page.locator(".app")).toHaveAttribute("data-workspace", "dibujo");
 });
 
 test("escritorio: pinceles, simetría y guías desde el pincel de Foto, sin entrar al modo", async ({ page }) => {

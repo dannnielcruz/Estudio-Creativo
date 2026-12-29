@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useApp } from "../store";
+import { inSpace } from "../workspaces";
 import { usePalette } from "../search/paletteStore";
 import { SHORTCUTS } from "./defs";
 import { matches, releaseFieldFocus, repairKey, typing } from "./keys";
@@ -16,7 +17,7 @@ export function useShortcutDispatch() {
       if (!dlg && !pal && !isText && runCommandKey(e, inEditor)) return;
       for (const s of SHORTCUTS) {
         if (!s.run) continue;
-        if (s.ws !== "global" && !(inEditor && st.workspace === s.ws)) continue;
+        if (s.ws !== "global" && !(inEditor && inSpace(st.workspace, s.ws))) continue;
         if (isText && !s.inText) continue;
         if ((dlg || pal) && s.keys !== "mod+/" && s.keys !== "mod+f") continue;
         const combo = s.keys.split(" / ").find((k) => matches(e, k));

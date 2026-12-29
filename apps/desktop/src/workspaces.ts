@@ -1,4 +1,4 @@
-export type WorkspaceId = "foto" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca" | "contenido";
+export type WorkspaceId = "foto" | "dibujo" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca" | "contenido";
 
 export interface WorkspaceInfo {
   id: WorkspaceId;
@@ -17,6 +17,8 @@ export interface WorkspaceInfo {
 export const WORKSPACES: WorkspaceInfo[] = [
   { id: "foto", label: "Foto", tagline: "Edita y retoca imágenes con capas", accent: "#3b82f6", ready: true,
     icon: "image", createTitle: "Editar una foto o crear una imagen", presetGroup: "social", presetId: "ig-square" },
+  { id: "dibujo", label: "Dibujo", tagline: "Pinta e ilustra con pinceles y capas", accent: "#1f9ec9", ready: true,
+    icon: "brush", createTitle: "Dibujar o pintar a mano", presetGroup: "social", presetId: "ig-square" },
   { id: "vector", label: "Vector", tagline: "Logos, íconos e ilustraciones", accent: "#f59e0b", ready: true,
     icon: "pen", createTitle: "Dibujar un logo o ilustración", presetGroup: "app", presetId: "icon" },
   { id: "revelado", label: "Revelado", tagline: "Ajusta luz y color de tus fotos", accent: "#14b8a6", ready: true,
@@ -33,4 +35,8 @@ export const WORKSPACES: WorkspaceInfo[] = [
     icon: "palette", createTitle: "Crear una paleta o identidad de marca", presetGroup: "web", presetId: "og" },
 ];
 
+/** Foto y Dibujo trabajan sobre el mismo lienzo de capas de píxeles: comparten herramientas y operaciones. */
+export const isRaster = (ws: WorkspaceId) => ws === "foto" || ws === "dibujo";
+/** ¿Sirve el modo actual para algo que pide el modo `space`? Dibujo hace todo lo que se hace en el lienzo de Foto. */
+export const inSpace = (current: WorkspaceId, space: WorkspaceId) => current === space || (space === "foto" && current === "dibujo");
 export const workspaceById = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!;

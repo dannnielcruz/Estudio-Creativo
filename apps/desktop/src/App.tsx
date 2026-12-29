@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { joinFromUrl, useSession } from "./multiwin/session";
 import { startXfer } from "./multiwin/xfer";
 import { DrawMode } from "./draw/DrawMode";
+import { DrawWorkspace } from "./draw/DrawWorkspace";
+import { isRaster } from "./workspaces";
 import { useDraw } from "./draw/drawStore";
 import { PadSurface } from "./pen/PadSurface";
 import { PenNetDialog } from "./pen/PenNetDialog";
@@ -96,6 +98,7 @@ export default function App() {
   const sessionRole = useSession((s) => s.role);
   const penRole = usePen((s) => s.role);
   const drawing = useDraw((s) => s.active);
+  const fullCanvas = useDraw((s) => s.full);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
@@ -201,10 +204,11 @@ export default function App() {
       if (mod && e.shiftKey && k === "i" && st.screen === "editor" && st.doc) { e.preventDefault(); useAi.getState().openDialog(); return; }
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
-      if (mod || st.screen !== "editor" || st.workspace !== "foto") return;
+      if (mod || st.screen !== "editor" || !isRaster(st.workspace)) return;
+      const tool = st.wsUi[st.workspace].tool;
       if (k === "x") { st.swapColors(); return; }
-      if (e.key === "[" || e.key === "]") { const key = st.wsUi.foto.tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
-      if (k === "e" && e.shiftKey && st.workspace === "foto") { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(st.wsUi.foto.tool); st.setTool(g[(cur + 1) % g.length]); return; }
+      if (e.key === "[" || e.key === "]") { const key = tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
+      if (k === "e" && e.shiftKey) { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(tool); st.setTool(g[(cur + 1) % g.length]); return; }
       if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
       const ft = toolForKey("foto", k); if (ft) st.setTool(ft as ToolId);
     };
@@ -246,7 +250,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
@@ -283,6 +287,7 @@ export default function App() {
       <Recovery area="modo" key={editor ? `${mode}:${doc.id}` : "home"}>
         {editor && workspace !== "foto" && <ModeMenus ws={workspace} />}
         {editor && workspace === "foto" && <PhotoWorkspace />}
+        {editor && workspace === "dibujo" && <DrawWorkspace />}
         {editor && workspace === "marca" && <BrandWorkspace />}
         {editor && workspace === "contenido" && <ContentWorkspace />}
       {editor && <Reminders />}

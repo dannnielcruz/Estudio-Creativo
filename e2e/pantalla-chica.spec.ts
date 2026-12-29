@@ -3,7 +3,7 @@ import { boot, createFromHome } from "./helpers";
 
 // Auditoría de interfaz: en pantallas chicas el selector de modos no se recorta, la barra superior
 // no desborda y ningún panel lateral ni barra de opciones queda cortada por la derecha.
-const SPACES = ["Foto", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Contenido", "Marca"];
+const SPACES = ["Foto", "Dibujo", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Contenido", "Marca"];
 
 for (const [w, h] of [
   [1100, 700],
@@ -32,12 +32,12 @@ for (const [w, h] of [
           doc: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
-      // Los ocho modos siguen al alcance: los que no caben pasan al menú «Más», nunca se recortan.
+      // Los nueve modos siguen al alcance: los que no caben pasan al menú «Más», nunca se recortan.
       const more = page.getByTestId("ws-more");
-      if (r.tabs.length < 8) {
+      if (r.tabs.length < 9) {
         await expect(more).toBeVisible();
         await more.click();
-        await expect(page.locator('[data-testid^="ws-more-"]')).toHaveCount(8 - r.tabs.length);
+        await expect(page.locator('[data-testid^="ws-more-"]')).toHaveCount(9 - r.tabs.length);
         await page.keyboard.press("Escape");
       } else await expect(more).toHaveCount(0);
       for (const t of r.tabs) {

@@ -1,4 +1,5 @@
 mod accounts;
+mod agents;
 mod ai;
 mod cloud;
 #[cfg(test)]

@@ -4,7 +4,10 @@ import { CommandSession, response, type Command } from "./index";
 
 const sky = { kind: "agent", id: "sky", name: "Sky" } as const;
 const box = (id: string, extra = {}) => newShapeLayer({ id, x: 0, y: 0, ...extra });
-const project = (...layers: StudioDocument["layers"]): StudioDocument => ({ ...createDocument({ name: "Prueba", width: 800, height: 600 }), layers });
+const project = (...layers: StudioDocument["layers"]): StudioDocument => ({
+  ...createDocument({ name: "Prueba", width: 800, height: 600 }),
+  layers,
+});
 const ask = (doc: StudioDocument, commands: Command[], over: Record<string, unknown> = {}) => ({
   protocol: 1,
   projectId: doc.id,

@@ -72,6 +72,16 @@ test.describe("cuentas de nube (OAuth)", () => {
     expect(errors).toEqual([]);
   });
 
+  test("sin ningún servicio registrado, «Cuentas en línea» explica qué pasa", async ({ page }) => {
+    await installTauriMock(page, [], [], "", { providers: PROVIDERS.map((p) => ({ ...p, configured: false })), accounts: [] });
+    const errors = await boot(page);
+    await createFromHome(page, "Foto");
+    await openDialog(page, "cloud-open-item");
+    await expect(page.getByTestId("accounts-unavailable")).toContainText("todavía no puede conectar Google Drive");
+    await expect(page.getByTestId("connect-gdrive")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("guarda en la cuenta, Guardar reescribe el mismo archivo y la carpeta lo muestra", async ({ page }) => {
     const errors = await start(page);
     await addRectLayer(page);
@@ -183,6 +193,31 @@ test.describe("cuentas de nube (OAuth)", () => {
     await page.getByTestId("account-item").first().click();
     await expect(page.getByTestId("remote-list")).toContainText("caducó");
     await expect(page.getByTestId("account-reconnect")).toBeVisible();
+    await page.getByTestId("account-reconnect").click();
+    await remote(page).complete(ANA.name);
+    await expect(page.getByTestId("remote-dir")).toHaveText([/Proyectos/]); // vuelve a listar sola
+    await expect(page.getByTestId("account-item")).toHaveCount(1);
+  });
+
+  test("Guardar con la sesión caducada no pierde nada y, tras reconectar, guarda en el mismo archivo", async ({ page }) => {
+    await start(page);
+    await saveToAccount(page);
+    await addRectLayer(page);
+    const layers = (await app(page)).layers;
+    await remote(page).expire(ANA.id);
+    await clickSave(page);
+    await expect.poll(() => toast(page)).toContain("Volver a conectar");
+    expect((await app(page)).layers).toBe(layers);
+
+    await openDialog(page, "cloud-open-item");
+    await page.getByTestId("account-item").first().click();
+    await page.getByTestId("account-reconnect").click();
+    await remote(page).complete(ANA.name);
+    await expect(page.getByTestId("remote-dir")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await clickSave(page);
+    await expect.poll(async () => (await remote(page).writes()).length).toBe(2);
+    expect((await remote(page).writes())[1].exp).toBe("same");
   });
 
   test("desconectar quita la cuenta de la lista", async ({ page }) => {

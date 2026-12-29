@@ -65,6 +65,14 @@ useApp.subscribe((s) => {
 const toast = (m: string, kind: "info" | "error" = "info") => useApp.getState().toast(m, kind);
 const set = useFile.setState;
 
+/** Error de una cuenta de nube. Si la sesión caducó, dice dónde reconectar y que no se perdió nada. */
+const remoteError = (e: unknown, fallback: string) => {
+  const err = e as Error & { reauth?: boolean };
+  toast(err.reauth
+    ? "La sesión de tu cuenta de nube caducó. Tu proyecto sigue abierto: ve a Nube → Abrir desde la nube, elige la cuenta, pulsa «Volver a conectar» y guarda de nuevo."
+    : err.message || fallback, "error");
+};
+
 /** Elige dónde guardar con el diálogo del sistema (que también concede permiso sobre esa ruta). */
 async function pickSavePath(defaultPath: string): Promise<string | null> {
   const { save } = await import("@tauri-apps/plugin-dialog");
@@ -145,7 +153,7 @@ async function writeRemoteNow(t: RemoteTarget, expect: RemoteExpect, opts: { cop
     toast(left ? `Proyecto guardado en ${PROVIDER_LABEL[t.provider]}; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible)`
       : opts.copy ? `Copia guardada en ${PROVIDER_LABEL[t.provider]}` : `Proyecto guardado en ${PROVIDER_LABEL[t.provider]}`, left ? "error" : "info");
     return true;
-  } catch (e) { toast((e as Error).message || "No se pudo guardar en la nube.", "error"); return false; }
+  } catch (e) { remoteError(e, "No se pudo guardar en la nube."); return false; }
 }
 
 const targetOf = (r: RemoteRef): RemoteTarget => ({ account: r.account, accountName: r.accountName, provider: r.provider, id: r.id || undefined, parent: r.parent, name: r.name });
@@ -211,7 +219,7 @@ export const fileActions = {
       const remote: RemoteRef = { account: account.id, accountName: account.name, provider: account.provider, id: entry.id, parent, name: entry.name, rev: meta.rev };
       set({ ref: { path: remoteLabel(remote), sig: { mtime: 0, size: meta.size }, remote }, conflict: null, disk: null, dialog: null });
       return true;
-    } catch (e) { toast((e as Error).message || "No se pudo abrir el archivo de la nube.", "error"); return false; }
+    } catch (e) { remoteError(e, "No se pudo abrir el archivo de la nube."); return false; }
   },
 
   /** Baja un archivo de una cuenta de nube y lo importa al proyecto abierto (capa, medio, SVG…). */
@@ -222,7 +230,7 @@ export const fileActions = {
       await importIntoApp(file);
       set({ dialog: null });
       return true;
-    } catch (e) { toast((e as Error).message || "No se pudo importar el archivo.", "error"); return false; }
+    } catch (e) { remoteError(e, "No se pudo importar el archivo."); return false; }
   },
 
   /** Vuelve a abrir el archivo actual desde su ubicación (disco o nube). */

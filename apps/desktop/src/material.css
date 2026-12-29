@@ -36,7 +36,7 @@
    por debajo de las barras flotantes de dentro y el borde del recuadro la corta: nunca llega a la barra superior,
    a los menús ni al fondo. */
 :root:not([data-transparency="reduced"]) .app:not([data-draw="true"]) .ws .workarea {
-  position: relative; overflow: hidden; overflow: clip; padding: var(--sp-2);
+  position: relative; overflow: hidden; overflow: clip; margin: calc(-1 * var(--sp-1)); padding: var(--sp-1);  /* el visor no cambia de tamaño */
   background: var(--canvas); border-radius: var(--r-card); box-shadow: var(--island-shadow); }
 :root:not([data-transparency="reduced"]) .app:not([data-draw="true"]) .workarea .viewport {
   overflow: visible; z-index: 0; border-radius: 0; box-shadow: none; }

@@ -421,7 +421,8 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .app[data-workspace="home"][data-home-scrolled="true"] > .topbar { background: var(--glass-strong-t); box-shadow: var(--island-shadow), var(--shadow); }
 
 /* Diálogo Crear proyecto: cada sección en su ventana redondeada. */
-.modal.newproj { width: min(1080px, 100%); height: min(780px, 92vh); max-height: 92vh; }
+/* Ancho contra la ventana y no contra la celda: la fila de modos sin salto de línea no debe ensanchar el diálogo. */
+.modal.newproj { width: min(1080px, calc(100vw - 2 * var(--sp-4))); min-width: 0; height: min(780px, 92vh); max-height: 92vh; }
 @media (orientation: portrait) { .modal.newproj { height: min(1200px, 92vh); } }
 .np-head { flex-direction: column; align-items: stretch; }
 .np-modes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

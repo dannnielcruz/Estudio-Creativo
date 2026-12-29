@@ -58,4 +58,16 @@ test.describe("Elegir un modo sin proyecto abierto pide la configuración del li
     await page.keyboard.press("Enter");
     await openedOn(page, "motion");
   });
+
+  test("en tablet vertical la configuración cabe entera y se puede confirmar", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await boot(page);
+    await page.goto("/?tablet=1");
+    await page.locator('.card[data-ws="foto"]').click();
+    await openedOn(page, "foto");
+    const box = await page.getByTestId("np-create").boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(800);
+    await page.getByTestId("np-create").click();
+    await expect(page.locator("header.topbar .ws-tab.active")).toContainText("Foto");
+  });
 });

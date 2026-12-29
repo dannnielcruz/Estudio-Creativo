@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { textColorTarget } from "../textColor";
 import { formatTimecode, fpsLabel, VIDEO_FPS,
   CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PARTICLE_LIMITS, PARTICLE_PRESETS, type Particles, EASE_PRESETS, MATTE_MODES, MOTION_PRESETS, PROPS, activeComp, addComposition, applyMotionPreset, clearLayerAnim, duplicateComposition,
   findKeyframe, getMotion, isAnimated, isAncestor, numAt, propsFor, removeComposition, setActiveComp, setKeyframeEase,
@@ -162,7 +161,7 @@ export function PropertiesSection() {
           if (p === "color") {
             const v = String(valueAt(a, "color", t) || "");
             return row(p, <span className="mo-colorrow">
-              <ColorControl label="Color" value={v || layerColor(layer)} onChange={(c) => { const t = textColorTarget(layer.id); if (t) t.set(c, true); else setProps(layer.id, [["color", c]], "Color", true); }} onCommit={() => { const t = textColorTarget(layer.id); if (t) t.end(); else useApp.getState().endPreview("Color"); }} />
+              <ColorControl label="Color" value={v || layerColor(layer)} onChange={(c) => setProps(layer.id, [["color", c]], "Color", true)} onCommit={() => useApp.getState().endPreview("Color")} />
               {v ? <button className="btn sm" onClick={() => commit("Quitar color animado", (d) => { let x = d; if (isAnimated(a, "color")) x = toggleAnimated(x, null, layer.id, "color", t); return setPropValue(x, null, layer.id, "color", "", t); })}>Quitar</button> : <span className="hint small" style={{ margin: 0 }}>sin cambio</span>}
             </span>);
           }

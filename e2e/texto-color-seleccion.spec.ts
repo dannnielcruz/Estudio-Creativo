@@ -288,3 +288,29 @@ test("UI/Web sin letras seleccionadas: el color del panel cambia todo y no se pi
   expect((await node()).text).toBe("Hola mundo");
   expect(errors).toEqual([]);
 });
+
+/** En Motion no se escribe texto ni se seleccionan letras: su color es el de la capa y respeta el de cada letra. */
+test("Motion: arrastrar el color de la capa conserva los colores por letra", async ({ page }) => {
+  const errors = await open(page, "Motion");
+  await page.locator('[data-act="add-text"]').click();
+  await page.evaluate(() => {
+    const st = (window as any).__studio.useApp.getState();
+    const id = st.activeLayerId;
+    st.commit("Estilo de texto", (d: any) => ({
+      ...d,
+      layers: d.layers.map((l: any) => (l.id === id ? { ...l, runs: [{ start: 0, end: 2, color: "#ff0000" }] } : l)),
+    }));
+  });
+  await expect(page.getByTestId("text-canvas-input")).toHaveCount(0);
+  await byArea(page, page.locator(".mo-colorrow").getByRole("button", { name: "Color", exact: true }));
+  await hue(page);
+  const state = () =>
+    page.evaluate(() => {
+      const d = (window as any).__studio.useApp.getState().doc;
+      const l = d.layers.find((x: any) => x.kind === "text");
+      return { runs: l.runs, color: l.color, animated: JSON.stringify(d).includes('"color":"#') };
+    });
+  await expect.poll(async () => (await state()).runs).toEqual([{ start: 0, end: 2, color: "#ff0000" }]);
+  expect((await state()).animated).toBe(true);
+  expect(errors).toEqual([]);
+});

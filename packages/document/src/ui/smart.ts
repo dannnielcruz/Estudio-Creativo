@@ -1,5 +1,7 @@
 import { layoutRoot, approxMeasurer, flattenLayout, type LNode, type Measurer } from "./layout";
 import { renderFrameLayout, type FrameSvg, type UiSvgOptions } from "./svg";
+import { renameComponent } from "./components";
+import { allScreens } from "./model";
 import type { UiData, UiNode } from "./types";
 
 /** Smart Animate (U2, ADR 0052): entre dos pantallas, las capas con el mismo nombre y tipo se mueven, cambian de tamaño y de color; las demás aparecen o se desvanecen. */
@@ -74,4 +76,51 @@ export function smartFrameAt(from: LNode, to: LNode, t: number): LNode {
 export function renderSmartFrame(ui: UiData, fromId: string, toId: string, t: number, opts: UiSvgOptions = {}, m: Measurer = approxMeasurer): FrameSvg | null {
   const a = layoutRoot(ui, fromId, m), b = layoutRoot(ui, toId, m); if (!a || !b) return null;
   return renderFrameLayout(smartFrameAt(a, b, Math.max(0, Math.min(1, t))), opts);
+}
+
+/** Parejas que anima hoy alguna transición inteligente: ids del árbol ya resuelto y el nodo que les da nombre. */
+function smartLinks(ui: UiData): { ids: string; a: string; b: string }[] {
+  const screens = new Map(allScreens(ui).map((s) => [s.id, layoutRoot(ui, s.id)]));
+  const out: { ids: string; a: string; b: string }[] = [];
+  for (const from of screens.values()) {
+    if (!from) continue;
+    const targets = new Set(flattenLayout(from).flatMap((l) => l.node.interactions.filter((i) => i.transition.type === "smart" && i.target).map((i) => i.target!)));
+    for (const target of targets) {
+      const to = screens.get(target);
+      if (!to) continue;
+      const byId = new Map(flattenLayout(to).map((l) => [l.id, l]));
+      for (const [id, a] of smartMatches(from, to)) out.push({ ids: `${a.id}>${id}`, a: a.rn.src, b: byId.get(id)!.rn.src });
+    }
+  }
+  return out;
+}
+
+/**
+ * Cambia el nombre de una capa sin desemparejar la animación inteligente: las capas que hoy casan con ella
+ * (también en cadena, pantalla tras pantalla) toman el mismo nombre. `repaired` indica que alguna pareja
+ * cambió de todos modos, porque el nombre nuevo ya lo usaba otra capa del mismo tipo.
+ */
+export function renameKeepingSmartPairs(ui: UiData, id: string, name: string): { ui: UiData; partners: number; repaired: boolean } {
+  const links = smartLinks(ui);
+  const same = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { a, b } of links)
+      if (same.has(a) !== same.has(b)) {
+        same.add(a);
+        same.add(b);
+        grew = true;
+      }
+  }
+  let next = ui;
+  for (const nid of same) {
+    const node = next.nodes[nid];
+    if (!node) continue;
+    next = { ...next, nodes: { ...next.nodes, [nid]: { ...node, name } } };
+    // El nombre del componente principal viaja con su capa raíz, como se ve en Recursos.
+    if (node.componentId) next = renameComponent(next, node.componentId, name);
+  }
+  const after = new Set(smartLinks(next).map((l) => l.ids));
+  const repaired = links.length !== after.size || links.some((l) => !after.has(l.ids));
+  return { ui: next, partners: same.size - 1, repaired };
 }

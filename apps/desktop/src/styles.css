@@ -341,7 +341,8 @@ label.opt { min-height:var(--hit-min); }
 .layers li.layer-group { font-weight:600; cursor:pointer; }
 .layers li.layer-group.on { background:var(--accent-soft, rgba(109,94,252,.18)); }
 .layers li.in-group { margin-left:var(--sp-4); }
-.layers .lname-edit { flex:1; min-width:0; }
+.rename-box { flex:1; min-width:0; display:flex; align-items:center; gap:2px; }
+.rename-box .lname-edit { flex:1; min-width:0; }
 
 /* Pestañas de documentos */
 .doc-tabs { flex:none; display:flex; gap:var(--sp-1); margin:0 var(--gap-island) var(--gap-island); padding:2px; overflow-x:auto; background:var(--glass); border-radius:var(--r-control); box-shadow:var(--island-shadow); position:relative; z-index:29; }

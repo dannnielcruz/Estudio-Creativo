@@ -108,6 +108,9 @@
 .clip.missing { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 6px, transparent 6px 12px); }
 .clip-label { position: absolute; top: 2px; left: 6px; right: 14px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); pointer-events: none; }
 .clip-label b { color: #fecaca; }
+/* Renombrando: el campo se ve entero aunque el clip sea corto. */
+.clip.renaming { overflow: visible; z-index: 6; }
+.clip.renaming .clip-label { pointer-events: auto; right: auto; width: max(100%, 220px); overflow: visible; display: flex; text-shadow: none; }
 .clip-wave { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; opacity: .9; }
 .clip.audio .clip-wave { top: 0; height: 100%; }
 .clip .handle { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }

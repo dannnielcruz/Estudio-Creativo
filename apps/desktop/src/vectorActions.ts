@@ -12,7 +12,7 @@ import { useVector, type NodeRef } from "./vectorStore";
 import { saveFile } from "./platform";
 
 export const selectIds = (ids: string[]) => {
-  useVector.getState().setSel(ids);
+  useVector.getState().setSel([...ids]); // copia: volver a elegir lo mismo también cuenta (chrome/reveal.ts)
   useApp.setState({ activeLayerId: ids.at(-1) ?? null });
 };
 

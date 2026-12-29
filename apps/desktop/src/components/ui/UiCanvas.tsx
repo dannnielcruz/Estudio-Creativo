@@ -159,7 +159,7 @@ export function UiCanvas() {
     if (!id) { if (!e.shiftKey) setSel([]); drag.current = { kind: "marquee", start: p }; return; }
     let next = sel;
     if (e.shiftKey) next = sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id]; else if (!sel.includes(id)) next = [id];
-    setSel(next);
+    setSel([...next]); // copia: volver a elegir lo mismo también cuenta (chrome/reveal.ts)
     if (mode === "design" && next.includes(id) && !isInstanceChild(ui, id)) {
       const ids = next.filter((s) => !isInstanceChild(ui, s));
       if (e.altKey && ids.length) {

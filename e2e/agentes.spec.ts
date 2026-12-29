@@ -35,6 +35,16 @@ test("dar permiso de lectura a un agente, contestarle, pausarlo y revocarlo", as
   expect(JSON.stringify(ok.value)).toContain(projectId);
   expect(denied).toMatchObject({ id: 8, ok: false });
 
+  // La vista previa es una imagen real de la página, reducida a lo pedido.
+  await page.evaluate(
+    (id) => (window as any).__agentRequest({ id: 9, method: "project.preview", params: { maxSize: 200 }, projectId: id }),
+    projectId,
+  );
+  await expect.poll(async () => (await agents(page)).replies.length).toBe(3);
+  const preview = (await agents(page)).replies[2];
+  expect(preview).toMatchObject({ id: 9, ok: true, value: { width: 200, height: 200, mimeType: "image/jpeg" } });
+  expect(preview.value.data.startsWith("/9j/")).toBe(true);
+
   await dialog.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByTestId("agents-indicator")).toHaveAttribute("data-sharing", "true");
   await page.getByTestId("agents-indicator").click();

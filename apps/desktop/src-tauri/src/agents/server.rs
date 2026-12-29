@@ -38,7 +38,7 @@ pub trait Host: Send + Sync + 'static {
 /// Los únicos métodos que existen, con el permiso que pide cada uno. Esta versión solo lee.
 fn required_level(method: &str) -> Option<Level> {
     match method {
-        "project.summary" => Some(Level::Read),
+        "project.summary" | "project.preview" => Some(Level::Read),
         _ => None,
     }
 }
@@ -90,7 +90,11 @@ async fn answer(shared: &Shared, host: &dyn Host, line: &[u8]) -> Value {
     } else {
         // `authorize` ya comprobó que hay proyecto abierto y que es el autorizado.
         match host.call(request.method.clone(), request.params, open.clone().unwrap_or(ProjectRef { id: String::new(), path: String::new() })).await {
-            Ok(value) => json!({ "ok": true, "result": value }),
+            // Revocar o pausar mientras la app preparaba la respuesta también la detiene.
+            Ok(value) => match shared.grants.lock().unwrap().authorize(&request.agent_id, &request.secret, need, host.open_project().as_ref(), now()).err() {
+                Some(denied) => failure(denied.code(), denied.message()),
+                None => json!({ "ok": true, "result": value }),
+            },
             Err(message) => failure("not_available", &message),
         }
     };

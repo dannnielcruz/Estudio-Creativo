@@ -5,13 +5,15 @@
 import { summarizeProject } from "@estudio/commands";
 import { useApp } from "../store";
 import { agentInvoke, agentsSupported } from "./access";
+import { renderPreview } from "./preview";
 
-interface AgentRequest { id: number; method: string; params: { offset?: number }; projectId: string }
+interface AgentRequest { id: number; method: string; params: { offset?: number; maxSize?: number }; projectId: string }
 
-export function answerAgentRequest(request: AgentRequest): unknown {
+export async function answerAgentRequest(request: AgentRequest): Promise<unknown> {
   const { doc, screen, agentRevision } = useApp.getState();
   if (screen !== "editor" || !doc || doc.id !== request.projectId) throw new Error("El proyecto compartido no está abierto.");
   if (request.method === "project.summary") return summarizeProject(doc, agentRevision() ?? 0, request.params.offset ?? 0);
+  if (request.method === "project.preview") return renderPreview(doc, agentRevision() ?? 0, request.params.maxSize);
   throw new Error("Esta versión de la app no admite esa petición.");
 }
 
@@ -29,10 +31,10 @@ export function startAgentBridge(): () => void {
     if (stopped || getCurrentWindow().label !== "main") return;
     const { listen } = await import("@tauri-apps/api/event");
     offs.push(await listen<AgentRequest>("agent-request", ({ payload }) => {
-      let ok = true;
-      let value: unknown;
-      try { value = answerAgentRequest(payload); } catch (error) { ok = false; value = (error as Error).message; }
-      void agentInvoke("agent_reply", { id: payload.id, ok, value }).catch(() => undefined);
+      void answerAgentRequest(payload)
+        .then((value) => ({ ok: true, value }), (error: Error) => ({ ok: false, value: error.message }))
+        .then((reply) => agentInvoke("agent_reply", { id: payload.id, ...reply }))
+        .catch(() => undefined);
     }));
     let published: string | null | undefined;
     const publish = () => {

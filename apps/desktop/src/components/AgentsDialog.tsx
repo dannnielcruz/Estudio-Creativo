@@ -12,7 +12,7 @@ const expired = (a: AgentInfo) => a.expiresAt * 1000 <= Date.now();
 const clientConfig = (status: AgentStatus, id: string) =>
   JSON.stringify({ mcpServers: { "estudio-creativo": { command: status.bridge ?? "estudio-mcp", args: ["--agent", id, "--dir", status.dir] } } }, null, 2);
 
-const COMMANDS: Record<string, string> = { "project.summary": "leer el resumen del proyecto" };
+const COMMANDS: Record<string, string> = { "project.summary": "leer el resumen del proyecto", "project.preview": "ver una vista previa" };
 
 /** El registro se guarda como una línea JSON por acción; aquí se cuenta en palabras. */
 export function logLine(line: string, agents: AgentInfo[]): string {
@@ -74,7 +74,7 @@ export function AgentsDialog() {
               <button className="icon-btn sm" aria-label="Cerrar" onClick={() => setOpen(false)}><Icon name="x" size={16} /></button>
             </div>
             <div className="agents-body">
-              <p className="agents-note">Un agente de esta computadora puede leer el proyecto que elijas: nombres, tamaños, capas y textos. No puede cambiarlo ni ver otros proyectos. Nada se abre a internet. Lo que el agente lea lo recibe su proveedor.</p>
+              <p className="agents-note">Un agente de esta computadora puede leer el proyecto que elijas: nombres, tamaños, capas, textos y una imagen de la página abierta. No puede cambiarlo ni ver otros proyectos. Nada se abre a internet. Lo que el agente lea lo recibe su proveedor.</p>
               <label className="agents-switch">
                 <input type="checkbox" data-testid="agents-enabled" checked={!!status?.enabled} disabled={!status || busy}
                   onChange={(e) => { const enabled = e.target.checked; void run(() => agentInvoke("agent_enable", { enabled })); }} />

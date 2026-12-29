@@ -11,7 +11,8 @@ Estado: en construcción (fase 2 del MCP, solo lectura).
 - Límites: 1 MB por petición, 60 llamadas por minuto, 8 conexiones. Registro local de 30 días o 5 MB, sin contenido.
 
 `apps/estudio-mcp` es el programa que arranca el agente: MCP por stdio (SDK `rmcp`), lee el secreto del llavero y
-reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Una herramienta: `project_summary`.
+reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Dos herramientas de lectura:
+`project_summary` y `project_preview` (JPEG de la página abierta, 2000 px como máximo).
 
 - La app no guarda los proyectos como archivos propios, así que la ruta del permiso es siempre `biblioteca`. Para
   que una copia con el mismo id no herede el acceso, abrir un archivo retira los permisos de ese id.
@@ -22,7 +23,7 @@ reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Una he
 
 ## Probado y sin probar
 
-- En Linux, de punta a punta con la app empaquetada: emparejar, leer el resumen por MCP, pausar y revocar.
+- En Linux, de punta a punta con la app empaquetada: emparejar, leer el resumen y la vista previa por MCP, pausar y revocar.
 - Sin probar en Mac ni Windows: la tubería, el llavero (Mac puede pedir permiso la primera vez que `estudio-mcp`
   lea la clave, porque los instaladores no están firmados), la firma del programa y la actualización con él abierto.
 - En Linux el llavero del núcleo necesita un llavero de sesión, como el que crea un inicio de sesión normal. Una
@@ -30,7 +31,7 @@ reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Una he
 
 ## Falta
 
-- Vista previa y exportación de solo lectura.
+- Exportación (pide el permiso de exportar, todavía sin pantalla).
 - Propuestas de cambios en la app (fase 3); hoy existe solo el formato (`packages/commands`).
 
 La identidad local no es fuerte: otro programa del mismo usuario que robe el secreto se haría pasar por el agente.

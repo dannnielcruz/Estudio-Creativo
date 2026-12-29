@@ -1,3 +1,4 @@
+import { useVideo } from "../video/videoStore";
 import { useDraw } from "../draw/drawStore";
 import { useTimelapse } from "../draw/timelapse";
 import { fitBesideTeacher } from "./fitView";
@@ -199,5 +200,6 @@ useDevelop.subscribe(checkStep);
 useTouch.subscribe(checkStep);
 useDraw.subscribe(checkStep);
 useTimelapse.subscribe(checkStep);
+useVideo.subscribe(checkStep);
 export { COURSES };
 export type { Lesson };

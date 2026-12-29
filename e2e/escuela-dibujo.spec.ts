@@ -12,7 +12,8 @@ const start = async (page: Page, id: string) => {
   // La tarjeta del maestro no queda debajo de la cápsula de herramientas.
   const card = (await page.getByTestId("teacher").boundingBox())!;
   const bar = (await page.getByTestId("draw-bar").boundingBox())!;
-  const apart = card.x >= bar.x + bar.width || bar.x >= card.x + card.width || card.y >= bar.y + bar.height || bar.y >= card.y + card.height;
+  const apart =
+    card.x >= bar.x + bar.width || bar.x >= card.x + card.width || card.y >= bar.y + bar.height || bar.y >= card.y + card.height;
   expect(apart, "maestro y cápsula no se enciman").toBe(true);
 };
 
@@ -143,5 +144,68 @@ test.describe("tablet", () => {
     await page.getByTestId("draw-assist").click();
     await page.getByTestId("draw-sym-vertical").click();
     await say(page, "media vasija");
+  });
+});
+
+test.describe("video, nivel profesional", () => {
+  const video = async (page: Page, id: string) => {
+    await page.getByTestId("school-open").click();
+    await page.getByTestId(`lesson-${id}`).click();
+    await page.getByTestId("school-start").click();
+    await expect(page.getByTestId("clip").nth(2)).toBeVisible();
+    await page.waitForTimeout(500);
+  };
+
+  test("organizar y subtitular", async ({ page }) => {
+    const errors = await boot(page);
+    await video(page, "vid-organizar");
+    await page.getByRole("button", { name: "+ Pista de video" }).click();
+    await say(page, "segunda toma");
+    await page.getByTestId("ruler").click({ position: { x: 120, y: 8 } });
+    await page.getByTestId("marker-add").click();
+    await say(page, "Corta un clip");
+    await page.getByTestId("clip").first().click();
+    await page.getByTestId("ruler").click({ position: { x: 90, y: 8 } });
+    await page.getByTestId("split").click();
+    await say(page, "Guarda el proyecto");
+
+    await page.getByRole("button", { name: "Salir de la lección" }).click();
+    await video(page, "vid-subtitulos");
+    await page.getByTestId("tab-subs").click();
+    await say(page, "línea en el cabezal");
+    await page.getByTestId("cue-add").click();
+    await say(page, "frase corta");
+    await page.getByTestId("cue-text").fill("Hola a todos");
+    await page.getByTestId("cue-text").blur();
+    await say(page, "Exportar");
+    expect(errors).toEqual([]);
+  });
+
+  test("mezcla y entrega por plataforma", async ({ page }) => {
+    const errors = await boot(page);
+    await video(page, "vid-mezcla");
+    const music = page.locator('[data-testid="clip"][title^="musica"]');
+    await music.click();
+    await page.getByRole("slider", { name: "Volumen (%)" }).fill("40");
+    await say(page, "fundido de salida");
+    await page.getByRole("slider", { name: "Fundido de salida (s)" }).fill("1");
+    await say(page, "Silencia");
+    await page.getByTitle("Silenciar pista").first().click();
+    await say(page, "Exportar");
+    await page.getByTestId("export").click();
+    await done(page);
+    await page.getByTestId("export-dialog").getByRole("button", { name: "Cancelar" }).click();
+
+    await page.getByRole("button", { name: "Cerrar maestro" }).click();
+    await video(page, "vid-plataformas");
+    await page.getByTestId("reel-format").click();
+    await say(page, "Reencuadra");
+    await page.getByTestId("clip").nth(1).click();
+    await page.getByRole("slider", { name: "Escala" }).fill("150");
+    await say(page, "elige el tamaño");
+    await page.getByTestId("export").click();
+    await say(page, "Proyecto final");
+    await page.getByTestId("export-dialog").getByRole("button", { name: "Cancelar" }).click();
+    expect(errors).toEqual([]);
   });
 });

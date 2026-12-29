@@ -296,9 +296,10 @@ export function defaultGradient(color = "#6d5efc", type: Gradient["type"] = "lin
 export function gradientGeometry(g: Gradient, box: Box): { x1: number; y1: number; x2: number; y2: number } | { cx: number; cy: number; r: number } | { cx: number; cy: number; start: number } {
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
   if (g.type === "conic") return { cx, cy, start: (g.angle * Math.PI) / 180 };
-  if (g.type === "radial") return { cx, cy, r: Math.max(1, Math.hypot(box.width, box.height) / 2) };
+  const k = g.scale ?? 1;
+  if (g.type === "radial") return { cx, cy, r: Math.max(1, Math.hypot(box.width, box.height) / 2) * k };
   const a = (g.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
-  const half = (Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2 || 1;
+  const half = ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2 || 1) * k;
   return { x1: cx - dx * half, y1: cy - dy * half, x2: cx + dx * half, y2: cy + dy * half };
 }
 

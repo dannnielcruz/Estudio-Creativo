@@ -1,6 +1,7 @@
 import { normalizeSetup } from "../setup";
+import { MAX_RUNS } from "../textruns";
 import { normalizeVoiceData } from "../voice/project";
-import { BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -115,7 +116,7 @@ function readPaint(raw: unknown, path: string): Paint | null {
     return { offset: num(so, "offset", `${path}.stops[${i}]`, undefined, 0, 1), color: str(so, "color", `${path}.stops[${i}]`, undefined, 200) };
   });
   if (!stops.length) bad(path, "no tiene paradas de color");
-  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial", "conic"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops };
+  const g: Gradient = { type: oneOf(o, "type", path, ["linear", "radial", "conic"] as const, "linear"), angle: num(o, "angle", path, 0, -1e5, 1e5), stops, ...(o.scale === undefined ? {} : { scale: num(o, "scale", path, 1, GRADIENT_SCALE.min, GRADIENT_SCALE.max) }) };
   return g;
 }
 
@@ -139,7 +140,32 @@ function readFx(raw: unknown, path: string): LayerFx | undefined {
   if (f.shadow !== undefined) { const o = rec(f.shadow, `${path}.shadow`); out.shadow = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#000000"), opacity: num(o, "opacity", path, 0.5, 0, 1), dx: num(o, "dx", path, 0, -2000, 2000), dy: num(o, "dy", path, 0, -2000, 2000), blur: num(o, "blur", path, 0, 0, 500) }; }
   if (f.glow !== undefined) { const o = rec(f.glow, `${path}.glow`); out.glow = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#ffd24a"), opacity: num(o, "opacity", path, 0.8, 0, 1), size: num(o, "size", path, 16, 0, 500) }; }
   if (f.stroke !== undefined) { const o = rec(f.stroke, `${path}.stroke`); out.stroke = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#ffffff"), opacity: num(o, "opacity", path, 1, 0, 1), width: num(o, "width", path, 4, 0, 200), position: o.position === "inside" ? "inside" : "outside" }; }
+  if (f.overlays !== undefined) {
+    const list = arr(f.overlays, `${path}.overlays`, MAX_OVERLAYS).map((raw, i) => {
+      const at = `${path}.overlays[${i}]`; const o = rec(raw, at);
+      const paint = readPaint(o.paint, `${at}.paint`);
+      if (!paint || (typeof paint !== "string" && paint.type === "pattern")) bad(`${at}.paint`, "debe ser un color o un degradado");
+      return { id: str(o, "id", at, undefined, 200), enabled: bool(o, "enabled", at, true), opacity: num(o, "opacity", at, 1, 0, 1), paint: paint as string | Gradient };
+    });
+    if (list.length) out.overlays = list;
+  }
   return Object.keys(out).length ? out : undefined;
+}
+
+function readRuns(raw: unknown, path: string): TextRun[] {
+  return arr(raw, path, MAX_RUNS).map((item, i) => {
+    const at = `${path}[${i}]`; const r = rec(item, at);
+    return {
+      start: num(r, "start", at, 0, 0, LIMITS.textLength), end: num(r, "end", at, 0, 0, LIMITS.textLength),
+      ...(r.color === undefined ? {} : { color: str(r, "color", at, "#111111", 200) }),
+      ...(r.bold === undefined ? {} : { bold: bool(r, "bold", at, false) }),
+      ...(r.italic === undefined ? {} : { italic: bool(r, "italic", at, false) }),
+      ...(r.underline === undefined ? {} : { underline: bool(r, "underline", at, false) }),
+      ...(r.fontFamily === undefined ? {} : { fontFamily: str(r, "fontFamily", at, "Inter, system-ui, sans-serif", 500) }),
+      ...(r.fontSize === undefined ? {} : { fontSize: num(r, "fontSize", at, 64, 1, 20000) }),
+      ...(r.letterSpacing === undefined ? {} : { letterSpacing: num(r, "letterSpacing", at, 0, -200, 1000) }),
+    };
+  });
 }
 
 const BRUSH_SHAPES = ["circle", "square", "diamond", "star", "leaf", "arrow"] as const;
@@ -208,6 +234,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.underline === true ? { underline: true } : {}),
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
+        ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
         ...(typeof l.pathId === "string" && l.pathId ? { pathId: str(l, "pathId", path, "", 200) } : {}),
         ...(l.pathOffset !== undefined ? { pathOffset: num(l, "pathOffset", path, 0, 0, 100) } : {}),
         ...(l.rotation !== undefined ? { rotation: num(l, "rotation", path, 0, -3600, 3600) } : {}) };

@@ -4,6 +4,8 @@ import { useApp } from "../store";
 import { viewDelta, viewPoint } from "../viewRotate";
 import { fontString, textMetrics } from "../render";
 import { useTransform } from "../transformOps";
+import { RichTextInput, selectedRange } from "./RichTextInput";
+import { TextStyleBar } from "./TextStyleBar";
 import { finishTextEdit, resizeTextBox, scaleTextBox, setEditingText, useTextEdit } from "../textOps";
 
 interface View { zoom: number; panX: number; panY: number; rot?: number }
@@ -17,6 +19,8 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const activeId = useApp((s) => frameId !== undefined ? frameId : s.activeLayerId);
   const layer = useApp((s) => { const id = useTextEdit.getState().id ?? (frameId !== undefined ? frameId : s.activeLayerId); const l = s.doc?.layers.find((x) => x.id === id); return l && l.kind === "text" ? l : null; });
   const ta = useRef<HTMLTextAreaElement>(null);
+  const rich = useRef<HTMLDivElement>(null);
+  const styled = !!layer?.runs?.length;
   const transforming = useTransform((s) => s.active);
   /** Termina de escribir y pasa a Mover para poder girar, mover o transformar el texto recién creado. */
   const done = (keepEmpty = false) => { finishTextEdit(keepEmpty); const st = useApp.getState(); if (st.wsUi[st.workspace].tool === "text") st.setTool("move"); };
@@ -28,6 +32,18 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
 
   // Enfocar al abrir y ajustar la altura al contenido.
   useEffect(() => { if (editId && ta.current) { ta.current.focus(); const n = ta.current.value.length; ta.current.setSelectionRange(n, n); } }, [editId]);
+  // La selección se sigue en los dos modos de escritura; al pasar el foco a la barra de estilo se conserva la última.
+  useEffect(() => {
+    if (!editId) return;
+    const track = () => {
+      const el = ta.current, box = rich.current;
+      const range = el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : box && document.activeElement === box ? selectedRange(box) : null;
+      const prev = useTextEdit.getState().sel;
+      if (range && (range.start !== prev.start || range.end !== prev.end)) useTextEdit.setState({ sel: range });
+    };
+    document.addEventListener("selectionchange", track);
+    return () => document.removeEventListener("selectionchange", track);
+  }, [editId]);
   useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = "0px"; el.style.height = el.scrollHeight + "px"; } });
 
   const sx = (x: number) => x * view.zoom + view.panX, sy = (y: number) => y * view.zoom + view.panY;
@@ -41,6 +57,23 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const m = textMetrics(layer);
   const rot = layer.rotation ?? 0;
   const place: React.CSSProperties = { position: "absolute", left: sx(layer.x), top: sy(layer.y), width: m.width * view.zoom, height: m.height * view.zoom, transform: rot ? `rotate(${rot}deg)` : undefined, transformOrigin: "50% 50%", zIndex: 10, pointerEvents: "none" };
+
+  const inputStyle: React.CSSProperties = { position: "absolute", left: 0, top: 0, margin: 0, padding: 0, border: 0, outline: `${1.5}px dashed ${accent}`, outlineOffset: 2, background: "transparent", resize: "none", overflow: "hidden",
+            font: fontString(layer), color: layer.color, caretColor: layer.color, lineHeight: `${m.lh}px`, letterSpacing: `${m.sp}px`, textAlign: layer.align, textDecoration: layer.underline ? "underline" : "none",
+            whiteSpace: layer.boxWidth ? "pre-wrap" : "pre", wordBreak: layer.boxWidth ? "break-word" : "normal", transform: `scale(${view.zoom})`, transformOrigin: "0 0",
+            pointerEvents: "auto", width: layer.boxWidth ? m.width : m.width + layer.fontSize * 0.4, minHeight: m.lh };
+  const shared = {
+    "aria-label": "Escribir sobre el lienzo",
+    onBlur: (e: React.FocusEvent) => {
+      const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null;
+      // La barra de estilo y su selector de color son parte de la escritura.
+      if (to?.closest("[data-text-style],.color-window")) return;
+      if (useTextEdit.getState().id === layer.id) done(!!to?.closest(".sidepanel"));
+    },
+    onKeyDown: (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === "Escape" || ((e.metaKey || e.ctrlKey) && e.key === "Enter")) { e.preventDefault(); done(); } },
+    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+    onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
+  };
 
   const startResize = (side: "l" | "r") => (e: React.PointerEvent) => {
     e.stopPropagation(); e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -81,17 +114,14 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
 
   return (<>
     {draftEl}
+    {editId && <TextStyleBar layer={layer} />}
     <div style={place} data-testid={editId ? "text-editor" : "text-frame"}>
-      {editId ? (
-        <textarea key={editId} ref={ta} value={layer.text} spellCheck={false} wrap={layer.boxWidth ? "soft" : "off"} aria-label="Escribir sobre el lienzo" data-testid="text-canvas-input"
-          onChange={(e) => setEditingText(e.target.value)}
-          onBlur={(e) => { if (useTextEdit.getState().id === layer.id) done(e.relatedTarget instanceof HTMLElement && !!e.relatedTarget.closest(".sidepanel")); }}
-          onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape" || ((e.metaKey || e.ctrlKey) && e.key === "Enter")) { e.preventDefault(); done(); } }}
-          onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-          style={{ position: "absolute", left: 0, top: 0, margin: 0, padding: 0, border: 0, outline: `${1.5}px dashed ${accent}`, outlineOffset: 2, background: "transparent", resize: "none", overflow: "hidden",
-            font: fontString(layer), color: layer.color, caretColor: layer.color, lineHeight: `${m.lh}px`, letterSpacing: `${m.sp}px`, textAlign: layer.align, textDecoration: layer.underline ? "underline" : "none",
-            whiteSpace: layer.boxWidth ? "pre-wrap" : "pre", wordBreak: layer.boxWidth ? "break-word" : "normal", transform: `scale(${view.zoom})`, transformOrigin: "0 0",
-            pointerEvents: "auto", width: layer.boxWidth ? m.width : m.width + layer.fontSize * 0.4, minHeight: m.lh }} />
+      {editId && styled ? (
+        <RichTextInput key={editId} ref={rich} layer={layer} initial={useTextEdit.getState().sel.end ? useTextEdit.getState().sel : { start: layer.text.length, end: layer.text.length }} onText={setEditingText} {...shared} data-testid="text-canvas-input" style={{ ...inputStyle, color: "transparent", caretColor: layer.color, textDecoration: "none" }} />
+      ) : editId ? (
+        <textarea key={editId} ref={ta} value={layer.text} spellCheck={false} wrap={layer.boxWidth ? "soft" : "off"} data-testid="text-canvas-input"
+          onChange={(e) => setEditingText(e.target.value)} {...shared}
+          style={inputStyle} />
       ) : (
         <div style={{ position: "absolute", inset: -2, border: `1px dashed ${accent}`, pointerEvents: "none" }} />
       )}

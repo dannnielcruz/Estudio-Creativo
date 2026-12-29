@@ -78,6 +78,7 @@ import { typing } from "./shortcuts/keys";
 import { startNativeMenus } from "./menus/native";
 import { isDexLayout, useTouch } from "./touch/touchStore";
 import { PanelHandles } from "./touch/PanelHandles";
+import { canPinPanels } from "./touch/PanelPin";
 import { ModBar } from "./touch/ModBar";
 import { ContextBar } from "./touch/ContextBar";
 import { TouchContextMenu, openMouseCtx } from "./touch/ctxMenu";
@@ -90,7 +91,7 @@ export default function App() {
   const { screen, workspace, theme, doc, readOnly } = useApp();
   const disk = useFile((s) => s.disk);
   const dropRef = useRef<HTMLDivElement>(null);
-  const { focus, panelCollapsed } = useChrome();
+  const { focus, panelCollapsed, unpinned, peek } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -250,7 +251,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"} data-unpin-left={(canPinPanels(isTouch) && unpinned.left) || undefined} data-unpin-right={(canPinPanels(isTouch) && unpinned.right) || undefined} data-peek={peek ?? undefined}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />

@@ -7,6 +7,7 @@ import { findIn, pathTo } from "../../uiGeometry";
 import { Section } from "../Panels";
 import { ExportSection } from "./UiDesign";
 import { Seg } from "./fields";
+import { PanelPin } from "../../touch/PanelPin";
 
 async function copy(text: string) {
   try { await navigator.clipboard.writeText(text); useApp.getState().toast("Copiado al portapapeles"); } catch { useApp.getState().toast("No se pudo copiar; selecciona el texto manualmente.", "error"); }
@@ -17,7 +18,7 @@ export function UiInspectPanel() {
   const layouts = layoutPage(ui, pageId!); const cur = sel[0] ? findIn(layouts, sel[0]) : null;
   const [tab, setTab] = useState<"html" | "css">("css");
   if (!cur) return (
-    <aside className="sidepanel ui-panel" data-testid="ui-inspect-panel">
+    <aside className="sidepanel ui-panel" data-testid="ui-inspect-panel"><PanelPin side="right" />
       <div className="side-body"><p className="hint small">Selecciona un elemento para ver sus medidas, su CSS y los estilos que usa. Con él seleccionado verás las distancias a los bordes de su contenedor.</p></div>
     </aside>
   );
@@ -28,7 +29,7 @@ export function UiInspectPanel() {
   const used = [n.styles.fill && ui.styles.colors[n.styles.fill]?.name, n.styles.stroke && ui.styles.colors[n.styles.stroke]?.name, n.styles.text && ui.styles.texts[n.styles.text]?.name, n.styles.effect && ui.styles.effects[n.styles.effect]?.name].filter(Boolean) as string[];
   const comp = n.componentId ? ui.components[n.componentId] : n.instanceOf ? ui.components[n.instanceOf] : null;
   return (
-    <aside className="sidepanel ui-panel" data-testid="ui-inspect-panel">
+    <aside className="sidepanel ui-panel" data-testid="ui-inspect-panel"><PanelPin side="right" />
       <div className="ui-selhead"><b>{n.name}</b><span className="tag">{n.type === "frame" && n.layout ? "auto layout" : n.type}</span></div>
       <Section title="Medidas">
         <dl className="specs">

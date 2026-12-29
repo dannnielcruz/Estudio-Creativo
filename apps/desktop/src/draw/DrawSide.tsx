@@ -8,6 +8,7 @@ import { flipActive, rotateActive90 } from "../photoOps";
 import { rasterizeActive } from "../filterOps";
 import { beginTransform } from "../transformOps";
 import { pickFiles } from "../platform";
+import { PanelPin } from "../touch/PanelPin";
 
 interface Action { id: string; label: string; run: () => void; disabled?: boolean; on?: boolean }
 
@@ -89,7 +90,7 @@ function LayerSettings() {
 
 export function DrawSide() {
   return (
-    <aside className="sidepanel draw-side" data-testid="draw-side" aria-label="Capas">
+    <aside className="sidepanel draw-side" data-testid="draw-side" aria-label="Capas"><PanelPin side="right" />
       <LayersPanel />
       <LayerSettings />
       <HistoryPanel />

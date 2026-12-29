@@ -1,8 +1,9 @@
+import { APP_INTER } from "../interfont";
 import { uid } from "../ids";
 import { detachAllInstances } from "./components";
 import type { UiComponent, UiData, UiNode, UiNodeType, UiPage, AutoLayout, Constraints, Interaction } from "./types";
 
-export const DEFAULT_FONT = "Inter, system-ui, sans-serif";
+export const DEFAULT_FONT = APP_INTER;
 
 export function defaultAutoLayout(dir: "row" | "column" = "column"): AutoLayout {
   return { dir, gap: 12, padT: 16, padR: 16, padB: 16, padL: 16, primary: "start", counter: "start" };

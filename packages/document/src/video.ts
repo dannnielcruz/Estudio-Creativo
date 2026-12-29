@@ -1,3 +1,4 @@
+import { APP_INTER } from "./interfont";
 import { uid } from "./ids";
 import { duckGain } from "./voice/duck";
 import { normalizeClipSpeech } from "./voice/project";
@@ -201,7 +202,7 @@ export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip
 }
 
 export function defaultTitle(text = "Tu título"): TitleStyle {
-  return { text, fontFamily: "Inter, system-ui, sans-serif", fontSize: 96, bold: true, italic: false, color: "#ffffff", align: "center", background: null };
+  return { text, fontFamily: APP_INTER, fontSize: 96, bold: true, italic: false, color: "#ffffff", align: "center", background: null };
 }
 
 export function newTitleClip(start: number, duration = 4, title: Partial<TitleStyle> = {}, over: Partial<VClip> = {}): VClip {

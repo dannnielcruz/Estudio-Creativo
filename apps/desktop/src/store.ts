@@ -1,3 +1,4 @@
+import { APP_INTER } from "@estudio/document";
 import { create } from "zustand";
 import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
@@ -280,7 +281,7 @@ export const useApp = create<AppState>((set, get) => {
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
-      fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
+      fontFamily: APP_INTER, fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
       bucketTolerance: 32, bucketGap: 0, gradientType: "linear",
       retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge",

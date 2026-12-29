@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/inter/wght-italic.css";
 import { installExitMotion } from "./anim/exit";
 import { installHero } from "./anim/hero";
 import { installScrub } from "./chrome/scrub";
@@ -32,6 +33,7 @@ import "./anim/anim.css";
 import "./material.css";
 import { prepareForUpdate, unlockAfterUpdate } from "./desktopUpdate";
 import { beginTask } from "./busy";
+import { loadInter } from "./loadInter";
 
 installErrorLog();
 installMotionTokens();
@@ -41,7 +43,8 @@ installScrub(() => useApp.getState().beginGesture());
 // En macOS la presión de la tableta gráfica llega por la parte nativa.
 if (runningInTauri() && /Mac/i.test(navigator.userAgent)) void listenTablet().catch(() => undefined);
 installKeyboardAvoidance();
-createRoot(document.getElementById("root")!).render(<StrictMode><Recovery area="app"><App /></Recovery></StrictMode>);
+// Inter se carga antes de montar la app para que ningún lienzo ni exportación dibuje con la letra de respaldo.
+void loadInter().then(() => createRoot(document.getElementById("root")!).render(<StrictMode><Recovery area="app"><App /></Recovery></StrictMode>));
 
 // Solo en desarrollo: facilita pruebas automáticas desde el navegador.
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__update = { prepareForUpdate, unlockAfterUpdate, beginTask };

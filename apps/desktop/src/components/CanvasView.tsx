@@ -27,7 +27,9 @@ import { bucketFill, eyedrop, magicErase, paintGradient, keepAlpha } from "../ph
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
-import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, setMask, wandSelect } from "../selectionOps";
+import { historyPast } from "../historyBrush";
+import { addPoint, cancelPolyLasso, closePolyLasso, dropLastPoint, usePolyLasso } from "../polyLasso";
+import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, quickDab, setMask, wandSelect } from "../selectionOps";
 import { mirrors, perspectiveDirs, pickDir, project, recognizeShape } from "../draw/assist";
 import { useDraw, vanishingPoints } from "../draw/drawStore";
 import { DrawGuides } from "../draw/DrawGuides";
@@ -68,6 +70,7 @@ type Drag =
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean; extra?: { id: string; ox: number; oy: number }[]; dropOnClick?: string[] }
   | { kind: "layerbox"; x0: number; y0: number; base: string[]; moved: boolean }
   | { kind: "marquee"; x0: number; y0: number; base: Mask | null; mode: MaskMode }
+  | { kind: "quick"; rgba: Uint8ClampedArray; base: Mask | null; subtract: boolean; last: { x: number; y: number } }
   | { kind: "lasso"; pts: { x: number; y: number }[]; base: Mask | null; mode: MaskMode }
   | { kind: "crop"; x0: number; y0: number }
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
@@ -239,6 +242,21 @@ export function CanvasView() {
       if (t.active && (s.activeLayerId !== t.layerId || s.workspace !== prev.workspace || !isRaster(s.workspace) || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelTransform();
     });
     return () => { window.removeEventListener("keydown", h); un(); };
+  }, []);
+
+  // Lazo poligonal: Enter cierra, ⌫ quita el último punto, Esc cancela. Cambiar de herramienta, modo o proyecto lo descarta.
+  const poly = usePolyLasso((x) => x.pts);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!usePolyLasso.getState().pts.length || isTyping(e)) return;
+      if (e.key === "Enter") closePolyLasso(); else if (e.key === "Escape") cancelPolyLasso(); else if (e.key === "Backspace" || e.key === "Delete") dropLastPoint(); else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", h, true);
+    const un = useApp.subscribe((s, prev) => {
+      if (usePolyLasso.getState().pts.length && (s.workspace !== prev.workspace || s.wsUi[s.workspace].tool !== "polyLasso" || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelPolyLasso();
+    });
+    return () => { window.removeEventListener("keydown", h, true); un(); cancelPolyLasso(); };
   }, []);
 
   // Enter / Esc para recorte
@@ -542,6 +560,18 @@ export function CanvasView() {
       const mode = modeFromEvent(e);
       drag.current = { kind: "lasso", pts: [{ x: p.x, y: p.y }], base: mode === "replace" ? null : currentMask(), mode };
       if (mode === "replace") st.setSelection(null);
+    } else if (tool === "polyLasso") {
+      drag.current = null;
+      const first = usePolyLasso.getState().pts[0];
+      if (first && usePolyLasso.getState().pts.length > 2 && Math.hypot(p.x - first.x, p.y - first.y) * view.zoom < (e.pointerType === "mouse" ? 8 : 18)) closePolyLasso();
+      else addPoint({ x: p.x, y: p.y }, modeFromEvent(e));
+    } else if (tool === "quickSelect") {
+      const c = canvas.current; if (!c) return;
+      const rgba = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      const mode = modeFromEvent(e), subtract = mode === "subtract";
+      // Como en Photoshop, cada pincelada nueva suma a lo ya elegido (Alt resta).
+      const base = quickDab(rgba, c.width, c.height, p.x, p.y, currentMask(), subtract);
+      drag.current = { kind: "quick", rgba, base, subtract, last: { x: p.x, y: p.y } };
     } else if (tool === "wand") {
       if (canvas.current) wandSelect(canvas.current, p.x, p.y, modeFromEvent(e));
     } else if (tool === "crop") { drag.current = { kind: "crop", x0: p.x, y0: p.y }; st.setCropRect({ x: p.x, y: p.y, width: 0, height: 0 }); }
@@ -582,15 +612,17 @@ export function CanvasView() {
     } else if (tool === "magicEraser") {
       if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel.", "info"); return; }
       const layer = ensureRaster(); if (layer) magicErase(layer, p.x, p.y);
-    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser") {
+    } else if (tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "bgEraser" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge" || tool === "historyBrush") {
       if (st.editTarget === "mask") { st.toast("Los retoques actúan sobre la imagen, no sobre la máscara.", "info"); return; }
       if ((tool === "clone" || tool === "heal") && e.altKey) { setCloneSource(p.x, p.y); force((n) => n + 1); st.toast("Origen del sello fijado.", "info"); return; }
       const layer = ensureRaster(); if (!layer) return;
       const base = getBitmap(layer.assetId) ?? null;
-      const rs = beginRetouch(tool === "bgEraser" ? "bgerase" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y });
+      const past = tool === "historyBrush" ? historyPast(layer) : undefined;
+      if (past === null) return;
+      const rs = beginRetouch(tool === "historyBrush" ? "history" : tool === "bgEraser" ? "bgerase" : tool === "blurBrush" ? "blur" : tool === "sharpenBrush" ? "sharpen" : tool, base, layer.width, layer.height, layer.x, layer.y, { x: p.x - layer.x, y: p.y - layer.y }, past);
       if (!rs) return;
       paintState.active = true;
-      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "bgEraser" ? "Borrador de fondo" : tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
+      const d: Extract<Drag, { kind: "retouch" }> = { kind: "retouch", s: rs, layerId: layer.id, parentAsset: layer.assetId, label: tool === "bgEraser" ? "Borrador de fondo" : tool === "clone" ? "Sello de clonar" : tool === "heal" ? "Pincel corrector" : tool === "spot" ? "Curación puntual" : tool === "redeye" ? "Ojos rojos" : tool === "smudge" ? "Dedo" : tool === "blurBrush" ? "Desenfocar" : tool === "sharpenBrush" ? "Enfocar" : tool === "sponge" ? "Esponja" : tool === "historyBrush" ? "Pincel de historial" : st.options.dodgeMode === "burn" ? "Quemar" : "Esquivar" };
       drag.current = d;
       const rect = retouchTo(rs, rs.p0, true);
       live.current.set(layer.id, rs.work);
@@ -683,6 +715,10 @@ export function CanvasView() {
         const cr = clampRect(r, st.doc!.width, st.doc!.height);
         st.setSelection(cr.width > 1 && cr.height > 1 ? cr : null);
       } else if (r.width > 1 && r.height > 1) applyShape(d.base, marqueeMask(shape, r, st.doc!.width, st.doc!.height), d.mode);
+    } else if (d.kind === "quick") {
+      if (Math.hypot(p.x - d.last.x, p.y - d.last.y) < Math.max(2, st.options.quickSize / 2)) return;
+      d.last = { x: p.x, y: p.y };
+      d.base = quickDab(d.rgba, st.doc!.width, st.doc!.height, p.x, p.y, d.base, d.subtract);
     } else if (d.kind === "lasso") {
       d.pts.push({ x: p.x, y: p.y }); force((n) => n + 1);
     } else if (d.kind === "crop") {
@@ -842,6 +878,12 @@ export function CanvasView() {
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={() => setCursor(null)}
       onDoubleClick={(e) => {
+        if (tool === "polyLasso") {
+          // El doble clic ya puso dos puntos casi iguales: sobra el segundo.
+          const pts = usePolyLasso.getState().pts, a = pts[pts.length - 1], b = pts[pts.length - 2];
+          if (a && b && Math.hypot(a.x - b.x, a.y - b.y) * view.zoom < 6) dropLastPoint();
+          closePolyLasso(); return;
+        }
         if (tool !== "move") return;
         const p = toDoc(e); const hit = pickLayer(useApp.getState().doc!, p.x, p.y);
         if (!hit || doc.layers.find((l) => l.id === hit)?.kind !== "text") return;
@@ -883,6 +925,13 @@ export function CanvasView() {
             </g>
           )}
           {drag.current?.kind === "lasso" && <polyline points={drag.current.pts.map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />}
+          {poly.length > 0 && (
+            <g data-testid="poly-lasso" pointerEvents="none">
+              <polyline points={[...poly, ...(cursor ? [cursor] : [])].map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />
+              <circle cx={poly[0].x} cy={poly[0].y} r={5 / view.zoom} className="bounds" vectorEffect="non-scaling-stroke" />
+            </g>
+          )}
+          {cursor && tool === "quickSelect" && <circle cx={cursor.x} cy={cursor.y} r={s.options.quickSize / 2} className="ants" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {crop && (
             <g>
               <path fillRule="evenodd" className="crop-dim"

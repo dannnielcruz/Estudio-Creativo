@@ -13,7 +13,7 @@ import { dragBox, fromCenter, snap45 } from "../../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addInteraction, hitTest, moveNode, measureLines, snapBoxEdges, type SnapBox, type SmartSnap, renderLayouts, resizeNode, updateNode, flowEdges, hotspots, startFrame,
-  type LNode, type UiData, type UiNodeType,
+  type LNode, type UiData, type UiNodeType, type UiShapeKind, SHAPE_KINDS, UI_SHAPE_NAMES, defaultShape,
 } from "@estudio/document";
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
@@ -35,7 +35,7 @@ type Drag =
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
   | { kind: "move"; ids: string[]; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; moved: boolean }
   | { kind: "resize"; id: string; handle: Handle; start: { x: number; y: number }; ui0: UiData; layouts0: LNode[]; box0: { x: number; y: number; w: number; h: number }; moved: boolean; ratio: number }
-  | { kind: "create"; type: UiNodeType; start: { x: number; y: number }; container: LNode | null }
+  | { kind: "create"; type: UiNodeType; shape?: UiShapeKind; start: { x: number; y: number }; container: LNode | null }
   | { kind: "marquee"; start: { x: number; y: number } }
   | { kind: "connect"; from: string; node: string };
 
@@ -144,11 +144,12 @@ export function UiCanvas() {
     if (e.button === 1 || isPenBarrel(e) || space.current || tool === "hand") { drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY }; return; }
     if (e.button !== 0) return;
     if (showRulers) { const g = guideDragFromTarget(e.target, p, true, screenTargets(), zoom); if (g) { drag.current = g; return; } }
-    if (mode === "design" && ["frame", "rect", "ellipse", "text"].includes(tool)) {
+    if (mode === "design" && ["frame", "rect", "ellipse", "line", "arrow", "polygon", "star", "text"].includes(tool)) {
       const hit = hitTest(layouts, p.x, p.y, { deep: true });
       const container = hit ? frameAt(layouts, p.x, p.y) : null;
       if (!container && tool !== "frame") { useApp.getState().toast("Dibuja dentro de una pantalla (frame).", "error"); return; }
-      drag.current = { kind: "create", type: tool as UiNodeType, start: p, container }; setRubber({ x: p.x, y: p.y, w: 0, h: 0 }); return;
+      const shape = SHAPE_KINDS.find((k) => k === tool);
+      drag.current = { kind: "create", type: shape ? "rect" : (tool as UiNodeType), shape, start: p, container }; setRubber({ x: p.x, y: p.y, w: 0, h: 0 }); return;
     }
     if (measureMod && sel.length === 1) { useUi.getState().setHover(pick(p, true, false)); return; }
     const id = pick(p, e.ctrlKey || e.metaKey, e.shiftKey);
@@ -260,7 +261,16 @@ export function UiCanvas() {
       const lx = Math.round(x - (c?.ax ?? 0)), ly = Math.round(y - (c?.ay ?? 0));
       const base = d.type === "text" ? { w: click ? 120 : Math.round(w), h: 24, text: "Texto" } : { w: click ? 100 : Math.round(w), h: click ? 100 : Math.round(h) };
       const extra = d.type === "frame" ? { fill: "#ffffff", name: c ? "Frame" : "Frame", clip: false } : d.type === "ellipse" ? { fill: "#d9d9e3" } : d.type === "rect" ? { fill: "#d9d9e3", radius: 0 } : {};
-      const id = createNode(d.type, c?.id && !c.rn.inInstance ? c.id : null, { x: lx, y: ly, ...base, ...extra, ...(d.type === "text" ? { sizeW: click ? "hug" : "fixed" } : {}) });
+      // Línea y flecha: caja fina en el sentido del arrastre; la punta queda donde se soltó.
+      const stroke = d.shape === "line" || d.shape === "arrow";
+      const vertical = stroke && !click && h > w;
+      const shaped = d.shape ? {
+        name: UI_SHAPE_NAMES[d.shape], fill: stroke ? "#3b3f4a" : "#d9d9e3",
+        shape: { ...defaultShape(d.shape), ...(stroke && !click && (vertical ? p.y < d.start.y : p.x < d.start.x) ? { reverse: true } : {}) },
+        ...(stroke ? (vertical ? { w: 32, h: Math.round(h) } : { w: click ? 100 : Math.round(w), h: 32 }) : {}),
+        ...(stroke && !click ? (vertical ? { x: Math.round(d.start.x - 16 - (c?.ax ?? 0)) } : { y: Math.round(d.start.y - 16 - (c?.ay ?? 0)) }) : {}),
+      } : {};
+      const id = createNode(d.type, c?.id && !c.rn.inInstance ? c.id : null, { x: lx, y: ly, ...base, ...extra, ...(d.type === "text" ? { sizeW: click ? "hug" : "fixed" } : {}), ...shaped });
       setSel([id]); useUi.getState().setTool("move"); if (d.type === "text") setTimeout(() => useUi.getState().setEditing(id), 30);
     } else if (d.kind === "connect") {
       setLink(null); const hit = hitTest(layouts, p.x, p.y, { deep: false }); const target = hit ? pathTo(layouts, hit.id)[0]?.id : null;

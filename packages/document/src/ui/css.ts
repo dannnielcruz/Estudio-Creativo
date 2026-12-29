@@ -1,3 +1,4 @@
+import { shapePoints } from "./shape";
 import { fmt } from "../path";
 import { isGradient, paintFallbackColor } from "../vector";
 import type { Paint } from "../types";
@@ -97,7 +98,11 @@ export function cssDecls(l: LNode, parent: LNode | null): CssDecl[] {
     if (n.type === "image") d.push(["object-fit", n.fit === "fill" ? "fill" : n.fit]);
   }
   if (n.stroke && n.strokeWidth > 0 && !isGradient(n.stroke)) d.push(["border", `${px(n.strokeWidth)} solid ${n.stroke}`]);
-  if (n.type === "ellipse") d.push(["border-radius", "50%"]); else if (n.radius) d.push(["border-radius", px(n.radius)]);
+  if (n.type === "rect" && n.shape) {
+    // En CSS la forma se recorta; el borde no sigue el contorno (en SVG sí).
+    const pct = (v: number, total: number) => `${fmt(Math.round((v / Math.max(1, total)) * 10000) / 100)}%`;
+    d.push(["clip-path", `polygon(${shapePoints(n.shape, l.w, l.h).map(([x, y]) => `${pct(x, l.w)} ${pct(y, l.h)}`).join(", ")})`]);
+  } else if (n.type === "ellipse") d.push(["border-radius", "50%"]); else if (n.corners) d.push(["border-radius", n.corners.map(px).join(" ")]); else if (n.radius) d.push(["border-radius", px(n.radius)]);
   d.push(...effectsCss(n.effects));
   if (n.opacity < 1) d.push(["opacity", fmt(Math.round(n.opacity * 100) / 100)]);
   if (n.clip) d.push(["overflow", "hidden"]);

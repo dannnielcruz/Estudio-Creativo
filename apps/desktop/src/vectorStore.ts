@@ -16,7 +16,9 @@ interface VectorState {
   shape: VectorShape;
   shapeOpts: ShapeOptions;
   style: NewStyle;
-  alignTo: "selection" | "artboard";
+  alignTo: "selection" | "key" | "artboard";
+  /** Objeto clave: los demás se alinean o reparten respecto a él (null = el último elegido). */
+  keyId: string | null;
   /** trazado que se está dibujando con la pluma (coordenadas de documento) */
   draft: Anchor[] | null;
   setSel(ids: string[]): void;
@@ -25,14 +27,16 @@ interface VectorState {
   setShape(s: VectorShape): void;
   setShapeOpts(o: Partial<ShapeOptions>): void;
   setStyle(s: Partial<NewStyle>): void;
-  setAlignTo(a: "selection" | "artboard"): void;
+  setAlignTo(a: "selection" | "key" | "artboard"): void;
+  setKey(id: string | null): void;
   setDraft(d: Anchor[] | null): void;
 }
 
 export const useVector = create<VectorState>((set, get) => ({
   sel: [], nodes: [], artboardId: null, shape: "rect", shapeOpts: defaultShapeOptions(),
-  style: { fill: "#6d5efc", stroke: "#111111", strokeWidth: 0 }, alignTo: "selection", draft: null,
-  setSel: (sel) => set({ sel, nodes: [] }),
+  style: { fill: "#6d5efc", stroke: "#111111", strokeWidth: 0 }, alignTo: "selection", keyId: null, draft: null,
+  setSel: (sel) => set((s) => ({ sel, nodes: [], keyId: s.keyId && sel.includes(s.keyId) ? s.keyId : null })),
+  setKey: (keyId) => set({ keyId }),
   setNodes: (nodes) => set({ nodes }),
   setArtboard: (artboardId) => set({ artboardId }),
   setShape: (shape) => set({ shape }),

@@ -1,4 +1,5 @@
 import { newUiNode } from "./model";
+import { SHAPE_KINDS } from "./shape";
 import { DEFAULT_MODE } from "./modes";
 import type { UiData, UiMode } from "./types";
 
@@ -24,6 +25,11 @@ export function normalizeUi(raw: any): UiData {
     for (const m of modes.slice(1)) if (c.modes && typeof c.modes === "object" && c.modes[m.id] !== undefined) per[m.id] = c.modes[m.id];
     const { modes: _m, ...rest } = c; void _m;
     colors[cid] = { ...rest, ...(Object.keys(per).length ? { modes: per } : {}) };
+  }
+  for (const n of Object.values(nodes)) {
+    // Archivos editados a mano: unas esquinas o una forma sin sentido se ignoran.
+    if (n.corners !== undefined && !(Array.isArray(n.corners) && n.corners.length === 4 && n.corners.every((r) => typeof r === "number" && r >= 0))) delete n.corners;
+    if (n.shape !== undefined && !SHAPE_KINDS.includes(n.shape?.kind)) delete n.shape;
   }
   for (const n of Object.values(nodes)) if (n.mode !== undefined && !modes.some((m) => m.id === n.mode)) delete n.mode;
   return {

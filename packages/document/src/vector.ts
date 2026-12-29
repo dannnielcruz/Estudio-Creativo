@@ -153,10 +153,13 @@ export function alignLayers(doc: StudioDocument, ids: string[], mode: AlignMode,
   return moveBy(doc, deltas);
 }
 
-/** Reparte espacios iguales entre los elementos (mínimo 3). */
-export function distributeLayers(doc: StudioDocument, ids: string[], mode: DistributeMode): StudioDocument {
+/**
+ * Reparte espacios iguales entre los elementos (mínimo 3). Con `exact`, deja justo `exact.gap` px entre cada par
+ * (bastan 2) y no mueve `exact.anchor` (o el primero).
+ */
+export function distributeLayers(doc: StudioDocument, ids: string[], mode: DistributeMode, exact?: { gap: number; anchor?: string | null }): StudioDocument {
   const items = doc.layers.filter((l) => ids.includes(l.id));
-  if (items.length < 3) return doc;
+  if (items.length < (exact ? 2 : 3)) return doc;
   const horiz = mode === "horizontal";
   const boxes = items.map((l) => ({ id: l.id, b: boxOfLayer(l) }))
     .sort((p, q) => (horiz ? p.b.x - q.b.x : p.b.y - q.b.y));
@@ -164,7 +167,7 @@ export function distributeLayers(doc: StudioDocument, ids: string[], mode: Distr
   const start = (b: Box) => (horiz ? b.x : b.y);
   const first = boxes[0].b, last = boxes[boxes.length - 1].b;
   const total = start(last) + size(last) - start(first);
-  const gap = (total - boxes.reduce((s, p) => s + size(p.b), 0)) / (boxes.length - 1);
+  const gap = exact ? exact.gap : (total - boxes.reduce((s, p) => s + size(p.b), 0)) / (boxes.length - 1);
   const deltas = new Map<string, { dx: number; dy: number }>();
   let pos = start(first);
   for (const p of boxes) {
@@ -172,6 +175,8 @@ export function distributeLayers(doc: StudioDocument, ids: string[], mode: Distr
     deltas.set(p.id, horiz ? { dx: d, dy: 0 } : { dx: 0, dy: d });
     pos += size(p.b) + gap;
   }
+  const held = exact?.anchor ? deltas.get(exact.anchor) : undefined;
+  if (held) { const { dx, dy } = held; for (const [id, d] of deltas) deltas.set(id, { dx: d.dx - dx, dy: d.dy - dy }); }
   return moveBy(doc, deltas);
 }
 

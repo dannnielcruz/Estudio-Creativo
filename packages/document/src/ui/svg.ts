@@ -1,3 +1,4 @@
+import { cornerRadii, roundRectD, shapePoints } from "./shape";
 import { fmt } from "../path";
 import { paintFallbackColor } from "../vector";
 import { paintDef } from "../paintsvg";
@@ -76,24 +77,29 @@ function renderNode(l: LNode, ctx: Ctx, absolute: boolean): string {
   const stroke = n.stroke && n.strokeWidth > 0 ? ` stroke="${paint(n.stroke, l.w, l.h, ctx)}" stroke-width="${fmt(n.strokeWidth)}"` : "";
   const r = Math.min(n.radius, Math.min(l.w, l.h) / 2);
   let inner = "";
-  if (n.type === "text") inner = textMarkup(l);
+  /** Rectángulo de la caja con el radio (o los radios) del nodo. */
+  const box = (extra: string) => n.corners
+    ? `<path d="${roundRectD(l.w, l.h, cornerRadii(n, l.w, l.h))}"${extra}/>`
+    : `<rect width="${fmt(l.w)}" height="${fmt(l.h)}"${r ? ` rx="${fmt(r)}"` : ""}${extra}/>`;
+  if (n.type === "rect" && n.shape) inner = `<polygon points="${shapePoints(n.shape, l.w, l.h).map(([px, py]) => `${fmt(px)},${fmt(py)}`).join(" ")}" fill="${paint(n.fill, l.w, l.h, ctx)}"${stroke}/>`;
+  else if (n.type === "text") inner = textMarkup(l);
   else if (n.type === "ellipse") inner = `<ellipse cx="${fmt(l.w / 2)}" cy="${fmt(l.h / 2)}" rx="${fmt(l.w / 2)}" ry="${fmt(l.h / 2)}" fill="${paint(n.fill, l.w, l.h, ctx)}"${stroke}/>`;
   else if (n.type === "image") {
     const src = n.assetId ? ctx.opts.assets?.[n.assetId]?.src : undefined;
     const par = n.fit === "contain" ? "xMidYMid meet" : n.fit === "fill" ? "none" : "xMidYMid slice";
     const cid = `${ctx.opts.idPrefix ?? "u"}c${++ctx.n}`;
-    ctx.defs.push(`<clipPath id="${cid}"><rect width="${fmt(l.w)}" height="${fmt(l.h)}" rx="${fmt(r)}"/></clipPath>`);
-    inner = (n.fill ? `<rect width="${fmt(l.w)}" height="${fmt(l.h)}" rx="${fmt(r)}" fill="${paint(n.fill, l.w, l.h, ctx)}"/>` : "")
-      + (src ? `<image href="${esc(src)}" width="${fmt(l.w)}" height="${fmt(l.h)}" preserveAspectRatio="${par}" clip-path="url(#${cid})"/>` : `<rect width="${fmt(l.w)}" height="${fmt(l.h)}" rx="${fmt(r)}" fill="#e3e6ee"/>`)
-      + (stroke ? `<rect width="${fmt(l.w)}" height="${fmt(l.h)}" rx="${fmt(r)}" fill="none"${stroke}/>` : "");
+    ctx.defs.push(`<clipPath id="${cid}">${box("")}</clipPath>`);
+    inner = (n.fill ? box(` fill="${paint(n.fill, l.w, l.h, ctx)}"`) : "")
+      + (src ? `<image href="${esc(src)}" width="${fmt(l.w)}" height="${fmt(l.h)}" preserveAspectRatio="${par}" clip-path="url(#${cid})"/>` : box(` fill="#e3e6ee"`))
+      + (stroke ? box(` fill="none"${stroke}`) : "");
   } else {
     // rect y frame
-    inner = `<rect width="${fmt(l.w)}" height="${fmt(l.h)}"${r ? ` rx="${fmt(r)}"` : ""} fill="${paint(n.fill, l.w, l.h, ctx)}"${stroke}/>`;
+    inner = box(` fill="${paint(n.fill, l.w, l.h, ctx)}"${stroke}`);
     if (n.type === "frame") {
       let kids = l.children.map((c) => renderNode(c, ctx, false)).join("");
       if (n.clip && kids) {
         const cid = `${ctx.opts.idPrefix ?? "u"}c${++ctx.n}`;
-        ctx.defs.push(`<clipPath id="${cid}"><rect width="${fmt(l.w)}" height="${fmt(l.h)}"${r ? ` rx="${fmt(r)}"` : ""}/></clipPath>`);
+        ctx.defs.push(`<clipPath id="${cid}">${box("")}</clipPath>`);
         kids = `<g clip-path="url(#${cid})">${kids}</g>`;
       }
       let grids = "";

@@ -4,7 +4,7 @@ import { WORKSPACES } from "../workspaces";
 import { useApp } from "../store";
 import { usePalette } from "../search/paletteStore";
 import { usePhotoDialog } from "../photoOps";
-import { toggleClip } from "../maskOps";
+import { openLevels, toggleClip } from "../maskOps";
 import { useUi } from "../uiStore";
 import { viewCommand } from "../viewBus";
 import { useVideo } from "../video/videoStore";
@@ -69,7 +69,11 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Color y pincel", label: "Pincel más pequeño / más grande", keys: "[ / ]" },
   { ws: "foto", group: "Capas", label: "Recortar a la capa inferior / liberar", keys: "mod+alt+g", run: () => { if (app().activeLayerId) toggleClip(); } },
   { ws: "foto", group: "Herramientas", label: "Alternar borrador, borrador de fondo y mágico", keys: "shift+e" },
+  { ws: "foto", group: "Herramientas", label: "Lazo poligonal (Enter cierra, ⌫ quita el último punto, Esc cancela)", keys: "shift+l" },
+  { ws: "foto", group: "Herramientas", label: "Selección rápida (Alt resta)", keys: "shift+w" },
+  { ws: "foto", group: "Herramientas", label: "Alternar desenfocar, enfocar, esponja y dedo", keys: "shift+r" },
   { ws: "foto", group: "Imagen", label: "Transformación libre", keys: "mod+t", run: () => { if (app().doc) beginTransform(); } },
+  { ws: "foto", group: "Imagen", label: "Niveles (capa de ajuste)", keys: "mod+l", run: () => { if (app().doc) openLevels(); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de imagen", keys: "mod+alt+i", run: () => { if (app().doc) usePhotoDialog.getState().open("imageSize"); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de lienzo", keys: "mod+alt+c", run: () => { if (app().doc) usePhotoDialog.getState().open("canvasSize"); } },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
@@ -138,10 +142,11 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "motion", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
 
   // ---- UI / Web (Figma) ----
-  ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["L", "Línea"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
   { ws: "ui", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "ui", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
   { ws: "ui", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
+  { ws: "ui", group: "Objetos", label: "Flecha", keys: "shift+l" },
   { ws: "ui", group: "Objetos", label: "Auto layout", keys: "shift+a" },
   { ws: "ui", group: "Objetos", label: "Crear componente", keys: "mod+alt+k" },
   { ws: "ui", group: "Objetos", label: "Editar el texto seleccionado", keys: "enter" },

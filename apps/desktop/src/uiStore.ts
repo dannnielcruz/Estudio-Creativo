@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 export type UiMode = "design" | "prototype" | "inspect";
-export type UiTool = "move" | "frame" | "rect" | "ellipse" | "text" | "hand";
+export type UiTool = "move" | "frame" | "rect" | "ellipse" | "line" | "arrow" | "polygon" | "star" | "text" | "hand";
 
 interface UiState {
   mode: UiMode;

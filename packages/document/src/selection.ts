@@ -146,3 +146,50 @@ export function featherMask(m: Mask, radius: number, W: number, H: number): Mask
   for (let i = 0; i < data.length; i++) data[i] = Math.round(src[i]);
   return trimMask({ x: x0, y: y0, width: w, height: h, data });
 }
+
+/**
+ * Selección rápida (una pincelada): toma los colores que hay bajo el pincel y se extiende por los píxeles vecinos
+ * de esos mismos colores, hasta los bordes. Cada toque alcanza hasta un cuarto del documento: arrastrando se amplía.
+ */
+export function quickMask(rgba: Uint8ClampedArray, W: number, H: number, cx: number, cy: number, radius: number, tolerance: number): Mask {
+  const r = Math.max(1, radius), reach = Math.round(Math.max(r * 10, Math.max(W, H) / 4));
+  const wx0 = Math.max(0, Math.floor(cx - reach)), wy0 = Math.max(0, Math.floor(cy - reach));
+  const wx1 = Math.min(W, Math.ceil(cx + reach)), wy1 = Math.min(H, Math.ceil(cy + reach));
+  const w = wx1 - wx0, h = wy1 - wy0;
+  if (w <= 0 || h <= 0) return empty();
+  // Colores de la muestra en 16 niveles por canal (más la transparencia como color aparte).
+  const key = (i: number) => (rgba[i + 3] < 8 ? 4096 : ((rgba[i] >> 4) << 8) | ((rgba[i + 1] >> 4) << 4) | (rgba[i + 2] >> 4));
+  const counts = new Map<number, number>(); const seeds: number[] = [];
+  for (let y = Math.max(wy0, Math.floor(cy - r)); y < Math.min(wy1, Math.ceil(cy + r)); y++)
+    for (let x = Math.max(wx0, Math.floor(cx - r)); x < Math.min(wx1, Math.ceil(cx + r)); x++) {
+      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r) continue;
+      const k = key((y * W + x) * 4); counts.set(k, (counts.get(k) ?? 0) + 1); seeds.push((y - wy0) * w + (x - wx0));
+    }
+  if (!seeds.length) return empty();
+  // Los colores casi ausentes en la muestra (un borde que apenas se rozó) no arrastran la selección.
+  const min = Math.max(1, seeds.length * 0.04); const main = [...counts].filter(([, n]) => n >= min).map(([k]) => k);
+  const allowed = new Uint8Array(4097); const d = Math.ceil(tolerance / 16);
+  for (const k of main) {
+    if (k === 4096) { allowed[k] = 1; continue; }
+    const R = k >> 8, G = (k >> 4) & 15, B = k & 15;
+    for (let a = Math.max(0, R - d); a <= Math.min(15, R + d); a++)
+      for (let b = Math.max(0, G - d); b <= Math.min(15, G + d); b++)
+        for (let c = Math.max(0, B - d); c <= Math.min(15, B + d); c++) allowed[(a << 8) | (b << 4) | c] = 1;
+  }
+  const data = new Uint8ClampedArray(w * h); const stack: number[] = [];
+  const visit = (p: number) => {
+    if (data[p]) return;
+    const x = p % w, y = (p - x) / w;
+    if (!allowed[key(((y + wy0) * W + x + wx0) * 4)]) return;
+    data[p] = 255; stack.push(p);
+  };
+  for (const p of seeds) visit(p);
+  while (stack.length) {
+    const p = stack.pop()!; const x = p % w;
+    if (x > 0) visit(p - 1);
+    if (x < w - 1) visit(p + 1);
+    if (p >= w) visit(p - w);
+    if (p < w * (h - 1)) visit(p + w);
+  }
+  return trimMask({ x: wx0, y: wy0, width: w, height: h, data });
+}

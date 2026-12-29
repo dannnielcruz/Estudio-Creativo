@@ -11,7 +11,7 @@ Matriz función por función contra todo el software comparable, no solo Adobe:
 - **Motion:** After Effects, Apple Motion, Rive, Lottie/Jitter.
 - **Color/paletas:** Coolors, Adobe Color.
 
-Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo lo marcado). Código revisado en `main` (`.estudio` v30; sincronizada con el código el 2026-12-19) con búsquedas en el código; lo que figura ❌ no aparece implementado.
+Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo lo marcado). Código revisado en `main` (`.estudio` v30; sección de Foto revisada el 2026-12-29) con búsquedas en el código; lo que figura ❌ no aparece implementado.
 
 **Leyenda:** ✅ hecho · 🟡 parcial · ❌ falta · ⛔ no se hará (motivo). **Apps** = cuántas de las comparables lo tienen (cuenta de unas 6 por espacio, más = más esperado). **P** = prioridad por uso real: A (lo esperan todos), B (frecuente), C (nicho). **Bloque** = en cuál se construye en esta tanda (ver al final).
 
@@ -20,8 +20,8 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Función                                                                                                            | Apps | Estado                                                                                     | P   | Bloque   |
 | ------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------ | --- | -------- |
 | Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes     | 7    | ✅                                                                                         | A   |          |
-| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅                                                                                         | A   |          |
-| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅                                                                                         | A   |          |
+| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅ más lazo poligonal y selección rápida                                                   | A   |          |
+| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅ más desenfocar, enfocar y esponja                                                       | A   |          |
 | Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                                         | A   |          |
 | Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                                         | A   |          |
 | Historial de deshacer con salto                                                                                    | 6    | ✅                                                                                         | A   |          |
@@ -44,25 +44,19 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Lienzo infinito y rotación de vista                                                                                | 3    | ❌                                                                                         | C   |          |
 | 3D, vídeo en Photoshop, plugins de terceros                                                                        | 2    | ⛔ fuera de alcance                                                                        | C   |          |
 
-## Foto: lo que aún falta frente a Photoshop (priorizado, 2026-12-19)
+## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-29)
 
-Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con cuadro, transformación libre en texto, imán al borde y opacidad más visible (ADR 0038). Lo que sigue sin existir en el código, de más a menos importante para el uso real:
+Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y perspectiva, canales y selecciones guardadas, punta, dispersión y textura de pincel, simetría, lazo poligonal, selección rápida, desenfocar, enfocar, esponja y pincel de historial. Sigue sin existir, de más a menos importante:
 
-1. ~~Grupos de capas~~ ✅ hechos (ADR 0039).
-2. **Selección de sujeto / «Seleccionar y enmascarar»** (refinar borde, pelo) y herramienta de **selección rápida** — A.
-3. **Licuar** (empujar, hinchar, contraer, remolino) — B.
-4. **Transformar: sesgar, distorsionar, perspectiva y deformar con malla** (hoy solo escala y giro) — B.
-5. **Pincel de historial / borrador de historial** y **pincel mezclador** — B.
-6. **Pincel: forma, dispersión, textura y simetría**; **patrones** (definir, relleno con patrón, sello de patrón) — B.
-7. **Lazo poligonal y magnético**, marco de una fila o columna — B.
-8. **Canales** (R, G, B, alfa) y **selecciones guardadas**; **trazados/pluma en Foto** convertibles en selección — B.
-9. **Parche y «mover según contenido»**; relleno según contenido solo vía IA con llave propia — B.
-10. **Ajustes que faltan como capa de ajuste**: mapa de degradado, color selectivo (HSL por banda existe en Revelado), reemplazar color, igualar color, sombras/luces, tono automático — B.
-11. **Herramientas de dedo auxiliares**: desenfocar, enfocar y esponja (saturar/desaturar) — C.
-12. **Texto**: viñetas, estilos de párrafo y de carácter, deformar texto, OpenType — C.
-13. **Recortar en perspectiva**, regla y notas, segmentos (slices) — C.
-14. **Acciones/lotes**, rotación de vista, lienzo infinito — C.
-15. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
+1. Ajustes como capa: niveles con automático, mapa de degradado, color selectivo y reemplazar color ya están.
+2. **Parche** y «mover según contenido»; relleno según contenido solo vía IA con llave propia — B.
+3. Pincel de historial: ya está (⇧Y); el pincel mezclador llega con la acuarela y el óleo.
+4. **Patrones** (definir, rellenar, sello de patrón) — B. El filtro mosaico es «Pixelar».
+5. **Lazo magnético**, marco de una fila o columna, gama de colores y máscara rápida — C.
+6. **Deformar con malla**, recortar en perspectiva, notas y segmentos — C.
+7. **Texto**: viñetas, estilos de carácter, deformar texto, OpenType — C.
+8. Lienzo infinito y lotes sobre archivos — C.
+9. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 
 ## Revelado (Lightroom, Capture One, Darktable)
 
@@ -97,10 +91,10 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 | Lápiz/dibujo libre con suavizado                                                                                                      | 5    | ✅ herramienta Lápiz (N)                                                    | A   | V2     |
 | Degradado cónico/angular y de forma libre                                                                                             | 4    | ✅ lineal, radial y cónico (ADR 0043)                                       | B   | V2     |
 | Patrones de relleno y pinceles de arte/de dispersión                                                                                  | 5    | ✅ patrones (ADR 0043) y pinceles de arte/dispersión (ADR 0045)             | B   | V2     |
-| Mezcla de objetos (blend)                                                                                                             | 3    | ❌                                                                          | C   | V2     |
+| Mezcla de objetos (blend)                                                                                                             | 3    | ✅ pasos intermedios de forma, color y posición (no queda «viva»)           | C   | V2     |
 | Deformaciones de envoltura y sobres                                                                                                   | 3    | ❌                                                                          | C   |        |
 | Símbolos/instancias en Vector (editar uno cambia todos)                                                                               | 4    | ✅ símbolos con instancias que se actualizan juntas (ADR 0052)              | B   | V3     |
-| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 alinear básico                                                           | A   | V3     |
+| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 objeto clave y espacio exacto ✅; guías inteligentes solo como imán      | A   | V3     |
 | Mallas de degradado                                                                                                                   | 2    | ❌                                                                          | C   |        |
 | Importar PDF/AI/EPS, exportar PDF vectorial                                                                                           | 5    | 🟡 SVG y PDF vectorial de salida (con texto real) ✅; falta importar PDF/AI | B   | V3     |
 | Pintura interactiva (Live Paint)                                                                                                      | 2    | ❌                                                                          | C   |        |
@@ -122,21 +116,22 @@ Se añadieron el borrador de fondo y el mágico, texto escrito en el lienzo con 
 
 ## UI/Web (Figma, Sketch, XD, Penpot, Framer, Webflow)
 
-| Función                                                                                                                                               | Apps | Estado                                                                   | P   | Bloque |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------ | --- | ------ |
-| Marcos, auto-layout con wrap, restricciones, cuadrículas, componentes con variantes, estilos, variables y modos, prototipos, inspección CSS, exportar | 6    | ✅                                                                       | A   |        |
-| Guías inteligentes y medidas al mantener Alt                                                                                                          | 5    | ✅ imán (#74) y medidas con Alt                                          | A   | U1     |
-| Propiedades de componente (booleanas, texto, intercambio de instancia)                                                                                | 4    | ✅ bool/texto/intercambio (ADR 0031)                                     | A   | U2     |
-| Animación inteligente entre marcos (Smart Animate)                                                                                                    | 4    | ✅ Smart Animate por nombre de capa (ADR 0051)                           | B   | U2     |
-| Cuadrícula CSS (Grid) además de flex                                                                                                                  | 3    | ✅ columnas iguales con colSpan (ADR 0051)                               | B   | U3     |
-| Puntos de interrupción responsivos y vista por breakpoint                                                                                             | 3    | ✅ pantallas variantes por ancho (@media al exportar)                    | B   | U3     |
-| Exportar a HTML/CSS (sitio estático)                                                                                                                  | 3    | ✅ página HTML y sitio estático .zip con enlaces del prototipo           | B   | U3     |
-| Comentarios y revisión                                                                                                                                | 4    | ❌ (proyecto de una sola persona; se difiere a cuando haya colaboración) | C   |        |
-| Pizarra tipo FigJam                                                                                                                                   | 2    | ❌                                                                       | C   |        |
-| Bibliotecas compartidas entre proyectos                                                                                                               | 4    | ✅ archivo .estudio-lib: publicar, importar y actualizar                 | B   | U2     |
-| Plugins/API de extensiones                                                                                                                            | 4    | ⛔ requiere plataforma pública                                           | C   |        |
-| Colaboración en tiempo real                                                                                                                           | 5    | ⛔ requiere servidor; app local por diseño                               | B   |        |
-| CMS y hosting de sitios (Webflow/Framer)                                                                                                              | 2    | ⛔ requiere servicios de pago                                            | C   |        |
+| Función                                                                                                                                               | Apps | Estado                                                                                                                 | P   | Bloque |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------- | --- | ------ |
+| Marcos, auto-layout con wrap, restricciones, cuadrículas, componentes con variantes, estilos, variables y modos, prototipos, inspección CSS, exportar | 6    | ✅                                                                                                                     | A   |        |
+| Línea, flecha, polígono, estrella y radio por esquina                                                                                                 | 5    | ✅ (en CSS las formas se recortan y el borde no sigue el contorno; la línea y la flecha son horizontales o verticales) | A   |        |
+| Guías inteligentes y medidas al mantener Alt                                                                                                          | 5    | ✅ imán (#74) y medidas con Alt                                                                                        | A   | U1     |
+| Propiedades de componente (booleanas, texto, intercambio de instancia)                                                                                | 4    | ✅ bool/texto/intercambio (ADR 0031)                                                                                   | A   | U2     |
+| Animación inteligente entre marcos (Smart Animate)                                                                                                    | 4    | ✅ Smart Animate por nombre de capa (ADR 0051)                                                                         | B   | U2     |
+| Cuadrícula CSS (Grid) además de flex                                                                                                                  | 3    | ✅ columnas iguales con colSpan (ADR 0051)                                                                             | B   | U3     |
+| Puntos de interrupción responsivos y vista por breakpoint                                                                                             | 3    | ✅ pantallas variantes por ancho (@media al exportar)                                                                  | B   | U3     |
+| Exportar a HTML/CSS (sitio estático)                                                                                                                  | 3    | ✅ página HTML y sitio estático .zip con enlaces del prototipo                                                         | B   | U3     |
+| Comentarios y revisión                                                                                                                                | 4    | ❌ (proyecto de una sola persona; se difiere a cuando haya colaboración)                                               | C   |        |
+| Pizarra tipo FigJam                                                                                                                                   | 2    | ❌                                                                                                                     | C   |        |
+| Bibliotecas compartidas entre proyectos                                                                                                               | 4    | ✅ archivo .estudio-lib: publicar, importar y actualizar                                                               | B   | U2     |
+| Plugins/API de extensiones                                                                                                                            | 4    | ⛔ requiere plataforma pública                                                                                         | C   |        |
+| Colaboración en tiempo real                                                                                                                           | 5    | ⛔ requiere servidor; app local por diseño                                                                             | B   |        |
+| CMS y hosting de sitios (Webflow/Framer)                                                                                                              | 2    | ⛔ requiere servicios de pago                                                                                          | C   |        |
 
 ## Video (Premiere, Final Cut, Resolve, CapCut)
 

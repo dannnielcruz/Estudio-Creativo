@@ -1,6 +1,7 @@
+import { ColorControl } from "../color";
 import { useEffect, useRef, useState } from "react";
 import {
-  BUILTIN_PRESETS, HSL_BANDS, RANGES, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
+  BUILTIN_PRESETS, HSL_BANDS, RANGES, cleanLevels, identityLevels, type Levels, SELECTIVE_RANGES, cleanSelective, type SelectiveRange, type ReplaceColor, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
   moveCurvePoint, removeCurvePoint, suggestLens, setAdjustment, setHsl, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
   type Adjustments, type CurveChannel, type CurvePoint, type DevelopPreset, type Histogram, type NumericAdjustment, type RasterLayer,
 } from "@estudio/document";
@@ -244,6 +245,8 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
         <AdjSlider k="saturation" label="Saturación" {...sp} track="linear-gradient(90deg,#9ca3af,#a855f7,#f43f5e)" />
       </Section>
       <Section title="Ajustes locales"><LocalPanel layer={layer} /></Section>
+      <Section title="Niveles y degradado"><LevelsPanel {...sp} /></Section>
+      <Section title="Color selectivo y reemplazar"><ColorOpsPanel {...sp} /></Section>
       <Section title="Curvas"><CurveEditor {...sp} /></Section>
       <Section title="Mezclador de color"><HslPanel {...sp} /></Section>
       <Section title="Detalle">
@@ -276,5 +279,74 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
       </Section>
       <HistoryPanel />
     </aside>
+  );
+}
+
+const INKS = ["Cian", "Magenta", "Amarillo", "Negro"];
+const INK_TRACK = ["linear-gradient(90deg,#ef4444,#e5e7eb,#06b6d4)", "linear-gradient(90deg,#22c55e,#e5e7eb,#ec4899)", "linear-gradient(90deg,#3b82f6,#e5e7eb,#eab308)", "linear-gradient(90deg,#fff,#888,#000)"];
+
+/** Color selectivo y Reemplazar color (como en Photoshop). */
+export function ColorOpsPanel({ adj, set, done }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"] }) {
+  const [range, setRange] = useState<SelectiveRange>("reds");
+  const sel = adj.selective, inks = sel?.ranges[range] ?? [0, 0, 0, 0];
+  const ink = (i: number, v: number) => {
+    const next = [...inks] as [number, number, number, number]; next[i] = v;
+    set({ ...adj, selective: cleanSelective({ ...sel, ranges: { ...sel?.ranges, [range]: next } }) }, true, "Color selectivo");
+  };
+  const rep = adj.replaceColor;
+  const change = (p: Partial<ReplaceColor>, live = true) => set({ ...adj, replaceColor: { ...rep!, ...p } }, live, "Reemplazar color");
+  return (
+    <>
+      <div data-testid="selective-panel">
+        <label className="opt">Color selectivo <select data-testid="selective-range" aria-label="Gama de color" value={range} onChange={(e) => setRange(e.target.value as SelectiveRange)}>
+          {SELECTIVE_RANGES.map((x) => <option key={x.id} value={x.id}>{x.label}{sel?.ranges[x.id] ? " •" : ""}</option>)}
+        </select></label>
+        {INKS.map((label, i) => <Slider key={label} id={`selective-${i}`} label={label} value={inks[i]} min={-100} max={100} track={INK_TRACK[i]} onChange={(v) => ink(i, v)} onDone={() => done("Color selectivo")} />)}
+        <label className="opt"><input type="checkbox" data-testid="selective-absolute" checked={!!sel?.absolute} onChange={(e) => set({ ...adj, selective: cleanSelective({ ranges: sel?.ranges ?? {}, absolute: e.target.checked }) }, false, "Color selectivo")} /> Absoluto</label>
+      </div>
+      <div data-testid="replace-panel">
+        <label className="opt"><input type="checkbox" data-testid="replace-color" checked={!!rep} onChange={(e) => set({ ...adj, replaceColor: e.target.checked ? { from: "#d33a2c", fuzziness: 60, h: 0, s: 0, l: 0 } : undefined }, false, "Reemplazar color")} /> Reemplazar color</label>
+        {rep && <>
+          <div className="row">
+            <ColorControl label="Color a reemplazar" className="swatch-btn" testid="replace-from" value={rep.from} onChange={(c) => change({ from: c })}><i style={{ background: rep.from, display: "block", width: "100%", height: "100%", borderRadius: "50%" }} /></ColorControl>
+          </div>
+          <Slider id="replace-fuzziness" label="Tolerancia" value={rep.fuzziness} min={1} max={200} reset={60} onChange={(v) => change({ fuzziness: v })} onDone={() => done("Reemplazar color")} />
+          <Slider id="replace-h" label="Tono nuevo" value={rep.h} min={-180} max={180} onChange={(v) => change({ h: v })} onDone={() => done("Reemplazar color")} />
+          <Slider id="replace-s" label="Saturación nueva" value={rep.s} min={-100} max={100} onChange={(v) => change({ s: v })} onDone={() => done("Reemplazar color")} />
+          <Slider id="replace-l" label="Luminosidad nueva" value={rep.l} min={-100} max={100} onChange={(v) => change({ l: v })} onDone={() => done("Reemplazar color")} />
+        </>}
+      </div>
+    </>
+  );
+}
+
+/** Niveles (como en Photoshop) y mapa de degradado, para una capa de ajuste o la foto en Revelado. */
+export function LevelsPanel({ adj, set, done, auto }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"]; auto?(): Levels | undefined }) {
+  const l = adj.levels ?? identityLevels();
+  const change = (p: Partial<Levels>) => set({ ...adj, levels: cleanLevels({ ...l, ...p }) }, true, "Niveles");
+  const sl = (k: keyof Levels, label: string, min: number, max: number, reset: number, step = 1, digits = 0) => (
+    <Slider id={`levels-${k}`} label={label} value={l[k]} min={min} max={max} step={step} digits={digits} reset={reset} onChange={(v) => change({ [k]: v })} onDone={() => done("Niveles")} />
+  );
+  const map = adj.gradientMap;
+  return (
+    <div data-testid="levels-panel">
+      {sl("black", "Negro de entrada", 0, 253, 0)}
+      {sl("gamma", "Medios tonos", 0.1, 3, 1, 0.01, 2)}
+      {sl("white", "Blanco de entrada", 2, 255, 255)}
+      {sl("outBlack", "Negro de salida", 0, 255, 0)}
+      {sl("outWhite", "Blanco de salida", 0, 255, 255)}
+      <div className="btn-row">
+        {auto && <button className="btn sm" data-testid="levels-auto" onClick={() => { const v = auto(); set({ ...adj, levels: cleanLevels(v) }, false, "Niveles automáticos"); }}>Automático</button>}
+        <button className="btn sm" disabled={!adj.levels} onClick={() => set({ ...adj, levels: undefined }, false, "Niveles")}>Restablecer</button>
+      </div>
+      <label className="opt"><input type="checkbox" data-testid="gradient-map" checked={!!map} onChange={(e) => set({ ...adj, gradientMap: e.target.checked ? { from: "#1b1140", to: "#ffd8a8" } : undefined }, false, "Mapa de degradado")} /> Mapa de degradado</label>
+      {map && (
+        <div className="row">
+          {(["from", "to"] as const).map((k) => (
+            <ColorControl key={k} label={k === "from" ? "Color de las sombras" : "Color de las luces"} className="swatch-btn" testid={`gmap-${k}`} value={map[k]} onChange={(c) => set({ ...adj, gradientMap: { ...map, [k]: c } }, true, "Mapa de degradado")}><i style={{ background: map[k], display: "block", width: "100%", height: "100%", borderRadius: "50%" }} /></ColorControl>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

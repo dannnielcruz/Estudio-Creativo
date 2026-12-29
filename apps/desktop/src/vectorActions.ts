@@ -1,6 +1,6 @@
 import { fontForLayer, pdfTextLayout } from "./pdfFonts";
 import { type TextLayer,
-  alignLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
+  alignLayers, blendLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
   removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector, pdfPages,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
   OP_NAMES, artboardBounds, createSymbol, deleteSymbol, detachSymbolInstance, getSymbol, insertInstance, instanceLayers, instanceOf, redefineSymbol, renameSymbol,
@@ -125,10 +125,27 @@ export function booleanOp(op: BooleanOp) {
   if (created) selectIds([created]); else { selectIds([]); app.toast("El resultado quedó vacío (las formas no se tocan).", "info"); }
 }
 
+/** El objeto clave en vigor, cuando se alinea o reparte respecto a uno. */
+export function keyObject(): string | null {
+  const v = useVector.getState();
+  if (v.alignTo !== "key" || v.sel.length < 2) return null;
+  return v.keyId && v.sel.includes(v.keyId) ? v.keyId : v.sel[v.sel.length - 1];
+}
+
 export function alignSelection(mode: AlignMode) {
   const app = useApp.getState(), v = useVector.getState();
   if (!app.doc || !v.sel.length) return;
   const ab = app.doc.artboards.find((a) => a.id === v.artboardId) ?? app.doc.artboards[0];
+  const key = keyObject();
+  if (key) {
+    // Se mueve todo menos el objeto clave (y su grupo).
+    app.commit("Alinear", (d) => {
+      const layer = d.layers.find((l) => l.id === key)!;
+      const held = new Set(expandGroups(d, [key]));
+      return alignLayers(d, expandGroups(d, v.sel).filter((id) => !held.has(id)), mode, boxOfLayer(layer));
+    });
+    return;
+  }
   const to = v.alignTo === "artboard" ? ab : undefined;
   if (!to && v.sel.length < 2) return app.toast("Elige 2 objetos o cambia a “Alinear a la mesa”.", "info");
   app.commit("Alinear", (d) => alignLayers(d, expandGroups(d, v.sel), mode, to));
@@ -138,6 +155,26 @@ export function distributeSelection(mode: DistributeMode) {
   if (!app.doc) return;
   if (v.sel.length < 3) return app.toast("Distribuir necesita al menos 3 objetos.", "info");
   app.commit("Distribuir", (d) => distributeLayers(d, v.sel, mode));
+}
+
+/** Deja exactamente `gap` px entre los objetos elegidos; el objeto clave no se mueve. */
+export function spaceSelection(mode: DistributeMode, gap: number) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return;
+  if (v.sel.length < 2) return app.toast("Elige al menos 2 objetos.", "info");
+  const anchor = keyObject();
+  app.commit("Repartir con espacio fijo", (d) => distributeLayers(d, v.sel, mode, { gap, anchor }));
+}
+
+/** Mezcla de formas: `steps` pasos intermedios entre los dos objetos elegidos. */
+export function blendSelection(steps: number) {
+  const app = useApp.getState(), v = useVector.getState();
+  if (!app.doc) return;
+  if (v.sel.length !== 2) return app.toast("Elige exactamente 2 formas o trazados para mezclar.", "info");
+  let made: string[] = [];
+  app.commit("Mezclar formas", (d) => { const r = blendLayers(d, v.sel[0], v.sel[1], steps); made = r.ids; return r.doc; });
+  if (made.length) selectIds([v.sel[0], ...made, v.sel[1]]);
+  else app.toast("Solo se pueden mezclar formas y trazados.", "info");
 }
 
 export function rotateSelection(deg: number) {

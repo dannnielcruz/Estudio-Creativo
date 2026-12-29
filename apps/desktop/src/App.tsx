@@ -215,6 +215,10 @@ export default function App() {
       if (e.key === "[" || e.key === "]") { const key = tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
       if (k === "e" && e.shiftKey) { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(tool); st.setTool(g[(cur + 1) % g.length]); return; }
       if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
+      if (e.shiftKey && k === "l") { st.setTool("polyLasso"); return; }
+      if (e.shiftKey && k === "w") { st.setTool("quickSelect"); return; }
+      if (e.shiftKey && k === "y") { st.setTool("historyBrush"); return; }
+      if (e.shiftKey && k === "r") { const g: ToolId[] = ["blurBrush", "sharpenBrush", "sponge", "smudge"]; st.setTool(g[(g.indexOf(tool) + 1) % g.length]); return; }
       const ft = toolForKey("foto", k); if (ft) st.setTool(ft as ToolId);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);

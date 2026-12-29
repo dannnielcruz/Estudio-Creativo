@@ -24,7 +24,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "wand" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
+export type ToolId = "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -38,7 +38,9 @@ export interface ToolOptions {
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
   marqueeShape: "rect" | "ellipse"; wandTolerance: number;
   bucketTolerance: number; bucketGap: number; gradientType: "linear" | "radial";
-  retouchSize: number; retouchStrength: number; dodgeMode: "dodge" | "burn";
+  retouchSize: number; retouchStrength: number; dodgeMode: "dodge" | "burn"; spongeMode: "saturate" | "desaturate"; quickSize: number;
+  /** Pincel de historial: paso del historial del que pinta. */
+  historyStep: number;
   autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
 }
 
@@ -178,6 +180,7 @@ export const syncHooks: {
   leave?: () => void;
 } = {};
 export const isMirror = () => mirrorMode;
+export const historyState = (i: number): StudioDocument | undefined => history?.list[i]?.state;
 export const historyInfo = () => ({ labels: history ? history.list.map((e) => e.label) : [], index: history?.position ?? 0 });
 let toastId = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -284,7 +287,7 @@ export const useApp = create<AppState>((set, get) => {
       fontFamily: APP_INTER, fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
       bucketTolerance: 32, bucketGap: 0, gradientType: "linear",
-      retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge",
+      retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge", spongeMode: "desaturate", quickSize: 30, historyStep: 0,
       autoSelect: true, cropRatio: "free",
     },
     wsUi: freshWsUi(), histLabels: [], histIndex: 0,

@@ -118,3 +118,11 @@ export function addAdjustLayer() {
   st.commit("Nueva capa de ajuste", (d) => addLayer(d, layer, st.activeLayerId));
   useApp.setState({ activeLayerId: layer.id });
 }
+
+/** Imagen → Niveles: si la capa activa no es de ajuste, crea una; sus deslizadores están en el panel. */
+export function openLevels(panel: "levels" | "selective" | "replace" = "levels") {
+  const st = useApp.getState(); const doc = st.doc; if (!doc) return;
+  const active = doc.layers.find((l) => l.id === st.activeLayerId);
+  if (!(active?.kind === "raster" && active.adjustsBelow)) addAdjustLayer();
+  requestAnimationFrame(() => document.querySelector(`[data-testid="${panel}-panel"]`)?.scrollIntoView({ block: "nearest" }));
+}

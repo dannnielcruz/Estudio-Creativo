@@ -29,6 +29,7 @@ import "./search/palette.css";
 import "./touch/touch.css";
 import "./draw/draw.css";
 import "./anim/anim.css";
+import "./material.css";
 import { prepareForUpdate, unlockAfterUpdate } from "./desktopUpdate";
 import { beginTask } from "./busy";
 

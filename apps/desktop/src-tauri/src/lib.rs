@@ -5,6 +5,7 @@ mod cloud;
 mod command_schema;
 mod content;
 mod fonts;
+mod google_native;
 mod external;
 #[cfg(target_os = "macos")]
 mod tablet_mac;

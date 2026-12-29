@@ -4,7 +4,7 @@ import { fpsRational } from "./timebase";
 import { EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
 import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
-import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor } from "./vector";
+import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor, colorAlpha, hasStopAlpha } from "./vector";
 import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./types";
 
 // =====================================================================
@@ -14,7 +14,7 @@ import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./
 export interface LottieResult { json: any; warnings: string[] }
 
 const rgb01 = (c: string): [number, number, number, number] => {
-  const p = parseHexColor(c) ?? [0, 0, 0];
+  const p = parseHexColor(colorAlpha(c).color) ?? [0, 0, 0];
   return [+(p[0] / 255).toFixed(4), +(p[1] / 255).toFixed(4), +(p[2] / 255).toFixed(4), 1];
 };
 const r4 = (n: number) => +n.toFixed(4);
@@ -79,6 +79,8 @@ function lottiePaint(p: Paint | null, box: { x: number; y: number; width: number
   const geo = gradientGeometry(p, box) as any;
   const stops: number[] = [];
   p.stops.forEach((s) => { const c = rgb01(s.color); stops.push(r4(s.offset), c[0], c[1], c[2]); });
+  // Las paradas de opacidad van al final del mismo arreglo: pares (posición, alfa).
+  if (hasStopAlpha(p)) p.stops.forEach((s) => stops.push(r4(s.offset), r4(colorAlpha(s.color).alpha)));
   const s = "r" in geo || "start" in geo ? [geo.cx + dx, geo.cy + dy] : [geo.x1 + dx, geo.y1 + dy];
   const e = "r" in geo || "start" in geo ? [geo.cx + (geo.r ?? Math.max(box.width, box.height) / 2) + dx, geo.cy + dy] : [geo.x2 + dx, geo.y2 + dy];
   void warn;
@@ -97,7 +99,7 @@ function lottieStroke(p: Paint | null, w: number, cap: string, join: string, das
   if (isGradient(p)) { col = p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000"; warn(`“${name}”: el borde con degradado se exporta con un color sólido.`); }
   else if (typeof p !== "string") { col = paintFallbackColor(p); warn(`“${name}”: el borde con motivo se exporta con un color sólido.`); }
   else col = p;
-  const st: any = { ty: "st", c: staticProp(rgb01(col)), o: staticProp(100), w: staticProp(w), lc: cap === "butt" ? 1 : cap === "round" ? 2 : 3, lj: join === "miter" ? 1 : join === "round" ? 2 : 3, ml: 4, nm: "Borde" };
+  const st: any = { ty: "st", c: staticProp(rgb01(col)), o: staticProp(Math.round(colorAlpha(col).alpha * 100)), w: staticProp(w), lc: cap === "butt" ? 1 : cap === "round" ? 2 : 3, lj: join === "miter" ? 1 : join === "round" ? 2 : 3, ml: 4, nm: "Borde" };
   if (dash.length) st.d = dash.map((v, i) => ({ n: i % 2 ? "g" : "d", nm: "dash", v: staticProp(v) }));
   return st;
 }

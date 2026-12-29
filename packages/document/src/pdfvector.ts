@@ -6,7 +6,7 @@
  */
 import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
-import { gradientGeometry, isGradient, paintFallbackColor } from "./vector";
+import { colorAlpha, gradientGeometry, hasStopAlpha, isGradient, paintFallbackColor } from "./vector";
 import { parseColor } from "./svg";
 import type { BlendMode, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath, TextLayer } from "./types";
 import type { TTFont } from "./truetype";
@@ -78,6 +78,8 @@ interface VectorItem { subs: Subpath[]; fill: Paint | null; stroke: Paint | null
 export function vectorItem(l: Layer): VectorItem | null {
   if (l.mask || l.clip || (l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) return null;
   if (l.repeater) return null; // el repetidor se rasteriza
+  // Cónico o borde con paradas transparentes: el PDF no los dibuja como vector sin perder la transparencia.
+  if ((l.kind === "path" || l.kind === "shape") && ((typeof l.fill === "object" && l.fill?.type === "conic" && hasStopAlpha(l.fill)) || hasStopAlpha(l.stroke))) return null;
   if (l.kind === "path" && l.brush) return null; // el pincel de arte se rasteriza
   if (l.kind === "path") return { subs: l.subpaths.map((s) => ({ closed: s.closed, nodes: s.nodes.map((a) => ({ ...a, x: a.x + l.x, y: a.y + l.y })) })), fill: l.fill, stroke: l.stroke, strokeWidth: l.strokeWidth, dash: l.dash, cap: l.cap, join: l.join, miter: l.miterLimit, evenodd: l.fillRule === "evenodd" };
   if (l.kind === "shape") {
@@ -90,13 +92,16 @@ export function vectorItem(l: Layer): VectorItem | null {
   return null;
 }
 
-/** Función de color de un degradado (tramos exponenciales cosidos). */
-function gradientFunction(g: Gradient): string {
+/** Función de un degradado (tramos exponenciales cosidos): `value` da los componentes de cada parada. */
+function gradientFunction(g: Gradient, value: (color: string) => string = (c) => rg(colorAlpha(c).color)): string {
   const stops = [...g.stops].sort((a, b) => a.offset - b.offset);
   if (stops.length === 1) stops.push({ ...stops[0], offset: 1 });
   const fns: string[] = [], bounds: number[] = [];
+  // Fuera de la primera y la última parada el color se mantiene (igual que en el lienzo).
+  if (stops[0].offset > 0) stops.unshift({ ...stops[0], offset: 0 });
+  if (stops[stops.length - 1].offset < 1) stops.push({ ...stops[stops.length - 1], offset: 1 });
   for (let i = 0; i < stops.length - 1; i++) {
-    fns.push(`<< /FunctionType 2 /Domain [0 1] /C0 [${rg(stops[i].color)}] /C1 [${rg(stops[i + 1].color)}] /N 1 >>`);
+    fns.push(`<< /FunctionType 2 /Domain [0 1] /C0 [${value(stops[i].color)}] /C1 [${value(stops[i + 1].color)}] /N 1 >>`);
     if (i > 0) bounds.push(Math.min(1, Math.max(0, stops[i].offset)));
   }
   if (fns.length === 1) return fns[0];
@@ -136,14 +141,24 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     return { visible, opacity };
   };
 
+  const softMasks: string[] = [];
   const paintShading = (g: Gradient, subs: Subpath[], evenodd: boolean) => {
     const geo = gradientGeometry(g, boundsOfSubs(subs));
-    const fn = gradientFunction(g);
-    const id = "r" in (geo as object) || "cx" in (geo as object)
-      ? add(`<< /ShadingType 3 /ColorSpace /DeviceRGB /Coords [${n((geo as { cx: number }).cx)} ${n((geo as { cy: number }).cy)} 0 ${n((geo as { cx: number }).cx)} ${n((geo as { cy: number }).cy)} ${n((geo as { r: number }).r)}] /Function ${fn} /Extend [true true] >>`)
-      : add(`<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [${n((geo as { x1: number }).x1)} ${n((geo as { y1: number }).y1)} ${n((geo as { x2: number }).x2)} ${n((geo as { y2: number }).y2)}] /Function ${fn} /Extend [true true] >>`);
+    const shading = (space: string, fn: string) => "cx" in geo
+      ? add(`<< /ShadingType 3 /ColorSpace /${space} /Coords [${n(geo.cx)} ${n(geo.cy)} 0 ${n(geo.cx)} ${n(geo.cy)} ${n((geo as { r: number }).r)}] /Function ${fn} /Extend [true true] >>`)
+      : add(`<< /ShadingType 2 /ColorSpace /${space} /Coords [${n(geo.x1)} ${n(geo.y1)} ${n(geo.x2)} ${n(geo.y2)}] /Function ${fn} /Extend [true true] >>`);
+    const id = shading("DeviceRGB", gradientFunction(g));
     shadings.push(`/Sh${id} ${id} 0 R`);
-    return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n /Sh${id} sh Q\n`;
+    let mask = "";
+    if (hasStopAlpha(g)) {
+      // Máscara suave: el mismo degradado en grises (blanco = opaco) recorta la transparencia de cada parada.
+      const gray = shading("DeviceGray", gradientFunction(g, (c) => n(colorAlpha(c).alpha)));
+      const form = add(`<< /Type /XObject /Subtype /Form /BBox [${n(box.x)} ${n(box.y)} ${n(box.x + box.width)} ${n(box.y + box.height)}] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /Sh${gray} ${gray} 0 R >> >> /Length ${`/Sh${gray} sh`.length} >>\nstream\n/Sh${gray} sh\nendstream`);
+      const name = `/GM${softMasks.length + 1}`;
+      softMasks.push(`${name} << /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G ${form} 0 R >> >>`);
+      mask = `${name} gs `;
+    }
+    return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n ${mask}/Sh${id} sh Q\n`;
   };
   const solid = (p: Paint | null): string | null => (p == null ? null : typeof p !== "string" && p.type === "pattern" ? paintFallbackColor(p) : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
 
@@ -236,7 +251,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
   const content = await o.deflate(enc.encode(c));
   const gsDict = [...gstates].map(([k, name]) => { const [op, bl] = k.split("|"); return `${name} << /Type /ExtGState /ca ${op} /CA ${op} /BM /${BM[bl as BlendMode]} >>`; }).join(" ");
   const contentId = add("/Filter /FlateDecode", content);
-  const pid = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${gsDict} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents ${contentId} 0 R >>`);
+  const pid = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${[gsDict, ...softMasks].join(" ")} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents ${contentId} 0 R >>`);
   pageIds.push(pid);
   };
 

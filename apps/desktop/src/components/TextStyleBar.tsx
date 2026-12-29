@@ -4,6 +4,7 @@ import { useFonts } from "../fonts";
 import { useEffect } from "react";
 import { styleSelection, useTextEdit } from "../textOps";
 import { NumberInput } from "./NumberInput";
+import { focusEditor } from "./RichTextInput";
 
 /** Barra para dar estilo a las letras seleccionadas; no quita el foco, así que la selección se conserva. */
 export function TextStyleBar({ layer }: { layer: TextLayer }) {
@@ -18,7 +19,8 @@ export function TextStyleBar({ layer }: { layer: TextLayer }) {
   );
   const list = [...new Set([...(s.fontFamily ? [s.fontFamily] : []), layer.fontFamily, ...families])];
   return (
-    <div className="text-style-bar" data-text-style data-testid="text-style-bar" role="toolbar" aria-label="Estilo de la selección" onPointerDown={keep} onMouseDown={keep} onDoubleClick={(e) => e.stopPropagation()}>
+    <div className="text-style-bar" data-text-style data-testid="text-style-bar" role="toolbar" aria-label="Estilo de la selección" onPointerDown={keep} onMouseDown={keep}
+      onFocus={(e) => { if ((e.target as HTMLElement).tagName === "BUTTON") queueMicrotask(() => focusEditor(sel.start, sel.end)); }} onDoubleClick={(e) => e.stopPropagation()}>
       {toggle("bold", "Negrita en la selección", <b>B</b>)}
       {toggle("italic", "Cursiva en la selección", <i>I</i>)}
       {toggle("underline", "Subrayado en la selección", <u>U</u>)}

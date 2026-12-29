@@ -31,6 +31,15 @@ function select(root: HTMLElement, start: number, end: number) {
   s.removeAllRanges(); s.addRange(r);
 }
 
+/** Devuelve el cursor a la escritura (al cerrar el selector de color, el foco queda en la barra). */
+export function focusEditor(start: number, end: number) {
+  const el = document.querySelector<HTMLElement>('[data-testid="text-canvas-input"]');
+  if (!el) return;
+  el.focus();
+  if (el instanceof HTMLTextAreaElement) el.setSelectionRange(start, end);
+  else select(el, start, end);
+}
+
 type Props = Omit<React.HTMLAttributes<HTMLDivElement>, "onChange"> & { layer: TextLayer; initial: { start: number; end: number }; onText(text: string): void };
 
 /**

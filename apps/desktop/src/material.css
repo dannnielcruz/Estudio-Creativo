@@ -6,7 +6,7 @@
   --mat: color-mix(in srgb, var(--accent) var(--tint-small), var(--mat-base));
   --mat-panel: color-mix(in srgb, var(--accent) var(--tint-large), var(--mat-base));
   --mat-pop: color-mix(in srgb, var(--accent) var(--tint-small), var(--mat-pop-base));
-  --mat-filter: blur(20px) saturate(180%);
+  --mat-filter: blur(12px) saturate(180%);   /* 12 px: con 20 px mover el lienzo costaba bastante más */
   --mat-shadow: inset 0 1px 0 var(--mat-light), var(--island-shadow);
 }
 
@@ -19,8 +19,8 @@
 
 /* Barras con menús colgando: el cristal va en una capa propia para que los menús también difuminen lo que hay detrás
    (un backdrop-filter en la barra impediría que sus menús vieran el lienzo). */
-.app:not([data-workspace="home"]) > .topbar, .app .ws .photo-menus { isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-.app:not([data-workspace="home"]) > .topbar::before, .app .ws .photo-menus::before {
+.app:not([data-workspace="home"]) > .topbar, .app .photo-menus { isolation: isolate; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.app:not([data-workspace="home"]) > .topbar::before, .app .photo-menus::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: var(--mat); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); box-shadow: var(--mat-shadow); }
 .app .menu-pop { background: var(--mat-pop); -webkit-backdrop-filter: var(--mat-filter); backdrop-filter: var(--mat-filter); }

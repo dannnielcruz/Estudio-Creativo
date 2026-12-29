@@ -71,7 +71,8 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **La obra pasa por debajo** en Foto y Vector: el visor no cambia de tamaño (ajuste, coordenadas, reglas y zoom iguales); solo se deja de recortar el dibujo. En Vector el `<canvas>` cubre la ventana.
 - **Legibilidad:** opacidad 0.82 en claro y 0.88 en oscuro (menús 0.92 / 0.94); `contrast.mjs` comprueba texto AA con negro, blanco y colores saturados debajo.
 - **Menús:** la barra superior y la de menús pintan su cristal en `::before`; con `backdrop-filter` en la barra, sus menús no verían el lienzo.
-- **Reducir transparencia** (`:root[data-transparency="reduced"]`): superficies opacas y la obra vuelve a su recuadro. Lo activan `prefers-reduced-transparency` (Windows), la preferencia de macOS (`a11y.rs`, porque WebKit no tiene la media query) y Apariencia → «Reducir transparencia».
+- **Reducir transparencia** (`:root[data-transparency="reduced"]`): superficies opacas y la obra vuelve a su recuadro. Lo activan `prefers-reduced-transparency` (Windows), la preferencia de macOS (`a11y.rs`, porque WebKit no tiene la media query) y Apariencia → «Cristal sobre el lienzo: Opaco».
+- **Fluidez** (`chrome/glassPerf.ts`): en «Automático», tras 2 s de movimiento del lienzo, si el cuadro mediano supera 22 ms (45 por segundo) pasa a opaco al terminar el gesto, lo recuerda en ese equipo y no vuelve solo. «Cristal» lo mantiene siempre. El desenfoque es de 12 px: con 20 px mover el lienzo costaba bastante más.
 
 ## Forma: píldora y radios concéntricos
 

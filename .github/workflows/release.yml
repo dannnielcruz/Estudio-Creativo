@@ -122,6 +122,7 @@ jobs:
             Novedades de esta versión:
             - Dibujo: pinceles de óleo y acuarela que mueven la pintura, importar pinceles de Photoshop (.abr) y transformar solo lo seleccionado.
             - Dibujo: la barra de herramientas ya no deja botones fuera en pantallas bajas.
+            - Al elegir un modo sin proyecto abierto, primero se configura el lienzo.
             - Foto: lazo poligonal y magnético, selección rápida, máscara rápida, parche, pincel de historial, patrones, gama de colores, desenfocar, enfocar y esponja.
             - Foto y Revelado: niveles con «Automático», mapa de degradado, color selectivo y reemplazar color.
             - Vector: alinear a un objeto clave, repartir con espacio exacto, mezcla de formas y convertir texto en trazados.

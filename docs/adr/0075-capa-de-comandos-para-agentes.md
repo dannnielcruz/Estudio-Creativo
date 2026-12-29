@@ -27,6 +27,19 @@ Rust que solo transporta. Los dos lados tienen que entender el mismo contrato.
 - Con un gesto a medias, en solo lectura o en una ventana espejo se responde `not_available`.
 - Cada petición aplicada es una entrada de historial con su autor.
 
+## Archivo de propuesta
+
+`.estudio-propuesta` (`proposal.ts`) es un zip con `manifest.json`, `commands.json` y `signature.ed25519`, y nada más.
+Es entrada no confiable: límites contados sobre los bytes reales, lista cerrada de entradas, firma Ed25519 contra la
+clave guardada al emparejar (el nombre del autor sale de ahí), caducidad de 7 días y misma versión de `.estudio`.
+Se aplica solo si las capas que toca siguen con la misma huella.
+
+El diseño preveía imágenes dentro de la propuesta. Ningún comando las usa todavía, así que no se admiten: cuando
+exista uno, se añaden con sus límites (200 recursos de 100 MB, 512 MB en total). `@noble/ed25519` firma igual en
+cualquier sistema, sin depender de lo que traiga cada vista web.
+
+`capabilities.ts` es el inventario de lo que un agente puede pedir y lo que sigue siendo solo de la interfaz.
+
 ## Alcance de este prototipo
 
 Contrato, validación y ejecución sobre el documento (`execute.ts`). No hay puente ni permisos, La app ya puede aplicarlos (`runAgent` en `store.ts`), pero nada externo lo llama todavía.
@@ -38,5 +51,6 @@ Todo lo demás sigue siendo **solo de la interfaz**.
 ## Pendiente
 
 - Puente local y permisos, que son quienes llamarán a `runAgent`.
+- Pantalla de propuestas (ver antes y después, aplicar, descartar) y emparejamiento.
 - La versión v0.1.6 se probó en una Mac real. En Windows no se ha probado en un equipo real (Dani decidió
   avanzar el 28 de diciembre de 2026 y corregir lo que aparezca).

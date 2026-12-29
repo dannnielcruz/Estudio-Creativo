@@ -1,3 +1,4 @@
+import { useImportedBrushes } from "../draw/abrBrushes";
 import { useVideo } from "../video/videoStore";
 import { useDraw } from "../draw/drawStore";
 import { useTimelapse } from "../draw/timelapse";
@@ -201,5 +202,6 @@ useTouch.subscribe(checkStep);
 useDraw.subscribe(checkStep);
 useTimelapse.subscribe(checkStep);
 useVideo.subscribe(checkStep);
+useImportedBrushes.subscribe(checkStep);
 export { COURSES };
 export type { Lesson };

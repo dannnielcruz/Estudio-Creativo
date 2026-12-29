@@ -49,6 +49,9 @@ import { loadImportedFonts } from "./projectFonts";
 import { fileActions, useFile, warnInterruptedSave } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
+import { AgentsDialog } from "./components/AgentsDialog";
+import { ProposalDialog } from "./components/ProposalDialog";
+import { startAgentBridge } from "./agent/bridge";
 import { AccountsDialog } from "./publish/AccountsDialog";
 import { ConfirmDialog } from "./publish/ConfirmDialog";
 import "./publish/publish.css";
@@ -172,6 +175,7 @@ export default function App() {
 
   useEffect(() => startAndroidUpdates(), []);
   useEffect(() => void loadImportedFonts(), []);
+  useEffect(() => startAgentBridge(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);
@@ -311,6 +315,8 @@ export default function App() {
       <ChromeLayer />
       <ColorRequestHost />
       <CloudDialog />
+      <AgentsDialog />
+      <ProposalDialog />
       <AccountsDialog />
       <ConfirmDialog />
       <ConflictDialog />

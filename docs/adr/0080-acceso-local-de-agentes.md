@@ -1,0 +1,58 @@
+# 0080. Acceso local de agentes: permisos y canal
+
+Estado: en construcción (fase 2 del MCP: nada cambia el proyecto).
+
+## Decisión
+
+- Apagado por defecto: sin `server::Server::start` no existe ningún canal. No se abre ningún puerto de red.
+- En Mac y Linux, un socket en una carpeta propia (0700, socket 0600). En Windows, una tubería con nombre solo para el usuario y sin clientes remotos.
+- Permiso por agente, proyecto (id y ruta) y caducidad: leer 7 días, editar 8 horas. Se comprueba en cada petición.
+- Del secreto solo se guarda la huella; el secreto va al llavero del sistema y no se muestra nunca.
+- Límites: 1 MB por petición, 60 llamadas por minuto, 8 conexiones. Registro local de 30 días o 5 MB, sin contenido.
+
+`apps/estudio-mcp` es el programa que arranca el agente: MCP por stdio (SDK `rmcp`), lee el secreto del llavero y
+reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Herramientas:
+`project_summary`, `project_preview` (JPEG de la página abierta, 2000 px como máximo) y `project_export`.
+
+- La app no guarda los proyectos como archivos propios, así que la ruta del permiso es siempre `biblioteca`. Para
+  que una copia con el mismo id no herede el acceso, abrir un archivo retira los permisos de ese id.
+- La pantalla («Agentes de IA» en el buscador) enciende el acceso, da permiso de lectura de 1 o 7 días, muestra el
+  indicador, pausa, revoca y enseña el registro. Solo existe en la app de escritorio.
+- Los instaladores de Mac y Windows incluyen `estudio-mcp` junto a la app (`scripts/build-mcp-bridge.mjs`, solo al
+  publicar). En Windows el instalador cierra un `estudio-mcp.exe` abierto antes de reemplazarlo.
+
+## Probado y sin probar
+
+- En Linux, de punta a punta con la app empaquetada: emparejar, leer el resumen y la vista previa por MCP, exportar un PNG, pausar y revocar.
+- Sin probar en Mac ni Windows: la tubería, el llavero (Mac puede pedir permiso la primera vez que `estudio-mcp`
+  lea la clave, porque los instaladores no están firmados), la firma del programa y la actualización con él abierto.
+- En Linux el secreto va al llavero de usuario del núcleo (`src-tauri/src/agents/secret.rs`): en memoria, nunca en
+  disco, legible solo por procesos del mismo usuario, también sin llavero de sesión. Se vacía al reiniciar y hay que
+  emparejar otra vez. Si el núcleo no tiene llaveros (algunos contenedores lo prohíben), no se puede emparejar.
+
+## Exportar
+
+Permiso aparte (8 horas). La persona elige la carpeta en el diálogo del sistema; la interfaz dibuja la imagen y Rust
+la escribe ahí (PNG o JPG, 50 MB, sin rutas en el nombre, sin pisar, temporal que se borra si falla), volviendo a
+comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
+
+## Copia para otra máquina (fase 3)
+
+- **Sacarla.** «Propuestas de agentes» → «Sacar una copia para un agente…». Antes de generar nada se lista el proyecto,
+  las imágenes, los medios (nombre y tamaño), las fuentes que viajan y las que no.
+- **`estudio-copia-linux`** (`tools/copia`, se arma con `node tools/copia/build.mjs` en Linux x86_64): servidor MCP por
+  stdio, una página sin interfaz de la app (`apps/desktop/copy.html`, mismo código de apertura, comandos, vista previa
+  y firma), Chrome Headless Shell oficial de versión fija comprobado por huella, Node y el puente. Sale un `.tar.gz`
+  con su SHA-256. **No se publica** con los instaladores: se entrega en privado y la huella se manda aparte.
+- **Aislamiento.** Solo una carpeta; nombres sueltos; no pisa archivos; sin puertos; el navegador no resuelve nombres y
+  cualquier petición que no sea la página o la copia abierta se corta.
+- **Firma.** `estudio-mcp --signing-seed` guarda la clave en el llavero del núcleo. Se pierde al reiniciar y la persona
+  tiene que confiar en la nueva; guardarla en disco sin cifrar se descartó.
+- La relee quien la recibe: la app vuelve a validar firma, proyecto, comandos y conflictos.
+
+## Falta
+
+- Video, PDF y TIFF no se exportan por aquí.
+- La copia para agentes en una tablet, Mac y Windows reales está sin probar.
+
+La identidad local no es fuerte: otro programa del mismo usuario que robe el secreto se haría pasar por el agente.

@@ -1,4 +1,5 @@
 mod accounts;
+mod agents;
 mod ai;
 mod cloud;
 #[cfg(test)]
@@ -83,6 +84,7 @@ pub fn run() {
     #[cfg(desktop)]
     {
         builder = builder.manage(voice::Voice::default());
+        builder = builder.manage(agents::Agents::default());
     }
 
     let app = builder
@@ -152,6 +154,22 @@ pub fn run() {
             voice::voice_release,
             #[cfg(desktop)]
             voice::voice_remove,
+            #[cfg(desktop)]
+            agents::agent_status,
+            #[cfg(desktop)]
+            agents::agent_enable,
+            #[cfg(desktop)]
+            agents::agent_pair,
+            #[cfg(desktop)]
+            agents::agent_revoke,
+            #[cfg(desktop)]
+            agents::agent_pause,
+            #[cfg(desktop)]
+            agents::agent_project,
+            #[cfg(desktop)]
+            agents::agent_forget_project,
+            #[cfg(desktop)]
+            agents::agent_reply,
             speech::speech_models,
             speech::speech_download,
             speech::speech_transcribe,

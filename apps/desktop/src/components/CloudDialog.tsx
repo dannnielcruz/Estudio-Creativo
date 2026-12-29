@@ -129,7 +129,7 @@ export function CloudDialog() {
               ))}
               {available.map((p) => (
                 <button key={p.provider} className="cloud-root cloud-connect" data-testid={`connect-${p.provider}`} disabled={!!accounts.connecting}
-                  title={tablet ? `Elegir tu cuenta de ${p.label}` : `Iniciar sesión en ${p.label} desde tu navegador`}
+                  title={tablet && p.provider === "gdrive" ? `Elegir tu cuenta de ${p.label}` : `Iniciar sesión en ${p.label} desde tu navegador`}
                   onClick={async () => { const a = await accounts.connect(p.provider); if (a) setSource({ kind: "account", id: a.id }); }}>
                   <span>+ Conectar {p.label}</span>
                 </button>
@@ -143,7 +143,7 @@ export function CloudDialog() {
             {accounts.connecting ? (
               <div className="cloud-main"><div className="empty" role="status" data-testid="connecting">
                 <p><b>Esperando el inicio de sesión…</b></p>
-                <p>{tablet ? "Elige tu cuenta y acepta los permisos en la ventana de Google." : "Termina de iniciar sesión y aceptar los permisos en la ventana del navegador que se abrió."} Tu contraseña nunca pasa por esta app.</p>
+                <p>{!tablet ? "Termina de iniciar sesión y aceptar los permisos en la ventana del navegador que se abrió." : accounts.connecting === "gdrive" ? "Elige tu cuenta y acepta los permisos en la ventana de Google." : "Inicia sesión y acepta los permisos en el navegador; al terminar, vuelve a Estudio Creativo."} Tu contraseña nunca pasa por esta app.</p>
                 <button className="btn" onClick={() => accounts.cancel()} data-testid="connect-cancel">Cancelar</button>
               </div></div>
             ) : account ? (

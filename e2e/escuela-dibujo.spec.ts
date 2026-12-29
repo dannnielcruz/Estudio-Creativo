@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { abrV6 } from "../apps/desktop/src/draw/abrFixture";
 import { boot } from "./helpers";
 
 // Las lecciones del modo Dibujo, hechas como las haría el alumno: cada paso se detecta solo.
@@ -131,6 +132,84 @@ test("colorear con referencia y grabar", async ({ page }) => {
   await page.getByTestId("draw-brush").click();
   await strokes(page, 2);
   await say(page, "video");
+  expect(errors).toEqual([]);
+});
+
+test("acuarela y óleo", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-humedos");
+  const preset = async (id: string) => {
+    await page.getByTestId("draw-settings").click();
+    await page.getByTestId("draw-group-Pintura").click();
+    await page.getByTestId(id).click();
+    await page.keyboard.press("Escape");
+  };
+  await preset("draw-preset-acuarela-viva");
+  await say(page, "mancha");
+  await strokes(page, 2);
+  await say(page, "antes de que se seque");
+  await strokes(page, 2);
+  await say(page, "«Óleo»");
+  await preset("draw-preset-oleo-vivo");
+  await say(page, "Arrastra la pintura");
+  await strokes(page, 2);
+  await say(page, "Cambia «Mezcla»");
+  await page.getByTestId("draw-settings").click();
+  await page.getByRole("slider", { name: "Mezcla" }).fill("80");
+  await done(page);
+  expect(errors).toEqual([]);
+});
+
+test("importar un .abr", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-importar");
+  await page.getByTestId("draw-settings").click();
+  await page.getByTestId("draw-group-Importados").click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByTestId("draw-import-abr").click();
+  const file = Buffer.from(abrV6([], [{ name: "Redondo de práctica", diameter: 40, spacing: 25, hardness: 0 }]));
+  await (await chooser).setFiles({ name: "practica.abr", mimeType: "application/octet-stream", buffer: file });
+  await say(page, "tres trazos");
+  await page.keyboard.press("Escape");
+  await strokes(page, 3);
+  await say(page, "se parece");
+  expect(errors).toEqual([]);
+});
+
+test("transformar solo lo seleccionado", async ({ page }) => {
+  const errors = await boot(page);
+  await start(page, "dm-seleccion");
+  await page.getByTestId("draw-select").click();
+  await page.getByTestId("draw-lasso").click();
+  await say(page, "Rodea el círculo");
+  const circle = await page.evaluate(() => {
+    const { doc, wsUi } = (window as any).__studio.useApp.getState();
+    const view = wsUi.dibujo.view;
+    const c = document.querySelector(".viewport")!.getBoundingClientRect();
+    return {
+      x: c.x + view.panX + doc.width * 0.3 * view.zoom,
+      y: c.y + view.panY + doc.height * 0.5 * view.zoom,
+      r: doc.height * 0.22 * view.zoom,
+    };
+  });
+  await page.mouse.move(circle.x + circle.r, circle.y);
+  await page.mouse.down();
+  for (let a = 1; a <= 24; a++)
+    await page.mouse.move(circle.x + circle.r * Math.cos((a * Math.PI) / 12), circle.y + circle.r * Math.sin((a * Math.PI) / 12));
+  await page.mouse.up();
+  await say(page, "Transformar lo seleccionado");
+  await page.getByTestId("draw-select").click();
+  await page.getByTestId("draw-transform").click();
+  await say(page, "Aplicar");
+  await page.mouse.move(circle.x, circle.y);
+  await page.mouse.down();
+  await page.mouse.move(circle.x + 40, circle.y - 60, { steps: 6 });
+  await page.mouse.up();
+  await page.getByTestId("draw-tf-apply").click();
+  await say(page, "Quita la selección");
+  await page.getByTestId("draw-select").click();
+  await page.getByTestId("draw-deselect").click();
+  await done(page);
   expect(errors).toEqual([]);
 });
 

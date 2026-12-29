@@ -1,7 +1,7 @@
 /**
  * Puente con las cuentas de nube conectadas por OAuth (`src-tauri/src/accounts.rs`). La interfaz
  * nunca ve tokens ni habla con la red: solo pide listar, bajar y subir a Rust, que usa el llavero
- * del sistema. En la tablet solo hay Google Drive y lo autoriza Android (`google_native.rs`).
+ * del sistema. En la tablet, Google Drive lo autoriza Android (`google_native.rs`).
  */
 import { runningInTauri } from "./platform";
 

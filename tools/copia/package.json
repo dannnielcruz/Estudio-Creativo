@@ -1,0 +1,11 @@
+{
+  "name": "@estudio/copia",
+  "private": true,
+  "type": "module",
+  "description": "Paquete de copia para agentes: abre un .estudio en una máquina Linux aparte y devuelve propuestas firmadas (ADR 0080).",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "playwright-core": "1.63.0",
+    "zod": "^4.6.0"
+  }
+}

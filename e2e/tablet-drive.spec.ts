@@ -92,6 +92,19 @@ test("Tablet: conectar Google Drive, guardar, abrir, importar y quitar la cuenta
   await expect.poll(() => page.evaluate(() => (window as any).__fs.calls.includes("plugin:dialog|open"))).toBe(true);
 });
 
+test("Tablet: OneDrive y Dropbox inician sesión en el navegador y quedan conectados", async ({ page }) => {
+  await installTauriMock(page, [], [], "", { providers: PROVIDERS.map((p) => ({ ...p, configured: true })), accounts: [] });
+  await page.goto("/?tablet=1");
+  await page.waitForFunction(() => !!(window as any).__studio);
+  await createFromHome(page, "Foto");
+  await sheet(page, "Guardar en la nube…");
+  await expect(page.getByTestId("connect-onedrive")).toBeVisible();
+  await page.getByTestId("connect-dropbox").tap();
+  await expect(page.getByTestId("connecting")).toContainText("en el navegador");
+  await call(page, `r.complete("dani@example.com")`);
+  await expect(page.getByTestId("remote-browser")).toBeVisible();
+});
+
 test("Tablet en DeX (con ratón): el menú Nube está en la barra, sin tapar nada ni repetir «Guardar como»", async ({ page }) => {
   await boot(page, "/"); // sin forzar la interfaz de dedo
   await createFromHome(page, "Foto");

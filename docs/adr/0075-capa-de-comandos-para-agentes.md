@@ -18,9 +18,16 @@ Rust que solo transporta. Los dos lados tienen que entender el mismo contrato.
 - Una petición es una transacción con revisión esperada, clave de idempotencia y modo de prueba (`dryRun`).
 - Los largos de texto se cuentan en caracteres Unicode en ambos lados.
 
+## Reglas de ejecución
+
+- Todo o nada: si un comando falla, no se aplica ninguno.
+- La clave de idempotencia se mira antes que la revisión; `dryRun` no la gasta. Se recuerdan las últimas 200.
+- Una capa bloqueada solo admite mostrar u ocultar. Un reorden que separe un grupo se rechaza.
+- Cada petición aplicada es una entrada de historial con su autor.
+
 ## Alcance de este prototipo
 
-Solo contrato y validación. No hay puente, permisos ni ejecución de comandos, y la app no lo usa todavía.
+Contrato, validación y ejecución sobre el documento (`execute.ts`). No hay puente ni permisos, y la app no lo usa todavía.
 La dependencia `jsonschema` de Rust es solo de pruebas y no entra en los instaladores.
 
 Comandos incluidos: renombrar, mostrar u ocultar, opacidad, modo de mezcla, posición, orden y alta de texto.
@@ -28,6 +35,6 @@ Todo lo demás sigue siendo **solo de la interfaz**.
 
 ## Pendiente
 
-- Ejecutar los comandos sobre `StudioDocument`, con revisión, autor en el historial e idempotencia.
+- Conectar `CommandSession` con la app: `touch()` en cada cambio de la interfaz y guardar `commit` en el historial.
 - La versión v0.1.6 se probó en una Mac real. En Windows no se ha probado en un equipo real (Dani decidió
   avanzar el 28 de diciembre de 2026 y corregir lo que aparezca).

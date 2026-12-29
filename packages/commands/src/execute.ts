@@ -1,0 +1,151 @@
+/**
+ * Aplica una petición de un agente sobre el documento (ADR 0075). No toca la app: devuelve el documento nuevo y la
+ * entrada de historial, y quien la llama decide guardarlos. Los permisos se comprueban antes de llegar aquí.
+ */
+import {
+  LIMITS,
+  addLayer,
+  moveLayer,
+  newTextLayer,
+  updateLayer,
+  type HistoryAuthor,
+  type Layer,
+  type StudioDocument,
+} from "@estudio/document";
+import { parseRequest } from "./parse";
+import type { Command, CommandError, CommandRequest, CommandResponse } from "./schema";
+
+/** Cuántas claves de idempotencia se recuerdan. Las más viejas se olvidan; la revisión esperada sigue protegiendo. */
+const REMEMBERED = 200;
+
+export interface Execution {
+  response: CommandResponse;
+  /** Solo si hay algo que guardar: el documento nuevo y con qué nombre va al historial. */
+  commit?: { doc: StudioDocument; label: string; author: HistoryAuthor };
+}
+
+class Refused extends Error {
+  constructor(
+    readonly code: CommandError["code"],
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function target(doc: StudioDocument, id: string): Layer {
+  const layer = doc.layers.find((l) => l.id === id);
+  if (!layer) throw new Refused("target_not_found", `No existe la capa «${id}».`);
+  return layer;
+}
+
+/** Las capas de un grupo tienen que seguir juntas en la pila. */
+function groupsStayTogether(doc: StudioDocument): boolean {
+  const closed = new Set<string>();
+  let current: string | null | undefined;
+  for (const { groupId } of doc.layers) {
+    if (groupId === current) continue;
+    if (current) closed.add(current);
+    if (groupId && closed.has(groupId)) return false;
+    current = groupId;
+  }
+  return true;
+}
+
+function apply(doc: StudioDocument, cmd: Command): StudioDocument {
+  if (cmd.type === "layer.addText") {
+    if (doc.layers.some((l) => l.id === cmd.layerId)) throw new Refused("duplicate_id", `Ya existe una capa «${cmd.layerId}».`);
+    if (doc.layers.length >= LIMITS.layers) throw new Refused("not_available", "El proyecto ya tiene el máximo de capas.");
+    const { type: _type, layerId, ...props } = cmd;
+    // Solo las propiedades que vienen: un `undefined` explícito taparía el valor por defecto.
+    const given = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) as typeof props;
+    return addLayer(doc, newTextLayer({ ...given, id: layerId }));
+  }
+
+  const layer = target(doc, cmd.layerId);
+  // El candado protege el contenido; mostrar y ocultar sigue permitido, como en la interfaz.
+  if (layer.locked && cmd.type !== "layer.setVisible") throw new Refused("target_locked", `La capa «${layer.name}» está bloqueada.`);
+
+  switch (cmd.type) {
+    case "layer.rename":
+      return layer.name === cmd.name ? doc : updateLayer(doc, layer.id, { name: cmd.name });
+    case "layer.setVisible":
+      return layer.visible === cmd.visible ? doc : updateLayer(doc, layer.id, { visible: cmd.visible });
+    case "layer.setOpacity":
+      return layer.opacity === cmd.opacity ? doc : updateLayer(doc, layer.id, { opacity: cmd.opacity });
+    case "layer.setBlendMode":
+      return layer.blendMode === cmd.blendMode ? doc : updateLayer(doc, layer.id, { blendMode: cmd.blendMode });
+    case "layer.setPosition":
+      return layer.x === cmd.x && layer.y === cmd.y ? doc : updateLayer(doc, layer.id, { x: cmd.x, y: cmd.y });
+    case "layer.reorder": {
+      if (cmd.toIndex >= doc.layers.length) throw new Refused("invalid_request", `La posición ${cmd.toIndex} no existe.`);
+      const moved = moveLayer(doc, layer.id, cmd.toIndex);
+      if (!groupsStayTogether(moved))
+        throw new Refused("not_available", "Ese movimiento separaría un grupo; los grupos solo se ordenan desde la app.");
+      return moved;
+    }
+  }
+}
+
+/** Una sesión por proyecto abierto: lleva la revisión y recuerda lo ya aplicado. */
+export class CommandSession {
+  private current = 0;
+  private done = new Map<string, { request: string; response: CommandResponse }>();
+
+  get revision(): number {
+    return this.current;
+  }
+
+  /** La app lo llama en cada cambio que no viene de aquí (interfaz, deshacer, abrir). */
+  touch(): void {
+    this.current++;
+  }
+
+  run(doc: StudioDocument, input: unknown, author: HistoryAuthor): Execution {
+    const parsed = parseRequest(input);
+    if (!parsed.ok) return this.refuse(parsed.error);
+    const request = parsed.request;
+    if (request.projectId !== doc.id) return this.refuse({ code: "project_not_found", message: "Ese proyecto no está abierto." });
+
+    // Un reintento llega con la revisión vieja: la clave se mira antes que la revisión.
+    const key = JSON.stringify([author.id, request.projectId, request.idempotencyKey]);
+    const fingerprint = JSON.stringify(request);
+    const before = this.done.get(key);
+    if (before && !request.dryRun) {
+      if (before.request === fingerprint) return { response: before.response };
+      return this.refuse({ code: "idempotency_mismatch", message: "Esa clave ya se usó con otra petición." });
+    }
+    if (request.expectedRevision !== this.current) {
+      return this.refuse({ code: "revision_conflict", message: "El proyecto cambió desde que se preparó la petición." });
+    }
+    return this.transaction(doc, request, author, key, fingerprint);
+  }
+
+  private transaction(doc: StudioDocument, request: CommandRequest, author: HistoryAuthor, key: string, fingerprint: string): Execution {
+    let next = doc;
+    const changed = new Set<string>();
+    for (const [commandIndex, cmd] of request.commands.entries()) {
+      try {
+        const after = apply(next, cmd);
+        if (after !== next) changed.add(cmd.layerId);
+        next = after;
+      } catch (e) {
+        if (e instanceof Refused) return this.refuse({ code: e.code, message: e.message, commandIndex });
+        throw e;
+      }
+    }
+    if (request.dryRun) return { response: { status: "preview", revision: this.current, changed: [...changed] } };
+
+    if (next !== doc) this.current++;
+    const response: CommandResponse = { status: "applied", revision: this.current, changed: [...changed] };
+    this.done.set(key, { request: fingerprint, response });
+    if (this.done.size > REMEMBERED) this.done.delete(this.done.keys().next().value!);
+    if (next === doc) return { response };
+    const count = request.commands.length;
+    return { response, commit: { doc: next, author, label: `${author.name}: ${count === 1 ? "1 cambio" : `${count} cambios`}` } };
+  }
+
+  private refuse(error: CommandError): Execution {
+    return { response: { status: "error", revision: this.current, error } };
+  }
+}

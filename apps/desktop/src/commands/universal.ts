@@ -3,7 +3,7 @@
  * sentido (ADR 0069). Cada modo solo dice cómo se hace; la tabla de teclas vive en `shortcuts/defs.ts`.
  */
 import { create } from "zustand";
-import type { WorkspaceId } from "../workspaces";
+import { isRaster, type WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
 import { useUi } from "../uiStore";
 import * as ui from "../uiActions";
@@ -47,7 +47,10 @@ const app = () => useApp.getState();
 /** Para que la barra de la tablet muestre «Pegar» en cuanto hay algo copiado. */
 export const useClipTick = create<{ tick: number }>(() => ({ tick: 0 }));
 
-/** Foto: con píxeles seleccionados (marco, lazo, varita) se copian o borran píxeles; sin ellos, las capas elegidas. */
+/** La herramienta activa del lienzo de píxeles (Foto o Dibujo). */
+const rasterTool = () => app().wsUi[app().workspace].tool;
+
+/** Foto y Dibujo: con píxeles seleccionados (marco, lazo, varita) se copian o borran píxeles; sin ellos, las capas elegidas. */
 function photoCopy(): boolean {
   const st = app(); const ids = layers.chosenIds();
   const l = st.doc?.layers.find((x) => x.id === st.activeLayerId);
@@ -77,10 +80,10 @@ const foto: Commands = {
   group: groupSelectedLayers,
   ungroup: ungroupSelectedLayers,
   order: layers.reorderLayers,
-  nudge: (dx, dy) => { if (app().wsUi.foto.tool === "move") layers.nudgeLayers(dx, dy); },
+  nudge: (dx, dy) => { if (rasterTool() === "move") layers.nudgeLayers(dx, dy); },
   lock: () => layers.toggleFlag("locked"),
   hide: () => layers.toggleFlag("visible"),
-  opacity: (o) => { if (app().wsUi.foto.tool === "move") layers.setLayersOpacity(o); },
+  opacity: (o) => { if (rasterTool() === "move") layers.setLayersOpacity(o); },
 };
 
 const vector: Commands = {
@@ -143,14 +146,14 @@ const motion: Commands = {
 
 const revelado: Commands = { duplicate: () => app().duplicateActive() };
 
-export const COMMANDS: Partial<Record<WorkspaceId, Commands>> = { foto, vector, ui: uiCommands, video, motion, revelado };
+export const COMMANDS: Partial<Record<WorkspaceId, Commands>> = { foto, dibujo: foto, vector, ui: uiCommands, video, motion, revelado };
 
 export const hasPaste = (ws: WorkspaceId): boolean => {
   if (ws === "ui") return hasUiClip();
   if (ws === "video") return hasClipBoard();
   if (ws === "motion") return hasMotionClip();
   if (ws === "vector") return hasLayerClip();
-  return ws === "foto" && (hasLayerClip() || hasClip());
+  return isRaster(ws) && (hasLayerClip() || hasClip());
 };
 
 /** Ejecuta una orden en el modo que esté abierto. */

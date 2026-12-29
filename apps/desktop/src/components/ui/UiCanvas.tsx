@@ -289,7 +289,9 @@ export function UiCanvas() {
   const onDouble = (e: React.MouseEvent) => {
     if (mode !== "design") return; const p = toDoc(e);
     const hit = hitTest(layouts, p.x, p.y, { deep: true, skipLocked: true }); if (!hit) return;
-    if (hit.node.type === "text") { setSel([hit.id]); useUi.getState().setEditing(hit.id); } else setSel([hit.id]);
+    if (hit.node.type === "text") {
+      setSel([hit.id]); if (tool !== "hand") useUi.getState().setTool("text"); useUi.getState().setEditing(hit.id);
+    } else setSel([hit.id]);
   };
 
   const startResize = (e: React.PointerEvent, handle: Handle, l: LNode) => {
@@ -417,6 +419,7 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
   const done = (value: string, cancel = false) => {
     useUi.getState().setEditing(null);
+    if (useUi.getState().tool === "text") useUi.getState().setTool("move");
     if (!cancel && value !== n.text) commitUi("Editar texto", (u) => { const id = l.id; return patchRid(u, id, value); });
   };
   return (

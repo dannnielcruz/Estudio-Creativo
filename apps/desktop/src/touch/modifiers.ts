@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { WorkspaceId } from "../workspaces";
+import { isRaster } from "../workspaces";
 
 /**
  * Sustituto táctil de Mayús, Alt y Ctrl: botones visibles que se quedan pulsados y que, mientras lo están,
@@ -62,7 +63,7 @@ const TRANSFORM = [ratio, center];
 /** Los botones que tienen sentido con este modo y herramienta. */
 export function modsFor(ws: WorkspaceId, tool: string, transforming = false): TouchMod[] {
   if (transforming) return TRANSFORM;
-  if (ws === "foto") return PHOTO[tool] ?? [];
+  if (isRaster(ws)) return PHOTO[tool] ?? [];
   if (ws === "vector") return VECTOR[tool] ?? [];
   if (ws === "ui") return UI[tool] ?? [];
   if (ws === "video") return [add];

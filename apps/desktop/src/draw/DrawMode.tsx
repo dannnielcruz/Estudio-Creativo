@@ -7,6 +7,9 @@ import { strokeLatency } from "./latency";
 import { ColorControl } from "../color";
 import { useApp, type ToolId } from "../store";
 import { Icon } from "../components/Icon";
+import { workspaceById } from "../workspaces";
+import { useChrome } from "../chrome/chromeStore";
+import { toggleRightPanel } from "../chrome/panel";
 import { OptionsBar } from "../components/OptionsBar";
 import { LayersPanel } from "../components/Panels";
 import { undoTransformStep } from "../transformOps";
@@ -123,15 +126,16 @@ function FirstHint() {
 
 /** Cápsula única del modo de dibujo: se mueve por el asa y se pliega. */
 export function DrawMode() {
-  const { hands, collapsed, pos, setHands, setCollapsed, setPos, exit } = useDraw();
+  const { hands, collapsed, pos, full, from, setHands, setCollapsed, setPos, setFull, exit } = useDraw();
+  const layers = useChrome((s) => !s.panelCollapsed);
   const monitor = useMonitor((s) => s.on);
   const recording = useTimelapse((s) => s.recording);
   const frames = useTimelapse((s) => s.frames.length);
   const saving = useTimelapse((s) => s.busy);
   const transforming = useTransform((s) => s.active);
   const assisting = useDraw((s) => s.symmetry !== "off" || s.perspective !== "off");
-  const tool = useApp((s) => s.wsUi.foto.tool);
-  const size = useApp((s) => sizeOf(s.wsUi.foto.tool, s.options));
+  const tool = useApp((s) => s.wsUi.dibujo.tool);
+  const size = useApp((s) => sizeOf(s.wsUi.dibujo.tool, s.options));
   const { setTool, undo, redo, histIndex, histLabels, selection, selMask, setSelection } = useApp();
   const [pop, setPop] = useState<Pop>(null);
   // Sin pantalla táctil no hay reglas de la mano que explicar ni que elegir.
@@ -141,14 +145,17 @@ export function DrawMode() {
   const bar = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const grab = useRef<{ dx: number; dy: number } | null>(null);
+  // Sube cuando el lienzo o la ventana cambian de tamaño, para recolocar la cápsula.
+  const [, setResized] = useState(0);
   usePalmSafeButtons();
 
   useEffect(() => {
-    const onResize = () => setTall(window.innerHeight > window.innerWidth);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (pop) setPop(null); else exit(); } };
+    const onResize = () => setResized((n) => n + 1);
+    // Esc deshace un paso: cierra el panel abierto, sale del lienzo completo o vuelve al modo del que se entró.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (pop) setPop(null); else if (full) setFull(false); else if (from) exit(); } };
     window.addEventListener("resize", onResize); window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("resize", onResize); window.removeEventListener("keydown", onKey); };
-  }, [pop, exit]);
+  }, [pop, full, from, setFull, exit]);
 
   // Al empezar a dibujar se cierran los ajustes, para dejar el lienzo libre.
   useEffect(() => {
@@ -158,14 +165,27 @@ export function DrawMode() {
     return () => window.removeEventListener("pointerdown", away, true);
   }, [pop]);
 
+  // El lienzo cambia de tamaño (barras, panel de capas): la cápsula se recoloca.
+  useEffect(() => {
+    const v = document.querySelector(".viewport"); if (!v || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setResized((n) => n + 1)); ro.observe(v);
+    return () => ro.disconnect();
+  }, []);
+
   // La cápsula y su panel nunca quedan fuera de la pantalla.
   useLayoutEffect(() => {
     const b = bar.current; if (!b) return;
+    const view = document.querySelector(".viewport")?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
+    // Fila abajo solo si el hueco del lienzo es más alto que ancho; si no, columna al lado, sin tapar el papel.
+    if ((view.height > view.width) !== tall) { setTall(view.height > view.width); return; }
+    // En columna no pasa del alto del lienzo (menos la barra de estado): si no cabe, se parte en dos.
+    b.style.maxHeight = tall ? "" : Math.max(200, view.height - (full ? 16 : 56)) + "px";
     const clamp = (v: number, max: number) => Math.max(8, Math.min(v, Math.max(8, max - 8)));
     if (pos) { b.style.left = clamp(pos.x, innerWidth - b.offsetWidth) + "px"; b.style.top = clamp(pos.y, innerHeight - b.offsetHeight) + "px"; }
     else {
-      b.style.left = (tall ? (innerWidth - b.offsetWidth) / 2 : 12) + "px";
-      b.style.top = (tall ? innerHeight - b.offsetHeight - 12 : (innerHeight - b.offsetHeight) / 2) + "px";
+      const room = view.height - (tall || full ? 0 : 44);
+      b.style.left = clamp(tall ? view.left + (view.width - b.offsetWidth) / 2 : view.left + 12, innerWidth - b.offsetWidth) + "px";
+      b.style.top = clamp(tall ? view.bottom - b.offsetHeight - 12 : view.top + (room - b.offsetHeight) / 2, innerHeight - b.offsetHeight) + "px";
     }
     const p = popRef.current; if (!p) return;
     const r = b.getBoundingClientRect(), gap = 8;
@@ -217,7 +237,7 @@ export function DrawMode() {
             <button className="draw-btn draw-size" data-testid="draw-settings" title={touch ? "Tamaño, opacidad y demás ajustes" : "Tamaño, opacidad y demás ajustes ([ y ] cambian el tamaño)"} aria-label="Ajustes de la herramienta" aria-expanded={pop === "tool"} onClick={() => toggle("tool")}>
               {size ?? <Icon name="sliders" size={20} />}
             </button>
-            <button className="draw-btn" data-testid="draw-layers" title="Capas" aria-label="Capas" aria-expanded={pop === "layers"} onClick={() => toggle("layers")}>
+            <button className="draw-btn" data-testid="draw-layers" title={full ? "Capas" : layers ? "Ocultar el panel de capas" : "Mostrar el panel de capas"} aria-label="Capas" aria-expanded={full ? pop === "layers" : layers} onClick={() => { if (full) toggle("layers"); else { setPop(null); toggleRightPanel(); } }}>
               <Icon name="layers" size={20} />
             </button>
             <button className={"draw-btn" + (assisting ? " on" : "")} data-testid="draw-assist" title="Simetría y guías" aria-label="Simetría y guías" aria-expanded={pop === "assist"} onClick={() => toggle("assist")}>
@@ -229,16 +249,21 @@ export function DrawMode() {
               <Icon name="redo" size={20} />
             </button>
             <button className={"draw-btn" + (hands !== "gestures" ? " on" : "")} data-testid="draw-hands" title={touch ? "Mano y lápiz" : "Vista y video"} aria-label={touch ? "Mano y lápiz" : "Vista y video"} aria-expanded={pop === "hands"} onClick={() => toggle("hands")}>
-              <Icon name={touch ? "hand" : "fit"} size={20} />
+              <Icon name={touch ? "hand" : "sliders"} size={20} />
             </button>
           </>
         )}
         <button className="draw-btn" data-testid="draw-collapse" title={collapsed ? "Desplegar" : "Plegar"} aria-label={collapsed ? "Desplegar la cápsula" : "Plegar la cápsula"} aria-expanded={!collapsed} onClick={() => { setCollapsed(!collapsed); setPop(null); }}>
           <Icon name={collapsed ? "plus" : "minus"} size={18} />
         </button>
-        <button className="draw-btn" data-testid="draw-exit" title={key("Salir del modo de dibujo", "Esc")} aria-label="Salir del modo de dibujo" onClick={exit}>
-          <Icon name="x" size={20} />
+        <button className={"draw-btn" + (full ? " on" : "")} data-testid="draw-full" title={full ? key("Volver a ver las barras", "Esc") : "Lienzo completo"} aria-label="Lienzo completo" aria-pressed={full} onClick={() => { setPop(null); setFull(!full); }}>
+          <Icon name="fit" size={18} />
         </button>
+        {from && !full && (
+          <button className="draw-btn" data-testid="draw-exit" title={key(`Volver a ${workspaceById(from).label}`, "Esc")} aria-label={`Volver a ${workspaceById(from).label}`} onClick={exit}>
+            <Icon name="x" size={20} />
+          </button>
+        )}
       </div>
       {transforming && (
         <div className="draw-confirm" data-testid="draw-confirm">
@@ -246,10 +271,10 @@ export function DrawMode() {
           <button className="draw-item" data-testid="draw-tf-cancel" onClick={() => { cancelTransform(); setTool("brush"); }}>Cancelar</button>
         </div>
       )}
-      {pop && !collapsed && (
+      {pop && !collapsed && (pop !== "layers" || full) && (
         <div ref={popRef} className={"draw-pop draw-pop-" + pop} data-testid={`draw-pop-${pop}`}>
           {pop === "tool" && (<>{tool === "brush" && <BrushPresets />}<OptionsBar /></>)}
-          {pop === "layers" && (<><ClipToggle /><LayerToggles /><LayersPanel /></>)}
+          {pop === "layers" && full && (<><ClipToggle /><LayerToggles /><LayersPanel /></>)}
           {pop === "select" && (
             <div className="draw-list">
               {SELECT.map((t) => (

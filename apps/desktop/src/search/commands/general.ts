@@ -17,6 +17,7 @@ const app = () => useApp.getState();
 /** Descripciones y palabras que la gente usaría para llegar a cada espacio (incluye nombres de otras apps). */
 const SPACE_WORDS: Record<WorkspaceId, string> = {
   foto: "photoshop editar foto retocar imagen capas mascaras pintar pincel filtros photo editor raster",
+  dibujo: "procreate clip studio krita sketchbook fresco dibujar pintar ilustrar pinceles lapiz s pen tableta boceto lineart",
   vector: "illustrator ilustrador logo logotipo ilustracion pluma bezier trazado nodos formas svg icono dibujar vectorial",
   revelado: "lightroom revelar raw luz exposicion curvas balance blancos color grading preajustes presets fotografia",
   video: "premiere final cut davinci editar video cortar clips linea de tiempo timeline transiciones subtitulos lut velocidad exportar mp4",

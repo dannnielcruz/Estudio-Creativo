@@ -23,6 +23,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@estudio/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
       '@estudio/document':
         specifier: workspace:*
         version: link:../../packages/document
@@ -102,13 +105,13 @@ importers:
 
   packages/commands:
     dependencies:
+      '@estudio/document':
+        specifier: workspace:*
+        version: link:../document
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@estudio/document':
-        specifier: workspace:*
-        version: link:../document
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

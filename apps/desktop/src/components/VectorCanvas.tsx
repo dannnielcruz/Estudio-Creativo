@@ -20,7 +20,7 @@ import { useApp } from "../store";
 import { useVector, type NodeRef } from "../vectorStore";
 import { useBuilder } from "../builderStore";
 import { TextEditor } from "./TextEditor";
-import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
+import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit } from "../textOps";
 import { MeasureOverlay } from "./MeasureOverlay";
 import { useMeasure } from "../measureStore";
 import { snap45 } from "../dragMods";
@@ -325,6 +325,7 @@ export function VectorCanvas() {
       // Clic sobre un texto existente: se edita. Clic en vacío: texto libre; arrastrar: texto en cuadro.
       const hit = pickLayer(doc0, p.x, p.y, tol);
       if (hit && doc0.layers.find((l) => l.id === hit)?.kind === "text") { e.preventDefault(); editText(hit, (id) => selectIds([id])); return; }
+      if (useTextEdit.getState().fromDouble) return; // el clic fuera solo cierra lo abierto con doble clic
       drag.current = { kind: "textbox", x0: p.x, y0: p.y, moved: false }; return;
     }
 
@@ -536,7 +537,7 @@ export function VectorCanvas() {
   const onDoubleClick = (e: React.MouseEvent) => {
     const st = useApp.getState(); const vs = useVector.getState(); const p = toDoc(e);
     if (tool === "pen") { finishDraft(false); return; }
-    if (tool === "move") { const hit = pickLayer(st.doc!, p.x, p.y, 6 / view.zoom); const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null; if (hl?.kind === "text") { editText(hl.id, (id) => selectIds([id])); return; } }
+    if (tool === "move" || tool === "direct") { const hit = pickLayer(st.doc!, p.x, p.y, 6 / view.zoom); const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null; if (hl?.kind === "text") { editTextByDoubleClick(hl.id, (id) => selectIds([id])); return; } }
     if (tool !== "direct") return;
     const n = nodeAt(p);
     if (n) {

@@ -1,3 +1,4 @@
+import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import {
   addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
   addLayoutGrid, addVariant, alignNodes, applyStyle, defaultAutoLayout, DEVICES, DEVICE_KIND_LABEL, deviceById, detachInstance, hasOverride, instancesOf, overrideCount,
@@ -16,6 +17,7 @@ import { pickFiles } from "../../platform";
 import { Section } from "../Panels";
 import { UiIcon } from "./UiIcon";
 import { ColorField, NumField, Seg, useLive } from "./fields";
+import { PanelPin } from "../../touch/PanelPin";
 
 function useCtx() {
   const doc = useApp((s) => s.doc); const sel = useUi((s) => s.sel); const pageId = useUi((s) => s.pageId);
@@ -33,7 +35,7 @@ export function UiDesignPanel() {
   const n = cur.node; const isFrame = n.type === "frame"; const isInstance = n.type === "frame" && !!cur.rn.inInstance && cur.rn.inInstance === cur.id;
   const top = !c.parent;
   return (
-    <aside className="sidepanel ui-panel" data-testid="ui-design-panel">
+    <aside className="sidepanel ui-panel" data-testid="ui-design-panel"><PanelPin side="right" />
       <div className="ui-selhead"><UiIcon name={n.componentId ? "component" : isInstance ? "instance" : isFrame ? "frame" : n.type === "text" ? "type" : n.type === "image" ? "image" : n.type === "ellipse" ? "ellipse" : "rect"} size={16} />
         <b>{c.ls.length > 1 ? `${c.ls.length} elementos` : n.name}</b>
         <span className="grow" />
@@ -74,7 +76,7 @@ function EmptySelection() {
   const [dev, setDev] = [useUi((s) => s.zoom) && "iphone-15", () => {}] as const; void dev; void setDev;
   const add = (id: string) => { let made = ""; commitUi("Agregar pantalla", (u) => { const r = addScreen(u, pageId, { deviceId: id }); made = r.id; return r.ui; }); useUi.getState().setSel([made]); useUi.getState().fit(); };
   return (
-    <aside className="sidepanel ui-panel" data-testid="ui-design-panel">
+    <aside className="sidepanel ui-panel" data-testid="ui-design-panel"><PanelPin side="right" />
       <Section title="Agregar pantalla">
         {(["phone", "tablet", "desktop", "other"] as const).map((k) => (
           <div key={k} className="dev-group"><span className="hint small">{DEVICE_KIND_LABEL[k]}</span>
@@ -411,7 +413,7 @@ function EffectsSection() {
 
 // ---------- Texto ----------
 
-const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "ui-monospace, Menlo, Consolas, monospace", "'Helvetica Neue', Arial, sans-serif", "'Trebuchet MS', sans-serif"];
+const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "ui-monospace, Menlo, Consolas, monospace", "'Helvetica Neue', Arial, sans-serif", "'Trebuchet MS', sans-serif"];
 const FONT_NAMES: Record<string, string> = { [FONTS[0]]: "Inter / Sistema", [FONTS[1]]: "Georgia (serif)", [FONTS[2]]: "Monoespaciada", [FONTS[3]]: "Helvetica", [FONTS[4]]: "Trebuchet" };
 
 function TextSection() {

@@ -11,6 +11,7 @@ import { hasMedia, relinkMany, relinkMedia, subscribeMedia } from "./mediaStore"
 import { addTitle, addToTimeline, insertAtPlayhead, deleteMedia, importFiles, player, setTransition, useVideo, type VideoPanel } from "./videoStore";
 import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
+import { PanelPin } from "../touch/PanelPin";
 
 const TABS: { id: VideoPanel; label: string; icon: string }[] = [
   { id: "media", label: "Medios", icon: "film" }, { id: "titles", label: "Títulos", icon: "title" }, { id: "transitions", label: "Transiciones", icon: "dissolve" }, { id: "subs", label: "Subtítulos", icon: "captions" }, { id: "stickers", label: "Stickers", icon: "sticker" }, { id: "voice", label: "Guion", icon: "mic" },
@@ -19,7 +20,7 @@ const TABS: { id: VideoPanel; label: string; icon: string }[] = [
 export function LeftPanel() {
   const panel = useVideo((s) => s.panel); const set = useVideo((s) => s.set);
   return (
-    <aside className="sidepanel vid-left">
+    <aside className="sidepanel vid-left"><PanelPin side="left" />
       <div className="vid-tabs" role="tablist">
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={panel === t.id} className={panel === t.id ? "on" : ""} onClick={() => set({ panel: t.id })} data-testid={"tab-" + t.id}><Icon name={t.icon} size={15} />{t.label}</button>)}
       </div>

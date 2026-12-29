@@ -187,6 +187,11 @@
 .teacher-pill.left {
   left: calc(var(--toolbar-w) + var(--sp-4));
 }
+.app:has(.draw-bar.col) .teacher.left,
+.app:has(.draw-bar.col) .teacher-pill.left {
+  /* La cápsula de Dibujo (una o dos columnas) queda a la izquierda del lienzo: la tarjeta empieza después. */
+  left: 136px;
+}
 .teacher.right,
 .teacher-pill.right {
   right: calc(var(--sidepanel-w) + var(--sp-4));

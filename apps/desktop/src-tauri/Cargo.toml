@@ -40,14 +40,18 @@ whisper-rs = "0.16"
 whisper-rs = { version = "0.16", features = ["metal"] }
 keyring = { version = "3", features = ["apple-native"] }
 # Presión de tabletas gráficas (ver src/tablet_mac.rs).
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "block2"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSWorkspace", "NSAccessibility", "block2"] }
 block2 = "0.6"
 # Memoria disponible como la cuenta macOS (voz generada).
 libc = "0.2"
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+# Tubería de agentes solo para este usuario (src/agents/listener.rs).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["linux-native"] }
+# Llavero de usuario del núcleo para las claves de agentes (src/agents/secret.rs).
+libc = "0.2"
 
 # Android: sin llavero del sistema nativo en la crate; `keyring` usa su almacén en memoria (las llaves duran la sesión; ver docs/android.md).
 [target.'cfg(target_os = "android")'.dependencies]

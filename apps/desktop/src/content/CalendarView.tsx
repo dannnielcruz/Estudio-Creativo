@@ -12,6 +12,7 @@ import { importPosts } from "./profileActions";
 import { noticeTarget, type NoticeTarget } from "./notify";
 import { canPublish, expiryWarning, usePublish } from "../publish/client";
 import { DEFAULT_TIME, exportIcs, exportPackage, scheduleDraftOn, scheduleOn, today, unscheduleSelected } from "./calendarActions";
+import { PanelPin } from "../touch/PanelPin";
 
 export const STATUS_LABEL: Record<PostStatus, string> = { borrador: "Borrador", lista: "Lista", programada: "Programada", publicada: "Publicada" };
 const REMINDERS = [["", "Sin recordatorio"], ["0", "A la hora"], ["10", "10 minutos antes"], ["60", "1 hora antes"], ["1440", "1 día antes"]] as const;
@@ -127,7 +128,7 @@ export function CalendarLeft() {
   const undated = visiblePosts(doc).filter((p) => !p.at);
   const drafts = projectDrafts(doc).filter((d) => !d.postId);
   return (
-    <aside className="sidepanel ct-left" aria-label="Por programar">
+    <aside className="sidepanel ct-left" aria-label="Por programar"><PanelPin side="left" />
       <Section title="Por programar">
         <p className="hint small">Elige un día y toca una publicación: queda el {label} a las {DEFAULT_TIME}.</p>
         {past && <p className="cal-warn" role="status" data-testid="past-day">{past}: no habrá recordatorio a tiempo.</p>}
@@ -155,7 +156,7 @@ export function CalendarRight() {
   const patch = (label: string, p: Partial<ProfilePost>) => commit(label, (d) => updateProfilePost(d, post!.id, p));
   const setAt = (date: string, time: string) => { if (date && time) commit("Cambiar fecha", (d) => schedulePost(d, post!.id, `${date}T${time}`)); };
   return (
-    <aside className="sidepanel ct-right" aria-label="Publicación del calendario">
+    <aside className="sidepanel ct-right" aria-label="Publicación del calendario"><PanelPin side="right" />
       <Section title="Publicación">
         {!post || !text ? <p className="hint">Toca una publicación del calendario o programa una desde «Por programar».</p> : (
           <div className="ct-texts" data-testid="cal-detail">

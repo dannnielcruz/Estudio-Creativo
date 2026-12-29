@@ -210,6 +210,7 @@ const reachable = (page: Page, selector: string) =>
 
 test("Tablet en Foto: «Más herramientas» a la vista y el intercambio de colores separado", async ({ page }) => {
   await tablet(page, "Foto");
+  await page.waitForTimeout(700); // entrada del espacio: medir a mitad de la animación falla por décimas de píxel
   const more = page.getByTestId("tools-more");
   await expect(more).toBeInViewport({ ratio: 1 });
   expect(await reachable(page, '[data-testid="tools-more"]')).toEqual([]);

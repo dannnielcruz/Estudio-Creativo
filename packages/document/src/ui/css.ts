@@ -15,7 +15,9 @@ export function paintCss(p: Paint | null): string | null {
   if (!p) return null;
   if (typeof p !== "string" && p.type === "pattern") return paintFallbackColor(p);
   if (!isGradient(p)) return p;
-  const stops = p.stops.map((s) => `${s.color} ${fmt(s.offset * 100)}%`).join(", ");
+  // CSS no tiene "largo del degradado": el tamaño se traduce moviendo las paradas (el lineal crece desde el centro).
+  const k = p.scale ?? 1, at = (o: number) => (p.type === "linear" ? 0.5 + (o - 0.5) * k : p.type === "radial" ? o * k : o);
+  const stops = p.stops.map((s) => `${s.color} ${fmt(Math.round(at(s.offset) * 1e4) / 100)}%`).join(", ");
   if (p.type === "conic") return `conic-gradient(from ${fmt(p.angle)}deg, ${stops})`;
   return p.type === "radial" ? `radial-gradient(circle, ${stops})` : `linear-gradient(${fmt(p.angle + 90)}deg, ${stops})`;
 }

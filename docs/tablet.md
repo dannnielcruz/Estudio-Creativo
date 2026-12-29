@@ -57,7 +57,7 @@ Tras la revisión: «⋯» queda fijo al final del riel, intercambiar colores ti
 
 ## Paneles siempre a la vista (sustituye a los cajones, ADR 0068)
 
-- En todos los modos los paneles van fijos: a los lados en horizontal y abajo en vertical. Los cajones y el deslizamiento desde el borde ya no existen.
+- En todos los modos los paneles van fijos: a los lados en horizontal y abajo en vertical. Cada lado se puede desanclar desde la cabecera de su panel y entonces vuelve a ser un cajón que se desliza desde el borde (ADR 0073).
 - Los menús del modo y los botones Guardar, Nube y Exportar también se ven; ☰ los sigue reuniendo.
 - Solo se ocultan a petición (botón de panel, ☰, buscador o Ctrl/⌘ .); queda una pestaña con nombre en cada borde para recuperarlos.
 - En Foto y Vector el Historial va justo después de Capas. El modo de dibujo sigue limpio.

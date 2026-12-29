@@ -1,4 +1,5 @@
 mod accounts;
+mod agents;
 mod ai;
 mod cloud;
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod external;
 #[cfg(target_os = "macos")]
 mod tablet_mac;
 mod immersive;
+mod a11y;
 mod links;
 #[cfg(desktop)]
 mod menu;
@@ -82,6 +84,7 @@ pub fn run() {
     #[cfg(desktop)]
     {
         builder = builder.manage(voice::Voice::default());
+        builder = builder.manage(agents::Agents::default());
     }
 
     let app = builder
@@ -95,6 +98,7 @@ pub fn run() {
         .manage(speech::Speech::default())
         .invoke_handler(tauri::generate_handler![
             menu::set_mode_menus,
+            a11y::system_reduce_transparency,
             windows::open_window,
             immersive::set_immersive,
             external::external_monitor,
@@ -150,6 +154,22 @@ pub fn run() {
             voice::voice_release,
             #[cfg(desktop)]
             voice::voice_remove,
+            #[cfg(desktop)]
+            agents::agent_status,
+            #[cfg(desktop)]
+            agents::agent_enable,
+            #[cfg(desktop)]
+            agents::agent_pair,
+            #[cfg(desktop)]
+            agents::agent_revoke,
+            #[cfg(desktop)]
+            agents::agent_pause,
+            #[cfg(desktop)]
+            agents::agent_project,
+            #[cfg(desktop)]
+            agents::agent_forget_project,
+            #[cfg(desktop)]
+            agents::agent_reply,
             speech::speech_models,
             speech::speech_download,
             speech::speech_transcribe,

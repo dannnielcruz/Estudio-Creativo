@@ -1,6 +1,6 @@
 import { uid } from "./ids";
 import { wrapText } from "./content/text";
-import { hasFx } from "./layerfx";
+import { activeOverlays, hasFx, overlayBox } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
 import { colorAlpha, newPathLayer, paintFallbackColor, withStopAlpha } from "./vector";
 import { paintDef } from "./paintsvg";
@@ -142,13 +142,28 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     return id;
   };
 
+  /** Superposiciones: cada una pinta un rectángulo recortado por el alfa del propio contenido. */
+  const overlaid = (l: Layer, content: string): string => {
+    const list = activeOverlays(l);
+    if (!list.length) return content;
+    const mid = `ov${++fid}`;
+    defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse"${docBox} style="mask-type:alpha">${content}</mask>`);
+    const box = overlayBox(l);
+    return content + list.map((o) => {
+      let fill = o.paint as string;
+      if (typeof o.paint !== "string") { const id = `ovg${++fid}`; defs.push(paintDef(o.paint, box, id)!); fill = `url(#${id})`; }
+      return `<g mask="url(#${mid})"><rect x="${fmt(vb.x)}" y="${fmt(vb.y)}" width="${fmt(vb.width)}" height="${fmt(vb.height)}" fill="${esc(fill)}" opacity="${fmt(o.opacity)}"/></g>`;
+    }).join("");
+  };
+
   /** Capa con su máscara, estilos, opacidad y mezcla, en ese orden (como en el lienzo). */
   const render = (l: Layer): string => {
     if (!l.visible) return "";
     const mk = layerMask(l); const fid2 = hasFx(l) ? fxFilter(l) : null;
-    if (!mk && !fid2) return renderCore(l);
+    if (!mk && !fid2 && !activeOverlays(l).length) return renderCore(l);
     let out = renderCore({ ...l, opacity: 1, blendMode: "normal" });
     if (mk) out = `<g mask="url(#${mk})">${out}</g>`;
+    out = overlaid(l, out);
     if (fid2) out = `<g filter="url(#${fid2})">${out}</g>`;
     return `<g${common(l)}>${out}</g>`;
   };

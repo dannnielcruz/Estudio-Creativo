@@ -1,5 +1,5 @@
 import { brushSubpaths, repeatCopy, repeatCount,
-  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
+  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
@@ -362,6 +362,7 @@ function renderRun(ctx: CanvasRenderingContext2D, doc: StudioDocument, layers: L
     const base = tempCanvas(doc.width, doc.height);
     drawLayerContent(base.getContext("2d")!, l, opts);
     applyLayerMask(base.getContext("2d")!, doc, l, opts);
+    applyOverlays(base.getContext("2d")!, l);
     const shown = styled ? composeFx(base, l) : base;
     drawBitmapComposited(ctx, shown, l);
     if (shown !== base) releaseTemp(shown);
@@ -369,11 +370,30 @@ function renderRun(ctx: CanvasRenderingContext2D, doc: StudioDocument, layers: L
       const t = tempCanvas(doc.width, doc.height); const tc = t.getContext("2d")!;
       drawLayerContent(tc, c, opts);
       applyLayerMask(tc, doc, c, opts);
+      applyOverlays(tc, c);
       tc.globalCompositeOperation = "destination-in"; tc.drawImage(base, 0, 0);
       drawBitmapComposited(ctx, t, c);
       releaseTemp(t);
     }
     releaseTemp(base);
+  }
+  ctx.restore();
+}
+
+/** Pinta las superposiciones encima del contenido ya dibujado, sin cambiar su silueta. */
+function applyOverlays(ctx: CanvasRenderingContext2D, l: Layer) {
+  const list = activeOverlays(l);
+  if (!list.length) return;
+  const m = l.kind === "text" ? textMetrics(l) : null;
+  const box = m ? { x: l.x, y: l.y, width: m.width, height: m.lines.length * m.lh } : overlayBox(l);
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  for (const o of list) {
+    ctx.globalAlpha = o.opacity;
+    ctx.fillStyle = paintFor(ctx, o.paint, box);
+    // El degradado va en coordenadas del documento; el relleno cubre todo el lienzo.
+    ctx.fillRect(-W, -H, W * 3, H * 3);
   }
   ctx.restore();
 }

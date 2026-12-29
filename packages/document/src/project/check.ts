@@ -1,6 +1,6 @@
 import { normalizeSetup } from "../setup";
 import { normalizeVoiceData } from "../voice/project";
-import { GRADIENT_SCALE, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { GRADIENT_SCALE, MAX_OVERLAYS, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -139,6 +139,15 @@ function readFx(raw: unknown, path: string): LayerFx | undefined {
   if (f.shadow !== undefined) { const o = rec(f.shadow, `${path}.shadow`); out.shadow = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#000000"), opacity: num(o, "opacity", path, 0.5, 0, 1), dx: num(o, "dx", path, 0, -2000, 2000), dy: num(o, "dy", path, 0, -2000, 2000), blur: num(o, "blur", path, 0, 0, 500) }; }
   if (f.glow !== undefined) { const o = rec(f.glow, `${path}.glow`); out.glow = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#ffd24a"), opacity: num(o, "opacity", path, 0.8, 0, 1), size: num(o, "size", path, 16, 0, 500) }; }
   if (f.stroke !== undefined) { const o = rec(f.stroke, `${path}.stroke`); out.stroke = { enabled: bool(o, "enabled", path, true), color: color(o, "color", path, "#ffffff"), opacity: num(o, "opacity", path, 1, 0, 1), width: num(o, "width", path, 4, 0, 200), position: o.position === "inside" ? "inside" : "outside" }; }
+  if (f.overlays !== undefined) {
+    const list = arr(f.overlays, `${path}.overlays`, MAX_OVERLAYS).map((raw, i) => {
+      const at = `${path}.overlays[${i}]`; const o = rec(raw, at);
+      const paint = readPaint(o.paint, `${at}.paint`);
+      if (!paint || (typeof paint !== "string" && paint.type === "pattern")) bad(`${at}.paint`, "debe ser un color o un degradado");
+      return { id: str(o, "id", at, undefined, 200), enabled: bool(o, "enabled", at, true), opacity: num(o, "opacity", at, 1, 0, 1), paint: paint as string | Gradient };
+    });
+    if (list.length) out.overlays = list;
+  }
   return Object.keys(out).length ? out : undefined;
 }
 

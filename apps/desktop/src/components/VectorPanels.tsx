@@ -80,8 +80,10 @@ const DASHES: { id: string; label: string; v: number[] }[] = [
 ];
 const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "dash");
 
-function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
+export function PaintEditor({ label, paint, onChange, onDone, allowGradient = true, bare = false }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
+  /** Sin la cabecera para elegir el tipo de relleno (quien lo usa ya lo decidió). */
+  bare?: boolean;
 }) {
   // El tamaño del degradado se edita en la tablet (táctil o DeX); en Mac y Windows solo se respeta.
   const tablet = useTouch((s) => canPinPanels(s.isTouch));
@@ -92,15 +94,17 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
   return (
     <div className="paint" data-paint={label}>
-      <div className="paint-head">
-        <b>{label}</b>
-        <div className="seg sm">
-          <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
-          <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g ? colorAlpha(g.stops[0].color).color : "#6d5efc", false)}>Sólido</button>
-          {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
-          {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
+      {!bare && (
+        <div className="paint-head">
+          <b>{label}</b>
+          <div className="seg sm">
+            <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
+            <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g ? colorAlpha(g.stops[0].color).color : "#6d5efc", false)}>Sólido</button>
+            {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
+            {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
+          </div>
         </div>
-      </div>
+      )}
       {mode === "solid" && (
         <>
           <div className="opt">Color<ColorControl label={`Color: ${label}`} value={paint as string} onChange={(c) => onChange(c, true)} onCommit={onDone} /></div>

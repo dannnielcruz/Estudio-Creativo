@@ -61,7 +61,11 @@ export interface LayerFx {
   shadow?: { enabled: boolean; color: string; opacity: number; dx: number; dy: number; blur: number };
   glow?: { enabled: boolean; color: string; opacity: number; size: number };
   stroke?: { enabled: boolean; color: string; opacity: number; width: number; position: "outside" | "inside" };
+  /** Colores y degradados apilados sobre el contenido, de abajo arriba. No cambian su silueta. */
+  overlays?: FxOverlay[];
 }
+export interface FxOverlay { id: string; enabled: boolean; opacity: number; paint: string | Gradient }
+export const MAX_OVERLAYS = 16;
 
 /**
  * Máscara de capa. Vive en una imagen (`assetId`, el alfa es la visibilidad: 255 = visible) cuya caja

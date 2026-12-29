@@ -30,19 +30,12 @@ Fuera de este pedido: las formas creadas en **Foto** solo tienen relleno sólido
 
 ## 3. Vector: tamaño del degradado
 
-**Falta.** El modelo (`Gradient`) solo tiene tipo, ángulo y paradas; el largo sale de la caja de la forma
-(`gradientGeometry`).
+**Hecho** (falta subir la versión del formato), probado solo en emulación. En la tablet y DeX, el editor del degradado
+lineal o radial tiene «Tamaño» de 10 a 400 % (100 % = justo la forma), con deslizador, número y botones de 1 %. Se ve en
+el lienzo y sale igual en SVG, PDF, Lottie y CSS. En escritorio no hay control, pero el valor guardado se respeta.
 
-**Propuesta:**
-
-- Campo opcional `scale` (1 = como hoy), de 10 % a 400 %. Lineal: largo del eje. Radial: radio. Cónico: no aplica.
-- Control «Tamaño» con deslizador, botones −/+ de 1 % y valor visible, con deshacer en un solo paso.
-- Migración: `.estudio` v40 → v41 (ver «Formato»). Los proyectos anteriores se ven igual (sin campo = 100 %); una app anterior avisa que
-  el archivo es de una versión más nueva en lugar de perder el tamaño.
-- Tocar: `types.ts`, `vector.ts` (geometría), `project/check.ts` (hoy descartaría el campo), el panel y la exportación
-  CSS (`ui/css.ts`, remapear paradas). Canvas, SVG, PDF y Lottie usan `gradientGeometry`; verificar cada uno.
-
-El control de tamaño se muestra en tablet, como se pidió; escritorio respeta el valor guardado.
+Para probar en la Galaxy Tab S9 Ultra: dibuja una forma, pon Relleno en Degradado, mueve «Tamaño», ajusta con − y +,
+deshaz, rehaz, guarda y vuelve a abrir.
 
 ## 4. Vector: opacidad por color del degradado (tablet y escritorio)
 
@@ -53,20 +46,13 @@ de un solo color. Probado en emulación; falta la tablet real.
 
 ## 5. Foto: colores y degradados apilados sobre una capa (ambas versiones)
 
-**Falta.** Los estilos de capa (`LayerFx`) solo tienen sombra, brillo exterior y trazo, uno de cada uno. Se puede
-aproximar con capas aparte recortadas a la de abajo («recortar», modo de mezcla y opacidad), pero no es una pila dentro
-de la capa. La herramienta Degradado pinta los píxeles.
+**Hecho** (falta subir la versión del formato), probado solo en emulación. En «Estilos de capa» → «Colores y degradados»
+se apilan hasta 16 colores o degradados sobre la capa, sin cambiar su silueta. Cada uno se activa, se ordena, se quita y
+tiene su opacidad. Se ve en el lienzo y en PNG, SVG y PDF (la capa sale como imagen en PDF). Lottie no los admite y avisa.
+No aplica a capas de ajuste.
 
-**Propuesta:**
-
-- `fx.overlays?: { id, enabled, opacity, paint: color | Gradient }[]`, de abajo arriba. Ausente = sin cambios.
-- Cada elemento se recorta a lo visible de la capa, encima de su contenido y ajustes; sombra, brillo y trazo siguen
-  igual. El degradado usa la caja de la capa, con el tamaño y la opacidad por parada de los puntos 3 y 4.
-- En «Estilos de capa»: agregar color o degradado, subir, bajar, activar, opacidad y quitar, con un paso de deshacer por
-  cambio. Para capas de pintura, texto, forma y trazado; no para capas de ajuste.
-- El modo de mezcla por elemento no se pidió y queda fuera.
-- Salidas: PNG y demás imágenes salen del lienzo; SVG necesita soporte nuevo; PDF rasteriza esa capa (como hoy con los
-  estilos, ampliando la condición en `pdfvector.ts`); Lottie avisa. `project/check.ts` hoy descartaría el campo.
+Para probar (tablet y escritorio): en Foto, selecciona una capa, abre «Estilos de capa», toca «+ Color» y «+ Degradado»,
+cambia el orden con las flechas, apaga uno, baja la opacidad, deshaz, rehaz, guarda, reabre y exporta.
 
 ## 6. Vector: convertir texto en trazados (ambas versiones)
 

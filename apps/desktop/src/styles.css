@@ -377,3 +377,5 @@ label.opt { min-height:var(--hit-min); }
 .grad-size { display:flex; flex-direction:column; gap:var(--sp-2); }
 .grad-size .row { align-items:center; }
 .grad-size input[type="range"] { flex:1; min-width:0; }
+.overlays { display:flex; flex-direction:column; gap:var(--sp-2); }
+.overlay-item { display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-2); border-radius:var(--r-in-card); background:var(--ctl-bg); }

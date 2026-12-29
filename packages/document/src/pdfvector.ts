@@ -4,6 +4,7 @@
  * (texto, imágenes, capas con máscara, recorte o estilos) se rasteriza por capa y se incrusta como imagen con transparencia.
  * Hecho a mano, sin dependencias; la compresión se inyecta. No es PDF/X.
  */
+import { hasFx } from "./layerfx";
 import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
 import { colorAlpha, gradientGeometry, hasStopAlpha, isGradient, paintFallbackColor } from "./vector";
@@ -76,7 +77,7 @@ interface VectorItem { subs: Subpath[]; fill: Paint | null; stroke: Paint | null
 
 /** Trazado equivalente de una capa vectorial (en coordenadas del documento), o null si no es vectorial pura. */
 export function vectorItem(l: Layer): VectorItem | null {
-  if (l.mask || l.clip || (l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) return null;
+  if (l.mask || l.clip || hasFx(l)) return null;
   if (l.repeater) return null; // el repetidor se rasteriza
   // Cónico o borde con paradas transparentes: el PDF no los dibuja como vector sin perder la transparencia.
   if ((l.kind === "path" || l.kind === "shape") && ((typeof l.fill === "object" && l.fill?.type === "conic" && hasStopAlpha(l.fill)) || hasStopAlpha(l.stroke))) return null;
@@ -192,7 +193,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
       continue;
     }
     // Texto real: se incrusta la tipografía y el texto queda seleccionable y escalable.
-    if (l.kind === "text" && !l.pathId && o.fontFor && o.textLayout && !l.mask && !l.clip && !(l.fx && (l.fx.shadow?.enabled || l.fx.glow?.enabled || l.fx.stroke?.enabled))) {
+    if (l.kind === "text" && !l.pathId && o.fontFor && o.textLayout && !l.mask && !l.clip && !hasFx(l)) {
       const font = await o.fontFor(l);
       if (font && font.embeddable) {
         const lay = o.textLayout(l);

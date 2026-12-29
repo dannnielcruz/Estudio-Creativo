@@ -1,3 +1,4 @@
+import { invokeBytes } from "../../ipcBytes";
 import { estimateWords, joinSpeech, normalizeLoudness, splitSentences, spokenText, timeStretch, wavBytes, type Speech } from "@estudio/document";
 import { runningInTauri } from "../../platform";
 import { mediaBlob } from "../mediaStore";
@@ -32,7 +33,7 @@ const native: VoiceBackend = {
     progress.onmessage = onProgress;
     await call("voice_install", { progress });
   },
-  reference: async (id, wav) => { await (await core()).invoke("voice_reference", wav, { headers: { "x-id": id } }); },
+  reference: async (id, wav) => { await invokeBytes("voice_reference", wav, { "x-id": id }); },
   generate: (text, reference) => call("voice_generate", { text, reference }),
   cancel: () => call("voice_cancel"),
   release: () => call("voice_release"),

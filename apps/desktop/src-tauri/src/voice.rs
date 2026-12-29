@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::ipc::{Channel, InvokeBody, Request, Response};
+use tauri::ipc::{Channel, Request, Response};
 use tauri::{AppHandle, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
@@ -362,7 +362,7 @@ pub async fn voice_install(app: AppHandle, voice: State<'_, Voice>, progress: Ch
 /// Guarda la grabación de referencia (WAV que prepara la interfaz) de una voz con permiso.
 #[tauri::command]
 pub fn voice_reference(app: AppHandle, request: Request<'_>) -> Result<(), String> {
-    let InvokeBody::Raw(bytes) = request.body() else { return Err("Falta la grabación.".into()) };
+    let bytes = crate::ipc_body::take(&app, &request)?;
     let id = request.headers().get("x-id").and_then(|v| v.to_str().ok()).unwrap_or_default();
     let path = reference_path(&dir(&app)?, id)?;
     std::fs::create_dir_all(path.parent().ok_or("ruta")?).and_then(|_| std::fs::write(&path, bytes)).map_err(|e| format!("No se pudo guardar la grabación: {e}"))

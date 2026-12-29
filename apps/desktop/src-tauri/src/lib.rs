@@ -11,6 +11,7 @@ mod external;
 #[cfg(target_os = "macos")]
 mod tablet_mac;
 mod immersive;
+mod ipc_body;
 mod a11y;
 mod links;
 #[cfg(desktop)]
@@ -124,6 +125,9 @@ pub fn run() {
             cloud::project_read,
             cloud::project_write,
             content::content_write,
+            ipc_body::stage_begin,
+            ipc_body::stage_chunk,
+            ipc_body::stage_drop,
             links::link_register,
             links::link_stat,
             links::link_read,

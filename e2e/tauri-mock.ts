@@ -347,8 +347,35 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
         callbacks[listeners.get("open-files")!]?.({ event: "open-files", payload: null });
       };
       const insideRoot = (p: string) => folders.some((f: MockFolder) => p === f.path || p.startsWith(f.path + "/"));
+      // Envíos por trozos de la tablet (simula src-tauri/src/ipc_body.rs).
+      const staged = new Map<string, number[]>();
+      let stagedN = 0;
       const invoke = async (cmd: string, args: any, opts?: { headers?: Record<string, string> }) => {
         w.__fs.calls.push(cmd);
+        if (cmd === "stage_begin") {
+          staged.set(`a${++stagedN}`, []);
+          return `a${stagedN}`;
+        }
+        if (cmd === "stage_chunk") {
+          const to = staged.get(args.id);
+          if (!to || to.length !== args.offset) throw "Los datos llegaron incompletos o dañados. Inténtalo de nuevo.";
+          for (const c of atob(args.data)) to.push(c.charCodeAt(0));
+          return null;
+        }
+        if (cmd === "stage_drop") {
+          staged.delete(args.id);
+          return null;
+        }
+        const stagedId = opts?.headers?.["x-staged"];
+        if (stagedId) {
+          const bytes = staged.get(stagedId);
+          if (!bytes || bytes.length !== Number(opts!.headers!["x-staged-size"])) throw "Los datos llegaron incompletos o dañados.";
+          staged.delete(stagedId);
+          args = new Uint8Array(bytes);
+        }
+        // Como en Android: ningún archivo llega de golpe en el cuerpo (cerraría la app con uno grande).
+        else if (args instanceof Uint8Array && args.length && /Android/i.test(navigator.userAgent))
+          throw `la tablet debe mandar «${cmd}» por trozos`;
         if (/^(accounts_|account_|remote_)/.test(cmd)) return remoteCmd(cmd, args, opts?.headers ?? {});
         if (cmd.startsWith("publish_")) return publishCmd(cmd, args);
         if (cmd.startsWith("agent_")) return agentCmd(cmd, args);

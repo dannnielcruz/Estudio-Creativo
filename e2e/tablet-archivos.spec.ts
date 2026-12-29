@@ -26,6 +26,9 @@ test("Tablet: Guardar escribe el proyecto en el archivo elegido y Abrir lo recup
   await fs(page, `fs.saveQueue.push("${DOC_URI}")`);
   await sheet(page, "Guardar");
   await expect.poll(() => fs<number>(page, `fs.size("${DOC_URI}")`)).toBeGreaterThan(100);
+  // Llega por trozos (nunca de golpe) y es un paquete zip entero.
+  expect(await fs<number>(page, `fs.calls.filter((c) => c === "stage_chunk").length`)).toBeGreaterThan(0);
+  expect(await fs<number[]>(page, `fs.read("${DOC_URI}").slice(0, 4)`)).toEqual([80, 75, 3, 4]);
   // El segundo Guardar no vuelve a preguntar.
   await sheet(page, "Guardar");
   await expect.poll(() => fs<number>(page, `fs.calls.filter((c) => c === "content_write").length`)).toBe(2);
@@ -79,4 +82,24 @@ test("Tablet: no se ofrecen carpetas sincronizadas ni otras ventanas", async ({ 
   await page.getByTestId("window-menu").tap();
   await expect(page.getByTestId("pen-pad")).toBeVisible();
   await expect(page.getByTestId("new-window-vector")).toHaveCount(0);
+});
+
+test("Tablet: exportar escribe el archivo entero con la misma ruta comprobada", async ({ page }) => {
+  await boot(page);
+  await createFromHome(page, "Foto");
+  const uri = "content://com.android.providers.downloads.documents/document/43";
+  await fs(page, `fs.saveQueue.push("${uri}")`);
+  await sheet(page, "Exportar · PNG (con transparencia)");
+  await expect.poll(() => fs<number>(page, `fs.size("${uri}")`)).toBeGreaterThan(100);
+  expect(await fs<number[]>(page, `fs.read("${uri}").slice(0, 4)`)).toEqual([137, 80, 78, 71]);
+  expect(await fs<number>(page, `fs.calls.filter((c) => c === "plugin:fs|write_file").length`)).toBe(0);
+});
+
+test("Tablet: un archivo de 0 bytes se explica al abrirlo", async ({ page }) => {
+  await boot(page);
+  const uri = "content://com.android.providers.downloads.documents/document/44";
+  await page.evaluate((u) => ((window as any).__fs.put(u, []), (window as any).__fs.names.set(u, "Cartel.estudio")), uri);
+  await fs(page, `fs.openQueue.push("${uri}")`);
+  await page.getByRole("button", { name: "Abrir", exact: true }).tap();
+  await expect(page.getByText("Este archivo está vacío (0 bytes)")).toBeVisible();
 });

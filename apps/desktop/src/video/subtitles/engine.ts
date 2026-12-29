@@ -1,4 +1,5 @@
 /** Puente con el motor de voz en Rust (`src-tauri/src/speech.rs`). Solo existe en la app instalada. */
+import { invokeBytes } from "../../ipcBytes";
 import { runningInTauri } from "../../platform";
 import type { Word } from "@estudio/document";
 
@@ -30,7 +31,6 @@ export async function releaseSpeech(): Promise<void> { await (await core()).invo
 
 /** `audio` = PCM mono de 16 kHz. Devuelve palabras con tiempos relativos al tramo. */
 export async function transcribeChunk(audio: Float32Array, model: ModelId, language: string, first: boolean): Promise<{ words: Word[]; language: string }> {
-  const { invoke } = await core();
   const bytes = new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength);
-  return invoke("speech_transcribe", bytes, { headers: { "x-model": model, "x-lang": language, "x-first": first ? "1" : "0" } });
+  return invokeBytes("speech_transcribe", bytes, { "x-model": model, "x-lang": language, "x-first": first ? "1" : "0" });
 }

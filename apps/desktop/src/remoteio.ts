@@ -3,6 +3,7 @@
  * nunca ve tokens ni habla con la red: solo pide listar, bajar y subir a Rust, que usa el llavero
  * del sistema. En la tablet, Google Drive lo autoriza Android (`google_native.rs`).
  */
+import { invokeBytes } from "./ipcBytes";
 import { runningInTauri } from "./platform";
 
 export type RemoteProvider = "gdrive" | "onedrive" | "dropbox";
@@ -25,7 +26,7 @@ export const accountsAvailable = runningInTauri;
 async function call<T>(cmd: string, args?: unknown, headers?: Record<string, string>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   try {
-    return await invoke<T>(cmd, args as never, headers ? { headers } : undefined);
+    return await (args instanceof Uint8Array ? invokeBytes<T>(cmd, args, headers) : invoke<T>(cmd, args as never));
   } catch (e) {
     const m = typeof e === "string" ? e : (e as Error)?.message || "Error al hablar con la nube.";
     throw m.startsWith("REAUTH:") ? new RemoteError(m.slice(7), true) : new RemoteError(m);

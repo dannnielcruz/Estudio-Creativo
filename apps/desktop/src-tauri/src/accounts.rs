@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::ipc::{Request, Response};
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
 
@@ -491,16 +491,6 @@ pub async fn remote_read(s: State<'_, Accounts>, account: String, id: String) ->
     Ok(Response::new(bytes))
 }
 
-/// Android no deja leer el cuerpo binario de la petición: Tauri lo manda como lista JSON de bytes.
-fn body_bytes(body: &InvokeBody) -> Result<std::borrow::Cow<'_, [u8]>, String> {
-    let bad = || "El cuerpo debe ser binario.".to_string();
-    match body {
-        InvokeBody::Raw(b) => Ok(b.as_slice().into()),
-        InvokeBody::Json(serde_json::Value::Array(a)) => a.iter().map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or_else(bad)).collect::<Result<Vec<u8>, _>>().map(Into::into),
-        _ => Err(bad()),
-    }
-}
-
 fn header(req: &Request<'_>, name: &str) -> Option<String> {
     req.headers().get(name)?.to_str().ok().map(String::from)
 }
@@ -512,7 +502,7 @@ fn decode(s: &str) -> String {
 /// Cuerpo binario = el proyecto. Cabeceras: `x-account`, `x-name` (codificado), `x-parent` y `x-id`
 /// (opcionales, codificados), `x-expect` = `absent` | `force` | `same` (con `x-rev`).
 #[tauri::command]
-pub async fn remote_write(s: State<'_, Accounts>, request: Request<'_>) -> Result<Outcome, String> {
+pub async fn remote_write(app: tauri::AppHandle, s: State<'_, Accounts>, request: Request<'_>) -> Result<Outcome, String> {
     let account = header(&request, "x-account").ok_or("Falta la cuenta.")?;
     let name = decode(&header(&request, "x-name").ok_or("Falta el nombre.")?);
     let parent = header(&request, "x-parent").map(|v| decode(&v)).filter(|v| !v.is_empty());
@@ -523,7 +513,7 @@ pub async fn remote_write(s: State<'_, Accounts>, request: Request<'_>) -> Resul
         Some("same") => Expect::Same(decode(&header(&request, "x-rev").ok_or("Falta x-rev.")?)),
         _ => return Err("x-expect no válido.".into()),
     };
-    let bytes = body_bytes(request.body())?;
+    let bytes = crate::ipc_body::take(&app, &request)?;
     let bytes: &[u8] = &bytes;
     s.run(&account, |c| {
         let (parent, name, id, expect) = (parent.clone(), name.clone(), id.clone(), expect.clone());
@@ -777,11 +767,4 @@ mod tests {
         assert!(fake.log.lock().unwrap().contains(&"cancel".to_string()));
     }
 
-    #[test]
-    fn el_cuerpo_puede_llegar_como_lista_json() {
-        assert_eq!(&*body_bytes(&InvokeBody::Raw(vec![1, 255])).unwrap(), [1, 255]);
-        assert_eq!(&*body_bytes(&InvokeBody::Json(json!([0, 255]))).unwrap(), [0, 255]);
-        assert!(body_bytes(&InvokeBody::Json(json!([256]))).is_err());
-        assert!(body_bytes(&InvokeBody::Json(json!({"a": 1}))).is_err());
-    }
 }

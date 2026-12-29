@@ -1,4 +1,4 @@
-import { VOICE_LIBRARIES } from "./licenses";
+import { VOICE_LIBRARIES } from "./voiceLibraries";
 
 /** Lo que se descarga al instalar la voz. Nada de esto viene dentro del instalador de la app. */
 const PARTS: [name: string, license: string, credit: string][] = [

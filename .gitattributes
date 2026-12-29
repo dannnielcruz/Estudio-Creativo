@@ -1,0 +1,2 @@
+# Los archivos se descargan con saltos de línea LF también en Windows (hay pruebas que comparan archivos generados).
+* text=auto eol=lf

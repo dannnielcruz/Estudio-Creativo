@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCKS = ROOT / "apps/desktop/src-tauri/voice"
-OUT = ROOT / "apps/desktop/src/video/voice/licenses.ts"
+OUT = ROOT / "apps/desktop/src/video/voice/voiceLibraries.ts"
 
 # PyPI escribe las licencias de mil formas; estas se revisaron a mano.
 FIXED = {"tqdm": "MPL-2.0 AND MIT"}

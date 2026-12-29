@@ -18,20 +18,22 @@ export function VectorWorkspace() {
   }, []);
   return (
     <div className="ws ws-vector">
-      <VectorOptions />
-      <div className="ws-body">
-        <VectorToolbar />
-        <VectorCanvas />
-        <aside className="sidepanel"><PanelPin side="right" />
-          <VectorLayers />
-          <VectorText />
-          <VectorAppearance />
-          <VectorEffects />
-          <VectorTransform />
-          <VectorArtboards />
-          <VectorSymbols />
-          <HistoryPanel />
-        </aside>
+      <div className="workarea">
+        <VectorOptions />
+        <div className="ws-body">
+          <VectorToolbar />
+          <VectorCanvas />
+          <aside className="sidepanel"><PanelPin side="right" />
+            <VectorLayers />
+            <VectorText />
+            <VectorAppearance />
+            <VectorEffects />
+            <VectorTransform />
+            <VectorArtboards />
+            <VectorSymbols />
+            <HistoryPanel />
+          </aside>
+        </div>
       </div>
     </div>
   );

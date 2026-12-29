@@ -61,10 +61,13 @@ const CURSORS: Record<string, string> = { "0,0": "nwse-resize", "1,1": "nwse-res
 
 const isTyping = (e: KeyboardEvent) => typing(e.target, e);
 /** Margen (px) entre el visor y los bordes de la ventana; cero si se pidió reducir transparencia. */
+/** Cuánto se extiende el lienzo más allá del visor: hasta el borde del espacio de trabajo, nunca más. */
 function canvasBleed(vp: HTMLElement) {
-  if (document.documentElement.dataset.transparency === "reduced") return { left: 0, top: 0, right: 0, bottom: 0 };
-  const r = vp.getBoundingClientRect();
-  return { left: Math.max(0, Math.ceil(r.left)), top: Math.max(0, Math.ceil(r.top)), right: Math.max(0, Math.ceil(window.innerWidth - r.right)), bottom: Math.max(0, Math.ceil(window.innerHeight - r.bottom)) };
+  const area = vp.closest(".workarea");
+  // Sin recuadro que recorte (modo Dibujo o sin transparencia) el lienzo es el del visor.
+  if (!area || getComputedStyle(vp).overflow !== "visible") return { left: 0, top: 0, right: 0, bottom: 0 };
+  const r = vp.getBoundingClientRect(), a = area.getBoundingClientRect();
+  return { left: Math.max(0, Math.ceil(r.left - a.left)), top: Math.max(0, Math.ceil(r.top - a.top)), right: Math.max(0, Math.ceil(a.right - r.right)), bottom: Math.max(0, Math.ceil(a.bottom - r.bottom)) };
 }
 const pathLayers = (d: StudioDocument, ids: string[]) => d.layers.filter((l): l is PathLayer => l.kind === "path" && ids.includes(l.id));
 const abs = (l: PathLayer, a: Anchor): Pt => ({ x: l.x + a.x, y: l.y + a.y });
@@ -99,7 +102,7 @@ export function VectorCanvas() {
       const st = useApp.getState(); const c = canvas.current, vp = viewport.current;
       if (!c || !vp || !st.doc) return;
       const dpr = window.devicePixelRatio || 1, w = vp.clientWidth, h = vp.clientHeight;
-      // El lienzo cubre toda la ventana para que la obra pase bajo el cristal; el origen sigue siendo el visor.
+      // El lienzo cubre el espacio de trabajo para que la obra pase bajo el cristal; el origen sigue siendo el visor.
       const bleed = canvasBleed(vp);
       const cw = w + bleed.left + bleed.right, ch = h + bleed.top + bleed.bottom;
       Object.assign(c.style, { left: `${-bleed.left}px`, top: `${-bleed.top}px`, width: `${cw}px`, height: `${ch}px` });
@@ -123,7 +126,8 @@ export function VectorCanvas() {
     const mo = new MutationObserver(draw);
     mo.observe(document.documentElement, { attributeFilter: ["data-transparency"] });
     window.addEventListener("resize", draw);
-    return () => { mo.disconnect(); window.removeEventListener("resize", draw); };
+    const ro = new ResizeObserver(draw); const area = viewport.current?.closest(".workarea"); if (area) ro.observe(area);
+    return () => { mo.disconnect(); ro.disconnect(); window.removeEventListener("resize", draw); };
   }, [draw]);
   useEffect(() => useTextEdit.subscribe((t, q) => { if (t.id !== q.id) draw(); }), [draw]);
 

@@ -4,6 +4,7 @@ import { DocPreview } from "../components/DocPreview";
 import { Icon } from "../components/Icon";
 import { BrandKitView } from "./BrandKit";
 import { ColorControl } from "../color";
+import { PanelPin } from "../touch/PanelPin";
 
 const hsl2hex = (h: number, s: number, l: number) => {
   h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
@@ -75,7 +76,7 @@ export function BrandWorkspace() {
           </div>
           </>}
         </div>
-        <aside className="sidepanel">
+        <aside className="sidepanel"><PanelPin side="right" />
           <div className="brand-side">
             <h3>Tu proyecto</h3>
             <div className="mini"><DocPreview /></div>

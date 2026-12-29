@@ -35,6 +35,8 @@ import { DrawGuides } from "../draw/DrawGuides";
 import { applyTexture, stampTip, sweep, wetEdge, type Edge, type TipStamp } from "../draw/brushEngine";
 import { canvasPainted } from "../draw/monitor";
 import { trackStroke } from "../draw/latency";
+import { createWetStroke, endCost, isLight, noteCost } from "../draw/wet";
+import { joinBox, TILE, type WetStroke } from "../draw/wet/surface";
 import { pressureCurve, pressureSize, smoothStep, stampAlpha } from "../brushPresets";
 import { isPenBarrel, isPenEraser, penPressure, tiltAmount, tiltSize } from "../touch/penInput";
 import { useTouch } from "../touch/touchStore";
@@ -73,7 +75,7 @@ type Drag =
   | { kind: "gradient"; ox: number; oy: number; mask: boolean; layerId: string; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; p0: { x: number; y: number }; moved: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "retouch"; s: RetouchSession; layerId: string; parentAsset: string | null; label: string }
-  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number; mirrors: ((p: { x: number; y: number }) => { x: number; y: number })[]; path: { x: number; y: number; pressure: number }[]; assist: boolean; frozen?: boolean; seed: number; edges: (Edge & { size: number; run: number })[]; hold?: { x: number; y: number; timer: number }; persp: { start: { x: number; y: number }; dirs: { x: number; y: number }[]; dir?: { x: number; y: number } } | null };
+  | { kind: "paint"; ox: number; oy: number; mask: boolean; layerId: string; erase: boolean; lock: boolean; stroke: HTMLCanvasElement; base: HTMLCanvasElement | null; work: HTMLCanvasElement; parentAsset: string | null; dirty: Rect | null; last: { x: number; y: number }; sm: { x: number; y: number }; raw: { x: number; y: number }; pressure: number; tilt: number; mirrors: ((p: { x: number; y: number }) => { x: number; y: number })[]; path: { x: number; y: number; pressure: number }[]; assist: boolean; frozen?: boolean; seed: number; wet: WetStroke | null; raf?: number; still?: number; edges: (Edge & { size: number; run: number })[]; hold?: { x: number; y: number; timer: number }; persp: { start: { x: number; y: number }; dirs: { x: number; y: number }[]; dir?: { x: number; y: number } } | null };
 
 const union = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b;
@@ -320,6 +322,13 @@ export function CanvasView() {
     if (d.base) w.drawImage(d.base, 0, 0, W, H);
     const sel = st.selection, sm = st.selMask;
     if (sel && !sm) { w.beginPath(); w.rect(sel.x - layer.x, sel.y - layer.y, sel.width, sel.height); w.clip(); }
+    if (d.wet) {
+      composeWet(d, w, r, sm);
+      w.restore();
+      live.current.set(d.layerId, d.work);
+      draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
+      return;
+    }
     w.globalAlpha = o.brushOpacity / 100;
     if (d.erase) w.globalCompositeOperation = "destination-out";
     else if (d.lock) w.globalCompositeOperation = "source-atop";
@@ -338,6 +347,39 @@ export function CanvasView() {
     w.restore();
     (d.mask ? liveMask : live).current.set(d.layerId, d.work);
     draw({ x: layer.x + r.x, y: layer.y + r.y, width: r.width, height: r.height });
+  };
+
+  /** Pintura húmeda: el motor entrega los píxeles finales de la zona (no un trazo encima), y aquí se respetan selección y alfa bloqueado. */
+  const composeWet = (d: PaintDrag, w: CanvasRenderingContext2D, r: Rect, sm: Mask | null) => {
+    const tmp = createCanvas(r.width, r.height), tctx = tmp.getContext("2d")!;
+    const img = tctx.createImageData(r.width, r.height);
+    d.wet!.read(r.x, r.y, r.width, r.height, img.data);
+    tctx.putImageData(img, 0, 0);
+    if (sm) {
+      maskInto(tctx, sm, d.ox + r.x, d.oy + r.y);
+      if (!d.lock) {
+        // Fuera de la selección queda la capa; dentro, lo pintado (mezcla exacta por la máscara).
+        const hole = createCanvas(r.width, r.height), h = hole.getContext("2d")!;
+        h.fillRect(0, 0, r.width, r.height);
+        maskInto(h, sm, d.ox + r.x, d.oy + r.y);
+        w.globalCompositeOperation = "destination-out"; w.drawImage(hole, r.x, r.y);
+        w.globalCompositeOperation = "lighter";
+        hole.width = 0;
+      }
+    } else if (!d.lock) w.clearRect(r.x, r.y, r.width, r.height);
+    if (d.lock) w.globalCompositeOperation = "source-atop";
+    w.drawImage(tmp, r.x, r.y);
+    tmp.width = 0;
+  };
+
+  /** La acuarela sigue extendiéndose un momento aunque el lápiz esté quieto. */
+  const keepFlowing = (d: PaintDrag) => {
+    d.raf = requestAnimationFrame(() => {
+      if (drag.current !== d || !d.wet) return;
+      d.still = (d.still ?? 0) + 1;
+      if (d.still > 2 && d.still < 28) { const b = d.wet.flow(); if (b) compose(d, b); }
+      keepFlowing(d);
+    });
   };
 
   /** Puntos del trazo (en la capa): posición, presión e inclinación. Con simetría se sellan también sus reflejos. */
@@ -362,11 +404,18 @@ export function CanvasView() {
       sctx.globalAlpha = !d.erase && o.brushPressureOpacity ? stampAlpha(pressureCurve(d.pressure, o.brushCurve), o.brushSpacing) : 1;
       // Cinta y cerdas se barren de canto a canto siguiendo la dirección del trazo.
       const swept = tip && (tip.tip === "square" || tip.tip === "bristle") && !tip.scatter ? tip.tip as "square" | "bristle" : null;
-      if (swept && dist < 1) continue;
+      if (swept && !d.wet && dist < 1) continue;
+      const wetPress = d.wet ? (o.brushPressureOpacity ? pressureCurve(d.pressure, o.brushCurve) : 0.75) : 0;
       const pad = Math.ceil(size * (tip ? 0.75 + (o.brushScatter / 100) * 1.5 : 0.5)) + 2;
       const from = d.last;
       d.mirrors.forEach((m, k) => {
         const a = m(from), z = m(target);
+        if (d.wet) {
+          const changed = d.wet.segment(k, a, z, size, wetPress);
+          const bx = boxes[k];
+          if (changed) boxes[k] = bx ? joinBox(bx, changed) : changed;
+          return;
+        }
         if (swept) {
           const len = Math.hypot(z.x - a.x, z.y - a.y) || 1, nx = -(z.y - a.y) / len, ny = (z.x - a.x) / len;
           const prev = d.edges[k] ?? { x: a.x, y: a.y, nx, ny, size, run: 0 };
@@ -387,6 +436,7 @@ export function CanvasView() {
     }
     sctx.globalAlpha = 1;
     for (const b of boxes) if (b) compose(d, b);
+    if (d.wet) { d.still = 0; noteCost(performance.now() - t0); }
     record("stroke:move", performance.now() - t0);
   };
 
@@ -401,6 +451,7 @@ export function CanvasView() {
       if (!shape) return;
       const pressure = d.path.map((p) => p.pressure).sort((a, b) => a - b)[Math.floor(d.path.length / 2)];
       d.stroke.getContext("2d")!.clearRect(0, 0, d.stroke.width, d.stroke.height);
+      d.wet?.reset();
       if (d.dirty) compose(d, { x0: d.dirty.x, y0: d.dirty.y, x1: d.dirty.x + d.dirty.width, y1: d.dirty.y + d.dirty.height });
       d.frozen = true;
       d.edges = [];
@@ -539,10 +590,23 @@ export function CanvasView() {
       const center = { x: st.doc!.width / 2 - layer.ox, y: st.doc!.height / 2 - layer.oy };
       const start = { x: p.x - layer.ox, y: p.y - layer.oy };
       const persp = dr.perspective !== "off" ? { start, dirs: perspectiveDirs(dr.perspective, vanishingPoints(dr, st.doc!.width, st.doc!.height).map((v) => ({ x: v.x - layer.ox, y: v.y - layer.oy })), start) } : null;
-      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase: !!erase, lock,
+      // Los pinceles húmedos solo pintan color sobre la capa: el borrador y las máscaras usan el trazo de siempre.
+      const wetKind = !erase && !layer.mask ? st.options.brushWet : "none";
+      let wet: WetStroke | null = null;
+      if (wetKind !== "none") {
+        const scratch = createCanvas(TILE, TILE), sctx = scratch.getContext("2d", { willReadFrequently: true })!;
+        const read = (x: number, y: number, w: number, h: number) => {
+          sctx.clearRect(0, 0, TILE, TILE);
+          if (base) sctx.drawImage(base, -x, -y, layer.width, layer.height);
+          return sctx.getImageData(0, 0, w, h).data;
+        };
+        wet = createWetStroke(wetKind, { width: layer.width, height: layer.height, read, color: st.fg, opacity: st.options.brushOpacity, mix: st.options.brushMix, layer: layer.layerId });
+      }
+      const d: Extract<Drag, { kind: "paint" }> = { kind: "paint", wet, layerId: layer.layerId, ox: layer.ox, oy: layer.oy, mask: layer.mask, erase: !!erase, lock,
         stroke: takeStrokeCanvas(layer.width, layer.height), base, work, parentAsset: layer.assetId, dirty: null, last: { x: p.x - layer.ox, y: p.y - layer.oy }, sm: { x: p.x - layer.ox, y: p.y - layer.oy }, raw: { x: p.x - layer.ox, y: p.y - layer.oy }, pressure: penPressure(e), tilt: tiltAmount(e),
         mirrors: mirrors(dr.symmetry, center, dr.spokes), path: [], seed: 1, edges: [], assist: shape && !erase && !persp, persp };
       drag.current = d; paintTo(d, [{ x: p.x - layer.ox, y: p.y - layer.oy, pressure: d.pressure, tilt: d.tilt }]);
+      if (wetKind === "water") keepFlowing(d);
       record("stroke:down", performance.now() - tDown);
     } else if (tool === "magicEraser") {
       if (st.editTarget === "mask") { st.toast("En la máscara usa el pincel.", "info"); return; }
@@ -724,6 +788,13 @@ export function CanvasView() {
       const tUp = performance.now();
       clearTimeout(d.hold?.timer);
       if (st.options.brushSmoothing > 0 && !d.erase && !d.frozen) paintTo(d, [{ ...d.raw, pressure: d.pressure, tilt: d.tilt }], true);
+      if (d.wet) {
+        cancelAnimationFrame(d.raf ?? 0);
+        for (const b of d.wet.finish()) compose(d, b);
+        const wasLight = isLight();
+        endCost();
+        if (!wasLight && isLight()) st.toast("Para que el trazo no se frene, la pintura húmeda pasa a su versión ligera en este equipo.", "info");
+      }
       const layer = st.doc!.layers.find((l) => l.id === d.layerId)!;
       live.current.delete(d.layerId); liveMask.current.delete(d.layerId);
       paintState.active = false;
@@ -764,6 +835,7 @@ export function CanvasView() {
     const d = drag.current; if (!d) return;
     if (d.kind !== "paint") { onPointerUp(); return; }
     drag.current = null;
+    cancelAnimationFrame(d.raf ?? 0);
     live.current.delete(d.layerId); liveMask.current.delete(d.layerId); paintState.active = false;
     giveStrokeCanvas(d.stroke, d.dirty);
     draw();

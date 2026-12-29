@@ -13,6 +13,12 @@ historial). «Lienzo completo» esconde barras y panel. Ver ADR 0071.
 Por comprobar en la tableta: la mano sobre el panel de capas mientras se dibuja, el panel en vertical (flota sobre el
 lienzo), «Lienzo completo» con las barras de Android y cambiar de modo con el S Pen.
 
+## Acuarela y óleo
+
+En Pinceles → Pintura hay «Óleo» y «Acuarela» (también en el pincel de Foto, menú «Pintura»). Detalles y límites en el
+ADR 0076. Por probar en equipos reales: que el trazo no se atrase con pinceles grandes, y la pausa al soltar una
+acuarela larga. Sustituye lo que dice abajo sobre no hacer simulación.
+
 ## Transformar lo seleccionado
 
 Con una selección sobre una capa de pintura, Ctrl/⌘ T (o «Transformar lo seleccionado» en la cápsula, o «Escalar y girar»

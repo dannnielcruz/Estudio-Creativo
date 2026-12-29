@@ -1,10 +1,10 @@
 import type { ToolOptions } from "./store";
 
 /** Preajustes de pincel: cambian tamaño, dureza, opacidad, espaciado y estabilizador de una vez. */
-export interface BrushPreset { id: string; name: string; hint: string; group: "Básicos" | "Boceto" | "Tinta" | "Pintura" | "Efectos" | "Importados"; opts: Pick<ToolOptions, "brushSize" | "brushHardness" | "brushOpacity" | "brushSpacing" | "brushSmoothing" | "brushPressure" | "brushPressureOpacity" | "brushTip" | "brushAngle" | "brushScatter" | "brushTexture"> }
+export interface BrushPreset { id: string; name: string; hint: string; group: "Básicos" | "Boceto" | "Tinta" | "Pintura" | "Efectos" | "Importados"; opts: Pick<ToolOptions, "brushSize" | "brushHardness" | "brushOpacity" | "brushSpacing" | "brushSmoothing" | "brushPressure" | "brushPressureOpacity" | "brushTip" | "brushAngle" | "brushScatter" | "brushTexture" | "brushWet" | "brushMix"> }
 
 type Opts = BrushPreset["opts"];
-export const BRUSH_BASE: Opts = { brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none" };
+export const BRUSH_BASE: Opts = { brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50 };
 const preset = (id: string, name: string, hint: string, group: BrushPreset["group"], opts: Partial<Opts>): BrushPreset => ({ id, name, hint, group, opts: { ...BRUSH_BASE, ...opts } });
 
 export const BRUSH_PRESETS: BrushPreset[] = [
@@ -18,6 +18,8 @@ export const BRUSH_PRESETS: BrushPreset[] = [
   preset("tinta", "Tinta (estabilizada)", "Líneas limpias a pulso", "Tinta", { brushSize: 8, brushHardness: 100, brushSpacing: 6, brushSmoothing: 70 }),
   preset("pluma", "Pluma plana", "Caligrafía con ángulo", "Tinta", { brushSize: 22, brushHardness: 100, brushSpacing: 4, brushSmoothing: 40, brushPressure: false, brushTip: "flat", brushAngle: -40 }),
   preset("tecnico", "Rotulador técnico", "Grosor constante", "Tinta", { brushSize: 5, brushHardness: 100, brushSpacing: 6, brushSmoothing: 50, brushPressure: false }),
+  preset("oleo-vivo", "Óleo", "Arrastra y mezcla la pintura de la capa", "Pintura", { brushSize: 44, brushSmoothing: 20, brushWet: "oil", brushMix: 45 }),
+  preset("acuarela-viva", "Acuarela", "Se extiende y se funde con lo húmedo", "Pintura", { brushSize: 56, brushOpacity: 85, brushSmoothing: 15, brushPressureOpacity: true, brushWet: "water", brushMix: 55 }),
   preset("oleo", "Óleo seco", "Cerdas que dejan vetas", "Pintura", { brushSize: 46, brushSpacing: 5, brushSmoothing: 20, brushTip: "bristle", brushTexture: "canvas" }),
   preset("acuarela", "Aguada", "Capas transparentes", "Pintura", { brushSize: 60, brushHardness: 80, brushOpacity: 45, brushSpacing: 6, brushTexture: "wash" }),
   preset("tiza", "Tiza", "Borde roto y polvoriento", "Pintura", { brushSize: 30, brushHardness: 75, brushSpacing: 7, brushPressureOpacity: true, brushTexture: "chalk", brushOpacity: 100 }),

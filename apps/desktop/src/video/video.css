@@ -217,9 +217,9 @@
 .voice-licenses ul { margin: 0; padding-left: var(--sp-4); font-size: var(--fs-sm); line-height: var(--lh-normal); }
 .voice-licenses p { overflow-wrap: anywhere; }
 .mc-bar { display:flex; gap:6px; align-items:center; justify-content:center; padding:6px; overflow-x:auto; flex:none; }
-.mc-angle { position:relative; padding:0; border:2px solid transparent; border-radius:8px; background:#000; cursor:pointer; flex:none; }
+.mc-angle { position:relative; padding:0; border:2px solid transparent; border-radius:var(--r-thumb); background:#000; cursor:pointer; flex:none; }
 .mc-angle.on { border-color:var(--accent-strong); }
-.mc-angle video { display:block; width:128px; height:72px; object-fit:contain; border-radius:6px; pointer-events:none; }
+.mc-angle video { display:block; width:128px; height:72px; object-fit:contain; border-radius:var(--r-clip); pointer-events:none; }
 .mc-angle span { position:absolute; left:4px; top:2px; color:#fff; font-size:11px; text-shadow:0 1px 2px #000; }
 .vid-proxies { display:flex; gap:6px; align-items:center; font-size:12px; }
-.mc-proxy { position:absolute; left:4px; top:4px; font-size:10px; padding:1px 5px; border-radius:6px; background:rgba(0,0,0,.65); color:#fff; }
+.mc-proxy { position:absolute; left:4px; top:4px; font-size:10px; padding:1px 5px; border-radius:var(--r-pill); background:rgba(0,0,0,.65); color:#fff; }

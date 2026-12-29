@@ -18,6 +18,7 @@ import { usePalette } from "../search/paletteStore";
 import { useSchool } from "../school/schoolStore";
 import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
+import { useNewProject } from "./newProject/store";
 import { openInNewWindow, useSession } from "../multiwin/session";
 import { sendSelectionTo, useXfer } from "../multiwin/xfer";
 import { usePen } from "../pen/penStore";
@@ -120,12 +121,17 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
     document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [picker]);
+  // Sin proyecto abierto, elegir un modo pide la configuración del lienzo; con proyecto, se cambia al instante.
+  const goMode = (id: typeof workspace) => {
+    if (!doc) return useNewProject.getState().open(id);
+    play("switch"); switchWorkspace(id);
+  };
   const onTab = (id: typeof workspace, el: HTMLElement) => {
     if (inEditor && id === workspace) {
       if (picker) return setPicker(null);
       const r = el.getBoundingClientRect(); return setPicker({ left: r.left, top: r.bottom + 8 });
     }
-    setPicker(null); play("switch"); switchWorkspace(id);
+    setPicker(null); goMode(id);
   };
   // Microinteracciones: brillo breve al terminar de guardar y el ícono de Exportar "late" al exportar.
   const saveStatus = useApp((s) => s.saveStatus);
@@ -153,13 +159,13 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         {shown.map((w) => (
           <button key={w.id} data-ws={w.id} className={"ws-tab" + (inEditor && workspace === w.id ? " active" : "")}
             style={{ ["--ws" as string]: `var(--ws-${w.id})`, ["--ws-s" as string]: `var(--ws-strong-${w.id})` }} onClick={(e) => onTab(w.id, e.currentTarget)} aria-haspopup={inEditor && workspace === w.id ? "menu" : undefined} aria-expanded={inEditor && workspace === w.id ? !!picker : undefined}
-            title={`${w.label}: ${w.tagline}` + (doc ? "" : " (crea o abre un proyecto primero)")}>
+            title={`${w.label}: ${w.tagline}` + (doc ? "" : " (abre la configuración de un proyecto nuevo)")}>
             <Icon name={w.icon} size={17} /> <span>{w.label}</span>
           </button>
         ))}
         {hidden.length > 0 && (
           <Menu testid="ws-more" className="ws-tab ws-more" trigger={<><Icon name="more" size={17} /><span className="sr-only">Más espacios</span></>}
-            items={hidden.map((w) => ({ label: w.label, testid: `ws-more-${w.id}`, onClick: () => { play("switch"); switchWorkspace(w.id); } }))} />
+            items={hidden.map((w) => ({ label: w.label, testid: `ws-more-${w.id}`, onClick: () => goMode(w.id) }))} />
         )}
       </nav>
       {picker && (

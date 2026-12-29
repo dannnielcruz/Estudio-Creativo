@@ -94,7 +94,11 @@ test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ 
   expect(made.json).toMatchObject({ file: "sky.estudio-propuesta" });
   const key = (await call("project_signing_key")).json.publicKey;
   await client.close();
-  expect(readdirSync(folder).sort()).toEqual(["copia.estudio", "sky.estudio-propuesta"]);
+  expect(
+    readdirSync(folder)
+      .filter((f) => f !== ".firma")
+      .sort(),
+  ).toEqual(["copia.estudio", "sky.estudio-propuesta"]);
 
   // La persona: confía en la clave, abre la propuesta y la aplica a su proyecto.
   await dialog.getByLabel("Nombre del firmante").fill("Sky");

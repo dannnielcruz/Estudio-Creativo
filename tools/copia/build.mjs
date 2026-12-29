@@ -19,7 +19,9 @@ run("pnpm", ["--filter", "estudio-creativo-desktop...", "exec", "true"]);
 run("pnpm", ["exec", "vite", "build", "--config", "vite.copy.config.ts"], join(root, "apps/desktop"));
 run("cargo", ["build", "--release", "--locked"], join(root, "apps/estudio-mcp"));
 
-const name = `estudio-copia-linux-${version}`;
+// ESTUDIO_COPY_REV distingue un paquete rearmado de la misma versión de la app.
+const rev = process.env.ESTUDIO_COPY_REV;
+const name = `estudio-copia-linux-${version}${rev ? `-${rev}` : ""}`;
 const out = resolve(process.argv[2] || join(here, "dist/paquete"));
 const stage = join(out, name);
 rmSync(stage, { recursive: true, force: true });
@@ -67,6 +69,7 @@ writeFileSync(
   `#!/bin/sh
 # Servidor MCP por stdio. Uso: estudio-copia --folder <carpeta con las copias .estudio>
 here=$(dirname "$(readlink -f "$0")")
+unset DEBUG # los registros de depuración del navegador incluirían la clave de firma
 export ESTUDIO_MCP_BIN="$here/bin/estudio-mcp" ESTUDIO_CHROMIUM="$here/chromium/chrome-headless-shell"
 exec "$here/bin/node" "$here/app/src/server.mjs" "$@"
 `,

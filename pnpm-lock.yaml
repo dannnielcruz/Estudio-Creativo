@@ -144,6 +144,18 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vite@8.4.4)
 
+  tools/copia:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.0
+        version: 1.32.3(zod@4.6.7)
+      playwright-core:
+        specifier: 1.63.0
+        version: 1.63.0
+      zod:
+        specifier: ^4.6.0
+        version: 4.6.7
+
   tools/lint:
     devDependencies:
       '@eslint/js':

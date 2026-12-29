@@ -5,6 +5,7 @@ import { renderPreview } from "../agent/preview";
 import { addSigner, listSigners, proposalRequest, removeSigner, reviewProposal, type Review, type Signer } from "../agent/proposals";
 import { pickFiles, androidApp } from "../platform";
 import { useApp } from "../store";
+import { CopyForAgent } from "./CopyForAgent";
 import { Icon } from "./Icon";
 import "./agents.css";
 
@@ -22,12 +23,13 @@ export function ProposalDialog() {
   const [review, setReview] = useState<Accepted | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const projectId = useApp((s) => s.doc?.id);
 
   useEffect(() => {
     if (!open) return;
-    setSigners(listSigners()); setReview(null); setError(""); box.current?.focus();
+    setSigners(listSigners()); setReview(null); setError(""); setCopying(false); box.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -72,7 +74,7 @@ export function ProposalDialog() {
           <button className="icon-btn sm" aria-label="Cerrar" onClick={() => setOpen(false)}><Icon name="x" size={16} /></button>
         </div>
         <div className="agents-body">
-          {review ? (
+          {copying ? <CopyForAgent onClose={() => setCopying(false)} /> : review ? (
             <section data-testid="proposal-review">
               <h3>{review.author} propone</h3>
               <ul className="agents-changes">{review.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>
@@ -88,7 +90,10 @@ export function ProposalDialog() {
           ) : (
             <>
               <p className="agents-note">Una propuesta trae cambios que un agente preparó sobre una copia. Ves el resultado antes de aplicarlo y no usa internet.</p>
-              <div><button className="btn primary" disabled={busy || !projectId || !signers.length} onClick={() => void choose()}>{busy ? "Revisando…" : "Abrir propuesta…"}</button></div>
+              <div className="agents-pair">
+                <button className="btn primary" disabled={busy || !projectId || !signers.length} onClick={() => void choose()}>{busy ? "Revisando…" : "Abrir propuesta…"}</button>
+                <button className="btn" disabled={!projectId} onClick={() => setCopying(true)}>Sacar una copia para un agente…</button>
+              </div>
               <section>
                 <h3>Agentes en los que confías</h3>
                 <ul className="agents-list">

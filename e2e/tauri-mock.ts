@@ -286,6 +286,59 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
         throw `comando no simulado: ${cmd}`;
       };
 
+      // ---- Agentes (simula src-tauri/src/agents/; permisos y canal se prueban en Rust) ----
+      const agents = (w.__agents = {
+        enabled: false,
+        list: [] as any[],
+        project: null as string | null,
+        replies: [] as any[],
+        forgotten: [] as string[],
+        log: [] as string[],
+      });
+      const agentStatus = () => ({
+        enabled: agents.enabled,
+        agents: agents.list.map((a) => ({ ...a })),
+        dir: "/datos/agents",
+        bridge: "/app/estudio-mcp",
+        log: agents.log,
+      });
+      const agentCmd = (cmd: string, args: any) => {
+        switch (cmd) {
+          case "agent_enable":
+            agents.enabled = args.enabled;
+            return agentStatus();
+          case "agent_pair":
+            agents.list.push({
+              id: "a1",
+              name: args.name,
+              projectId: agents.project,
+              expiresAt: Date.now() / 1000 + args.days * 86400,
+              paused: false,
+              exportDir: args.export ? "/salida" : null,
+            });
+            return "a1";
+          case "agent_pause":
+            agents.list.find((a) => a.id === args.id).paused = args.paused;
+            return agentStatus();
+          case "agent_revoke":
+            agents.list = agents.list.filter((a) => a.id !== args.id);
+            return agentStatus();
+          case "agent_project":
+            agents.project = args.id;
+            return null;
+          case "agent_forget_project":
+            agents.forgotten.push(args.id);
+            return null;
+          case "agent_reply":
+            agents.replies.push(args);
+            return null;
+          default:
+            return agentStatus();
+        }
+      };
+      /** Rust entrega a la ventana una petición ya autorizada. */
+      w.__agentRequest = (payload: unknown) => callbacks[listeners.get("agent-request")!]?.({ event: "agent-request", id: 1, payload });
+
       const callbacks: ((e: unknown) => void)[] = [];
       const listeners = new Map<string, number>();
       /** El sistema entrega archivos con la app ya abierta. */
@@ -298,6 +351,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
         w.__fs.calls.push(cmd);
         if (/^(accounts_|account_|remote_)/.test(cmd)) return remoteCmd(cmd, args, opts?.headers ?? {});
         if (cmd.startsWith("publish_")) return publishCmd(cmd, args);
+        if (cmd.startsWith("agent_")) return agentCmd(cmd, args);
         switch (cmd) {
           case "cloud_folders":
             return folders;

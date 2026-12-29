@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
 import type { WetKind } from "./draw/wet";
 import {
@@ -355,6 +356,7 @@ export const useApp = create<AppState>((set, get) => {
       const opened: OpenedProject = await readProjectBytes(bytes);
       await adoptPackageMedia(opened.doc.timeline.media, opened.media);
       await adoptProjectFonts(opened.fonts);
+      await forgetAgentAccess(opened.doc.id);
       await get().openDocument(opened.doc, "foto", opened.readOnly);
       const notes: string[] = [];
       if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");

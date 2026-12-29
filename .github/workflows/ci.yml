@@ -58,6 +58,10 @@ jobs:
       - run: pnpm --filter @estudio/desktop build
       - name: Pruebas Rust
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Puente MCP (pruebas y clippy)
+        run: |
+          cargo test --manifest-path apps/estudio-mcp/Cargo.toml
+          cargo clippy --manifest-path apps/estudio-mcp/Cargo.toml -- -D warnings
       - name: Clippy (con y sin actualizador)
         run: |
           cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -- -D warnings

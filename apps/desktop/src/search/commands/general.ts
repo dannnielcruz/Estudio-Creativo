@@ -13,6 +13,9 @@ import { appActions } from "../appActions";
 import { importFonts } from "../../projectFonts";
 import { useProjectSettings } from "../../components/ProjectSettingsDialog";
 import type { Command } from "../types";
+import { agentsSupported } from "../../agent/access";
+import { useAgentsDialog } from "../../components/AgentsDialog";
+import { useProposalDialog } from "../../components/ProposalDialog";
 
 const app = () => useApp.getState();
 
@@ -59,6 +62,8 @@ defineCommands([
   { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },
   { id: "edicion.rehacer", title: "Rehacer", group: "Edición", shortcut: "Ctrl/⌘ Shift Z", needsDoc: true, keywords: "redo volver a aplicar", run: () => app().redo() },
   { id: "ia.crear", title: "Crear imagen con IA", hint: "Genera una imagen a partir de una descripción", group: "IA", shortcut: "Ctrl/⌘ Shift I", needsDoc: true, icon: "sparkle", keywords: "generar imagen prompt dalle stability ai generativo text to image dibujar con ia", run: () => useAi.getState().openDialog() },
+  { id: "ajustes.agentes", when: agentsSupported, title: "Agentes de IA…", hint: "Dar o quitar permiso de lectura a un agente", group: "Ajustes", keywords: "mcp conectar asistente inteligencia artificial claude permisos acceso revocar", run: () => useAgentsDialog.getState().set(true) },
+  { id: "archivo.propuesta", title: "Propuestas de agentes…", hint: "Revisar y aplicar lo que preparó un agente", group: "Archivo", needsDoc: true, keywords: "propuesta agente ia cambios revisar aplicar mcp firma", run: () => useProposalDialog.getState().set(true) },
   { id: "vista.tema-oscuro", title: "Modo oscuro", group: "Ajustes", keywords: "dark noche tema apariencia oscuro negro", when: () => app().theme !== "dark", run: () => app().setTheme("dark") },
   { id: "vista.tema-claro", title: "Modo claro", group: "Ajustes", keywords: "light dia tema apariencia claro blanco", when: () => app().theme !== "light", run: () => app().setTheme("light") },
   { id: "vista.enfoque", title: "Modo enfoque", hint: "Oculta barras y paneles para concentrarte", group: "Vista", shortcut: "Ctrl/⌘ \\", needsDoc: true, keywords: "focus zen pantalla completa sin distracciones ocultar interfaz minimal", run: () => useChrome.setState((c) => ({ focus: !c.focus })) },

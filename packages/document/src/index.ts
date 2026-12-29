@@ -51,7 +51,7 @@ export * from "./project/package";
 export * from "./project/fonts";
 export * from "./project/open";
 export * from "./project/relink";
-export { base64ToBytes, bytesToDataUrl, dataUrlToBytes } from "./project/base64";
+export { base64ToBytes, bytesToBase64, bytesToDataUrl, dataUrlToBytes, sha256Hex } from "./project/base64";
 export * from "./layerfx";
 export * from "./textruns";
 export * from "./curvefit";

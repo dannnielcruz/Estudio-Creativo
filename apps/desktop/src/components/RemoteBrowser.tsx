@@ -3,6 +3,7 @@ import { fileActions } from "../fileStore";
 import { useAccounts } from "../accountsStore";
 import { remoteList, type Account, type RemoteEntry } from "../remoteio";
 import { useApp } from "../store";
+import { androidApp } from "../platform";
 import { Icon } from "./Icon";
 
 const ensureExt = (n: string) => (/\.estudio$/i.test(n.trim()) ? n.trim() : `${n.trim()}.estudio`);
@@ -62,7 +63,7 @@ export function RemoteBrowser({ account, mode, onClose }: { account: Account; mo
           <span key={i}>{i > 0 && " / "}<button className="link" onClick={() => setTrail((t) => t.slice(0, i + 1))}>{c.name}</button></span>
         ))}
         <span className="cloud-spacer" />
-        <button className="link" onClick={() => void disconnect(account.id)} data-testid="account-disconnect" title="Quita la cuenta de esta app y borra su permiso guardado en el llavero">Desconectar cuenta</button>
+        <button className="link" onClick={() => void disconnect(account.id)} data-testid="account-disconnect" title={androidApp() ? "Quita la cuenta de esta app" : "Quita la cuenta de esta app y borra su permiso guardado en el llavero"}>Desconectar cuenta</button>
       </div>
       <ul className="cloud-list" data-testid="remote-list">
         {entries === null && <li className="empty">Cargando…</li>}

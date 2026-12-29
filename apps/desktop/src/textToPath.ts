@@ -2,7 +2,7 @@
  * Convierte una capa de texto en un trazado editable: toma los contornos del archivo de la tipografía y los coloca
  * donde el lienzo dibuja cada letra. El texto original se conserva oculto.
  */
-import { parsePathData, transformSubpaths, newPathLayer, rectPath, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
+import { baseStyle, parsePathData, transformSubpaths, newPathLayer, rectPath, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
 import opentype from "opentype.js";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
 import inter400i from "@fontsource/inter/files/inter-latin-400-italic.woff?url";
@@ -14,7 +14,7 @@ import ext700 from "@fontsource/inter/files/inter-latin-ext-700-normal.woff?url"
 import ext700i from "@fontsource/inter/files/inter-latin-ext-700-italic.woff?url";
 import { primaryFamily } from "./pdfFonts";
 import { runningInTauri } from "./platform";
-import { fontString, pathGlyphs, textCenter, textMetrics } from "./render";
+import { pathGlyphs, runAscent, runFont, textCenter, textMetrics, textRows } from "./render";
 
 /** La Inter que trae la app (la fuente del sistema suele venir en un formato que no deja leer los contornos). */
 const INTER = [[inter400, ext400], [inter400i, ext400i], [inter700, ext700], [inter700i, ext700i]];
@@ -25,7 +25,7 @@ const parse = async (bytes: ArrayBuffer) => opentype.parse(bytes);
 const fromUrl = async (url: string) => parse(await (await fetch(url)).arrayBuffer());
 
 /** Fuentes donde buscar cada letra, en orden. */
-async function faces(l: TextLayer): Promise<opentype.Font[]> {
+async function faces(l: Pick<FullStyle, "fontFamily" | "bold" | "italic">): Promise<opentype.Font[]> {
   const family = primaryFamily(l.fontFamily) ?? "Inter";
   if (/^inter( variable)?$/i.test(family)) return Promise.all(INTER[(l.bold ? 2 : 0) + (l.italic ? 1 : 0)].map(fromUrl));
   const style = [l.bold && "negrita", l.italic && "cursiva"].filter(Boolean).join(" ");
@@ -48,59 +48,78 @@ async function faces(l: TextLayer): Promise<opentype.Font[]> {
   return [font];
 }
 
-interface Placed { ch: string; x: number; y: number; angle: number }
+interface Placed { ch: string; x: number; y: number; angle: number; style: FullStyle }
+interface Underline { color: string; subs: Subpath[] }
+
+const bar = (x: number, y: number, w: number, h: number): Subpath[] => rectPath(w, h, 0).map((s) => ({ ...s, nodes: s.nodes.map((n) => ({ ...n, x: n.x + x, y: n.y + y })) }));
 
 /** Dónde cae cada letra (origen en la línea base) y los subrayados, con las mismas medidas que el lienzo. */
-function layout(l: TextLayer): { glyphs: Placed[]; underlines: Subpath[] } {
+function layout(l: TextLayer): { glyphs: Placed[]; underlines: Underline[] } {
   const ctx = document.createElement("canvas").getContext("2d")!;
-  ctx.font = fontString(l);
   if (l.pathId) {
     const g = pathGlyphs(l);
     // Sobre un trazado, el lienzo centra cada letra en su punto.
-    if (g) return { glyphs: g.glyphs.map((q) => { const a = (q.angle * Math.PI) / 180, half = ctx.measureText(q.ch).width / 2; return { ch: q.ch, x: q.x - Math.cos(a) * half, y: q.y - Math.sin(a) * half, angle: q.angle }; }), underlines: [] };
+    if (g) return {
+      underlines: [],
+      glyphs: (g.glyphs as (typeof g.glyphs[number] & { style?: FullStyle })[]).map((q) => {
+        const style = q.style ?? baseStyle(l);
+        ctx.font = runFont(style);
+        const a = (q.angle * Math.PI) / 180, half = ctx.measureText(q.ch).width / 2;
+        return { ch: q.ch, x: q.x - Math.cos(a) * half, y: q.y - Math.sin(a) * half, angle: q.angle, style };
+      }),
+    };
   }
   const m = textMetrics(l);
-  ctx.textBaseline = "top";
-  const top = -ctx.measureText("x").alphabeticBaseline;
-  const baseline = Number.isFinite(top) && top > 0 ? top : l.fontSize * 0.9;
-  const glyphs: Placed[] = [], underlines: Subpath[] = [];
-  m.lines.forEach((t, i) => {
-    const off = l.align === "center" ? (m.width - m.widths[i]) / 2 : l.align === "right" ? m.width - m.widths[i] : 0;
-    const y = l.y + i * m.lh;
-    let x = l.x + off, prefix = "";
-    for (const ch of t) {
-      glyphs.push({ ch, x: m.sp ? x : l.x + off + ctx.measureText(prefix).width, y: y + baseline, angle: 0 });
-      x += ctx.measureText(ch).width + m.sp;
-      prefix += ch;
+  // Con un solo estilo las líneas salen de `textMetrics`; con varios, de los mismos tramos que dibuja el lienzo.
+  const rows = l.runs?.length
+    ? textRows(l)
+    : m.lines.map((t, i) => ({ width: m.widths[i], baseline: i * m.lh + runAscent(baseStyle(l)), segments: [{ text: t, style: baseStyle(l), x: 0, width: m.widths[i] }] }));
+  const glyphs: Placed[] = [], underlines: Underline[] = [];
+  for (const row of rows) {
+    const off = l.align === "center" ? (m.width - row.width) / 2 : l.align === "right" ? m.width - row.width : 0;
+    const y = l.y + row.baseline;
+    for (const s of row.segments) {
+      const x0 = l.x + off + s.x, sp = s.style.letterSpacing;
+      ctx.font = runFont(s.style);
+      let x = x0, prefix = "";
+      for (const ch of s.text) {
+        glyphs.push({ ch, x: sp ? x : x0 + ctx.measureText(prefix).width, y, angle: 0, style: s.style });
+        x += ctx.measureText(ch).width + sp;
+        prefix += ch;
+      }
+      if (s.style.underline && s.text) underlines.push({ color: s.style.color, subs: bar(x0, y - runAscent(s.style) + s.style.fontSize * 1.02, s.width - sp, Math.max(1, s.style.fontSize / 15)) });
     }
-    if (l.underline && t) {
-      const uy = y + l.fontSize * 1.02, ux = l.x + off;
-      underlines.push(...rectPath(m.widths[i] - m.sp, Math.max(1, l.fontSize / 15), 0).map((s) => ({ ...s, nodes: s.nodes.map((n) => ({ ...n, x: n.x + ux, y: n.y + uy })) })));
-    }
-  });
+  }
   return { glyphs, underlines };
 }
 
-/** Trazado equivalente al texto, con la misma caja, color, mezcla, máscara y estilos. */
-export async function textToPathLayer(l: TextLayer): Promise<PathLayer> {
-  await document.fonts.load(fontString(l), l.text);
-  const fonts = await faces(l);
+/** Trazados equivalentes al texto (uno por color), con la misma caja, mezcla, máscara y estilos. */
+export async function textToPathLayers(l: TextLayer): Promise<PathLayer[]> {
   const { glyphs, underlines } = layout(l);
-  const subs: Subpath[] = [...underlines];
+  const loaded = new Map<string, Promise<opentype.Font[]>>();
+  const byColor = new Map<string, Subpath[]>();
+  const add = (color: string, subs: Subpath[]) => byColor.set(color, [...(byColor.get(color) ?? []), ...subs]);
+  for (const u of underlines) add(u.color, u.subs);
   for (const g of glyphs) {
     if (!g.ch.trim()) continue;
-    const font = fonts.find((f) => f.charToGlyphIndex(g.ch) > 0);
+    const key = `${g.style.fontFamily}|${g.style.bold}|${g.style.italic}`;
+    let fonts = loaded.get(key);
+    if (!fonts) loaded.set(key, (fonts = faces(g.style)));
+    const font = (await fonts).find((f) => f.charToGlyphIndex(g.ch) > 0);
     if (!font) throw new TextToPathError(`La tipografía no tiene contornos para «${g.ch}», así que el texto no se convirtió.`);
-    let part = parsePathData(font.charToGlyph(g.ch).getPath(g.x, g.y, l.fontSize).toPathData(3));
+    let part = parsePathData(font.charToGlyph(g.ch).getPath(g.x, g.y, g.style.fontSize).toPathData(3));
     if (g.angle) part = rotated(part, g.angle, g.x, g.y);
-    subs.push(...part);
+    add(g.style.color, part);
   }
-  if (!subs.length) throw new TextToPathError("Este texto no tiene letras que convertir.");
-  const turned = l.rotation && !l.pathId ? rotated(subs, l.rotation, textCenter(l).x, textCenter(l).y) : subs;
-  return newPathLayer({
-    name: `${l.name} (trazado)`, x: l.x, y: l.y, fill: l.color, opacity: l.opacity, blendMode: l.blendMode, groupId: l.groupId ?? null,
-    ...(l.mask ? { mask: l.mask } : {}), ...(l.fx ? { fx: l.fx } : {}), ...(l.clip ? { clip: true } : {}),
-    subpaths: transformSubpaths(turned, [1, 0, 0, 1, -l.x, -l.y]),
+  if (!byColor.size) throw new TextToPathError("Este texto no tiene letras que convertir.");
+  const center = textCenter(l);
+  return [...byColor].map(([color, subs], i) => {
+    const turned = l.rotation && !l.pathId ? rotated(subs, l.rotation, center.x, center.y) : subs;
+    return newPathLayer({
+      name: `${l.name} (trazado${byColor.size > 1 ? ` ${i + 1}` : ""})`, x: l.x, y: l.y, fill: color, opacity: l.opacity, blendMode: l.blendMode, groupId: l.groupId ?? null,
+      ...(l.mask ? { mask: l.mask } : {}), ...(l.fx ? { fx: l.fx } : {}), ...(l.clip ? { clip: true } : {}),
+      subpaths: transformSubpaths(turned, [1, 0, 0, 1, -l.x, -l.y]),
+    });
   });
 }
 

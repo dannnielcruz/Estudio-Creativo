@@ -1,18 +1,31 @@
 import { uid } from "./ids";
 import { wrapText } from "./content/text";
+import { baseStyle, layoutRuns, type FullStyle } from "./textruns";
 import { activeOverlays, hasFx, overlayBox } from "./layerfx";
 import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath, transformSubpaths, boundsOf, anchor, type Matrix } from "./path";
 import { colorAlpha, newPathLayer, paintFallbackColor, withStopAlpha } from "./vector";
 import { paintDef } from "./paintsvg";
 import { brushSubpaths } from "./brush";
 import { repeatCopy, repeatCount } from "./repeater";
-import type { Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
+import type { TextLayer, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export interface SvgExportOptions {
   /** Exportar solo una mesa de trabajo (recorta con su caja). */
   artboardId?: string;
+}
+
+const estimate = (t: string, s: FullStyle) => t.length * (s.fontSize * 0.55 + s.letterSpacing);
+/** Atributos de un tramo: solo lo que difiere del `<text>`. El subrayado va siempre por tramo. */
+function runAttrs(l: TextLayer, s: FullStyle): string {
+  return (s.fontFamily !== l.fontFamily ? ` font-family="${esc(s.fontFamily)}"` : "")
+    + (s.fontSize !== l.fontSize ? ` font-size="${fmt(s.fontSize)}"` : "")
+    + (s.bold !== l.bold ? ` font-weight="${s.bold ? 700 : 400}"` : "")
+    + (s.italic !== l.italic ? ` font-style="${s.italic ? "italic" : "normal"}"` : "")
+    + (s.color !== l.color ? ` fill="${esc(s.color)}"` : "")
+    + (s.letterSpacing !== (l.letterSpacing ?? 0) ? ` letter-spacing="${fmt(s.letterSpacing)}"` : "")
+    + (s.underline ? ` text-decoration="underline"` : "");
 }
 
 /** Exporta el documento como SVG. Texto, formas y trazados quedan como vectores; las imágenes se incrustan. */
@@ -84,9 +97,11 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
         const pid = `tp-${pl.id.replace(/[^A-Za-z0-9_-]/g, "")}`;
         if (!defs.some((d) => d.includes(`id="${pid}"`))) defs.push(`<path id="${pid}" d="${pathToD(pl.subpaths)}"${pl.x || pl.y ? ` transform="translate(${fmt(pl.x)} ${fmt(pl.y)})"` : ""}/>`);
         const anchor = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
-        return `<text font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${common(l)}><textPath href="#${pid}" startOffset="${fmt(l.pathOffset ?? 0)}%">${esc(l.text.replace(/\n/g, " "))}</textPath></text>`;
+        const inner = l.runs?.length ? layoutRuns({ ...l, text: l.text.replace(/\n/g, " ") }, estimate)[0].segments.map((s) => `<tspan${runAttrs(l, s.style)}>${esc(s.text)}</tspan>`).join("") : esc(l.text.replace(/\n/g, " "));
+        return `<text font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${common(l)}><textPath href="#${pid}" startOffset="${fmt(l.pathOffset ?? 0)}%">${inner}</textPath></text>`;
       }
     }
+    if (l.kind === "text" && l.runs?.length) return styledText(l);
     if (l.kind === "text") {
       const lines = l.boxWidth ? wrapText(l.text, l.fontSize, l.boxWidth, l.bold).split("\n") : l.text.split("\n");
       const anchorAttr = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
@@ -99,6 +114,24 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
     const asset = l.assetId ? doc.assets[l.assetId] : undefined;
     if (!asset) return "";
     return `<image x="${fmt(l.x)}" y="${fmt(l.y)}" width="${fmt(l.width)}" height="${fmt(l.height)}" href="${asset.src}" preserveAspectRatio="none"${common(l)}/>`;
+  };
+
+  /** Texto con varios estilos: una `<tspan>` por tramo; la primera de cada línea la coloca. */
+  const styledText = (l: TextLayer): string => {
+    const rows = layoutRuns(l, estimate);
+    const w = l.boxWidth ?? Math.max(1, ...rows.map((r) => r.width));
+    const x = l.x + (l.align === "center" ? w / 2 : l.align === "right" ? w : 0);
+    const anchor = l.align === "center" ? ` text-anchor="middle"` : l.align === "right" ? ` text-anchor="end"` : "";
+    let prev = 0, out = "";
+    for (const row of rows) {
+      const y = l.y + row.top + row.size;
+      (row.segments.length ? row.segments : [{ text: "", style: baseStyle(l) }]).forEach((s, i) => {
+        out += `<tspan${i ? "" : ` x="${fmt(x)}" dy="${prev ? fmt(y - prev) : 0}"`}${runAttrs(l, s.style)}>${esc(s.text)}</tspan>`;
+      });
+      prev = y;
+    }
+    const h = rows.reduce((n, r) => n + r.height, 0);
+    return `<text x="${fmt(x)}" y="${fmt(l.y + (rows[0]?.size ?? l.fontSize))}" font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${l.rotation ? ` transform="rotate(${fmt(l.rotation)} ${fmt(l.x + w / 2)} ${fmt(l.y + h / 2)})"` : ""}${common(l)}>${out}</text>`;
   };
 
   let fid = 0;

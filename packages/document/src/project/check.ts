@@ -1,6 +1,7 @@
 import { normalizeSetup } from "../setup";
+import { MAX_RUNS } from "../textruns";
 import { normalizeVoiceData } from "../voice/project";
-import { GRADIENT_SCALE, MAX_OVERLAYS, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
 import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
@@ -151,6 +152,22 @@ function readFx(raw: unknown, path: string): LayerFx | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+function readRuns(raw: unknown, path: string): TextRun[] {
+  return arr(raw, path, MAX_RUNS).map((item, i) => {
+    const at = `${path}[${i}]`; const r = rec(item, at);
+    return {
+      start: num(r, "start", at, 0, 0, LIMITS.textLength), end: num(r, "end", at, 0, 0, LIMITS.textLength),
+      ...(r.color === undefined ? {} : { color: str(r, "color", at, "#111111", 200) }),
+      ...(r.bold === undefined ? {} : { bold: bool(r, "bold", at, false) }),
+      ...(r.italic === undefined ? {} : { italic: bool(r, "italic", at, false) }),
+      ...(r.underline === undefined ? {} : { underline: bool(r, "underline", at, false) }),
+      ...(r.fontFamily === undefined ? {} : { fontFamily: str(r, "fontFamily", at, "Inter, system-ui, sans-serif", 500) }),
+      ...(r.fontSize === undefined ? {} : { fontSize: num(r, "fontSize", at, 64, 1, 20000) }),
+      ...(r.letterSpacing === undefined ? {} : { letterSpacing: num(r, "letterSpacing", at, 0, -200, 1000) }),
+    };
+  });
+}
+
 const BRUSH_SHAPES = ["circle", "square", "diamond", "star", "leaf", "arrow"] as const;
 function readBrush(b: Rec, path: string): PathBrush {
   return {
@@ -217,6 +234,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.underline === true ? { underline: true } : {}),
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
+        ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
         ...(typeof l.pathId === "string" && l.pathId ? { pathId: str(l, "pathId", path, "", 200) } : {}),
         ...(l.pathOffset !== undefined ? { pathOffset: num(l, "pathOffset", path, 0, 0, 100) } : {}),
         ...(l.rotation !== undefined ? { rotation: num(l, "rotation", path, 0, -3600, 3600) } : {}) };

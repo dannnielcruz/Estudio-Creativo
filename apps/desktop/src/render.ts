@@ -1,5 +1,5 @@
 import { brushSubpaths, repeatCopy, repeatCount,
-  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
+  adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, layoutRuns, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
@@ -98,7 +98,32 @@ export function fontString(l: TextLayer): string {
   return `${l.italic ? "italic " : ""}${l.bold ? "bold " : ""}${l.fontSize}px ${l.fontFamily}`;
 }
 
+/** Fuente, ancho y altura de la línea base de un tramo, como los ve el lienzo. */
+export const runFont = (s: FullStyle) => `${s.italic ? "italic " : ""}${s.bold ? "bold " : ""}${s.fontSize}px ${s.fontFamily}`;
+function measureRun(t: string, s: FullStyle): number {
+  measureCtx.font = runFont(s);
+  return measureCtx.measureText(t).width + s.letterSpacing * [...t].length;
+}
+/** Distancia del borde de arriba del texto a la línea base. */
+export function runAscent(s: FullStyle): number {
+  measureCtx.font = runFont(s); measureCtx.textBaseline = "top";
+  const top = -measureCtx.measureText("x").alphabeticBaseline;
+  measureCtx.textBaseline = "alphabetic";
+  return Number.isFinite(top) && top > 0 ? top : s.fontSize * 0.9;
+}
+/** Líneas de un texto con varios estilos, con la línea base de cada una (desde `l.y`). */
+export function textRows(l: TextLayer) {
+  return layoutRuns(l, measureRun).map((r) => ({ ...r, baseline: r.top + Math.max(0, ...r.segments.map((s) => runAscent(s.style))) }));
+}
+
 export function textMetrics(l: TextLayer) {
+  if (l.runs?.length) {
+    const rows = textRows(l);
+    const lines = rows.map((r) => r.segments.map((s) => s.text).join("")), widths = rows.map((r) => r.width);
+    const width = l.boxWidth && l.boxWidth > 0 && !l.pathId ? l.boxWidth : Math.max(1, ...widths);
+    const lh = l.fontSize * (l.lineHeight ?? 1.2);
+    return { lines, lh, sp: l.letterSpacing ?? 0, widths, width, height: Math.max(1, rows.reduce((n, r) => n + r.height, 0)) };
+  }
   measureCtx.font = fontString(l);
   const sp = l.letterSpacing ?? 0;
   const meas = (t: string) => measureCtx.measureText(t).width + sp * [...t].length;
@@ -124,8 +149,14 @@ export function pathGlyphs(l: TextLayer) {
   if (!p) return null;
   measureCtx.font = fontString(l);
   const sp = l.letterSpacing ?? 0;
-  const adv = [...l.text.replace(/\n/g, " ")].map((ch) => measureCtx.measureText(ch).width + sp);
-  return textOnPathGlyphs(l.text, adv, p, l.pathOffset ?? 0, l.align);
+  if (!l.runs?.length) {
+    const adv = [...l.text.replace(/\n/g, " ")].map((ch) => measureCtx.measureText(ch).width + sp);
+    return textOnPathGlyphs(l.text, adv, p, l.pathOffset ?? 0, l.align);
+  }
+  // Con varios estilos, cada letra avanza lo que mide con el suyo.
+  const styles = layoutRuns({ ...l, text: l.text.replace(/\n/g, " ") }, measureRun)[0].segments.flatMap((s) => [...s.text].map((ch) => ({ ch, style: s.style })));
+  const out = textOnPathGlyphs(l.text, styles.map((c) => measureRun(c.ch, c.style)), p, l.pathOffset ?? 0, l.align);
+  return out && { ...out, glyphs: out.glyphs.map((q, i) => ({ ...q, style: styles[i]?.style })) };
 }
 
 export function layerBounds(l: Layer): Rect {
@@ -154,7 +185,8 @@ function drawTextOnPath(ctx: CanvasRenderingContext2D, l: TextLayer): boolean {
   if (!g) return false;
   ctx.save();
   ctx.font = fontString(l); ctx.fillStyle = l.color; ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
-  for (const q of g.glyphs) {
+  for (const q of g.glyphs as (typeof g.glyphs[number] & { style?: FullStyle })[]) {
+    if (q.style) { ctx.font = runFont(q.style); ctx.fillStyle = q.style.color; }
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((q.angle * Math.PI) / 180); ctx.fillText(q.ch, 0, 0); ctx.restore();
   }
   ctx.restore();
@@ -163,6 +195,7 @@ function drawTextOnPath(ctx: CanvasRenderingContext2D, l: TextLayer): boolean {
 
 function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
   if (l.pathId && drawTextOnPath(ctx, l)) return;
+  if (l.runs?.length) return drawStyledText(ctx, l);
   const m = textMetrics(l);
   ctx.save();
   if (l.rotation) { const c = textCenter(l); ctx.translate(c.x, c.y); ctx.rotate((l.rotation * Math.PI) / 180); ctx.translate(-c.x, -c.y); }
@@ -180,6 +213,25 @@ function drawText(ctx: CanvasRenderingContext2D, l: TextLayer) {
       ctx.fillRect(l.x + off, y + l.fontSize * 1.02, m.widths[i] - m.sp, Math.max(1, l.fontSize / 15));
     }
   });
+  ctx.restore();
+}
+
+function drawStyledText(ctx: CanvasRenderingContext2D, l: TextLayer) {
+  const m = textMetrics(l), rows = textRows(l);
+  ctx.save();
+  if (l.rotation) { const c = textCenter(l); ctx.translate(c.x, c.y); ctx.rotate((l.rotation * Math.PI) / 180); ctx.translate(-c.x, -c.y); }
+  ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  for (const row of rows) {
+    const off = l.align === "center" ? (m.width - row.width) / 2 : l.align === "right" ? m.width - row.width : 0;
+    const y = l.y + row.baseline;
+    for (const s of row.segments) {
+      ctx.font = runFont(s.style); ctx.fillStyle = s.style.color;
+      let x = l.x + off + s.x;
+      if (s.style.letterSpacing) for (const ch of s.text) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + s.style.letterSpacing; }
+      else ctx.fillText(s.text, x, y);
+      if (s.style.underline) ctx.fillRect(l.x + off + s.x, y - runAscent(s.style) + s.style.fontSize * 1.02, s.width - s.style.letterSpacing, Math.max(1, s.style.fontSize / 15));
+    }
+  }
   ctx.restore();
 }
 
@@ -385,7 +437,7 @@ function applyOverlays(ctx: CanvasRenderingContext2D, l: Layer) {
   const list = activeOverlays(l);
   if (!list.length) return;
   const m = l.kind === "text" ? textMetrics(l) : null;
-  const box = m ? { x: l.x, y: l.y, width: m.width, height: m.lines.length * m.lh } : overlayBox(l);
+  const box = m ? { x: l.x, y: l.y, width: m.width, height: m.height } : overlayBox(l);
   const W = ctx.canvas.width, H = ctx.canvas.height;
   ctx.save();
   ctx.globalCompositeOperation = "source-atop";

@@ -193,7 +193,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
       continue;
     }
     // Texto real: se incrusta la tipografía y el texto queda seleccionable y escalable.
-    if (l.kind === "text" && !l.pathId && o.fontFor && o.textLayout && !l.mask && !l.clip && !hasFx(l)) {
+    if (l.kind === "text" && !l.pathId && !l.runs?.length && o.fontFor && o.textLayout && !l.mask && !l.clip && !hasFx(l)) {
       const font = await o.fontFor(l);
       if (font && font.embeddable) {
         const lay = o.textLayout(l);

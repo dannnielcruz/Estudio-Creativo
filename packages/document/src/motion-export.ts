@@ -201,6 +201,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       }
     } else if (l.kind === "text") {
       const tl = l as TextLayer;
+      if (tl.runs?.length) warn(`“${l.name}”: los estilos por tramo no se exportan a Lottie (sale con el estilo de la capa).`);
       lay.ty = 5;
       const fam = firstFamily(tl.fontFamily); const style = tl.bold && tl.italic ? "Bold Italic" : tl.bold ? "Bold" : tl.italic ? "Italic" : "Regular";
       const fName = `${fam.replace(/\s+/g, "")}-${style.replace(/\s+/g, "")}`;

@@ -130,7 +130,12 @@ export interface TextLayer extends LayerBase {
   pathOffset?: number;
   /** Estilo de párrafo (de Contenido) al que está vinculado este texto. */
   styleId?: string;
+  /** Tramos con estilo propio; lo demás usa el estilo de la capa. */
+  runs?: TextRun[];
 }
+export interface TextRunStyle { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
+/** `start` y `end` son índices sobre `text`. */
+export interface TextRun extends TextRunStyle { start: number; end: number }
 
 export type ShapeType = "rect" | "ellipse" | "line";
 

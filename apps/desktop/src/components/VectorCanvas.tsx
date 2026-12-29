@@ -20,7 +20,7 @@ import { useApp } from "../store";
 import { useVector, type NodeRef } from "../vectorStore";
 import { useBuilder } from "../builderStore";
 import { TextEditor } from "./TextEditor";
-import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit } from "../textOps";
+import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit, hiddenWhileEditing } from "../textOps";
 import { MeasureOverlay } from "./MeasureOverlay";
 import { useMeasure } from "../measureStore";
 import { snap45 } from "../dragMods";
@@ -99,7 +99,7 @@ export function VectorCanvas() {
         ctx.save(); ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 24 * dpr / vw.zoom * vw.zoom; ctx.shadowOffsetY = 6;
         ctx.fillStyle = st.doc.background ?? "#ffffff"; ctx.fillRect(ab.x, ab.y, ab.width, ab.height); ctx.restore();
       }
-      renderLayers(ctx, st.doc, { hideLayerId: useTextEdit.getState().id });
+      renderLayers(ctx, st.doc, { hideLayerId: hiddenWhileEditing(st.doc) });
     });
   }, []);
   useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, view.zoom, view.panX, view.panY, view.rot, size, draw]);

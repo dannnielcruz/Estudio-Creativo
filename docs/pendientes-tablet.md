@@ -66,18 +66,13 @@ flecha blanca, deshaz, rehaz, guarda, reabre y exporta SVG o PNG.
 
 ## 7. Estilos por tramo dentro de un texto (ambas versiones)
 
-**Falta.** `TextLayer` guarda un solo color, negrita, cursiva, subrayado, fuente, tamaño y espaciado para toda la capa.
-Se escribe en un `textarea`, que no puede mostrar estilos mezclados.
+**Hecho**, probado solo en emulación. Al escribir sobre el lienzo (Foto y Vector), selecciona letras y aparece una barra:
+negrita, cursiva, subrayado, color, tamaño, espaciado y fuente, solo para la selección. Cada cambio se deshace por
+separado. Se conserva al guardar y sale en PNG, SVG, PDF (la capa sale como imagen) y en texto a trazados. Lottie usa el
+estilo de la capa y avisa. No aplica al texto sobre trazado, a UI/Web ni a los títulos de Video.
 
-**Propuesta:**
-
-- `runs?: { start, end, color?, bold?, italic?, underline?, fontFamily?, fontSize?, letterSpacing? }[]`, sobre `text`,
-  que sigue siendo texto plano. Lo que un tramo no define lo toma de la capa. Ausente = como hoy.
-- Editor nuevo en el lienzo (texto enriquecido) con selección por dedo, S Pen, ratón y teclado; al escribir o borrar se
-  ajustan los tramos.
-- Tocar medidas y ajuste de línea, lienzo, texto sobre trazado, Motion, SVG (`tspan`), PDF (una fuente por tramo) y
-  Lottie (hoy un estilo por capa: avisar).
-- Es el punto más grande de la lista.
+Para probar (tablet y escritorio): escribe «Hola mundo», mantén pulsado «mundo» para seleccionarlo, toca B e I, cambia
+color y tamaño, escribe antes de la palabra, deshaz, rehaz, sal, guarda, reabre y exporta.
 
 ## Formato y orden de construcción
 

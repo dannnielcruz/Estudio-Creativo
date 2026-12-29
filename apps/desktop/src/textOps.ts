@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, removeLayer, updateLayer, type TextLayer } from "@estudio/document";
+import { addLayer, newTextLayer, removeLayer, runsAfterPatch, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument } from "@estudio/document";
 import { useApp } from "./store";
 import { textMetrics } from "./render";
 
@@ -9,12 +9,26 @@ interface TState {
   isNew: boolean;
   /** Texto con el que se abrió, para no guardar un paso de historial si no cambió. */
   original: string;
+  /** Estilos por tramo con los que se abrió (o los del último cambio de estilo ya guardado). */
+  originalRuns: string;
+  /** Letras seleccionadas en el lienzo, para darles estilo. */
+  sel: { start: number; end: number };
   /** Se abrió con doble clic desde otra herramienta: un clic fuera solo termina (no crea otro texto). */
   fromDouble: boolean;
   /** Cuadro que se está arrastrando para crear texto en cuadro (coordenadas de documento). */
   draft: { x0: number; y0: number; x1: number; y1: number } | null;
 }
-export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, original: "", fromDouble: false, draft: null }));
+export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, original: "", originalRuns: "", sel: { start: 0, end: 0 }, fromDouble: false, draft: null }));
+
+/**
+ * Capa que el lienzo no pinta porque la está pintando el editor. Con varios estilos sí la pinta el lienzo (el editor
+ * pone solo cursor y selección).
+ */
+export function hiddenWhileEditing(doc: StudioDocument): string | null {
+  const id = useTextEdit.getState().id;
+  const l = id ? doc.layers.find((x) => x.id === id) : null;
+  return l?.kind === "text" && l.runs?.length ? null : id;
+}
 
 /** Mínimo de ancho de un cuadro de texto (px de documento). */
 export const MIN_BOX = 24;
@@ -27,7 +41,7 @@ export function beginTextAt(x: number, y: number, defaults: Partial<TextLayer>, 
   st.preview((d) => addLayer(d, l, st.activeLayerId));
   useApp.setState({ activeLayerId: l.id });
   onCreated?.(l.id);
-  useTextEdit.setState({ id: l.id, isNew: true, original: "", fromDouble: false, draft: null });
+  useTextEdit.setState({ id: l.id, isNew: true, original: "", originalRuns: "", sel: { start: 0, end: 0 }, fromDouble: false, draft: null });
   return l.id;
 }
 
@@ -40,7 +54,7 @@ export function editText(id: string, onSelect?: (id: string) => void) {
   if (useTextEdit.getState().id === id) return;
   finishTextEdit();
   useApp.setState({ activeLayerId: id }); onSelect?.(id);
-  useTextEdit.setState({ id, isNew: false, original: l.text, fromDouble: false, draft: null });
+  useTextEdit.setState({ id, isNew: false, original: l.text, originalRuns: JSON.stringify(l.runs ?? []), sel: { start: 0, end: 0 }, fromDouble: false, draft: null });
 }
 
 /** Doble clic sobre un texto del lienzo: se edita y queda elegida la herramienta Texto. */
@@ -56,10 +70,22 @@ export function setEditingText(text: string) {
   useApp.getState().preview((d) => updateLayer(d, t.id!, { text }));
 }
 
+/** Da estilo solo a las letras seleccionadas; cada cambio es su propio paso de deshacer. */
+export function styleSelection(patch: TextRunStyle) {
+  const t = useTextEdit.getState(); const st = useApp.getState();
+  const l = st.doc?.layers.find((x) => x.id === t.id);
+  if (!l || l.kind !== "text" || t.sel.end <= t.sel.start) return;
+  const runs = styleRange(l, t.sel.start, t.sel.end, patch);
+  st.preview((d) => updateLayer(d, l.id, { runs } as Partial<TextLayer>));
+  if (t.isNew) return;
+  st.endPreview("Estilo de texto");
+  useTextEdit.setState({ original: l.text, originalRuns: JSON.stringify(runs ?? []) });
+}
+
 /** Cierra la edición: un solo paso de historial, y si queda vacío se elimina la capa (salvo `keepEmpty`: se pasó a escribir en el panel). */
 export function finishTextEdit(keepEmpty = false) {
   const t = useTextEdit.getState(); if (!t.id) return;
-  useTextEdit.setState({ id: null, isNew: false, original: "", fromDouble: false, draft: null });
+  useTextEdit.setState({ id: null, isNew: false, original: "", originalRuns: "", sel: { start: 0, end: 0 }, fromDouble: false, draft: null });
   const st = useApp.getState(); const l = st.doc?.layers.find((x) => x.id === t.id);
   if (!l || l.kind !== "text") return;
   if (l.text.trim() === "" && keepEmpty) { if (t.isNew) st.endPreview("Texto"); return; }
@@ -69,7 +95,7 @@ export function finishTextEdit(keepEmpty = false) {
     return;
   }
   if (t.isNew) st.endPreview("Texto");
-  else if (l.text !== t.original) st.endPreview("Editar texto");
+  else if (l.text !== t.original || JSON.stringify(l.runs ?? []) !== t.originalRuns) st.endPreview("Editar texto");
 }
 
 /** Cambia el ancho del cuadro de texto manteniendo fijo el borde opuesto (también con la capa girada). */
@@ -107,7 +133,7 @@ export function scaleTextBox(start: TextLayer, hx: -1 | 0 | 1, hy: -1 | 1, p: { 
   const patch: Partial<TextLayer> = { fontSize };
   if (start.letterSpacing) patch.letterSpacing = Math.round(start.letterSpacing * kk * 100) / 100;
   if (hx !== 0 && start.boxWidth) patch.boxWidth = Math.max(MIN_BOX, Math.round(start.boxWidth * kk));
-  const m1 = textMetrics({ ...start, ...patch } as TextLayer);
+  const m1 = textMetrics({ ...start, ...patch, runs: runsAfterPatch(start, patch) } as TextLayer);
   const rb = R({ x: -hx * m1.width / 2, y: -hy * m1.height / 2 });
   const C1 = { x: A.x - rb.x, y: A.y - rb.y };
   return { ...patch, x: Math.round(C1.x - m1.width / 2), y: Math.round(C1.y - m1.height / 2) };

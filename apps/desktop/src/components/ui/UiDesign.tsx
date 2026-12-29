@@ -1,3 +1,5 @@
+import { patchByRid, uiStyled } from "@estudio/document";
+import { StyledTextarea } from "../StyledTextarea";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import {
   addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
@@ -438,7 +440,8 @@ function TextSection() {
   const { live: lv } = useLive("Texto");
   return (
     <Section title="Texto">
-      <textarea rows={2} value={n.text} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content" />
+      <StyledTextarea key={c.cur!.id} rows={2} value={uiStyled(n)} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
+        onRuns={(runs) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] }))} />
       <StylePicker kind="text" />
       <label className="opt">Fuente<select value={n.fontFamily} disabled={linked} onChange={(e) => patchSelection({ fontFamily: e.target.value }, "Fuente")}>{[...new Set([n.fontFamily, ...FONTS])].map((f) => <option key={f} value={f}>{FONT_NAMES[f] ?? f.split(",")[0]}</option>)}</select></label>
       <div className="grid2">

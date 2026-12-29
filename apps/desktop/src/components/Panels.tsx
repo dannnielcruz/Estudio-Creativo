@@ -1,3 +1,4 @@
+import { StyledTextarea } from "./StyledTextarea";
 import { xferDragEnd } from "../multiwin/xfer";
 import { FxOverlays } from "./FxOverlays";
 import { NumberInput } from "./NumberInput";
@@ -302,7 +303,8 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
     <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patch({ [key]: n } as any, "Editar capa")} /></label>
   );
   return (<>
-        <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
+        <StyledTextarea ref={ta} rows={3} value={l} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
+          onRuns={(runs) => { useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto"); }} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" /></label>
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}

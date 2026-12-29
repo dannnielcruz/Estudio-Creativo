@@ -1,7 +1,6 @@
 import { brushSubpaths, repeatCopy, repeatCount,
   adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, layoutRuns, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
-  type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer,
-} from "@estudio/document";
+  type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer, type StyledText } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
 import { perfApi, record } from "./perf";
 import { collect, getVersionBitmap, isVersion, setDecodedLookup, setOnRestored, setPinned } from "./raster";
@@ -108,7 +107,7 @@ export function fontString(l: TextLayer): string {
 
 /** Fuente, ancho y altura de la línea base de un tramo, como los ve el lienzo. */
 export const runFont = (s: FullStyle) => `${s.italic ? "italic " : ""}${s.bold ? "bold " : ""}${s.fontSize}px ${s.fontFamily}`;
-function measureRun(t: string, s: FullStyle): number {
+export function measureRun(t: string, s: FullStyle): number {
   measureCtx.font = runFont(s);
   return measureCtx.measureText(t).width + s.letterSpacing * [...t].length;
 }
@@ -120,7 +119,7 @@ export function runAscent(s: FullStyle): number {
   return Number.isFinite(top) && top > 0 ? top : s.fontSize * 0.9;
 }
 /** Líneas de un texto con varios estilos, con la línea base de cada una (desde `l.y`). */
-export function textRows(l: TextLayer) {
+export function textRows(l: StyledText) {
   return layoutRuns(l, measureRun).map((r) => ({ ...r, baseline: r.top + Math.max(0, ...r.segments.map((s) => runAscent(s.style))) }));
 }
 

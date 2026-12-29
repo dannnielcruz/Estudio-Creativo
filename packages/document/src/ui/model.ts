@@ -1,3 +1,4 @@
+import { patchUiNode } from "./textruns";
 import { APP_INTER } from "../interfont";
 import { uid } from "../ids";
 import { detachAllInstances } from "./components";
@@ -78,7 +79,7 @@ export function addNode(ui: UiData, node: UiNode, parentId: string | null, opts:
 
 export function updateNode(ui: UiData, id: string, patch: Partial<UiNode>): UiData {
   const n = ui.nodes[id]; if (!n) return ui;
-  const next = { ...n, ...patch } as UiNode;
+  const next = patchUiNode(n, patch);
   if ("opacity" in patch) next.opacity = Math.min(1, Math.max(0, next.opacity));
   if ("w" in patch) next.w = Math.max(0, next.w);
   if ("h" in patch) next.h = Math.max(0, next.h);

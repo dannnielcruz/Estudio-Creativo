@@ -1,3 +1,4 @@
+import { StyledTextarea } from "../components/StyledTextarea";
 import { useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import {
@@ -154,7 +155,8 @@ function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
       {texts.map((l) => (
         <div key={l.id} className="ct-text" data-testid="book-text">
           <label><span>{l.name}</span>
-            <textarea rows={3} value={l.text} aria-label={l.name} onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onBlur={() => endPreview("Editar texto")} /></label>
+            <StyledTextarea rows={3} value={l} aria-label={l.name} onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onLeave={() => endPreview("Editar texto")}
+              onRuns={(runs) => { endPreview("Editar texto"); commit("Estilo de texto", (d) => updateLayer(d, l.id, { runs } as never)); }} /></label>
           <div className="ct-text-tools">
             <select aria-label={`Estilo de ${l.name}`} data-testid="text-style" value={l.styleId ?? ""} onChange={(e) => { const v = e.target.value; commit("Estilo de párrafo", (d) => (v ? applyParagraphStyle(d, [l.id], v) : detachParagraphStyle(d, [l.id]))); }}>
               <option value="">Sin estilo</option>{styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

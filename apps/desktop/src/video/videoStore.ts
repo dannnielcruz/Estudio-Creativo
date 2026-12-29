@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
+  patchStyled, angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
   addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
   editClip, freezeFrame, setClipReverse, setClipCurve, type TimeCurve, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
@@ -166,7 +166,7 @@ export const endPatch = (label: string) => { app().endPreview(label); setTimeout
 
 export function patchTitle(id: string, patch: Partial<TitleStyle>, live = false) {
   const f = findClip(video(), id); if (!f?.clip.title) return;
-  const title = { ...f.clip.title, ...patch };
+  const title = patchStyled<TitleStyle>(f.clip.title, patch);
   patchClip(id, { title, name: patch.text !== undefined ? (title.text.split("\n")[0].slice(0, 28) || "Título") : f.clip.name }, live, "Editar título");
 }
 

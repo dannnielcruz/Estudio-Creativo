@@ -1,3 +1,4 @@
+import { runProps } from "./textruns";
 import { cornerRadii, roundRectD, shapePoints } from "./shape";
 import { fmt } from "../path";
 import { paintFallbackColor } from "../vector";
@@ -63,7 +64,15 @@ function textMarkup(l: LNode): string {
   const x = n.textAlign === "center" ? l.w / 2 : n.textAlign === "right" ? l.w : 0;
   const lines = l.lines ?? [n.text];
   const base = (lh - n.fontSize) / 2 + n.fontSize * 0.8;
-  const tspans = lines.map((t, i) => `<tspan x="${fmt(x)}" y="${fmt(base + i * lh)}">${esc(t) || "&#8203;"}</tspan>`).join("");
+  const tspans = l.rows ? l.rows.map((row) => {
+    const y = row.top + (row.height - row.size) / 2 + row.size * 0.8;
+    if (!row.segments.length) return `<tspan x="${fmt(x)}" y="${fmt(y)}">&#8203;</tspan>`;
+    return row.segments.map((s, i) => {
+      // Solo lo que cambia frente al nodo; el primero de la línea la coloca.
+      const own = runProps(n, s.style).map(([k, v]) => ` ${k === "color" ? "fill" : k}="${esc(k === "font-size" || k === "letter-spacing" ? v.replace("px", "") : v)}"`).join("");
+      return `<tspan${i ? "" : ` x="${fmt(x)}" y="${fmt(y)}"`}${own}>${esc(s.text)}</tspan>`;
+    }).join("");
+  }).join("") : lines.map((t, i) => `<tspan x="${fmt(x)}" y="${fmt(base + i * lh)}">${esc(t) || "&#8203;"}</tspan>`).join("");
   const fill = typeof n.fill === "string" ? n.fill : "#000";
   return `<text font-family="${esc(n.fontFamily)}" font-size="${fmt(n.fontSize)}" font-weight="${n.fontWeight}"${n.letterSpacing ? ` letter-spacing="${fmt(n.letterSpacing)}"` : ""} text-anchor="${anchor}" fill="${esc(fill)}" xml:space="preserve">${tspans}</text>`;
 }

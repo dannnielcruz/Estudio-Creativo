@@ -16,3 +16,4 @@ export * from "./snap";
 export * from "./html";
 export * from "./smart";
 export * from "./library";
+export * from "./textruns";

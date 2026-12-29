@@ -1,3 +1,4 @@
+import { patchStyled } from "../textruns";
 import { uid } from "../ids";
 import { newRasterLayer, newShapeLayer, newTextLayer } from "../document";
 import type { Artboard, Layer, StudioDocument } from "../types";
@@ -122,7 +123,7 @@ export function visibleLayers(doc: StudioDocument, ab: Artboard): Layer[] {
   const n = car.slideIds.indexOf(ab.id) + 1;
   const shared = layersInArtboard(doc, master).map((l) => {
     const moved = { ...l, x: l.x + ab.x - master.x, y: l.y + ab.y - master.y } as Layer;
-    return moved.kind === "text" ? { ...moved, text: fillTokens(moved.text, n, car.slideIds.length) } : moved;
+    return moved.kind === "text" ? patchStyled(moved, { text: fillTokens(moved.text, n, car.slideIds.length) }) : moved;
   });
   return [...bg, ...shared, ...rest];
 }

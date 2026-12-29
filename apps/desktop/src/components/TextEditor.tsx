@@ -6,6 +6,7 @@ import { fontString, textMetrics } from "../render";
 import { useTransform } from "../transformOps";
 import { RichTextInput, selectedRange } from "./RichTextInput";
 import { TextStyleBar } from "./TextStyleBar";
+import { TEXT_CONTROLS } from "../textFocus";
 import { finishTextEdit, resizeTextBox, scaleTextBox, setEditingText, useTextEdit, useTextPreview, withTextPreview } from "../textOps";
 
 interface View { zoom: number; panX: number; panY: number; rot?: number }
@@ -38,7 +39,7 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
     if (!editId) return;
     const outside = (e: PointerEvent) => {
       const to = e.target as Element, focus = document.activeElement;
-      if (to.closest("[data-text-style],.color-window,[data-testid=text-editor]") || focus?.closest("[data-testid=text-editor]") || focus === document.body) return;
+      if (to.closest(`${TEXT_CONTROLS},[data-testid=text-editor]`) || focus?.closest("[data-testid=text-editor]") || focus === document.body) return;
       done(!!to.closest(".sidepanel"));
     };
     window.addEventListener("pointerdown", outside);
@@ -84,7 +85,7 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
     onBlur: (e: React.FocusEvent) => {
       const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null;
       // La barra de estilo y su selector de color son parte de la escritura.
-      if (to?.closest("[data-text-style],.color-window")) return;
+      if (to?.closest(TEXT_CONTROLS)) return;
       if (useTextEdit.getState().id === layer.id) done(!!to?.closest(".sidepanel"));
     },
     onKeyDown: (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === "Escape" || ((e.metaKey || e.ctrlKey) && e.key === "Enter")) { e.preventDefault(); done(); } },

@@ -28,6 +28,7 @@ export function Dropper({ onPick, onCancel }: { onPick(hex: string): void; onCan
       data-testid="color-dropper"
       onPointerDown={(e) => {
         e.stopPropagation();
+        e.preventDefault(); // sin esto se suelta el texto que se está escribiendo
         e.currentTarget.setPointerCapture(e.pointerId);
         read(e);
       }}

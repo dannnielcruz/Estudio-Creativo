@@ -19,6 +19,7 @@ import { Icon } from "../components/Icon";
 import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
 import { cancelTracking, followPoint } from "./trackStore";
 import { ColorControl } from "../color";
+import { textColorTarget, useTextColorTarget } from "../textColor";
 import { BeatSection, CaptionSection, MotionSection, ZoomSection } from "./ReelPanels";
 import { TRANSITIONS } from "./transitions";
 
@@ -380,6 +381,7 @@ function AudioFxControls({ clip }: { clip: VClip }) {
 
 function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
+  const picked = useTextColorTarget(clip.id);
   const [panelSel, setPanelSel] = useState<Caret>(null);
   const caret: Caret = panelSel && { start: Math.min(panelSel.start, t.text.length), end: Math.min(panelSel.end, t.text.length) };
   const sel = caret ?? { start: 0, end: 0 };
@@ -388,13 +390,13 @@ function TitleSection({ clip }: { clip: VClip }) {
   return (
     <Section title="Título">
       <StyledTextarea className="vid-text" rows={3} value={t} previewId={clip.id} onSel={setPanelSel} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
-        onRuns={(runs) => { endPatch("Editar título"); patchTitle(clip.id, { runs }); }} />
+        onRuns={(runs, live) => { if (!live) endPatch("Editar título"); patchTitle(clip.id, { runs }, live); }} onRunsEnd={() => endPatch("Editar título")} />
       <div className="opt-line"><span>Tipografía</span>
         <FontSelect value={t.fontFamily} extra={FONTS} testId="title-font" onChange={(fontFamily) => patchTitle(clip.id, { fontFamily })}
           onPreview={(css) => previewText([clip.id], css ? { fontFamily: css } : null)} /></div>
       <div className="grid2">
         <label className="opt">Tamaño <NumberInput min={8} max={600} value={t.fontSize} onValue={(fontSize) => patchTitle(clip.id, { fontSize })} /></label>
-        <div className="opt">Color <ColorControl label="Color del título" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(c) => patchTitle(clip.id, { color: c }, true)} onCommit={() => endPatch("Editar título")} /></div>
+        <div className="opt">Color <ColorControl label="Color del título" value={picked?.color ?? (/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff")} onChange={(c) => { const s = textColorTarget(clip.id); if (s) s.set(c, true); else patchTitle(clip.id, { color: c }, true); }} onCommit={() => endPatch("Editar título")} /></div>
       </div>
       <div className="row">
         <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold, weight: undefined })}><b>N</b></button>

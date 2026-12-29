@@ -473,24 +473,35 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
     if (!cancel && (text !== n.text || restyled)) commitUi("Editar texto", (u) => patchByRid(u, l.id, restyled ? { text, runs: runs ?? [] } : { text }));
   };
   const [tryFont, setTryFont] = useState<string | null>(null);
+  const restyle = (patch: TextRunStyle) => setDraft((d) => ({ ...d, runs: styleRange(d, sel.start, sel.end, patch) }));
+  const color = sel.end > sel.start ? rangeStyle(draft, sel.start, sel.end).color ?? draft.color : null;
+  const apply = useRef(restyle); apply.current = restyle;
+  useEffect(() => {
+    if (color === null) return;
+    const target: TextColorTarget = { id: l.id, color, set: (c) => apply.current({ color: c }), end: () => {} };
+    useTextSelection.setState({ target });
+    return () => { if (useTextSelection.getState().target === target) useTextSelection.setState({ target: null }); };
+  }, [l.id, color]);
   const type = (text: string) => setDraft((d) => patchStyled(d, { text }));
   const focus = () => {
     if (ref.current) { ref.current.focus(); ref.current.setSelectionRange(sel.start, sel.end); }
     else if (rich.current) { rich.current.focus(); selectIn(rich.current, sel.start, sel.end); }
   };
+  const picked = useRef(sel); picked.current = sel;
+  const keeps = () => (picked.current.end > picked.current.start ? TEXT_CONTROLS : "[data-text-style],.color-window,.color-dropper");
   // Si el foco se quedó en la barra o en el selector de color, pulsar fuera no produce «blur»: se termina aquí.
   const finish = useRef(done); finish.current = done;
   useEffect(() => {
     const away = (e: PointerEvent) => {
       const t = e.target as Element;
-      if (t !== ref.current && !rich.current?.contains(t) && !t.closest("[data-text-style],.color-window,.color-dropper")) finish.current();
+      if (t !== ref.current && !rich.current?.contains(t) && !t.closest(keeps())) finish.current();
     };
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, []);
   const shared = {
     className: "ui-text-editor", "aria-label": "Escribir sobre el lienzo",
-    onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null; if (!to?.closest("[data-text-style],.color-window")) done(); },
+    onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null; if (!to?.closest(keeps())) done(); },
     onKeyDown: (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === "Escape") done(true); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) done(); },
     onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
     onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
@@ -499,7 +510,7 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   // Fuente que se está probando en la lista de la selección: solo se ve, no entra en el borrador.
   const shown = tryFont ? { ...draft, runs: styleRange(draft, sel.start, sel.end, { fontFamily: tryFont }) } : draft;
   return (<>
-    <StyleBar layer={draft} sel={sel} onStyle={(patch) => setDraft((d) => ({ ...d, runs: styleRange(d, sel.start, sel.end, patch) }))} onRefocus={focus} onPreview={setTryFont} />
+    <StyleBar layer={draft} sel={sel} onStyle={restyle} onRefocus={focus} onPreview={setTryFont} />
     {styled
       ? <RichTextInput ref={rich} paint layer={shown} initial={sel} onText={type} {...shared} style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minWidth: 60, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})` }} />
       : <textarea ref={ref} data-trying={tryFont ? true : undefined} value={draft.text} onChange={(e) => type(e.target.value)} {...shared}
@@ -518,4 +529,7 @@ import { StyleBar } from "../TextStyleBar";
 import { runFont } from "../../render";
 import { useTextPreview } from "../../textPreview";
 import { useUiText } from "../../uiStore";
+import { useTextSelection, type TextColorTarget } from "../../textColor";
+import { TEXT_CONTROLS } from "../../textFocus";
+import { rangeStyle, type TextRunStyle } from "@estudio/document";
 import { typing } from "../../shortcuts/keys";

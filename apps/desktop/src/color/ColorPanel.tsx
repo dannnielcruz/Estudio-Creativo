@@ -3,6 +3,7 @@ import { HARMONY_LABELS, brandOf, brandPalette, cmykToRgb, rgbToCmyk, type Harmo
 import { useApp } from "../store";
 import { Icon } from "../components/Icon";
 import { Dropper } from "./Dropper";
+import { writingText } from "../textFocus";
 import { hslToRgb, hsvToHex, hsvToRgb, parseHex, rgbToHex, rgbToHsl, rgbToHsv, withAlpha, type Hsv, type Rgb } from "./math";
 import { projectColors } from "./projectColors";
 import { useColor } from "./store";
@@ -106,7 +107,8 @@ export function ColorPanel({ value, alpha = false, onChange, onCommit, compact, 
       onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
         if (e.button !== 0) return;
         e.preventDefault();
-        (document.activeElement as HTMLElement | null)?.blur();
+        // Cierra lo que se esté escribiendo en otro campo, pero no el texto: sus letras elegidas reciben el color.
+        if (!writingText()) (document.activeElement as HTMLElement | null)?.blur();
         e.currentTarget.setPointerCapture(e.pointerId);
         dragging.current = true;
         at(e);

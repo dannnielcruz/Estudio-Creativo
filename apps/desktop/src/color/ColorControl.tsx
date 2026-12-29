@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { useTouch } from "../touch/touchStore";
 import { ColorPanel, type ColorPanelProps } from "./ColorPanel";
 import { useColor } from "./store";
+import { holdTextFocus } from "../textFocus";
 
 export interface ColorControlProps extends Omit<ColorPanelProps, "compact" | "onPickingChange"> {
   /** Nombre accesible y título de la ventana. */
@@ -47,6 +48,8 @@ export function ColorControl({ label, className = "color-trigger", children, dis
         disabled={disabled}
         data-testid={testid}
         data-color={panel.value}
+        data-color-control
+        onMouseDown={holdTextFocus}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -184,6 +187,7 @@ function ColorWindow({ label, anchor, autoFocus, onClose, ...panel }: Omit<Color
       style={pos ? { left: pos.x, top: pos.y } : { left: 0, top: 0, visibility: "hidden" }}
       // Los portales propagan eventos por el árbol de React: que no lleguen al lienzo ni al botón que lo abrió.
       onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={holdTextFocus}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {

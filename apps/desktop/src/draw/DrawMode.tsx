@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { textColorTarget, useTextColorTarget } from "../textColor";
 import { monitorSupported, useMonitor } from "./monitor";
 import { applyTransform, beginTransform, cancelTransform, useTransform } from "../transformOps";
 import { useTimelapse } from "./timelapse";
@@ -58,10 +59,11 @@ function fitColumn(bar: HTMLElement, height: number | null) {
 /** Color principal y de fondo. Aislado para poder cambiarlo por el selector de color de la app. */
 function DrawColor() {
   const { fg, bg, setColors, swapColors } = useApp();
+  const picked = useTextColorTarget();
   return (
     <>
-      <ColorControl label="Color principal" className="draw-btn draw-color" value={fg} onChange={(c) => setColors({ fg: c })}>
-        <i style={{ background: fg }} />
+      <ColorControl label="Color principal" className="draw-btn draw-color" value={picked?.color ?? fg} onChange={(c) => { setColors({ fg: c }); textColorTarget()?.set(c, true); }} onCommit={() => textColorTarget()?.end()}>
+        <i style={{ background: picked?.color ?? fg }} />
       </ColorControl>
       <button className="draw-btn" data-testid="draw-swap" title={`Intercambiar con el color de fondo (${bg})`} aria-label="Intercambiar colores" onClick={swapColors}>
         <Icon name="swap" size={18} />

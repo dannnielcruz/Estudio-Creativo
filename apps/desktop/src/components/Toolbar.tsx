@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { textColorTarget, useTextColorTarget } from "../textColor";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { useEffectiveKeys } from "../shortcuts/toolKeys";
@@ -154,11 +155,14 @@ export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: 
 
 export function Toolbar() {
   const { fg, bg, setColors, swapColors } = useApp();
+  const picked = useTextColorTarget();
+  // Con letras seleccionadas, el color principal se aplica también a ellas.
+  const setFg = (c: string) => { setColors({ fg: c }); textColorTarget()?.set(c, true); };
   return (
     <FamilyRail ws="foto" tools={TOOLS} families={FAMILIES} aria="Herramientas" colors={
       <div className="colors">
         <ColorControl label="Color de fondo" className="swatch bg" testid="swatch-bg" value={bg} onChange={(c) => setColors({ bg: c })}><i style={{ background: bg }} /></ColorControl>
-        <ColorControl label="Color principal" className="swatch fg" testid="swatch-fg" value={fg} onChange={(c) => setColors({ fg: c })}><i style={{ background: fg }} /></ColorControl>
+        <ColorControl label="Color principal" className="swatch fg" testid="swatch-fg" value={picked?.color ?? fg} onChange={setFg} onCommit={() => textColorTarget()?.end()}><i style={{ background: picked?.color ?? fg }} /></ColorControl>
         <button className="tool tiny" onClick={swapColors} title="Intercambiar (X)"><Icon name="swap" size={14} /></button>
       </div>
     } />

@@ -17,7 +17,7 @@ const state = (page: Page) =>
   page.evaluate(() => {
     const s = (window as any).__studio.useApp.getState();
     return {
-      view: s.wsUi.foto.view,
+      view: s.wsUi.dibujo.view,
       strokes: s.histLabels.filter((l: string) => l === "Pincel").length,
       hist: s.histLabels.length,
       index: s.histIndex,
@@ -62,12 +62,20 @@ const pinch: Step[] = [
   ["touch", "pointerup", 12, 140, 0],
 ];
 
-test("modo de dibujo: solo el lienzo y la cápsula, y se sale con un toque", async ({ page }) => {
+test("modo de dibujo: es un modo más, con capas a la vista y lienzo completo opcional", async ({ page }) => {
   await enter(page);
-  for (const sel of ["header.topbar", ".ws-photo .toolbar", ".ws-photo .sidepanel", ".viewport .statusbar", "button.fab"])
-    await expect(page.locator(sel)).toBeHidden();
-  const box = (await page.locator(".viewport").boundingBox())!;
-  expect([box.width, box.height]).toEqual([1280, 800]);
+  await expect(page.locator("header.topbar .ws-tab.active")).toContainText("Dibujo");
+  await expect(page.getByTestId("draw-side")).toBeVisible();
+  await expect(page.locator(".ws-dibujo .toolbar")).toHaveCount(0);
+  await page.getByTestId("draw-full").tap();
+  for (const sel of ["header.topbar", ".viewport .statusbar", ".mode-menus"]) await expect(page.locator(sel)).toBeHidden();
+  await expect(page.getByTestId("draw-side")).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const box = (await page.locator(".viewport").boundingBox())!;
+      return [box.width, box.height];
+    })
+    .toEqual([1280, 800]);
   await page.getByTestId("draw-eraser").tap();
   await expect(page.getByTestId("draw-eraser")).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("draw-eraser").tap(); // segundo toque: ajustes de la herramienta
@@ -76,9 +84,11 @@ test("modo de dibujo: solo el lienzo y la cápsula, y se sale con un toque", asy
   await expect(page.getByTestId("draw-pop-layers")).toContainText("Capas");
   await page.getByTestId("draw-collapse").tap();
   await expect(page.getByTestId("draw-brush")).toBeHidden();
-  await page.getByTestId("draw-exit").tap();
-  await expect(page.getByTestId("draw-bar")).toHaveCount(0);
+  await page.getByTestId("draw-full").tap();
   await expect(page.locator("header.topbar")).toBeVisible();
+  await page.getByTestId("draw-exit").tap(); // vuelve a Foto, de donde se entró
+  await expect(page.getByTestId("draw-bar")).toHaveCount(0);
+  await expect(page.locator("header.topbar .ws-tab.active")).toContainText("Foto");
 });
 
 test("modo de dibujo: la mano no dibuja, no mueve el lienzo ni deshace", async ({ page }) => {
@@ -192,11 +202,10 @@ test("modo de dibujo: los puntos agrupados del lápiz se pintan todos y la capa 
   });
   expect(alpha).toBeGreaterThan(0);
   await page.waitForTimeout(600); // recién usado el lápiz, los toques en la cápsula se toman por la mano
-  await page.getByTestId("draw-layers").tap();
-  await expect(page.getByTestId("draw-clip")).toBeDisabled(); // la capa de más abajo no tiene a qué recortarse
+  await expect(page.getByTestId("layer-act-clip")).toBeDisabled(); // la capa de más abajo no tiene a qué recortarse
   await page.evaluate(() => (window as any).__studio.useApp.getState().addPaintLayer());
-  await page.getByTestId("draw-clip").tap();
-  await expect(page.getByTestId("draw-clip")).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("layer-act-clip").tap();
+  await expect(page.getByTestId("layer-act-clip")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("modo de dibujo: el color abre el selector propio y cambia el color del pincel", async ({ page }) => {

@@ -209,7 +209,7 @@ test("Barra superior: los botones de la derecha se compactan antes de esconder u
     await page.setViewportSize(size);
     await boot(page);
     await createFromHome(page);
-    await expect(page.locator("nav.switcher button[data-ws]")).toHaveCount(8);
+    await expect(page.locator("nav.switcher button[data-ws]")).toHaveCount(9);
     await expect(page.getByRole("button", { name: "Guardar", exact: true })).toBeVisible();
     await expect(page.getByTestId("project-settings-open")).toBeVisible();
   }

@@ -75,7 +75,7 @@ export function marginGuides(doc: StudioDocument, marginPx: number, boxes: Pick<
   return list.length ? { ...doc, guides: list, updatedAt: Date.now() } : doc;
 }
 
-export type ProjectKind = "foto" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca" | "contenido";
+export type ProjectKind = "foto" | "dibujo" | "vector" | "revelado" | "video" | "motion" | "ui" | "marca" | "contenido";
 export type ContentKind = "post" | "carousel" | "icon" | "document";
 
 export interface ProjectSpec {
@@ -107,7 +107,7 @@ export interface ProjectSpec {
 const count = (v: number, max: number) => Math.max(1, Math.min(max, Math.round(v) || 1));
 /** Modos cuyo resultado puede ir a imprenta: admiten CMYK, sangrado y márgenes. */
 export const isPrintable = (s: Pick<ProjectSpec, "workspace" | "content">) =>
-  s.workspace === "foto" || s.workspace === "vector" || (s.workspace === "contenido" && s.content.kind === "document");
+  s.workspace === "foto" || s.workspace === "dibujo" || s.workspace === "vector" || (s.workspace === "contenido" && s.content.kind === "document");
 
 /**
  * Fondo elegido para carrusel e ícono, que nacen con una capa «Fondo» de la plantilla: se repinta esa capa (o se quita

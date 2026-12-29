@@ -8,6 +8,7 @@ export const clampSide = (n: number) => Math.max(1, Math.min(MAX_SIDE, Math.roun
 /** Categorías de tamaños que se ofrecen en cada modo (UI y Contenido usan dispositivos y formatos). */
 export const GROUPS_BY_MODE: Record<ProjectKind, PresetGroup["id"][]> = {
   foto: ["social", "photo", "print", "web", "app"],
+  dibujo: ["social", "photo", "print", "web", "app"],
   vector: ["app", "print", "web", "social"],
   revelado: ["photo", "print"],
   video: ["video", "social"],

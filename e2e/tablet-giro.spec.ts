@@ -122,6 +122,8 @@ test("Tablet en Foto girado: se pinta donde toca el lápiz y la capa sigue al de
       const l = s.doc.layers.find((x: any) => x.id === s.activeLayerId);
       return { x: l.x as number, y: l.y as number };
     });
+  // Aquí se mide la dirección del arrastre con el lienzo girado; el imán (probado en guias-automaticas) la desviaría.
+  await page.evaluate(() => (window as any).__studio.useApp.getState().setSnapEdges(false));
   const before = await pos();
   await pen(page, cdp, [at, { x: at.x, y: at.y + 40 }, { x: at.x, y: at.y + 80 }]);
   const after = await pos();

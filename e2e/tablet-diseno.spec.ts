@@ -19,7 +19,7 @@ for (const [name, viewport] of [
     await page.setViewportSize(viewport);
     await tablet(page, "Foto");
     const tabs = page.locator("nav.switcher .ws-tab");
-    await expect(tabs).toHaveCount(8);
+    await expect(tabs).toHaveCount(9);
     for (const t of await tabs.all()) {
       await expect(t.locator("span")).toBeVisible();
       const r = (await t.boundingBox())!;

@@ -63,3 +63,4 @@ export * from "./truetype";
 export * from "./subject";
 export * from "./reel";
 export * from "./voice";
+export * from "./snap";

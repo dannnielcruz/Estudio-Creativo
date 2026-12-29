@@ -4,7 +4,7 @@ import { useChrome } from "../chrome/chromeStore";
 import type { WorkspaceId } from "../workspaces";
 
 /** Lo que dice cada pestaña del borde. */
-const RIGHT: Partial<Record<WorkspaceId, string>> = { foto: "Capas y ajustes", vector: "Capas y propiedades", revelado: "Ajustes", video: "Ajustes", motion: "Ajustes", ui: "Propiedades", contenido: "Ajustes", marca: "Proyecto" };
+const RIGHT: Partial<Record<WorkspaceId, string>> = { foto: "Capas y ajustes", dibujo: "Capas", vector: "Capas y propiedades", revelado: "Ajustes", video: "Ajustes", motion: "Ajustes", ui: "Propiedades", contenido: "Ajustes", marca: "Proyecto" };
 const LEFT: Partial<Record<WorkspaceId, string>> = { video: "Medios", ui: "Capas" };
 
 /** Con los paneles ocultos queda una pestaña con nombre en cada borde para recuperarlos. */

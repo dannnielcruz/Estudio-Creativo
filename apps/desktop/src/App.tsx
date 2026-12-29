@@ -1,11 +1,13 @@
 import { StatusCapsule } from "./components/StatusCapsule";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
-import { copySelection, onPasteEvent } from "./clipboardOps";
+import { onPasteEvent } from "./clipboardOps";
 import { Reminders } from "./content/Reminders";
 import { useCallback, useEffect, useRef } from "react";
 import { joinFromUrl, useSession } from "./multiwin/session";
 import { startXfer } from "./multiwin/xfer";
 import { DrawMode } from "./draw/DrawMode";
+import { DrawWorkspace } from "./draw/DrawWorkspace";
+import { isRaster } from "./workspaces";
 import { useDraw } from "./draw/drawStore";
 import { PadSurface } from "./pen/PadSurface";
 import { PenNetDialog } from "./pen/PenNetDialog";
@@ -32,11 +34,10 @@ import { exportBitmap, exportBlob, createCanvas } from "./render";
 import { proofCanvas } from "./colorMode";
 import { startLinkWatcher } from "./linkOps";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
-import { encodeTiffCmyk, updateLayer } from "@estudio/document";
+import { encodeTiffCmyk } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
 import { withDensity } from "./density";
 import { pickFiles, saveFile, androidApp, fileName } from "./platform";
-import { clearSelection } from "./components/OptionsBar";
 import { hasNativeMenu, initDesktop } from "./desktop";
 import { openSystemFile, openSystemPath, readPathAsFile } from "./openFromSystem";
 import { FILE_EXTENSIONS, fileKind } from "./fileTypes";
@@ -96,6 +97,7 @@ export default function App() {
   const sessionRole = useSession((s) => s.role);
   const penRole = usePen((s) => s.role);
   const drawing = useDraw((s) => s.active);
+  const fullCanvas = useDraw((s) => s.full);
   const mode = screen === "editor" && doc ? workspace : "home";
   // Los avisos pertenecen a la vista y acción activas: el store los descarta al cambiar de espacio, pantalla o herramienta.
 
@@ -200,21 +202,11 @@ export default function App() {
       if (mod && e.shiftKey && k === "i" && st.screen === "editor" && st.doc) { e.preventDefault(); useAi.getState().openDialog(); return; }
       if (mod && k === "z") { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
       if (mod && k === "y") { e.preventDefault(); st.redo(); return; }
-      if (mod && k === "j") { e.preventDefault(); st.duplicateActive(); return; }
-      if (mod && k === "a" && st.doc) { e.preventDefault(); st.setSelection({ x: 0, y: 0, width: st.doc.width, height: st.doc.height }); return; }
-      if (mod && (k === "c" || k === "x") && st.screen === "editor" && st.workspace === "foto") { e.preventDefault(); copySelection(k === "x"); return; }
-      if (mod && k === "d") { e.preventDefault(); st.setSelection(null); return; }
-      if (mod || st.screen !== "editor" || st.workspace !== "foto") return;
-      if ((e.key === "Delete" || e.key === "Backspace") && st.selection && st.activeLayerId) { e.preventDefault(); clearSelection(st.commit, st.selection, st.activeLayerId); return; }
-      if ((e.key === "Delete" || e.key === "Backspace") && st.activeLayerId) { e.preventDefault(); st.deleteActive(); return; }
+      if (mod || st.screen !== "editor" || !isRaster(st.workspace)) return;
+      const tool = st.wsUi[st.workspace].tool;
       if (k === "x") { st.swapColors(); return; }
-      if (e.key === "[" || e.key === "]") { const key = st.wsUi.foto.tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
-      // Cifras 1–9 y 0: opacidad de la capa activa al 10–90 % y 100 % (Foto, con Mover).
-      if (!mod && !e.altKey && !e.shiftKey && /^[0-9]$/.test(e.key) && st.screen === "editor" && st.wsUi.foto.tool === "move" && st.doc) {
-        const ids = st.activeLayerId ? [st.activeLayerId] : [];
-        if (ids.length) { const o = e.key === "0" ? 1 : +e.key / 10; st.commit("Opacidad", (d) => ids.reduce((acc, id) => updateLayer(acc, id, { opacity: o }), d)); return; }
-      }
-      if (k === "e" && e.shiftKey && st.workspace === "foto") { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(st.wsUi.foto.tool); st.setTool(g[(cur + 1) % g.length]); return; }
+      if (e.key === "[" || e.key === "]") { const key = tool === "eraser" ? "eraserSize" : "brushSize"; const v = st.options[key]; st.setOptions({ [key]: Math.max(1, Math.round(v * (e.key === "]" ? 1.2 : 1 / 1.2))) } as any); return; }
+      if (k === "e" && e.shiftKey) { const g: ToolId[] = ["eraser", "bgEraser", "magicEraser"]; const cur = g.indexOf(tool); st.setTool(g[(cur + 1) % g.length]); return; }
       if (e.shiftKey && k === "i") { st.setTool("ruler"); return; }
       const ft = toolForKey("foto", k); if (ft) st.setTool(ft as ToolId);
     };
@@ -256,7 +248,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
@@ -293,6 +285,7 @@ export default function App() {
       <Recovery area="modo" key={editor ? `${mode}:${doc.id}` : "home"}>
         {editor && workspace !== "foto" && <ModeMenus ws={workspace} />}
         {editor && workspace === "foto" && <PhotoWorkspace />}
+        {editor && workspace === "dibujo" && <DrawWorkspace />}
         {editor && workspace === "marca" && <BrandWorkspace />}
         {editor && workspace === "contenido" && <ContentWorkspace />}
       {editor && <Reminders />}

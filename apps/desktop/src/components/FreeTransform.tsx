@@ -1,4 +1,8 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { rotatedRect } from "@estudio/document";
+import { createSnapper, docTargets, snapDrag, type Snapper } from "../snapping";
+import { useApp } from "../store";
+import { SnapOverlay } from "./SnapOverlay";
 import { dragHandle, moveBox, rotateTo, toDoc as boxToDoc, type TBox, type THandle } from "../transformMath";
 import { pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 
@@ -16,6 +20,8 @@ type Drag = { kind: "handle"; h: THandle; box: TBox } | { kind: "rotate"; box: T
 export function FreeTransform({ zoom, toDoc }: { zoom: number; toDoc(e: { clientX: number; clientY: number }): { x: number; y: number } }) {
   const box = useTransform((s) => s.box); const active = useTransform((s) => s.active);
   const drag = useRef<Drag | null>(null);
+  const snapper = useRef<Snapper | null>(null);
+  const [, setEnded] = useState(0);
   if (!active || !box) return null;
   const u = 1 / zoom; // tamaño constante en pantalla
   const hs = 5 * u, rotR = 26 * u;
@@ -26,9 +32,19 @@ export function FreeTransform({ zoom, toDoc }: { zoom: number; toDoc(e: { client
     const p = toDoc(e); const keepDefault = useTransform.getState().keep;
     if (d.kind === "handle") setTransformBox(dragHandle(d.box, d.h, p.x, p.y, { keep: e.shiftKey ? !keepDefault : keepDefault, center: e.altKey }));
     else if (d.kind === "rotate") setTransformBox(rotateTo(d.box, d.a0, d.box.rot, p.x, p.y, e.shiftKey));
-    else setTransformBox(moveBox(d.box, p.x - d.x0, p.y - d.y0));
+    else {
+      let dx = p.x - d.x0, dy = p.y - d.y0;
+      const t = useTransform.getState();
+      if (!snapper.current && t.layerId) {
+        const doc = useApp.getState().doc!;
+        const b = d.box;
+        snapper.current = createSnapper(rotatedRect({ x: b.cx - b.w / 2, y: b.cy - b.h / 2, width: b.w, height: b.h }, b.rot), docTargets(doc, new Set([t.layerId]), { grid: useApp.getState().gridSize }));
+      }
+      if (snapper.current) ({ dx, dy } = snapDrag(snapper.current, dx, dy, zoom, e));
+      setTransformBox(moveBox(d.box, dx, dy));
+    }
   };
-  const end = (e: React.PointerEvent) => { if (drag.current) { e.stopPropagation(); drag.current = null; } };
+  const end = (e: React.PointerEvent) => { if (drag.current) { e.stopPropagation(); drag.current = null; snapper.current = null; setEnded((n) => n + 1); } };
   const poly = corners.map((c) => `${c.x},${c.y}`).join(" ");
   return (
     <svg className="overlay free-transform" data-testid="free-transform" width="100%" height="100%" style={{ overflow: "visible", position: "absolute", left: 0, top: 0, pointerEvents: "none" }}
@@ -45,6 +61,7 @@ export function FreeTransform({ zoom, toDoc }: { zoom: number; toDoc(e: { client
           transform={`rotate(${box.rot} ${c.x} ${c.y})`} style={{ pointerEvents: "all", cursor: CURSORS[`${h.hx},${h.hy}`] }}
           onPointerDown={start({ kind: "handle", h, box })} />;
       })}
+      <SnapOverlay snap={snapper.current?.last ?? null} zoom={zoom} />
     </svg>
   );
 }

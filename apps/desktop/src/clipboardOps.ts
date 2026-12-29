@@ -4,9 +4,12 @@ import { createCanvas, getBitmap, setBitmap } from "./render";
 import { currentMask, maskInto } from "./selectionOps";
 import { clearSelection } from "./components/OptionsBar";
 import { typing } from "./shortcuts/keys";
+import { LAYERS_MARK, clearLayerClip, hasLayerClip, pasteLayers } from "./commands/layerClipboard";
+import { isRaster } from "./workspaces";
 
 /** Portapapeles interno de Foto: conserva la posición para pegar en el mismo sitio. */
 let clip: { canvas: HTMLCanvasElement; x: number; y: number } | null = null;
+export const dropClip = () => { clip = null; };
 export const hasClip = () => clip !== null;
 export const clipSize = () => (clip ? { width: clip.canvas.width, height: clip.canvas.height } : null);
 
@@ -27,6 +30,7 @@ export function copySelection(cut = false): boolean {
   const m = st.selection ? currentMask() : null;
   if (m) maskInto(ctx, m, x0, y0);
   clip = { canvas: c, x: Math.round(x0), y: Math.round(y0) };
+  clearLayerClip();
   try {
     c.toBlob((b) => { if (b && navigator.clipboard?.write && typeof ClipboardItem !== "undefined") void navigator.clipboard.write([new ClipboardItem({ "image/png": b })]).catch(() => {}); });
   } catch { /* el portapapeles del sistema es opcional */ }
@@ -52,10 +56,12 @@ export function pasteClip(): boolean {
 /** Evento "paste": imagen del sistema si la hay (la propia copia se pega en su sitio), si no el portapapeles interno. */
 export async function onPasteEvent(e: ClipboardEvent) {
   const st = useApp.getState();
-  if (st.screen !== "editor" || st.workspace !== "foto" || !st.doc) return;
+  if (st.screen !== "editor" || !isRaster(st.workspace) || !st.doc) return;
   const t = e.target as HTMLElement | null;
   if (typing(t)) return;
   e.preventDefault();
+  // Lo último copiado fueron capas enteras (la marca sigue ahí, o el sistema no nos dio nada mejor).
+  if (hasLayerClip() && (e.clipboardData?.getData("text/plain") === LAYERS_MARK || !e.clipboardData?.items.length)) { await pasteLayers(); return; }
   const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
   const file = item?.getAsFile();
   if (file) {
@@ -67,5 +73,5 @@ export async function onPasteEvent(e: ClipboardEvent) {
     await st.importImage(file);
     return;
   }
-  if (!pasteClip()) st.toast("No hay nada que pegar.", "error");
+  if (!(await pasteLayers()) && !pasteClip()) st.toast("No hay nada que pegar.", "error");
 }

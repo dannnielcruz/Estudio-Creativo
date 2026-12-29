@@ -2,15 +2,17 @@ import { xferDragEnd } from "../multiwin/xfer";
 import { NumberInput } from "./NumberInput";
 import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
-import { textMetrics } from "../render";
+import { getBitmap, onBitmapLoaded, textMetrics } from "../render";
 import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, defaultRepeater, duplicateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
+import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
+import { deleteLayers, duplicateLayers, reorderLayers } from "../commands/layerCommands";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
 import { Icon } from "./Icon";
+import { isRaster } from "../workspaces";
 import { BrandDots } from "./BrandDots";
 import { AdjustSection } from "./AdjustSection";
 import { ColorControl } from "../color";
@@ -113,9 +115,25 @@ export function RepeaterSection({ l }: { l: Layer }) {
   );
 }
 
+/** Miniatura de una capa de pintura: en Dibujo las capas se reconocen por lo que tienen, no por el nombre. */
+function LayerThumb({ l }: { l: Extract<Layer, { kind: "raster" }> }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => onBitmapLoaded(() => setTick((t) => t + 1)), []);
+  useEffect(() => {
+    const c = ref.current; const x = c?.getContext("2d"); if (!c || !x) return;
+    x.clearRect(0, 0, c.width, c.height);
+    const bmp = getBitmap(l.assetId); if (!bmp) return;
+    const k = Math.min(c.width / bmp.width, c.height / bmp.height);
+    x.drawImage(bmp, (c.width - bmp.width * k) / 2, (c.height - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+  }, [l.assetId, tick]);
+  return <canvas ref={ref} className="layer-thumb" width={68} height={68} aria-hidden />;
+}
+
 export function LayersPanel() {
+  const drawing = useApp((st) => st.workspace === "dibujo");
   const editTarget = useApp((st) => st.editTarget);
-  const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, duplicateActive, deleteActive, moveActive, commit } = useApp();
+  const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const [gsel, setGsel] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -169,10 +187,10 @@ export function LayersPanel() {
       <button className="icon-btn sm" onClick={addPaintLayer} title="Nueva capa"><Icon name="plus" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.length} onClick={groupSelectedLayers} title="Agrupar capas (Ctrl/⌘ G)" data-testid="layers-group"><Icon name="group" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.some((id) => doc.layers.find((l) => l.id === id)?.groupId)} onClick={ungroupSelectedLayers} title="Desagrupar (Ctrl/⌘ ⇧ G)" data-testid="layers-ungroup"><Icon name="ungroup" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={duplicateActive} title="Duplicar"><Icon name="copy" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(1)} title="Subir"><Icon name="up" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={() => moveActive(-1)} title="Bajar"><Icon name="down" size={16} /></button>
-      <button className="icon-btn sm" disabled={!active} onClick={deleteActive} title="Eliminar"><Icon name="trash" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => duplicateLayers(selIds)} title="Duplicar"><Icon name="copy" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => (selIds.length > 1 ? reorderLayers(1) : moveActive(1))} title="Subir"><Icon name="up" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => (selIds.length > 1 ? reorderLayers(-1) : moveActive(-1))} title="Bajar"><Icon name="down" size={16} /></button>
+      <button className="icon-btn sm" disabled={!active} onClick={() => (selIds.length > 1 ? deleteLayers(selIds) : deleteActive())} title="Eliminar"><Icon name="trash" size={16} /></button>
     </>}>
       {gActive && (
         <div className="layer-controls" data-testid="group-controls">
@@ -194,7 +212,7 @@ export function LayersPanel() {
           </select>
           <label className="opt">Opacidad
             <input type="range" min={0} max={100} value={Math.round(active.opacity * 100)}
-              onChange={(e) => patchLayer(active.id, { opacity: +e.target.value / 100 }, "Opacidad", true)}
+              onChange={(e) => (selIds.length > 1 ? useApp.getState().preview((d) => selIds.reduce((acc, id) => updateLayer(acc, id, { opacity: +e.target.value / 100 }), d)) : patchLayer(active.id, { opacity: +e.target.value / 100 }, "Opacidad", true))}
               onPointerUp={() => useApp.getState().endPreview("Opacidad")} />
             <b>{Math.round(active.opacity * 100)}%</b>
           </label>
@@ -232,8 +250,14 @@ export function LayersPanel() {
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>
-            <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>
-            <span className="lname">{l.name}</span>
+            {drawing && l.kind === "raster" && !l.adjustsBelow
+              ? <LayerThumb l={l} />
+              : <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>}
+            {renaming === l.id
+              ? <input className="lname-edit" autoFocus defaultValue={l.name} data-testid="layer-rename" onClick={(e) => e.stopPropagation()}
+                  onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== l.name) patchLayer(l.id, { name: v }, "Renombrar capa"); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); setRenaming(null); } }} />
+              : <span className="lname" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(l.id); }}>{l.name}</span>}
             {l.kind === "raster" && l.adjustments && <span className="tag" title="Tiene ajustes de Revelado">Revelado</span>}
             {l.clip && <span className="tag" title="Recortada a la capa inferior">Recorte</span>}
             {l.alphaLock && <span className="tag" title="Píxeles transparentes bloqueados">Alfa</span>}
@@ -323,8 +347,8 @@ export function PropertiesPanel() {
       {l.kind === "raster" && !l.adjustsBelow && !l.smart && <p className="hint">Capa de pintura · {l.width}×{l.height}</p>}
       {l.kind === "raster" && l.assetId && <button className="btn sm" onClick={() => useApp.getState().switchWorkspace("revelado")}>{l.adjustments ? "Editar en Revelado" : "Revelar esta foto"}</button>}
     </Section>
-    {workspace === "foto" && <AdjustSection l={l} />}
-    {workspace === "foto" && <FxSection l={l} />}
+    {isRaster(workspace) && <AdjustSection l={l} />}
+    {isRaster(workspace) && <FxSection l={l} />}
   </>);
 }
 

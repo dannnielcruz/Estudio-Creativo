@@ -84,7 +84,9 @@ function ModePreview({ id }: { id: WorkspaceId }) {
 }
 
 /** Tamaños del bento: XL = Crear proyecto (aparte), L = Foto/Vector, M = Revelado/Video, S = el resto. */
-const SIZE: Record<WorkspaceId, "l" | "m" | "s"> = { foto: "l", vector: "l", revelado: "m", video: "m", motion: "s", ui: "s", contenido: "s", marca: "s" };
+const SIZE: Record<WorkspaceId, "l" | "m" | "s"> = { foto: "l", dibujo: "s", vector: "l", revelado: "m", video: "m", motion: "s", ui: "s", contenido: "s", marca: "s" };
+/** En el bento, Dibujo va al final, con las tarjetas chicas: así Foto, Vector, Revelado y Video conservan su sitio. */
+const BENTO = [...WORKSPACES].sort((a, b) => Number(a.id === "dibujo") - Number(b.id === "dibujo"));
 const QUICK: { label: string; w: number; h: number; ws: WorkspaceId }[] = [
   { label: "Post 1080²", w: 1080, h: 1080, ws: "foto" },
   { label: "Video HD", w: 1920, h: 1080, ws: "video" },
@@ -126,7 +128,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
       <section className="hero">
         <p className="greeting" data-testid="greeting"><Icon name={daypart === "noche" ? "moon" : "sun"} size={16} /> {GREETING[daypart]}</p>
         <h1>¿Qué quieres <span className="hero-grad">crear</span> hoy?</h1>
-        <p>Un solo proyecto, ocho espacios. Cambia entre ellos con {isTouch ? "un toque" : "un clic"} sin cerrar nada.</p>
+        <p>Un solo proyecto, nueve espacios. Cambia entre ellos con {isTouch ? "un toque" : "un clic"} sin cerrar nada.</p>
       </section>
 
       <section className="bento" aria-label="Espacios de trabajo" data-testid="bento">
@@ -139,7 +141,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
             {QUICK.map((q) => <button key={q.label} className="chip" onClick={() => create(q.label, q.w, q.h, q.ws)} data-testid={`quick-${q.ws}`}>{q.label}</button>)}
           </div>
         </div>
-        {WORKSPACES.map((w) => {
+        {BENTO.map((w) => {
           const preset = PRESET_GROUPS.find((x) => x.id === w.presetGroup)!.presets.find((p) => p.id === w.presetId)!;
           return (
             <button key={w.id} className="card" data-ws={w.id} data-size={SIZE[w.id]} style={{ ["--ws" as string]: `var(--ws-${w.id})`, ["--ws-s" as string]: `var(--ws-strong-${w.id})` }} title={w.tagline}

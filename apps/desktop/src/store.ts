@@ -62,7 +62,7 @@ interface AppState {
   setLayerSel(ids: string[]): void;
   /** Cuadrícula de Foto: 0 = oculta, si no el paso en px (también hace de imán). */
   gridSize: number;
-  /** Imán al borde y al centro del lienzo al mover (Foto y Vector); se suelta tirando un poco más. */
+  /** Guías automáticas con imán al mover (todos los modos); se recuerda en el equipo. */
   snapEdges: boolean;
   /** Vista de prueba CMYK (solo en pantalla; no cambia el documento ni la exportación). */
   proofCmyk: boolean;
@@ -185,12 +185,13 @@ const describeSaveError = (e: unknown) => {
 
 const defaultView = (): ViewState => ({ zoom: 1, panX: 0, panY: 0, fitted: true });
 const freshWsUi = (): Record<WorkspaceId, WorkspaceUi> => ({
-  foto: { tool: "move", view: defaultView() }, vector: { tool: "move", view: defaultView() },
+  foto: { tool: "move", view: defaultView() }, dibujo: { tool: "brush", view: defaultView() }, vector: { tool: "move", view: defaultView() },
   revelado: { tool: "move", view: defaultView() }, video: { tool: "move", view: defaultView() },
   motion: { tool: "move", view: defaultView() }, ui: { tool: "move", view: defaultView() },
   marca: { tool: "move", view: defaultView() }, contenido: { tool: "move", view: defaultView() },
 });
 
+const storedSnap = () => { try { return localStorage.getItem("estudio.snap") !== "0"; } catch { return true; } };
 const storedTheme = (): "light" | "dark" => {
   try {
     const t = localStorage.getItem("estudio.theme");
@@ -265,7 +266,7 @@ export const useApp = create<AppState>((set, get) => {
   };
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
-    activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: true, proofCmyk: false, editTarget: "layer", cropRect: null,
+    activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: storedSnap(), proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
@@ -298,7 +299,7 @@ export const useApp = create<AppState>((set, get) => {
     swapColors() { set({ fg: get().bg, bg: get().fg }); },
     setProofCmyk(v) { set({ proofCmyk: v }); },
     setGridSize(n) { set({ gridSize: Math.max(0, Math.round(n)) }); },
-    setSnapEdges(v) { set({ snapEdges: v }); },
+    setSnapEdges(v) { try { localStorage.setItem("estudio.snap", v ? "1" : "0"); } catch { /* sin almacenamiento */ } set({ snapEdges: v }); },
     setShowRulers(v) { set({ showRulers: v }); },
     setSelection(r) { set({ selection: r, selMask: null }); },
     setSelectionMask(m) { set({ selMask: m, selection: m ? { x: m.x, y: m.y, width: m.width, height: m.height } : null }); },

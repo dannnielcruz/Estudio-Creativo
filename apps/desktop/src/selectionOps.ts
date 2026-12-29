@@ -54,7 +54,7 @@ export function wandSelect(canvas: HTMLCanvasElement, x: number, y: number, mode
   const px = Math.floor(x), py = Math.floor(y);
   if (px < 0 || py < 0 || px >= d.width || py >= d.height) return;
   const img = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
-  applyShape(currentMask(), wandMask(img.data, canvas.width, canvas.height, px, py, st.options.wandTolerance), mode);
+  applyShape(currentMask(), wandMask(img.data, canvas.width, canvas.height, px, py, st.options.wandTolerance, st.options.wandContiguous), mode);
 }
 
 export function invertSelection() {

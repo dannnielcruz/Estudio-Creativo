@@ -70,12 +70,27 @@ export function polygonMask(pts: { x: number; y: number }[], W: number, H: numbe
 }
 
 /** Varita mágica: región contigua de color parecido en una imagen RGBA del tamaño del documento. */
-export function wandMask(rgba: Uint8ClampedArray, W: number, H: number, x: number, y: number, tolerance: number): Mask {
-  const { mask, bounds } = floodFill(rgba, W, H, x, y, tolerance);
+export function wandMask(rgba: Uint8ClampedArray, W: number, H: number, x: number, y: number, tolerance: number, contiguous = true): Mask {
+  const { mask, bounds } = contiguous ? floodFill(rgba, W, H, x, y, tolerance) : matchColor(rgba, W, H, x, y, tolerance);
   if (!bounds) return empty();
   const data = new Uint8ClampedArray(bounds.width * bounds.height);
   for (let yy = 0; yy < bounds.height; yy++) for (let xx = 0; xx < bounds.width; xx++) if (mask[(bounds.y + yy) * W + bounds.x + xx]) data[yy * bounds.width + xx] = 255;
   return { ...bounds, data };
+}
+
+/** «Gama de colores»: todos los píxeles parecidos al pulsado, estén o no conectados (misma medida que el bote). */
+function matchColor(rgba: Uint8ClampedArray, W: number, H: number, x: number, y: number, tolerance: number) {
+  const mask = new Uint8Array(W * H), at = (y * W + x) * 4;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let i = 0; i < W * H; i++) {
+    let diff = 0;
+    for (let c = 0; c < 4; c++) diff = Math.max(diff, Math.abs(rgba[i * 4 + c] - rgba[at + c]));
+    if (diff > tolerance) continue;
+    mask[i] = 1;
+    const px = i % W, py = (i - px) / W;
+    x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+  }
+  return { mask, bounds: x1 < 0 ? null : { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } };
 }
 
 /** Combina dos máscaras (reemplazar, añadir, restar, intersecar). */

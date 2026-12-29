@@ -1,3 +1,4 @@
+import { definePattern, fillWithPattern } from "../patterns";
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
 import { androidApp } from "../platform";
@@ -54,6 +55,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Combinar capas visibles", run: () => void mergeVisible(), testid: "layer-merge-visible", disabled: doc.layers.filter((x) => x.visible).length < 2 },
       { label: "Aplanar imagen", run: () => void flattenImage(), testid: "layer-flatten", disabled: !doc.layers.length },
       { label: "Rellenar capa con el color principal", run: fillActive, testid: "layer-fill", disabled: lay?.kind !== "raster" },
+      { label: "Definir patrón desde la selección", run: definePattern, testid: "pattern-define-menu" },
+      { label: "Rellenar con patrón", run: fillWithPattern, testid: "pattern-fill-menu", disabled: lay?.kind !== "raster" },
       { label: "Nueva capa de ajuste", run: () => addAdjustLayer(), testid: "layer-new-adjust" },
       { label: "Niveles y mapa de degradado", run: () => openLevels(), testid: "layer-levels", keys: "mod+l" },
       { label: "Color selectivo", run: () => openLevels("selective"), testid: "layer-selective" },

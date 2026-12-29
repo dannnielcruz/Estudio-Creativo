@@ -86,3 +86,40 @@ test("Motion: desenfoque y sombra animables se ven en el fotograma", async ({ pa
   expect(Math.abs(cpu.sumA - 40 * 40 * 255)).toBeLessThan(40 * 40 * 255 * 0.03);
   expect(errors).toEqual([]);
 });
+
+test("Motion: brillo, tinte, ruido y ondas cambian el fotograma", async ({ page }) => {
+  const errors = await boot(page);
+  await createFromHome(page, "Motion");
+  const out = await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    const R: any = await import(/* @vite-ignore */ "/src/motion/motionRender.ts");
+    const s = (window as any).__studio.useApp.getState();
+    const r = D.newShapeLayer({ x: 200, y: 200, width: 200, height: 200, fill: "#ff0000", name: "Caja" });
+    s.commit("Capa", (d: any) => D.addLayer(d, r, null));
+    const frame = (values: Record<string, number>) => {
+      let doc = (window as any).__studio.useApp.getState().doc;
+      for (const [prop, v] of Object.entries(values)) doc = D.setPropValue(doc, null, r.id, prop, v, 0);
+      const comp = doc.timeline.comps.find((c: any) => c.id === doc.timeline.activeComp) ?? doc.timeline.comps[0];
+      const c = document.createElement("canvas");
+      c.width = doc.width;
+      c.height = doc.height;
+      const ctx = c.getContext("2d")!;
+      R.renderMotionFrame(ctx, doc, comp, 0, { transparent: true });
+      const at = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data) as number[];
+      return { centre: at(300, 300), outside: at(190, 300), shifted: at(185, 230) };
+    };
+    return {
+      plain: frame({}),
+      glow: frame({ glow: 30 }),
+      tint: frame({ tint: 100, tintHue: 240 }),
+      noise: frame({ noise: 60 }),
+      wave: frame({ waveAmp: 40, waveLength: 120 }),
+    };
+  }, DOC);
+  expect(out.plain.outside[3]).toBe(0);
+  expect(out.glow.outside[3]).toBeGreaterThan(10);
+  expect(out.tint.centre[2]).toBeGreaterThan(out.tint.centre[0]);
+  expect(out.noise.centre).not.toEqual(out.plain.centre);
+  expect(out.wave.shifted[3]).toBeGreaterThan(200);
+  expect(errors).toEqual([]);
+});

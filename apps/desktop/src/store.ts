@@ -24,7 +24,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
-export type ToolId = "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
+export type ToolId = "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -37,6 +37,8 @@ export interface ToolOptions {
   shapeType: "rect" | "ellipse" | "line"; shapeFill: string; shapeStroke: string; shapeStrokeWidth: number; shapeRadius: number;
   fontFamily: string; fontSize: number; bold: boolean; italic: boolean;
   marqueeShape: "rect" | "ellipse"; wandTolerance: number;
+  /** Varita: solo la zona unida al clic; apagado, toda la gama de ese color. */
+  wandContiguous: boolean;
   bucketTolerance: number; bucketGap: number; gradientType: "linear" | "radial";
   retouchSize: number; retouchStrength: number; dodgeMode: "dodge" | "burn"; spongeMode: "saturate" | "desaturate"; quickSize: number;
   /** Pincel de historial: paso del historial del que pinta. */
@@ -285,7 +287,7 @@ export const useApp = create<AppState>((set, get) => {
       brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: APP_INTER, fontSize: 72, bold: false, italic: false,
-      marqueeShape: "rect", wandTolerance: 32,
+      marqueeShape: "rect", wandTolerance: 32, wandContiguous: true,
       bucketTolerance: 32, bucketGap: 0, gradientType: "linear",
       retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge", spongeMode: "desaturate", quickSize: 30, historyStep: 0,
       autoSelect: true, cropRatio: "free",

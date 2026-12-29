@@ -39,6 +39,7 @@ export * from "./subtitles";
 export * from "./lut";
 export * from "./motion";
 export * from "./motion-export";
+export * from "./motionfx";
 export * from "./textpath";
 export * from "./ui";
 export * from "./content";

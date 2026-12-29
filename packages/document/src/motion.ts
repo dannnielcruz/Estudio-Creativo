@@ -17,6 +17,7 @@ import { boxOfLayer } from "./vector";
 export type PropId =
   | "x" | "y" | "scaleX" | "scaleY" | "rotation" | "opacity" | "anchorX" | "anchorY"
   | "color" | "reveal" | "pathT" | "blur" | "shadowOpacity" | "shadowX" | "shadowY" | "shadowBlur"
+  | "glow" | "tint" | "tintHue" | "noise" | "waveAmp" | "waveLength" | "waveSpeed"
   | "wiggleX" | "wiggleY" | "wiggleRot" | "wiggleSpeed" | "trimStart" | "trimEnd";
 
 export interface LayerAnim {
@@ -68,6 +69,13 @@ export const PROPS: Record<PropId, PropInfo> = {
   shadowX: { id: "shadowX", label: "Sombra: desplazamiento X", group: "Efectos", def: 0, min: -500, max: 500, step: 1, unit: "px" },
   shadowY: { id: "shadowY", label: "Sombra: desplazamiento Y", group: "Efectos", def: 0, min: -500, max: 500, step: 1, unit: "px" },
   shadowBlur: { id: "shadowBlur", label: "Sombra: desenfoque", group: "Efectos", def: 0, min: 0, max: 200, step: 1, unit: "px" },
+  glow: { id: "glow", label: "Brillo", group: "Efectos", def: 0, min: 0, max: 100, step: 1, unit: "px" },
+  tint: { id: "tint", label: "Tinte: cantidad", group: "Efectos", def: 0, min: 0, max: 100, step: 1, unit: "%" },
+  tintHue: { id: "tintHue", label: "Tinte: tono", group: "Efectos", def: 210, min: 0, max: 360, step: 1, unit: "°" },
+  noise: { id: "noise", label: "Ruido", group: "Efectos", def: 0, min: 0, max: 100, step: 1, unit: "%" },
+  waveAmp: { id: "waveAmp", label: "Ondas: altura", group: "Efectos", def: 0, min: 0, max: 200, step: 1, unit: "px" },
+  waveLength: { id: "waveLength", label: "Ondas: largo", group: "Efectos", def: 120, min: 8, max: 2000, step: 1, unit: "px" },
+  waveSpeed: { id: "waveSpeed", label: "Ondas: velocidad", group: "Efectos", def: 1, min: -10, max: 10, step: 0.1, unit: "Hz" },
   wiggleX: { id: "wiggleX", label: "Oscilación: X", group: "Oscilación", def: 0, min: 0, max: 1000, step: 1, unit: "px" },
   wiggleY: { id: "wiggleY", label: "Oscilación: Y", group: "Oscilación", def: 0, min: 0, max: 1000, step: 1, unit: "px" },
   wiggleRot: { id: "wiggleRot", label: "Oscilación: giro", group: "Oscilación", def: 0, min: 0, max: 180, step: 1, unit: "°" },
@@ -76,10 +84,10 @@ export const PROPS: Record<PropId, PropInfo> = {
   trimEnd: { id: "trimEnd", label: "Recortar trazo: fin", group: "Recortar trazo", def: 100, min: 0, max: 100, step: 1, unit: "%" },
   pathT: { id: "pathT", label: "Recorrido", group: "Trayecto", def: 0, min: 0, max: 100, step: 1, unit: "%" },
 };
-export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
+export const PROP_ORDER: PropId[] = ["x", "y", "scaleX", "scaleY", "rotation", "opacity", "anchorX", "anchorY", "color", "reveal", "pathT", "blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed", "wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed", "trimStart", "trimEnd"];
 
-/** Efectos animables: desenfoque y sombra paralela. */
-export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur"];
+/** Efectos animables: desenfoque, sombra paralela, brillo, tinte, ruido y ondas. */
+export const EFFECT_PROPS: PropId[] = ["blur", "shadowOpacity", "shadowX", "shadowY", "shadowBlur", "glow", "tint", "tintHue", "noise", "waveAmp", "waveLength", "waveSpeed"];
 /** Oscilación aleatoria (wiggle) y recorte de trazo (trim paths). */
 export const WIGGLE_PROPS: PropId[] = ["wiggleX", "wiggleY", "wiggleRot", "wiggleSpeed"];
 export const TRIM_PROPS: PropId[] = ["trimStart", "trimEnd"];
@@ -415,6 +423,19 @@ export function pathSampler(layer: PathLayer): PathSampler | null {
 
 // ---------- Resolución de un fotograma ----------
 
+
+export interface MotionFx {
+  glow: number; tint: number; tintHue: number; noise: number;
+  waveAmp: number; waveLength: number; wavePhase: number;
+  /** Semilla del grano: cambia en cada fotograma. */
+  seed: number;
+}
+function motionFx(a: LayerAnim | undefined, t: number, fps: number): MotionFx | null {
+  const at = (p: PropId) => numAt(a, p, t);
+  const glow = Math.max(0, at("glow")), tint = clampNum(at("tint") / 100, 0, 1), noise = clampNum(at("noise") / 100, 0, 1), waveAmp = Math.max(0, at("waveAmp"));
+  if (!glow && !tint && !noise && !waveAmp) return null;
+  return { glow, tint, tintHue: at("tintHue"), noise, waveAmp, waveLength: Math.max(8, at("waveLength")), wavePhase: t * at("waveSpeed") * Math.PI * 2, seed: Math.floor(t * fps + 1e-6) };
+}
 export interface Resolved {
   /** Matriz completa (incluye principales) que se aplica al contenido original de la capa. */
   matrix: Matrix;
@@ -426,6 +447,8 @@ export interface Resolved {
   reveal: number;
   /** Desenfoque animado en px de documento (0 = ninguno) */
   blur: number;
+  /** Brillo, tinte, ruido y ondas de este instante; null si la capa no usa ninguno. */
+  fx: MotionFx | null;
   /** Recorte de trazo (fracciones 0..1) si la capa lo define; null si no. */
   trim: { start: number; end: number } | null;
   /** Valores animados de la sombra (solo los que la animación define); null si no hay ninguno */
@@ -486,6 +509,7 @@ function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAn
     color: typeof col === "string" && col ? col : null,
     reveal: clampNum(numAt(a, "reveal", t) / 100, 0, 1),
     blur: Math.max(0, numAt(a, "blur", t)),
+    fx: motionFx(a, t, comp.fps),
     shadow: SHADOW_PROPS.some((p) => isSet(a, p))
       ? {
           ...(isSet(a, "shadowOpacity") ? { opacity: clampNum(numAt(a, "shadowOpacity", t) / 100, 0, 1) } : {}),
@@ -514,7 +538,7 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     visiting.delete(id);
     const res: Resolved = {
       matrix: parent ? mul(parent.matrix, r.local) : r.local,
-      opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, shadow: r.shadow, trim: r.trim, center: r.center, anchor: r.anchor,
+      opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, fx: r.fx, shadow: r.shadow, trim: r.trim, center: r.center, anchor: r.anchor,
       visible: r.visible,
     };
     out.set(id, res);

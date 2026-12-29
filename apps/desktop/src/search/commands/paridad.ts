@@ -1,3 +1,4 @@
+import { definePattern, fillWithPattern } from "../../patterns";
 import { openLevels } from "../../maskOps";
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
@@ -22,6 +23,8 @@ defineCommands(<Command[]>[
   { id: "vector.contorno-trazo", title: "Contorno de trazo", hint: "Convierte el trazo en una forma rellena", ...vec, keywords: "outline stroke expand appearance expandir trazo convertir linea en forma", run: outlineStrokeSelection },
   { id: "foto.color-selectivo", title: "Color selectivo", hint: "Cian, magenta, amarillo y negro por gama", space: "foto", needsDoc: true, group: "Herramienta", keywords: "selective color selectivo cmyk tintas rojos neutros blancos negros", run: () => { goSpace("foto"); openLevels("selective"); } },
   { id: "foto.reemplazar-color", title: "Reemplazar color", hint: "Cambia un color por otro con tolerancia", space: "foto", needsDoc: true, group: "Herramienta", keywords: "replace color reemplazar sustituir cambiar color tolerancia", run: () => { goSpace("foto"); openLevels("replace"); } },
+  { id: "foto.definir-patron", title: "Definir patrón", hint: "Guarda la selección como mosaico", space: "foto", needsDoc: true, group: "Herramienta", keywords: "define pattern patron mosaico guardar textura repetir", run: () => { goSpace("foto"); definePattern(); } },
+  { id: "foto.rellenar-patron", title: "Rellenar con patrón", hint: "Cubre la capa o la selección", space: "foto", needsDoc: true, group: "Herramienta", keywords: "fill pattern rellenar patron mosaico textura", run: () => { goSpace("foto"); fillWithPattern(); } },
   { id: "foto.niveles", title: "Niveles y mapa de degradado", hint: "Negro, blanco, medios tonos y automático", space: "foto", needsDoc: true, group: "Herramienta", keywords: "levels niveles histograma punto negro blanco gamma medios tonos auto tono gradient map mapa de degradado duotono", run: () => { goSpace("foto"); openLevels(); } },
   { id: "vector.mezclar", title: "Mezclar formas", hint: "Pasos intermedios entre 2 formas", ...vec, keywords: "blend mezcla de objetos interpolar pasos intermedios degradado de formas", run: () => blendSelection(5) },
   { id: "vector.desplazar", title: "Desplazar trazado", hint: "Copia ensanchada o encogida de la forma", ...vec, keywords: "offset path contorno paralelo agrandar achicar forma inset outset borde", run: () => offsetSelection(8) },

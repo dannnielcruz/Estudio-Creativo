@@ -1,5 +1,5 @@
 import {
-  resolveFrame, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
+  applyMotionFx, resolveFrame, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { trimSubpaths } from "@estudio/document";
 import { createCanvas, fontString, layerBounds, renderLayers, textMetrics } from "../render";
@@ -84,17 +84,36 @@ export function cpuBlur(c: HTMLCanvasElement, radius: number) {
   x.putImageData(img, 0, 0);
 }
 
-/** Dibuja la capa; con desenfoque animado la pasa antes por un lienzo temporal. */
+/** Dibuja la capa; con efectos animados la pasa antes por un lienzo temporal. */
 function drawLayerFx(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved) {
-  if (r.blur <= 0.05) { drawResolved(ctx, doc, l, r); return; }
-  const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform();
-  const t = createCanvas(w, h), tx = t.getContext("2d")!;
+  const fx = r.fx;
+  if (r.blur <= 0.05 && !fx) { drawResolved(ctx, doc, l, r); return; }
+  const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform(), scale = Math.hypot(tf.a, tf.b);
+  const t = createCanvas(w, h), tx = t.getContext("2d", { willReadFrequently: !!fx })!;
   tx.setTransform(tf); drawResolved(tx, doc, l, r);
-  const px = r.blur * Math.hypot(tf.a, tf.b);
+  if (fx && (fx.waveAmp || fx.tint || fx.noise)) {
+    const img = tx.getImageData(0, 0, w, h);
+    applyMotionFx(img.data, w, h, fx, scale);
+    tx.putImageData(img, 0, 0);
+  }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (typeof (ctx as unknown as { filter?: unknown }).filter === "string") { ctx.filter = `blur(${px.toFixed(2)}px)`; ctx.drawImage(t, 0, 0); ctx.filter = "none"; }
-  else { cpuBlur(t, px); ctx.drawImage(t, 0, 0); }
+  drawBlurred(ctx, t, r.blur * scale);
+  if (fx?.glow) {
+    // el brillo es una copia desenfocada sumada encima
+    ctx.globalCompositeOperation = "lighter";
+    const copy = createCanvas(w, h); copy.getContext("2d")!.drawImage(t, 0, 0);
+    drawBlurred(ctx, copy, fx.glow * scale);
+  }
   ctx.restore();
+}
+
+function drawBlurred(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, px: number) {
+  if (px <= 0.05) ctx.drawImage(src, 0, 0);
+  else if (typeof (ctx as unknown as { filter?: unknown }).filter === "string") { ctx.filter = `blur(${px.toFixed(2)}px)`; ctx.drawImage(src, 0, 0); ctx.filter = "none"; }
+  else {
+    const c = createCanvas(src.width, src.height); c.getContext("2d")!.drawImage(src, 0, 0);
+    cpuBlur(c, px); ctx.drawImage(c, 0, 0);
+  }
 }
 
 /** Convierte el lienzo en una máscara de alfa según el modo (la luminosidad pondera por alfa). */

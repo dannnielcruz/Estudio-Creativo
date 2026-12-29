@@ -1,4 +1,5 @@
 import { useTouch } from "../touch/touchStore";
+import { allPatterns, definePattern, fillWithPattern, usePatterns } from "../patterns";
 import { NumberInput } from "./NumberInput";
 import { MIX_NAMES, WET_NAMES, type WetKind } from "../draw/wet";
 import { TEXTURE_NAMES, TIP_NAMES, type BrushTexture, type BrushTip } from "../draw/brushEngine";
@@ -66,6 +67,7 @@ function OptionsBarInner() {
     blurBrush: "Pinta para desenfocar.",
     sharpenBrush: "Pinta para enfocar.",
     sponge: "Pinta para subir o bajar el color.",
+    patternStamp: "Pinta para estampar el patrón elegido.",
     historyBrush: "Pinta para recuperar cómo estaba la capa en el paso elegido.",
     wand: "Clic selecciona la zona contigua de color parecido. Mayús suma, Alt resta.",
     text: "Haz clic en el lienzo para añadir texto.",
@@ -143,7 +145,8 @@ function OptionsBarInner() {
         <Slider label="Cerrar huecos" value={o.bucketGap} min={0} max={20} unit=" px" onChange={(v) => setOptions({ bucketGap: v })} />
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
-      {(tool === "historyBrush" || tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge") && (<>
+      {(tool === "patternStamp" || tool === "historyBrush" || tool === "clone" || tool === "smudge" || tool === "dodge" || tool === "heal" || tool === "spot" || tool === "redeye" || tool === "blurBrush" || tool === "sharpenBrush" || tool === "sponge") && (<>
+        {tool === "patternStamp" && <PatternPick />}
         {tool === "historyBrush" && <HistorySource />}
         {tool === "sponge" && <div className="seg sm">
           {(["desaturate", "saturate"] as const).map((m) => <button key={m} className={o.spongeMode === m ? "on" : ""} onClick={() => setOptions({ spongeMode: m })}>{m === "saturate" ? "Saturar" : "Desaturar"}</button>)}
@@ -190,6 +193,7 @@ function OptionsBarInner() {
         </label>
       )}
       {tool === "quickSelect" && <Slider label="Tamaño" value={o.quickSize} min={4} max={300} unit=" px" onChange={(v) => setOptions({ quickSize: v })} />}
+      {tool === "wand" && <label className="opt"><input type="checkbox" data-testid="wand-contiguous" checked={o.wandContiguous} onChange={(e) => setOptions({ wandContiguous: e.target.checked })} /> Solo zona contigua</label>}
       {(tool === "wand" || tool === "quickSelect") && <Slider label="Tolerancia" value={o.wandTolerance} min={0} max={128} onChange={(v) => setOptions({ wandTolerance: v })} />}
       {tool === "polyLasso" && <PolyLassoButtons />}
       {tool === "marquee" && doc && (<>
@@ -252,5 +256,20 @@ function HistorySource() {
     <label className="opt">Pintar desde <select data-testid="history-source" aria-label="Paso del historial" value={Math.min(step, Math.max(0, labels.length - 1))} onChange={(e) => setOptions({ historyStep: +e.target.value })}>
       {labels.map((l, i) => <option key={i} value={i}>{i + 1}. {l}</option>)}
     </select></label>
+  );
+}
+
+function PatternPick() {
+  const own = usePatterns((s) => s.own);
+  const current = usePatterns((s) => s.current);
+  const pick = usePatterns((s) => s.pick);
+  return (
+    <>
+      <label className="opt">Patrón <select data-testid="pattern-pick" aria-label="Patrón" value={current} onChange={(e) => pick(e.target.value)}>
+        {allPatterns(own).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+      <button className="btn sm" data-testid="pattern-define" onClick={definePattern}>Definir desde la selección</button>
+      <button className="btn sm" data-testid="pattern-fill" onClick={fillWithPattern}>Rellenar</button>
+    </>
   );
 }

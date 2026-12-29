@@ -16,7 +16,9 @@ export const needsSample = (name: string) => /[^\u0020-\u024F\u1E00-\u1EFF\u2000
  * Lista propia (no el menú nativo, que en macOS ignora la fuente de cada opción): cada nombre se ve en su tipografía real;
  * las simbólicas y de alfabetos no latinos muestran el nombre en la fuente de la interfaz y, en la misma línea, el mismo nombre en la suya.
  */
-export function FontSelect({ value, onChange, label = "Tipografía", testId }: { value: string; onChange(css: string): void; label?: string; testId?: string }) {
+export function FontSelect({ value, onChange, label = "Tipografía", testId, onPreview }: { value: string; onChange(css: string): void; label?: string; testId?: string;
+  /** Fuente bajo el puntero (o con el foco) al recorrer la lista; `null` = volver a la elegida. */
+  onPreview?(css: string | null): void }) {
   const { families, canQuery, load, queryAll } = useFonts();
   const brand = useApp((s) => s.doc?.brand ?? null);
   const doc = useApp((s) => s.doc);
@@ -25,6 +27,9 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   useEffect(() => { load(); }, [load]);
+  // Al cerrar la lista (elegir, Esc, clic fuera o desmontar) se quita la prueba.
+  const preview = useRef(onPreview); preview.current = onPreview;
+  useEffect(() => (pos ? () => preview.current?.(null) : undefined), [pos]);
   useEffect(() => {
     if (!pos) return;
     const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.(".font-pop,.font-trigger")) setPos(null); };
@@ -38,7 +43,9 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
   // Si se está escribiendo en el lienzo, el foco se queda allí.
   const pick = (css: string) => { setPos(null); if (!useTextEdit.getState().id) trigger.current?.focus(); onChange(css); };
   const row = (css: string, name: string, key: string) => (
-    <button key={key} type="button" role="option" aria-selected={css === value} className={"font-opt" + (needsSample(name) ? " has-sample" : "")} data-font={name} onClick={() => pick(css)}>
+    <button key={key} type="button" role="option" aria-selected={css === value} className={"font-opt" + (needsSample(name) ? " has-sample" : "")} data-font={name} onClick={() => pick(css)}
+      // El dedo no tiene puntero: al deslizar la lista no debe cambiar nada.
+      onPointerEnter={(e) => { if (e.pointerType !== "touch") onPreview?.(css); }} onFocus={() => onPreview?.(css)}>
       {needsSample(name)
         ? (<><span className="fo-name">{name}</span><span className="fo-sample" style={{ fontFamily: css }}>{name}</span></>)
         : <span className="fo-name" style={{ fontFamily: css }}>{name}</span>}
@@ -59,7 +66,7 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
         <span className="ft-name">{familyLabel(value)}</span><span aria-hidden className="ft-caret">▾</span>
       </button>
       {pos && createPortal(
-        <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating data-text-style onMouseDown={keepTextFocus} onKeyDown={onKey}
+        <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating data-text-style onPointerLeave={() => onPreview?.(null)} onMouseDown={keepTextFocus} onKeyDown={onKey}
           style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", transformOrigin: "top left" }}>
           <button type="button" className="font-import" data-testid="font-import" onClick={() => { setPos(null); void importFonts(); }}>Importar fuente…</button>
           {legacyInter && <button type="button" className="font-import" data-testid="font-app-inter" onClick={() => { setPos(null); projectToAppInter(); }}>Pasar el proyecto a la Inter de la app</button>}

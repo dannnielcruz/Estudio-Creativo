@@ -30,6 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@noble/ed25519": "^3.3.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

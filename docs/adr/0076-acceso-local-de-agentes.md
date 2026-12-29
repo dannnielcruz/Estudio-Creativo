@@ -39,6 +39,9 @@ comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
 ## Falta
 
 - Video, PDF y TIFF no se exportan por aquí.
-- Propuestas de cambios en la app (fase 3); hoy existe solo el formato (`packages/commands`).
+- Fase 3: el paquete de Linux con el que el agente trabaja sobre una copia y firma la propuesta. La revisión en la
+  app ya está («Propuestas de agentes» en el buscador, también en tablet): ver cambios y antes/después, aplicar como
+  una sola entrada de historial o descartar. La lista de claves de firma en las que se confía es de cada equipo
+  (almacenamiento local de la app; las claves son públicas). Sin probar en una tablet real.
 
 La identidad local no es fuerte: otro programa del mismo usuario que robe el secreto se haría pasar por el agente.

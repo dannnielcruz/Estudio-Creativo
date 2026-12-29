@@ -247,3 +247,8 @@ export async function proposalConflicts(doc: StudioDocument, proposal: Proposal)
   if (!changed.size && !moved) return null;
   return { code: "conflict", message: "El proyecto cambió donde la propuesta quiere escribir. No se aplicó nada.", layerIds: [...changed] };
 }
+
+/** Identificador de quien firma, derivado de su clave pública: agente y app llegan al mismo sin ponerse de acuerdo. */
+export async function signerId(publicKey: Uint8Array): Promise<string> {
+  return `firma-${(await sha256Hex(publicKey)).slice(0, 16)}`;
+}

@@ -49,6 +49,7 @@ import { fileActions, useFile, warnInterruptedSave } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
 import { AgentsDialog } from "./components/AgentsDialog";
+import { ProposalDialog } from "./components/ProposalDialog";
 import { startAgentBridge } from "./agent/bridge";
 import { AccountsDialog } from "./publish/AccountsDialog";
 import { ConfirmDialog } from "./publish/ConfirmDialog";
@@ -308,6 +309,7 @@ export default function App() {
       <ColorRequestHost />
       <CloudDialog />
       <AgentsDialog />
+      <ProposalDialog />
       <AccountsDialog />
       <ConfirmDialog />
       <ConflictDialog />

@@ -1,4 +1,5 @@
-import { parseTrueType, type TextLayer, type TTFont } from "@estudio/document";
+import { parseTrueType, primaryFamily, type TextLayer, type TTFont } from "@estudio/document";
+import { storedFont } from "./projectFonts";
 import { runningInTauri } from "./platform";
 import { fontString, textMetrics } from "./render";
 
@@ -7,18 +8,23 @@ import { fontString, textMetrics } from "./render";
  * el texto como texto real. Escritorio: lo lee Rust de las carpetas de fuentes. Navegador: `queryLocalFonts` (Chromium).
  * Solo TrueType; si no se encuentra, no se puede incrustar o la licencia lo prohíbe, el texto se rasteriza como antes.
  */
-const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-sans-serif", "ui-serif", "ui-monospace", "-apple-system", "blinkmacsystemfont"]);
 const resolved = new Map<string, TTFont | null>();
 const pending = new Map<string, Promise<TTFont | null>>();
 
-/** Primera familia concreta de una lista CSS de tipografías (sin comillas), o null si solo hay genéricas. */
-export function primaryFamily(css: string): string | null {
-  for (const part of css.split(",")) { const f = part.trim().replace(/^['"]|['"]$/g, ""); if (f && !GENERIC.has(f.toLowerCase())) return f; }
-  return null;
-}
+export { primaryFamily };
 const keyOf = (l: TextLayer) => `${(primaryFamily(l.fontFamily) ?? "").toLowerCase()}|${l.bold ? 1 : 0}|${l.italic ? 1 : 0}`;
 
 async function load(family: string, bold: boolean, italic: boolean): Promise<TTFont | null> {
+  // Si el equipo no la tiene, sirve la que viajó dentro del proyecto.
+  return (await loadInstalled(family, bold, italic)) ?? (await loadStored(family, bold, italic));
+}
+
+async function loadStored(family: string, bold: boolean, italic: boolean): Promise<TTFont | null> {
+  try { const f = await storedFont({ family, bold, italic }); return f ? parseTrueType(f.bytes, 0) : null; }
+  catch { return null; }
+}
+
+async function loadInstalled(family: string, bold: boolean, italic: boolean): Promise<TTFont | null> {
   try {
     if (runningInTauri()) {
       const { invoke } = await import("@tauri-apps/api/core");

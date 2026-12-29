@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
 import {
   History, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
@@ -351,6 +352,7 @@ export const useApp = create<AppState>((set, get) => {
     async openProjectBytes(bytes) {
       const opened: OpenedProject = await readProjectBytes(bytes);
       await adoptPackageMedia(opened.doc.timeline.media, opened.media);
+      await forgetAgentAccess(opened.doc.id);
       await get().openDocument(opened.doc, "foto", opened.readOnly);
       const notes: string[] = [];
       if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");

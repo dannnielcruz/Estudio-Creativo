@@ -95,6 +95,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+      # El programa que usan los agentes de IA (ADR 0076) va junto a la app.
+      - name: Puente MCP
+        shell: bash
+        run: node scripts/build-mcp-bridge.mjs ${{ matrix.rust_target }}
+
       - uses: tauri-apps/tauri-action@v0
         env:
           # Con RELEASES_REPO los instaladores y latest.json se publican en ese repo público

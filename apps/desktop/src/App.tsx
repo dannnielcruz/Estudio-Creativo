@@ -48,6 +48,8 @@ import { startDesktopUpdateListener } from "./desktopUpdate";
 import { fileActions, useFile, warnInterruptedSave } from "./fileStore";
 import { desktopFiles } from "./fileio";
 import { CloudDialog } from "./components/CloudDialog";
+import { AgentsDialog } from "./components/AgentsDialog";
+import { startAgentBridge } from "./agent/bridge";
 import { AccountsDialog } from "./publish/AccountsDialog";
 import { ConfirmDialog } from "./publish/ConfirmDialog";
 import "./publish/publish.css";
@@ -169,6 +171,7 @@ export default function App() {
   }, [onOpen, onSave, onExport]);
 
   useEffect(() => startAndroidUpdates(), []);
+  useEffect(() => startAgentBridge(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);
@@ -304,6 +307,7 @@ export default function App() {
       <ChromeLayer />
       <ColorRequestHost />
       <CloudDialog />
+      <AgentsDialog />
       <AccountsDialog />
       <ConfirmDialog />
       <ConflictDialog />

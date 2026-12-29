@@ -64,6 +64,10 @@ sysinfo = { version = "0.37", default-features = false, features = ["system", "d
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tauri-plugin-updater = { version = "2", optional = true }
 
+# Solo pruebas: comprueba el contrato de comandos que genera packages/commands (ADR 0075).
+[dev-dependencies]
+jsonschema = { version = "0.68", default-features = false }
+
 [features]
 # Actualizaciones automáticas. Se activa solo en las compilaciones de publicación
 # (necesita la clave pública del actualizador en la configuración; ver docs/desktop/).

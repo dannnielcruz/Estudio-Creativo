@@ -16,6 +16,15 @@ import { importIntoApp } from "./importFile";
  * app de escritorio, y qué hacer si ese archivo cambió por fuera. Es estado de interfaz: no entra
  * en el documento ni en el historial. En el navegador `ref` nunca se llena y Guardar descarga el archivo.
  */
+/** Una tipografía cuya licencia no permite viajar con el archivo: se avisa una vez. */
+const told = new Set<string>();
+function noteFonts(restricted: string[]) {
+  const fresh = restricted.filter((f) => !told.has(f));
+  if (!fresh.length) return;
+  fresh.forEach((f) => told.add(f));
+  useApp.getState().toast(`${fresh.map((f) => `«${f}»`).join(", ")} no va dentro del archivo porque su licencia no lo permite: en otro equipo sin esa fuente se verá distinta.`, "info");
+}
+
 export interface RemoteRef {
   account: string;
   accountName: string;
@@ -69,6 +78,7 @@ async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean
   const d = opts.copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
   try {
     const built = await buildProjectFile(d);
+    noteFonts(built.restrictedFonts);
     const bytes = new Uint8Array(await built.blob.arrayBuffer());
     const out = isContentUri(path) ? await writeContent(path, bytes, d.name) : await projectWrite(path, bytes, expect);
     if (out.status === "conflict") { set({ conflict: { kind: out.current ? "changed" : "missing", path } }); return false; }
@@ -119,6 +129,7 @@ async function writeRemoteNow(t: RemoteTarget, expect: RemoteExpect, opts: { cop
   const d = opts.copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
   try {
     const built = await buildProjectFile(d);
+    noteFonts(built.restrictedFonts);
     const bytes = new Uint8Array(await built.blob.arrayBuffer());
     const out = await remoteWrite(t.account, { parent: t.parent, name: t.name, id: t.id }, expect, bytes);
     if (out.status === "conflict") {
@@ -162,6 +173,7 @@ export const fileActions = {
       try {
         const d = copy ? { ...cur, id: uid("doc"), name: `${cur.name} (copia)` } : cur;
         const built = await buildProjectFile(d);
+        noteFonts(built.restrictedFonts);
         if (await saveFile({ blob: built.blob, defaultName: name, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) {
           if (!copy) await useApp.getState().flush();
           const left = built.skippedMedia.length;

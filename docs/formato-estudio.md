@@ -17,7 +17,8 @@ proyecto.estudio
 ├── document.json     el documento, sin imágenes ni medios dentro
 ├── assets/<id>.png   imágenes de las capas (png, jpg, webp…)
 ├── thumbs/<id>.jpg   miniaturas de los medios de video/audio
-└── media/<id>.mp4    medios del espacio de Video (opcional)
+├── media/<id>.mp4    medios del espacio de Video (opcional)
+└── fonts/…           tipografías que usa el proyecto, una cara por archivo (desde v41)
 ```
 
 ## manifest.json
@@ -38,7 +39,7 @@ proyecto.estudio
 ## Reglas de lectura
 
 - **Versión**: `version` entero ≥ 4 (la app abre de v4 a v14). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
-- **Seguridad**: rutas solo `assets|thumbs|media/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
+- **Seguridad**: rutas solo `assets|thumbs|media|fonts/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
 - **Completitud**: cada `doc.assets[id]` necesita su archivo; cada capa raster con `assetId` necesita su asset. Los medios pueden faltar (se reconectan en lote).
 - **Errores**: siempre `InvalidFileError` con mensaje para la persona usuaria; ninguna excepción cruda llega a la interfaz.
 

@@ -65,6 +65,8 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       w.__fs = {
         files,
         names,
+        /** Tipografías «instaladas» en este equipo: `familia|negrita|cursiva` → bytes. */
+        fonts: new Map<string, number[]>(),
         failWrite: false,
         calls: [] as string[],
         saveQueue,
@@ -425,6 +427,13 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             return f.bytes.slice().buffer;
           }
           // Guardar en la tablet (simula src-tauri/src/content.rs; sus fallos se prueban en Rust). `failWrite` lo corta.
+          case "font_file": {
+            const bytes = w.__fs.fonts.get(`${args.family}|${args.bold ? 1 : 0}|${args.italic ? 1 : 0}`);
+            if (!bytes) throw "tipografía no encontrada";
+            const out = new Uint8Array(4 + bytes.length); // 4 bytes: número de cara
+            out.set(bytes, 4);
+            return out.buffer;
+          }
           case "content_write": {
             if (w.__fs.failWrite) throw "No se pudo guardar: se cortó. El archivo anterior se conservó.";
             put(decodeURIComponent(opts?.headers?.["x-uri"] ?? ""), new Uint8Array(args));

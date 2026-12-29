@@ -4,7 +4,11 @@ import { installTauriMock, PROVIDERS, type MockAccount } from "./tauri-mock";
 
 // Google Drive en la tablet, de punta a punta con Android y Google simulados: conectar, guardar, abrir,
 // importar y quitar la cuenta. El inicio de sesión real (Play Services) solo se puede probar en la tablet.
-test.use({ userAgent: "Mozilla/5.0 (Linux; Android 16; SM-X910) AppleWebKit/537.36 Chrome/140 Safari/537.36", viewport: { width: 1480, height: 924 }, hasTouch: true });
+test.use({
+  userAgent: "Mozilla/5.0 (Linux; Android 16; SM-X910) AppleWebKit/537.36 Chrome/140 Safari/537.36",
+  viewport: { width: 1480, height: 924 },
+  hasTouch: true,
+});
 
 // Lo que responde la app en Android (accounts.rs): solo Drive.
 const ANDROID_PROVIDERS = PROVIDERS.map((p) => ({ ...p, configured: p.provider === "gdrive" }));
@@ -39,7 +43,10 @@ test("Tablet: conectar Google Drive, guardar, abrir, importar y quitar la cuenta
   await expect(page.getByTestId("connecting")).toBeVisible();
   await call(page, `r.complete("dani@example.com")`);
   await expect(page.getByTestId("remote-browser")).toBeVisible();
-  await call(page, `r.seed("${ACCOUNT}", [{ id: "f1", name: "Proyectos", is_dir: true }, { id: "img1", name: "logo.png", bytes: ${JSON.stringify(PNG)} }])`);
+  await call(
+    page,
+    `r.seed("${ACCOUNT}", [{ id: "f1", name: "Proyectos", is_dir: true }, { id: "img1", name: "logo.png", bytes: ${JSON.stringify(PNG)} }])`,
+  );
 
   // Guardar en Drive; «Guardar» reescribe el mismo archivo.
   await page.keyboard.press("Escape");

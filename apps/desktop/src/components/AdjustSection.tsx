@@ -1,5 +1,8 @@
 import type { Layer, RasterLayer } from "@estudio/document";
-import { AdjSlider, CurveEditor, useAdjust } from "./RevealPanels";
+import { AdjSlider, CurveEditor, LevelsPanel, useAdjust } from "./RevealPanels";
+import { autoLevels, computeHistogram } from "@estudio/document";
+import { useApp } from "../store";
+import { createCanvas, renderLayers } from "../render";
 import { Section } from "./Panels";
 
 /** Ajustes de una capa de ajuste (Foto): los mismos controles de Revelado, aplicados a todo lo que hay debajo. */
@@ -11,6 +14,13 @@ export function AdjustSection({ l }: { l: Layer }) {
 function AdjustBody({ layer }: { layer: RasterLayer }) {
   const { adj, set, done } = useAdjust(layer);
   const sp = { adj, set, done };
+  // «Automático» mira lo que hay debajo de la capa de ajuste, no el resultado ya ajustado.
+  const auto = () => {
+    const doc = useApp.getState().doc; if (!doc) return undefined;
+    const c = createCanvas(doc.width, doc.height);
+    renderLayers(c.getContext("2d", { willReadFrequently: true })!, { ...doc, layers: doc.layers.slice(0, doc.layers.findIndex((l) => l.id === layer.id)) });
+    return autoLevels(computeHistogram(c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data));
+  };
   const warm = "linear-gradient(90deg,#3b82f6,#e5e7eb,#f59e0b)";
   return (
     <Section title="Ajuste">
@@ -22,6 +32,7 @@ function AdjustBody({ layer }: { layer: RasterLayer }) {
         <AdjSlider k="temperature" label="Temperatura" {...sp} track={warm} />
         <AdjSlider k="vibrance" label="Intensidad" {...sp} />
         <AdjSlider k="saturation" label="Saturación" {...sp} />
+        <LevelsPanel {...sp} auto={auto} />
         <CurveEditor {...sp} />
       </div>
     </Section>

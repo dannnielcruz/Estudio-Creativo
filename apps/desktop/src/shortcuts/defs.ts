@@ -4,7 +4,7 @@ import { WORKSPACES } from "../workspaces";
 import { useApp } from "../store";
 import { usePalette } from "../search/paletteStore";
 import { usePhotoDialog } from "../photoOps";
-import { toggleClip } from "../maskOps";
+import { openLevels, toggleClip } from "../maskOps";
 import { useUi } from "../uiStore";
 import { viewCommand } from "../viewBus";
 import { useVideo } from "../video/videoStore";
@@ -73,6 +73,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Herramientas", label: "Selección rápida (Alt resta)", keys: "shift+w" },
   { ws: "foto", group: "Herramientas", label: "Alternar desenfocar, enfocar, esponja y dedo", keys: "shift+r" },
   { ws: "foto", group: "Imagen", label: "Transformación libre", keys: "mod+t", run: () => { if (app().doc) beginTransform(); } },
+  { ws: "foto", group: "Imagen", label: "Niveles (capa de ajuste)", keys: "mod+l", run: () => { if (app().doc) openLevels(); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de imagen", keys: "mod+alt+i", run: () => { if (app().doc) usePhotoDialog.getState().open("imageSize"); } },
   { ws: "foto", group: "Imagen", label: "Tamaño de lienzo", keys: "mod+alt+c", run: () => { if (app().doc) usePhotoDialog.getState().open("canvasSize"); } },
   { ws: "foto", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },

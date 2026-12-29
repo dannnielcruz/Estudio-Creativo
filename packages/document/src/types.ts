@@ -215,6 +215,7 @@ export type Layer = RasterLayer | TextLayer | ShapeLayer | PathLayer;
 export interface CurvePoint { x: number; y: number } // 0..1
 export interface Curves { rgb: CurvePoint[]; r: CurvePoint[]; g: CurvePoint[]; b: CurvePoint[] }
 export interface HslBand { h: number; s: number; l: number } // -100..100
+export interface Levels { black: number; white: number; gamma: number; outBlack: number; outWhite: number }
 /** Ajustes de revelado. Valores en -100..100 salvo exposición (-5..5) y nitidez (0..100). */
 export interface Adjustments {
   exposure: number; contrast: number; highlights: number; shadows: number; whites: number; blacks: number;
@@ -227,6 +228,10 @@ export interface Adjustments {
   /** Graduación de color: tono (0..360) y saturación (0..100) de sombras y de luces. */
   toneShadowHue: number; toneShadowSat: number; toneHighHue: number; toneHighSat: number;
   curves: Curves;
+  /** Niveles de Photoshop: punto negro, blanco y gamma de entrada, y salida (0..255). Ausente = sin cambio. */
+  levels?: Levels;
+  /** Mapa de degradado: la luz de cada píxel elige un color entre `from` (sombras) y `to` (luces). Ausente = sin cambio. */
+  gradientMap?: { from: string; to: string };
   /** 8 bandas: rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta */
   hsl: HslBand[];
 }

@@ -1,6 +1,7 @@
+import { ColorControl } from "../color";
 import { useEffect, useRef, useState } from "react";
 import {
-  BUILTIN_PRESETS, HSL_BANDS, RANGES, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
+  BUILTIN_PRESETS, HSL_BANDS, RANGES, cleanLevels, identityLevels, type Levels, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
   moveCurvePoint, removeCurvePoint, suggestLens, setAdjustment, setHsl, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
   type Adjustments, type CurveChannel, type CurvePoint, type DevelopPreset, type Histogram, type NumericAdjustment, type RasterLayer,
 } from "@estudio/document";
@@ -243,6 +244,7 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
         <AdjSlider k="saturation" label="Saturación" {...sp} track="linear-gradient(90deg,#9ca3af,#a855f7,#f43f5e)" />
       </Section>
       <Section title="Ajustes locales"><LocalPanel layer={layer} /></Section>
+      <Section title="Niveles y degradado"><LevelsPanel {...sp} /></Section>
       <Section title="Curvas"><CurveEditor {...sp} /></Section>
       <Section title="Mezclador de color"><HslPanel {...sp} /></Section>
       <Section title="Detalle">
@@ -275,5 +277,36 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
       </Section>
       <HistoryPanel />
     </aside>
+  );
+}
+
+/** Niveles (como en Photoshop) y mapa de degradado, para una capa de ajuste o la foto en Revelado. */
+export function LevelsPanel({ adj, set, done, auto }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"]; auto?(): Levels | undefined }) {
+  const l = adj.levels ?? identityLevels();
+  const change = (p: Partial<Levels>) => set({ ...adj, levels: cleanLevels({ ...l, ...p }) }, true, "Niveles");
+  const sl = (k: keyof Levels, label: string, min: number, max: number, reset: number, step = 1, digits = 0) => (
+    <Slider id={`levels-${k}`} label={label} value={l[k]} min={min} max={max} step={step} digits={digits} reset={reset} onChange={(v) => change({ [k]: v })} onDone={() => done("Niveles")} />
+  );
+  const map = adj.gradientMap;
+  return (
+    <div data-testid="levels-panel">
+      {sl("black", "Negro de entrada", 0, 253, 0)}
+      {sl("gamma", "Medios tonos", 0.1, 3, 1, 0.01, 2)}
+      {sl("white", "Blanco de entrada", 2, 255, 255)}
+      {sl("outBlack", "Negro de salida", 0, 255, 0)}
+      {sl("outWhite", "Blanco de salida", 0, 255, 255)}
+      <div className="btn-row">
+        {auto && <button className="btn sm" data-testid="levels-auto" onClick={() => { const v = auto(); set({ ...adj, levels: cleanLevels(v) }, false, "Niveles automáticos"); }}>Automático</button>}
+        <button className="btn sm" disabled={!adj.levels} onClick={() => set({ ...adj, levels: undefined }, false, "Niveles")}>Restablecer</button>
+      </div>
+      <label className="opt"><input type="checkbox" data-testid="gradient-map" checked={!!map} onChange={(e) => set({ ...adj, gradientMap: e.target.checked ? { from: "#1b1140", to: "#ffd8a8" } : undefined }, false, "Mapa de degradado")} /> Mapa de degradado</label>
+      {map && (
+        <div className="row">
+          {(["from", "to"] as const).map((k) => (
+            <ColorControl key={k} label={k === "from" ? "Color de las sombras" : "Color de las luces"} className="swatch-btn" testid={`gmap-${k}`} value={map[k]} onChange={(c) => set({ ...adj, gradientMap: { ...map, [k]: c } }, true, "Mapa de degradado")}><i style={{ background: map[k], display: "block", width: "100%", height: "100%", borderRadius: "50%" }} /></ColorControl>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

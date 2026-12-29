@@ -1,7 +1,7 @@
 import { FILTERS, clearGuides } from "@estudio/document";
 import { useApp } from "../store";
 import { androidApp } from "../platform";
-import { addAdjustLayer, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleAlphaLock, toggleClip, toggleMask, toggleReference } from "../maskOps";
+import { addAdjustLayer, openLevels, addMask, applyLayerMask, deleteMask, invertLayerMask, toggleAlphaLock, toggleClip, toggleMask, toggleReference } from "../maskOps";
 import { rasterizeActive, useFilterDialog } from "../filterOps";
 import { flipActive, rotateActive90, upscaleImage, usePhotoDialog } from "../photoOps";
 import { linkSmartToFile, syncLinks, unlinkSmart } from "../linkOps";
@@ -55,6 +55,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Aplanar imagen", run: () => void flattenImage(), testid: "layer-flatten", disabled: !doc.layers.length },
       { label: "Rellenar capa con el color principal", run: fillActive, testid: "layer-fill", disabled: lay?.kind !== "raster" },
       { label: "Nueva capa de ajuste", run: () => addAdjustLayer(), testid: "layer-new-adjust" },
+      { label: "Niveles y mapa de degradado", run: openLevels, testid: "layer-levels", keys: "mod+l" },
       { label: "Añadir máscara (mostrar todo)", run: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
       { label: "Añadir máscara (ocultar todo)", run: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
       { label: "Máscara desde la selección", run: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },

@@ -1,6 +1,6 @@
 import { uid } from "./ids";
 import { updateLayer } from "./document";
-import type { Adjustments, CurvePoint, Curves, HslBand, StudioDocument, RasterLayer } from "./types";
+import type { Adjustments, CurvePoint, Curves, HslBand, Levels, StudioDocument, RasterLayer } from "./types";
 
 export const HSL_BANDS = [
   { id: "red", label: "Rojo", hue: 0, color: "#ef4444" },
@@ -65,7 +65,52 @@ export function normalizeAdjustments(raw: Partial<Adjustments> | null | undefine
     const b = raw.hsl![i] as Partial<HslBand> | undefined;
     return { h: clamp(Number(b?.h) || 0, -100, 100), s: clamp(Number(b?.s) || 0, -100, 100), l: clamp(Number(b?.l) || 0, -100, 100) };
   });
+  const lv = cleanLevels(raw.levels);
+  if (lv) base.levels = lv;
+  const gm = raw.gradientMap;
+  if (gm && HEX.test(gm.from) && HEX.test(gm.to)) base.gradientMap = { from: gm.from, to: gm.to };
   return base;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+export const identityLevels = (): Levels => ({ black: 0, white: 255, gamma: 1, outBlack: 0, outWhite: 255 });
+
+/** Niveles dentro de rango; `undefined` si no cambian nada. */
+export function cleanLevels(raw: Partial<Levels> | null | undefined): Levels | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const d = identityLevels(), num = (v: unknown, def: number) => (typeof v === "number" && Number.isFinite(v) ? v : def);
+  const black = clamp(Math.round(num(raw.black, d.black)), 0, 253);
+  const l: Levels = {
+    black, white: clamp(Math.round(num(raw.white, d.white)), black + 2, 255), gamma: clamp(num(raw.gamma, d.gamma), 0.1, 9.99),
+    outBlack: clamp(Math.round(num(raw.outBlack, d.outBlack)), 0, 255), outWhite: clamp(Math.round(num(raw.outWhite, d.outWhite)), 0, 255),
+  };
+  return (Object.keys(d) as (keyof Levels)[]).some((k) => l[k] !== d[k]) ? l : undefined;
+}
+
+/** Valor de entrada (0..1) tras los niveles. */
+export function applyLevels(v: number, l: Levels): number {
+  const t = clamp((v * 255 - l.black) / (l.white - l.black), 0, 1);
+  return (l.outBlack + Math.pow(t, 1 / l.gamma) * (l.outWhite - l.outBlack)) / 255;
+}
+
+/** «Automático»: negro y blanco donde empieza y acaba de verdad el histograma de luz (recorta un 0,5 %). */
+export function autoLevels(h: { l: Uint32Array; count: number }): Levels {
+  const cut = h.count * 0.005;
+  let black = 0, white = 255;
+  for (let sum = 0; black < 253 && (sum += h.l[black]) <= cut; black++);
+  for (let sum = 0; white > black + 2 && (sum += h.l[white]) <= cut; white--);
+  return { ...identityLevels(), black, white };
+}
+
+/** Sustituye en sitio cada color por el del degradado según su luz. */
+export function applyGradientMap(data: Uint8ClampedArray, map: { from: string; to: string }): void {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = rgb(map.from), b = rgb(map.to);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    const t = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    data[i] = a[0] + (b[0] - a[0]) * t; data[i + 1] = a[1] + (b[1] - a[1]) * t; data[i + 2] = a[2] + (b[2] - a[2]) * t;
+  }
 }
 
 export const makeAdjustments = (p: Partial<Adjustments>): Adjustments => normalizeAdjustments({ ...defaultAdjustments(), ...p });
@@ -75,6 +120,7 @@ const isIdentityCurve = (p: CurvePoint[]) => p.length === 2 && p[0].y === 0 && p
 export function isNeutral(a: Adjustments | undefined | null): boolean {
   if (!a) return true;
   if (NUMERIC_KEYS.some((k) => a[k] !== 0)) return false;
+  if (cleanLevels(a.levels) || a.gradientMap) return false;
   if (!isIdentityCurve(a.curves.rgb) || !isIdentityCurve(a.curves.r) || !isIdentityCurve(a.curves.g) || !isIdentityCurve(a.curves.b)) return false;
   return a.hsl.every((b) => !b.h && !b.s && !b.l);
 }
@@ -146,8 +192,11 @@ export function lensVignetteGain(strength: number, u: number, v: number): number
 }
 
 /** LUTs finales por canal: maestra primero y luego la curva de cada canal. */
-export function buildChannelLuts(c: Curves, size = 256): { r: Float32Array; g: Float32Array; b: Float32Array } {
-  const m = buildCurveLut(c.rgb, size), r = buildCurveLut(c.r, size), g = buildCurveLut(c.g, size), b = buildCurveLut(c.b, size);
+export function buildChannelLuts(c: Curves, size = 256, levels?: Levels): { r: Float32Array; g: Float32Array; b: Float32Array } {
+  let m = buildCurveLut(c.rgb, size);
+  const master = m;
+  if (levels) m = Float32Array.from({ length: size }, (_, i) => sampleLut(master, applyLevels(i / (size - 1), levels)));
+  const r = buildCurveLut(c.r, size), g = buildCurveLut(c.g, size), b = buildCurveLut(c.b, size);
   const out = { r: new Float32Array(size), g: new Float32Array(size), b: new Float32Array(size) };
   for (let i = 0; i < size; i++) { out.r[i] = sampleLut(r, m[i]); out.g[i] = sampleLut(g, m[i]); out.b[i] = sampleLut(b, m[i]); }
   return out;
@@ -254,7 +303,7 @@ export const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b)
 
 export interface DevelopContext { adj: Adjustments; luts: { r: Float32Array; g: Float32Array; b: Float32Array }; hasHsl: boolean }
 export const prepareDevelop = (adj: Adjustments): DevelopContext => ({
-  adj, luts: buildChannelLuts(adj.curves), hasHsl: adj.hsl.some((b) => b.h || b.s || b.l),
+  adj, luts: buildChannelLuts(adj.curves, 256, adj.levels), hasHsl: adj.hsl.some((b) => b.h || b.s || b.l),
 });
 
 /** Procesa un píxel (0..1). u, v = posición normalizada (viñeta y grano). No incluye claridad, textura, nitidez ni reducción de ruido (usan vecinos). */
@@ -336,6 +385,7 @@ export function developImageData(data: Uint8ClampedArray, width: number, height:
     const [r, g, b] = developPixel([data[i] / 255, data[i + 1] / 255, data[i + 2] / 255], ctx, (x + 0.5) / width, (y + 0.5) / height);
     data[i] = Math.round(r * 255); data[i + 1] = Math.round(g * 255); data[i + 2] = Math.round(b * 255);
   }
+  if (adj.gradientMap) applyGradientMap(data, adj.gradientMap);
 }
 
 const bilinear = (src: Uint8ClampedArray, w: number, h: number, u: number, v: number, c: number): number => {

@@ -48,7 +48,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y perspectiva, canales y selecciones guardadas, punta, dispersión y textura de pincel, simetría, lazo poligonal, selección rápida, desenfocar, enfocar y esponja. Sigue sin existir, de más a menos importante:
 
-1. **Niveles** y otros ajustes como capa (mapa de degradado, color selectivo, reemplazar color, tono automático) — B.
+1. Ajustes como capa que faltan: **color selectivo** y **reemplazar color** (niveles con automático y mapa de degradado ya están) — B.
 2. **Parche** y «mover según contenido»; relleno según contenido solo vía IA con llave propia — B.
 3. **Pincel de historial**; el pincel mezclador llega con la acuarela y el óleo — B.
 4. **Patrones** (definir, rellenar, sello de patrón) y filtro mosaico — B.

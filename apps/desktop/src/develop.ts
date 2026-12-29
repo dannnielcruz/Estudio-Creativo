@@ -1,4 +1,4 @@
-import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
+import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, applyGradientMap, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
 
 /**
  * Motor de revelado en WebGL. Procesa una imagen con los ajustes (misma matemática que
@@ -264,7 +264,7 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   }
   setTex(gl, e.tex, 0); gl.uniform1i(u.uTex, 0);
 
-  const luts = buildChannelLuts(adj.curves);
+  const luts = buildChannelLuts(adj.curves, 256, adj.levels);
   const bytes = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) { bytes[i * 4] = Math.round(luts.r[i] * 255); bytes[i * 4 + 1] = Math.round(luts.g[i] * 255); bytes[i * 4 + 2] = Math.round(luts.b[i] * 255); bytes[i * 4 + 3] = 255; }
   setTex(gl, g.lut, 1);
@@ -288,6 +288,7 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   gl.uniform1fv(u.uBandHue, new Float32Array(BAND_HUES));
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   tctx.drawImage(g.canvas, 0, 0);
+  if (adj.gradientMap) { const img = tctx.getImageData(0, 0, w, h); applyGradientMap(img.data, adj.gradientMap); tctx.putImageData(img, 0, 0); }
   if (k < 1) { gl.deleteTexture(e.tex); g.cache.delete(source); }
   return target;
 }

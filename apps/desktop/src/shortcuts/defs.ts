@@ -141,10 +141,11 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "motion", group: "Reproducción", label: "Ir al inicio / al final", keys: "home / end" },
 
   // ---- UI / Web (Figma) ----
-  ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
+  ...([["V", "Mover"], ["F", "Marco"], ["R", "Rectángulo"], ["O", "Elipse"], ["L", "Línea"], ["T", "Texto"], ["H", "Mano"]] as const).map<Shortcut>(([k, l]) => ({ ws: "ui", group: "Herramientas", label: l, keys: k.toLowerCase() })),
   { ws: "ui", group: "Vista", label: "Mostrar u ocultar reglas y guías", keys: "mod+r", run: () => app().setShowRulers(!app().showRulers) },
   { ws: "ui", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
   { ws: "ui", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
+  { ws: "ui", group: "Objetos", label: "Flecha", keys: "shift+l" },
   { ws: "ui", group: "Objetos", label: "Auto layout", keys: "shift+a" },
   { ws: "ui", group: "Objetos", label: "Crear componente", keys: "mod+alt+k" },
   { ws: "ui", group: "Objetos", label: "Editar el texto seleccionado", keys: "enter" },

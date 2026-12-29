@@ -1,4 +1,5 @@
 import type { Paint } from "../types";
+import type { Corners, UiShape } from "./shape";
 
 /** Modelo del espacio UI / Web. Vive dentro del documento compartido (`doc.ui`). */
 
@@ -61,7 +62,7 @@ export type FontWeight = 300 | 400 | 500 | 600 | 700 | 800;
 
 /** Propiedades que una instancia puede sobrescribir en los nodos de su componente. */
 export const OVERRIDABLE = [
-  "name", "visible", "opacity", "radius", "fill", "stroke", "strokeWidth", "effects",
+  "name", "visible", "opacity", "radius", "corners", "shape", "fill", "stroke", "strokeWidth", "effects",
   "text", "fontSize", "fontWeight", "fontFamily", "textAlign", "lineHeight", "letterSpacing",
   "w", "h", "sizeW", "sizeH", "assetId", "fit", "styles",
 ] as const;
@@ -78,6 +79,10 @@ export interface UiNode {
   sizeW: Sizing; sizeH: Sizing;
   visible: boolean; locked: boolean; opacity: number;
   radius: number;
+  /** Radios distintos por esquina (arriba izq., arriba der., abajo der., abajo izq.). Ausente = `radius` en todas. */
+  corners?: Corners;
+  /** Solo en `rect`: se dibuja como línea, flecha, polígono o estrella. */
+  shape?: UiShape;
   fill: Paint | null;
   stroke: Paint | null;
   strokeWidth: number;

@@ -1,7 +1,7 @@
 import {
   addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
   addLayoutGrid, addVariant, alignNodes, applyStyle, defaultAutoLayout, DEVICES, DEVICE_KIND_LABEL, deviceById, detachInstance, hasOverride, instancesOf, overrideCount,
-  removeLayoutGrid, resetOverrides, variantsOf, setResponsive, addResponsiveVariant, BREAKPOINTS, setDevice, setNodeMode, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow,
+  removeLayoutGrid, resetOverrides, variantsOf, setResponsive, addResponsiveVariant, BREAKPOINTS, setDevice, setNodeMode, setInstanceVariant, setLayoutProp, updateLayoutGrid, variantsOfSet, defaultGradient, isGradient, type AlignHow, SHAPE_KINDS, UI_SHAPE_NAMES, defaultShape, type Corners,
   type Effect, type LNode, type Paint, type UiData, type UiNode, type Sizing,
 } from "@estudio/document";
 import { useApp } from "../../store";
@@ -315,12 +315,29 @@ function VariantAdder({ compId }: { compId: string }) {
 
 function AppearanceSection() {
   const c = useCtx(); const n = c.cur!.node; const live = (p: Partial<UiNode>) => patchLive(p);
+  const patch = (p: Partial<UiNode>) => patchSelection(p, "Apariencia");
+  const rounded = (n.type === "rect" && !n.shape) || n.type === "frame" || n.type === "image";
   return (
     <Section title="Apariencia">
       <div className="grid2">
         <NumField label="Opac." value={Math.round(n.opacity * 100)} min={0} max={100} suffix="%" onLive={(v) => live({ opacity: v / 100 })} testid="opacity" />
-        {(n.type === "rect" || n.type === "frame" || n.type === "image") && <NumField label="Radio" value={n.radius} min={0} onLive={(v) => live({ radius: v })} testid="radius" />}
+        {rounded && !n.corners && <NumField label="Radio" value={n.radius} min={0} onLive={(v) => live({ radius: v })} testid="radius" />}
       </div>
+      {rounded && (<>
+        <label className="opt"><input type="checkbox" data-testid="corners-split" checked={!!n.corners} onChange={(e) => patch({ corners: e.target.checked ? [n.radius, n.radius, n.radius, n.radius] : undefined })} /> Esquinas por separado</label>
+        {n.corners && <div className="grid2">{["Sup. izq.", "Sup. der.", "Inf. der.", "Inf. izq."].map((label, i) => (
+          <NumField key={label} label={label} value={n.corners![i]} min={0} testid={`corner-${i}`} onLive={(v) => live({ corners: n.corners!.map((r, j) => (j === i ? v : r)) as Corners })} />
+        ))}</div>}
+      </>)}
+      {n.shape && (<>
+        <div className="seg sm">{SHAPE_KINDS.map((k) => <button key={k} className={n.shape!.kind === k ? "on" : ""} onClick={() => patch({ shape: defaultShape(k) })}>{UI_SHAPE_NAMES[k]}</button>)}</div>
+        <div className="grid2">
+          {(n.shape.kind === "polygon" || n.shape.kind === "star") && <NumField label={n.shape.kind === "star" ? "Puntas" : "Lados"} value={n.shape.sides ?? 3} min={3} max={60} testid="shape-sides" onLive={(v) => live({ shape: { ...n.shape!, sides: v } })} />}
+          {n.shape.kind === "star" && <NumField label="Interior" value={Math.round((n.shape.ratio ?? 0.45) * 100)} min={5} max={100} suffix="%" onLive={(v) => live({ shape: { ...n.shape!, ratio: v / 100 } })} />}
+          {(n.shape.kind === "line" || n.shape.kind === "arrow") && <NumField label="Grosor" value={n.shape.ratio ?? 4} min={1} max={200} testid="shape-weight" onLive={(v) => live({ shape: { ...n.shape!, ratio: v } })} />}
+        </div>
+        {(n.shape.kind === "line" || n.shape.kind === "arrow") && <label className="opt"><input type="checkbox" checked={!!n.shape.reverse} onChange={(e) => patch({ shape: { ...n.shape!, reverse: e.target.checked } })} /> Invertir el sentido</label>}
+      </>)}
     </Section>
   );
 }

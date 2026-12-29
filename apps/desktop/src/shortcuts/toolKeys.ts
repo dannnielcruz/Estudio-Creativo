@@ -6,7 +6,7 @@ export type ToolSpace = "foto" | "vector" | "ui";
 export const TOOL_DEFAULTS: Record<ToolSpace, Record<string, string>> = {
   foto: { move: "v", marquee: "m", brush: "b", eraser: "e", text: "t", shape: "u", crop: "c", zoom: "z", hand: "h", lasso: "l", wand: "w", gradient: "g", bucket: "k", eyedropper: "i", clone: "s", smudge: "r", dodge: "o", spot: "j", heal: "q", redeye: "y" },
   vector: { move: "v", direct: "a", pen: "p", pencil: "n", shape: "u", text: "t", artboard: "o", hand: "h", zoom: "z" },
-  ui: { move: "v", frame: "f", rect: "r", ellipse: "o", text: "t", hand: "h" },
+  ui: { move: "v", frame: "f", rect: "r", ellipse: "o", line: "l", text: "t", hand: "h" },
 };
 
 const STORE_KEY = "estudio.toolkeys.v1";
@@ -52,5 +52,5 @@ export const useEffectiveKeys = (space: ToolSpace) => { const o = useToolKeys((s
 export const TOOL_LABELS: Record<ToolSpace, Record<string, string>> = {
   foto: { move: "Mover", marquee: "Selección", brush: "Pincel", eraser: "Borrador", text: "Texto", shape: "Formas", crop: "Recortar", zoom: "Zoom", hand: "Mano", lasso: "Lazo", wand: "Varita mágica", gradient: "Degradado", bucket: "Bote de pintura", eyedropper: "Cuentagotas", clone: "Sello de clonar", smudge: "Dedo", dodge: "Esquivar y quemar", spot: "Curación puntual", heal: "Pincel corrector", redeye: "Ojos rojos" },
   vector: { move: "Selección", direct: "Selección directa", pen: "Pluma", pencil: "Lápiz", shape: "Formas", text: "Texto", artboard: "Mesas de trabajo", hand: "Mano", zoom: "Zoom" },
-  ui: { move: "Mover", frame: "Frame", rect: "Rectángulo", ellipse: "Elipse", text: "Texto", hand: "Mano" },
+  ui: { move: "Mover", frame: "Frame", rect: "Rectángulo", ellipse: "Elipse", line: "Línea", text: "Texto", hand: "Mano" },
 };

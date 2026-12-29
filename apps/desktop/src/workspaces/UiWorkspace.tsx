@@ -1,3 +1,4 @@
+import type { UiTool } from "../uiStore";
 import { toolForKey } from "../shortcuts/toolKeys";
 import { useEffect } from "react";
 import { parseRid } from "@estudio/document";
@@ -41,9 +42,10 @@ export function UiWorkspace() {
       if (mod && k === "enter") { e.preventDefault(); u.setPlaying(true); return; }
       if (mod) return;
       if (e.shiftKey && k === "a") { e.preventDefault(); toggleAutoLayout(); return; }
+      if (e.shiftKey && k === "l") { e.preventDefault(); if (u.mode === "design") u.setTool("arrow"); return; }
       if (e.key === "Escape") { u.setSel([]); u.setTool("move"); return; }
       if (e.key === "Enter" && u.sel[0]) { const ui = getUi(); const p = ui && parseRid(ui, u.sel[0]); const n = p?.kind === "node" ? ui?.nodes[p.id] : null; if (n?.type === "text") { e.preventDefault(); u.setEditing(u.sel[0]); } return; }
-      const tool = toolForKey("ui", k) as "move" | "frame" | "rect" | "ellipse" | "text" | "hand" | null;
+      const tool = toolForKey("ui", k) as UiTool | null;
       if (tool && u.mode === "design") u.setTool(tool); else if (tool === "move" || tool === "hand") u.setTool(tool);
     };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);

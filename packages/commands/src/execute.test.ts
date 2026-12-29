@@ -73,8 +73,12 @@ describe("ejecución de comandos", () => {
   it("si la persona editó, la petición preparada antes no pisa nada", () => {
     const doc = project(box("a"));
     const session = new CommandSession();
-    session.touch();
-    expect(run(session, doc, ask(doc, [rename("a", "x")])).response).toMatchObject({ revision: 1, error: { code: "revision_conflict" } });
+    expect(session.observe(doc)).toBe(0);
+    const edited = { ...doc, name: "Editado" };
+    expect(run(session, edited, ask(doc, [rename("a", "x")])).response).toMatchObject({
+      revision: 1,
+      error: { code: "revision_conflict" },
+    });
   });
 
   it("respeta el candado, los grupos, los ids y el proyecto", () => {

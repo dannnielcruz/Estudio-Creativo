@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
 import {
-  History, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
+  History, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
   uid, type Mask, type OpenedProject,
   type Layer, type StudioDocument, type BlendMode,
 } from "@estudio/document";
+import type { CommandResponse } from "@estudio/commands";
+import { agentRevision, applyAgentRequest } from "./agent/apply";
 import type { WorkspaceId } from "./workspaces";
 import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
 import { materializeSources, paintState } from "./raster";
@@ -148,6 +150,10 @@ interface AppState {
   switchTab(id: string): Promise<void>;
   /** Cierra una pestaña (el documento ya está guardado en el equipo). */
   closeTab(id: string): Promise<void>;
+  /** Revisión que un agente debe mandar en su petición; `null` si no hay proyecto abierto. */
+  agentRevision(): number | null;
+  /** Petición de un agente sobre el proyecto activo (ADR 0075). Los permisos los comprueba quien llama. */
+  runAgent(input: unknown, author: HistoryAuthor): CommandResponse;
 }
 
 /** Documentos abiertos en pestañas: el actual vive en el store; los demás esperan aquí con su historial. */
@@ -512,6 +518,18 @@ export const useApp = create<AppState>((set, get) => {
       else get().commit(label, (d) => updateLayer(d, id, patch));
     },
     setBlend(id, mode) { get().commit("Modo de mezcla", (d) => updateLayer(d, id, { blendMode: mode })); },
+
+    agentRevision() {
+      const { doc } = get();
+      return doc ? agentRevision(doc) : null;
+    },
+    runAgent(input, author) {
+      const { doc, readOnly } = get();
+      const busy = gesture !== null || !!readOnly || mirrorMode;
+      const result = applyAgentRequest({ doc, history, busy, input, author });
+      if (result.doc) { applyDoc(result.doc); syncHist(); syncHooks.local?.("commit", result.label); }
+      return result.response;
+    },
 
     async switchTab(id) {
       flushGesture();

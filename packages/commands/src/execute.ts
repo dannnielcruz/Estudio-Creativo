@@ -89,19 +89,28 @@ function apply(doc: StudioDocument, cmd: Command): StudioDocument {
 
 /** Una sesión por proyecto abierto: lleva la revisión y recuerda lo ya aplicado. */
 export class CommandSession {
-  private current = 0;
+  private seen?: StudioDocument;
   private done = new Map<string, { request: string; response: CommandResponse }>();
+
+  /** La app empieza en un número que no se repite entre arranques, para que una petición vieja no coincida. */
+  constructor(private current = 0) {}
 
   get revision(): number {
     return this.current;
   }
 
-  /** La app lo llama en cada cambio que no viene de aquí (interfaz, deshacer, abrir). */
-  touch(): void {
-    this.current++;
+  /**
+   * Revisión de `doc`. Si no es el mismo documento que se vio la última vez (la persona editó, deshizo o lo volvió a
+   * abrir), sube: así no hace falta avisar desde cada cambio de la interfaz.
+   */
+  observe(doc: StudioDocument): number {
+    if (this.seen && this.seen !== doc) this.current++;
+    this.seen = doc;
+    return this.current;
   }
 
   run(doc: StudioDocument, input: unknown, author: HistoryAuthor): Execution {
+    this.observe(doc);
     const parsed = parseRequest(input);
     if (!parsed.ok) return this.refuse(parsed.error);
     const request = parsed.request;
@@ -136,7 +145,10 @@ export class CommandSession {
     }
     if (request.dryRun) return { response: { status: "preview", revision: this.current, changed: [...changed] } };
 
-    if (next !== doc) this.current++;
+    if (next !== doc) {
+      this.current++;
+      this.seen = next;
+    }
     const response: CommandResponse = { status: "applied", revision: this.current, changed: [...changed] };
     this.done.set(key, { request: fingerprint, response });
     if (this.done.size > REMEMBERED) this.done.delete(this.done.keys().next().value!);

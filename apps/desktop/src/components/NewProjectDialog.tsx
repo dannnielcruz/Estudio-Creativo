@@ -65,14 +65,14 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
   ];
   const saved = tab === "recent" ? recent : tab === "mine" ? mine : null;
 
-  const scalable = ws === "foto" || ws === "vector" || ws === "revelado" || ws === "motion" || ws === "video";
+  const scalable = ws === "foto" || ws === "dibujo" || ws === "vector" || ws === "revelado" || ws === "motion" || ws === "video";
   const q = scalable ? quality : 1;
   const out = { w: clampSide(spec.width * q), h: clampSide(spec.height * q) };
   const tooBig = spec.width * q > 16384.5 || spec.height * q > 16384.5;
   const printable = isPrintable(spec);
   const doc = ws === "contenido" && spec.content.kind === "document";
-  const hasSize = ws === "foto" || ws === "vector" || ws === "video" || ws === "motion" || ws === "contenido" || (ws === "revelado" && !photos.length);
-  const units = ws === "foto" || ws === "vector" || ws === "revelado" || doc;
+  const hasSize = ws === "foto" || ws === "dibujo" || ws === "vector" || ws === "video" || ws === "motion" || ws === "contenido" || (ws === "revelado" && !photos.length);
+  const units = ws === "foto" || ws === "dibujo" || ws === "vector" || ws === "revelado" || doc;
 
   const label = spec.name.trim() || (presetId ? presetById(presetId)?.name : undefined) || "Sin título";
   const summary = useMemo(() => {
@@ -259,7 +259,7 @@ export function NewProjectDialog({ initial, onClose }: { initial?: WorkspaceId; 
                   ? <Field label="Lado (es cuadrado)"><Num label="Lado del ícono" testid="np-side" value={spec.width} min={64} max={4096} suffix="px" onChange={(v) => size(Math.round(v), Math.round(v))} /></Field>
                   : <SizeFields width={spec.width} height={spec.height} unit={units ? spec.unit : "px"} dpi={spec.dpi} units={units} onSize={size} onUnit={(unit) => set({ unit })} />}
                 {units && resolution}
-                {(ws === "foto" || ws === "vector" || ws === "motion" || doc || (ws === "contenido" && spec.content.kind === "post")) && <Background value={spec.background} onChange={(background) => set({ background: background ?? null })} />}
+                {(ws === "foto" || ws === "dibujo" || ws === "vector" || ws === "motion" || doc || (ws === "contenido" && spec.content.kind === "post")) && <Background value={spec.background} onChange={(background) => set({ background: background ?? null })} />}
                 {icon && <Background value={spec.content.fill} auto="De la marca" onChange={fill} />}
                 {ws === "contenido" && spec.content.kind === "carousel" && <Background value={spec.content.fill} auto="De la plantilla" onChange={fill} />}
                 {printable && colorSet}

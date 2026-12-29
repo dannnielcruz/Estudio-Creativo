@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { boot, createFromHome } from "./helpers";
 
 test.describe("Inicio: bento, Crear proyecto y barra flotante", () => {
-  test("el bento tiene los ocho espacios sin huecos, cabe en el primer vistazo y Recientes va debajo", async ({ page }) => {
+  test("el bento tiene los nueve espacios sin huecos, cabe en el primer vistazo y Recientes va debajo", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await boot(page);
     const bento = page.getByTestId("bento");
-    await expect(bento.locator("button.card")).toHaveCount(8);
+    await expect(bento.locator("button.card")).toHaveCount(9);
     const rects = await bento
       .locator(":scope > *")
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })));

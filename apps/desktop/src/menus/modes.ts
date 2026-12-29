@@ -141,7 +141,7 @@ export function modeMenus(ws: WorkspaceId): MenuDef[] {
   const view = viewMenuFor(ws);
   const own = ((): MenuDef[] => {
     switch (ws) {
-      case "foto": return photoMenus();
+      case "foto": case "dibujo": return photoMenus();
       case "vector": return vectorMenus();
       case "video": return videoMenus();
       case "motion": return motionMenus();

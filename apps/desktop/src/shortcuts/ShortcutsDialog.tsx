@@ -45,7 +45,7 @@ export function ShortcutsDialog() {
     };
     window.addEventListener("keydown", h, true); return () => window.removeEventListener("keydown", h, true);
   }, [open, hide, capture, setKey, cmdCapture]);
-  const current = screen === "editor" && SHORTCUT_SCOPES.some((s) => s.id === ws) ? ws : "foto";
+  const current = screen === "editor" && SHORTCUT_SCOPES.some((s) => s.id === ws) ? ws : "foto"; // Dibujo comparte los de Foto
   const active = scope === "current" ? current : scope;
   const groups = useMemo(() => {
     const needle = norm(q.trim());

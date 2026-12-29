@@ -44,10 +44,11 @@ import { appViewAdapter } from "../touch/adapters";
 import { useDrawHands } from "../draw/useDrawHands";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
-import { MIN_BOX, beginTextAt, editText, useTextEdit } from "../textOps";
+import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit } from "../textOps";
 import { applyTransform, cancelTransform, useTransform } from "../transformOps";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
 import { typing } from "../shortcuts/keys";
+import { isRaster } from "../workspaces";
 import {
   createCanvas, ensureAssets, getBitmap, layerBounds, onBitmapLoaded, pickLayer, renderDocument,
 } from "../render";
@@ -222,7 +223,7 @@ export function CanvasView() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const st = useApp.getState();
-      if (st.workspace !== "foto" || st.screen !== "editor" || isTyping(e)) return;
+      if (!isRaster(st.workspace) || st.screen !== "editor" || isTyping(e)) return;
       const active = useTransform.getState().active;
       if (!active) return;
       if (e.key === "Enter") { e.preventDefault(); applyTransform(); } else if (e.key === "Escape") { e.preventDefault(); cancelTransform(); }
@@ -230,7 +231,7 @@ export function CanvasView() {
     window.addEventListener("keydown", h);
     const un = useApp.subscribe((s, prev) => {
       const t = useTransform.getState();
-      if (t.active && (s.activeLayerId !== t.layerId || s.workspace !== "foto" || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelTransform();
+      if (t.active && (s.activeLayerId !== t.layerId || s.workspace !== prev.workspace || !isRaster(s.workspace) || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelTransform();
     });
     return () => { window.removeEventListener("keydown", h); un(); };
   }, []);
@@ -537,6 +538,7 @@ export function CanvasView() {
       const hit = pickLayer(st.doc!, p.x, p.y);
       const hl = hit ? st.doc!.layers.find((l) => l.id === hit) : null;
       if (hl?.kind === "text") { e.preventDefault(); editText(hl.id); return; }
+      if (useTextEdit.getState().fromDouble) return; // el clic fuera solo cierra lo abierto con doble clic
       drag.current = { kind: "textbox", x0: p.x, y0: p.y, moved: false };
     } else if (tool === "shape") {
       const l = newShapeLayer({ x: Math.round(p.x), y: Math.round(p.y), shape: o.shapeType, width: 1, height: 1,
@@ -745,7 +747,14 @@ export function CanvasView() {
   return (
     <div className="viewport" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={() => setCursor(null)}
-      onDoubleClick={() => { if (tool === "move" && activeLayer?.kind === "text") editText(activeLayer.id); }}>
+      onDoubleClick={(e) => {
+        if (tool !== "move") return;
+        const p = toDoc(e); const hit = pickLayer(useApp.getState().doc!, p.x, p.y);
+        if (!hit || doc.layers.find((l) => l.id === hit)?.kind !== "text") return;
+        // Solo Foto tiene herramienta Texto; en los modos de dibujo se edita sin cambiar de herramienta.
+        if (useApp.getState().workspace === "foto" && !useDraw.getState().active) editTextByDoubleClick(hit);
+        else editText(hit);
+      }}>
       <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
       <div className="stage" style={{ width: doc.width, height: doc.height, transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <div className="checker" />
@@ -793,7 +802,7 @@ export function CanvasView() {
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
       </div>
       <RotationChip rot={view.rot} />
-      {s.showRulers && !view.rot && workspace === "foto" && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
+      {s.showRulers && !view.rot && isRaster(workspace) && <Rulers zoom={view.zoom} panX={view.panX} panY={view.panY} width={doc.width} height={doc.height} />}
       <div className="statusbar" onPointerDown={(e) => e.stopPropagation()}>
         <span>{doc.width} × {doc.height} px</span>
         {doc.colorMode === "cmyk" && <span data-testid="cmyk-badge" title="Modo de documento CMYK: la vista muestra el resultado impreso"><b>CMYK</b></span>}

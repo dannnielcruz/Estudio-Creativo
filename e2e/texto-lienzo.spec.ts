@@ -289,3 +289,76 @@ test.describe("Texto en el lienzo (Vector)", () => {
     expect(errors).toEqual([]);
   });
 });
+
+/** Centro en pantalla de la única capa de texto (se calcula con la vista actual). */
+const textCenter = (page: Page, ws: "foto" | "vector") =>
+  page.evaluate((ws) => {
+    const w = window as any;
+    const s = w.__studio.useApp.getState();
+    const b = w.__studio.layerBounds(s.doc.layers.find((q: any) => q.kind === "text"));
+    const v = s.wsUi[ws].view;
+    const host = ws === "vector" ? ".vector-view" : ".viewport .stage";
+    const r = document.querySelector(host)!.getBoundingClientRect();
+    const ox = ws === "vector" ? r.x + v.panX : r.x;
+    const oy = ws === "vector" ? r.y + v.panY : r.y;
+    return { x: ox + (b.x + b.width / 2) * v.zoom, y: oy + (b.y + b.height / 2) * v.zoom };
+  }, ws);
+const tool = (page: Page, ws: string) => page.evaluate((ws) => (window as any).__studio.useApp.getState().wsUi[ws].tool as string, ws);
+const textCount = (page: Page) => st(page, (s) => s.doc.layers.filter((l: any) => l.kind === "text").length);
+
+test.describe("Doble clic en un texto elige la herramienta Texto", () => {
+  for (const [ws, label] of [
+    ["foto", "Foto"],
+    ["vector", "Vector"],
+  ] as const) {
+    test(`${label}: se edita con Texto elegida y un clic fuera solo termina`, async ({ page }) => {
+      const errors = await boot(page);
+      await createFromHome(page, label);
+      await page.keyboard.press("t");
+      const r = (await page.locator(".viewport").first().boundingBox())!;
+      await page.mouse.click(r.x + r.width * 0.4, r.y + r.height * 0.4);
+      await page.keyboard.type("Titulo");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("v");
+      expect(await tool(page, ws)).toBe("move");
+      const c = await textCenter(page, ws);
+      await page.mouse.dblclick(c.x, c.y);
+      const input = page.getByTestId("text-canvas-input");
+      await expect(input).toBeFocused();
+      expect(await tool(page, ws)).toBe("text");
+      // clic en el hueco: termina, no crea otro texto y vuelve Mover
+      await page.mouse.click(r.x + r.width * 0.75, r.y + r.height * 0.75);
+      await expect(input).toHaveCount(0);
+      expect(await tool(page, ws)).toBe("move");
+      expect(await textCount(page)).toBe(1);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("UI / Web: se edita con Texto elegida y al terminar vuelve Mover", async ({ page }) => {
+    const errors = await boot(page);
+    await createFromHome(page, "UI / Web");
+    const uiTool = () => page.evaluate(() => (window as any).__studio.useUi.getState().tool as string);
+    await page.keyboard.press("f");
+    const r = (await page.locator(".viewport").first().boundingBox())!;
+    const x = r.x + r.width * 0.3;
+    const y = r.y + r.height * 0.3;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 300, y + 250, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press("t");
+    await page.mouse.click(x + 60, y + 60);
+    const input = page.locator(".ui-text-editor");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(input).toHaveCount(0);
+    expect(await uiTool()).toBe("move");
+    await page.mouse.dblclick(x + 70, y + 65);
+    await expect(input).toBeFocused();
+    expect(await uiTool()).toBe("text");
+    await page.keyboard.press("Escape");
+    expect(await uiTool()).toBe("move");
+    expect(errors).toEqual([]);
+  });
+});

@@ -1,5 +1,5 @@
 /** Filas de la lista de atajos para las órdenes universales (ADR 0069): la misma tecla hace lo mismo en cada modo. */
-import type { WorkspaceId } from "../workspaces";
+import { isRaster, type WorkspaceId } from "../workspaces";
 import type { Shortcut } from "./defs";
 import { run, type Commands } from "../commands/universal";
 import { useApp } from "../store";
@@ -12,7 +12,7 @@ const free = () => !useTransform.getState().active && !(app().workspace === "vec
 /** Si hay texto marcado en un panel (p. ej. el código de Inspeccionar), ⌘C copia ese texto. */
 const noText = () => free() && !window.getSelection?.()?.toString();
 /** En Foto las flechas y las cifras son para Mover: con otra herramienta no se tocan. */
-const moving = () => free() && (app().workspace !== "foto" || app().wsUi.foto.tool === "move");
+const moving = () => free() && (!isRaster(app().workspace) || app().wsUi[app().workspace].tool === "move");
 
 const OBJECTS: WorkspaceId[] = ["foto", "vector", "ui"];
 

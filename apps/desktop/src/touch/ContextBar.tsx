@@ -1,3 +1,4 @@
+import { isRaster } from "../workspaces";
 import { Icon } from "../components/Icon";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
@@ -12,15 +13,15 @@ interface Act { id: string; label: string; icon: string; run(): void; danger?: b
 export function ContextBar() {
   const isTouch = useTouch((s) => s.isTouch);
   const workspace = useApp((s) => s.workspace);
-  const photoSel = useApp((s) => (s.workspace === "foto" && s.doc && s.activeLayerId ? s.activeLayerId : null));
+  const photoSel = useApp((s) => (isRaster(s.workspace) && s.doc && s.activeLayerId ? s.activeLayerId : null));
   const vSel = useVector((s) => s.sel.length);
   const uSel = useUi((s) => s.sel.length);
   useClipTick((c) => c.tick);
   const clipSel = useVideo((s) => s.selected.length);
   const motionSel = useApp((s) => (s.workspace === "motion" && s.doc && s.activeLayerId ? s.activeLayerId : null));
   if (!isTouch) return null;
-  const selected = (workspace === "foto" && photoSel) || (workspace === "vector" && vSel) || (workspace === "ui" && uSel) || (workspace === "video" && clipSel) || (workspace === "motion" && motionSel);
-  const objects = workspace === "foto" || workspace === "vector" || workspace === "ui";
+  const selected = (isRaster(workspace) && photoSel) || (workspace === "vector" && vSel) || (workspace === "ui" && uSel) || (workspace === "video" && clipSel) || (workspace === "motion" && motionSel);
+  const objects = isRaster(workspace) || workspace === "vector" || workspace === "ui";
   const acts: Act[] = [];
   if (selected) {
     acts.push(

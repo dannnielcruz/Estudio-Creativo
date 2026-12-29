@@ -108,6 +108,7 @@
 .ct-grip:hover { background:var(--surface3); color:var(--text); }
 .ct-group-actions { display:flex; flex-direction:column; justify-content:center; gap:var(--sp-1); align-self:stretch; padding:0 var(--sp-1); }
 .app[data-input="touch"] .ct-grip { width:48px; height:40px; }
+.ct-snap { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; }
 .ct-span { position:absolute; cursor:move; touch-action:none; border-radius:var(--r-thumb); outline:2px dashed var(--accent); outline-offset:1px; }
 .ct-span:hover, .ct-span:active { background:color-mix(in srgb,var(--accent) 14%,transparent); }
 .ct-area { display:flex; flex-direction:column; gap:var(--sp-1); } .ct-area > span { font-size:var(--fs-xs); color:var(--muted); font-weight:var(--fw-semibold); }

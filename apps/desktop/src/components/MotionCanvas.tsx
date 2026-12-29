@@ -1,9 +1,10 @@
 import { useSidewaysWheel } from "../wheel";
-import { snapDoc } from "../guideStore";
+import { createSnapper, docTargets, snapDrag, visualBounds, type Snapper } from "../snapping";
+import { SnapOverlay } from "./SnapOverlay";
 import { Rulers, GuideLines } from "./Rulers";
 import { guideTargets } from "@estudio/document";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
-import { snapRect } from "@estudio/document";
+import { unionRects, type SnapRect } from "@estudio/document";
 import { snap45 } from "../dragMods";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTouchNav, type NavAdapter } from "../touch/touchNav";
@@ -19,7 +20,7 @@ import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { Icon } from "./Icon";
 
 type Drag =
-  | { kind: "move"; id: string; p0: { x: number; y: number }; x0: number; y0: number; inv: Matrix | null }
+  | { kind: "move"; id: string; p0: { x: number; y: number }; x0: number; y0: number; inv: Matrix | null; snap: Snapper | null }
   | { kind: "scale"; id: string; ad: { x: number; y: number }; d0: number; sx0: number; sy0: number }
   | { kind: "rotate"; id: string; ad: { x: number; y: number }; a0: number; r0: number }
   | { kind: "anchor"; id: string; inv: Matrix | null; dx: number; dy: number; cx: number; cy: number }
@@ -95,10 +96,23 @@ export function MotionCanvas() {
     const pid = comp.anims[id]?.parentId; return pid ? res.get(pid)?.matrix ?? null : null;
   };
 
+  /** Caja recta de una capa en el fotograma actual. */
+  const frameBox = (id: string): SnapRect | null => {
+    const l = doc.layers.find((x) => x.id === id); const r = res.get(id);
+    const b = l && r && r.visible && r.opacity > 0 ? visualBounds(l) : null;
+    if (!b) return null;
+    return unionRects([[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => ({ ...applyMatrix(r!.matrix, x, y), width: 0, height: 0 })));
+  };
+
   const startDragOnLayer = (id: string, p: { x: number; y: number }) => {
     const a = comp.anims[id];
     if (a?.pathLayerId) { useApp.getState().toast("Esta capa sigue un trazado: anima el recorrido en la línea de tiempo.", "info"); return; }
-    drag.current = { kind: "move", id, p0: p, x0: numAt(a, "x", t), y0: numAt(a, "y", t), inv: invertMatrix(linearInv(parentMatrix(id)) ?? [1, 0, 0, 1, 0, 0]) };
+    // Blancos del imán: el lienzo y la caja de las demás capas tal como se ven en este fotograma.
+    const box = frameBox(id);
+    const others = doc.layers.flatMap((l) => (l.id === id ? [] : frameBox(l.id) ?? []));
+    const targets = docTargets({ ...doc, layers: [], artboards: [] }, new Set());
+    const snap = box ? createSnapper(box, { ...targets, ...(targets.canvas ? { objects: others } : {}) }) : null;
+    drag.current = { kind: "move", id, p0: p, x0: numAt(a, "x", t), y0: numAt(a, "y", t), inv: invertMatrix(linearInv(parentMatrix(id)) ?? [1, 0, 0, 1, 0, 0]), snap };
   };
 
   const showRulers = useApp((a) => a.showRulers);
@@ -129,11 +143,12 @@ export function MotionCanvas() {
     const p = toDoc(e);
     if (d.kind === "guide") { const raw = d.axis === "x" ? p.x : p.y; moveGuideDrag(d, p, raw < 0 || raw > (d.axis === "x" ? doc.width : doc.height)); return; }
     if (d.kind === "move") {
-      const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+      let dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+      if (e.shiftKey) [dx, dy] = snap45(dx, dy);
+      // El imán trabaja en el lienzo; después se pasa al espacio del padre.
+      if (d.snap) ({ dx, dy } = snapDrag(d.snap, dx, dy, zoom, e, e.shiftKey ? { x: dx !== 0, y: dy !== 0 } : undefined));
       const q = d.inv ? { x: d.inv[0] * dx + d.inv[2] * dy, y: d.inv[1] * dx + d.inv[3] * dy } : { x: dx, y: dy };
-      let nx = d.x0 + q.x, ny = d.y0 + q.y;
-      if (e.shiftKey) { const [sx, sy] = snap45(q.x, q.y); nx = d.x0 + sx; ny = d.y0 + sy; }
-      if (showRulers && !d.inv) { const sn = snapRect(snapDoc(doc), { x: nx, y: ny, width: 0, height: 0 }, 6 / zoom); nx += sn.dx; ny += sn.dy; }
+      const nx = d.x0 + q.x, ny = d.y0 + q.y;
       setProps(d.id, [["x", Math.round(nx)], ["y", Math.round(ny)]], "Mover", true);
     } else if (d.kind === "scale") {
       const f = Math.max(0.01, Math.hypot(p.x - d.ad.x, p.y - d.ad.y) / d.d0);
@@ -208,6 +223,7 @@ export function MotionCanvas() {
             <rect x={0} y={0} width={doc.width} height={doc.height} fill="transparent" />
             {showRulers && <GuideLines guides={doc.guides ?? []} zoom={zoom} />}
             {overlay}
+            <SnapOverlay snap={drag.current?.kind === "move" ? drag.current.snap?.last ?? null : null} zoom={zoom} />
           </svg>
         </div>
       </div>

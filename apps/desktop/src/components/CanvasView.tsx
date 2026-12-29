@@ -1,3 +1,5 @@
+import { createSnapper, docTargets, movingBox, snapDrag, type Snapper } from "../snapping";
+import { SnapOverlay } from "./SnapOverlay";
 import { viewDelta, viewPoint } from "../viewRotate";
 import { NumberInput } from "./NumberInput";
 import { RotationChip } from "./RotationChip";
@@ -12,7 +14,7 @@ import {
 import { useMods } from "../touch/modifiers";
 import { useApp, selectedLayerIds, type Rect } from "../store";
 import { duplicateLayers } from "../commands/layerCommands";
-import { expandGroups, addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, snapRect, guideTargets, snapGuidePos } from "@estudio/document";
+import { expandGroups, addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, guideTargets, snapGuidePos } from "@estudio/document";
 import { Rulers, GuideLines } from "./Rulers";
 import { snapDoc } from "../guideStore";
 import { MeasureOverlay } from "./MeasureOverlay";
@@ -120,7 +122,7 @@ export function CanvasView() {
     const start = cropStart.current;
     if (!cropNow && start) { cropStart.current = null; setCropAngleState(0); useApp.getState().preview(() => start); }
   }, [cropNow, tool]);
-  const snapLines = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
+  const snapper = useRef<Snapper | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const raf = useRef(0);
 
@@ -466,6 +468,9 @@ export function CanvasView() {
       const gids = new Set(chosen.map((cid) => dd.layers.find((x) => x.id === cid)?.groupId).filter(Boolean));
       const extra = dd.layers.filter((x) => x.id !== l.id && !x.locked && (chosen.includes(x.id) || (!!x.groupId && gids.has(x.groupId)))).map((x) => ({ id: x.id, ox: x.x, oy: x.y }));
       drag.current = { kind: "move", id: l.id, sx: p.x, sy: p.y, ox: l.x, oy: l.y, moved: false, ...(extra.length ? { extra } : {}), ...(dropOnClick ? { dropOnClick } : {}) };
+      const movers = new Set([l.id, ...extra.map((x) => x.id)]);
+      const box = movingBox(dd, movers);
+      snapper.current = box ? createSnapper(box, docTargets(dd, movers, { grid: st.gridSize })) : null;
     } else if (tool === "marquee") {
       const mode = modeFromEvent(e);
       drag.current = { kind: "marquee", x0: p.x, y0: p.y, base: mode === "replace" ? null : currentMask(), mode };
@@ -572,11 +577,10 @@ export function CanvasView() {
       let mdx = p.x - d.sx, mdy = p.y - d.sy;
       if (e.shiftKey) [mdx, mdy] = snap45(mdx, mdy);
       let nx = Math.round(d.ox + mdx), ny = Math.round(d.oy + mdy);
-      snapLines.current = { x: null, y: null };
-      const lay = st.doc!.layers.find((l) => l.id === d.id);
-      if ((st.showRulers || st.gridSize > 0 || (st.snapEdges && Math.hypot(mdx, mdy) * view.zoom > 3)) && lay) {
-        const b = layerBounds(lay); const sn = snapRect(st.showRulers ? snapDoc(st.doc!) : { ...st.doc!, guides: undefined }, { x: nx - (lay.x - b.x), y: ny - (lay.y - b.y), width: b.width, height: b.height }, (st.showRulers || st.gridSize > 0 ? 6 : 8) / view.zoom, st.gridSize);
-        nx += sn.dx; ny += sn.dy; snapLines.current = { x: sn.x, y: sn.y }; force((n) => n + 1);
+      if (snapper.current) {
+        // Con Mayús solo se pega el eje que queda libre.
+        const r = snapDrag(snapper.current, nx - d.ox, ny - d.oy, view.zoom, e, e.shiftKey ? { x: nx !== d.ox, y: ny !== d.oy } : undefined);
+        nx = d.ox + r.dx; ny = d.oy + r.dy; force((n) => n + 1);
       }
       if (nx !== d.ox || ny !== d.oy) d.moved = true;
       st.preview((doc0) => (d.extra ?? []).reduce((acc, ex) => updateLayer(acc, ex.id, { x: ex.ox + (nx - d.ox), y: ex.oy + (ny - d.oy) }), updateLayer(doc0, d.id, { x: nx, y: ny })));
@@ -648,7 +652,7 @@ export function CanvasView() {
       // Un clic en el hueco, sin arrastrar, deselecciona.
       if (!d.moved && !d.base.length) st.setActive(null);
     } else if (d.kind === "move") {
-      snapLines.current = { x: null, y: null }; force((n) => n + 1);
+      snapper.current = null; force((n) => n + 1);
       if (d.moved) st.endPreview("Mover");
       else if (d.dropOnClick) {
         const rest = selectedLayerIds(st).filter((x) => !d.dropOnClick!.includes(x));
@@ -767,8 +771,7 @@ export function CanvasView() {
             </g>
           )}
           {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
-          {snapLines.current.x !== null && <line className="snap-line" x1={snapLines.current.x} x2={snapLines.current.x} y1={-5000} y2={doc.height + 5000} vectorEffect="non-scaling-stroke" />}
-          {snapLines.current.y !== null && <line className="snap-line" y1={snapLines.current.y} y2={snapLines.current.y} x1={-5000} x2={doc.width + 5000} vectorEffect="non-scaling-stroke" />}
+          <SnapOverlay snap={snapper.current?.last ?? null} zoom={view.zoom} />
           {sel && !s.selMask && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
           {cursor && (tool === "brush" || tool === "eraser" || tool === "bgEraser") && (
             <g className="brush-ring" pointerEvents="none" data-testid="brush-ring">

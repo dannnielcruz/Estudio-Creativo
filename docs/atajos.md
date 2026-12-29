@@ -25,7 +25,7 @@ Valen en Foto, Vector y UI / Web; copiar, cortar, pegar, duplicar y deselecciona
 
 ## Añadidos con el texto en el lienzo (ADR 0038)
 
-- **Texto**: `T`, clic = texto libre, arrastrar = cuadro; `Esc` o `⌘↵` terminan; doble clic con Mover edita.
+- **Texto**: `T`, clic = texto libre, arrastrar = cuadro; `Esc` o `⌘↵` terminan; doble clic sobre un texto (con Mover) lo edita y elige la herramienta Texto; al terminar vuelve Mover.
 - **Opacidad de la capa** (Foto, con Mover): `1`…`9` = 10–90 %, `0` = 100 %.
 - **Borradores**: `E` borrador, `Mayús+E` alterna borrador → borrador de fondo → borrador mágico.
 - **Imán al borde del lienzo**: `⌘⇧;` (Foto y Vector).

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { useApp } from "../store";
 import { allCommands } from "./registry";
 import type { Command } from "./types";
+import { inSpace } from "../workspaces";
 
 /**
  * Acciones (macros): graban los comandos del buscador y de los atajos propios que ejecutas, y los repiten en orden.
@@ -76,7 +77,7 @@ export async function playMacro(id: string): Promise<boolean> {
       const s = useApp.getState();
       if (!c) { toast(`La acción se detuvo en el paso ${i + 1}: el comando ya no existe.`, "error"); return false; }
       if (c.needsDoc && !(s.screen === "editor" && s.doc)) { toast(`La acción se detuvo en el paso ${i + 1}: abre un proyecto primero.`, "error"); return false; }
-      if (c.needsDoc && c.space && s.workspace !== c.space) s.switchWorkspace(c.space);
+      if (c.needsDoc && c.space && !inSpace(s.workspace, c.space)) s.switchWorkspace(c.space);
       await Promise.resolve(c.run());
       await sleep(40);
     }

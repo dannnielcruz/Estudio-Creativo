@@ -36,7 +36,7 @@ Cada bloque lleva su E2E y su captura a 1480×924 (Galaxy Tab S9 Ultra).
 
 ## Sistema nuevo en tablet y DeX
 
-- **Barra superior:** cuando no caben, los ocho modos van en su propia fila; en vertical, en dos filas de cuatro. Ninguno queda oculto ni se desplaza.
+- **Barra superior:** cuando no caben, los nueve modos van en su propia fila; en vertical, en dos filas (cinco y cuatro). Ninguno queda oculto ni se desplaza.
 - **Cajones:** islas opacas con cada sección en su ventana. En Contenido, los paneles de la izquierda tienen su propio cajón.
 - **Menú ☰:** isla redondeada, sin líneas divisorias.
 - **Zonas táctiles:** 48 px en tablet. La pestaña del borde se ve angosta pero responde en 48 px.

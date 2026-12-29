@@ -3,6 +3,7 @@ import { TOOLS } from "../../components/Toolbar";
 import { VECTOR_TOOLS } from "../../components/VectorToolbar";
 import { defineCommands } from "../registry";
 import type { Command } from "../types";
+import { inSpace } from "../../workspaces";
 
 /** Palabras extra por herramienta (nombres de Photoshop/Illustrator/Figma, usos habituales). */
 const WORDS: Partial<Record<ToolId, string>> = {
@@ -39,7 +40,7 @@ const WORDS: Partial<Record<ToolId, string>> = {
 const mk = (space: "foto" | "vector", t: { id: ToolId; icon: string; label: string; key: string }): Command => ({
   id: `herramienta.${space}.${t.id}`, title: t.label, hint: `Herramienta de ${space === "foto" ? "Foto" : "Vector"}`, group: "Herramienta", space, needsDoc: true, icon: t.icon, shortcut: t.key,
   keywords: `herramienta tool ${WORDS[t.id] ?? ""}`,
-  run: () => { const s = useApp.getState(); if (s.workspace !== space) s.switchWorkspace(space); useApp.getState().setTool(t.id); },
+  run: () => { const s = useApp.getState(); if (!inSpace(s.workspace, space)) s.switchWorkspace(space); useApp.getState().setTool(t.id); },
 });
 
 defineCommands([

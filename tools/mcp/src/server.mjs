@@ -63,7 +63,7 @@ function tool(name, description, inputSchema, run) {
   });
 }
 
-const MODES = z.enum(["foto", "vector", "revelado", "video", "motion", "ui", "marca", "contenido"]);
+const MODES = z.enum(["foto", "dibujo", "vector", "revelado", "video", "motion", "ui", "marca", "contenido"]);
 const obj = z.record(z.string(), z.any());
 const center = z.enum(["horizontal", "vertical", "ambos"]).optional();
 

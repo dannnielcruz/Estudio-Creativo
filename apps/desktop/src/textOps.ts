@@ -9,10 +9,12 @@ interface TState {
   isNew: boolean;
   /** Texto con el que se abrió, para no guardar un paso de historial si no cambió. */
   original: string;
+  /** Se abrió con doble clic desde otra herramienta: un clic fuera solo termina (no crea otro texto). */
+  fromDouble: boolean;
   /** Cuadro que se está arrastrando para crear texto en cuadro (coordenadas de documento). */
   draft: { x0: number; y0: number; x1: number; y1: number } | null;
 }
-export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, original: "", draft: null }));
+export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, original: "", fromDouble: false, draft: null }));
 
 /** Mínimo de ancho de un cuadro de texto (px de documento). */
 export const MIN_BOX = 24;
@@ -25,7 +27,7 @@ export function beginTextAt(x: number, y: number, defaults: Partial<TextLayer>, 
   st.preview((d) => addLayer(d, l, st.activeLayerId));
   useApp.setState({ activeLayerId: l.id });
   onCreated?.(l.id);
-  useTextEdit.setState({ id: l.id, isNew: true, original: "", draft: null });
+  useTextEdit.setState({ id: l.id, isNew: true, original: "", fromDouble: false, draft: null });
   return l.id;
 }
 
@@ -38,7 +40,15 @@ export function editText(id: string, onSelect?: (id: string) => void) {
   if (useTextEdit.getState().id === id) return;
   finishTextEdit();
   useApp.setState({ activeLayerId: id }); onSelect?.(id);
-  useTextEdit.setState({ id, isNew: false, original: l.text, draft: null });
+  useTextEdit.setState({ id, isNew: false, original: l.text, fromDouble: false, draft: null });
+}
+
+/** Doble clic sobre un texto del lienzo: se edita y queda elegida la herramienta Texto. */
+export function editTextByDoubleClick(id: string, onSelect?: (id: string) => void) {
+  editText(id, onSelect);
+  if (useTextEdit.getState().id !== id) return; // bloqueada, sobre trazado o solo lectura
+  useApp.getState().setTool("text");
+  useTextEdit.setState({ fromDouble: true });
 }
 
 export function setEditingText(text: string) {
@@ -49,7 +59,7 @@ export function setEditingText(text: string) {
 /** Cierra la edición: un solo paso de historial, y si queda vacío se elimina la capa (salvo `keepEmpty`: se pasó a escribir en el panel). */
 export function finishTextEdit(keepEmpty = false) {
   const t = useTextEdit.getState(); if (!t.id) return;
-  useTextEdit.setState({ id: null, isNew: false, original: "", draft: null });
+  useTextEdit.setState({ id: null, isNew: false, original: "", fromDouble: false, draft: null });
   const st = useApp.getState(); const l = st.doc?.layers.find((x) => x.id === t.id);
   if (!l || l.kind !== "text") return;
   if (l.text.trim() === "" && keepEmpty) { if (t.isNew) st.endPreview("Texto"); return; }

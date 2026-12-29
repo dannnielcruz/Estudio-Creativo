@@ -1,7 +1,7 @@
 # Estudio Creativo
 
 Estudio todo en uno (foto, vector, revelado, video, motion, UI/Web y marca) para Mac y Windows.
-Un solo proyecto compartido por todos los espacios (ocho); cambias de espacio con un clic y sin cerrar nada.
+Un solo proyecto compartido por todos los espacios (nueve); cambias de espacio con un clic y sin cerrar nada.
 
 ## Estado (2026-12-19)
 - Inicio amigable: tipo de creación, tamaños predefinidos (redes, web, app, impresión, video), proyectos recientes (se guardan solos).

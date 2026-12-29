@@ -11,6 +11,7 @@ import * as ui from "../uiActions";
 import { duplicateSelected, deleteSelected, freezeAtPlayhead, splitAtPlayhead, toggleMarker } from "../video/videoStore";
 import type { WorkspaceId } from "../workspaces";
 import { modeMenus } from "../menus/modes";
+import { isRaster } from "../workspaces";
 
 export interface CtxItem { id: string; label: string; icon: string; run(): void; danger?: boolean; sep?: boolean }
 
@@ -21,7 +22,7 @@ export const useCtx = create<CtxState>((set) => ({ open: null, show: (x, y, item
 /** Acciones de la selección de cada espacio, las mismas que la barra de acciones más las de orden y copia. */
 export function ctxItemsFor(ws: WorkspaceId): CtxItem[] {
   const a = useApp.getState();
-  if (ws === "foto" || ws === "revelado") {
+  if (isRaster(ws) || ws === "revelado") {
     if (!a.activeLayerId) return [];
     return [
       { id: "copy", label: "Copiar", icon: "copy", run: () => copySelection(false) },

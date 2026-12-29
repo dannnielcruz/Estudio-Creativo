@@ -155,7 +155,7 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 }
 /* En vertical las pestañas se reparten en dos filas de cuatro: los ocho modos a la vista, sin desplazar. */
 @media (max-width:999px) {
-  .app[data-input="touch"] .topbar .switcher { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:visible; border-radius:var(--r-tile); }
+  .app[data-input="touch"] .topbar .switcher { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); overflow:visible; border-radius:var(--r-tile); }
   .app[data-input="touch"] .topbar .switcher .ws-tab { justify-content:center; padding:0 var(--sp-1); }
   .app[data-input="touch"] .topbar .switcher .ws-pill { display:none; }
   .app[data-input="touch"] .topbar .switcher .ws-tab.active { background:var(--rail-active); box-shadow:var(--shadow-sm); }

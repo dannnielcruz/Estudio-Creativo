@@ -362,7 +362,7 @@ export function PropertiesPanel() {
           useApp.getState().endPreview("Renombrar capa");
         }} aria-label="Nombre de la capa" />
       <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
-      {l.kind === "text" && <TextControls key={l.id} l={l} />}
+      {l.kind === "text" && <TextControls key={`texto-${l.id}`} l={l} />}
       {l.kind === "shape" && (<>
         <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
         {l.shape !== "line" && <div className="opt">Relleno<ColorControl label="Relleno" value={l.fill ?? "#000000"} onChange={(c) => patchLayer(l.id, { fill: c }, "Relleno", true)} onCommit={() => useApp.getState().endPreview("Relleno")} /></div>}

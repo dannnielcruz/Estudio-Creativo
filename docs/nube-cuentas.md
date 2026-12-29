@@ -45,7 +45,7 @@ Sin probar en la tablet real: la ventana de Google y Play Services. Las pruebas 
 
 ## Lo que tienes que crear (registro de las apps)
 
-El código ya está; falta **registrar la app en cada proveedor** y poner los identificadores. No hay que pagar nada para empezar (modo de pruebas). Nombre sugerido en los tres: «Estudio Creativo». Redirecciones (donde se pidan, **exactamente así**): `http://127.0.0.1:53682/oauth/callback`, `…:53683`, `…:53684`, `…:53685` (Microsoft usa `http://localhost`).
+El código ya está; falta **registrar la app en cada proveedor** y poner los identificadores. No hay que pagar nada para empezar (modo de pruebas). Nombre sugerido en los tres: «Estudio Creativo». Redirecciones (donde se pidan, **exactamente así**): `http://127.0.0.1:53682/oauth/callback`, `…:53683`, `…:53684`, `…:53685` (Microsoft usa `http://localhost/oauth/callback`).
 
 ### 1. Google Drive — consola de Google Cloud
 
@@ -63,9 +63,9 @@ Límites actuales: no se muestran «Compartidos conmigo» ni las unidades compar
 
 ### 2. OneDrive / Microsoft — centro de administración de Microsoft Entra
 
-1. entra.microsoft.com (o portal.azure.com → Microsoft Entra ID; sirve una cuenta Microsoft personal, se crea el directorio gratis) → **Registros de aplicaciones → Nuevo registro**.
+1. entra.microsoft.com (una cuenta Microsoft personal sin directorio ya no puede registrar apps: antes hay que crear la [cuenta gratuita de Azure](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account), que pide tarjeta para verificar identidad y no cobra) → **Registros de aplicaciones → Nuevo registro**.
 2. **Tipos de cuenta compatibles:** «Cuentas en cualquier directorio organizativo **y cuentas personales de Microsoft**».
-3. **URI de redirección:** plataforma **«Aplicaciones móviles y de escritorio»** → `http://localhost` (el puerto lo ignora Microsoft).
+3. **URI de redirección:** plataforma **«Aplicaciones móviles y de escritorio»** → `http://localhost/oauth/callback` (Microsoft ignora el puerto, pero la ruta debe coincidir).
 4. **Autenticación → Permitir flujos de cliente público: Sí.**
 5. **Permisos de API → Microsoft Graph → Permisos delegados:** `Files.ReadWrite` y `offline_access` (no requieren administrador).
 6. Copia el **Id. de aplicación (cliente)**. (Opcional más adelante: «verificación de editor» para quitar el aviso de «no verificada» a cuentas de empresa.)

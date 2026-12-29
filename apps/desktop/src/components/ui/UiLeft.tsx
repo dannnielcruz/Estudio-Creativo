@@ -54,7 +54,7 @@ function LayersTree() {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const dragRid = useRef<string | null>(null);
   const toggle = (id: string) => setClosed((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const click = (e: React.MouseEvent, id: string) => { const s = useUi.getState().sel; useUi.getState().setSel(e.shiftKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]); };
+  const click = (e: React.MouseEvent, id: string) => { const s = useUi.getState().sel; useUi.getState().setSel(e.shiftKey || e.metaKey || e.ctrlKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]); };
   const flag = (id: string, key: "visible" | "locked", label: string) => commitUi(label, (u) => ({ ...u, nodes: { ...u.nodes, [id]: { ...u.nodes[id], [key]: !u.nodes[id][key] } } }));
   // Fila de un nodo real; los hijos internos de instancias salen del layout (solo lectura).
   const row = (id: string, depth: number, inst?: LNode): React.ReactNode => {

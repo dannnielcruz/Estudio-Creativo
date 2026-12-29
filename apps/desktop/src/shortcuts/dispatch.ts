@@ -19,7 +19,8 @@ export function useShortcutDispatch() {
         if (s.ws !== "global" && !(inEditor && st.workspace === s.ws)) continue;
         if (isText && !s.inText) continue;
         if ((dlg || pal) && s.keys !== "mod+/" && s.keys !== "mod+f") continue;
-        if (s.keys.split(" / ").some((k) => matches(e, k))) { e.preventDefault(); s.run(); return; }
+        const combo = s.keys.split(" / ").find((k) => matches(e, k));
+        if (combo && (s.when?.() ?? true)) { e.preventDefault(); s.run(combo); return; }
       }
     };
     window.addEventListener("keydown", repairKey, true); window.addEventListener("keydown", h); window.addEventListener("pointerdown", releaseFieldFocus, true);

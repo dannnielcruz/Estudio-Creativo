@@ -30,7 +30,13 @@ export function VectorLayers() {
   if (!doc) return null;
   const list = [...doc.layers].reverse();
   const click = (e: React.MouseEvent, id: string) => {
-    if (e.shiftKey || e.metaKey || e.ctrlKey) selectIds(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
+    const last = sel.at(-1);
+    if (e.shiftKey && !e.metaKey && !e.ctrlKey && last) {
+      const a = doc.layers.findIndex((l) => l.id === last), b = doc.layers.findIndex((l) => l.id === id);
+      const range = doc.layers.slice(Math.min(a, b), Math.max(a, b) + 1).map((l) => l.id);
+      // La última elegida sigue siendo el ancla del siguiente rango.
+      selectIds([...new Set([...sel.filter((x) => x !== last), ...range.filter((x) => x !== last), last])]);
+    } else if (e.metaKey || e.ctrlKey) selectIds(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
     else selectIds(doc.layers.find((l) => l.id === id)?.groupId ? doc.layers.filter((l) => l.groupId === doc.layers.find((x) => x.id === id)!.groupId).map((l) => l.id) : [id]);
   };
   const has = sel.length > 0;

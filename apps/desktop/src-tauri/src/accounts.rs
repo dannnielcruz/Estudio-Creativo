@@ -6,6 +6,7 @@
 //! * Toda la red sale de Rust; la CSP de la ventana sigue sin permitir ningún dominio externo.
 //! * La lista de cuentas (sin secretos) se guarda en `cuentas.json` dentro de la carpeta de datos de la app.
 //! * Los `client_id` son públicos y se compilan en la app; no hay secretos (ver docs/nube-cuentas.md).
+//! * En la tablet Android solo existe Google Drive y lo autoriza el sistema (`google_native.rs`).
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -18,11 +19,14 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
 
+use crate::google_native::{self, Login, NativeAuth, NativeToken};
 use crate::oauth::{self, Endpoints, Provider, TokenError, Tokens};
 use crate::remote::{self, Ctx, Entry, Expect, Meta, Outcome, RemoteError};
 
 /// Prefijo del mensaje de error cuando la sesión caducó y hay que volver a conectar la cuenta.
 pub const REAUTH: &str = "REAUTH:";
+/// Cuánto se reutiliza un token de Android antes de pedir otro a Play Services (que ya los renueva).
+const NATIVE_TOKEN_SECS: i64 = 300;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AccountInfo {
@@ -123,6 +127,8 @@ pub struct Config {
     pub ports: Vec<u16>,
     pub chunk: usize,
     pub login_timeout: Duration,
+    /// Autorización del sistema (Android): si existe, es la única forma de conectar y solo para Drive.
+    pub native: Option<Arc<dyn NativeAuth>>,
 }
 
 impl Config {
@@ -140,6 +146,7 @@ impl Config {
             ports: oauth::LOOPBACK_PORTS.to_vec(),
             chunk: remote::DEFAULT_CHUNK,
             login_timeout: Duration::from_secs(300),
+            native: google_native::platform(),
         }
     }
 }
@@ -166,7 +173,7 @@ impl Accounts {
     }
 
     pub fn providers(&self) -> Vec<ProviderInfo> {
-        Provider::ALL.iter().map(|&p| ProviderInfo { provider: p.id().into(), label: p.label().into(), configured: (self.cfg.client_id)(p).is_some() }).collect()
+        Provider::ALL.iter().map(|&p| ProviderInfo { provider: p.id().into(), label: p.label().into(), configured: match self.cfg.native { Some(_) => p == Provider::Gdrive, None => (self.cfg.client_id)(p).is_some() } }).collect()
     }
 
     pub fn accounts(&self) -> Vec<AccountInfo> {
@@ -195,9 +202,86 @@ impl Accounts {
         }
     }
 
+    /// Guarda la cuenta (sin secretos) y su token de acceso en memoria.
+    fn remember(&self, info: &AccountInfo, access: String, expires_at: i64) -> Result<(), String> {
+        self.cache.lock().unwrap().insert(info.id.clone(), (access, expires_at));
+        let mut list = self.list.lock().unwrap();
+        match list.iter_mut().find(|a| a.id == info.id) {
+            Some(a) => *a = info.clone(),
+            None => list.push(info.clone()),
+        }
+        self.save_index(&list)
+    }
+
+    async fn identify(&self, p: Provider, token: &str) -> Result<AccountInfo, String> {
+        let ctx = Ctx { http: self.http.clone(), p, ep: (self.cfg.endpoints)(p), token: token.into(), chunk: self.cfg.chunk };
+        let (subject, name) = remote::whoami(&ctx).await.map_err(|e| match e {
+            RemoteError::Unauthorized => "El proveedor rechazó la cuenta recién conectada.".to_string(),
+            RemoteError::Msg(m) => m,
+        })?;
+        Ok(AccountInfo { id: format!("{}:{}", p.id(), subject), provider: p.id().into(), name })
+    }
+
+    /// Inicio de sesión del sistema: abre la ventana de Google y espera su resultado.
+    async fn connect_native(&self, p: Provider, native: &Arc<dyn NativeAuth>) -> Result<AccountInfo, String> {
+        if p != Provider::Gdrive {
+            return Err(format!("{} no está disponible en la tablet.", p.label()));
+        }
+        let (tx, mut rx) = oneshot::channel();
+        if let Some(old) = self.cancel.lock().unwrap().replace(tx) {
+            let _ = old.send(());
+        }
+        native.start()?;
+        let deadline = tokio::time::Instant::now() + self.cfg.login_timeout;
+        let result = loop {
+            match native.poll() {
+                Login::Pending => {}
+                Login::Token(t) => break Ok(t),
+                Login::Cancelled => break Err("Se canceló el inicio de sesión.".to_string()),
+                Login::Failed(m) => break Err(m),
+            }
+            if tokio::time::Instant::now() > deadline {
+                native.cancel();
+                break Err("Se agotó el tiempo para iniciar sesión.".to_string());
+            }
+            tokio::select! {
+                _ = tokio::time::sleep(Duration::from_millis(200)) => {}
+                _ = &mut rx => {
+                    native.cancel();
+                    break Err("Se canceló el inicio de sesión.".to_string());
+                }
+            }
+        };
+        self.cancel.lock().unwrap().take();
+        let token = result?;
+        let info = self.identify(p, &token).await?;
+        self.remember(&info, token, oauth::now_secs() + NATIVE_TOKEN_SECS)?;
+        Ok(info)
+    }
+
+    /// Token del sistema para una cuenta ya autorizada. `stale`: uno rechazado que hay que olvidar antes.
+    async fn native_token(&self, native: Arc<dyn NativeAuth>, email: String, stale: Option<String>) -> Result<String, String> {
+        let got = tokio::task::spawn_blocking(move || {
+            if let Some(t) = stale {
+                native.clear(&t);
+            }
+            native.token(&email)
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        match got {
+            NativeToken::Token(t) => Ok(t),
+            NativeToken::Reauth => Err(reauth()),
+            NativeToken::Failed(m) => Err(m),
+        }
+    }
+
     /// Abre el navegador, espera la redirección local y guarda la cuenta. Devuelve la cuenta conectada.
     pub async fn connect(&self, provider: &str) -> Result<AccountInfo, String> {
         let p = Provider::parse(provider).ok_or("Proveedor desconocido.")?;
+        if let Some(native) = self.cfg.native.clone() {
+            return self.connect_native(p, &native).await;
+        }
         let client_id = (self.cfg.client_id)(p).ok_or_else(|| format!("{} todavía no está configurado en esta versión de la app (falta registrar la aplicación y su identificador de cliente).", p.label()))?;
         let ep = (self.cfg.endpoints)(p);
         let (listener, port) = oauth::bind_loopback(&self.cfg.ports).await?;
@@ -222,27 +306,20 @@ impl Accounts {
 
         let tokens = oauth::exchange_code(&self.http, p, &ep, &client_id, &code, &pkce.verifier, &redirect).await.map_err(token_msg)?;
         let refresh = tokens.refresh.clone().ok_or("El proveedor no entregó un permiso de acceso duradero. Inténtalo de nuevo.")?;
-        let ctx = Ctx { http: self.http.clone(), p, ep, token: tokens.access.clone(), chunk: self.cfg.chunk };
-        let (subject, name) = remote::whoami(&ctx).await.map_err(|e| match e {
-            RemoteError::Unauthorized => "El proveedor rechazó la cuenta recién conectada.".to_string(),
-            RemoteError::Msg(m) => m,
-        })?;
-        let info = AccountInfo { id: format!("{}:{}", p.id(), subject), provider: p.id().into(), name };
+        let info = self.identify(p, &tokens.access).await?;
         self.store.set(&info.id, &refresh)?;
-        self.cache.lock().unwrap().insert(info.id.clone(), (tokens.access, tokens.expires_at));
-        let mut list = self.list.lock().unwrap();
-        match list.iter_mut().find(|a| a.id == info.id) {
-            Some(a) => *a = info.clone(),
-            None => list.push(info.clone()),
-        }
-        self.save_index(&list)?;
+        self.remember(&info, tokens.access, tokens.expires_at)?;
         Ok(info)
     }
 
     pub fn disconnect(&self, id: &str) -> Result<(), String> {
         self.find(id)?;
         self.store.delete(id)?;
-        self.cache.lock().unwrap().remove(id);
+        let cached = self.cache.lock().unwrap().remove(id);
+        // Android: se olvida también el token que guarda Play Services (sin esperar la respuesta).
+        if let (Some(native), Some((token, _))) = (self.cfg.native.clone(), cached) {
+            std::thread::spawn(move || native.clear(&token));
+        }
         let mut list = self.list.lock().unwrap();
         list.retain(|a| a.id != id);
         self.save_index(&list)
@@ -254,6 +331,13 @@ impl Accounts {
         let cached = self.cache.lock().unwrap().get(&acc.id).cloned();
         let token = match cached {
             Some((t, exp)) if !force && exp > oauth::now_secs() + 60 => t,
+            cached if self.cfg.native.is_some() => {
+                let native = self.cfg.native.clone().expect("comprobado arriba");
+                let stale = cached.filter(|_| force).map(|(t, _)| t);
+                let access = self.native_token(native, acc.name.clone(), stale).await?;
+                self.cache.lock().unwrap().insert(acc.id.clone(), (access.clone(), oauth::now_secs() + NATIVE_TOKEN_SECS));
+                access
+            }
             _ => {
                 let refresh = self.store.get(&acc.id)?.ok_or_else(reauth)?;
                 let client_id = (self.cfg.client_id)(p).ok_or("Esta versión de la app ya no tiene configurado ese servicio.")?;
@@ -367,6 +451,16 @@ pub async fn remote_read(s: State<'_, Accounts>, account: String, id: String) ->
     Ok(Response::new(bytes))
 }
 
+/// Android no deja leer el cuerpo binario de la petición: Tauri lo manda como lista JSON de bytes.
+fn body_bytes(body: &InvokeBody) -> Result<std::borrow::Cow<'_, [u8]>, String> {
+    let bad = || "El cuerpo debe ser binario.".to_string();
+    match body {
+        InvokeBody::Raw(b) => Ok(b.as_slice().into()),
+        InvokeBody::Json(serde_json::Value::Array(a)) => a.iter().map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or_else(bad)).collect::<Result<Vec<u8>, _>>().map(Into::into),
+        _ => Err(bad()),
+    }
+}
+
 fn header(req: &Request<'_>, name: &str) -> Option<String> {
     req.headers().get(name)?.to_str().ok().map(String::from)
 }
@@ -389,7 +483,8 @@ pub async fn remote_write(s: State<'_, Accounts>, request: Request<'_>) -> Resul
         Some("same") => Expect::Same(decode(&header(&request, "x-rev").ok_or("Falta x-rev.")?)),
         _ => return Err("x-expect no válido.".into()),
     };
-    let InvokeBody::Raw(bytes) = request.body() else { return Err("El cuerpo debe ser binario.".into()) };
+    let bytes = body_bytes(request.body())?;
+    let bytes: &[u8] = &bytes;
     s.run(&account, |c| {
         let (parent, name, id, expect) = (parent.clone(), name.clone(), id.clone(), expect.clone());
         async move { remote::upload(&c, parent.as_deref(), &name, id.as_deref(), &expect, bytes).await }
@@ -439,6 +534,7 @@ mod tests {
             ports: vec![0],
             chunk: 320 * 1024,
             login_timeout: Duration::from_secs(10),
+            native: None,
         }
     }
 
@@ -536,5 +632,103 @@ mod tests {
         acc.disconnect(&info.id).unwrap();
         assert!(acc.accounts().is_empty());
         assert!(acc.run(&info.id, |c| async move { remote::list(&c, None, false).await }).await.is_err());
+    }
+
+    // ---- Android: autorización del sistema ----
+
+    #[derive(Default)]
+    struct FakeNative {
+        log: Mutex<Vec<String>>,
+        login: Mutex<Vec<Login>>,
+        revoked: std::sync::atomic::AtomicBool,
+    }
+    impl NativeAuth for FakeNative {
+        fn start(&self) -> Result<(), String> {
+            self.log.lock().unwrap().push("start".into());
+            Ok(())
+        }
+        fn poll(&self) -> Login {
+            self.login.lock().unwrap().pop().unwrap_or(Login::Pending)
+        }
+        fn cancel(&self) {
+            self.log.lock().unwrap().push("cancel".into());
+        }
+        fn token(&self, email: &str) -> NativeToken {
+            self.log.lock().unwrap().push(format!("token {email}"));
+            if self.revoked.load(Ordering::SeqCst) { NativeToken::Reauth } else { NativeToken::Token("N2".into()) }
+        }
+        fn clear(&self, token: &str) {
+            self.log.lock().unwrap().push(format!("clear {token}"));
+        }
+    }
+
+    fn drive_server() -> impl Fn(&crate::testmock::Req, &str) -> Resp + Send + Sync + 'static {
+        |r, _| match r.path() {
+            "/drive/v3/about" => Resp::json(200, json!({"user": {"emailAddress": "dani@example.com", "permissionId": "77"}})),
+            // El primer token ya no vale para listar.
+            "/drive/v3/files" => if r.header("authorization") == "Bearer N1" { Resp::bytes(401, vec![]) } else { Resp::json(200, json!({"files": []})) },
+            _ => Resp::bytes(404, vec![]),
+        }
+    }
+
+    fn native_accounts(m: &Mock, fake: Arc<FakeNative>, n: &str) -> Accounts {
+        let mut c = cfg(m, Arc::new(|_| panic!("en Android no se abre el navegador")));
+        c.native = Some(fake);
+        Accounts::new(tmp_index(n), Box::new(MemoryStore::default()), c)
+    }
+
+    #[tokio::test]
+    async fn en_android_solo_drive_y_sin_guardar_permisos() {
+        let m = serve(drive_server()).await;
+        let fake = Arc::new(FakeNative::default());
+        fake.login.lock().unwrap().push(Login::Token("N1".into()));
+        let acc = native_accounts(&m, fake.clone(), "android");
+        let configured: Vec<String> = acc.providers().into_iter().filter(|p| p.configured).map(|p| p.provider).collect();
+        assert_eq!(configured, ["gdrive"]);
+        assert!(acc.connect("dropbox").await.unwrap_err().contains("tablet"));
+        let info = acc.connect("gdrive").await.unwrap();
+        assert_eq!(info.name, "dani@example.com");
+        assert_eq!(acc.store.get(&info.id).unwrap(), None, "no se guarda ningún permiso");
+        assert!(!std::fs::read_to_string(&acc.index).unwrap().contains("N1"));
+        // Un 401 olvida el token rechazado y pide otro para esa cuenta.
+        acc.run(&info.id, |c| async move { remote::list(&c, None, false).await }).await.unwrap();
+        assert_eq!(*fake.log.lock().unwrap(), ["start", "clear N1", "token dani@example.com"]);
+        acc.disconnect(&info.id).unwrap();
+        assert!(acc.accounts().is_empty());
+        assert!(!std::fs::read_to_string(&acc.index).unwrap().contains("dani@"));
+        for _ in 0..50 {
+            if fake.log.lock().unwrap().contains(&"clear N2".to_string()) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(fake.log.lock().unwrap().contains(&"clear N2".to_string()), "al quitar la cuenta se olvida su token");
+    }
+
+    #[tokio::test]
+    async fn en_android_permiso_retirado_pide_reconectar_y_se_puede_cancelar() {
+        let m = serve(drive_server()).await;
+        let fake = Arc::new(FakeNative::default());
+        fake.login.lock().unwrap().push(Login::Token("N1".into()));
+        let acc = Arc::new(native_accounts(&m, fake.clone(), "android-reauth"));
+        let info = acc.connect("gdrive").await.unwrap();
+        fake.revoked.store(true, Ordering::SeqCst);
+        acc.cache.lock().unwrap().clear();
+        let e = acc.run(&info.id, |c| async move { remote::list(&c, None, false).await }).await.unwrap_err();
+        assert!(e.starts_with(REAUTH), "{e}");
+        let a2 = acc.clone();
+        let t = tokio::spawn(async move { a2.connect("gdrive").await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        acc.cancel_connect();
+        assert_eq!(t.await.unwrap().unwrap_err(), "Se canceló el inicio de sesión.");
+        assert!(fake.log.lock().unwrap().contains(&"cancel".to_string()));
+    }
+
+    #[test]
+    fn el_cuerpo_puede_llegar_como_lista_json() {
+        assert_eq!(&*body_bytes(&InvokeBody::Raw(vec![1, 255])).unwrap(), [1, 255]);
+        assert_eq!(&*body_bytes(&InvokeBody::Json(json!([0, 255]))).unwrap(), [0, 255]);
+        assert!(body_bytes(&InvokeBody::Json(json!([256]))).is_err());
+        assert!(body_bytes(&InvokeBody::Json(json!({"a": 1}))).is_err());
     }
 }

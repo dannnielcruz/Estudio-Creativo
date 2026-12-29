@@ -261,16 +261,29 @@ const hexRgb = (c: string): [number, number, number] | null => {
   const h = m[1].length === 3 ? m[1].replace(/./g, (x) => x + x) : m[1];
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 };
+/** Color de una parada separado de su opacidad. La opacidad viaja dentro del color (`#rrggbbaa`): sin ella, 1. */
+export function colorAlpha(c: string): { color: string; alpha: number } {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(c.trim());
+  return m ? { color: `#${m[1]}`, alpha: parseInt(m[2], 16) / 255 } : { color: c, alpha: 1 };
+}
+/** `#rrggbb`, o `#rrggbbaa` si hay transparencia. */
+export function withStopAlpha(c: string, alpha: number): string {
+  const { color } = colorAlpha(c);
+  const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
+  return a === 255 || !/^#[0-9a-f]{6}$/i.test(color) ? color : color + a.toString(16).padStart(2, "0");
+}
+export const hasStopAlpha = (p: Paint | null | undefined): boolean => isGradient(p) && p.stops.some((s) => colorAlpha(s.color).alpha < 1);
+
 /** Color del degradado en la posición t (0..1), interpolando paradas hexadecimales; si no se pueden interpolar, la parada más cercana. */
 export function gradientColorAt(g: Gradient, t: number): string {
   const st = [...g.stops].sort((a, b) => a.offset - b.offset);
   if (t <= st[0].offset) return st[0].color;
   if (t >= st[st.length - 1].offset) return st[st.length - 1].color;
   for (let i = 1; i < st.length; i++) if (t <= st[i].offset) {
-    const a = st[i - 1], b = st[i], k = (t - a.offset) / (b.offset - a.offset || 1), ca = hexRgb(a.color), cb = hexRgb(b.color);
+    const a = st[i - 1], b = st[i], k = (t - a.offset) / (b.offset - a.offset || 1), x = colorAlpha(a.color), y = colorAlpha(b.color), ca = hexRgb(x.color), cb = hexRgb(y.color);
     if (!ca || !cb) return k < 0.5 ? a.color : b.color;
     const m = ca.map((v, j) => Math.round(v + (cb[j] - v) * k));
-    return `#${m.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    return withStopAlpha(`#${m.map((v) => v.toString(16).padStart(2, "0")).join("")}`, x.alpha + (y.alpha - x.alpha) * k);
   }
   return st[st.length - 1].color;
 }
@@ -283,9 +296,10 @@ export function defaultGradient(color = "#6d5efc", type: Gradient["type"] = "lin
 export function gradientGeometry(g: Gradient, box: Box): { x1: number; y1: number; x2: number; y2: number } | { cx: number; cy: number; r: number } | { cx: number; cy: number; start: number } {
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
   if (g.type === "conic") return { cx, cy, start: (g.angle * Math.PI) / 180 };
-  if (g.type === "radial") return { cx, cy, r: Math.max(1, Math.hypot(box.width, box.height) / 2) };
+  const k = g.scale ?? 1;
+  if (g.type === "radial") return { cx, cy, r: Math.max(1, Math.hypot(box.width, box.height) / 2) * k };
   const a = (g.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
-  const half = (Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2 || 1;
+  const half = ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2 || 1) * k;
   return { x1: cx - dx * half, y1: cy - dy * half, x2: cx + dx * half, y2: cy + dy * half };
 }
 

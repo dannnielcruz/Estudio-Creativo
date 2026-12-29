@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
+import type { WetKind } from "./draw/wet";
 import {
   History, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
@@ -16,6 +17,7 @@ import { isRawFile } from "./rawExt";
 import { getRecents, loadProject, saveProject, upsertRecent, type RecentItem } from "./storage";
 import { readFileAsDataURL } from "./platform";
 import { readProjectBytes } from "./project";
+import { adoptProjectFonts, ensureFonts, missingFonts } from "./projectFonts";
 import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
@@ -26,7 +28,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface ToolOptions {
   brushSize: number; brushHardness: number; brushOpacity: number;
   /** Separación entre sellos (% del tamaño), estabilizador (0..95) y presión de lápiz sobre el tamaño. */
-  brushSpacing: number; brushSmoothing: number; brushPressure: boolean; brushPressureOpacity: boolean; brushCurve: number; brushTip: BrushTip; brushAngle: number; brushScatter: number; brushTexture: BrushTexture;
+  brushSpacing: number; brushSmoothing: number; brushPressure: boolean; brushPressureOpacity: boolean; brushCurve: number; brushTip: BrushTip; brushAngle: number; brushScatter: number; brushTexture: BrushTexture; brushWet: WetKind; brushMix: number;
   eraserSize: number;
   /** Borrador mágico y de fondo: tolerancia de color (0..128) y, en el mágico, solo píxeles contiguos. */
   magicTolerance: number; magicContiguous: boolean; bgTolerance: number;
@@ -275,7 +277,7 @@ export const useApp = create<AppState>((set, get) => {
     activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: storedSnap(), proofCmyk: false, editTarget: "layer", cropRect: null,
     fg: "#111111", bg: "#ffffff",
     options: {
-      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
+      brushSize: 24, brushHardness: 70, brushOpacity: 100, brushSpacing: 12, brushSmoothing: 0, brushPressure: true, brushPressureOpacity: false, brushCurve: 0, brushTip: "round", brushAngle: 0, brushScatter: 0, brushTexture: "none", brushWet: "none", brushMix: 50, eraserSize: 40, magicTolerance: 32, magicContiguous: true, bgTolerance: 30,
       shapeType: "rect", shapeFill: "#6d5efc", shapeStroke: "#111111", shapeStrokeWidth: 0, shapeRadius: 0,
       fontFamily: "Inter, system-ui, sans-serif", fontSize: 72, bold: false, italic: false,
       marqueeShape: "rect", wandTolerance: 32,
@@ -335,6 +337,7 @@ export const useApp = create<AppState>((set, get) => {
       flushGesture();
       if (mirrorMode) { mirrorMode = false; syncHooks.leave?.(); }
       await ensureAssets(doc);
+      await ensureFonts(doc);
       if (get().doc && get().doc!.id !== doc.id) await settle();
       adoptTab(doc);
       pinDocument(doc);
@@ -351,11 +354,14 @@ export const useApp = create<AppState>((set, get) => {
     async openProjectBytes(bytes) {
       const opened: OpenedProject = await readProjectBytes(bytes);
       await adoptPackageMedia(opened.doc.timeline.media, opened.media);
+      await adoptProjectFonts(opened.fonts);
       await get().openDocument(opened.doc, "foto", opened.readOnly);
       const notes: string[] = [];
       if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");
       else if (opened.migratedFrom !== null) notes.push(`Proyecto actualizado desde el formato v${opened.migratedFrom}. Al guardar se convierte al paquete nuevo.`);
       if (opened.missingMedia.length) notes.push(`Faltan ${opened.missingMedia.length} archivos de medios: reconéctalos en Video.`);
+      const missing = missingFonts(opened.doc);
+      if (missing.length) notes.push(`Este equipo no tiene ${missing.map((f) => `«${f}»`).join(", ")}: se ve con otra letra.`);
       if (notes.length) get().toast(notes.join(" "), opened.readOnly || opened.missingMedia.length ? "error" : "info");
     },
     async openRecent(id, ws) {

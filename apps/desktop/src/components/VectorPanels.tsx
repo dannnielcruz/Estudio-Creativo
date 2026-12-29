@@ -1,11 +1,13 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { useTouch } from "../touch/touchStore";
+import { canPinPanels } from "../touch/PanelPin";
 import { NumberInput } from "./NumberInput";
-import { BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
+import { GRADIENT_SCALE, BRUSH_SHAPES, defaultBrush, type PathBrush } from "@estudio/document";
 import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
 import {
-  addArtboard, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  addArtboard, colorAlpha, withStopAlpha, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
   updateLayer, type Gradient, type Pattern, type PatternKind, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -78,9 +80,13 @@ const DASHES: { id: string; label: string; v: number[] }[] = [
 ];
 const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "dash");
 
-function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
+export function PaintEditor({ label, paint, onChange, onDone, allowGradient = true, bare = false }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
+  /** Sin la cabecera para elegir el tipo de relleno (quien lo usa ya lo decidió). */
+  bare?: boolean;
 }) {
+  // El tamaño del degradado se edita en la tablet (táctil o DeX); en Mac y Windows solo se respeta.
+  const tablet = useTouch((s) => canPinPanels(s.isTouch));
   const pat = paint && typeof paint !== "string" && paint.type === "pattern" ? paint : null;
   const mode = paint === null ? "none" : pat ? "pattern" : isGradient(paint) ? "gradient" : "solid";
   const g = isGradient(paint) ? paint : null;
@@ -88,15 +94,17 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
   const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
   return (
     <div className="paint" data-paint={label}>
-      <div className="paint-head">
-        <b>{label}</b>
-        <div className="seg sm">
-          <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
-          <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g?.stops[0].color ?? "#6d5efc", false)}>Sólido</button>
-          {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
-          {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
+      {!bare && (
+        <div className="paint-head">
+          <b>{label}</b>
+          <div className="seg sm">
+            <button className={mode === "none" ? "on" : ""} onClick={() => onChange(null, false)}>Ninguno</button>
+            <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g ? colorAlpha(g.stops[0].color).color : "#6d5efc", false)}>Sólido</button>
+            {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
+            {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
+          </div>
         </div>
-      </div>
+      )}
       {mode === "solid" && (
         <>
           <div className="opt">Color<ColorControl label={`Color: ${label}`} value={paint as string} onChange={(c) => onChange(c, true)} onCommit={onDone} /></div>
@@ -120,20 +128,34 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
       )}
       {g && (
         <div className="grad">
-          <div className="grad-bar" style={{ background: gradCss(g) }} />
+          <div className="grad-bar alpha-bg"><i style={{ background: gradCss(g) }} /></div>
           <div className="row">
             <select value={g.type} onChange={(e) => setG({ type: e.target.value as Gradient["type"] }, false)} aria-label="Tipo de degradado">
               <option value="linear">Lineal</option><option value="radial">Radial</option><option value="conic">Cónico</option>
             </select>
             {g.type !== "radial" && <label className="opt grow">Ángulo<input type="range" min={0} max={360} value={g.angle} onChange={(e) => setG({ angle: +e.target.value })} onPointerUp={onDone} /><b>{g.angle}°</b></label>}
           </div>
-          {g.stops.map((s, i) => (
-            <div className="row stop" key={i}>
-              <ColorControl label={`Color ${i + 1}`} value={s.color} onChange={(c) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, color: c } : x)) })} onCommit={onDone} />
-              <input type="range" min={0} max={100} value={Math.round(s.offset * 100)} onChange={(e) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, offset: +e.target.value / 100 } : x)) })} onPointerUp={onDone} aria-label={`Posición ${i + 1}`} />
-              <button className="icon-btn sm" disabled={g.stops.length <= 2} title="Quitar color" onClick={() => setG({ stops: g.stops.filter((_, k) => k !== i) }, false)}><Icon name="x" size={13} /></button>
-            </div>
-          ))}
+          {tablet && g.type !== "conic" && <GradientSize value={g.scale ?? 1} onChange={(scale, live) => setG({ scale }, live)} onDone={onDone} />}
+          {g.stops.map((s, i) => {
+            const { alpha } = colorAlpha(s.color);
+            const stop = (patch: Partial<Gradient["stops"][number]>) => setG({ stops: g.stops.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
+            const pct = Math.round(alpha * 100);
+            return (
+              <div className="stop-item" key={i}>
+                <div className="row stop">
+                  <ColorControl label={`Color ${i + 1}`} alpha value={s.color} onChange={(c) => stop({ color: c })} onCommit={onDone} />
+                  <input type="range" min={0} max={100} value={Math.round(s.offset * 100)} onChange={(e) => stop({ offset: +e.target.value / 100 })} onPointerUp={onDone} aria-label={`Posición ${i + 1}`} />
+                  <button className="icon-btn sm" disabled={g.stops.length <= 2} title="Quitar color" onClick={() => setG({ stops: g.stops.filter((_, k) => k !== i) }, false)}><Icon name="x" size={13} /></button>
+                </div>
+                <div className="row stop-alpha">
+                  <span>Opacidad</span>
+                  <input type="range" min={0} max={100} value={pct} onChange={(e) => stop({ color: withStopAlpha(s.color, +e.target.value / 100) })} onPointerUp={onDone} onKeyUp={onDone} aria-label={`Opacidad del color ${i + 1}`} />
+                  <NumberInput min={0} max={100} value={pct} onValue={(v) => stop({ color: withStopAlpha(s.color, v / 100) })} onBlur={onDone} aria-label={`Opacidad del color ${i + 1} en %`} />
+                  <b>%</b>
+                </div>
+              </div>
+            );
+          })}
           <button className="btn sm" onClick={() => setG({ stops: [...g.stops, { offset: 0.5, color: "#ffd166" }].sort((a, b) => a.offset - b.offset) }, false)}><Icon name="plus" size={13} /> Agregar color</button>
         </div>
       )}
@@ -142,6 +164,22 @@ function PaintEditor({ label, paint, onChange, onDone, allowGradient = true }: {
 }
 
 const PATTERN_LABELS: Record<PatternKind, string> = { dots: "Puntos", stripes: "Rayas", grid: "Cuadrícula", checker: "Ajedrez", zigzag: "Zigzag", diamonds: "Rombos" };
+
+/** Deslizador grueso y botones de 1 % para ajustar fino con el dedo o el S Pen; cada ajuste es un solo paso de deshacer. */
+function GradientSize({ value, onChange, onDone }: { value: number; onChange(scale: number, live: boolean): void; onDone(): void }) {
+  const pct = Math.round(value * 100), min = GRADIENT_SCALE.min * 100, max = GRADIENT_SCALE.max * 100;
+  const to = (v: number) => Math.min(max, Math.max(min, v)) / 100;
+  return (
+    <div className="grad-size" data-testid="grad-size">
+      <div className="row"><span>Tamaño</span><NumberInput min={min} max={max} value={pct} onValue={(v) => onChange(to(v), true)} onBlur={onDone} aria-label="Tamaño del degradado en %" /><b>%</b></div>
+      <div className="row">
+        <button className="icon-btn" aria-label="Reducir tamaño del degradado 1 %" disabled={pct <= min} onClick={() => onChange(to(pct - 1), false)}>−</button>
+        <input type="range" min={min} max={max} value={pct} onChange={(e) => onChange(to(+e.target.value), true)} onPointerUp={onDone} onKeyUp={onDone} aria-label="Tamaño del degradado" />
+        <button className="icon-btn" aria-label="Aumentar tamaño del degradado 1 %" disabled={pct >= max} onClick={() => onChange(to(pct + 1), false)}>+</button>
+      </div>
+    </div>
+  );
+}
 
 function gradCss(g: Gradient): string {
   const stops = [...g.stops].sort((a, b) => a.offset - b.offset).map((s) => `${s.color} ${Math.round(s.offset * 100)}%`).join(", ");

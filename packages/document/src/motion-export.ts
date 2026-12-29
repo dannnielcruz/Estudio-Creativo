@@ -1,10 +1,11 @@
 // Exportadores puros de Motion: Lottie JSON, GIF animado y PNG animado (APNG).
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
+import { activeOverlays } from "./layerfx";
 import { fpsRational } from "./timebase";
 import { EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
 import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
-import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor } from "./vector";
+import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor, colorAlpha, hasStopAlpha } from "./vector";
 import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./types";
 
 // =====================================================================
@@ -14,7 +15,7 @@ import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./
 export interface LottieResult { json: any; warnings: string[] }
 
 const rgb01 = (c: string): [number, number, number, number] => {
-  const p = parseHexColor(c) ?? [0, 0, 0];
+  const p = parseHexColor(colorAlpha(c).color) ?? [0, 0, 0];
   return [+(p[0] / 255).toFixed(4), +(p[1] / 255).toFixed(4), +(p[2] / 255).toFixed(4), 1];
 };
 const r4 = (n: number) => +n.toFixed(4);
@@ -79,6 +80,8 @@ function lottiePaint(p: Paint | null, box: { x: number; y: number; width: number
   const geo = gradientGeometry(p, box) as any;
   const stops: number[] = [];
   p.stops.forEach((s) => { const c = rgb01(s.color); stops.push(r4(s.offset), c[0], c[1], c[2]); });
+  // Las paradas de opacidad van al final del mismo arreglo: pares (posición, alfa).
+  if (hasStopAlpha(p)) p.stops.forEach((s) => stops.push(r4(s.offset), r4(colorAlpha(s.color).alpha)));
   const s = "r" in geo || "start" in geo ? [geo.cx + dx, geo.cy + dy] : [geo.x1 + dx, geo.y1 + dy];
   const e = "r" in geo || "start" in geo ? [geo.cx + (geo.r ?? Math.max(box.width, box.height) / 2) + dx, geo.cy + dy] : [geo.x2 + dx, geo.y2 + dy];
   void warn;
@@ -97,7 +100,7 @@ function lottieStroke(p: Paint | null, w: number, cap: string, join: string, das
   if (isGradient(p)) { col = p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000"; warn(`“${name}”: el borde con degradado se exporta con un color sólido.`); }
   else if (typeof p !== "string") { col = paintFallbackColor(p); warn(`“${name}”: el borde con motivo se exporta con un color sólido.`); }
   else col = p;
-  const st: any = { ty: "st", c: staticProp(rgb01(col)), o: staticProp(100), w: staticProp(w), lc: cap === "butt" ? 1 : cap === "round" ? 2 : 3, lj: join === "miter" ? 1 : join === "round" ? 2 : 3, ml: 4, nm: "Borde" };
+  const st: any = { ty: "st", c: staticProp(rgb01(col)), o: staticProp(Math.round(colorAlpha(col).alpha * 100)), w: staticProp(w), lc: cap === "butt" ? 1 : cap === "round" ? 2 : 3, lj: join === "miter" ? 1 : join === "round" ? 2 : 3, ml: 4, nm: "Borde" };
   if (dash.length) st.d = dash.map((v, i) => ({ n: i % 2 ? "g" : "d", nm: "dash", v: staticProp(v) }));
   return st;
 }
@@ -128,6 +131,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       const tl = l as TextLayer; const w = box.width;
       origin = { x: tl.align === "center" ? tl.x + w / 2 : tl.align === "right" ? tl.x + w : tl.x, y: tl.y + tl.fontSize * 0.86 };
     }
+    if (activeOverlays(l).length) warn(`“${l.name}”: las superposiciones de color y degradado no se exportan a Lottie.`);
     if (l.repeater) warn(`“${l.name}”: el repetidor no se exporta a Lottie (sale una sola copia).`);
     if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: el desenfoque y la sombra animados no se exportan a Lottie.`);
     if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);
@@ -197,6 +201,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       }
     } else if (l.kind === "text") {
       const tl = l as TextLayer;
+      if (tl.runs?.length) warn(`“${l.name}”: los estilos por tramo no se exportan a Lottie (sale con el estilo de la capa).`);
       lay.ty = 5;
       const fam = firstFamily(tl.fontFamily); const style = tl.bold && tl.italic ? "Bold Italic" : tl.bold ? "Bold" : tl.italic ? "Italic" : "Regular";
       const fName = `${fam.replace(/\s+/g, "")}-${style.replace(/\s+/g, "")}`;

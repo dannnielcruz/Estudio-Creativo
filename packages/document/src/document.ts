@@ -1,4 +1,5 @@
 import { uid } from "./ids";
+import { runsAfterPatch } from "./textruns";
 import { defaultTracks } from "./video";
 import { newComposition } from "./motion";
 import type {
@@ -95,6 +96,11 @@ export function updateLayer<T extends Layer = Layer>(
     if (l.id !== id) return l;
     changed = true;
     const next = { ...l, ...patch } as Layer;
+    // Texto con varios estilos: los tramos siguen al texto escrito y ceden ante un cambio a toda la capa.
+    if (l.kind === "text" && next.kind === "text" && l.runs && !("runs" in patch)) {
+      const runs = runsAfterPatch(l, patch as Partial<TextLayer>);
+      if (runs) next.runs = runs; else delete next.runs;
+    }
     if ("opacity" in patch) next.opacity = Math.min(1, Math.max(0, next.opacity));
     return next;
   });

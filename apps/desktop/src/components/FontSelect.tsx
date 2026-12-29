@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../store";
 import { BASE_FONTS, cssFamily, familyLabel, useFonts } from "../fonts";
+import { importFonts, removeImportedFont, useImportedFonts } from "../projectFonts";
 
 /** Nombres con alfabeto no latino o fuentes de símbolos: se leen mal en su propia tipografía, así que llevan el nombre normal y una muestra real. */
 const SYMBOLIC = /wingdings|webdings|symbol|dingbats|ornament|emoji|icons?\b|glyph|marlett|bookshelf|zapf/i;
@@ -15,6 +16,7 @@ export const needsSample = (name: string) => /[^\u0020-\u024F\u1E00-\u1EFF\u2000
 export function FontSelect({ value, onChange, label = "Tipografía", testId }: { value: string; onChange(css: string): void; label?: string; testId?: string }) {
   const { families, canQuery, load, queryAll } = useFonts();
   const brand = useApp((s) => s.doc?.brand ?? null);
+  const imported = useImportedFonts((s) => s.families);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -53,6 +55,12 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
       {pos && createPortal(
         <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating onKeyDown={onKey}
           style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", transformOrigin: "top left" }}>
+          <button type="button" className="font-import" data-testid="font-import" onClick={() => { setPos(null); void importFonts(); }}>Importar fuente…</button>
+          {imported.length > 0 && <><div className="font-group">Importadas</div>{imported.map((f) => (
+            <div key={"i" + f} className="font-imported">
+              {row(cssFamily(f), f, "i" + f)}
+              <button type="button" className="icon-btn sm" aria-label={`Quitar ${f}`} title="Quitar de este equipo" onClick={() => void removeImportedFont(f)}>×</button>
+            </div>))}</>}
           {!have.has(value) && row(value, familyLabel(value), "cur")}
           {brandFonts.length > 0 && <><div className="font-group">Marca</div>{brandFonts.map((f) => row(f, familyLabel(f), "b" + f))}</>}
           <div className="font-group">Básicas</div>

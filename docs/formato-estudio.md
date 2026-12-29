@@ -17,7 +17,8 @@ proyecto.estudio
 ├── document.json     el documento, sin imágenes ni medios dentro
 ├── assets/<id>.png   imágenes de las capas (png, jpg, webp…)
 ├── thumbs/<id>.jpg   miniaturas de los medios de video/audio
-└── media/<id>.mp4    medios del espacio de Video (opcional)
+├── media/<id>.mp4    medios del espacio de Video (opcional)
+└── fonts/…           tipografías que usa el proyecto, una cara por archivo (desde v41)
 ```
 
 ## manifest.json
@@ -38,7 +39,7 @@ proyecto.estudio
 ## Reglas de lectura
 
 - **Versión**: `version` entero ≥ 4 (la app abre de v4 a v14). Mayor que la de la app → solo lectura (nunca se guarda encima). Los JSON v1–v3 (`{format, version, document}`) se abren y migran.
-- **Seguridad**: rutas solo `assets|thumbs|media/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
+- **Seguridad**: rutas solo `assets|thumbs|media|fonts/` + nombre simple; sin duplicados; tamaños declarados y totales con tope; huella SHA-256 y tamaño por archivo; firma de imagen verificada.
 - **Completitud**: cada `doc.assets[id]` necesita su archivo; cada capa raster con `assetId` necesita su asset. Los medios pueden faltar (se reconectan en lote).
 - **Errores**: siempre `InvalidFileError` con mensaje para la persona usuaria; ninguna excepción cruda llega a la interfaz.
 
@@ -78,6 +79,7 @@ proyecto.estudio
 | v37    | carrusel de Contenido (ADR 0060): `caption`, `hashtags`, `alt`, `span`, `masterId` y `noMaster` en `content.carousels`, y `content.profile` (maqueta de perfil, ADR 0062; en cada publicación `network`, `at`, `status`, `remind`, `caption` y `hashtags` del calendario, ADR 0063), todos opcionales. El 36 lo usan los ajustes de proyecto.                                                                                                                                       |
 | v38    | `words` (opcional) en clips de título de Video: tiempos por palabra de los subtítulos transcritos, `{ start, end, text }` en segundos desde el inicio del clip (ADR 0061). Un lector anterior los ignora.                                                                                                                                                                                                                                                                           |
 | v39    | efectos de reel (ADR 0065): `caption` (animación por palabra), `enter`, `loop` y `beats` en clips de video, y transiciones `zoom`, `flash`, `giro`, `cortina` e `iris`, todo opcional.                                                                                                                                                                                                                                                                                              |
+| v41    | sin cambios de estructura; v42 añade `scale` (0.1–4) en degradados, `fx.overlays` (hasta 16 colores o degradados apilados) y `runs` en capas de texto (estilos por tramo), todos opcionales (ADR 0078). Un lector anterior no los conoce.                                                                                                                                                                                                                                           |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 

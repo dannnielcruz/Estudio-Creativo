@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toAppInter } from "@estudio/document";
 import { useApp } from "../store";
+import { projectToAppInter } from "../interOps";
 import { BASE_FONTS, cssFamily, familyLabel, useFonts } from "../fonts";
 import { importFonts, removeImportedFont, useImportedFonts } from "../projectFonts";
 
@@ -16,6 +18,7 @@ export const needsSample = (name: string) => /[^\u0020-\u024F\u1E00-\u1EFF\u2000
 export function FontSelect({ value, onChange, label = "Tipografía", testId }: { value: string; onChange(css: string): void; label?: string; testId?: string }) {
   const { families, canQuery, load, queryAll } = useFonts();
   const brand = useApp((s) => s.doc?.brand ?? null);
+  const doc = useApp((s) => s.doc);
   const imported = useImportedFonts((s) => s.families);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -29,6 +32,7 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
     return () => document.removeEventListener("pointerdown", away);
   }, [pos]);
   const brandFonts = brand ? [...new Set([brand.fonts.heading, brand.fonts.body])] : [];
+  const legacyInter = !!doc && toAppInter(doc) !== doc;
   const have = new Set([...BASE_FONTS, ...brandFonts, ...families.map(cssFamily)]);
   const pick = (css: string) => { setPos(null); trigger.current?.focus(); onChange(css); };
   const row = (css: string, name: string, key: string) => (
@@ -56,6 +60,7 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
         <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating onKeyDown={onKey}
           style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", transformOrigin: "top left" }}>
           <button type="button" className="font-import" data-testid="font-import" onClick={() => { setPos(null); void importFonts(); }}>Importar fuente…</button>
+          {legacyInter && <button type="button" className="font-import" data-testid="font-app-inter" onClick={() => { setPos(null); projectToAppInter(); }}>Pasar el proyecto a la Inter de la app</button>}
           {imported.length > 0 && <><div className="font-group">Importadas</div>{imported.map((f) => (
             <div key={"i" + f} className="font-imported">
               {row(cssFamily(f), f, "i" + f)}

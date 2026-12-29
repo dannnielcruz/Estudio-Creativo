@@ -73,6 +73,7 @@ Límites en tablet: el nombre del proyecto no se puede editar desde la barra y e
 Plan completo en `docs/escuela-plan.md`. El catálogo se ordena por rutas (`TRACKS` en `courses/index.ts`) y tiene «¿Qué quieres lograr?».
 
 - Cada lección nueva abre con una demostración por etapas y errores comunes (`demos*.ts`); el simulador de exposición está en `ExposureSim.tsx`.
-- Hecho: fundamentos de color y tipografía, Dibujo 1 a 4 y 6, Fotografía 1, 2 y 4, Video (lenguaje, montaje, acabado) con preajustes de color que se exportan e importan, UX/UI con portafolio y Pensar como creativo.
+- Hecho: fundamentos de color y tipografía, Dibujo 1 a 4 y 6, Fotografía 1, 2 y 4, Video (lenguaje, montaje, acabado y nivel profesional: organizar, subtítulos, mezcla y entregas) con preajustes de color que se exportan e importan, UX/UI con portafolio y Pensar como creativo.
 - **Dibujo 5** (cabeza, rostro, manos, animales) usa láminas de dominio público con créditos (`school/assets/credits.ts`). La figura usa Muybridge e Ingres; el simulador de exposición usa una foto de dominio público de un caballo al galope, en dos capas.
-- Fotos de práctica y del simulador: siguen siendo dibujadas; faltan fotos CC0.
+- **Modo Dibujo** (curso «Dibujo: tu mesa de trabajo»): pinceles y capas, simetría, perspectiva, corrección de formas, referencia de relleno y video del proceso.
+- Fotos de práctica de las lecciones de Fotografía: siguen siendo dibujadas; faltan fotos reales CC0.

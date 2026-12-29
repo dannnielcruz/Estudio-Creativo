@@ -61,7 +61,11 @@ export interface LayerFx {
   shadow?: { enabled: boolean; color: string; opacity: number; dx: number; dy: number; blur: number };
   glow?: { enabled: boolean; color: string; opacity: number; size: number };
   stroke?: { enabled: boolean; color: string; opacity: number; width: number; position: "outside" | "inside" };
+  /** Colores y degradados apilados sobre el contenido, de abajo arriba. No cambian su silueta. */
+  overlays?: FxOverlay[];
 }
+export interface FxOverlay { id: string; enabled: boolean; opacity: number; paint: string | Gradient }
+export const MAX_OVERLAYS = 16;
 
 /**
  * Máscara de capa. Vive en una imagen (`assetId`, el alfa es la visibilidad: 255 = visible) cuya caja
@@ -126,7 +130,12 @@ export interface TextLayer extends LayerBase {
   pathOffset?: number;
   /** Estilo de párrafo (de Contenido) al que está vinculado este texto. */
   styleId?: string;
+  /** Tramos con estilo propio; lo demás usa el estilo de la capa. */
+  runs?: TextRun[];
 }
+export interface TextRunStyle { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
+/** `start` y `end` son índices sobre `text`. */
+export interface TextRun extends TextRunStyle { start: number; end: number }
 
 export type ShapeType = "rect" | "ellipse" | "line";
 
@@ -151,7 +160,11 @@ export interface Gradient {
   /** grados, 0 = de izquierda a derecha (lineal); en el cónico, dónde empieza el giro (0 = a la derecha, sentido horario) */
   angle: number;
   stops: GradientStop[];
+  /** Tamaño (largo del lineal o radio del radial) respecto a la caja de la forma: 1 = justo la forma. Sin efecto en el cónico. */
+  scale?: number;
 }
+/** Límites de `Gradient.scale`. */
+export const GRADIENT_SCALE = { min: 0.1, max: 4 };
 /** Motivos de relleno repetidos (ADR 0043). */
 export type PatternKind = "dots" | "stripes" | "grid" | "checker" | "zigzag" | "diamonds";
 export const PATTERN_KINDS: PatternKind[] = ["dots", "stripes", "grid", "checker", "zigzag", "diamonds"];

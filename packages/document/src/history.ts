@@ -1,4 +1,6 @@
-export interface HistoryEntry<T> { label: string; state: T }
+/** Quién hizo un cambio. Ausente = la persona, desde la interfaz. */
+export interface HistoryAuthor { kind: "agent"; id: string; name: string }
+export interface HistoryEntry<T> { label: string; state: T; author?: HistoryAuthor }
 
 /** Snapshot-based undo/redo. States are immutable, so snapshots share structure. */
 export class History<T> {
@@ -14,10 +16,10 @@ export class History<T> {
   get canUndo(): boolean { return this.index > 0; }
   get canRedo(): boolean { return this.index < this.entries.length - 1; }
 
-  push(state: T, label: string): T {
+  push(state: T, label: string, author?: HistoryAuthor): T {
     if (state === this.current) return state;
     this.entries = this.entries.slice(0, this.index + 1);
-    this.entries.push({ label, state });
+    this.entries.push(author ? { label, state, author } : { label, state });
     if (this.entries.length > this.limit) this.entries.shift();
     this.index = this.entries.length - 1;
     return state;

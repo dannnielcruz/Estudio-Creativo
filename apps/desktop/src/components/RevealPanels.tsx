@@ -10,6 +10,7 @@ import { useDevelop } from "../developStore";
 import { HistoryPanel, Section } from "./Panels";
 import { CatalogPanel } from "./CatalogPanel";
 import { Icon } from "./Icon";
+import { PanelPin } from "../touch/PanelPin";
 
 /** Edita los ajustes de una capa. `live` = arrastre (sin historial); al soltar se llama a `done`. */
 export function useAdjust(layer: RasterLayer | undefined) {
@@ -225,7 +226,7 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
   const sp = { adj, set, done };
   const warm = "linear-gradient(90deg,#3b82f6,#e5e7eb,#f59e0b)", tint = "linear-gradient(90deg,#22c55e,#e5e7eb,#ec4899)";
   return (
-    <aside className={"sidepanel reveal-side" + (layer ? "" : " disabled")}>
+    <aside className={"sidepanel reveal-side" + (layer ? "" : " disabled")}><PanelPin side="right" />
       <Section title="Histograma"><HistogramView hist={hist} /></Section>
       <Section title="Catálogo"><CatalogPanel /></Section>
       <Section title="Preajustes"><PresetsPanel adj={adj} set={set} layerId={layer?.id} /></Section>

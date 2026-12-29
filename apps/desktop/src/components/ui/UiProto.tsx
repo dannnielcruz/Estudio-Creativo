@@ -8,6 +8,7 @@ import { commitUi } from "../../uiActions";
 import { Section } from "../Panels";
 import { UiIcon } from "./UiIcon";
 import { NumField } from "./fields";
+import { PanelPin } from "../../touch/PanelPin";
 
 const TRIGGERS: { id: Interaction["trigger"]; label: string }[] = [{ id: "click", label: "Al hacer clic" }, { id: "hover", label: "Al pasar el cursor" }, { id: "after", label: "Después de un tiempo" }];
 const TRANSITIONS: { id: TransitionType; label: string }[] = [
@@ -21,7 +22,7 @@ export function UiProtoPanel() {
   const p = sel[0] ? parseRid(ui, sel[0]) : null; const nodeId = p ? (p.kind === "node" ? p.id : p.instId) : null; const node = nodeId ? ui.nodes[nodeId] : null;
   const setPlaying = useUi((s) => s.setPlaying);
   return (
-    <aside className="sidepanel ui-panel" data-testid="ui-proto-panel">
+    <aside className="sidepanel ui-panel" data-testid="ui-proto-panel"><PanelPin side="right" />
       <div className="side-body proto-play">
         <button className="btn primary" onClick={() => setPlaying(true)} disabled={!screens.length} data-act="play"><UiIcon name="playBtn" size={15} /> Reproducir prototipo</button>
         <span className="hint small">Se inicia en “{start?.name ?? "—"}”. Atajo: Ctrl/⌘+Intro.</span>

@@ -14,6 +14,7 @@ import { exportBookPdf } from "../vectorActions";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
 import { useContent } from "./contentStore";
 import { ColorControl } from "../color";
+import { PanelPin } from "../touch/PanelPin";
 
 /** Página seleccionada (o la primera) y su documento con la maestra por detrás. */
 function usePage(): { doc: StudioDocument; page: Artboard } | null {
@@ -30,7 +31,7 @@ export function BookLeft() {
   const book = bookOf(doc); const masters = bookMasters(doc); const styles = paragraphStylesOf(doc);
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <aside className="sidepanel ct-left" aria-label="Maestras y estilos">
+    <aside className="sidepanel ct-left" aria-label="Maestras y estilos"><PanelPin side="left" />
       <Section title="Páginas maestras">
         <p className="hint small">Lo que pones en una maestra (número de página, filetes, logotipo) aparece detrás de cada página. Escribe {"{pagina}"} para el número y {"{paginas}"} para el total.</p>
         {masters.length === 0 && <p className="hint">Aún no hay maestras.</p>}
@@ -222,7 +223,7 @@ export function BookRight() {
   const { doc, page } = sel;
   const run = async () => { setBusy(true); try { await exportBookPdf(scope === "todas" ? undefined : [page.id]); } finally { setBusy(false); } };
   return (
-    <aside className="sidepanel ct-right" aria-label="Ajustes del documento">
+    <aside className="sidepanel ct-right" aria-label="Ajustes del documento"><PanelPin side="right" />
       <PageSection doc={doc} page={page} />
       <TextSection doc={doc} page={page} />
       <TableSection doc={doc} page={page} />

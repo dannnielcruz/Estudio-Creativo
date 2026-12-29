@@ -7,6 +7,7 @@ import { VectorAppearance, VectorArtboards, VectorEffects, VectorLayers, VectorT
 import { HistoryPanel } from "../components/Panels";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
+import { PanelPin } from "../touch/PanelPin";
 
 export function VectorWorkspace() {
   // Al entrar, conserva la capa activa como selección.
@@ -21,7 +22,7 @@ export function VectorWorkspace() {
       <div className="ws-body">
         <VectorToolbar />
         <VectorCanvas />
-        <aside className="sidepanel">
+        <aside className="sidepanel"><PanelPin side="right" />
           <VectorLayers />
           <VectorText />
           <VectorAppearance />

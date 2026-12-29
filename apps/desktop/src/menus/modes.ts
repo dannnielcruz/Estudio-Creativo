@@ -40,6 +40,7 @@ function vectorMenus(): MenuDef[] {
       it("Mezclar formas (5 pasos)", () => V.blendSelection(5)),
     ] },
     { id: "path", label: "Trazado", icon: "pen", items: [
+      it("Convertir texto en trazado", () => void V.textSelectionToPaths()), "sep",
       it("Contorno de trazo", V.outlineStrokeSelection), it("Desplazar trazado (+10)", () => V.offsetSelection(10)), it("Simplificar trazado", () => V.simplifySelection(2)), it("Cortar trazado en los nodos", V.cutSelectedNodes),
     ] },
     { id: "align", label: "Alinear", icon: "alignLeft", items: [

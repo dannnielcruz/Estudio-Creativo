@@ -29,6 +29,9 @@ export function fontsUsed(doc: object): FontUse[] {
     if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
     const o = v as Record<string, unknown>;
     add(o.fontFamily, o.bold === true || Number(o.fontWeight) >= 600, o.italic === true || o.fontStyle === "italic");
+    // Un tramo puede cambiar solo la negrita o la cursiva: su cara también viaja.
+    if (Array.isArray(o.runs) && typeof o.fontFamily === "string")
+      for (const r of o.runs as Record<string, unknown>[]) add(r?.fontFamily ?? o.fontFamily, (r?.bold ?? o.bold) === true, (r?.italic ?? o.italic) === true);
     const kit = o.fonts as Record<string, unknown> | undefined;
     if (kit && typeof kit === "object") { add(kit.heading, false, false); add(kit.heading, true, false); add(kit.body, false, false); }
     for (const [k, x] of Object.entries(o)) if (k !== "assets") walk(x, depth + 1);

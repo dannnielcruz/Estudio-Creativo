@@ -14,11 +14,12 @@ import { HistoryPanel, Section } from "../Panels";
 import { UiIcon } from "./UiIcon";
 import { ColorField } from "./fields";
 import { ColorControl } from "../../color";
+import { PanelPin } from "../../touch/PanelPin";
 
 export function UiLeft() {
   const tab = useUi((s) => s.leftTab); const setTab = useUi((s) => s.setLeftTab);
   return (
-    <aside className="sidepanel narrow ui-left" data-testid="ui-left">
+    <aside className="sidepanel narrow ui-left" data-testid="ui-left"><PanelPin side="left" />
       <div className="ui-tabs"><button className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>Capas</button><button className={tab === "assets" ? "on" : ""} onClick={() => setTab("assets")} data-testid="tab-assets">Recursos</button></div>
       <PagesSection />
       {tab === "layers" ? <><LayersTree /><HistoryPanel /></> : <><ComponentsList /><StylesPanel /></>}

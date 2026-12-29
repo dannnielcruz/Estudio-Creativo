@@ -50,7 +50,8 @@ async function seed() {
   try {
     ({ stdout } = await promisify(execFile)(BRIDGE, ["--signing-seed", "estudio-copia", "--folder", FOLDER]));
   } catch (e) {
-    // Solo lo que el puente dice por error: nunca su salida, que es donde va la clave.
+    // Solo lo que el puente dice por error: nunca su salida, que es donde va la clave. Por eso tampoco va como `cause`.
+    // eslint-disable-next-line preserve-caught-error
     throw new Error(
       String(e.stderr || "No se pudo obtener la clave de firma.")
         .trim()

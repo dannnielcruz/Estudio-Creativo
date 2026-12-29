@@ -103,6 +103,7 @@ function OptionsBarInner() {
     });
   return (
     <div className="optionsbar" ref={scrollCue}>
+      <QuickMaskButtons />
       <ToolModes />
       {tool === "move" && (<label className="opt"><input type="checkbox" checked={o.autoSelect} onChange={(e) => setOptions({ autoSelect: e.target.checked })} /> Seleccionar capa al hacer clic</label>)}
       {tool === "move" && activeLayerObj && <Slider label="Opacidad de la capa" value={Math.round(activeLayerObj.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => patchLayer(activeLayerObj.id, { opacity: v / 100 }, "Opacidad", true)} onDone={() => useApp.getState().endPreview("Opacidad")} />}
@@ -200,7 +201,6 @@ function OptionsBarInner() {
       {(tool === "wand" || tool === "quickSelect") && <Slider label="Tolerancia" value={o.wandTolerance} min={0} max={128} onChange={(v) => setOptions({ wandTolerance: v })} />}
       {tool === "polyLasso" && <PolyLassoButtons />}
       {tool === "magLasso" && <MagLassoButtons />}
-      <QuickMaskButtons />
       {tool === "marquee" && doc && (<>
         <div className="seg sm">
           {(["rect", "ellipse"] as const).map((t) => <button key={t} className={o.marqueeShape === t ? "on" : ""} onClick={() => setOptions({ marqueeShape: t })} data-testid={"marquee-" + t}>{t === "rect" ? "Rectángulo" : "Elipse"}</button>)}

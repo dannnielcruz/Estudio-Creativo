@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { computeScopes, formatById, formatTimecode, getVideo, projectDuration, type ScopeData } from "@estudio/document";
 import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
+import { MulticamBar } from "./Multicam";
 import { Icon } from "../components/Icon";
 import { useTouchNav, type NavAdapter, type View } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
@@ -54,6 +55,7 @@ export function Preview() {
         )}
         </div>
       </div>
+      <MulticamBar />
       {scopesOn && <Scopes source={ref} />}
     </div>
   );

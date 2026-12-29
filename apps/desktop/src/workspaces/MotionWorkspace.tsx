@@ -4,7 +4,7 @@ import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { MotionCanvas } from "../components/MotionCanvas";
 import { MotionTimeline } from "../components/MotionTimeline";
-import { CompositionSection, EaseSection, ExportSection, LayerSection, OnionSection, PresetsSection, PropertiesSection, runExport } from "../components/MotionPanels";
+import { CameraSection, CompositionSection, EaseSection, ExportSection, LayerSection, OnionSection, PresetsSection, PropertiesSection, runExport } from "../components/MotionPanels";
 import { HistoryPanel } from "../components/Panels";
 import { Icon } from "../components/Icon";
 import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
@@ -99,6 +99,7 @@ export function MotionWorkspace() {
         </div>
         <aside className="sidepanel"><PanelPin side="right" />
           <CompositionSection />
+          <CameraSection />
           <PropertiesSection />
           <PresetsSection />
           <EaseSection />

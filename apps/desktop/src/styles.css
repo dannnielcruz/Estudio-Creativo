@@ -385,3 +385,4 @@ label.opt { min-height:var(--hit-min); }
 .text-style-bar select { max-width:160px; }
 .text-style-bar .icon-btn.on { background:var(--accent-soft); color:var(--accent-text); }
 [data-testid="text-canvas-input"][contenteditable] span::selection { background:color-mix(in srgb, var(--accent) 35%, transparent); color:transparent; }
+.quick-mask { position:absolute; left:0; top:0; touch-action:none; }

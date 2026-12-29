@@ -31,6 +31,9 @@ import { applyPatch, patchTarget } from "../patchOps";
 import { patternSheet } from "../patterns";
 import { historyPast } from "../historyBrush";
 import { addPoint, cancelPolyLasso, closePolyLasso, dropLastPoint, usePolyLasso } from "../polyLasso";
+import { anchorMagLasso, cancelMagLasso, closeMagLasso, dropMagAnchor, hoverMagLasso, startMagLasso, useMagLasso } from "../magLasso";
+import { useQuickMask } from "../quickMask";
+import { QuickMask } from "./QuickMask";
 import { applyShape, currentMask, lassoSelect, marqueeMask, maskInto, modeFromEvent, quickDab, setMask, wandSelect } from "../selectionOps";
 import { mirrors, perspectiveDirs, pickDir, project, recognizeShape } from "../draw/assist";
 import { useDraw, vanishingPoints } from "../draw/drawStore";
@@ -262,6 +265,22 @@ export function CanvasView() {
       if (usePolyLasso.getState().pts.length && (s.workspace !== prev.workspace || s.wsUi[s.workspace].tool !== "polyLasso" || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelPolyLasso();
     });
     return () => { window.removeEventListener("keydown", h, true); un(); cancelPolyLasso(); };
+  }, []);
+
+  // Lazo magnético: las mismas teclas que el poligonal.
+  const magPath = useMagLasso((x) => x.path), magLive = useMagLasso((x) => x.live), magAnchors = useMagLasso((x) => x.anchors);
+  const quickOn = useQuickMask((q) => !!q.cover);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!useMagLasso.getState().path.length || isTyping(e)) return;
+      if (e.key === "Enter") closeMagLasso(); else if (e.key === "Escape") cancelMagLasso(); else if (e.key === "Backspace" || e.key === "Delete") dropMagAnchor(); else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", h, true);
+    const un = useApp.subscribe((s, prev) => {
+      if (useMagLasso.getState().path.length && (s.workspace !== prev.workspace || s.wsUi[s.workspace].tool !== "magLasso" || s.screen !== "editor" || s.doc?.id !== prev.doc?.id)) cancelMagLasso();
+    });
+    return () => { window.removeEventListener("keydown", h, true); un(); cancelMagLasso(); };
   }, []);
 
   // Enter / Esc para recorte
@@ -572,6 +591,12 @@ export function CanvasView() {
       const first = usePolyLasso.getState().pts[0];
       if (first && usePolyLasso.getState().pts.length > 2 && Math.hypot(p.x - first.x, p.y - first.y) * view.zoom < (e.pointerType === "mouse" ? 8 : 18)) closePolyLasso();
       else addPoint({ x: p.x, y: p.y }, modeFromEvent(e));
+    } else if (tool === "magLasso") {
+      drag.current = null;
+      const { path } = useMagLasso.getState(); const first = path[0];
+      if (!first) { if (canvas.current) startMagLasso(canvas.current, { x: p.x, y: p.y }, modeFromEvent(e)); }
+      else if (path.length > 2 && Math.hypot(p.x - first.x, p.y - first.y) * view.zoom < (e.pointerType === "mouse" ? 8 : 18)) closeMagLasso();
+      else anchorMagLasso({ x: p.x, y: p.y });
     } else if (tool === "quickSelect") {
       const c = canvas.current; if (!c) return;
       const rgba = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
@@ -666,6 +691,7 @@ export function CanvasView() {
 
   const onPointerMove = (e: React.PointerEvent) => {
     const p = toDoc(e); setCursor({ x: Math.round(p.x), y: Math.round(p.y) });
+    if (tool === "magLasso" && !drag.current) hoverMagLasso(p, view.zoom);
     const d = drag.current; if (!d) return;
     const st = useApp.getState();
     if (d.kind === "patch") { d.dx = p.x - d.x0; d.dy = p.y - d.y0; setPatchAt({ dx: d.dx, dy: d.dy }); return; }
@@ -893,6 +919,7 @@ export function CanvasView() {
           if (a && b && Math.hypot(a.x - b.x, a.y - b.y) * view.zoom < 6) dropLastPoint();
           closePolyLasso(); return;
         }
+        if (tool === "magLasso") { closeMagLasso(); return; }
         if (tool !== "move") return;
         const p = toDoc(e); const hit = pickLayer(useApp.getState().doc!, p.x, p.y);
         if (!hit || doc.layers.find((l) => l.id === hit)?.kind !== "text") return;
@@ -905,7 +932,7 @@ export function CanvasView() {
         <div className="checker" />
         <canvas ref={canvas} width={doc.width} height={doc.height} />
         {(s.proofCmyk || doc.colorMode === "cmyk") && <canvas ref={proof} className="proof" data-testid="proof-canvas" />}
-        {s.selMask && !floating && <SelectionShape mask={s.selMask} />}
+        {s.selMask && !floating && !quickOn && <SelectionShape mask={s.selMask} />}
         {patchAt && s.selection && <div className="patch-source" data-testid="patch-source" style={{ left: s.selection.x + patchAt.dx, top: s.selection.y + patchAt.dy, width: s.selection.width, height: s.selection.height }} />}
         <svg className="overlay" width={doc.width} height={doc.height} viewBox={`0 0 ${doc.width} ${doc.height}`} style={{ overflow: "visible" }}>
           {tool === "move" && selectedLayerIds(s).length > 1 && doc.layers.filter((l) => l.id !== s.activeLayerId && selectedLayerIds(s).includes(l.id)).map((l) => { const b = layerBounds(l); return <rect key={l.id} x={b.x} y={b.y} width={b.width} height={b.height} className="bounds" data-testid="bounds-extra" vectorEffect="non-scaling-stroke" />; })}
@@ -927,7 +954,7 @@ export function CanvasView() {
           )}
           {s.showRulers && <GuideLines guides={doc.guides ?? []} zoom={view.zoom} />}
           <SnapOverlay snap={snapper.current?.last ?? null} zoom={view.zoom} />
-          {sel && !s.selMask && !floating && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
+          {sel && !s.selMask && !floating && !quickOn && <rect x={sel.x} y={sel.y} width={sel.width} height={sel.height} className="ants" vectorEffect="non-scaling-stroke" />}
           {cursor && (tool === "brush" || tool === "eraser" || tool === "bgEraser") && (
             <g className="brush-ring" pointerEvents="none" data-testid="brush-ring">
               <circle cx={cursor.x} cy={cursor.y} r={Math.max(1, (tool === "brush" ? s.options.brushSize : s.options.eraserSize) / 2)} vectorEffect="non-scaling-stroke" className="halo" />
@@ -941,6 +968,12 @@ export function CanvasView() {
               <circle cx={poly[0].x} cy={poly[0].y} r={5 / view.zoom} className="bounds" vectorEffect="non-scaling-stroke" />
             </g>
           )}
+          {magPath.length > 0 && (
+            <g data-testid="mag-lasso" pointerEvents="none">
+              <polyline points={[...magPath, ...magLive].map((q) => `${q.x},${q.y}`).join(" ")} className="ants" vectorEffect="non-scaling-stroke" />
+              {magAnchors.map((i) => magPath[i] && <circle key={i} cx={magPath[i].x} cy={magPath[i].y} r={(i ? 3 : 5) / view.zoom} className="bounds" vectorEffect="non-scaling-stroke" />)}
+            </g>
+          )}
           {cursor && tool === "quickSelect" && <circle cx={cursor.x} cy={cursor.y} r={s.options.quickSize / 2} className="ants" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {crop && (
             <g>
@@ -950,6 +983,7 @@ export function CanvasView() {
             </g>
           )}
         </svg>
+        <QuickMask toDoc={toDoc} />
         <FreeTransform zoom={view.zoom} toDoc={toDoc} />
       </div>
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />

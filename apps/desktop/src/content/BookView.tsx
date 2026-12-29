@@ -160,7 +160,7 @@ function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
         <div key={l.id} className="ct-text" data-testid="book-text">
           <label><span>{l.name}</span>
             <StyledTextarea previewId={l.id} rows={3} value={l} aria-label={l.name} onChange={(e) => preview((d) => updateLayer(d, l.id, { text: e.target.value } as never))} onLeave={() => endPreview("Editar texto")}
-              onRuns={(runs) => { endPreview("Editar texto"); commit("Estilo de texto", (d) => updateLayer(d, l.id, { runs } as never)); }} /></label>
+              targetId={l.id} onRuns={(runs, live) => { if (live) preview((d) => updateLayer(d, l.id, { runs } as never)); else { endPreview("Editar texto"); commit("Estilo de texto", (d) => updateLayer(d, l.id, { runs } as never)); } }} onRunsEnd={() => endPreview("Estilo de texto")} /></label>
           <div className="ct-text-tools">
             <select aria-label={`Estilo de ${l.name}`} data-testid="text-style" value={l.styleId ?? ""} onChange={(e) => { const v = e.target.value; commit("Estilo de párrafo", (d) => (v ? applyParagraphStyle(d, [l.id], v) : detachParagraphStyle(d, [l.id]))); }}>
               <option value="">Sin estilo</option>{styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

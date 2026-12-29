@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { NOT_PER_LETTER, toastOnce, textColorTarget, useTextColorTarget } from "../../textColor";
+import { holdTextFocus } from "../../textFocus";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "../TypographyPanel";
 import { useUiText } from "../../uiStore";
 import { patchByRid, uiStyled, styleRange, type TextRun } from "@estudio/document";
@@ -392,10 +394,22 @@ function PaintEditor({ label, paint, onLive, onCommit, kind, linked }: { label: 
 }
 
 function FillSection() {
-  const c = useCtx(); const n = c.cur!.node;
+  const c = useCtx(); const n = c.cur!.node; const id = c.cur!.id;
+  const picked = useTextColorTarget(id);
+  // Con letras seleccionadas, el color va solo a ellas.
+  const toLetters = (p: typeof n.fill, live: boolean) => {
+    const t = textColorTarget(id);
+    if (!t) return false;
+    if (typeof p !== "string") { toastOnce(NOT_PER_LETTER); return true; }
+    t.set(p, live);
+    if (!live) t.end();
+    return true;
+  };
   return (
     <Section title={n.type === "text" ? "Color del texto" : "Relleno"}>
-      <PaintEditor label={n.type === "text" ? "Color" : "Relleno"} kind="fill" paint={n.fill} linked={!!n.styles.fill} onLive={(p) => patchLive({ fill: p })} onCommit={(p) => patchSelection({ fill: p }, "Relleno")} />
+      <div style={{ display: "contents" }} data-text-style={picked ? true : undefined} onMouseDown={picked ? holdTextFocus : undefined}>
+        <PaintEditor label={n.type === "text" ? "Color" : "Relleno"} kind="fill" paint={picked?.color ?? n.fill} linked={!!n.styles.fill} onLive={(p) => { if (!toLetters(p, true)) patchLive({ fill: p }); }} onCommit={(p) => { if (!toLetters(p, false)) patchSelection({ fill: p }, "Relleno"); }} />
+      </div>
     </Section>
   );
 }
@@ -457,7 +471,7 @@ function TextSection() {
   return (
     <Section title="Texto">
       <StyledTextarea key={c.cur!.id} rows={2} value={styled} previewId={c.cur!.id} onSel={setPanelSel} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
-        onRuns={(runs) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] }))} />
+        onRuns={(runs, live) => { if (canvas) canvas.setRuns(runs); else if (live) lv(() => patchLive({ runs: runs ?? [] })); else commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] })); }} />
       <StylePicker kind="text" />
       <div className="opt">Fuente<FontSelect label="Fuente" testId="ui-font" value={n.fontFamily} extra={FONTS} disabled={linked} onChange={(fontFamily) => { canvas?.flush(); patchSelection({ fontFamily }, "Fuente"); }}
         onPreview={(css) => previewText(useUi.getState().sel, css ? { fontFamily: css } : null)} /></div>

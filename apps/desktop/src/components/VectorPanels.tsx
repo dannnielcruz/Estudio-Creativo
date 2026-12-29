@@ -1,4 +1,6 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { NOT_PER_LETTER, textColorTarget, toastOnce, useTextColorTarget } from "../textColor";
+import { holdTextFocus } from "../textFocus";
 import { useTouch } from "../touch/touchStore";
 import { canPinPanels } from "../touch/PanelPin";
 import { NumberInput } from "./NumberInput";
@@ -228,14 +230,22 @@ export function VectorAppearance() {
   const ids = targets.map((l) => l.id);
   const cur = main ?? { fill: v.style.fill, stroke: v.style.stroke, strokeWidth: v.style.strokeWidth, dash: [] as number[], cap: "butt", join: "miter", miterLimit: 4, fillRule: "nonzero", opacity: 1 } as Partial<PathLayer> & Pick<PathLayer, "fill" | "stroke" | "strokeWidth" | "dash" | "cap" | "join" | "miterLimit" | "fillRule" | "opacity">;
 
+  const picked = useTextColorTarget();
   const apply = (patch: Partial<PathLayer>, label: string, live: boolean) => {
+    // Con letras seleccionadas solo cambian ellas: color sólido; lo demás se avisa y no toca el texto.
+    const t = textColorTarget();
+    if (t) {
+      if ("fill" in patch && typeof patch.fill === "string") { t.set(patch.fill, live); if (!live) t.end(); }
+      else toastOnce(NOT_PER_LETTER);
+      return;
+    }
     if ("fill" in patch) v.setStyle({ fill: patch.fill ?? null });
     if ("stroke" in patch) v.setStyle({ stroke: patch.stroke ?? null });
     if ("strokeWidth" in patch) v.setStyle({ strokeWidth: patch.strokeWidth ?? 0 });
     if (!ids.length) return;
     if (live) preview((d) => setPathStyle(d, ids, patch)); else commit(label, (d) => setPathStyle(d, ids, patch));
   };
-  const done = (label: string) => () => { if (ids.length) endPreview(label); };
+  const done = (label: string) => () => { const t = textColorTarget(); if (t) t.end(); else if (ids.length) endPreview(label); };
   // La opacidad vale para cualquier objeto seleccionado (trazados, formas y texto).
   const allSel = doc ? selectedLayers(doc, v.sel) : [];
   const opNow = allSel.length ? allSel[allSel.length - 1].opacity : cur.opacity;
@@ -243,8 +253,10 @@ export function VectorAppearance() {
   if (!doc) return null;
   return (
     <Section title={allSel.length ? "Apariencia" : "Estilo de objetos nuevos"}>
-      <PaintEditor label="Relleno" allowMesh paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
-      <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
+      <div style={{ display: "contents" }} data-text-style onMouseDown={holdTextFocus}>
+        <PaintEditor label="Relleno" allowMesh paint={picked?.color ?? cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
+        <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
+      </div>
       {cur.stroke && (
         <>
           <label className="opt">Grosor<input type="range" min={0} max={60} step={0.5} value={cur.strokeWidth} onChange={(e) => apply({ strokeWidth: +e.target.value }, "Grosor", true)} onPointerUp={done("Grosor")} /><b>{cur.strokeWidth}px</b></label>

@@ -1,4 +1,5 @@
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
+import { textColorTarget, useTextColorTarget } from "../textColor";
 import { useTextEdit } from "../textOps";
 import { StyledTextarea } from "./StyledTextarea";
 import { xferDragEnd } from "../multiwin/xfer";
@@ -288,6 +289,9 @@ export function LayersPanel() {
 export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const patchLayer = useApp((st) => st.patchLayer);
   const shown = useShownText(l)!;
+  const picked = useTextColorTarget(l.id);
+  const paint = (c: string, label: string, live?: boolean) => { const t = textColorTarget(l.id); if (t) t.set(c, live); else patch({ color: c }, label, live); };
+  const paintEnd = () => { const t = textColorTarget(l.id); if (t) t.end(); else endTextPatch(l.id, "Color de texto"); };
   const patch = (p: Partial<typeof l>, label: string, live?: boolean) => patchText(l.id, p, label, live);
   const focusTextTick = useApp((st) => st.focusTextTick);
   const allLayers = useApp((st) => st.doc?.layers);
@@ -311,15 +315,15 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const whole = (p: TextPatch) => typo(p as Partial<typeof l>, "Tipografía");
   const restyle = (style: TextRunStyle) => typo({ runs: styleRange(l, sel.start, sel.end, style) } as Partial<typeof l>, "Estilo de texto");
   return (<>
-        <StyledTextarea ref={ta} rows={3} value={l} onSel={setPanelSel} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
-          onRuns={(runs) => { useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto"); }} />
+        <StyledTextarea ref={ta} rows={3} value={l} onSel={setPanelSel} targetId={l.id} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
+          onRuns={(runs, live) => { if (!live) useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto", live); }} onRunsEnd={() => useApp.getState().endPreview("Estilo de texto")} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
           {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patch({ boxWidth: n } as Partial<typeof l>, "Ancho del cuadro")} /></label> : null}</div>
         <div className="grid2">{num("Tamaño", "fontSize", shown.fontSize, 4)}
-          <div className="opt">Color<ColorControl label="Color del texto" value={shown.color} onChange={(c) => patch({ color: c }, "Color de texto", true)} onCommit={() => endTextPatch(l.id, "Color de texto")} /></div></div>
-        <BrandDots current={shown.color} onPick={(c) => patch({ color: c }, "Color de marca")} />
+          <div className="opt">Color<ColorControl label="Color del texto" value={picked?.color ?? shown.color} onChange={(c) => paint(c, "Color de texto", true)} onCommit={paintEnd} /></div></div>
+        <BrandDots current={picked?.color ?? shown.color} onPick={(c) => paint(c, "Color de marca")} />
         <div className="seg sm" {...keepCaret}>{(["left", "center", "right"] as const).map((a) => <button key={a} className={paragraphValue(l, caret).align === a && paragraphValue(l, caret).justify === "none" ? "on" : ""} onClick={() => applyParagraph(l, caret, { align: a, justify: "none" }, setRuns, whole)}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
           <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patch({ lineHeight: n } as Partial<typeof l>, "Interlineado")} /></label>

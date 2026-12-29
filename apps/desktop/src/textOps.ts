@@ -73,16 +73,21 @@ export function setEditingText(text: string) {
   useApp.getState().preview((d) => updateLayer(d, t.id!, { text }));
 }
 
-/** Da estilo solo a las letras seleccionadas; cada cambio es su propio paso de deshacer. */
-export function styleSelection(patch: TextRunStyle) {
+/** Da estilo solo a las letras seleccionadas; cada cambio es un paso de deshacer (`live` = arrastre en curso). */
+export function styleSelection(patch: TextRunStyle, live = false) {
   const t = useTextEdit.getState(); const st = useApp.getState();
   const l = st.doc?.layers.find((x) => x.id === t.id);
   if (!l || l.kind !== "text" || t.sel.end <= t.sel.start) return;
   const runs = styleRange(l, t.sel.start, t.sel.end, patch);
   st.preview((d) => updateLayer(d, l.id, { runs } as Partial<TextLayer>));
-  if (t.isNew) return;
-  st.endPreview("Estilo de texto");
-  useTextEdit.setState({ original: l.text, originalRuns: JSON.stringify(runs ?? []) });
+  if (!live) endStyleSelection();
+  // Al pasar de uno a varios estilos cambia el cuadro de escritura y pierde el foco.
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { if (useTextEdit.getState().id === l.id && document.activeElement === document.body) focusEditor(t.sel.start, t.sel.end); });
+}
+
+export function endStyleSelection() {
+  const { id } = useTextEdit.getState();
+  if (id) endTextPatch(id, "Estilo de texto");
 }
 
 /**

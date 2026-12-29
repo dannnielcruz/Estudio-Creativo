@@ -117,6 +117,7 @@ button.preset:hover { background:var(--surface3); }
 /* Espacios de trabajo */
 .ws { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; padding:0 var(--gap-island) var(--gap-island); }
 .ws-body { flex:1; min-height:0; display:flex; gap:var(--gap-island); }
+.ws-vector > .workarea { flex:1; min-height:0; display:flex; flex-direction:column; }
 /* Opciones: isla acoplada bajo la barra superior (acciones del espacio). En Foto son contextuales: píldora flotante sobre el lienzo,
    solo cuando la herramienta activa tiene opciones. */
 .optionsbar { flex:none; min-height:var(--optionsbar-h); display:flex; align-items:center; gap:var(--sp-4); margin-bottom:var(--gap-island); padding:var(--sp-1) var(--sp-4); background:var(--glass-t); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border-radius:var(--r-control); box-shadow:var(--island-shadow); overflow-x:auto; scrollbar-width:none; }

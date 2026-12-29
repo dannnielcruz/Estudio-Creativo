@@ -68,10 +68,10 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 ## Cristal de la capa funcional sobre la obra
 
 - **Token único** (`material.css`, `--mat-base` en `tokens.css`): barra superior, barra de menús, menús, barra de opciones, herramientas, paneles y barra de estado. Fondo, lienzo, tarjetas y diálogos siguen mates.
-- **La obra pasa por debajo** en Foto y Vector: el visor no cambia de tamaño (ajuste, coordenadas, reglas y zoom iguales); solo se deja de recortar el dibujo. En Vector el `<canvas>` cubre la ventana.
+- **Espacio de trabajo** (`.workarea`, Foto y Vector): un recuadro opaco que empieza bajo la barra de menús. La obra pasa por debajo de las barras de dentro (opciones, herramientas, paneles, estado) y el borde del recuadro la corta: nunca llega a la barra superior, las pestañas, los menús ni el fondo (`e2e/recorte.spec.ts`). El visor no cambia (ajuste, coordenadas, reglas y zoom iguales); en Vector el `<canvas>` cubre justo el recuadro.
 - **Legibilidad:** opacidad 0.82 en claro y 0.88 en oscuro (menús 0.92 / 0.94); `contrast.mjs` comprueba texto AA con negro, blanco y colores saturados debajo.
 - **Menús:** la barra superior y la de menús pintan su cristal en `::before`; con `backdrop-filter` en la barra, sus menús no verían el lienzo.
-- **Reducir transparencia** (`:root[data-transparency="reduced"]`): superficies opacas y la obra vuelve a su recuadro. Lo activan `prefers-reduced-transparency` (Windows), la preferencia de macOS (`a11y.rs`, porque WebKit no tiene la media query) y Apariencia → «Cristal sobre el lienzo: Opaco».
+- **Reducir transparencia** (`:root[data-transparency="reduced"]`): superficies opacas y la obra vuelve a su visor. Lo activan `prefers-reduced-transparency` (Windows), la preferencia de macOS (`a11y.rs`, porque WebKit no tiene la media query) y Apariencia → «Cristal sobre el lienzo: Opaco».
 - **Fluidez** (`chrome/glassPerf.ts`): en «Automático», tras 2 s de movimiento del lienzo, si el cuadro mediano supera 22 ms (45 por segundo) pasa a opaco al terminar el gesto, lo recuerda en ese equipo y no vuelve solo. «Cristal» lo mantiene siempre. El desenfoque es de 12 px: con 20 px mover el lienzo costaba bastante más.
 
 ## Forma: píldora y radios concéntricos

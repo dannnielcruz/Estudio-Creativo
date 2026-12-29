@@ -452,8 +452,18 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   const type = (text: string) => setDraft((d) => patchStyled(d, { text }));
   const focus = () => {
     if (ref.current) { ref.current.focus(); ref.current.setSelectionRange(sel.start, sel.end); }
-    else rich.current?.focus();
+    else if (rich.current) { rich.current.focus(); selectIn(rich.current, sel.start, sel.end); }
   };
+  // Si el foco se quedó en la barra o en el selector de color, pulsar fuera no produce «blur»: se termina aquí.
+  const finish = useRef(done); finish.current = done;
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (t !== ref.current && !rich.current?.contains(t) && !t.closest("[data-text-style],.color-window,.color-dropper")) finish.current();
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, []);
   const shared = {
     className: "ui-text-editor", "aria-label": "Escribir sobre el lienzo",
     onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null; if (!to?.closest("[data-text-style],.color-window")) done(); },
@@ -471,6 +481,6 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
   </>);
 }
 import { patchByRid, patchStyled, styleRange, uiStyled, type StyledText } from "@estudio/document";
-import { RichTextInput, selectedRange } from "../RichTextInput";
+import { RichTextInput, select as selectIn, selectedRange } from "../RichTextInput";
 import { StyleBar } from "../TextStyleBar";
 import { typing } from "../../shortcuts/keys";

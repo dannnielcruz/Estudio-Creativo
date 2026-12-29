@@ -4,8 +4,9 @@ import { NumberInput } from "./NumberInput";
 import { MIX_NAMES, WET_NAMES, type WetKind } from "../draw/wet";
 import { TEXTURE_NAMES, TIP_NAMES, type BrushTexture, type BrushTip } from "../draw/brushEngine";
 import { FontSelect } from "./FontSelect";
-import { brandOf } from "@estudio/document";
+import { brandOf, type TextLayer } from "@estudio/document";
 import { useApp } from "../store";
+import { keepTextFocus, patchText, useShownText } from "../textOps";
 import { ToolModes } from "./Toolbar";
 import { BrushMenus } from "../draw/BrushMenus";
 import { applyTransform, cancelTransform, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
@@ -17,6 +18,23 @@ const Slider = ({ label, value, min, max, onChange, onDone, unit = "" }: { label
     <b>{value}{unit}</b>
   </label>
 );
+
+/** Tipografía, tamaño, negrita y cursiva. Usarlos no cierra la escritura en el lienzo (`data-text-style`). */
+function TextOptions({ layer }: { layer: TextLayer | null }) {
+  const o = useApp((s) => s.options); const setOptions = useApp((s) => s.setOptions);
+  const shown = useShownText(layer);
+  const set = (patch: Partial<TextLayer>, label: string) => { setOptions(patch as Parameters<typeof setOptions>[0]); if (layer) patchText(layer.id, patch, label); };
+  const bold = shown?.bold ?? o.bold, italic = shown?.italic ?? o.italic;
+  return (
+    <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
+      <FontSelect value={shown?.fontFamily ?? o.fontFamily} onChange={(fontFamily) => set({ fontFamily }, "Tipografía")} testId="opt-font" />
+      <label className="opt">Tamaño <NumberInput min={6} max={800} value={Math.round(shown?.fontSize ?? o.fontSize)} onValue={(fontSize) => set({ fontSize }, "Tamaño de texto")} data-testid="opt-font-size" /></label>
+      <button className={"chip" + (bold ? " on" : "")} aria-pressed={!!bold} data-testid="opt-bold" onClick={() => set({ bold: !bold }, "Negrita")}><b>N</b></button>
+      <button className={"chip" + (italic ? " on" : "")} aria-pressed={!!italic} data-testid="opt-italic" onClick={() => set({ italic: !italic }, "Cursiva")}><i>K</i></button>
+      <span className="hint small">Clic: texto libre · arrastrar: cuadro</span>
+    </div>
+  );
+}
 
 /** Barra de la transformación libre: ancho y alto en píxeles, proporción, giro y aplicar/cancelar. */
 function TransformBar() {
@@ -168,13 +186,7 @@ function OptionsBarInner() {
         </div>
         <Slider label="Opacidad" value={o.brushOpacity} min={1} max={100} unit="%" onChange={(v) => setOptions({ brushOpacity: v })} />
       </>)}
-      {tool === "text" && (<>
-        <FontSelect value={activeText?.fontFamily ?? o.fontFamily} onChange={(f) => { setOptions({ fontFamily: f }); if (activeText) patchLayer(activeText.id, { fontFamily: f } as never, "Tipografía"); }} testId="opt-font" />
-        <label className="opt">Tamaño <NumberInput min={6} max={800} value={activeText?.fontSize ?? o.fontSize} onValue={(fontSize) => { setOptions({ fontSize }); if (activeText) patchLayer(activeText.id, { fontSize } as never, "Tamaño de texto"); }} data-testid="opt-font-size" /></label>
-        <button className={"chip" + ((activeText?.bold ?? o.bold) ? " on" : "")} onClick={() => { const v = !(activeText?.bold ?? o.bold); setOptions({ bold: v }); if (activeText) patchLayer(activeText.id, { bold: v } as never, "Negrita"); }}><b>N</b></button>
-        <button className={"chip" + ((activeText?.italic ?? o.italic) ? " on" : "")} onClick={() => { const v = !(activeText?.italic ?? o.italic); setOptions({ italic: v }); if (activeText) patchLayer(activeText.id, { italic: v } as never, "Cursiva"); }}><i>K</i></button>
-        <span className="hint small">Clic: texto libre · arrastrar: cuadro</span>
-      </>)}
+      {tool === "text" && (<TextOptions layer={activeText} />)}
       {tool === "shape" && (<>
         <div className="seg sm">
           {(["rect", "ellipse", "line"] as const).map((t) => <button key={t} className={o.shapeType === t ? "on" : ""} onClick={() => setOptions({ shapeType: t })}>{t === "rect" ? "Rectángulo" : t === "ellipse" ? "Elipse" : "Línea"}</button>)}

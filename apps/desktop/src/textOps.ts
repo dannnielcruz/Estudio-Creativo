@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, removeLayer, runsAfterPatch, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument } from "@estudio/document";
+import { addLayer, newTextLayer, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
 import { useApp } from "./store";
 import { textMetrics } from "./render";
+import { focusEditor } from "./components/RichTextInput";
 
 /** Edición de texto directamente en el lienzo (Foto y Vector). Una sola capa de texto se edita a la vez. */
 interface TState {
@@ -80,6 +81,49 @@ export function styleSelection(patch: TextRunStyle) {
   if (t.isNew) return;
   st.endPreview("Estilo de texto");
   useTextEdit.setState({ original: l.text, originalRuns: JSON.stringify(runs ?? []) });
+}
+
+/**
+ * Para los controles de texto (barra de opciones y panel), junto con `data-text-style`: el clic en sus botones no saca
+ * el foco de la escritura. WebKit (Mac) además no enfoca los botones, así que no basta con mirar a dónde va el foco.
+ */
+export function keepTextFocus(e: { target: EventTarget; preventDefault(): void }) {
+  if (useTextEdit.getState().id && (e.target as Element).closest("button")) e.preventDefault();
+}
+
+const RUN_STYLE_KEYS = ["color", "fontSize", "bold", "italic", "underline", "fontFamily", "letterSpacing"];
+const partialSel = (sel: { start: number; end: number }, text: string) => sel.end > sel.start && sel.end - sel.start < text.length;
+
+/** Lo que muestran los controles: el estilo de las letras seleccionadas, o el de todo el texto. */
+export function useShownText(l: TextLayer | null): TextLayer | null {
+  const id = useTextEdit((s) => s.id), sel = useTextEdit((s) => s.sel);
+  if (!l || l.id !== id || !partialSel(sel, l.text)) return l;
+  return { ...l, ...rangeStyle(l, sel.start, sel.end) } as TextLayer;
+}
+
+/**
+ * Cambio desde un control de texto. Mientras se escribe en esa capa: a las letras seleccionadas si es parte del texto
+ * y el control lo permite, y si no a toda la capa, sin cerrar la escritura. `live` = arrastre; termina con `endTextPatch`.
+ */
+export function patchText(id: string, patch: Partial<TextLayer>, label: string, live = false) {
+  const t = useTextEdit.getState(); const st = useApp.getState();
+  const l = st.doc?.layers.find((x) => x.id === id);
+  if (t.id !== id || !l || l.kind !== "text") { st.patchLayer(id, patch as Partial<Layer>, label, live); return; }
+  const part = partialSel(t.sel, l.text) && Object.keys(patch).every((k) => RUN_STYLE_KEYS.includes(k));
+  const next = part ? { runs: styleRange(l, t.sel.start, t.sel.end, patch as TextRunStyle) } : patch;
+  st.preview((d) => updateLayer(d, id, next as Partial<TextLayer>));
+  if (!live) endTextPatch(id, label);
+  // Al pasar de uno a varios estilos (o al revés) cambia el cuadro de escritura y pierde el foco.
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { if (useTextEdit.getState().id === id && document.activeElement === document.body) focusEditor(t.sel.start, t.sel.end); });
+}
+
+/** Guarda como paso de deshacer el cambio hecho con `patchText`; en un texto recién creado va en el paso "Texto". */
+export function endTextPatch(id: string, label: string) {
+  const t = useTextEdit.getState(); const st = useApp.getState();
+  if (t.id === id && t.isNew) return;
+  st.endPreview(label);
+  const l = st.doc?.layers.find((x) => x.id === id);
+  if (t.id === id && l?.kind === "text") useTextEdit.setState({ original: l.text, originalRuns: JSON.stringify(l.runs ?? []) });
 }
 
 /** Cierra la edición: un solo paso de historial, y si queda vacío se elimina la capa (salvo `keepEmpty`: se pasó a escribir en el panel). */

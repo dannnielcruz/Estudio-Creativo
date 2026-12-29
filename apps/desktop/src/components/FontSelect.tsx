@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { toAppInter } from "@estudio/document";
 import { useApp } from "../store";
 import { projectToAppInter } from "../interOps";
+import { keepTextFocus, useTextEdit } from "../textOps";
 import { BASE_FONTS, cssFamily, familyLabel, useFonts } from "../fonts";
 import { importFonts, removeImportedFont, useImportedFonts } from "../projectFonts";
 
@@ -34,7 +35,8 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
   const brandFonts = brand ? [...new Set([brand.fonts.heading, brand.fonts.body])] : [];
   const legacyInter = !!doc && toAppInter(doc) !== doc;
   const have = new Set([...BASE_FONTS, ...brandFonts, ...families.map(cssFamily)]);
-  const pick = (css: string) => { setPos(null); trigger.current?.focus(); onChange(css); };
+  // Si se está escribiendo en el lienzo, el foco se queda allí.
+  const pick = (css: string) => { setPos(null); if (!useTextEdit.getState().id) trigger.current?.focus(); onChange(css); };
   const row = (css: string, name: string, key: string) => (
     <button key={key} type="button" role="option" aria-selected={css === value} className={"font-opt" + (needsSample(name) ? " has-sample" : "")} data-font={name} onClick={() => pick(css)}>
       {needsSample(name)
@@ -57,7 +59,7 @@ export function FontSelect({ value, onChange, label = "Tipografía", testId }: {
         <span className="ft-name">{familyLabel(value)}</span><span aria-hidden className="ft-caret">▾</span>
       </button>
       {pos && createPortal(
-        <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating onKeyDown={onKey}
+        <div ref={pop} className="menu-pop font-pop" role="listbox" aria-label={label} data-open="true" data-floating data-text-style onMouseDown={keepTextFocus} onKeyDown={onKey}
           style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", transformOrigin: "top left" }}>
           <button type="button" className="font-import" data-testid="font-import" onClick={() => { setPos(null); void importFonts(); }}>Importar fuente…</button>
           {legacyInter && <button type="button" className="font-import" data-testid="font-app-inter" onClick={() => { setPos(null); projectToAppInter(); }}>Pasar el proyecto a la Inter de la app</button>}

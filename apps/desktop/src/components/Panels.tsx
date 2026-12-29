@@ -10,6 +10,8 @@ import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
 import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
+import { useReveal } from "../chrome/reveal";
+import { emptyNameToast, LayerName, useRename } from "../chrome/rename";
 import { deleteLayers, duplicateLayers, reorderLayers } from "../commands/layerCommands";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
 import { Icon } from "./Icon";
@@ -141,9 +143,12 @@ export function LayersPanel() {
   const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const [gsel, setGsel] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const renaming = useRename((st) => st.id);
   const sel = useApp((st) => selectedLayerIds(st).join(","));
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
+  const picked = useApp((st) => st.layerSel);
+  const folded = doc?.groups?.filter((g) => g.collapsed).map((g) => g.id).join(",");
+  useReveal(flip, activeLayerId, picked, folded);
   if (!doc) return null;
   const active = doc.layers.find((l) => l.id === activeLayerId);
   const list = [...doc.layers].reverse();
@@ -223,7 +228,7 @@ export function LayersPanel() {
           </label>
         </div>
       )}
-      <ul className="layers" ref={flip}>
+      <ul className="layers" ref={flip} data-layer-list>
         {list.length === 0 && <li className="empty">Sin capas. Usa el pincel, el texto o las formas, o importa una imagen.</li>}
         {rows.map((r) => {
           if (r.type === "group") {
@@ -239,18 +244,14 @@ export function LayersPanel() {
                   <Icon name={g.visible ? "eye" : "eyeOff"} size={16} />
                 </button>
                 <span className="kind group"><Icon name="group" size={14} /></span>
-                {renaming === r.id
-                  ? <input className="lname-edit" autoFocus defaultValue={g.name} data-testid="group-rename" onClick={(e) => e.stopPropagation()}
-                      onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== g.name) patchGroup(r.id, { name: v }, "Renombrar grupo"); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
-                  : <span className="lname" data-testid="group-name" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(r.id); }}>{g.name}</span>}
+                <LayerName id={r.id} name={g.name} testId="group-name" inputTestId="group-rename" onRename={(v) => patchGroup(r.id, { name: v }, "Renombrar grupo")} />
                 {(g.opacity < 1 || g.blendMode !== "normal") && <span className="tag" title="El grupo tiene opacidad o mezcla propias">{Math.round(g.opacity * 100)}%</span>}
               </li>
             );
           }
           const l = r.l;
           return (
-          <li key={l.id} data-flip={l.id} className={(selIds.includes(l.id) ? "on " : "") + (dragId === l.id ? "dragging " : "") + (r.indent ? "in-group" : "")} draggable
+          <li key={l.id} data-flip={l.id} data-reveal={l.id} className={(selIds.includes(l.id) ? "on " : "") + (dragId === l.id ? "dragging " : "") + (r.indent ? "in-group" : "")} draggable={renaming !== l.id}
             onDragStart={() => setDragId(l.id)} onDragEnd={(e) => void xferDragEnd(e, selIds.includes(l.id) ? selIds : [l.id])} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, copyOnDrop(e))} onClick={(e) => clickLayer(e, l)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
@@ -258,11 +259,7 @@ export function LayersPanel() {
             {drawing && l.kind === "raster" && !l.adjustsBelow
               ? <LayerThumb l={l} />
               : <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>}
-            {renaming === l.id
-              ? <input className="lname-edit" autoFocus defaultValue={l.name} data-testid="layer-rename" onClick={(e) => e.stopPropagation()}
-                  onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== l.name) patchLayer(l.id, { name: v }, "Renombrar capa"); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); setRenaming(null); } }} />
-              : <span className="lname" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(l.id); }}>{l.name}</span>}
+            <LayerName id={l.id} name={l.name} onRename={(v) => patchLayer(l.id, { name: v }, "Renombrar capa")} />
             {l.kind === "raster" && l.adjustments && <span className="tag" title="Tiene ajustes de Revelado">Revelado</span>}
             {l.clip && <span className="tag" title="Recortada a la capa inferior">Recorte</span>}
             {l.alphaLock && <span className="tag" title="Píxeles transparentes bloqueados">Alfa</span>}
@@ -336,7 +333,13 @@ export function PropertiesPanel() {
   );
   return (<>
     <Section title="Propiedades">
-      <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
+      <input className="layer-name" key={l.id} value={l.name} onFocus={(e) => { e.currentTarget.dataset.was = l.name; }}
+        onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)}
+        onBlur={(e) => {
+          const was = e.currentTarget.dataset.was ?? "";
+          if (!l.name.trim() && was) { patchLayer(l.id, { name: was }, "Renombrar capa", true); emptyNameToast(was); }
+          useApp.getState().endPreview("Renombrar capa");
+        }} aria-label="Nombre de la capa" />
       <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
       {l.kind === "text" && <TextControls l={l} />}
       {l.kind === "shape" && (<>

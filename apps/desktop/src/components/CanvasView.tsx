@@ -548,7 +548,7 @@ export function CanvasView() {
             if (cur.includes(hit)) { dropOnClick = group; useApp.setState({ activeLayerId: hit }); }
             else st.setLayerSel([...cur.filter((x) => !group.includes(x)), ...group.filter((x) => x !== hit), hit]);
           } else if (!cur.includes(hit)) st.setActive(hit);
-          else useApp.setState({ activeLayerId: hit });
+          else useApp.setState({ activeLayerId: hit, layerSel: [...cur] });
         } else if (o.autoSelect || mod || additive) {
           // Arrastrar desde un hueco dibuja un recuadro que elige las capas que toca.
           drag.current = { kind: "layerbox", x0: p.x, y0: p.y, base: additive ? selectedLayerIds(st) : [], moved: false };

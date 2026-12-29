@@ -12,6 +12,8 @@ import {
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
+import { useReveal } from "../chrome/reveal";
+import { LayerName, useRename } from "../chrome/rename";
 import { useVector } from "../vectorStore";
 import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
@@ -29,6 +31,8 @@ export function VectorLayers() {
   const sel = useVector((s) => s.sel);
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
   const dragId = useRef<string | null>(null);
+  useReveal(flip, sel.at(-1), sel);
+  const renaming = useRename((s) => s.id);
   if (!doc) return null;
   const list = [...doc.layers].reverse();
   const click = (e: React.MouseEvent, id: string) => {
@@ -51,17 +55,17 @@ export function VectorLayers() {
       <button className="icon-btn sm" disabled={!has} onClick={() => duplicateSelection()} title="Duplicar (Ctrl/⌘+J)"><Icon name="copy" size={15} /></button>
       <button className="icon-btn sm" disabled={!has} onClick={deleteSelection} title="Eliminar"><Icon name="trash" size={15} /></button>
     </>}>
-      <ul className="layers" data-testid="vector-layers" ref={flip}>
+      <ul className="layers" data-testid="vector-layers" ref={flip} data-layer-list>
         {list.length === 0 && <li className="empty">Aún no hay objetos. Dibuja con la pluma (P) o con una forma (U), o importa un SVG.</li>}
         {list.map((l) => (
-          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable
+          <li key={l.id} data-flip={l.id} data-reveal={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable={renaming !== l.id}
             onDragStart={() => { dragId.current = l.id; }} onDragEnd={(e) => void xferDragEnd(e, sel.includes(l.id) ? sel : [l.id])} onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { const from = dragId.current; dragId.current = null; if (from) { dropLayer(from, l.id, copyOnDrop(e)); bounceRow(from); } }}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>
             <span className={"kind " + l.kind}>{KIND_GLYPH[l.kind]}</span>
-            <span className="lname">{l.name}</span>
+            <LayerName id={l.id} name={l.name} onRename={(v) => patchLayer(l.id, { name: v }, "Renombrar capa")} />
             {l.kind === "path" && l.symbol ? <span className="tag" title="Instancia de un símbolo">símbolo</span> : l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
             <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear"); }}>
               <Icon name="lock" size={14} />

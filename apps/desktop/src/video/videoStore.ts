@@ -167,7 +167,10 @@ export const endPatch = (label: string) => { app().endPreview(label); setTimeout
 export function patchTitle(id: string, patch: Partial<TitleStyle>, live = false) {
   const f = findClip(video(), id); if (!f?.clip.title) return;
   const title = { ...f.clip.title, ...patch };
-  patchClip(id, { title, name: patch.text !== undefined ? (title.text.split("\n")[0].slice(0, 28) || "Título") : f.clip.name }, live, "Editar título");
+  // El nombre sigue al texto solo mientras nadie lo haya cambiado a mano.
+  const auto = (text: string) => text.split("\n")[0].slice(0, 28) || "Título";
+  const follows = patch.text !== undefined && (f.clip.name === auto(f.clip.title.text) || f.clip.name === "Título");
+  patchClip(id, { title, name: follows ? auto(title.text) : f.clip.name }, live, "Editar título");
 }
 
 export function addTitle(style: Partial<TitleStyle> = {}, over: Partial<VClip> = {}, text = "Tu título") {

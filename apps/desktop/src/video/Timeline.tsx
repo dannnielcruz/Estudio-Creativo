@@ -1,3 +1,4 @@
+import { LayerName, useRename } from "../chrome/rename";
 import { ModBar } from "../touch/ModBar";
 import { sideways, wheelDelta, zoomFactor } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
@@ -11,7 +12,7 @@ import {
 import type { TimelineMarker } from "@estudio/document";
 import { useApp } from "../store";
 import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore";
-import {
+import { patchClip,
   addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
@@ -49,23 +50,24 @@ interface ClipProps { clip: VClip; track: VTrack; project: VideoProject; pps: nu
   onDown(e: React.PointerEvent, mode: "move" | "start" | "end"): void }
 
 function ClipView({ clip, track, project, pps, selected, razor, onDown }: ClipProps) {
+  const renaming = useRename((s) => s.id === clip.id);
   const m = clip.mediaId ? project.media[clip.mediaId] : undefined;
   const left = clip.start * pps, width = Math.max(4, clip.duration * pps);
   const h = rowH(track) - 8;
   const missing = clip.kind === "media" && !!m && !hasMedia(m.id);
   const isAudio = m?.kind === "audio";
-  const cls = ["clip", clip.kind === "title" ? "title" : isAudio ? "audio" : "video", selected ? "sel" : "", razor ? "razor" : "", missing ? "missing" : "", clip.transition ? "has-tr" : ""].join(" ");
+  const cls = ["clip", clip.kind === "title" ? "title" : isAudio ? "audio" : "video", selected ? "sel" : "", razor ? "razor" : "", missing ? "missing" : "", clip.transition ? "has-tr" : "", renaming ? "renaming" : ""].join(" ");
   const style: React.CSSProperties = { left, width };
   if (m?.thumb && !isAudio) style.backgroundImage = `url(${m.thumb})`;
   return (
     <div className={cls} style={style} data-clip={clip.id} data-testid="clip" title={`${clip.name} · ${formatDuration(clip.duration)}`}
-      onPointerDown={(e) => onDown(e, "move")}>
+      onPointerDown={(e) => onDown(e, "move")} onDoubleClick={() => { if (!razor && !track.locked) useRename.getState().start(clip.id); }}>
       {m && (m.kind === "audio" || m.hasAudio) && width > 8 && <Wave mediaId={m.id} from={clip.in} duration={clip.duration} width={width} height={m.kind === "audio" ? h : Math.round(h * 0.38)} />}
       {clip.transition && <div className="clip-tr" style={{ width: clip.transition.duration * pps }} title="Transición"><Icon name={clip.transition.type === "wipe" || clip.transition.type === "slide" ? clip.transition.type : "dissolve"} size={12} /></div>}
       {clip.fadeIn > 0 && <svg className="clip-fade in" width={clip.fadeIn * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 0,10" /></svg>}
       {clip.fadeOut > 0 && <svg className="clip-fade out" width={clip.fadeOut * pps} height={h} preserveAspectRatio="none" viewBox="0 0 10 10"><polygon points="0,0 10,0 10,10" /></svg>}
       {clipBeatTimes(clip).map((t) => <i key={t} className="clip-beat" style={{ left: (t - clip.start) * pps }} />)}
-      <div className="clip-label"><span>{clip.name}</span>{missing && <b> · falta el archivo</b>}</div>
+      <div className="clip-label"><LayerName className="clip-name" id={clip.id} name={clip.name} onRename={(v) => patchClip(clip.id, { name: v }, false, "Renombrar clip")} />{missing && <b> · falta el archivo</b>}</div>
       <i className="handle l" onPointerDown={(e) => { e.stopPropagation(); onDown(e, "start"); }} />
       <i className="handle r" onPointerDown={(e) => { e.stopPropagation(); onDown(e, "end"); }} />
     </div>

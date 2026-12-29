@@ -1,6 +1,8 @@
 import { useFlip } from "../../chrome/flip";
 import { copyOnDrop } from "../../dragMods";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useReveal } from "../../chrome/reveal";
+import { LayerName, useRename } from "../../chrome/rename";
 import {
   addColorStyle, addEffectStyle, addMode, addPage, colorIn, removeMode, renameMode, setActiveMode, setColorInMode, tokensCss, addTextStyle, brandPalette, HARMONY_LABELS, instancesOf, instantiate, removePage, removeStyle, renamePage, syncBrandStyles,
   updateColorStyle, nodesUsingStyle, renameComponent, ensureLibraryId, buildLibrary, parseLibrary, importLibrary, type Harmony, type LNode, type UiNode, type UiData,
@@ -54,8 +56,29 @@ function LayersTree() {
   const layouts = layoutPage(ui, pageId!);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const dragRid = useRef<string | null>(null);
+  const tree = useRef<HTMLUListElement>(null);
+  const last = sel.at(-1);
+  // Elegido en el lienzo: se despliegan sus contenedores para que la fila exista.
+  useEffect(() => {
+    if (!last) return;
+    const path = (nodes: LNode[]): string[] | null => {
+      for (const n of nodes) { if (n.id === last) return []; const p = path(n.children); if (p) return [n.id, ...p]; }
+      return null;
+    };
+    const up = path(layoutPage(ui, pageId!)) ?? [];
+    setClosed((c) => (up.some((id) => c.has(id)) ? new Set([...c].filter((id) => !up.includes(id))) : c));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
+  useReveal(tree, last, sel, closed);
   const toggle = (id: string) => setClosed((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const click = (e: React.MouseEvent, id: string) => { const s = useUi.getState().sel; useUi.getState().setSel(e.shiftKey || e.metaKey || e.ctrlKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]); };
+  const renaming = useRename((s) => s.id);
+  // El nombre del componente principal viaja con su capa raíz, como se ve en Recursos.
+  const rename = (id: string, name: string) => commitUi("Renombrar capa", (u) => {
+    const node = u.nodes[id];
+    const next = { ...u, nodes: { ...u.nodes, [id]: { ...node, name } } };
+    return node.componentId ? renameComponent(next, node.componentId, name) : next;
+  });
   const flag = (id: string, key: "visible" | "locked", label: string) => commitUi(label, (u) => ({ ...u, nodes: { ...u.nodes, [id]: { ...u.nodes[id], [key]: !u.nodes[id][key] } } }));
   // Fila de un nodo real; los hijos internos de instancias salen del layout (solo lectura).
   const row = (id: string, depth: number, inst?: LNode): React.ReactNode => {
@@ -66,11 +89,11 @@ function LayersTree() {
     return (
       <li key={rid} className="tree-item">
         <div className={"tree-row" + (sel.includes(rid) ? " on" : "") + (n.componentId || n.instanceOf ? " comp" : "") + (!n.visible ? " dim" : "")} style={{ paddingLeft: 6 + depth * 14 }} onClick={(e) => click(e, rid)}
-          draggable={!!real} onDragStart={() => { dragRid.current = rid; }} onDragOver={(e) => { if (real && dragRid.current) e.preventDefault(); }}
+          draggable={!!real && renaming !== rid} onDragStart={() => { dragRid.current = rid; }} onDragOver={(e) => { if (real && dragRid.current) e.preventDefault(); }}
           onDrop={(e) => { const from = dragRid.current; dragRid.current = null; if (real && from) dropNode(from, rid, copyOnDrop(e)); }}
-          onMouseEnter={() => useUi.getState().setHover(rid)} onMouseLeave={() => useUi.getState().setHover(null)} data-layer={rid}>
+          onMouseEnter={() => useUi.getState().setHover(rid)} onMouseLeave={() => useUi.getState().setHover(null)} data-layer={rid} data-reveal={rid}>
           <button className={"tw" + (kids.length ? "" : " empty")} aria-label={closed.has(rid) ? "Desplegar" : "Plegar"} aria-hidden={!kids.length || undefined} tabIndex={kids.length ? undefined : -1} onClick={(e) => { e.stopPropagation(); toggle(rid); }}><span style={{ transform: closed.has(rid) ? "none" : "rotate(90deg)", display: "inline-flex" }}><UiIcon name="chevron" size={12} /></span></button>
-          <UiIcon name={icon} size={14} /><span className="lname">{n.name}</span>
+          <UiIcon name={icon} size={14} />{real ? <LayerName id={rid} name={n.name} onRename={(v) => rename(rid, v)} /> : <span className="lname">{n.name}</span>}
           {real && <>
             <button className={"icon-btn sm" + (n.visible ? " hide-until-hover" : " lit")} title={n.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); flag(id, "visible", "Visibilidad"); }}><UiIcon name={n.visible ? "eyeOn" : "eyeOff"} size={13} /></button>
             <button className={"icon-btn sm" + (n.locked ? " lit" : " hide-until-hover")} title={n.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); flag(id, "locked", "Bloquear"); }}><UiIcon name={n.locked ? "lock" : "unlock"} size={13} /></button></>}
@@ -82,7 +105,7 @@ function LayersTree() {
   const page = ui.pages.find((p) => p.id === pageId) ?? ui.pages[0];
   return (
     <Section title="Capas">
-      <ul className="tree" data-testid="ui-layers">
+      <ul className="tree" data-testid="ui-layers" ref={tree} data-layer-list>
         {page.roots.length === 0 && <li className="empty">Sin elementos en esta página.</li>}
         {[...page.roots].reverse().map((r) => row(r, 0))}
       </ul>
@@ -114,7 +137,6 @@ function ComponentsList() {
           </li>
         ))}
       </ul>
-      {void renameComponent}
       <LibraryActions />
     </Section>
   );

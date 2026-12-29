@@ -48,6 +48,7 @@ export * from "./keyframes";
 export * from "./project/check";
 export * from "./project/limits";
 export * from "./project/package";
+export * from "./project/fonts";
 export * from "./project/open";
 export * from "./project/relink";
 export { base64ToBytes, bytesToDataUrl, dataUrlToBytes } from "./project/base64";

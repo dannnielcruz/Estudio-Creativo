@@ -6,6 +6,8 @@ import { createCanvas } from "../../render";
 import { useApp } from "../../store";
 import { useDraw } from "../../draw/drawStore";
 import { useTimelapse } from "../../draw/timelapse";
+import { useImportedBrushes } from "../../draw/abrBrushes";
+import { useTransform } from "../../transformOps";
 import { paper, practice, review, t } from "./dibujoBase";
 
 /** El modo Dibujo: pinceles, capas, simetría, perspectiva, corrección de formas, relleno con referencia y video. */
@@ -15,9 +17,14 @@ const brush = () => {
   return JSON.stringify([o.brushTip, o.brushSize, o.brushHardness, o.brushSpacing, o.brushTexture, o.brushPressureOpacity]);
 };
 let brushBefore = "";
+let mixBefore = 0;
+let importedBefore = 0;
 /** Cada lección empieza sin ayudas puestas, para que el paso de activarlas signifique algo. */
 const reset = () => {
+  if (useApp.getState().options.brushWet !== "none") useApp.getState().setOptions({ brushWet: "none" });
   brushBefore = brush();
+  mixBefore = useApp.getState().options.brushMix;
+  importedBefore = useImportedBrushes.getState().brushes.length;
   useDraw.getState().set({ symmetry: "off", perspective: "off", vps: null, shapeAssist: true });
 };
 
@@ -77,6 +84,21 @@ const inkAndColor = (doc: StudioDocument): StudioDocument => {
   const out = withPicture(doc, "Líneas", c);
   return addLayer(out, newRasterLayer(out, "Color", null, { width: doc.width, height: doc.height }), null);
 };
+
+/** Dos figuras pintadas en la capa «Dibujo», para seleccionar una y moverla sola. */
+const twoShapes = (doc: StudioDocument): StudioDocument => {
+  const c = createCanvas(doc.width, doc.height);
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#e8743b";
+  x.beginPath();
+  x.arc(doc.width * 0.3, doc.height * 0.5, doc.height * 0.17, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = "#2f7fd1";
+  x.fillRect(doc.width * 0.6, doc.height * 0.33, doc.height * 0.34, doc.height * 0.34);
+  return withPicture(doc, "Dibujo", c);
+};
+
+const pintura = (testid: string) => `[data-testid="${testid}"] | [data-testid="draw-group-Pintura"] | ${el("draw-settings", "draw-brush")}`;
 
 export const dibujoModo: Course = {
   id: "dibujo-modo",
@@ -247,6 +269,115 @@ export const dibujoModo: Course = {
       ],
       ["Línea de referencia y color en capas distintas.", "Bloquea lo pintado para sombrear limpio."],
       inkAndColor,
+    ),
+    lesson(
+      "dm-humedos",
+      "Acuarela y óleo",
+      9,
+      "Pintar con agua y con pasta, y mezclar colores en el lienzo.",
+      t("La pintura se mueve", [
+        "La acuarela se extiende y se funde con lo que sigue húmedo; el borde queda más oscuro. La humedad dura unos segundos.",
+        "El óleo arrastra y mezcla la pintura que hay en la misma capa, no la de las capas de abajo.",
+        "«Agua» y «Mezcla» deciden cuánto se mueve. Si el equipo no alcanza, la app usa una versión más ligera y avisa.",
+      ]),
+      [
+        {
+          id: "water",
+          say: "Toca el número de tamaño y elige «Acuarela», en «Pintura».",
+          hint: "Cápsula → número de tamaño → «Pintura» → «Acuarela».",
+          target: pintura("draw-preset-acuarela-viva"),
+          done: (c) => c.app.options.brushWet === "water",
+        },
+        trace("wash", "Pinta una mancha con dos trazos.", 2, "Trazos amplios; deja que se toquen."),
+        trace("blend", "Cambia de color y pinta encima antes de que se seque.", 2, "El color se elige en la cápsula. Empieza dentro de la mancha y sal hacia fuera."),
+        {
+          id: "oil",
+          say: "Ahora elige «Óleo».",
+          hint: "Número de tamaño → «Pintura» → «Óleo».",
+          target: pintura("draw-preset-oleo-vivo"),
+          done: (c) => c.app.options.brushWet === "oil",
+        },
+        trace("drag", "Arrastra la pintura con dos trazos que crucen la mancha.", 2, "Empieza sobre un color y termina sobre otro."),
+        {
+          id: "mix",
+          say: "Cambia «Mezcla» y prueba la diferencia.",
+          hint: "En los ajustes del pincel, mueve «Mezcla»: poco deposita color, mucho lo arrastra.",
+          target: `[data-slider="Mezcla"] | ${el("draw-settings", "draw-brush")}`,
+          done: (c) => c.app.options.brushMix !== mixBefore,
+        },
+      ],
+      ["Acuarela de claro a oscuro.", "Óleo para mezclar en el lienzo.", "Pinta en una capa aparte del dibujo de línea."],
+    ),
+    lesson(
+      "dm-importar",
+      "Importar desde Photoshop (.abr)",
+      5,
+      "Importar un archivo .abr y saber qué cambia al hacerlo.",
+      t("Tus pinceles, en este equipo", [
+        "Los archivos .abr de Photoshop se importan a la biblioteca, en el grupo «Importados».",
+        "Se guardan en este equipo, no dentro del proyecto. Lo pintado sí viaja con el proyecto.",
+        "No todo se puede reproducir: al importar, la app dice qué no queda igual.",
+      ]),
+      [
+        {
+          id: "import",
+          say: "En los ajustes del pincel, abre «Importados» e importa un archivo .abr tuyo. Si no tienes uno, toca «Ya lo hice».",
+          hint: "Número de tamaño → «Importados» → «Importar pinceles de Photoshop (.abr)».",
+          target: `[data-testid="draw-import-abr"] | [data-testid="draw-group-Importados"] | ${el("draw-settings", "draw-brush")}`,
+          done: () => useImportedBrushes.getState().brushes.length > importedBefore,
+        },
+        trace("try", "Elige uno y haz tres trazos para conocerlo.", 3, "Prueba con poca y mucha presión."),
+        review("¿el pincel se parece a como lo usabas?; guarda los que sirvan con la estrella, en «Favoritos»."),
+      ],
+      ["Lee el aviso de lo que no queda igual.", "Guarda en Favoritos solo los que uses."],
+    ),
+    lesson(
+      "dm-seleccion",
+      "Mover y transformar solo una parte",
+      7,
+      "Seleccionar una figura y moverla, agrandarla o girarla sin tocar lo demás.",
+      t("Primero eliges, después transformas", [
+        "Corregir proporciones es parte de dibujar: no hace falta borrar y repetir.",
+        "Con algo seleccionado, «Transformar» actúa solo sobre eso. Sin selección, sobre toda la capa.",
+        "Agrandar mucho una parte pintada la suaviza: mejor corregir pronto y en pequeño.",
+      ]),
+      [
+        {
+          id: "tool",
+          say: "Abre «Selección y mover» y elige «Lazo».",
+          hint: "Botón de selección de la cápsula → «Lazo».",
+          target: el("draw-lasso", "draw-select"),
+          done: (c) => c.tool === "lasso",
+        },
+        {
+          id: "select",
+          say: "Rodea el círculo naranja.",
+          hint: "Traza alrededor sin tocar el cuadrado azul.",
+          done: (c) => !!(c.app.selection || c.app.selMask),
+        },
+        {
+          id: "start",
+          say: "Vuelve a abrir la selección y toca «Transformar lo seleccionado».",
+          hint: "Botón de selección de la cápsula → «Transformar lo seleccionado».",
+          target: el("draw-transform", "draw-select"),
+          done: () => useTransform.getState().active,
+        },
+        {
+          id: "apply",
+          say: "Muévelo o cambia su tamaño y toca «Aplicar».",
+          hint: "Arrastra dentro del marco para mover y desde las esquinas para el tamaño.",
+          target: '[data-testid="draw-tf-apply"] | [data-testid="draw-select"]',
+          done: (c) => c.app.histLabels.slice(c.baseHist + 1, c.app.histIndex + 1).includes("Transformar selección"),
+        },
+        {
+          id: "clear",
+          say: "Quita la selección.",
+          hint: "Botón de selección de la cápsula → «Quitar selección».",
+          done: (c) => !c.app.selection && !c.app.selMask,
+        },
+      ],
+      ["Lazo para formas libres, rectángulo para bloques.", "Corrige proporciones antes de entintar."],
+      twoShapes,
     ),
   ],
 };

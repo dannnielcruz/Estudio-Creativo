@@ -1,3 +1,4 @@
+import { APP_INTER } from "@estudio/document";
 import { readPsd, type Layer as PsdLayer } from "ag-psd";
 import { addAsset, addLayer, createDocument, createGroup, newAsset, newRasterLayer, newTextLayer, updateGroup, type BlendMode, type StudioDocument } from "@estudio/document";
 import { createCanvas, setBitmap } from "./render";
@@ -53,7 +54,7 @@ export function psdToDocument(buf: ArrayBuffer, name: string, base: StudioDocume
         const align = t.paragraphStyle?.justification;
         doc = addLayer(doc, newTextLayer({
           ...common, text: t.text.replace(/\r/g, "\n").replace(/\n$/, ""), fontSize: Math.max(4, Math.round(style.fontSize! * k)),
-          fontFamily: fname ? `'${fname.replace(/-(Bold|Italic|Regular|BoldItalic).*$/i, "").replace(/'/g, "")}', sans-serif` : "Inter, system-ui, sans-serif",
+          fontFamily: fname ? `'${fname.replace(/-(Bold|Italic|Regular|BoldItalic).*$/i, "").replace(/'/g, "")}', sans-serif` : APP_INTER,
           bold: /bold/i.test(fname) || !!style.fauxBold, italic: /italic|oblique/i.test(fname) || !!style.fauxItalic,
           color: psdColor(style.fillColor), align: align === "center" ? "center" : align === "right" ? "right" : "left",
         }));

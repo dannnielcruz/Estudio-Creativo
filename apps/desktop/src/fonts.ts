@@ -1,3 +1,4 @@
+import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import { create } from "zustand";
 import { runningInTauri } from "./platform";
 
@@ -14,7 +15,7 @@ const CANDIDATES = [
 ];
 
 /** Genéricas del navegador que siempre existen. */
-export const BASE_FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif"];
+export const BASE_FONTS = [APP_INTER, "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif"];
 
 /** `true` si la tipografía está instalada: su ancho difiere del de una genérica de respaldo. */
 export function fontInstalled(name: string, ctx: CanvasRenderingContext2D): boolean {
@@ -66,4 +67,4 @@ export const useFonts = create<FontState>((set, get) => ({
 /** Valor CSS de una familia (con comillas y respaldo). */
 export const cssFamily = (name: string) => (/[,]/.test(name) ? name : `'${name.replace(/'/g, "")}', sans-serif`);
 /** Nombre corto para mostrar de un valor CSS. */
-export const familyLabel = (css: string) => css.split(",")[0].replace(/['"]/g, "").trim();
+export const familyLabel = (css: string) => (css === SYSTEM_INTER ? "Inter (del equipo)" : css.split(",")[0].replace(/['"]/g, "").replace("Inter Variable", "Inter").trim());

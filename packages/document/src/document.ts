@@ -1,3 +1,4 @@
+import { APP_INTER } from "./interfont";
 import { uid } from "./ids";
 import { runsAfterPatch } from "./textruns";
 import { defaultTracks } from "./video";
@@ -52,7 +53,7 @@ export function newTextLayer(p: Partial<TextLayer> & { x: number; y: number }): 
   return {
     id: uid("layer"), kind: "text", name: "Texto", visible: true, locked: false,
     opacity: 1, blendMode: "normal",
-    text: "Texto", fontFamily: "Inter, system-ui, sans-serif", fontSize: 64,
+    text: "Texto", fontFamily: APP_INTER, fontSize: 64,
     bold: false, italic: false, color: "#111111", align: "left",
     ...p,
   };

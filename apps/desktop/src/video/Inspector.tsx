@@ -1,3 +1,4 @@
+import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import { useEffect, useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import { fxChains } from "./audioFx";
@@ -16,7 +17,7 @@ import { ColorControl } from "../color";
 import { BeatSection, CaptionSection, MotionSection, ZoomSection } from "./ReelPanels";
 import { TRANSITIONS } from "./transitions";
 
-const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
+const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
 const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
 
 /** Control animable: cronómetro activa la animación; el rombo agrega/quita un fotograma en el cabezal. */

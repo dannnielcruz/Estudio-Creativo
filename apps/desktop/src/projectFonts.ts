@@ -184,5 +184,5 @@ export async function fontsForSave(doc: StudioDocument): Promise<{ fonts: Projec
 export function missingFonts(doc: StudioDocument): string[] {
   const names = new Set(fontsUsed(doc).map((f) => f.family));
   // Inter viene con la app.
-  return [...names].filter((n) => n !== "Inter" && !fromProject(n) && !installedHere(n));
+  return [...names].filter((n) => n !== "Inter" && n !== "Inter Variable" && !fromProject(n) && !installedHere(n));
 }

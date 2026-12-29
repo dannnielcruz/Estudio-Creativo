@@ -24,7 +24,9 @@ async function loadStored(family: string, bold: boolean, italic: boolean): Promi
   catch { return null; }
 }
 
-async function loadInstalled(family: string, bold: boolean, italic: boolean): Promise<TTFont | null> {
+async function loadInstalled(name: string, bold: boolean, italic: boolean): Promise<TTFont | null> {
+  // La Inter de la app no se puede incrustar desde su archivo web: sirve la del equipo, si la tiene.
+  const family = name === "Inter Variable" ? "Inter" : name;
   try {
     if (runningInTauri()) {
       const { invoke } = await import("@tauri-apps/api/core");

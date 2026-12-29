@@ -1,3 +1,4 @@
+import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import {
   addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
   addLayoutGrid, addVariant, alignNodes, applyStyle, defaultAutoLayout, DEVICES, DEVICE_KIND_LABEL, deviceById, detachInstance, hasOverride, instancesOf, overrideCount,
@@ -412,7 +413,7 @@ function EffectsSection() {
 
 // ---------- Texto ----------
 
-const FONTS = ["Inter, system-ui, sans-serif", "Georgia, serif", "ui-monospace, Menlo, Consolas, monospace", "'Helvetica Neue', Arial, sans-serif", "'Trebuchet MS', sans-serif"];
+const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "ui-monospace, Menlo, Consolas, monospace", "'Helvetica Neue', Arial, sans-serif", "'Trebuchet MS', sans-serif"];
 const FONT_NAMES: Record<string, string> = { [FONTS[0]]: "Inter / Sistema", [FONTS[1]]: "Georgia (serif)", [FONTS[2]]: "Monoespaciada", [FONTS[3]]: "Helvetica", [FONTS[4]]: "Trebuchet" };
 
 function TextSection() {

@@ -1,5 +1,6 @@
 import { GRID_MAX } from "../meshgrid";
 import { ENVELOPE_PRESETS } from "../envelope";
+import { sanitizeGenerator } from "../generative";
 import { normalizeSetup } from "../setup";
 import { MAX_RUNS } from "../textruns";
 import { normalizeVoiceData } from "../voice/project";
@@ -290,6 +291,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         miterLimit: num(l, "miterLimit", path, 4, 0, 1000), fillRule: oneOf(l, "fillRule", path, ["nonzero", "evenodd"] as const, "nonzero"),
         ...(isRec(l.brush) ? { brush: readBrush(l.brush, `${path}.brush`) } : {}),
         ...(isRec(l.envelope) ? { envelope: readEnvelope(l.envelope, `${path}.envelope`) } : {}),
+        ...(sanitizeGenerator(l.generator) ? { generator: sanitizeGenerator(l.generator) } : {}),
         ...(isRec(l.live) ? { live: { sources: arr(l.live.sources, `${path}.live.sources`, 500).map((x) => (typeof x === "string" && x.length <= 200 ? x : bad(`${path}.live.sources`, "no es válido"))), seed: { x: num(rec(l.live.seed, `${path}.live.seed`), "x", `${path}.live.seed`), y: num(rec(l.live.seed, `${path}.live.seed`), "y", `${path}.live.seed`) }, sig: str(l.live, "sig", `${path}.live`, "", 200) } } : {}),
         ...(isRec(l.symbol) && typeof l.symbol.id === "string" && l.symbol.id && l.symbol.id.length <= 200 ? { symbol: { id: l.symbol.id, w: num(l.symbol, "w", `${path}.symbol`, 0, 0, 1e7), h: num(l.symbol, "h", `${path}.symbol`, 0, 0, 1e7) } } : {}) };
     }

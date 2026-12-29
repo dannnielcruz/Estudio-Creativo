@@ -8,6 +8,7 @@ import { goSpace } from "./general";
 import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importEpsFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
+import { addGenerator } from "../../components/GeneratorSection";
 import { useContent } from "../../content/contentStore";
 import { exportHtml } from "../../uiActions";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
@@ -42,6 +43,7 @@ defineCommands(<Command[]>[
   { id: "video.congelar", title: "Congelar fotograma", hint: "Detiene la imagen 2 s en el cabezal", ...vid, shortcut: "F", keywords: "freeze frame congelar fotograma pausa imagen fija detener still", run: () => { goSpace("video"); void freezeAtPlayhead(); } },
   { id: "video.secuencia", title: "Secuencia anidada", hint: "Agrupa clips y edítalos como uno solo", ...vid, keywords: "nest nested sequence secuencia anidada agrupar clips composicion precomposicion precompose precomp subsecuencia compuesta", run: () => { goSpace("video"); nestSelected(); } },
   { id: "video.salir-secuencia", title: "Salir de la secuencia", hint: "Vuelve a la línea de tiempo anterior", ...vid, keywords: "salir cerrar volver secuencia anidada linea de tiempo principal", run: () => { goSpace("video"); leaveSequence(); } },
+  { id: "motion.forma-generativa", title: "Forma generativa", hint: "Rosa, espirógrafo, espiral, rayos, ondas, anillos o girasol", space: "motion", needsDoc: true, group: "Capa", keywords: "generative shapes formas generativas patrones matematicos espirografo mandala rosa polar espiral rayos sunburst ondas anillos girasol animadas procedural", run: () => { goSpace("motion"); addGenerator("rosa"); } },
   { id: "video.seguimiento", title: "Seguimiento de un punto", hint: "Pega un título o una imagen a algo que se mueve", ...vid, keywords: "motion tracking track seguimiento seguir rastrear punto pegar texto a objeto que se mueve tracker", run: () => { goSpace("video"); const s = useVideo.getState(); if (s.selected.length === 1) s.set({ trackPick: s.selected[0] }); else useApp.getState().toast("Selecciona primero el clip de video que quieres seguir."); } },
   { id: "video.invertir", title: "Invertir clip", hint: "Reproduce el tramo al revés", ...vid, shortcut: "R", keywords: "reverse invertir clip al reves reproducir hacia atras rebobinar retroceso", run: () => { goSpace("video"); reverseSelected(); } },
   { id: "video.remapeo", title: "Remapeo de tiempo con curva", hint: "Rampas de velocidad: lento y rápido en un mismo clip", ...vid, keywords: "time remap speed ramp rampa velocidad curva camara lenta slow motion bullet time remapeo tiempo aceleracion", run: () => goSpace("video") },

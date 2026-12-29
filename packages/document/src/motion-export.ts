@@ -133,6 +133,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       origin = { x: tl.align === "center" ? tl.x + w / 2 : tl.align === "right" ? tl.x + w : tl.x, y: tl.y + tl.fontSize * 0.86 };
     }
     if (activeOverlays(l).length) warn(`“${l.name}”: las superposiciones de color y degradado no se exportan a Lottie.`);
+    if (l.kind === "path" && l.generator?.speed) warn(`“${l.name}”: la forma generativa se exporta quieta a Lottie.`);
     if (l.repeater) warn(`“${l.name}”: el repetidor no se exporta a Lottie (sale una sola copia).`);
     if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: los efectos animados (desenfoque, sombra, brillo, tinte, ruido, ondas y degradado) no se exportan a Lottie.`);
     if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);

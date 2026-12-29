@@ -1,5 +1,5 @@
 import {
-  applyMotionFx, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
+  applyMotionFx, generatorFrame, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { trimSubpaths } from "@estudio/document";
 import { createCanvas, fontString, layerBounds, renderLayers, textMetrics } from "../render";
@@ -61,7 +61,8 @@ function drawParticles(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: La
 function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, anim?: LayerAnim, t = 0) {
   ctx.save();
   ctx.transform(...r.matrix);
-  const sl = styledLayer(l, r);
+  let sl = styledLayer(l, r);
+  if (sl.kind === "path" && sl.generator) sl = { ...sl, subpaths: generatorFrame(sl, t) };
   if (anim?.particles) { drawParticles(ctx, doc, sl, anim, t); ctx.restore(); return; }
   if (sl.kind === "path" && r.trim && (r.trim.start > 0 || r.trim.end < 1)) {
     // el recorte afecta al trazo: el relleno se dibuja entero y el trazo recortado va encima

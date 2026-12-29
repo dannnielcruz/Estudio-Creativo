@@ -246,6 +246,8 @@ export interface PathLayer extends LayerBase {
   envelope?: Envelope;
   /** recinto de pintura interactiva */
   live?: LivePaint;
+  /** forma hecha por fórmula (ADR 0083) */
+  generator?: import("./generative").Generator;
   /** pincel de arte o dispersión; si existe, sustituye al trazo normal */
   brush?: PathBrush;
   /** Si existe, este trazado forma parte de una instancia del símbolo `id`; `w`/`h` = tamaño del maestro con el que se generó (ADR 0052). */

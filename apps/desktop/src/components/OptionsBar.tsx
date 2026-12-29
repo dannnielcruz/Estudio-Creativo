@@ -67,6 +67,7 @@ function OptionsBarInner() {
     blurBrush: "Pinta para desenfocar.",
     sharpenBrush: "Pinta para enfocar.",
     sponge: "Pinta para subir o bajar el color.",
+    patch: "Selecciona lo que sobra y arrástralo hasta una zona limpia.",
     patternStamp: "Pinta para estampar el patrón elegido.",
     historyBrush: "Pinta para recuperar cómo estaba la capa en el paso elegido.",
     wand: "Clic selecciona la zona contigua de color parecido. Mayús suma, Alt resta.",

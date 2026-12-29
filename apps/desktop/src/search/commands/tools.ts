@@ -14,6 +14,7 @@ const WORDS: Partial<Record<ToolId, string>> = {
   quickSelect: "quick selection seleccion rapida pintar para seleccionar sujeto bordes automatica",
   blurBrush: "blur desenfocar difuminar suavizar pincel de desenfoque piel",
   sharpenBrush: "sharpen enfocar nitidez afilar pincel de enfoque ojos",
+  patch: "patch tool parche zona reparar textura",
   patternStamp: "pattern stamp sello de patron mosaico pintar textura repetida",
   historyBrush: "history brush pincel de historial volver atras restaurar parte version anterior",
   sponge: "sponge esponja saturar desaturar quitar color subir color",

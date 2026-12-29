@@ -10,9 +10,12 @@ Estado: en construcción (fase 2 del MCP, solo lectura).
 - Del secreto solo se guarda la huella; el secreto irá al llavero del sistema y no se muestra nunca.
 - Límites: 1 MB por petición, 60 llamadas por minuto, 8 conexiones. Registro local de 30 días o 5 MB, sin contenido.
 
+`apps/estudio-mcp` es el programa que arranca el agente: MCP por stdio (SDK `rmcp`), lee el secreto del llavero y
+reenvía al canal. Va aparte de la app para no cambiar sus compilaciones. Una herramienta: `project_summary`.
+
 ## Falta
 
-- El programa `estudio-mcp` (MCP por stdio, SDK `rmcp`), que traduce al canal.
+- Incluir `estudio-mcp` en los instaladores (hoy solo se compila y prueba: `apps/estudio-mcp`) y que la app escriba su secreto en el llavero.
 - La pantalla de emparejamiento, el indicador, la pausa y la revocación; conectar `Host` con la interfaz.
 - Tubería con nombre en Windows. Nada de esto se ha probado en Mac ni Windows.
 

@@ -175,6 +175,9 @@ test("UI/Web: estilo en parte de un texto, con código y SVG", async ({ page }) 
   const editor = page.getByRole("textbox", { name: "Escribir sobre el lienzo" });
   await paintFirst(page, editor, page.locator(".viewport").getByTestId("text-style-bar"));
   await shot(page, "tramos-ui-editando");
+  // El selector no mete su Intro en el texto, y al cerrarlo el cursor vuelve a la escritura.
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText("Hola mundo");
   await page.keyboard.press("Control+Enter");
   await expect(editor).toHaveCount(0);
   const node = () => page.evaluate((i) => (window as any).__studio.useApp.getState().doc.ui.nodes[i], id.made);

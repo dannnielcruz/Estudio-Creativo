@@ -10,7 +10,7 @@ import { useApp } from "../store";
 import { pickFiles, saveFile } from "../platform";
 import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
-import { Slider } from "../components/RevealPanels";
+import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
 import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
 import { ColorControl } from "../color";
@@ -185,10 +185,42 @@ function ColorSection({ clip }: { clip: VClip }) {
         return <Slider key={k} id={k} label={label} value={adj[k]} min={min} max={max} step={step ?? 1} digits={step ? 2 : 0}
           onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => endPatch("Color")} />;
       })}
+      <ColorGrade adj={adj} set={set} />
       <UserPresets adj={adj} apply={(a) => set(a, false)} />
       <LutControls clip={clip} />
       <button className="btn sm" disabled={!clip.adjustments} onClick={() => set(normalizeAdjustments(defaultAdjustments()), false)}>Restablecer color</button>
     </Section>
+  );
+}
+
+const HUE_TRACK = "linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)";
+
+/** Las herramientas de color de Revelado, aplicadas al clip. */
+function ColorGrade({ adj, set }: { adj: Adjustments; set(next: Adjustments, live: boolean): void }) {
+  const sp = { adj, set, done: () => endPatch("Color") };
+  const part = (id: string, title: string, body: React.ReactNode) => (
+    <details className="vid-grade" data-testid={`clip-${id}`}>
+      <summary>{title}</summary>
+      {body}
+    </details>
+  );
+  return (
+    <>
+      {part("wheels", "Sombras y luces", <>
+        <AdjSlider k="toneShadowHue" label="Sombras: tono" {...sp} track={HUE_TRACK} />
+        <AdjSlider k="toneShadowSat" label="Sombras: intensidad" {...sp} />
+        <AdjSlider k="toneHighHue" label="Luces: tono" {...sp} track={HUE_TRACK} />
+        <AdjSlider k="toneHighSat" label="Luces: intensidad" {...sp} />
+      </>)}
+      {part("curves", "Curvas", <CurveEditor {...sp} />)}
+      {part("mixer", "Mezclador de color", <HslPanel {...sp} />)}
+      {part("levels", "Niveles y degradado", <LevelsPanel {...sp} />)}
+      {part("selective", "Color selectivo y reemplazar", <ColorOpsPanel {...sp} />)}
+      {part("detail", "Ruido y nitidez", <>
+        <AdjSlider k="denoise" label="Reducir ruido" {...sp} />
+        <AdjSlider k="sharpen" label="Nitidez" {...sp} />
+      </>)}
+    </>
   );
 }
 

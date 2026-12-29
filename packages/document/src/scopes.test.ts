@@ -21,6 +21,10 @@ describe("scopes de video", () => {
     expect(s.vector[32 * 64 + 32]).toBe(0);
     expect(s.vector.indexOf(1)).toBeLessThan(32 * 64); // arriba del centro (Cr alto)
   });
+  it("la parada separa los canales", () => {
+    const s = computeScopes(solid(8, 8, 200, 100, 0), 8, 8, 4, 64);
+    expect([s.parade.r[200], s.parade.g[100], s.parade.b[0]]).toEqual([1, 1, 1]);
+  });
   it("cuenta los píxeles fuera de rango", () => {
     const s = computeScopes(solid(4, 4, 255, 255, 255), 4, 4);
     expect(s.stats.clipped).toBe(100);

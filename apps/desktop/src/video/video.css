@@ -149,6 +149,7 @@
 .vid-preview { position: relative; flex-direction: column; gap: var(--sp-3); }
 .vid-scopes-btn { position: absolute; top: var(--sp-2); right: var(--sp-3); z-index: 2; font-size: 12px; padding: 2px 8px; width: auto; }
 .vid-scopes-btn.on { color: var(--accent); }
+.vid-grade > summary { cursor: pointer; padding: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--muted); }
 .vid-scopes { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; justify-content: center; width: 100%; }
 .vid-scopes figure { margin: 0; text-align: center; }
 .vid-scopes canvas { display: block; width: 192px; height: 96px; background: #0a0a0a; border: 1px solid var(--border); border-radius: var(--r-box); image-rendering: pixelated; }

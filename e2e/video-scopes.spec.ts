@@ -51,7 +51,26 @@ test("Video: los scopes muestran el cuadro rojo|azul (histograma, vectorscopio y
     }, id);
   await expect.poll(() => lit("scope-vec")).toBeGreaterThan(0);
   expect(await lit("scope-wave")).toBeGreaterThan(0);
+  expect(await lit("scope-parade")).toBeGreaterThan(0);
   await page.getByTestId("scopes-toggle").click();
   await expect(page.getByTestId("scopes")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Video: las curvas y la graduación del clip cambian el color", async ({ page }) => {
+  const errors = await setup(page);
+  await page
+    .getByRole("button", { name: /^Color/ })
+    .first()
+    .click();
+  await page.getByTestId("clip-wheels").locator("summary").click();
+  const sat = page.getByTestId("clip-wheels").getByRole("slider", { name: "Sombras: intensidad" });
+  await sat.fill("60");
+  await sat.press("ArrowRight");
+  const adj = () =>
+    page.evaluate(() => (window as any).__studio.useApp.getState().doc.timeline.tracks.flatMap((t: any) => t.clips)[0].adjustments);
+  expect((await adj()).toneShadowSat).toBeGreaterThan(50);
+  await page.getByTestId("clip-curves").locator("summary").click();
+  await expect(page.getByTestId("clip-curves").locator("svg").first()).toBeVisible();
   expect(errors).toEqual([]);
 });

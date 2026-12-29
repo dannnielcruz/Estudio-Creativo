@@ -91,7 +91,7 @@ function drawLayerFx(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Laye
   const w = ctx.canvas.width, h = ctx.canvas.height, tf = ctx.getTransform(), scale = Math.hypot(tf.a, tf.b);
   const t = createCanvas(w, h), tx = t.getContext("2d", { willReadFrequently: !!fx })!;
   tx.setTransform(tf); drawResolved(tx, doc, l, r);
-  if (fx && (fx.waveAmp || fx.tint || fx.noise)) {
+  if (fx && (fx.waveAmp || fx.tint || fx.noise || fx.grad)) {
     const img = tx.getImageData(0, 0, w, h);
     applyMotionFx(img.data, w, h, fx, scale);
     tx.putImageData(img, 0, 0);

@@ -113,6 +113,7 @@ test("Motion: brillo, tinte, ruido y ondas cambian el fotograma", async ({ page 
       glow: frame({ glow: 30 }),
       tint: frame({ tint: 100, tintHue: 240 }),
       noise: frame({ noise: 60 }),
+      grad: frame({ waveAmp: 0, noise: 0, tint: 0, glow: 0, gradAmount: 100, gradHue: 240, gradHue2: 240 }),
       wave: frame({ waveAmp: 40, waveLength: 120 }),
     };
   }, DOC);
@@ -120,6 +121,7 @@ test("Motion: brillo, tinte, ruido y ondas cambian el fotograma", async ({ page 
   expect(out.glow.outside[3]).toBeGreaterThan(10);
   expect(out.tint.centre[2]).toBeGreaterThan(out.tint.centre[0]);
   expect(out.noise.centre).not.toEqual(out.plain.centre);
+  expect(out.grad.centre[2]).toBeGreaterThan(200);
   expect(out.wave.shifted[3]).toBeGreaterThan(200);
   expect(errors).toEqual([]);
 });

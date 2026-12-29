@@ -36,12 +36,23 @@ Permiso aparte (8 horas). La persona elige la carpeta en el diálogo del sistema
 la escribe ahí (PNG o JPG, 50 MB, sin rutas en el nombre, sin pisar, temporal que se borra si falla), volviendo a
 comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
 
+## Copia para otra máquina (fase 3)
+
+- **Sacarla.** «Propuestas de agentes» → «Sacar una copia para un agente…». Antes de generar nada se lista el proyecto,
+  las imágenes, los medios (nombre y tamaño), las fuentes que viajan y las que no.
+- **`estudio-copia-linux`** (`tools/copia`, se arma con `node tools/copia/build.mjs` en Linux x86_64): servidor MCP por
+  stdio, una página sin interfaz de la app (`apps/desktop/copy.html`, mismo código de apertura, comandos, vista previa
+  y firma), Chrome Headless Shell oficial de versión fija comprobado por huella, Node y el puente. Sale un `.tar.gz`
+  con su SHA-256. **No se publica** con los instaladores: se entrega en privado y la huella se manda aparte.
+- **Aislamiento.** Solo una carpeta; nombres sueltos; no pisa archivos; sin puertos; el navegador no resuelve nombres y
+  cualquier petición que no sea la página o la copia abierta se corta.
+- **Firma.** `estudio-mcp --signing-seed` guarda la clave en el llavero del núcleo. Se pierde al reiniciar y la persona
+  tiene que confiar en la nueva; guardarla en disco sin cifrar se descartó.
+- La relee quien la recibe: la app vuelve a validar firma, proyecto, comandos y conflictos.
+
 ## Falta
 
 - Video, PDF y TIFF no se exportan por aquí.
-- Fase 3: el paquete de Linux con el que el agente trabaja sobre una copia y firma la propuesta. La revisión en la
-  app ya está («Propuestas de agentes» en el buscador, también en tablet): ver cambios y antes/después, aplicar como
-  una sola entrada de historial o descartar. La lista de claves de firma en las que se confía es de cada equipo
-  (almacenamiento local de la app; las claves son públicas). Sin probar en una tablet real.
+- La copia para agentes en una tablet, Mac y Windows reales está sin probar.
 
 La identidad local no es fuerte: otro programa del mismo usuario que robe el secreto se haría pasar por el agente.

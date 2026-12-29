@@ -10,7 +10,7 @@ export function PhotoWorkspace() {
   return (
     <div className="ws ws-photo">
       <PhotoMenus />
-      <div className="ws-body workarea">
+      <div className="ws-body">
         <Toolbar />
         <div className="photo-center">
           <div className="optionsbar-slot"><OptionsBar /></div>

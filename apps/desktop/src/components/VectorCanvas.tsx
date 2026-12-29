@@ -63,14 +63,6 @@ const CURSORS: Record<string, string> = { "0,0": "nwse-resize", "1,1": "nwse-res
 
 const isTyping = (e: KeyboardEvent) => typing(e.target, e);
 /** Margen (px) entre el visor y los bordes de la ventana; cero si se pidió reducir transparencia. */
-/** Cuánto se extiende el lienzo más allá del visor: hasta el borde del espacio de trabajo, nunca más. */
-function canvasBleed(vp: HTMLElement) {
-  const area = vp.closest(".workarea");
-  // Sin recuadro que recorte (modo Dibujo o sin transparencia) el lienzo es el del visor.
-  if (!area || getComputedStyle(vp).overflow !== "visible") return { left: 0, top: 0, right: 0, bottom: 0 };
-  const r = vp.getBoundingClientRect(), a = area.getBoundingClientRect();
-  return { left: Math.max(0, Math.ceil(r.left - a.left)), top: Math.max(0, Math.ceil(r.top - a.top)), right: Math.max(0, Math.ceil(a.right - r.right)), bottom: Math.max(0, Math.ceil(a.bottom - r.bottom)) };
-}
 const pathLayers = (d: StudioDocument, ids: string[]) => d.layers.filter((l): l is PathLayer => l.kind === "path" && ids.includes(l.id));
 const abs = (l: PathLayer, a: Anchor): Pt => ({ x: l.x + a.x, y: l.y + a.y });
 
@@ -104,14 +96,9 @@ export function VectorCanvas() {
       const st = useApp.getState(); const c = canvas.current, vp = viewport.current;
       if (!c || !vp || !st.doc) return;
       const dpr = window.devicePixelRatio || 1, w = vp.clientWidth, h = vp.clientHeight;
-      // El lienzo cubre el espacio de trabajo para que la obra pase bajo el cristal; el origen sigue siendo el visor.
-      const bleed = canvasBleed(vp);
-      const cw = w + bleed.left + bleed.right, ch = h + bleed.top + bleed.bottom;
-      Object.assign(c.style, { left: `${-bleed.left}px`, top: `${-bleed.top}px`, width: `${cw}px`, height: `${ch}px` });
-      if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
       const vw = st.wsUi[st.workspace].view; const ctx = c.getContext("2d")!;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
-      ctx.translate(bleed.left * dpr, bleed.top * dpr);
       if (vw.rot) { ctx.translate((w * dpr) / 2, (h * dpr) / 2); ctx.rotate((vw.rot * Math.PI) / 180); ctx.translate((-w * dpr) / 2, (-h * dpr) / 2); }
       ctx.transform(vw.zoom * dpr, 0, 0, vw.zoom * dpr, vw.panX * dpr, vw.panY * dpr);
       for (const ab of st.doc.artboards) {
@@ -123,14 +110,6 @@ export function VectorCanvas() {
   }, []);
   useEffect(() => { if (doc) void ensureAssets(doc).then(draw); draw(); }, [doc, view.zoom, view.panX, view.panY, view.rot, size, draw]);
   useEffect(() => onBitmapLoaded(draw), [draw]);
-  // El margen depende de la posición del visor y de la preferencia de transparencia, no solo de su tamaño.
-  useEffect(() => {
-    const mo = new MutationObserver(draw);
-    mo.observe(document.documentElement, { attributeFilter: ["data-transparency"] });
-    window.addEventListener("resize", draw);
-    const ro = new ResizeObserver(draw); const area = viewport.current?.closest(".workarea"); if (area) ro.observe(area);
-    return () => { mo.disconnect(); ro.disconnect(); window.removeEventListener("resize", draw); };
-  }, [draw]);
   useEffect(() => useTextEdit.subscribe((t, q) => { if (t.id !== q.id) draw(); }), [draw]);
   useEffect(() => useTextPreview.subscribe(() => draw()), [draw]);
 
@@ -614,7 +593,7 @@ export function VectorCanvas() {
   return (
     <div className="viewport vector-view" ref={viewport} style={{ cursor: toolCursor }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => setCursorPt(null)} onDoubleClick={onDoubleClick}>
-      <canvas ref={canvas} className="vcanvas" />
+      <canvas ref={canvas} className="vcanvas" style={{ width: "100%", height: "100%" }} />
       <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
         <TextEditor view={view} showFrame={tool === "text" || tool === "move"} frameId={(() => { const l = v.sel.length === 1 ? doc.layers.find((x) => x.id === v.sel[0]) : null; return l?.kind === "text" ? l.id : null; })()} />
       </div>

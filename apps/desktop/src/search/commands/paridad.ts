@@ -1,6 +1,6 @@
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
-import { cutSelectedNodes, exportPdfFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
+import { blendSelection, cutSelectedNodes, exportPdfFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
 import { freezeAtPlayhead, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { useContent } from "../../content/contentStore";
@@ -19,6 +19,7 @@ defineCommands(<Command[]>[
   { id: "ui.smart-animate", title: "Animación inteligente (Smart Animate)", hint: "Transición de prototipo que mueve capas con el mismo nombre", space: "ui", needsDoc: true, group: "Espacio", keywords: "smart animate animacion inteligente transicion prototipo interpolar capas mismo nombre", run: () => goSpace("ui") },
   { id: "vector.exportar-pdf", title: "Exportar PDF vectorial", hint: "Curvas reales en una página", ...vec, group: "Archivo" as const, keywords: "export pdf vector imprimir illustrator curvas escalable ai", run: () => void exportPdfFile() },
   { id: "vector.contorno-trazo", title: "Contorno de trazo", hint: "Convierte el trazo en una forma rellena", ...vec, keywords: "outline stroke expand appearance expandir trazo convertir linea en forma", run: outlineStrokeSelection },
+  { id: "vector.mezclar", title: "Mezclar formas", hint: "Pasos intermedios entre 2 formas", ...vec, keywords: "blend mezcla de objetos interpolar pasos intermedios degradado de formas illustrator", run: () => blendSelection(5) },
   { id: "vector.desplazar", title: "Desplazar trazado", hint: "Copia ensanchada o encogida de la forma", ...vec, keywords: "offset path contorno paralelo agrandar achicar forma inset outset borde", run: () => offsetSelection(8) },
   { id: "vector.simplificar", title: "Simplificar trazado", hint: "Menos nodos, misma forma", ...vec, keywords: "simplify reducir puntos nodos limpiar curva suavizar trazo", run: () => simplifySelection(2) },
   { id: "vector.tijeras", title: "Cortar trazado en los nodos", hint: "Tijeras (Selección directa)", ...vec, keywords: "scissors tijeras cortar path dividir abrir trazado nodo knife", run: cutSelectedNodes },

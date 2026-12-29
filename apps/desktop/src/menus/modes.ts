@@ -36,7 +36,8 @@ function vectorMenus(): MenuDef[] {
       it("Traer al frente", () => V.reorderSelection("top"), "mod+shift+]"), it("Subir un nivel", () => V.reorderSelection(1), "mod+]"),
       it("Bajar un nivel", () => V.reorderSelection(-1), "mod+["), it("Enviar al fondo", () => V.reorderSelection("bottom"), "mod+shift+["), "sep",
       it("Girar 90° a la derecha", () => V.rotateSelection(90)), it("Voltear horizontal", () => V.flipSelection("h")), it("Voltear vertical", () => V.flipSelection("v")), "sep",
-      it("Unir formas", () => V.booleanOp("union")), it("Restar formas", () => V.booleanOp("subtract")), it("Intersectar formas", () => V.booleanOp("intersect")), it("Excluir (quitar el cruce)", () => V.booleanOp("exclude")),
+      it("Unir formas", () => V.booleanOp("union")), it("Restar formas", () => V.booleanOp("subtract")), it("Intersectar formas", () => V.booleanOp("intersect")), it("Excluir (quitar el cruce)", () => V.booleanOp("exclude")), "sep",
+      it("Mezclar formas (5 pasos)", () => V.blendSelection(5)),
     ] },
     { id: "path", label: "Trazado", icon: "pen", items: [
       it("Contorno de trazo", V.outlineStrokeSelection), it("Desplazar trazado (+10)", () => V.offsetSelection(10)), it("Simplificar trazado", () => V.simplifySelection(2)), it("Cortar trazado en los nodos", V.cutSelectedNodes),

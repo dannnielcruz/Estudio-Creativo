@@ -21,6 +21,7 @@ export * from "./pathops";
 export * from "./videofx";
 export * from "./scopes";
 export * from "./vector";
+export * from "./blend";
 export * from "./paintsvg";
 export * from "./brush";
 export * from "./repeater";

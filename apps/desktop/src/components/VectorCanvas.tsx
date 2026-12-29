@@ -30,7 +30,7 @@ import { Rulers, GuideLines, RULER } from "./Rulers";
 import { guideTargets } from "@estudio/document";
 import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from "../guideDrag";
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
-import { boxOf, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection } from "../vectorActions";
+import { boxOf, keyObject, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection } from "../vectorActions";
 import { typing } from "../shortcuts/keys";
 
 type Pt = { x: number; y: number };
@@ -38,7 +38,7 @@ type Handle = { hx: 0 | 0.5 | 1; hy: 0 | 0.5 | 1 };
 type Drag =
   | { kind: "textbox"; x0: number; y0: number; moved: boolean }
   | { kind: "pan"; sx: number; sy: number; px: number; py: number }
-  | { kind: "move"; ids: string[]; start: Pt; startDoc: StudioDocument; moved: boolean }
+  | { kind: "move"; ids: string[]; start: Pt; startDoc: StudioDocument; moved: boolean; rekey?: string }
   | { kind: "scale"; ids: string[]; h: Handle; box: Box; startDoc: StudioDocument; shift: boolean }
   | { kind: "rotate"; ids: string[]; cx: number; cy: number; a0: number; startDoc: StudioDocument }
   | { kind: "marquee"; start: Pt; add: boolean; base: string[] }
@@ -279,13 +279,14 @@ export function VectorCanvas() {
       if (hit) {
         const group = expandGroups(doc0, [hit]);
         let sel = vs.sel;
+        const again = !e.shiftKey && !e.altKey && sel.includes(hit) && sel.length > 1;
         if (e.shiftKey) sel = group.every((id) => sel.includes(id)) ? sel.filter((id) => !group.includes(id)) : [...new Set([...sel, ...group])];
         else if (!sel.includes(hit)) sel = group;
         selectIds(sel);
         if (sel.includes(hit)) {
           // Alt/Opción + arrastrar: duplica la selección en su sitio y mueve las copias (como en Illustrator).
           if (e.altKey) { duplicateSelection(0); sel = useVector.getState().sel; drag.current = { kind: "move", ids: sel, start: p, startDoc: useApp.getState().doc!, moved: false }; }
-          else drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false };
+          else drag.current = { kind: "move", ids: sel, start: p, startDoc: doc0, moved: false, ...(again && vs.alignTo === "key" ? { rekey: hit } : {}) };
         }
       } else {
         if (!e.shiftKey) selectIds([]);
@@ -474,7 +475,7 @@ export function VectorCanvas() {
       else beginTextAt(d.x0, d.y0 - 30, defaults, undefined, sel1);
     }
     else if (d.kind === "guide") endGuideDrag(d);
-    else if (d.kind === "move") { snapper.current = null; if (d.moved) st.endPreview("Mover"); }
+    else if (d.kind === "move") { snapper.current = null; if (d.moved) st.endPreview("Mover"); else if (d.rekey) useVector.getState().setKey(d.rekey); }
     else if (d.kind === "scale") st.endPreview("Cambiar tamaño");
     else if (d.kind === "pencil") {
       vs.setDraft(null);
@@ -598,6 +599,11 @@ export function VectorCanvas() {
           })}
           {tool === "builder" && builder.trail.length > 1 && <polyline points={builder.trail.map((q) => `${q.x},${q.y}`).join(" ")} className="builder-trail" vectorEffect="non-scaling-stroke" />}
         </g>
+        {tool === "move" && keyObject() && (() => {
+          const l = doc.layers.find((x) => x.id === keyObject()); if (!l) return null;
+          const b = boxOf(l), a = toScr(b);
+          return <rect x={a.x} y={a.y} width={b.width * view.zoom} height={b.height * view.zoom} className="bbox" style={{ strokeWidth: 4 }} data-testid="key-object" />;
+        })()}
         {tool === "move" && selBox && v.sel.length > 0 && (() => {
           const a = toScr(selBox), w = selBox.width * view.zoom, h = selBox.height * view.zoom;
           return (

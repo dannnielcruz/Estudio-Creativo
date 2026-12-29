@@ -15,7 +15,7 @@ import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
 import {
-  alignSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, exportPdfFile, flipSelection, moveSelectionTo, reorderSelection,
+  alignSelection, blendSelection, spaceSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, exportPdfFile, flipSelection, moveSelectionTo, reorderSelection,
   resizeSelection, rotateSelection, selectIds, selectionBox, selectedLayers,
 } from "../vectorActions";
 import { ColorControl } from "../color";
@@ -278,6 +278,7 @@ export function VectorTransform() {
   const doc = useApp((s) => s.doc);
   const sel = useVector((s) => s.sel); const alignTo = useVector((s) => s.alignTo); const setAlignTo = useVector((s) => s.setAlignTo);
   const [angle, setAngle] = useState(15);
+  const [gap, setGap] = useState(10); const [steps, setSteps] = useState(5);
   const box = selectionBox(doc, sel);
   const has = !!box;
   const AL = [["left", "alignLeft", "Izquierda"], ["centerX", "alignCenterX", "Centro horizontal"], ["right", "alignRight", "Derecha"], ["top", "alignTop", "Arriba"], ["centerY", "alignCenterY", "Centro vertical"], ["bottom", "alignBottom", "Abajo"]] as const;
@@ -301,11 +302,22 @@ export function VectorTransform() {
       </div>
       <div className="opt-line"><span>Alinear a</span><div className="seg sm">
         <button className={alignTo === "selection" ? "on" : ""} onClick={() => setAlignTo("selection")}>Selección</button>
+        <button className={alignTo === "key" ? "on" : ""} onClick={() => setAlignTo("key")} title="Respecto a un objeto: tócalo otra vez para elegirlo">Clave</button>
         <button className={alignTo === "artboard" ? "on" : ""} onClick={() => setAlignTo("artboard")}>Mesa</button></div></div>
+      {alignTo === "key" && <span className="hint small">Toca uno de los objetos elegidos: ese no se mueve.</span>}
       <div className="btn-row align">
         {AL.map(([m, icon, tip]) => <button key={m} className="icon-btn sm" disabled={!has} title={tip} onClick={() => alignSelection(m)} data-align={m}><Icon name={icon} size={17} /></button>)}
         <button className="icon-btn sm" disabled={sel.length < 3} title="Distribuir horizontalmente" onClick={() => distributeSelection("horizontal")}><Icon name="distributeH" size={17} /></button>
         <button className="icon-btn sm" disabled={sel.length < 3} title="Distribuir verticalmente" onClick={() => distributeSelection("vertical")}><Icon name="distributeV" size={17} /></button>
+      </div>
+      <div className="row">
+        <label className="opt grow">Espacio<NumberInput style={{ width: 64 }} value={gap} onValue={setGap} data-testid="space-gap" />px</label>
+        <button className="btn sm" disabled={sel.length < 2} onClick={() => spaceSelection("horizontal", gap)} data-testid="space-h" title="Dejar este espacio en horizontal">Horizontal</button>
+        <button className="btn sm" disabled={sel.length < 2} onClick={() => spaceSelection("vertical", gap)} data-testid="space-v" title="Dejar este espacio en vertical">Vertical</button>
+      </div>
+      <div className="row">
+        <label className="opt grow">Pasos<NumberInput style={{ width: 64 }} value={steps} onValue={setSteps} data-testid="blend-steps" /></label>
+        <button className="btn sm" disabled={sel.length !== 2} onClick={() => blendSelection(steps)} data-testid="blend-apply" title="Crear formas intermedias entre los 2 objetos">Mezclar formas</button>
       </div>
     </Section>
   );

@@ -61,6 +61,13 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | --muted sobre menú teñido · foto                          | --glass-strong-t   | 7.19  | 4.5                         | ✅  |
 | --muted sobre panel teñido · foto                         | --glass-panel-t    | 7.21  | 4.5                         | ✅  |
 | modo activo del rail · foto (texto de acento)             | --rail-active      | 4.88  | 4.5                         | ✅  |
+| --text sobre menú teñido · dibujo                         | --glass-strong-t   | 15.08 | 4.5                         | ✅  |
+| --text sobre panel teñido · dibujo                        | --glass-panel-t    | 15.16 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · dibujo                       | --glass-strong-t   | 8.48  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · dibujo                      | --glass-panel-t    | 8.53  | 4.5                         | ✅  |
+| --muted sobre menú teñido · dibujo                        | --glass-strong-t   | 7.22  | 4.5                         | ✅  |
+| --muted sobre panel teñido · dibujo                       | --glass-panel-t    | 7.25  | 4.5                         | ✅  |
+| modo activo del rail · dibujo (texto de acento)           | --rail-active      | 5.33  | 4.5                         | ✅  |
 | --text sobre menú teñido · vector                         | --glass-strong-t   | 15.32 | 4.5                         | ✅  |
 | --text sobre panel teñido · vector                        | --glass-panel-t    | 15.28 | 4.5                         | ✅  |
 | --text-2 sobre menú teñido · vector                       | --glass-strong-t   | 8.62  | 4.5                         | ✅  |
@@ -113,6 +120,7 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | texto blanco sobre degradado de marca (peor extremo)      | violeta→rosa       | 3.52  | 3 (texto en negrita ≥ 14px) | ✅  |
 | --danger                                                  | --surface          | 5.22  | 4.5                         | ✅  |
 | acento foto (texto)                                       | --surface          | 4.71  | 4.5                         | ✅  |
+| acento dibujo (texto)                                     | --surface          | 5.15  | 4.5                         | ✅  |
 | acento vector (texto)                                     | --surface          | 4.67  | 4.5                         | ✅  |
 | acento revelado (texto)                                   | --surface          | 4.71  | 4.5                         | ✅  |
 | acento video (texto)                                      | --surface          | 4.71  | 4.5                         | ✅  |
@@ -121,6 +129,7 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | acento marca (texto)                                      | --surface          | 4.63  | 4.5                         | ✅  |
 | acento contenido (texto)                                  | --surface          | 5.37  | 4.5                         | ✅  |
 | tarjeta foto (blanco sobre relleno)                       | acento fuerte      | 4.92  | 4.5                         | ✅  |
+| tarjeta dibujo (blanco sobre relleno)                     | acento fuerte      | 5.37  | 4.5                         | ✅  |
 | tarjeta vector (blanco sobre relleno)                     | acento fuerte      | 4.87  | 4.5                         | ✅  |
 | tarjeta revelado (blanco sobre relleno)                   | acento fuerte      | 4.91  | 4.5                         | ✅  |
 | tarjeta video (blanco sobre relleno)                      | acento fuerte      | 4.92  | 4.5                         | ✅  |
@@ -221,6 +230,14 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | --muted sobre panel teñido · foto                    | --glass-panel-t    | 6.82  | 4.5                         | ✅  |
 | modo activo del rail · foto (nombre en --text)       | --rail-active      | 11.18 | 4.5                         | ✅  |
 | modo activo del rail · foto (ícono de acento)        | --rail-active      | 3.59  | 3                           | ✅  |
+| --text sobre menú teñido · dibujo                    | --glass-strong-t   | 11.93 | 4.5                         | ✅  |
+| --text sobre panel teñido · dibujo                   | --glass-panel-t    | 13.37 | 4.5                         | ✅  |
+| --text-2 sobre menú teñido · dibujo                  | --glass-strong-t   | 8.11  | 4.5                         | ✅  |
+| --text-2 sobre panel teñido · dibujo                 | --glass-panel-t    | 9.09  | 4.5                         | ✅  |
+| --muted sobre menú teñido · dibujo                   | --glass-strong-t   | 6.04  | 4.5                         | ✅  |
+| --muted sobre panel teñido · dibujo                  | --glass-panel-t    | 6.77  | 4.5                         | ✅  |
+| modo activo del rail · dibujo (nombre en --text)     | --rail-active      | 10.83 | 4.5                         | ✅  |
+| modo activo del rail · dibujo (ícono de acento)      | --rail-active      | 4.97  | 3                           | ✅  |
 | --text sobre menú teñido · vector                    | --glass-strong-t   | 11.52 | 4.5                         | ✅  |
 | --text sobre panel teñido · vector                   | --glass-panel-t    | 12.99 | 4.5                         | ✅  |
 | --text-2 sobre menú teñido · vector                  | --glass-strong-t   | 7.83  | 4.5                         | ✅  |
@@ -280,6 +297,7 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | texto blanco sobre degradado de marca (peor extremo) | violeta→rosa       | 3.52  | 3 (texto en negrita ≥ 14px) | ✅  |
 | --danger                                             | --surface          | 6.73  | 4.5                         | ✅  |
 | acento foto (texto)                                  | --surface          | 4.68  | 4.5                         | ✅  |
+| acento dibujo (texto)                                | --surface          | 6.67  | 4.5                         | ✅  |
 | acento vector (texto)                                | --surface          | 6.90  | 4.5                         | ✅  |
 | acento revelado (texto)                              | --surface          | 5.71  | 4.5                         | ✅  |
 | acento video (texto)                                 | --surface          | 4.74  | 4.5                         | ✅  |
@@ -289,6 +307,7 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | acento contenido (texto)                             | --surface          | 5.57  | 4.5                         | ✅  |
 | acento home (texto)                                  | --surface          | 6.13  | 4.5                         | ✅  |
 | tarjeta foto (blanco sobre relleno)                  | acento fuerte      | 4.92  | 4.5                         | ✅  |
+| tarjeta dibujo (blanco sobre relleno)                | acento fuerte      | 5.37  | 4.5                         | ✅  |
 | tarjeta vector (blanco sobre relleno)                | acento fuerte      | 4.87  | 4.5                         | ✅  |
 | tarjeta revelado (blanco sobre relleno)              | acento fuerte      | 4.91  | 4.5                         | ✅  |
 | tarjeta video (blanco sobre relleno)                 | acento fuerte      | 4.92  | 4.5                         | ✅  |

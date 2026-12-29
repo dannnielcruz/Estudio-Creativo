@@ -139,7 +139,7 @@ export const videoPro: Course = {
           "Escribe una frase corta en la línea.",
           "Toca el texto de la línea, escribe y sal del cuadro.",
           (c) => cues(c.doc).some((k) => cues(c.base).find((b) => b.id === k.id)?.title?.text !== k.title?.text),
-          { target: '[data-testid="cue-text"]', via: "left" },
+          { target: '[data-testid="cue-text"] | [data-testid="tab-subs"]', via: "left" },
         ),
         look("export", "Abre «Exportar»: decide si el texto va escrito sobre la imagen o en un .srt aparte.", "Botón «Exportar» → «Subtítulos»."),
       ],

@@ -10,3 +10,5 @@ apps/desktop/src
 packages/document/src
 README.md
 perf/reference
+packages/commands/schema
+packages/commands/fixtures

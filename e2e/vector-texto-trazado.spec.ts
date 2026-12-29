@@ -3,13 +3,23 @@ import { boot, createFromHome, DOC } from "./helpers";
 
 /** Texto a trazados: se ve igual, queda editable por nodos, el original se oculta y se puede deshacer. */
 const addText = (page: Page, extra: Record<string, unknown>) =>
-  page.evaluate(async ([DOC, extra]) => {
-    const D: any = await import(/* @vite-ignore */ DOC as string);
-    const st = (window as any).__studio;
-    const layer = D.newTextLayer({ x: 100, y: 150, text: "Año Ágil\nsegunda línea", fontSize: 90, color: "#101010", ...(extra as object) });
-    st.useApp.getState().commit("Texto", (d: any) => D.addLayer(d, layer, null));
-    st.useVector.getState().setSel([layer.id]);
-  }, [DOC, extra] as const);
+  page.evaluate(
+    async ([DOC, extra]) => {
+      const D: any = await import(/* @vite-ignore */ DOC as string);
+      const st = (window as any).__studio;
+      const layer = D.newTextLayer({
+        x: 100,
+        y: 150,
+        text: "Año Ágil\nsegunda línea",
+        fontSize: 90,
+        color: "#101010",
+        ...(extra as object),
+      });
+      st.useApp.getState().commit("Texto", (d: any) => D.addLayer(d, layer, null));
+      st.useVector.getState().setSel([layer.id]);
+    },
+    [DOC, extra] as const,
+  );
 /** Alfa de cada píxel de las capas visibles. */
 const ink = (page: Page) =>
   page.evaluate(async () => {
@@ -17,7 +27,8 @@ const ink = (page: Page) =>
     const doc = (window as any).__studio.useApp.getState().doc;
     await document.fonts.ready;
     const c = document.createElement("canvas");
-    c.width = doc.width; c.height = doc.height;
+    c.width = doc.width;
+    c.height = doc.height;
     R.renderLayers(c.getContext("2d")!, doc);
     const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
     const out: number[] = [];
@@ -26,26 +37,45 @@ const ink = (page: Page) =>
   });
 /** Fracción de la tinta que cambia entre dos dibujos. */
 const difference = (a: number[], b: number[]) => {
-  let diff = 0, total = 0;
-  for (let i = 0; i < a.length; i++) { diff += Math.abs(a[i] - b[i]); total += a[i]; }
+  let diff = 0,
+    total = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff += Math.abs(a[i] - b[i]);
+    total += a[i];
+  }
   return diff / total;
 };
 
-for (const [name, url] of [["escritorio", "/"], ["tablet", "/?tablet=1"]] as const) {
+for (const [name, url] of [
+  ["escritorio", "/"],
+  ["tablet", "/?tablet=1"],
+] as const) {
   test(`Texto a trazados en Vector (${name})`, async ({ page }) => {
     await page.setViewportSize({ width: 1480, height: 924 });
     const errors = await boot(page);
     await page.goto(url);
     await page.waitForFunction(() => !!(window as any).__studio);
     await createFromHome(page, "Vector");
-    for (const [i, extra] of [{}, { bold: true, align: "center", letterSpacing: 6, rotation: 12 }, { italic: true, underline: true, align: "right" }].entries()) {
-      await page.evaluate(() => { const st = (window as any).__studio.useApp.getState(); st.commit("Limpiar", (d: any) => ({ ...d, layers: [] })); });
+    for (const [i, extra] of [
+      {},
+      { bold: true, align: "center", letterSpacing: 6, rotation: 12 },
+      { italic: true, underline: true, align: "right" },
+    ].entries()) {
+      await page.evaluate(() => {
+        const st = (window as any).__studio.useApp.getState();
+        st.commit("Limpiar", (d: any) => ({ ...d, layers: [] }));
+      });
       await addText(page, extra);
       await page.evaluate(() => document.fonts.ready);
       const before = await ink(page);
       await page.getByRole("button", { name: "Trazado", exact: true }).click();
       await page.getByRole("menuitem", { name: "Convertir texto en trazado" }).click();
-      await expect.poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => [l.kind, l.visible]))).toEqual([["text", false], ["path", true]]);
+      await expect
+        .poll(() => page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => [l.kind, l.visible])))
+        .toEqual([
+          ["text", false],
+          ["path", true],
+        ]);
       const after = await ink(page);
       expect(difference(before, after), `caso ${i}`).toBeLessThan(0.15);
     }
@@ -57,7 +87,9 @@ for (const [name, url] of [["escritorio", "/"], ["tablet", "/?tablet=1"]] as con
       }
     }
     await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
-    expect(await page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => [l.kind, l.visible]))).toEqual([["text", true]]);
+    expect(await page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => [l.kind, l.visible]))).toEqual([
+      ["text", true],
+    ]);
     await page.evaluate(() => (window as any).__studio.useApp.getState().redo());
 
     const back = await page.evaluate(async (DOC) => {

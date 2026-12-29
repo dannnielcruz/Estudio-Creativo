@@ -35,7 +35,11 @@ test("Vector: desanclar esconde al tocar el lienzo, la pestaña lo abre y se rec
   await expect(panel).toBeInViewport();
   await page.waitForTimeout(700); // los paneles llegan deslizándose
   // El control va entero y en la cabecera del panel, por encima de las secciones.
-  const [pb, sb, first] = await Promise.all([pin.boundingBox(), panel.boundingBox(), panel.locator(".side-section", { hasText: "Capas" }).first().boundingBox()]);
+  const [pb, sb, first] = await Promise.all([
+    pin.boundingBox(),
+    panel.boundingBox(),
+    panel.locator(".side-section", { hasText: "Capas" }).first().boundingBox(),
+  ]);
   expect(pb!.x + pb!.width).toBeLessThanOrEqual(sb!.x + sb!.width);
   expect(await pin.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true);
   expect(pb!.y).toBeLessThan(first!.y);
@@ -67,8 +71,12 @@ test("Vector: desanclar esconde al tocar el lienzo, la pestaña lo abre y se rec
 
 test("Video: cada lado se ancla por separado, horizontal y vertical", async ({ page }) => {
   await open(page, "Video");
-  const left = page.locator(".vid-left"), right = page.locator(".vid-right");
-  for (const viewport of [{ width: 1480, height: 924 }, { width: 924, height: 1480 }]) {
+  const left = page.locator(".vid-left"),
+    right = page.locator(".vid-right");
+  for (const viewport of [
+    { width: 1480, height: 924 },
+    { width: 924, height: 1480 },
+  ]) {
     await page.setViewportSize(viewport);
     await page.getByTestId("panel-pin-left").click();
     await tapCanvas(page);

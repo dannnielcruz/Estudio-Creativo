@@ -2,23 +2,35 @@ import { expect, test, type Page } from "@playwright/test";
 import { boot, createFromHome, DOC, pickColor } from "./helpers";
 
 /** Estilo solo en la selección: color y negrita, con deshacer, escritura posterior, guardado y exportación. */
-const layer = (page: Page) => page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.find((l: any) => l.kind === "text"));
+const layer = (page: Page) =>
+  page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.find((l: any) => l.kind === "text"));
 const select = (page: Page, start: number, end: number) =>
-  page.getByTestId("text-canvas-input").evaluate((el, [a, b]) => {
-    (el as HTMLElement).focus();
-    if (el instanceof HTMLTextAreaElement) return el.setSelectionRange(a, b);
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const point = (at: number): [Node, number] => {
-      walk.currentNode = el;
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (at <= n.textContent!.length) return [n, at]; at -= n.textContent!.length; }
-      return [el, 0];
-    };
-    const r = document.createRange();
-    r.setStart(...point(a)); r.setEnd(...point(b));
-    getSelection()!.removeAllRanges(); getSelection()!.addRange(r);
-  }, [start, end]);
+  page.getByTestId("text-canvas-input").evaluate(
+    (el, [a, b]) => {
+      (el as HTMLElement).focus();
+      if (el instanceof HTMLTextAreaElement) return el.setSelectionRange(a, b);
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const point = (at: number): [Node, number] => {
+        walk.currentNode = el;
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (at <= n.textContent!.length) return [n, at];
+          at -= n.textContent!.length;
+        }
+        return [el, 0];
+      };
+      const r = document.createRange();
+      r.setStart(...point(a));
+      r.setEnd(...point(b));
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(r);
+    },
+    [start, end],
+  );
 
-for (const [mode, url] of [["Foto", "/"], ["Vector", "/?tablet=1"]] as const) {
+for (const [mode, url] of [
+  ["Foto", "/"],
+  ["Vector", "/?tablet=1"],
+] as const) {
   test(`Estilos por tramo en ${mode}`, async ({ page }) => {
     await page.setViewportSize({ width: 1480, height: 924 });
     const errors = await boot(page);
@@ -82,7 +94,10 @@ for (const [mode, url] of [["Foto", "/"], ["Vector", "/?tablet=1"]] as const) {
       const re = (await D.readProjectPackage((await D.writeProjectPackage(doc)).bytes)).doc;
       return { runs: re.layers.find((l: any) => l.kind === "text").runs, svg: D.exportSvg(re) as string };
     }, DOC);
-    expect(out.runs).toEqual([{ start: 0, end: 5, color: "#ff0000" }, { start: 6, end: 11, bold: true, italic: true, fontSize: 160 }]);
+    expect(out.runs).toEqual([
+      { start: 0, end: 5, color: "#ff0000" },
+      { start: 6, end: 11, bold: true, italic: true, fontSize: 160 },
+    ]);
     expect(out.svg).toContain('font-size="160"');
     expect(errors).toEqual([]);
   });

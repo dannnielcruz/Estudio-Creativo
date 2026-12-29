@@ -6,24 +6,44 @@ const square = (page: Page) =>
   page.evaluate(async (DOC) => {
     const D: any = await import(/* @vite-ignore */ DOC);
     const st = (window as any).__studio;
-    const layer = D.newShapeLayer({ shape: "rect", x: 100, y: 100, width: 400, height: 400, radius: 0, fill: "#0000ff", stroke: null, strokeWidth: 0 });
+    const layer = D.newShapeLayer({
+      shape: "rect",
+      x: 100,
+      y: 100,
+      width: 400,
+      height: 400,
+      radius: 0,
+      fill: "#0000ff",
+      stroke: null,
+      strokeWidth: 0,
+    });
     st.useApp.getState().commit("Cuadro", (d: any) => D.addLayer(d, layer, null));
     st.useApp.getState().select?.(layer.id);
   }, DOC);
 const overlays = (page: Page) =>
-  page.evaluate(() => ((window as any).__studio.useApp.getState().doc.layers.at(-1).fx?.overlays ?? []).map((o: any) => [typeof o.paint === "string" ? o.paint : o.paint.type, o.enabled, o.opacity]));
+  page.evaluate(() =>
+    ((window as any).__studio.useApp.getState().doc.layers.at(-1).fx?.overlays ?? []).map((o: any) => [
+      typeof o.paint === "string" ? o.paint : o.paint.type,
+      o.enabled,
+      o.opacity,
+    ]),
+  );
 /** Color del centro del cuadro, tal como lo compone la app al exportar. */
 const pixel = (page: Page) =>
   page.evaluate(async () => {
     const R: any = await import(/* @vite-ignore */ "/src/render.ts");
     const doc = (window as any).__studio.useApp.getState().doc;
     const c = document.createElement("canvas");
-    c.width = doc.width; c.height = doc.height;
+    c.width = doc.width;
+    c.height = doc.height;
     R.renderLayers(c.getContext("2d")!, doc);
     return Array.from(c.getContext("2d")!.getImageData(300, 300, 1, 1).data);
   });
 
-for (const [name, url] of [["escritorio", "/"], ["tablet", "/?tablet=1"]] as const) {
+for (const [name, url] of [
+  ["escritorio", "/"],
+  ["tablet", "/?tablet=1"],
+] as const) {
   test(`Superposiciones en Foto (${name})`, async ({ page }) => {
     await page.setViewportSize({ width: 1480, height: 924 });
     const errors = await boot(page);
@@ -62,7 +82,10 @@ for (const [name, url] of [["escritorio", "/"], ["tablet", "/?tablet=1"]] as con
       const back = (await D.readProjectPackage(bytes)).doc;
       return { saved: back.layers.at(-1).fx.overlays.map((o: any) => [o.enabled, o.opacity]), svg: D.exportSvg(doc) as string };
     }, DOC);
-    expect(out.saved).toEqual([[true, 0.5], [false, 1]]);
+    expect(out.saved).toEqual([
+      [true, 0.5],
+      [false, 1],
+    ]);
 
     // El SVG exportado se ve igual que el lienzo en el centro del cuadro.
     const fromSvg = await page.evaluate(async (svg) => {
@@ -70,7 +93,8 @@ for (const [name, url] of [["escritorio", "/"], ["tablet", "/?tablet=1"]] as con
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
       await img.decode();
       const c = document.createElement("canvas");
-      c.width = img.width; c.height = img.height;
+      c.width = img.width;
+      c.height = img.height;
       c.getContext("2d")!.drawImage(img, 0, 0);
       return Array.from(c.getContext("2d")!.getImageData(300, 300, 1, 1).data);
     }, out.svg);

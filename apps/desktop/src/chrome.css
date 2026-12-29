@@ -352,6 +352,8 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .font-trigger .ft-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .font-trigger .ft-caret { color: var(--muted); font-size: 10px; }
 .font-pop { width: 300px; max-height: min(420px, calc(100vh - 24px)); }
+.font-pop[data-holding] { opacity: .12; }
+.font-pop .font-opt { -webkit-touch-callout: none; user-select: none; }
 .font-pop .font-import { min-height: 34px; flex: none; font-weight: var(--fw-semibold); color: var(--accent-text); }
 .font-pop .font-imported { display: flex; align-items: center; flex: none; }
 .font-pop .font-imported .font-opt { flex: 1; min-width: 0; }

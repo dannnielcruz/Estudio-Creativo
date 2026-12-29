@@ -1,4 +1,6 @@
 import { StyledTextarea } from "../components/StyledTextarea";
+import { FontSelect } from "../components/FontSelect";
+import { previewText } from "../textPreview";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import { useEffect, useState } from "react";
 import { NumberInput } from "../components/NumberInput";
@@ -19,7 +21,6 @@ import { BeatSection, CaptionSection, MotionSection, ZoomSection } from "./ReelP
 import { TRANSITIONS } from "./transitions";
 
 const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
-const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
 
 /** Control animable: cronómetro activa la animación; el rombo agrega/quita un fotograma en el cabezal. */
 function AnimSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, scale = 1 }: { clip: VClip; k: ClipProp; label: string; min: number; max: number; step?: number; digits?: number; reset: number; scale?: number }) {
@@ -339,10 +340,11 @@ function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
   return (
     <Section title="Título">
-      <StyledTextarea className="vid-text" rows={3} value={t} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
+      <StyledTextarea className="vid-text" rows={3} value={t} previewId={clip.id} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
         onRuns={(runs) => { endPatch("Editar título"); patchTitle(clip.id, { runs }); }} />
-      <label className="opt-line"><span>Tipografía</span>
-        <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
+      <div className="opt-line"><span>Tipografía</span>
+        <FontSelect value={t.fontFamily} extra={FONTS} testId="title-font" onChange={(fontFamily) => patchTitle(clip.id, { fontFamily })}
+          onPreview={(css) => previewText([clip.id], css ? { fontFamily: css } : null)} /></div>
       <div className="grid2">
         <label className="opt">Tamaño <NumberInput min={8} max={600} value={t.fontSize} onValue={(fontSize) => patchTitle(clip.id, { fontSize })} /></label>
         <div className="opt">Color <ColorControl label="Color del título" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(c) => patchTitle(clip.id, { color: c }, true)} onCommit={() => endPatch("Editar título")} /></div>

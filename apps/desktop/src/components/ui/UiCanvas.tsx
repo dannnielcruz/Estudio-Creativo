@@ -1,6 +1,6 @@
 import { createSnapper, snapDrag, type Snapper } from "../../snapping";
 import { SnapOverlay } from "../SnapOverlay";
-import { guideTargets } from "@estudio/document";
+import { type UiNode, guideTargets } from "@estudio/document";
 import { useMods } from "../../touch/modifiers";
 import { useViewCommands } from "../../viewBus";
 import { wheelDelta, zoomFactor } from "../../wheel";
@@ -77,7 +77,10 @@ export function UiCanvas() {
   const [link, setLink] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
 
-  const layouts = useMemo(() => (ui && pageId ? layoutPage(ui, pageId) : []), [ui, pageId]);
+  // Al probar una fuente en la lista se pinta con ella, sin tocar el diseño.
+  const trying = useTextPreview();
+  const shownUi = useMemo(() => (ui && trying.patch ? trying.ids.reduce((u, id) => patchByRid(u, id, trying.patch as Partial<UiNode>), ui) : ui), [ui, trying]);
+  const layouts = useMemo(() => (shownUi && pageId ? layoutPage(shownUi, pageId) : []), [shownUi, pageId]);
   const screenTargets = () => guideTargets(layouts.map((l) => ({ x: l.ax, y: l.ay, width: l.w, height: l.h })));
   const markup = useMemo(() => renderLayouts(layouts, { assets: doc?.assets, showGrids: showGrids && mode === "design", idPrefix: "c" }), [layouts, doc?.assets, showGrids, mode]);
 
@@ -449,6 +452,7 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
     const restyled = JSON.stringify(runs ?? []) !== JSON.stringify(n.runs ?? []);
     if (!cancel && (text !== n.text || restyled)) commitUi("Editar texto", (u) => patchByRid(u, l.id, restyled ? { text, runs: runs ?? [] } : { text }));
   };
+  const [tryFont, setTryFont] = useState<string | null>(null);
   const type = (text: string) => setDraft((d) => patchStyled(d, { text }));
   const focus = () => {
     if (ref.current) { ref.current.focus(); ref.current.setSelectionRange(sel.start, sel.end); }
@@ -472,15 +476,25 @@ function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: num
     onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
   };
   const base: React.CSSProperties = { left: panX + l.ax * zoom, top: panY + l.ay * zoom, fontFamily: n.fontFamily, fontWeight: n.fontWeight, lineHeight: n.lineHeight, textAlign: n.textAlign, color: draft.color };
+  // Fuente que se está probando en la lista de la selección: solo se ve, no entra en el borrador.
+  const shown = tryFont ? { ...draft, runs: styleRange(draft, sel.start, sel.end, { fontFamily: tryFont }) } : draft;
   return (<>
-    <StyleBar layer={draft} sel={sel} onStyle={(patch) => setDraft((d) => ({ ...d, runs: styleRange(d, sel.start, sel.end, patch) }))} onRefocus={focus} />
+    <StyleBar layer={draft} sel={sel} onStyle={(patch) => setDraft((d) => ({ ...d, runs: styleRange(d, sel.start, sel.end, patch) }))} onRefocus={focus} onPreview={setTryFont} />
     {styled
-      ? <RichTextInput ref={rich} paint layer={draft} initial={sel} onText={type} {...shared} style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minWidth: 60, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})` }} />
-      : <textarea ref={ref} value={draft.text} onChange={(e) => type(e.target.value)} {...shared}
-          style={{ ...base, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontSize: n.fontSize * zoom, letterSpacing: n.letterSpacing * zoom }} />}
+      ? <RichTextInput ref={rich} paint layer={shown} initial={sel} onText={type} {...shared} style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minWidth: 60, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})` }} />
+      : <textarea ref={ref} data-trying={tryFont ? true : undefined} value={draft.text} onChange={(e) => type(e.target.value)} {...shared}
+          style={{ ...base, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontSize: n.fontSize * zoom, letterSpacing: n.letterSpacing * zoom, ...(tryFont ? { color: "transparent" } : {}) }} />}
+    {/* Cambiar el cuadro por el de varios estilos le quitaría el foco: la prueba se pinta encima. */}
+    {!styled && tryFont && (
+      <div aria-hidden data-testid="ui-font-try" className="ui-text-editor" style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})`, pointerEvents: "none", background: "transparent" }}>
+        {layoutRuns({ ...shown, text: shown.text.replace(/\n/g, "\u2028"), boxWidth: undefined }, () => 0)[0].segments.map((s) => <span key={s.start} style={{ font: runFont(s.style), color: s.style.color }}>{s.text.replace(/\u2028/g, "\n")}</span>)}
+      </div>
+    )}
   </>);
 }
-import { patchByRid, patchStyled, styleRange, uiStyled, type StyledText } from "@estudio/document";
+import { layoutRuns, patchByRid, patchStyled, styleRange, uiStyled, type StyledText } from "@estudio/document";
 import { RichTextInput, select as selectIn, selectedRange } from "../RichTextInput";
 import { StyleBar } from "../TextStyleBar";
+import { runFont } from "../../render";
+import { useTextPreview } from "../../textPreview";
 import { typing } from "../../shortcuts/keys";

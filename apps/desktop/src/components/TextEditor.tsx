@@ -22,7 +22,7 @@ export function TextEditor({ view, showFrame, frameId }: { view: View; showFrame
   const rich = useRef<HTMLDivElement>(null);
   const styled = !!layer?.runs?.length;
   // Al recorrer la lista de fuentes, el marco y el cursor siguen a la fuente bajo el puntero; las letras las pinta el lienzo.
-  const trying = useTextPreview((s) => !!layer && s.id === layer.id && s.patch);
+  const trying = useTextPreview((s) => !!layer && s.ids.includes(layer.id) && s.patch);
   const transforming = useTransform((s) => s.active);
   /** Termina de escribir y pasa a Mover para poder girar, mover o transformar el texto recién creado. */
   const done = (keepEmpty = false) => { finishTextEdit(keepEmpty); const st = useApp.getState(); if (st.wsUi[st.workspace].tool === "text") st.setTool("move"); };

@@ -1,3 +1,5 @@
+import { patchStyled } from "@estudio/document";
+import { useTextPreview } from "../textPreview";
 import { layoutRuns, sliceRuns, type RunSegment, type TitleStyle } from "@estudio/document";
 import { measureRun, runFont, textRows } from "../render";
 import { RemapAudio } from "./remapAudio";
@@ -257,7 +259,10 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
   const push = tr?.type === "zoom" ? 1 + (1 - p) * 0.45 : tr?.type === "giro" ? 0.55 + 0.45 * p : 1;
   ctx.rotate(((it.xform.rotation + mo.rotation + spin) * Math.PI) / 180);
   ctx.scale(it.xform.scale * k * mo.scale * push, it.xform.scale * k * mo.scale * push);
-  if (c.kind === "title") { drawTitle(ctx, c, local, mo.reveal); }
+  if (c.kind === "title") {
+    const { ids, patch } = useTextPreview.getState(); // fuente que se está probando en la lista
+    drawTitle(ctx, patch && ids.includes(c.id) && c.title ? { ...c, title: patchStyled(c.title, patch as Partial<TitleStyle>) } : c, local, mo.reveal);
+  }
   else if (source) {
     // Ajuste "contener" dentro del cuadro del proyecto (en unidades de proyecto)
     const cr = c.crop ?? { l: 0, t: 0, r: 0, b: 0 };

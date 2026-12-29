@@ -303,7 +303,7 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
     <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patch({ [key]: n } as any, "Editar capa")} /></label>
   );
   return (<>
-        <StyledTextarea ref={ta} rows={3} value={l} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
+        <StyledTextarea ref={ta} rows={3} value={l} previewId={l.id} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
           onRuns={(runs) => { useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto"); }} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>

@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
+import { addLayer, newTextLayer, paragraphStylesOf, updateParagraphStyle, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
 import { useApp } from "./store";
+import { previewText, useTextPreview } from "./textPreview";
 import { textMetrics } from "./render";
 import { focusEditor } from "./components/RichTextInput";
 
@@ -27,7 +28,7 @@ export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, origi
  */
 export function hiddenWhileEditing(doc: StudioDocument): string | null {
   const id = useTextEdit.getState().id;
-  if (id && useTextPreview.getState().id === id) return null; // al probar una fuente, pinta el lienzo
+  if (id && useTextPreview.getState().ids.includes(id)) return null; // al probar una fuente, pinta el lienzo
   const l = id ? doc.layers.find((x) => x.id === id) : null;
   return l?.kind === "text" && l.runs?.length ? null : id;
 }
@@ -109,20 +110,19 @@ function textPatch(l: TextLayer, patch: Partial<TextLayer>): Partial<TextLayer> 
   return part ? { runs: styleRange(l, t.sel.start, t.sel.end, patch as TextRunStyle) } : patch;
 }
 
-/** Tipografía que se está probando al recorrer la lista. Solo se pinta: no toca el documento ni el historial. */
-export const useTextPreview = create<{ id: string | null; patch: Partial<TextLayer> | null }>(() => ({ id: null, patch: null }));
+export { useTextPreview } from "./textPreview";
 
 export function previewTextFont(id: string | null, fontFamily: string | null) {
-  const p = useTextPreview.getState();
-  if (!id || !fontFamily) { if (p.id) useTextPreview.setState({ id: null, patch: null }); return; }
-  if (p.id !== id || p.patch?.fontFamily !== fontFamily) useTextPreview.setState({ id, patch: { fontFamily } });
+  const l = id && fontFamily ? useApp.getState().doc?.layers.find((x) => x.id === id) : null;
+  previewText(l && l.kind === "text" ? [l.id] : [], l && l.kind === "text" ? textPatch(l, { fontFamily: fontFamily! }) : null);
 }
 
-/** El documento como se ve mientras se prueba una tipografía. */
+/** El documento como se ve mientras se prueba una tipografía (capas de texto o un estilo de párrafo). */
 export function withTextPreview(doc: StudioDocument): StudioDocument {
-  const { id, patch } = useTextPreview.getState();
-  const l = id && patch ? doc.layers.find((x) => x.id === id) : null;
-  return l && l.kind === "text" ? updateLayer(doc, l.id, textPatch(l, patch!) as Partial<TextLayer>) : doc;
+  const { ids, patch } = useTextPreview.getState();
+  if (!patch) return doc;
+  if (patch.fontFamily && paragraphStylesOf(doc).some((s) => s.id === ids[0])) return updateParagraphStyle(doc, ids[0], { fontFamily: patch.fontFamily });
+  return ids.reduce((d, id) => (d.layers.find((x) => x.id === id)?.kind === "text" ? updateLayer(d, id, patch as Partial<TextLayer>) : d), doc);
 }
 
 /**

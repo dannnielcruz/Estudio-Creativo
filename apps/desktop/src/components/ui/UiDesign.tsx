@@ -1,5 +1,7 @@
 import { patchByRid, uiStyled } from "@estudio/document";
 import { StyledTextarea } from "../StyledTextarea";
+import { FontSelect } from "../FontSelect";
+import { previewText } from "../../textPreview";
 import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
 import {
   addComponentProp, ancestorsOf, instanceProp, removeComponentProp, setInstanceProp, swapChoices, type ComponentProp,
@@ -433,17 +435,17 @@ function EffectsSection() {
 // ---------- Texto ----------
 
 const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "ui-monospace, Menlo, Consolas, monospace", "'Helvetica Neue', Arial, sans-serif", "'Trebuchet MS', sans-serif"];
-const FONT_NAMES: Record<string, string> = { [FONTS[0]]: "Inter / Sistema", [FONTS[1]]: "Georgia (serif)", [FONTS[2]]: "Monoespaciada", [FONTS[3]]: "Helvetica", [FONTS[4]]: "Trebuchet" };
 
 function TextSection() {
   const c = useCtx(); const n = c.cur!.node; const linked = !!n.styles.text; const live = (p: Partial<UiNode>) => patchLive(p);
   const { live: lv } = useLive("Texto");
   return (
     <Section title="Texto">
-      <StyledTextarea key={c.cur!.id} rows={2} value={uiStyled(n)} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
+      <StyledTextarea key={c.cur!.id} rows={2} value={uiStyled(n)} previewId={c.cur!.id} onChange={(e) => lv(() => patchLive({ text: e.target.value }))} onKeyDown={(e) => e.stopPropagation()} data-testid="text-content"
         onRuns={(runs) => commitUi("Estilo de texto", (u) => patchByRid(u, c.cur!.id, { runs: runs ?? [] }))} />
       <StylePicker kind="text" />
-      <label className="opt">Fuente<select value={n.fontFamily} disabled={linked} onChange={(e) => patchSelection({ fontFamily: e.target.value }, "Fuente")}>{[...new Set([n.fontFamily, ...FONTS])].map((f) => <option key={f} value={f}>{FONT_NAMES[f] ?? f.split(",")[0]}</option>)}</select></label>
+      <div className="opt">Fuente<FontSelect label="Fuente" testId="ui-font" value={n.fontFamily} extra={FONTS} disabled={linked} onChange={(fontFamily) => patchSelection({ fontFamily }, "Fuente")}
+        onPreview={(css) => previewText(useUi.getState().sel, css ? { fontFamily: css } : null)} /></div>
       <div className="grid2">
         <NumField label="Tamaño" value={n.fontSize} min={4} disabled={linked} onLive={(v) => live({ fontSize: v })} testid="font-size" />
         <label className="num"><span>Peso</span><select value={n.fontWeight} disabled={linked} onChange={(e) => patchSelection({ fontWeight: Number(e.target.value) as UiNode["fontWeight"] }, "Peso")}>

@@ -1,3 +1,4 @@
+import { useTextPreview } from "../textPreview";
 import { create } from "zustand";
 import {
   patchStyled, angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
@@ -244,6 +245,8 @@ export function setSpeedCurve(id: string, curve: TimeCurve | null, live = false)
 export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }
 
+// Al probar una tipografía se repinta el fotograma.
+useTextPreview.subscribe(() => { if (!player.playing) player.refresh(); });
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };
 
 // ---------- Estabilización ----------

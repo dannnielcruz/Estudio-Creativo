@@ -1,3 +1,4 @@
+import { useBatch } from "../components/BatchDialog";
 import { fillFromSurroundings } from "../patchOps";
 import { definePattern, fillWithPattern } from "../patterns";
 import { toggleQuickMask } from "../quickMask";
@@ -114,6 +115,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Recortar en perspectiva…", run: () => usePhotoDialog.getState().open("perspCrop"), testid: "img-persp-crop" },
       { label: "Deformar con malla…", run: () => usePhotoDialog.getState().open("meshWarp"), testid: "img-mesh-warp" },
       { label: "Licuar…", run: () => usePhotoDialog.getState().open("liquify"), testid: "img-liquify" },
+      { label: "Convertir fotos por lotes…", run: () => useBatch.getState().show(true), testid: "img-batch" },
       { label: "Tamaño de imagen…", run: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size", keys: "mod+alt+i" },
       { label: "Fondo del lienzo: blanco", run: () => setCanvasBackground("#ffffff"), testid: "img-bg-white" },
       { label: "Fondo del lienzo: transparente", run: () => setCanvasBackground(null), testid: "img-bg-clear" },

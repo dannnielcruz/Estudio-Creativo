@@ -80,6 +80,7 @@ import { setAppActions } from "./search/appActions";
 import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
 import { PreferencesDialog } from "./components/PreferencesDialog";
+import { BatchDialog } from "./components/BatchDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { typing } from "./shortcuts/keys";
@@ -340,6 +341,7 @@ export default function App() {
       <TeacherPanel />
       <Palette />
       <PreferencesDialog />
+      <BatchDialog />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

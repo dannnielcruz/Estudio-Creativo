@@ -1,3 +1,4 @@
+import { sanitizeRuns } from "../textruns";
 import { GRID_MAX } from "../meshgrid";
 import { ENVELOPE_PRESETS } from "../envelope";
 import { sanitizeGenerator } from "../generative";
@@ -457,6 +458,17 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
       return [{ id: c.id, name: typeof c.name === "string" && c.name ? c.name.slice(0, 200) : "Selección", assetId: c.assetId, x, y, width: w, height: h, docWidth: dw, docHeight: dh }];
     });
     if (ch.length) doc.channels = ch;
+  }
+  if (Array.isArray(d.charStyles)) {
+    const list = d.charStyles.slice(0, 200).flatMap((raw) => {
+      const c = raw as Record<string, unknown> | null;
+      if (!c || typeof c.id !== "string" || typeof c.name !== "string") return [];
+      const run = sanitizeRuns([{ ...(c.style as object), start: 0, end: 1 }])?.[0];
+      if (!run) return [];
+      const { start: _s, end: _e, ...style } = run;
+      return [{ id: c.id.slice(0, 100), name: c.name.slice(0, 120) || "Estilo", style }];
+    });
+    if (list.length) doc.charStyles = list;
   }
   if (d.symbols !== undefined && d.symbols !== null) {
     const list = arr(d.symbols, "symbols", 500).flatMap((sy, i) => {

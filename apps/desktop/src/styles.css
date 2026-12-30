@@ -393,6 +393,7 @@ label.opt { min-height:var(--hit-min); }
 /* Carácter y párrafo */
 .typo { display:flex; flex-direction:column; gap:var(--sp-2); }
 .typo-group { background:var(--surface2); border-radius:var(--r-box); }
+.typo-styles { display:grid; gap:var(--sp-2); }
 .typo-group > summary { cursor:pointer; padding:0 var(--sp-3); min-height:var(--hit-min); display:flex; align-items:center; justify-content:space-between; font-weight:var(--fw-semibold); list-style:none; }
 .typo-group > summary::-webkit-details-marker { display:none; }
 .typo-group > summary::after { content:"+"; color:var(--muted); }

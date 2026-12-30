@@ -153,6 +153,9 @@ export interface ShapeLayer extends LayerBase {
 
 /** Punto de ancla Bézier. Las manijas son desplazamientos relativos al ancla (0,0 = sin manija). */
 export interface Anchor { x: number; y: number; inX: number; inY: number; outX: number; outY: number }
+/** Un aspecto de letra con nombre, para aplicarlo a una selección o a todo un texto. */
+export interface CharStylePreset { id: string; name: string; style: TextRunStyle }
+
 export interface Subpath { closed: boolean; nodes: Anchor[] }
 
 export interface GradientStop { offset: number; color: string }
@@ -397,6 +400,8 @@ export interface StudioDocument {
   groups?: LayerGroup[];
   /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */
   channels?: SavedChannel[];
+  /** Estilos de carácter guardados (ADR 0086). */
+  charStyles?: CharStylePreset[];
   /** Símbolos de Vector: dibujo maestro reutilizable; sus instancias son grupos de trazados marcados con `symbol` (ADR 0052). Ausente = ninguno. */
   symbols?: import("./symbols").SymbolDef[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */

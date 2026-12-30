@@ -6,6 +6,7 @@ import { vectorizeActive } from "../traceOps";
 import { exportPrintPdf, MAX_BLEED_MM } from "../printOps";
 import { exportForWeb, outputSize, type WebFormat } from "../exportWeb";
 import { LiquifyDialog, RefineEdgeDialog, SkewDialog } from "./WarpDialogs";
+import { MeshWarpDialog } from "./MeshWarpDialog";
 import { applyCanvasSize, applyImageSize, transformActive, usePhotoDialog } from "../photoOps";
 
 const clampPx = (n: number) => Math.max(1, Math.min(16384, Math.round(n) || 1));
@@ -38,6 +39,7 @@ export function PhotoDialog() {
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   if (kind === "skew") return <SkewDialog />;
   if (kind === "liquify") return <LiquifyDialog />;
+  if (kind === "meshWarp") return <MeshWarpDialog />;
   if (kind === "refineEdge") return <RefineEdgeDialog />;
   if (!kind || !doc) return null;
   const ratio = doc.width / doc.height;

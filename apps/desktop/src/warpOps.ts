@@ -1,4 +1,4 @@
-import { addAsset, applyLiquify, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
+import { addAsset, applyLiquify, warpFunction, warpMesh, type EnvelopeWarp, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
 import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap, renderLayers } from "./render";
@@ -29,6 +29,57 @@ export function skewActive(p: SkewParams) {
   const cx = l.x + l.width / 2, cy = l.y + l.height / 2;
   // el centro del rectángulo original cae en el centro de la caja del cuadrilátero solo sin perspectiva; se conserva el centro de la caja
   useApp.getState().commit("Sesgar y perspectiva", (d) => updateLayer(addAsset(d, asset), l.id, { assetId: asset.id, width: r.width, height: r.height, x: Math.round(cx - r.width / 2), y: Math.round(cy - r.height / 2) } as Partial<RasterLayer>));
+}
+
+/** Función píxel→píxel de una deformación de malla o preajuste sobre una imagen `w`×`h`. */
+export function meshFunction(warp: EnvelopeWarp, w: number, h: number) {
+  const f = warpFunction(warp, { x: 0, y: 0, width: w, height: h });
+  return (x: number, y: number): [number, number] => { const q = f({ x, y }); return [q.x, q.y]; };
+}
+
+/** Cobertura de la máscara de una capa, recortada a la caja de la capa (en el canal alfa). */
+function maskPixels(l: RasterLayer): ImageData | null {
+  const m = l.mask; const mb = m && getBitmap(m.assetId); if (!m || !mb) return null;
+  const c = createCanvas(l.width, l.height); const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  if (m.outside === 255) { ctx.fillRect(0, 0, l.width, l.height); ctx.clearRect(m.x, m.y, m.width, m.height); }
+  ctx.drawImage(mb, m.x, m.y, m.width, m.height);
+  return ctx.getImageData(0, 0, l.width, l.height);
+}
+
+/** Deforma la capa activa con una malla. La máscara se deforma con ella. */
+export function meshWarpActive(warp: EnvelopeWarp): boolean {
+  const l = activeRaster(); if (!l) return false;
+  const px = layerPixels(l); if (!px) return false;
+  const f = meshFunction(warp, l.width, l.height);
+  const div = 96;
+  const r = warpMesh(px.data, l.width, l.height, f, div);
+  if (!r) { useApp.getState().toast("El resultado sería demasiado grande.", "error"); return false; }
+  const asset = commitFull(l.assetId, putPixels(r.data, r.width, r.height));
+  // La caja cambia: su centro se mueve lo mismo que se movió el contenido, también si la capa está girada.
+  const dx = r.offsetX + r.width / 2 - l.width / 2, dy = r.offsetY + r.height / 2 - l.height / 2;
+  const a = ((l.rotation ?? 0) * Math.PI) / 180;
+  const cx = l.x + l.width / 2 + dx * Math.cos(a) - dy * Math.sin(a), cy = l.y + l.height / 2 + dx * Math.sin(a) + dy * Math.cos(a);
+  const x = Math.round(cx - r.width / 2), y = Math.round(cy - r.height / 2);
+  const mp = maskPixels(l);
+  let maskAsset: ReturnType<typeof commitFull> | null = null;
+  const m = mp && warpMesh(mp.data, l.width, l.height, f, div, false);
+  if (m) {
+    // Fuera de la zona deformada la máscara conserva su valor exterior.
+    const c = createCanvas(r.width, r.height); const ctx = c.getContext("2d")!;
+    if (l.mask!.outside === 255) { ctx.fillRect(0, 0, r.width, r.height); ctx.clearRect(m.offsetX - r.offsetX, m.offsetY - r.offsetY, m.width, m.height); }
+    const t = putPixels(m.data, m.width, m.height);
+    ctx.drawImage(t, m.offsetX - r.offsetX, m.offsetY - r.offsetY);
+    maskAsset = commitFull(null, c);
+  }
+  useApp.getState().commit("Deformar con malla", (d) => {
+    let next = addAsset(d, asset);
+    if (maskAsset) next = addAsset(next, maskAsset);
+    return updateLayer(next, l.id, {
+      assetId: asset.id, width: r.width, height: r.height, x, y,
+      ...(maskAsset ? { mask: { ...l.mask!, assetId: maskAsset.id, x: 0, y: 0, width: r.width, height: r.height } } : {}),
+    } as Partial<RasterLayer>);
+  });
+  return true;
 }
 
 /** Aplica un campo de licuado (a la resolución de la vista previa) a la capa activa. */

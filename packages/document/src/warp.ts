@@ -90,6 +90,59 @@ export function warpImage(src: Uint8ClampedArray, sw: number, sh: number, q: Qua
   return { data, width: W, height: H, offsetX: ox, offsetY: oy };
 }
 
+// ---------- Malla ----------
+
+/**
+ * Deforma la imagen con una función cualquiera: `f` lleva un punto del original (en píxeles) a su destino.
+ * El original se divide en `div`×`div` celdas (más un borde de 1 px para suavizar) y cada celda se pinta como dos
+ * triángulos. Donde la deformación se pliega, gana la celda de más abajo y a la derecha.
+ * `edge` suaviza el contorno; con `false` el borde se repite (máscaras).
+ */
+export function warpMesh(src: Uint8ClampedArray, sw: number, sh: number, f: (x: number, y: number) => [number, number], div = 64, edge = true): WarpResult | null {
+  const axis = (n: number) => {
+    const cells = Math.max(1, Math.min(div, Math.round(n)));
+    return [-1, ...Array.from({ length: cells + 1 }, (_, i) => (i * n) / cells), n + 1];
+  };
+  const xs = axis(sw), ys = axis(sh), nx = xs.length;
+  const dst: [number, number][] = [];
+  for (const y of ys) for (const x of xs) dst.push(f(x, y));
+  if (dst.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return null;
+  // La caja la marcan los vértices del original, no los del borde de suavizado.
+  const inner: [number, number][] = [];
+  for (let j = 1; j < ys.length - 1; j++) for (let i = 1; i < nx - 1; i++) inner.push(dst[j * nx + i]);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of inner) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const ox = Math.floor(x0 + 1e-6), oy = Math.floor(y0 + 1e-6);
+  const W = Math.max(1, Math.ceil(x1 - 1e-6) - ox), H = Math.max(1, Math.ceil(y1 - 1e-6) - oy);
+  if (W > MAX_WARP || H > MAX_WARP || W * H > MAX_WARP_AREA) return null;
+  const data = new Uint8ClampedArray(W * H * 4);
+  const tri = (ia: number, ib: number, ic: number, au: number, av: number, bu: number, bv: number, cu: number, cv: number) => {
+    const ax = dst[ia][0] - ox, ay = dst[ia][1] - oy, bx = dst[ib][0] - ox, by = dst[ib][1] - oy, cx = dst[ic][0] - ox, cy = dst[ic][1] - oy;
+    const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(den) < 1e-9) return;
+    const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx))), maxX = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const minY = Math.max(0, Math.floor(Math.min(ay, by, cy))), maxY = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+      const px = x + 0.5 - cx, py = y + 0.5 - cy;
+      const wa = ((by - cy) * px + (cx - bx) * py) / den, wb = ((cy - ay) * px + (ax - cx) * py) / den, wc = 1 - wa - wb;
+      if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
+      const u = wa * au + wb * bu + wc * cu, v = wa * av + wb * bv + wc * cv;
+      if (edge && (u < -0.5 || v < -0.5 || u > sw + 0.5 || v > sh + 0.5)) continue;
+      sample(src, sw, sh, u, v, data, (y * W + x) * 4, edge);
+    }
+  };
+  for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    tri(a, b, d, xs[i], ys[j], xs[i + 1], ys[j], xs[i + 1], ys[j + 1]);
+    tri(a, d, c, xs[i], ys[j], xs[i + 1], ys[j + 1], xs[i], ys[j + 1]);
+  }
+  return { data, width: W, height: H, offsetX: ox, offsetY: oy };
+}
+
+/** Límites del resultado de una deformación (lado y píxeles). */
+export const MAX_WARP = 16384;
+export const MAX_WARP_AREA = 64_000_000;
+
 // ---------- Licuar ----------
 
 export type LiquifyMode = "push" | "bloat" | "pinch" | "twirl" | "restore";

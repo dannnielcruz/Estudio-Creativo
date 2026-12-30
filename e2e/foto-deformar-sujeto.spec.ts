@@ -191,3 +191,44 @@ test("Foto: un trazado se convierte en selección", async ({ page }) => {
   expect(sel.height).toBeGreaterThanOrEqual(49);
   expect(errors).toEqual([]);
 });
+
+test("Foto: deformar con malla mueve un punto, usa una forma, deforma la máscara y se deshace", async ({ page }) => {
+  const errors = await boot(page);
+  await openScene(page);
+  await expect.poll(async () => (await layer(page))?.width).toBe(240);
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/maskOps.ts")).addMask("reveal");
+  });
+  const before = await layer(page);
+
+  // Arrastrar la esquina superior izquierda hacia fuera agranda la capa y la máscara con ella.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("deformar con malla");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("mesh-preview")).toBeVisible();
+  const p = page.getByTestId("mesh-point-0").locator("circle").first();
+  const b = (await p.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 30, b.y - 20, { steps: 5 });
+  await page.mouse.up();
+  await page.getByTestId("photo-dialog-ok").click();
+  await expect.poll(async () => (await layer(page)).assetId).not.toBe(before.assetId);
+  const after = await layer(page);
+  expect(after.width).toBeGreaterThan(260);
+  expect(after.x).toBeLessThan(0);
+  expect(after.mask.assetId).not.toBe(before.mask.assetId);
+  expect([after.mask.width, after.mask.height]).toEqual([after.width, after.height]);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+  expect((await layer(page)).assetId).toBe(before.assetId);
+
+  // Una forma prediseñada con su curvatura también se aplica.
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("meshWarp");
+  });
+  await page.getByTestId("mesh-shape").selectOption("arch");
+  await page.getByTestId("mesh-bend").fill("60");
+  await page.getByTestId("photo-dialog-ok").click();
+  await expect.poll(async () => (await layer(page)).height).toBeGreaterThan(190);
+  expect(errors).toEqual([]);
+});

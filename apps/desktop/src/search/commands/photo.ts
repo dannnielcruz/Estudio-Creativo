@@ -1,3 +1,4 @@
+import { usePrefs } from "../../prefsStore";
 import { FILTERS } from "@estudio/document";
 import { toggleQuickMask } from "../../quickMask";
 import { useApp } from "../../store";
@@ -90,7 +91,7 @@ defineCommands(<Command[]>[
   { id: "edicion.pegar", title: "Pegar", group: "Edición", ...base, shortcut: "Ctrl/⌘ V", keywords: "paste", run: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); } },
   { id: "vista.reglas", title: "Mostrar u ocultar reglas y guías", group: "Vista", ...base, keywords: "rulers guides reglas guias imán alinear medir", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },
   { id: "vista.iman-borde", title: "Activar o desactivar las guías automáticas (imán)", group: "Vista", ...base, shortcut: "Ctrl/⌘ ⇧ ;", keywords: "snap magnet iman borde lienzo pegar alinear guias automaticas inteligentes smart guides espaciado centrar", run: () => { const s = useApp.getState(); s.setSnapEdges(!s.snapEdges); } },
-  { id: "vista.cuadricula", title: "Mostrar u ocultar cuadrícula", group: "Vista", ...base, keywords: "grid rejilla cuadricula alinear imán snap", run: () => { const s = useApp.getState(); s.setGridSize(s.gridSize > 0 ? 0 : 50); } },
+  { id: "vista.cuadricula", title: "Mostrar u ocultar cuadrícula", group: "Vista", ...base, keywords: "grid rejilla cuadricula alinear imán snap", run: () => { const s = useApp.getState(); s.setGridSize(s.gridSize > 0 ? 0 : usePrefs.getState().gridStep); } },
   { id: "color.cmyk", title: "Cambiar modo de color del documento (RGB / CMYK)", group: "Color", ...base, keywords: "color mode imprenta impresion cmyk rgb cuatricromia", run: () => setDocColorMode(useApp.getState().doc?.colorMode === "cmyk" ? "rgb" : "cmyk") },
   { id: "color.prueba-cmyk", title: "Prueba de color CMYK", hint: "Vista de cómo se imprimirá", group: "Color", ...base, keywords: "soft proof proof impresion simular colores apagados", run: () => useApp.getState().setProofCmyk(!useApp.getState().proofCmyk) },
   { id: "color.perfil-icc", title: "Cargar perfil CMYK (.icc)…", group: "Color", ...base, keywords: "icc profile perfil de color coated fogra swop imprenta", run: () => void loadIccFromPicker() },

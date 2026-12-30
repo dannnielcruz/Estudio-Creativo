@@ -1,6 +1,7 @@
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
 import { useApp } from "../../store";
+import { usePrefs } from "../../prefsStore";
 import { WORKSPACES, type WorkspaceId } from "../../workspaces";
 import { PRESET_GROUPS } from "@estudio/document";
 import { fileActions, useFile } from "../../fileStore";
@@ -67,6 +68,7 @@ defineCommands([
   { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },
   { id: "edicion.rehacer", title: "Rehacer", group: "Edición", shortcut: "Ctrl/⌘ Shift Z", needsDoc: true, keywords: "redo volver a aplicar", run: () => app().redo() },
   { id: "ia.crear", title: "Crear imagen con IA", hint: "Genera una imagen a partir de una descripción", group: "IA", shortcut: "Ctrl/⌘ Shift I", needsDoc: true, icon: "sparkle", keywords: "generar imagen prompt dalle stability ai generativo text to image dibujar con ia", run: () => useAi.getState().openDialog() },
+  { id: "ajustes.preferencias", title: "Preferencias…", hint: "Tema, interfaz, lienzo, deshacer y memoria", group: "Ajustes", shortcut: "Ctrl/⌘ ,", icon: "sliders", keywords: "preferences settings configuracion opciones ajustes de la app tema oscuro claro cuadricula memoria historial rendimiento", run: () => usePrefs.getState().show() },
   { id: "ajustes.agentes", when: agentsSupported, title: "Agentes de IA…", hint: "Dar o quitar permiso de lectura a un agente", group: "Ajustes", keywords: "mcp conectar asistente inteligencia artificial claude permisos acceso revocar", run: () => useAgentsDialog.getState().set(true) },
   { id: "archivo.propuesta", title: "Propuestas de agentes…", hint: "Revisar y aplicar lo que preparó un agente", group: "Archivo", needsDoc: true, keywords: "propuesta agente ia cambios revisar aplicar mcp firma", run: () => useProposalDialog.getState().set(true) },
   { id: "vista.tema-oscuro", title: "Modo oscuro", group: "Ajustes", keywords: "dark noche tema apariencia oscuro negro", when: () => app().theme !== "dark", run: () => app().setTheme("dark") },

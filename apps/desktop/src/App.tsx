@@ -79,6 +79,7 @@ import { usePalette } from "./search/paletteStore";
 import { setAppActions } from "./search/appActions";
 import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
+import { PreferencesDialog } from "./components/PreferencesDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { typing } from "./shortcuts/keys";
@@ -338,6 +339,7 @@ export default function App() {
       <School />
       <TeacherPanel />
       <Palette />
+      <PreferencesDialog />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

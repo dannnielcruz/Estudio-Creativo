@@ -172,7 +172,7 @@ De más a menos importante:
 | Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                               | A   |          |
 | Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                               | A   |          |
 | Pestañas de varios documentos abiertos                               | 5    | ✅ (cada proyecto con su historial)                              | B   | ADR 0048 |
-| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                                               | B   | T1       |
+| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | ✅ preferencias (Ctrl/⌘ ,), buscador y Escuela                   | B   | T1       |
 | Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ AVIF/WebP/JPG/PNG con calidad y escala                        | A   | F7       |
 | Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                                   | C   |          |
 | Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                             | B   |          |

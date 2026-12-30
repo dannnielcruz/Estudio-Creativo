@@ -3,6 +3,7 @@ import { ACCENT_THEMES, useAppearance, type AccentTheme } from "../appearanceSto
 import { play } from "../chrome/sound";
 import { Icon } from "./Icon";
 import { useTouch } from "../touch/touchStore";
+import { usePrefs } from "../prefsStore";
 
 const SWATCH: Record<AccentTheme, string[]> = {
   clasico: ["#266cdd", "#976817", "#1b7e73", "#9646e2", "#d02c7d"],
@@ -56,6 +57,7 @@ export function AppearanceMenu() {
             </button>
           ))}
         </div>
+        <button className="btn sm" data-testid="open-preferences" onClick={() => { setOpen(false); usePrefs.getState().show(); }}>Todas las preferencias…</button>
       </div>
     </div>
   );

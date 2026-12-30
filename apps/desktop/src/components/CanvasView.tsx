@@ -103,7 +103,7 @@ const giveStrokeCanvas = (c: HTMLCanvasElement, dirty: Rect | null) => {
 };
 
 
-const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
+const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "3:2": 3 / 2, "2:3": 2 / 3, "4:3": 4 / 3, "3:4": 3 / 4, "5:4": 5 / 4, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
 
 /** Imán de las guías en Foto: bordes y centro del lienzo, de las mesas y de cada capa visible. */
 const targetsFor = (doc: StudioDocument) => guideTargets([
@@ -758,7 +758,7 @@ export function CanvasView() {
       d.pts.push({ x: p.x, y: p.y }); force((n) => n + 1);
     } else if (d.kind === "crop") {
       let r = normalizeRect(d.x0, d.y0, p.x, p.y);
-      const ratio = RATIOS[st.options.cropRatio];
+      const ratio = st.options.cropRatio === "original" ? st.doc!.width / st.doc!.height : RATIOS[st.options.cropRatio];
       if (ratio) { const w = Math.abs(p.x - d.x0), h = w / ratio; r = normalizeRect(d.x0, d.y0, d.x0 + (p.x < d.x0 ? -w : w), d.y0 + (p.y < d.y0 ? -h : h)); }
       st.setCropRect(r);
     } else if (d.kind === "shape") {

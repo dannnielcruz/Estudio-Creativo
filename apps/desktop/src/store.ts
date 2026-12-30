@@ -24,6 +24,7 @@ import { adoptPackageMedia } from "./video/mediaStore";
 import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
+export type CropRatio = "free" | "original" | "1:1" | "3:2" | "2:3" | "4:3" | "3:4" | "5:4" | "4:5" | "16:9" | "9:16";
 export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "livepaint" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "magLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -43,7 +44,7 @@ export interface ToolOptions {
   retouchSize: number; retouchStrength: number; dodgeMode: "dodge" | "burn"; spongeMode: "saturate" | "desaturate"; quickSize: number;
   /** Pincel de historial: paso del historial del que pinta. */
   historyStep: number;
-  autoSelect: boolean; cropRatio: "free" | "1:1" | "4:5" | "16:9" | "9:16";
+  autoSelect: boolean; cropRatio: CropRatio;
 }
 
 export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean; /** Giro de la vista en grados; no se guarda ni se exporta. */ rot?: number }

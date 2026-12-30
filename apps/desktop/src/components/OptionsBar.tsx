@@ -204,7 +204,7 @@ function OptionsBarInner() {
       {tool === "crop" && (
         <label className="opt">Proporción
           <select value={o.cropRatio} onChange={(e) => setOptions({ cropRatio: e.target.value as any })}>
-            <option value="free">Libre</option><option value="1:1">1:1</option><option value="4:5">4:5</option><option value="16:9">16:9</option><option value="9:16">9:16</option>
+            <option value="free">Libre</option><option value="original">Original</option>{["1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16"].map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </label>
       )}

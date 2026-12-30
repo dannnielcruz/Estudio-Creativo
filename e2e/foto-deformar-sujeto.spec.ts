@@ -140,3 +140,25 @@ test("Foto: quitar fondo con un clic deja el sujeto con máscara y se puede desh
   expect((await layer(page)).mask).toBeUndefined();
   expect(errors).toEqual([]);
 });
+
+test("Revelado: el botón Recortar lleva al recorte con proporción", async ({ page }) => {
+  const errors = await boot(page);
+  await openScene(page);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().switchWorkspace("revelado"));
+  await page.getByTestId("reveal-crop").click();
+  await page.getByLabel("Proporción").selectOption("3:2");
+  const s = await page.evaluate(() => {
+    const st = (window as any).__studio.useApp.getState();
+    return [st.wsUi.foto.tool, st.options.cropRatio];
+  });
+  expect(s).toEqual(["crop", "3:2"]);
+  // Al arrastrar, el marco respeta la proporción.
+  const box = (await page.locator(".viewport canvas").first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2 - 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 30, { steps: 4 });
+  await page.mouse.up();
+  const r = await page.evaluate(() => (window as any).__studio.useApp.getState().cropRect);
+  expect(r.width / r.height).toBeCloseTo(1.5, 1);
+  expect(errors).toEqual([]);
+});

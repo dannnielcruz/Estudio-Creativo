@@ -3,7 +3,7 @@ import { patchStyled } from "@estudio/document";
 import { useTextPreview } from "../textPreview";
 import { isRich, layoutRuns, sliceRuns, type RunSegment, type TitleStyle } from "@estudio/document";
 import { measureRun, paintSegments, runFont, textBox, textRows } from "../render";
-import { RemapAudio } from "./remapAudio";
+import { RemapAudio, needsBuffer } from "./remapAudio";
 import {
   applyChroma, applyLut, audibleAt, flatItems, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
   activeWord, captionWords, clipMotion,
@@ -433,8 +433,9 @@ export class Player {
         if (Math.abs(el.currentTime - n.src) > 0.05) el.currentTime = n.src;
         void el.play().catch(() => undefined);
       } else if (Math.abs(el.currentTime - n.src) > 0.3) el.currentTime = n.src;
-      const g = n.gain ?? 0;
-      if (e.fx && this.audio) e.fx.update(n.clip.audioFx, this.audio.currentTime);
+      // con reducción de ruido el sonido lo da RemapAudio: el del elemento se calla
+      const g = needsBuffer(n.clip) ? 0 : n.gain ?? 0;
+      if (e.fx && this.audio) { e.fx.update(n.clip.audioFx, this.audio.currentTime); if (!needsBuffer(n.clip)) fxChains.set(n.clip.id, e.fx); }
       if (e.gain && this.audio) e.gain.gain.setTargetAtTime(g, this.audio.currentTime, 0.015); else el.volume = Math.min(1, g);
     }
     this.remap.sync(t, now, this.rate);

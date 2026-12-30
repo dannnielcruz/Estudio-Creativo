@@ -1,4 +1,4 @@
-import { resampleClipAudio } from "./remapAudio";
+import { cleanAudio, resampleClipAudio } from "./remapAudio";
 import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
@@ -43,7 +43,8 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
       try { cache.set(id, blob ? await ctx.decodeAudioData((await blob.arrayBuffer()).slice(0)) : null); } catch { cache.set(id, null); }
     }
     onProgress(++n / jobs.length);
-    const buf = cache.get(id); if (!buf) continue;
+    const decoded = cache.get(id); if (!decoded) continue;
+    const buf = await cleanAudio((ch, len, r) => ctx.createBuffer(ch, len, r), decoded, c);
     const src = ctx.createBufferSource();
     const g = ctx.createGain(); const fx = buildFxChain(ctx); fx.update(c.audioFx, 0); src.connect(g).connect(fx.input); fx.output.connect(ctx.destination);
     const gainAt = (x: number) => audioGain(t, c, x) * duckGain(v, t, x);

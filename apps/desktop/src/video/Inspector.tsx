@@ -365,15 +365,17 @@ function AudioFxControls({ clip }: { clip: VClip }) {
   const fx = clip.audioFx ?? NEUTRAL_AUDIOFX;
   const set = (patch: Partial<ClipAudioFx>, live: boolean) => {
     const next = { ...fx, ...patch };
-    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan || next.comp ? next : undefined }, live, "Audio del clip");
+    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan || next.comp || next.denoise ? next : undefined }, live, "Audio del clip");
   };
-  const rows: [keyof ClipAudioFx, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
+  const rows: [Exclude<keyof ClipAudioFx, "comp" | "denoise">, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
   return (
     <>
       {rows.map(([k, label, min, max]) => (
         <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Audio del clip")} />
       ))}
       <Slider id="fx-comp" label="Compresor (%)" value={Math.round(fx.comp * 100)} min={0} max={100} onChange={(n) => set({ comp: n / 100 }, true)} onDone={() => endPatch("Audio del clip")} />
+      <Slider id="fx-denoise" label="Reducir ruido (%)" value={Math.round((fx.denoise ?? 0) * 100)} min={0} max={100} onChange={(n) => set({ denoise: n / 100 }, true)} onDone={() => endPatch("Audio del clip")} />
+      {!!fx.denoise && <span className="hint small">Quita zumbido, ventilador o siseo constantes. Al darle a reproducir se prepara unos segundos.</span>}
       <LevelMeter id={clip.id} />
     </>
   );

@@ -40,6 +40,7 @@ describe("buscador inteligente", () => {
     ["precomposicion", "video.secuencia"],
     ["quitar fondo", "capa.quitar-fondo"],
     ["png sin fondo", "capa.quitar-fondo"],
+    ["quitar ruido de fondo del audio", "video.reducir-ruido"],
     ["trazado a seleccion", "seleccion.desde-capa"],
     ["relacion de aspecto", "imagen.recortar-proporcion"],
     ["seguir un punto en el video", "video.seguimiento"],

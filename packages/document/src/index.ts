@@ -22,6 +22,7 @@ export * from "./path";
 export * from "./boolean";
 export * from "./pathops";
 export * from "./videofx";
+export * from "./denoise";
 export * from "./scopes";
 export * from "./vector";
 export * from "./meshgrid";

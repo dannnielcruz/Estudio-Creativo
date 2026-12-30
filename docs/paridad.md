@@ -48,7 +48,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 De más a menos importante:
 
-1. Marioneta, recortar en perspectiva, notas y segmentos, marco de una fila o columna — C.
+1. Marioneta, notas y segmentos, marco de una fila o columna — C.
 2. **Texto**: viñetas y deformar texto — C.
 3. Lienzo infinito y lotes sobre archivos — C.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.

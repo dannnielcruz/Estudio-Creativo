@@ -90,6 +90,24 @@ export function warpImage(src: Uint8ClampedArray, sw: number, sh: number, q: Qua
   return { data, width: W, height: H, offsetX: ox, offsetY: oy };
 }
 
+/** Tamaño del rectángulo que resulta de enderezar el cuadrilátero `q`: el mayor de cada par de lados opuestos. */
+export function rectifySize(q: Quad): { width: number; height: number } {
+  const len = (i: number, j: number) => Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]);
+  return { width: Math.max(1, Math.round(Math.max(len(0, 1), len(3, 2)))), height: Math.max(1, Math.round(Math.max(len(0, 3), len(1, 2)))) };
+}
+
+/** Recorte en perspectiva: lo que hay dentro del cuadrilátero `q` (píxeles del original) pasa a ser un rectángulo. */
+export function rectifyImage(src: Uint8ClampedArray, sw: number, sh: number, q: Quad, width: number, height: number): Pixels | null {
+  const m = squareToQuad(q); if (!m) return null;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const u = (x + 0.5) / width, v = (y + 0.5) / height;
+    const d = m[6] * u + m[7] * v + m[8]; if (Math.abs(d) < 1e-12) continue;
+    sample(src, sw, sh, (m[0] * u + m[1] * v + m[2]) / d, (m[3] * u + m[4] * v + m[5]) / d, data, (y * width + x) * 4, false);
+  }
+  return { data, width, height };
+}
+
 // ---------- Malla ----------
 
 /**

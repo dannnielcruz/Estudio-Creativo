@@ -111,6 +111,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Transformación libre", run: () => beginTransform(), testid: "img-free-transform", keys: "mod+t" },
       { label: "Transformar capa (números)…", run: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
       { label: "Sesgar y perspectiva…", run: () => usePhotoDialog.getState().open("skew"), testid: "img-skew" },
+      { label: "Recortar en perspectiva…", run: () => usePhotoDialog.getState().open("perspCrop"), testid: "img-persp-crop" },
       { label: "Deformar con malla…", run: () => usePhotoDialog.getState().open("meshWarp"), testid: "img-mesh-warp" },
       { label: "Licuar…", run: () => usePhotoDialog.getState().open("liquify"), testid: "img-liquify" },
       { label: "Tamaño de imagen…", run: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size", keys: "mod+alt+i" },

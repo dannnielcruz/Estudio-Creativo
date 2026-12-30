@@ -1,4 +1,4 @@
-import { addAsset, applyLiquify, warpFunction, warpMesh, type EnvelopeWarp, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
+import { addAsset, applyLiquify, warpFunction, warpMesh, type EnvelopeWarp, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, rectifyImage, rectifySize, resizeCanvas, type Quad, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
 import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap, renderLayers } from "./render";
@@ -77,6 +77,36 @@ export function meshWarpActive(warp: EnvelopeWarp): boolean {
     return updateLayer(next, l.id, {
       assetId: asset.id, width: r.width, height: r.height, x, y,
       ...(maskAsset ? { mask: { ...l.mask!, assetId: maskAsset.id, x: 0, y: 0, width: r.width, height: r.height } } : {}),
+    } as Partial<RasterLayer>);
+  });
+  return true;
+}
+
+/**
+ * Recortar en perspectiva la capa activa: las cuatro esquinas (en píxeles de la capa) pasan a ser un rectángulo.
+ * Si es la única capa, el lienzo toma también ese tamaño.
+ */
+export function perspectiveCropActive(q: Quad): boolean {
+  const l = activeRaster(); if (!l) return false;
+  const px = layerPixels(l); if (!px) return false;
+  const { width, height } = rectifySize(q);
+  if (width > 16384 || height > 16384) { useApp.getState().toast("El resultado sería demasiado grande.", "error"); return false; }
+  const r = rectifyImage(px.data, l.width, l.height, q, width, height);
+  if (!r) { useApp.getState().toast("Esas esquinas no forman un recorte válido.", "error"); return false; }
+  const asset = commitFull(l.assetId, putPixels(r.data, width, height));
+  const mp = maskPixels(l);
+  const m = mp && rectifyImage(mp.data, l.width, l.height, q, width, height);
+  const maskAsset = m ? commitFull(null, putPixels(m.data, width, height)) : null;
+  useApp.getState().commit("Recortar en perspectiva", (d) => {
+    let next = addAsset(d, asset);
+    if (maskAsset) next = addAsset(next, maskAsset);
+    const only = d.layers.length === 1;
+    if (only) next = resizeCanvas(next, width, height, { col: 0, row: 0 });
+    return updateLayer(next, l.id, {
+      assetId: asset.id, width, height,
+      x: only ? 0 : Math.round(l.x + (l.width - width) / 2), y: only ? 0 : Math.round(l.y + (l.height - height) / 2),
+      ...(only ? { rotation: 0 } : {}),
+      ...(maskAsset ? { mask: { ...l.mask!, assetId: maskAsset.id, x: 0, y: 0, width, height } } : {}),
     } as Partial<RasterLayer>);
   });
   return true;

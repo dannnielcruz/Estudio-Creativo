@@ -6,6 +6,7 @@ import { vectorizeActive } from "../traceOps";
 import { exportPrintPdf, MAX_BLEED_MM } from "../printOps";
 import { exportForWeb, outputSize, type WebFormat } from "../exportWeb";
 import { LiquifyDialog, RefineEdgeDialog, SkewDialog } from "./WarpDialogs";
+import { PerspCropDialog } from "./PerspCropDialog";
 import { MeshWarpDialog } from "./MeshWarpDialog";
 import { applyCanvasSize, applyImageSize, transformActive, usePhotoDialog } from "../photoOps";
 
@@ -40,6 +41,7 @@ export function PhotoDialog() {
   if (kind === "skew") return <SkewDialog />;
   if (kind === "liquify") return <LiquifyDialog />;
   if (kind === "meshWarp") return <MeshWarpDialog />;
+  if (kind === "perspCrop") return <PerspCropDialog />;
   if (kind === "refineEdge") return <RefineEdgeDialog />;
   if (!kind || !doc) return null;
   const ratio = doc.width / doc.height;

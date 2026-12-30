@@ -15,6 +15,8 @@ export interface ExportOptions {
   quality: "media" | "alta" | "maxima";
   /** Tasa de video en Mbps; si se da, manda sobre `quality`. */
   bitrateMbps?: number;
+  /** Exporta solo este tramo del montaje (segundos). */
+  range?: { start: number; end: number };
   /** GIF animado (sin sonido) a estos fotogramas por segundo, en lugar de MP4. */
   gifFps?: number;
   /** Solo el audio mezclado, como WAV sin pérdida. */
@@ -56,7 +58,7 @@ function frameRenderer(doc: StudioDocument, ctx: CanvasRenderingContext2D) {
   };
 }
 
-async function exportGif(doc: StudioDocument, opts: ExportOptions, W: number, H: number, fps: number, dur: number): Promise<ExportResult> {
+async function exportGif(doc: StudioDocument, opts: ExportOptions, W: number, H: number, fps: number, dur: number, from: number): Promise<ExportResult> {
   if (dur > GIF_MAX_SECONDS) throw new Error(`Un GIF admite como máximo ${GIF_MAX_SECONDS} segundos. Acorta la línea de tiempo o exporta como video.`);
   if (W > 1920 || H > 1920) throw new Error("Un GIF admite como máximo 1920 px de lado: elige un tamaño menor.");
   const canvas = createCanvas(W, H); const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true })!;
@@ -67,12 +69,12 @@ async function exportGif(doc: StudioDocument, opts: ExportOptions, W: number, H:
     // La paleta (256 colores) sale de fotogramas repartidos por todo el montaje.
     const samples: { data: Uint8ClampedArray }[] = [];
     const n = Math.min(10, total);
-    for (let i = 0; i < n; i++) { check(); await renderer.draw(Math.floor((i * total) / n) / fps); samples.push({ data: ctx.getImageData(0, 0, W, H).data }); }
+    for (let i = 0; i < n; i++) { check(); await renderer.draw(from + Math.floor((i * total) / n) / fps); samples.push({ data: ctx.getImageData(0, 0, W, H).data }); }
     const enc = new GifEncoder({ width: W, height: H, palette: buildPalette(samples, 256), fps, transparent: false });
     samples.length = 0;
     for (let i = 0; i < total; i++) {
       check();
-      await renderer.draw(i / fps);
+      await renderer.draw(from + i / fps);
       enc.addFrame(ctx.getImageData(0, 0, W, H).data);
       if (i % 4 === 0) { opts.onProgress?.({ phase: "video", value: i / total }); await new Promise((r) => setTimeout(r)); }
     }
@@ -120,6 +122,15 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
 }
 
 /** WAV de 16 bits (PCM) a partir de un AudioBuffer. */
+/** El tramo `[from, from + dur]` de la mezcla. */
+function cut(buf: AudioBuffer, from: number, dur: number): AudioBuffer {
+  const rate = buf.sampleRate; const start = Math.min(buf.length - 1, Math.round(from * rate)), length = Math.max(1, Math.min(buf.length - start, Math.round(dur * rate)));
+  if (!start && length === buf.length) return buf;
+  const out = new AudioBuffer({ length, numberOfChannels: buf.numberOfChannels, sampleRate: rate });
+  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(start, start + length), c);
+  return out;
+}
+
 export function encodeWav(buf: AudioBuffer): Uint8Array {
   const ch = buf.numberOfChannels, len = buf.length, data = ch * len * 2;
   const out = new DataView(new ArrayBuffer(44 + data));
@@ -134,18 +145,20 @@ export function encodeWav(buf: AudioBuffer): Uint8Array {
 }
 
 export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Promise<ExportResult> {
-  const v = getVideo(doc); const dur = projectDuration(v);
-  if (dur <= 0) throw new Error("La línea de tiempo está vacía.");
+  const v = getVideo(doc); const full = projectDuration(v);
+  if (full <= 0) throw new Error("La línea de tiempo está vacía.");
+  const from = Math.max(0, Math.min(full, opts.range?.start ?? 0)), dur = Math.min(full, opts.range?.end ?? full) - from;
+  if (dur <= 0.01) throw new Error("El rango marcado está vacío.");
   if (opts.audioOnly) {
     opts.onProgress?.({ phase: "audio", value: 0 });
     const a = await mixAudio(doc, (x) => opts.onProgress?.({ phase: "audio", value: x }), opts.signal, opts.normalize);
     if (!a) throw new Error("El proyecto no tiene audio que exportar.");
     opts.onProgress?.({ phase: "final", value: 1 });
-    return { blob: new Blob([encodeWav(a) as BlobPart], { type: "audio/wav" }), ext: "wav", mime: "audio/wav", codec: "pcm" };
+    return { blob: new Blob([encodeWav(cut(a, from, dur)) as BlobPart], { type: "audio/wav" }), ext: "wav", mime: "audio/wav", codec: "pcm" };
   }
   const ratio = doc.width / doc.height;
   const H = even(opts.height > 0 ? opts.height : doc.height); const W = even(H * ratio);
-  if (opts.gifFps) return exportGif(doc, opts, W, H, opts.gifFps, dur);
+  if (opts.gifFps) return exportGif(doc, opts, W, H, opts.gifFps, dur, from);
   const fps = v.fps;
   const q = opts.bitrateMbps && opts.bitrateMbps > 0 ? Math.round(Math.min(200, opts.bitrateMbps) * 1_000_000) : opts.quality === "maxima" ? QUALITY_VERY_HIGH : opts.quality === "alta" ? QUALITY_HIGH : QUALITY_MEDIUM;
 
@@ -175,7 +188,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
     else note = (note ? note + " " : "") + "Este equipo no puede codificar el audio: el video salió sin sonido.";
   }
   await output.start();
-  if (asrc && audio) { await asrc.add(audio); asrc.close(); }
+  if (asrc && audio) { await asrc.add(cut(audio, from, dur)); asrc.close(); }
 
   const renderer = frameRenderer(doc, ctx);
   try {
@@ -183,7 +196,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
     for (let i = 0; i < total; i++) {
       if (opts.signal?.aborted) throw new ExportCancelled();
       const t = frameTime(i, fps);
-      await renderer.draw(t);
+      await renderer.draw(from + t);
       await vsrc.add(t, frameTime(1, fps));
       if (i % 4 === 0) opts.onProgress?.({ phase: "video", value: i / total });
     }

@@ -12,7 +12,7 @@ import { Inspector } from "./Inspector";
 import { ExportDialog } from "./ExportDialog";
 import { Icon } from "../components/Icon";
 import {
-  deleteSelected, toggleMarker, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo, switchCamera } from "./videoStore";
+  deleteSelected, toggleMarker, markRange, clearRange, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo, switchCamera } from "./videoStore";
 import "./video.css";
 import { typing } from "../shortcuts/keys";
 import { PanelPin } from "../touch/PanelPin";
@@ -43,6 +43,9 @@ function useVideoKeys() {
       else if (k === "s") splitAtPlayhead();
       else if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) void freezeAtPlayhead();
       else if (k === "m") toggleMarker();
+      else if (k === "i" && !e.altKey && !e.shiftKey) markRange("in");
+      else if (k === "o" && !e.altKey && !e.shiftKey) markRange("out");
+      else if (e.altKey && e.code === "KeyX") { e.preventDefault(); clearRange(); }
       else if (k === "r" && !e.altKey) reverseSelected();
       else if (k === "p") zoomClip("golpe");
       else if (k === "b") cutOnBeats(1);

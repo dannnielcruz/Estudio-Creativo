@@ -128,3 +128,28 @@ test("Video: se exporta como GIF animado del tamaño elegido", async ({ page }) 
   await expect(page.getByTestId("export-done")).toContainText("GIF exportado");
   expect(errors).toEqual([]);
 });
+
+test("Video: marcar entrada y salida exporta solo ese tramo", async ({ page }) => {
+  const errors = await setup(page);
+  const seek = (t: number) => page.evaluate((t) => (window as any).__video.player.seek(t), t);
+  await seek(1);
+  await page.keyboard.press("i");
+  await seek(2);
+  await page.keyboard.press("o");
+  await expect(page.getByTestId("range-band")).toBeVisible();
+  await page.getByTestId("export").click();
+  await expect(page.getByTestId("export-range")).toBeChecked();
+  await page.getByTestId("export-type-gif").click();
+  await page.getByTestId("export-gif-fps").selectOption("10");
+  const dl = page.waitForEvent("download", { timeout: 90_000 });
+  await page.getByTestId("export-start").click();
+  const path = test.info().outputPath("tramo.gif");
+  await (await dl).saveAs(path);
+  // Un segundo a 10 fps: diez cuadros (cada uno empieza con su bloque de control gráfico).
+  const hex = readFileSync(path).toString("hex");
+  expect(hex.split("21f904").length - 1).toBe(10);
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await page.keyboard.press("Alt+x");
+  await expect(page.getByTestId("range-band")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

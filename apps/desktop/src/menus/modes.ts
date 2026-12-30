@@ -3,7 +3,7 @@ import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
 import { useUi } from "../uiStore";
-import { useVideo, transport, freezeAtPlayhead, splitAtPlayhead, duplicateSelected, deleteSelected, toggleMarker } from "../video/videoStore";
+import { useVideo, transport, freezeAtPlayhead, splitAtPlayhead, duplicateSelected, deleteSelected, markRange, clearRange, toggleMarker } from "../video/videoStore";
 import { compOf, stepFrames, togglePlay, useMotion } from "../motion/motionStore";
 import { deleteKeyframes } from "@estudio/document";
 import * as V from "../vectorActions";
@@ -63,6 +63,7 @@ function videoMenus(): MenuDef[] {
       { label: "Cortar en el cabezal", keys: "s", run: splitAtPlayhead }, { label: "Duplicar", keys: "mod+d", run: duplicateSelected }, { label: "Congelar fotograma (2 s)", keys: "f", run: () => void freezeAtPlayhead() },
       { label: "Borrar", keys: "del", run: () => deleteSelected(false) }, { label: "Borrar y cerrar el hueco", keys: "shift+del", run: () => deleteSelected(true) }, "sep",
       { label: "Poner o quitar marcador", keys: "m", run: toggleMarker },
+      { label: "Marcar entrada", keys: "i", run: () => markRange("in") }, { label: "Marcar salida", keys: "o", run: () => markRange("out") }, { label: "Quitar rango", keys: "alt+x", run: clearRange },
     ] },
     { id: "reel", label: "Reel", icon: "phone", items: [
       { label: "Lienzo vertical 9:16", run: setReelFormat }, { label: "Punch-in en el cabezal", keys: "p", run: () => zoomClip("golpe") },

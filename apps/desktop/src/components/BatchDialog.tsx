@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { create } from "zustand";
 import { zipFiles } from "@estudio/document";
-import { pickFiles, saveFile } from "../platform";
-import { createCanvas } from "../render";
+import { pickFiles, readFileAsDataURL, saveFile } from "../platform";
+import { createCanvas, loadImage, renderLayers } from "../render";
+import { playMacro, useMacros } from "../search/macros";
+import { deleteProject, getRecents } from "../storage";
 import { useApp } from "../store";
+import { usePhotoDialog } from "../photoOps";
 import { Shell } from "./WarpDialogs";
 
 export const useBatch = create<{ open: boolean; show(open: boolean): void }>((set) => ({ open: false, show: (open) => set({ open }) }));
@@ -11,18 +14,54 @@ export const useBatch = create<{ open: boolean; show(open: boolean): void }>((se
 const FORMATS = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 type Ext = keyof typeof FORMATS;
 
-/** Convierte una foto: la reduce para que su lado mayor no pase de `max` (0 = sin cambiar) y la guarda en `ext`. */
-async function convert(file: File, max: number, ext: Ext, quality: number): Promise<Blob | null> {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
-  if (!bmp) return null;
-  const k = max > 0 ? Math.min(1, max / Math.max(bmp.width, bmp.height)) : 1;
-  const c = createCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
+/** Reduce la imagen para que su lado mayor no pase de `max` (0 = sin cambiar) y la guarda en `ext`. */
+function encode(src: CanvasImageSource, w: number, h: number, max: number, ext: Ext, quality: number): Promise<Blob | null> {
+  const k = max > 0 ? Math.min(1, max / Math.max(w, h)) : 1;
+  const c = createCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
   const ctx = c.getContext("2d")!;
   if (ext === "jpg") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height); }
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
+  ctx.drawImage(src, 0, 0, c.width, c.height);
   return new Promise((done) => c.toBlob(done, FORMATS[ext], quality));
+}
+
+async function convert(file: File, max: number, ext: Ext, quality: number): Promise<Blob | null> {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+  if (!bmp) return null;
+  const out = await encode(bmp, bmp.width, bmp.height, max, ext, quality);
+  bmp.close();
+  return out;
+}
+
+class ActionStopped extends Error {}
+
+/**
+ * Abre la foto en un proyecto temporal, repite la acción, la convierte y borra el proyecto. El que estaba abierto
+ * queda como estaba. Se detiene si la acción falla o abre una ventana que habría que contestar en cada foto.
+ */
+async function convertWithAction(file: File, macro: string, max: number, ext: Ext, quality: number): Promise<Blob | null> {
+  const img = await readFileAsDataURL(file).then(loadImage).catch(() => null);
+  if (!img) return null;
+  const app = useApp.getState;
+  app().newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: img.naturalWidth, height: img.naturalHeight, background: null }, "foto");
+  const id = app().doc!.id;
+  try {
+    await app().importImage(file);
+    const dialogs = () => document.querySelectorAll('[role="dialog"]').length;
+    const before = dialogs();
+    const ok = await playMacro(macro);
+    await new Promise((r) => setTimeout(r, 80));
+    if (dialogs() > before) { usePhotoDialog.getState().open(null); throw new ActionStopped("La acción abre una ventana: para lotes graba solo pasos directos, como voltear, girar o un ajuste automático."); }
+    if (!ok || app().doc?.id !== id) throw new ActionStopped("La acción no se pudo aplicar.");
+    const d = app().doc!;
+    const c = createCanvas(d.width, d.height);
+    renderLayers(c.getContext("2d")!, d);
+    return await encode(c, d.width, d.height, max, ext, quality);
+  } finally {
+    await app().closeTab(id);
+    await deleteProject(id).catch(() => undefined);
+    useApp.setState({ recents: getRecents() });
+  }
 }
 
 /** Nombre sin repetir dentro del lote: `foto.jpg`, `foto-2.jpg`… */
@@ -33,7 +72,7 @@ function unique(taken: Set<string>, base: string, ext: string) {
   return name;
 }
 
-/** Convertir y redimensionar varias fotos de una vez. No toca el proyecto abierto ni los originales. */
+/** Convertir, redimensionar y aplicar una acción a varias fotos de una vez. No toca el proyecto abierto ni los originales. */
 export function BatchDialog() {
   return useBatch((s) => s.open) ? <Body /> : null;
 }
@@ -44,6 +83,8 @@ function Body() {
   const [ext, setExt] = useState<Ext>("jpg");
   const [quality, setQuality] = useState(85);
   const [done, setDone] = useState<number | null>(null);
+  const [macro, setMacro] = useState("");
+  const macros = useMacros((m) => m.macros);
   const close = () => useBatch.getState().show(false);
 
   const run = async () => {
@@ -53,7 +94,9 @@ function Body() {
     const taken = new Set<string>();
     let failed = 0;
     for (const f of files) {
-      const blob = await convert(f, max, ext, quality / 100);
+      let blob: Blob | null;
+      try { blob = macro ? await convertWithAction(f, macro, max, ext, quality / 100) : await convert(f, max, ext, quality / 100); }
+      catch (e) { setDone(null); useApp.getState().toast((e as Error).message, "error"); return; }
       // Si el equipo no sabe escribir ese formato, el navegador entrega PNG: la extensión sigue al contenido.
       const real = blob?.type === "image/png" ? "png" : ext;
       if (blob) out.push({ name: unique(taken, f.name.replace(/\.[^.]+$/, "") || "foto", real), blob });
@@ -79,6 +122,12 @@ function Body() {
           <button className="btn sm" data-testid="batch-pick" onClick={async () => { const f = await pickFiles("image/*", true); if (f.length) setFiles(f); }}>Elegir fotos…</button>
           <span data-testid="batch-count">{done !== null ? `Convirtiendo ${done} de ${files.length}…` : files.length === 1 ? "1 foto" : `${files.length} fotos`}</span>
         </div>
+        <label className="opt">Acción
+          <select data-testid="batch-action" value={macro} onChange={(e) => setMacro(e.target.value)} disabled={!macros.length}>
+            <option value="">{macros.length ? "Ninguna" : "Ninguna (graba una con «Grabar una acción»)"}</option>
+            {macros.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </label>
         <label className="opt">Lado mayor
           <select data-testid="batch-max" value={max} onChange={(e) => setMax(+e.target.value)}>
             <option value={0}>Sin cambiar</option>

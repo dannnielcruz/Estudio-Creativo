@@ -40,7 +40,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Canales (R/G/B/alfa) y selecciones guardadas                                                                           | 5    | ✅ (selecciones guardadas con sumar/restar/intersectar; selección por canal R, G, B y luz)                                                          | B   | ADR 0048 |
 | Trazados/plumas en Foto y convertirlos a selección                                                                     | 5    | ✅ trazado, texto o forma a selección (ADR 0086); la pluma se dibuja en Vector                                                                      | B   | F6       |
 | Animación por fotogramas (Krita/Photoshop/Procreate)                                                                   | 4    | ✅ cubierto por Motion con papel cebolla                                                                                                            | B   |          |
-| Acciones/macros y procesamiento por lotes                                                                              | 4    | 🟡 graba y repite comandos; convierte y redimensiona fotos por lotes. Sin aplicar acciones a archivos                                               | C   | ADR 0048 |
+| Acciones/macros y procesamiento por lotes                                                                              | 4    | ✅ graba y repite comandos; por lotes aplica una acción, redimensiona y convierte (solo pasos sin ventana)                                          | C   | ADR 0048 |
 | Lienzo infinito y rotación de vista                                                                                    | 3    | 🟡 la vista gira; sin lienzo infinito                                                                                                               | C   |          |
 | 3D, vídeo en Photoshop, plugins de terceros                                                                            | 2    | ⛔ fuera de alcance                                                                                                                                 | C   |          |
 
@@ -50,7 +50,7 @@ De más a menos importante:
 
 1. Marioneta, notas y segmentos, marco de una fila o columna — C.
 2. **Texto**: deformar con arco, bandera, onda y demás ya está (sigue editable); falta la malla libre sobre texto — C.
-3. Lienzo infinito — C. Lotes: convertir y redimensionar ya está; aplicar acciones o ajustes a archivos sueltos, no.
+3. Lienzo infinito — C. Lotes: acción, tamaño y formato ya están.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 
 ## Revelado (Lightroom, Capture One, Darktable)

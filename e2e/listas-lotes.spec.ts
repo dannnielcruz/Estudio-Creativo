@@ -53,3 +53,49 @@ test("Texto: viñetas y números en la capa", async ({ page }) => {
   await page.getByTestId("text-numbers").click();
   expect(await text()).toBe("1. uno\n2. dos");
 });
+
+test("Lote con una acción: se aplica a cada foto y el proyecto abierto no cambia", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("estudio.macros.v1", JSON.stringify([{ id: "m1", name: "Espejo", steps: ["imagen.voltear-h"] }])),
+  );
+  const errors = await boot(page);
+  // mitad izquierda roja
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 40;
+    c.height = 20;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#0000ff";
+    g.fillRect(0, 0, 40, 20);
+    g.fillStyle = "#ff0000";
+    g.fillRect(0, 0, 20, 20);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await page.evaluate(async () => {
+    const m: any = await import("/src/components/BatchDialog.tsx");
+    m.useBatch.getState().show(true);
+  });
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("batch-pick").click()]);
+  await chooser.setFiles([{ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") }]);
+  await page.getByTestId("batch-action").selectOption("m1");
+  await page.getByTestId("batch-format").selectOption("png");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Aplicar|Aceptar/ }).click()]);
+  const out = path.join(test.info().outputDir, "a.png");
+  await dl.saveAs(out);
+  const left = await page.evaluate(async (b64) => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = document.createElement("canvas");
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const g = c.getContext("2d")!;
+    g.drawImage(bmp, 0, 0);
+    return Array.from(g.getImageData(5, 5, 1, 1).data);
+  }, readFileSync(out).toString("base64"));
+  expect(left).toEqual([0, 0, 255, 255]);
+  const state = await page.evaluate(() => {
+    const s = (window as any).__studio.useApp.getState();
+    return { doc: s.doc, recents: s.recents.length };
+  });
+  expect(state).toEqual({ doc: null, recents: 0 });
+  expect(errors).toEqual([]);
+});

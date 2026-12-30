@@ -285,3 +285,59 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 /* Con el panel desanclado la pestaña se muestra también cuando solo existe ese panel. */
 .app[data-unpin-right]:has(.ws .ui-right) .panel-handle.right { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:34px; min-height:112px; padding:var(--sp-3) 0; z-index:55; border:0; color:var(--text); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
 .app[data-dex][data-unpin-left]:has(.ws :is(.sidepanel.narrow,.vid-left,.ct-left,.ui-left)) .panel-handle.left { display:grid; place-items:center; position:fixed; top:50%; translate:0 -50%; width:34px; min-height:112px; padding:var(--sp-3) 0; z-index:55; border:0; color:var(--text); background:var(--glass-strong); backdrop-filter:var(--blur); box-shadow:var(--island-shadow); }
+
+/* ===== Tablet en vertical: el lienzo manda. Barras en una fila, paneles bajos y plegables, nada encima del lienzo. ===== */
+.dock-grip { display:none; }
+@media (orientation:portrait) and (min-width:700px) {
+  /* Una fila de acciones y otra con los nueve modos (ícono arriba, nombre abajo). */
+  .app[data-input="touch"] .topbar { row-gap:var(--sp-1); padding-block:var(--sp-1); }
+  .app[data-input="touch"] .topbar .switcher { grid-template-columns:repeat(9,minmax(0,1fr)); gap:2px; }
+  .app[data-input="touch"] .topbar .switcher .ws-tab { flex-direction:column; justify-content:center; gap:2px; min-height:52px; min-width:0; padding:0 2px; font-size:11.5px; line-height:1.1; }
+  .app[data-input="touch"] .topbar .switcher .ws-tab span { white-space:normal; text-align:center; }
+  .app[data-input="touch"]:not([data-workspace="home"]) .topbar-right { gap:2px; justify-content:flex-end; }
+  /* Esto ya está en el menú ☰, y «Dibujar» es el modo Dibujo de la fila de abajo. */
+  .app[data-input="touch"] .topbar :is([data-testid="project-settings-open"],[data-testid="save-as-button"],[data-testid="school-open"],[data-testid="ai-open"],.draw-enter) { display:none; }
+  .app[data-input="touch"] .topbar [data-testid="finger-mode"] { font-size:0; gap:0; padding:0; }
+  .app[data-input="touch"] .topbar .touch-dock { gap:2px; }
+
+  /* Las opciones de la herramienta en una sola fila que se desliza. */
+  .app[data-input="touch"] .ws .optionsbar:not(.vector-opts) { flex-wrap:nowrap; height:auto; min-height:var(--optionsbar-h); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; justify-content:safe center; }
+  .app[data-input="touch"] .ws .optionsbar:not(.vector-opts) > * { flex-shrink:0; }
+  .app[data-input="touch"] .mode-menus { margin-bottom:var(--sp-1); }
+
+  /* Paneles de abajo: más bajos, y el alto que elijas arrastrando su asa. */
+  .app[data-input="touch"] { --dock-h:var(--dock-user, 24vh); --strip-h:64px; }
+  .app[data-input="touch"]:is([data-workspace="video"],[data-workspace="motion"],[data-workspace="marca"]) { --dock-h:var(--dock-user, 22vh); }
+  /* Cabecera del panel: asa al centro y «Anclado» a la derecha, opaca para que nada se le encime al desplazar. */
+  .app[data-input="touch"] .sidepanel > .panel-pin { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin:0; background:var(--bg); border-radius:var(--r-control); }
+  .app[data-input="touch"] .panel-pin .dock-grip { display:grid; place-items:center; grid-column:2; width:120px; min-height:48px; padding:0; border:0; background:transparent; touch-action:none; cursor:ns-resize; }
+  .app[data-input="touch"] .dock-grip span { width:56px; height:6px; border-radius:var(--r-pill); background:color-mix(in srgb, var(--text) 30%, transparent); }
+  .app[data-input="touch"] .panel-pin .pin-btn { grid-column:3; justify-self:end; }
+  .app[data-input="touch"][data-unpin-left] .ws .ws-body > .sidepanel:is(.narrow,.vid-left,.ct-left,.ui-left) .dock-grip,
+  .app[data-input="touch"][data-unpin-right] .ws .ws-body > :is(.sidepanel:not(.narrow,.vid-left,.ct-left,.ui-left), .ui-right) .dock-grip { visibility:hidden; }
+
+  /* Franja entre el lienzo y los paneles para las acciones de la selección y las teclas en pantalla. */
+  .app[data-input="touch"]:is([data-workspace="foto"],[data-workspace="dibujo"],[data-workspace="vector"],[data-workspace="revelado"],[data-workspace="video"],[data-workspace="motion"],[data-workspace="ui"]):not([data-draw]) .ws .ws-body > :is(.sidepanel,.ui-right) { margin-top:var(--strip-h); }
+  .app[data-input="touch"]:not([data-draw]) .context-bar { left:auto; right:var(--sp-3); translate:none; padding:4px; gap:2px; }
+  .app[data-input="touch"]:not([data-draw]) .context-bar .cb-btn { min-width:56px; height:48px; padding:2px 6px; font-size:11px; }
+  .app[data-input="touch"]:not([data-draw]) .mod-bar:not(.inline) { left:var(--sp-3); translate:none; padding:4px; max-width:calc(100vw - 2 * var(--sp-3)); }
+  .app[data-input="touch"]:has(.context-bar) .mod-bar:not(.inline) { max-width:calc(100vw - 280px); }
+  .app[data-input="touch"]:has(.fab) .context-bar { right:128px; }
+  .app[data-input="touch"]:has(.fab):has(.context-bar) .mod-bar:not(.inline) { max-width:calc(100vw - 396px); }
+  .app[data-input="touch"][data-panel="open"]:not([data-draw]) :is(.context-bar,.mod-bar:not(.inline),.fab) { bottom:calc(var(--dock-h) + var(--gap-island) + 10px); }
+  .app[data-input="touch"][data-panel="open"]:not([data-draw]) .fab { right:var(--sp-3); }
+
+  /* Sin paneles abajo (ocultos o los dos desanclados) la franja queda al pie. */
+  .app[data-input="touch"]:is([data-panel="collapsed"],[data-unpin-left][data-unpin-right]):is([data-workspace="foto"],[data-workspace="dibujo"],[data-workspace="vector"],[data-workspace="revelado"],[data-workspace="motion"],[data-workspace="ui"]):not([data-draw]) .ws .ws-body { padding-bottom:var(--strip-h); }
+  .app[data-input="touch"]:is([data-panel="collapsed"],[data-unpin-left][data-unpin-right]):not([data-draw]) :is(.context-bar,.mod-bar:not(.inline),.fab) { bottom:var(--gap-island) !important; }
+  .app[data-input="touch"]:is([data-unpin-left],[data-unpin-right]) .ws .ws-body > :is(.sidepanel,.ui-right) { margin-top:0; }
+  .app[data-input="touch"]:is([data-unpin-left]:not([data-unpin-right]),[data-unpin-right]:not([data-unpin-left])) .ws .ws-body > :is(.sidepanel,.ui-right):not([hidden]) { margin-top:var(--strip-h); }
+
+  /* Estilos de capa: cada control en su renglón, sin encimarse. */
+  .app[data-input="touch"] .fx-group { display:flex; flex-direction:column; align-items:stretch; gap:var(--sp-1); }
+  .app[data-input="touch"] .fx-group > label.opt:not(.fx-head) { display:grid; grid-template-columns:92px minmax(0,1fr) 44px; align-items:center; gap:var(--sp-2); }
+  .app[data-input="touch"] .fx-group > label.opt:not(.fx-head) input { width:100%; min-width:0; }
+  .app[data-input="touch"] .fx-group > :not(label) { align-self:flex-start; }
+}
+/* La señal de «hay más» de la barra de UI / Web es solo de la tablet en vertical. */
+@media (orientation:landscape) { .optionsbar.one-row[data-more] { mask-image:none; } }

@@ -1,3 +1,4 @@
+import { scrollCue } from "../chrome/scrollCue";
 import { GeneratorSection } from "../components/GeneratorSection";
 import { useEffect } from "react";
 import { fpsLabel, buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer } from "@estudio/document";
@@ -26,7 +27,7 @@ function MotionOptions() {
   };
   const cx = doc.width / 2, cy = doc.height / 2, u = Math.min(doc.width, doc.height);
   return (
-    <div className="optionsbar wrap" role="toolbar" aria-label="Opciones de Motion">
+    <div className="optionsbar wrap" ref={scrollCue} role="toolbar" aria-label="Opciones de Motion">
       <div className="mo-addbar" role="group" aria-label="Agregar capa">
         <button className="btn sm" onClick={() => { const fs = Math.round(u / 7); add("Nuevo texto", () => newTextLayer({ x: Math.round(cx - fs * 1.6), y: Math.round(cy - fs * 0.6), fontSize: fs, text: "Hola", bold: true, color: "#191b24" })); }} data-act="add-text"><Icon name="text" size={14} /> Texto</button>
         <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nuevo rectángulo", () => newShapeLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), width: s, height: s, shape: "rect", radius: Math.round(s / 8), fill: "#ec4899" })); }} data-act="add-rect"><Icon name="square" size={14} /> Rectángulo</button>

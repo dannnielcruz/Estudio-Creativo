@@ -9,7 +9,7 @@ on:
         required: false
         default: ""
       solo_mac_arm:
-        description: "Compilar solo Mac con chip Apple y el APK, para completar un release que ya tiene Windows y Mac Intel (requiere la etiqueta)."
+        description: "Compilar solo Mac y el APK, para completar un release que ya tiene Windows (requiere la etiqueta)."
         type: boolean
         required: false
         default: false
@@ -28,10 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Mac solo con chip Apple: ya no se publica para Mac con Intel.
         include: >-
           ${{ fromJSON(inputs.solo_mac_arm
           && '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"}]'
-          || '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"},{"os":"macos-15-intel","args":"--target x86_64-apple-darwin","rust_target":"x86_64-apple-darwin"},{"os":"windows-latest","args":"","rust_target":""}]') }}
+          || '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"},{"os":"windows-latest","args":"","rust_target":""}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -131,11 +132,13 @@ jobs:
 
             Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
-            Instaladores para Mac, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
+            Instaladores para Mac con chip Apple, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: ${{ steps.cfg.outputs.updater == 'true' }}
+          # Reintenta la subida de archivos si falla la conexión con GitHub.
+          retryAttempts: 2
           args: >-
             ${{ matrix.args }}
             --config src-tauri/tauri.release.conf.json
@@ -153,9 +156,11 @@ jobs:
   # Linux: ≈ 20 min (unos US$0,15). Sin los secretos ANDROID_* se omite sin romper el release.
   android:
     needs: release
-    # Corre tras los instaladores de escritorio, o solo cuando se pidió únicamente el APK.
+    # Corre tras los instaladores de escritorio (aunque alguno falle), o solo cuando se pidió únicamente el APK.
+    # El paso «El release ya existe» lo detiene si ningún escritorio llegó a publicar.
     if: >-
-      ${{ !cancelled() && (needs.release.result == 'success' || (inputs.solo_android && needs.release.result == 'skipped'))
+      ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'failure'
+      || (inputs.solo_android && needs.release.result == 'skipped'))
       && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -177,6 +182,12 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning::Sin ANDROID_KEYSTORE_BASE64: se omite el APK (ver docs/android.md)."; fi
       - uses: actions/checkout@v4
         if: steps.key.outputs.ok == 'true'
+      - name: El release ya existe y la etiqueta coincide
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión $v de tauri.conf.json"; exit 1; }
+          gh release view "$TAG" --repo "$RELEASES_REPO" --json tagName
       - uses: pnpm/action-setup@v4
         if: steps.key.outputs.ok == 'true'
       - uses: actions/setup-node@v4

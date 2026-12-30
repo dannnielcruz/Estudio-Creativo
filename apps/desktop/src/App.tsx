@@ -1,3 +1,4 @@
+import { LibraryDialog } from "./components/LibraryDialog";
 import { StatusCapsule } from "./components/StatusCapsule";
 import { toggleQuickMask } from "./quickMask";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
@@ -79,6 +80,8 @@ import { usePalette } from "./search/paletteStore";
 import { setAppActions } from "./search/appActions";
 import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
+import { PreferencesDialog } from "./components/PreferencesDialog";
+import { BatchDialog } from "./components/BatchDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { typing } from "./shortcuts/keys";
@@ -338,6 +341,9 @@ export default function App() {
       <School />
       <TeacherPanel />
       <Palette />
+      <PreferencesDialog />
+      <BatchDialog />
+      <LibraryDialog />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

@@ -393,6 +393,7 @@ label.opt { min-height:var(--hit-min); }
 /* Carácter y párrafo */
 .typo { display:flex; flex-direction:column; gap:var(--sp-2); }
 .typo-group { background:var(--surface2); border-radius:var(--r-box); }
+.typo-styles { display:grid; gap:var(--sp-2); }
 .typo-group > summary { cursor:pointer; padding:0 var(--sp-3); min-height:var(--hit-min); display:flex; align-items:center; justify-content:space-between; font-weight:var(--fw-semibold); list-style:none; }
 .typo-group > summary::-webkit-details-marker { display:none; }
 .typo-group > summary::after { content:"+"; color:var(--muted); }
@@ -407,3 +408,13 @@ label.opt { min-height:var(--hit-min); }
 .typo-chips .chip:disabled { opacity:.4; }
 .typo-chips small { font-size:.75em; }
 .typo-label { color:var(--muted); font-size:var(--fs-sm); }
+
+/* Ruedas de color */
+.cw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cw { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.cw-head { display: flex; width: 100%; justify-content: center; align-items: center; gap: 4px; font-size: 12px; }
+.cw-reset { background: none; border: 0; color: inherit; cursor: pointer; padding: 2px 6px; }
+.cw-reset:disabled { opacity: 0.25; cursor: default; }
+.cw-disk { position: relative; width: 100%; max-width: 120px; aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: crosshair; }
+.cw-disk i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 2px solid #222; box-shadow: 0 0 0 1px #fff8; pointer-events: none; }
+.cw input { width: 100%; max-width: 120px; min-width: 0; }

@@ -1,3 +1,5 @@
+import { sanitizeRuns } from "../textruns";
+import { sanitizeTextWarp } from "../textwarp";
 import { GRID_MAX } from "../meshgrid";
 import { ENVELOPE_PRESETS } from "../envelope";
 import { sanitizeGenerator } from "../generative";
@@ -276,6 +278,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
         ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
+        ...(sanitizeTextWarp(l.warp) ? { warp: sanitizeTextWarp(l.warp) } : {}),
         ...sanitizeTypography(l),
         ...(typeof l.pathId === "string" && l.pathId ? { pathId: str(l, "pathId", path, "", 200) } : {}),
         ...(l.pathOffset !== undefined ? { pathOffset: num(l, "pathOffset", path, 0, 0, 100) } : {}),
@@ -457,6 +460,17 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
       return [{ id: c.id, name: typeof c.name === "string" && c.name ? c.name.slice(0, 200) : "Selección", assetId: c.assetId, x, y, width: w, height: h, docWidth: dw, docHeight: dh }];
     });
     if (ch.length) doc.channels = ch;
+  }
+  if (Array.isArray(d.charStyles)) {
+    const list = d.charStyles.slice(0, 200).flatMap((raw) => {
+      const c = raw as Record<string, unknown> | null;
+      if (!c || typeof c.id !== "string" || typeof c.name !== "string") return [];
+      const run = sanitizeRuns([{ ...(c.style as object), start: 0, end: 1 }])?.[0];
+      if (!run) return [];
+      const { start: _s, end: _e, ...style } = run;
+      return [{ id: c.id.slice(0, 100), name: c.name.slice(0, 120) || "Estilo", style }];
+    });
+    if (list.length) doc.charStyles = list;
   }
   if (d.symbols !== undefined && d.symbols !== null) {
     const list = arr(d.symbols, "symbols", 500).flatMap((sy, i) => {

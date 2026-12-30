@@ -27,7 +27,7 @@ import { bucketFill, eyedrop, magicErase, paintGradient, keepAlpha } from "../ph
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
-import { applyPatch, patchTarget } from "../patchOps";
+import { applyPatch, moveWithContent, patchTarget } from "../patchOps";
 import { patternSheet } from "../patterns";
 import { historyPast } from "../historyBrush";
 import { addPoint, cancelPolyLasso, closePolyLasso, dropLastPoint, usePolyLasso } from "../polyLasso";
@@ -53,7 +53,7 @@ import { appViewAdapter } from "../touch/adapters";
 import { useDrawHands } from "../draw/useDrawHands";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
-import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit, hiddenWhileEditing, useTextPreview, withTextPreview } from "../textOps";
+import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit, hiddenWhileEditing, straightWhileEditing, useTextPreview, withTextPreview } from "../textOps";
 import { applyTransform, beginTransform, cancelTransform, overSelection, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 import { moveBox, type TBox } from "../transformMath";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
@@ -103,7 +103,7 @@ const giveStrokeCanvas = (c: HTMLCanvasElement, dirty: Rect | null) => {
 };
 
 
-const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
+const RATIOS: Record<string, number | null> = { free: null, "1:1": 1, "3:2": 3 / 2, "2:3": 2 / 3, "4:3": 4 / 3, "3:4": 3 / 4, "5:4": 5 / 4, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
 
 /** Imán de las guías en Foto: bordes y centro del lienzo, de las mesas y de cada capa visible. */
 const targetsFor = (doc: StudioDocument) => guideTargets([
@@ -170,7 +170,7 @@ export function CanvasView() {
       if (c.height !== st.doc.height) { c.height = st.doc.height; full = true; }
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
-      renderDocument(c.getContext("2d")!, withTextPreview(st.doc), { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: hiddenWhileEditing(st.doc) });
+      renderDocument(c.getContext("2d")!, straightWhileEditing(withTextPreview(st.doc)), { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: hiddenWhileEditing(st.doc) });
       drawProof(st.proofCmyk || st.doc.colorMode === "cmyk");
       canvasPainted();
     });
@@ -758,7 +758,7 @@ export function CanvasView() {
       d.pts.push({ x: p.x, y: p.y }); force((n) => n + 1);
     } else if (d.kind === "crop") {
       let r = normalizeRect(d.x0, d.y0, p.x, p.y);
-      const ratio = RATIOS[st.options.cropRatio];
+      const ratio = st.options.cropRatio === "original" ? st.doc!.width / st.doc!.height : RATIOS[st.options.cropRatio];
       if (ratio) { const w = Math.abs(p.x - d.x0), h = w / ratio; r = normalizeRect(d.x0, d.y0, d.x0 + (p.x < d.x0 ? -w : w), d.y0 + (p.y < d.y0 ? -h : h)); }
       st.setCropRect(r);
     } else if (d.kind === "shape") {
@@ -797,7 +797,7 @@ export function CanvasView() {
     delete viewport.current?.dataset.lift;
     const st = useApp.getState();
     if (d.kind === "measure") return;
-    if (d.kind === "patch") { setPatchAt(null); if (Math.hypot(d.dx, d.dy) > 2) applyPatch(d.dx, d.dy); return; }
+    if (d.kind === "patch") { setPatchAt(null); if (Math.hypot(d.dx, d.dy) > 2) (useApp.getState().options.patchMode === "move" ? moveWithContent : applyPatch)(d.dx, d.dy); return; }
     if (d.kind === "guide") {
       const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
       if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }

@@ -11,7 +11,7 @@ import { createCanvas } from "../render";
 
 const close = () => usePhotoDialog.getState().open(null);
 
-function Shell({ title, id, children, onOk, onCancel, okLabel = "Aplicar", wide = false }: { title: string; id: string; children: React.ReactNode; onOk: () => void; onCancel: () => void; okLabel?: string; wide?: boolean }) {
+export function Shell({ title, id, children, onOk, onCancel, okLabel = "Aplicar", wide = false }: { title: string; id: string; children: React.ReactNode; onOk: () => void; onCancel: () => void; okLabel?: string; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.focus(); const k = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -28,7 +28,7 @@ function Shell({ title, id, children, onOk, onCancel, okLabel = "Aplicar", wide 
   );
 }
 
-function Range({ label, id, value, min, max, step = 1, onChange, unit = "" }: { label: string; id: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void; unit?: string }) {
+export function Range({ label, id, value, min, max, step = 1, onChange, unit = "" }: { label: string; id: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void; unit?: string }) {
   return <label className="opt">{label} ({value}{unit})<input data-testid={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} /></label>;
 }
 

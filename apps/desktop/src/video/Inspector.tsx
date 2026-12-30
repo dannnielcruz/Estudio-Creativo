@@ -14,7 +14,7 @@ import { useApp } from "../store";
 import { pickFiles, saveFile } from "../platform";
 import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
-import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider } from "../components/RevealPanels";
+import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider, WheelsPanel } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
 import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
 import { cancelTracking, followPoint } from "./trackStore";
@@ -211,6 +211,7 @@ function ColorGrade({ adj, set }: { adj: Adjustments; set(next: Adjustments, liv
   );
   return (
     <>
+      {part("primary", "Ruedas de color", <WheelsPanel {...sp} />)}
       {part("wheels", "Sombras y luces", <>
         <AdjSlider k="toneShadowHue" label="Sombras: tono" {...sp} track={HUE_TRACK} />
         <AdjSlider k="toneShadowSat" label="Sombras: intensidad" {...sp} />
@@ -365,15 +366,17 @@ function AudioFxControls({ clip }: { clip: VClip }) {
   const fx = clip.audioFx ?? NEUTRAL_AUDIOFX;
   const set = (patch: Partial<ClipAudioFx>, live: boolean) => {
     const next = { ...fx, ...patch };
-    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan || next.comp ? next : undefined }, live, "Audio del clip");
+    patchClip(clip.id, { audioFx: next.low || next.mid || next.high || next.pan || next.comp || next.denoise ? next : undefined }, live, "Audio del clip");
   };
-  const rows: [keyof ClipAudioFx, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
+  const rows: [Exclude<keyof ClipAudioFx, "comp" | "denoise">, string, number, number, number][] = [["low", "Graves (dB)", -12, 12, 1], ["mid", "Medios (dB)", -12, 12, 1], ["high", "Agudos (dB)", -12, 12, 1], ["pan", "Balance (I ↔ D)", -100, 100, 1]];
   return (
     <>
       {rows.map(([k, label, min, max]) => (
         <Slider key={k} id={"fx-" + k} label={label} value={k === "pan" ? Math.round(fx.pan * 100) : fx[k]} min={min} max={max} onChange={(n) => set({ [k]: k === "pan" ? n / 100 : n }, true)} onDone={() => endPatch("Audio del clip")} />
       ))}
       <Slider id="fx-comp" label="Compresor (%)" value={Math.round(fx.comp * 100)} min={0} max={100} onChange={(n) => set({ comp: n / 100 }, true)} onDone={() => endPatch("Audio del clip")} />
+      <Slider id="fx-denoise" label="Reducir ruido (%)" value={Math.round((fx.denoise ?? 0) * 100)} min={0} max={100} onChange={(n) => set({ denoise: n / 100 }, true)} onDone={() => endPatch("Audio del clip")} />
+      {!!fx.denoise && <span className="hint small">Quita zumbido, ventilador o siseo constantes. Al darle a reproducir se prepara unos segundos.</span>}
       <LevelMeter id={clip.id} />
     </>
   );

@@ -1,5 +1,5 @@
 import { setFont } from "./canvasFont";
-import { brushSubpaths, repeatCopy, repeatCount,
+import { activeWarp, textWarpFunction, warpedBox, warpMesh, brushSubpaths, repeatCopy, repeatCount,
   adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isMesh, meshQuads, type MeshPaint, isRich, layoutRuns, layoutText, type RunSegment, type TextAntialias, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer, type StyledText,
 } from "@estudio/document";
@@ -230,7 +230,10 @@ export function layerBounds(l: Layer): Rect {
       return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     }
   }
-  if (l.kind === "text") { const m = textMetrics(l); return { x: l.x, y: l.y, width: m.width, height: m.height }; }
+  if (l.kind === "text") {
+    const m = textMetrics(l), box = { x: l.x, y: l.y, width: m.width, height: m.height }, w = activeWarp(l);
+    return w ? warpedBox(w, box) : box;
+  }
   if (l.kind === "shape") {
     const w = l.width, h = l.height;
     return { x: l.x + Math.min(0, w), y: l.y + Math.min(0, h), width: Math.abs(w), height: Math.abs(h) };
@@ -284,7 +287,60 @@ function drawAliased(ctx: CanvasRenderingContext2D, l: TextLayer) {
   ctx.drawImage(tmp, x, y);
 }
 
-function drawGlyphs(ctx: CanvasRenderingContext2D, l: TextLayer) {
+// Deformar es caro (píxel a píxel): se guarda el último resultado de cada texto.
+const warpCache = new Map<string, { canvas: HTMLCanvasElement; x: number; y: number } | null>();
+let fontsTick = 0;
+if (typeof document !== "undefined") document.fonts?.addEventListener?.("loadingdone", () => { fontsTick++; });
+
+/** Dibuja el texto recto aparte, lo deforma y lo coloca, a la resolución a la que se va a ver. */
+function drawWarped(ctx: CanvasRenderingContext2D, l: TextLayer): void {
+  const warp = activeWarp(l)!;
+  const m = textMetrics(l), pad = Math.ceil(l.fontSize * 0.4 + Math.abs(l.baseline ?? 0));
+  const tr = ctx.getTransform();
+  const W = m.width + pad * 2, H = m.height + pad * 2;
+  const s = Math.min(Math.max(0.25, Math.ceil(Math.hypot(tr.a, tr.b) * 4) / 4), 2400 / Math.max(W, H));
+  const flat: TextLayer = { ...l, x: 0, y: 0, rotation: 0, warp: undefined };
+  const key = JSON.stringify([{ ...flat, id: "", name: "", opacity: 1, visible: true, locked: false, blendMode: "", mask: undefined, fx: undefined, groupId: null }, warp, s, fontsTick]);
+  let hit = warpCache.get(key);
+  if (hit === undefined) {
+    const src = createCanvas(Math.ceil(W * s), Math.ceil(H * s)), c = src.getContext("2d", { willReadFrequently: true })!;
+    c.scale(s, s); c.translate(pad, pad);
+    drawGlyphs(c, flat);
+    const f = textWarpFunction(warp, { x: pad * s, y: pad * s, width: m.width * s, height: m.height * s });
+    const r = warpMesh(c.getImageData(0, 0, src.width, src.height).data, src.width, src.height, (x, y) => { const q = f({ x, y }); return [q.x, q.y]; }, 72);
+    hit = null;
+    if (r) {
+      const out = createCanvas(r.width, r.height), o = out.getContext("2d")!, img = o.createImageData(r.width, r.height);
+      img.data.set(r.data); o.putImageData(img, 0, 0);
+      hit = { canvas: out, x: r.offsetX / s - pad, y: r.offsetY / s - pad };
+    }
+    warpCache.set(key, hit);
+    if (warpCache.size > 12) warpCache.delete(warpCache.keys().next().value!);
+  }
+  if (!hit) return drawGlyphs(ctx, { ...l, warp: undefined });
+  ctx.save();
+  if (l.rotation) { const c = textCenter(l); ctx.translate(c.x, c.y); ctx.rotate((l.rotation * Math.PI) / 180); ctx.translate(-c.x, -c.y); }
+  ctx.drawImage(hit.canvas, l.x + hit.x, l.y + hit.y, hit.canvas.width / s, hit.canvas.height / s);
+  ctx.restore();
+}
+
+/** Un texto dibujado solo (con giro y deformación), para los formatos que no saben describirlo. */
+export function rasterText(doc: StudioDocument, l: TextLayer) {
+  const b = layerBounds(l), pad = Math.ceil(l.fontSize * 0.3);
+  const rad = ((l.rotation ?? 0) * Math.PI) / 180, cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+  const w = b.width * cos + b.height * sin, h = b.width * sin + b.height * cos;
+  // Con giro, el centro de la caja deformada gira alrededor del centro del texto sin deformar.
+  const c0 = textCenter(l), dx = b.x + b.width / 2 - c0.x, dy = b.y + b.height / 2 - c0.y;
+  const x = Math.floor(c0.x + dx * Math.cos(rad) - dy * Math.sin(rad) - w / 2) - pad, y = Math.floor(c0.y + dx * Math.sin(rad) + dy * Math.cos(rad) - h / 2) - pad;
+  const c = createCanvas(Math.ceil(w) + pad * 2 + 1, Math.ceil(h) + pad * 2 + 1);
+  const ctx = c.getContext("2d")!;
+  ctx.translate(-x, -y);
+  renderLayers(ctx, { ...doc, layers: [{ ...l, opacity: 1, blendMode: "normal", visible: true }] }, { allLayers: doc.layers });
+  return { src: c.toDataURL("image/png"), x, y, width: c.width, height: c.height };
+}
+
+function drawGlyphs(ctx: CanvasRenderingContext2D, l: TextLayer): void {
+  if (activeWarp(l)) return drawWarped(ctx, l);
   if (l.pathId && drawTextOnPath(ctx, l)) return;
   if (isRich(l)) return drawStyledText(ctx, l);
   const m = textMetrics(l);

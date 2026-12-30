@@ -2,11 +2,15 @@
 export interface HistoryAuthor { kind: "agent"; id: string; name: string }
 export interface HistoryEntry<T> { label: string; state: T; author?: HistoryAuthor }
 
+let defaultLimit = 100;
+/** Pasos que conservan los historiales sin límite propio (preferencia del equipo); se aplica en el siguiente cambio. */
+export function setHistoryLimit(n: number) { defaultLimit = Math.max(2, Math.floor(n) || 100); }
+
 /** Snapshot-based undo/redo. States are immutable, so snapshots share structure. */
 export class History<T> {
   private entries: HistoryEntry<T>[];
   private index: number;
-  constructor(initial: T, label = "Inicio", private limit = 100) {
+  constructor(initial: T, label = "Inicio", private limit?: number) {
     this.entries = [{ label, state: initial }];
     this.index = 0;
   }
@@ -20,7 +24,8 @@ export class History<T> {
     if (state === this.current) return state;
     this.entries = this.entries.slice(0, this.index + 1);
     this.entries.push(author ? { label, state, author } : { label, state });
-    if (this.entries.length > this.limit) this.entries.shift();
+    const limit = this.limit ?? defaultLimit;
+    if (this.entries.length > limit) this.entries.splice(0, this.entries.length - limit);
     this.index = this.entries.length - 1;
     return state;
   }

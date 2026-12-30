@@ -1,6 +1,9 @@
+import { saveToLibrary, useLibrary } from "../../elementLibrary";
+import { useBatch } from "../../components/BatchDialog";
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
 import { useApp } from "../../store";
+import { usePrefs } from "../../prefsStore";
 import { WORKSPACES, type WorkspaceId } from "../../workspaces";
 import { PRESET_GROUPS } from "@estudio/document";
 import { fileActions, useFile } from "../../fileStore";
@@ -59,14 +62,18 @@ defineCommands([
   { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
   { id: "archivo.nube-importar", when: cloudAvailable, title: "Importar desde la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud traer imagen", run: () => useFile.getState().setDialog("import") },
+  { id: "archivo.biblioteca", title: "Biblioteca de elementos…", hint: "Logos y adornos guardados para cualquier proyecto", group: "Archivo", keywords: "library biblioteca compartida entre proyectos recursos logos stickers elementos reutilizar guardados", run: () => useLibrary.getState().show(true) },
+  { id: "capa.guardar-biblioteca", title: "Guardar capas en la biblioteca", hint: "Para usarlas en otros proyectos", group: "Capa", needsDoc: true, keywords: "library biblioteca guardar elemento reutilizar otro proyecto logo recurso", run: () => void saveToLibrary() },
+  { id: "exportar.lote", title: "Convertir fotos por lotes…", hint: "Redimensiona y cambia de formato varias a la vez", group: "Archivo", keywords: "batch lote varias fotos a la vez convertir redimensionar reducir peso jpg png webp carpeta masivo", run: () => useBatch.getState().show(true) },
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
-  { id: "exportar.web", title: "Exportar para web (WebP, calidad y escala)", hint: "WebP, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },
+  { id: "exportar.web", title: "Exportar para web (WebP, AVIF, calidad y escala)", hint: "WebP, AVIF, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },
   { id: "exportar.tiff", title: "Exportar como TIFF CMYK", group: "Archivo", needsDoc: true, keywords: "export imprenta impresion cmyk cuatricromia", run: () => appActions().exportAs("tiff") },
   { id: "exportar.pdf", title: "Exportar PDF de imprenta", hint: "Con sangrado y marcas de corte", group: "Archivo", needsDoc: true, keywords: "export print imprimir imprenta sangrado bleed marcas de corte", run: () => appActions().exportAs("pdf") },
   { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },
   { id: "edicion.rehacer", title: "Rehacer", group: "Edición", shortcut: "Ctrl/⌘ Shift Z", needsDoc: true, keywords: "redo volver a aplicar", run: () => app().redo() },
   { id: "ia.crear", title: "Crear imagen con IA", hint: "Genera una imagen a partir de una descripción", group: "IA", shortcut: "Ctrl/⌘ Shift I", needsDoc: true, icon: "sparkle", keywords: "generar imagen prompt dalle stability ai generativo text to image dibujar con ia", run: () => useAi.getState().openDialog() },
+  { id: "ajustes.preferencias", title: "Preferencias…", hint: "Tema, interfaz, lienzo, deshacer y memoria", group: "Ajustes", shortcut: "Ctrl/⌘ ,", icon: "sliders", keywords: "preferences settings configuracion opciones ajustes de la app tema oscuro claro cuadricula memoria historial rendimiento", run: () => usePrefs.getState().show() },
   { id: "ajustes.agentes", when: agentsSupported, title: "Agentes de IA…", hint: "Dar o quitar permiso de lectura a un agente", group: "Ajustes", keywords: "mcp conectar asistente inteligencia artificial claude permisos acceso revocar", run: () => useAgentsDialog.getState().set(true) },
   { id: "archivo.propuesta", title: "Propuestas de agentes…", hint: "Revisar y aplicar lo que preparó un agente", group: "Archivo", needsDoc: true, keywords: "propuesta agente ia cambios revisar aplicar mcp firma", run: () => useProposalDialog.getState().set(true) },
   { id: "vista.tema-oscuro", title: "Modo oscuro", group: "Ajustes", keywords: "dark noche tema apariencia oscuro negro", when: () => app().theme !== "dark", run: () => app().setTheme("dark") },

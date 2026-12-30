@@ -1,7 +1,7 @@
 import { uid } from "./ids";
 import { updateLayer } from "./document";
 import { applyReplaceColor, applySelective, cleanReplace, cleanSelective, hasReplace, hasSelective } from "./colorops";
-import type { Adjustments, CurvePoint, Curves, HslBand, Levels, StudioDocument, RasterLayer } from "./types";
+import type { Adjustments, ColorWheel, ColorWheels, WheelId, CurvePoint, Curves, HslBand, Levels, StudioDocument, RasterLayer } from "./types";
 
 export const HSL_BANDS = [
   { id: "red", label: "Rojo", hue: 0, color: "#ef4444" },
@@ -19,6 +19,59 @@ export const BAND_WIDTH = 50;
 
 export type CurveChannel = keyof Curves;
 export const identityCurve = (): CurvePoint[] => [{ x: 0, y: 0 }, { x: 1, y: 1 }];
+
+// ---------- Ruedas de color ----------
+
+export const WHEELS: { id: WheelId; label: string; hint: string }[] = [
+  { id: "lift", label: "Sombras", hint: "Elevación: tiñe y aclara lo oscuro" },
+  { id: "gamma", label: "Medios", hint: "Gamma: actúa en los tonos intermedios" },
+  { id: "gain", label: "Luces", hint: "Ganancia: tiñe y aclara lo claro" },
+  { id: "offset", label: "Global", hint: "Desplazamiento: mueve toda la imagen por igual" },
+];
+export const NEUTRAL_WHEEL: ColorWheel = { x: 0, y: 0, l: 0 };
+
+/** Posición y luz dentro de rango; el punto no sale del círculo. */
+function cleanWheel(raw: unknown): ColorWheel | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  let x = n(o.x), y = n(o.y);
+  const r = Math.hypot(x, y);
+  if (r > 1) { x /= r; y /= r; }
+  const round = (v: number) => Math.round(v * 1000) / 1000 || 0;
+  const w = { x: round(x), y: round(y), l: clamp(Math.round(n(o.l)), -100, 100) || 0 };
+  return w.x || w.y || w.l ? w : undefined;
+}
+
+/** Solo las ruedas que cambian algo; `undefined` si ninguna. */
+export function cleanWheels(raw: ColorWheels | null | undefined): ColorWheels | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: ColorWheels = {};
+  for (const { id } of WHEELS) { const w = cleanWheel(raw[id]); if (w) out[id] = w; }
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function setWheel(a: Adjustments, id: WheelId, wheel: ColorWheel): Adjustments {
+  const wheels = cleanWheels({ ...a.wheels, [id]: wheel });
+  const { wheels: _old, ...rest } = a;
+  return wheels ? { ...rest, wheels } : rest;
+}
+
+/** Cuánto empuja la rueda cada canal (R, G, B); las tres suman cero, así el color no cambia la luz. */
+export function wheelTint(w: ColorWheel | undefined): [number, number, number] {
+  if (!w) return [0, 0, 0];
+  const r = Math.min(1, Math.hypot(w.x, w.y)), a = Math.atan2(w.y, w.x);
+  return [0, 1, 2].map((c) => r * Math.cos(a - (c * 2 * Math.PI) / 3)) as [number, number, number];
+}
+
+/** Valor (0..1) del canal `c` tras las cuatro ruedas. */
+export function applyWheels(v: number, c: 0 | 1 | 2, wheels: ColorWheels): number {
+  const k = (id: WheelId, color: number, light: number) => wheelTint(wheels[id])[c] * color + ((wheels[id]?.l ?? 0) / 100) * light;
+  const gain = 1 + k("gain", 0.5, 0.5), lift = k("lift", 0.25, 0.25);
+  let out = clamp(v * gain + lift * (1 - v), 0, 1);
+  out = Math.pow(out, 1 / Math.pow(2, k("gamma", 0.7, 1)));
+  return clamp(out + k("offset", 0.2, 0.25), 0, 1);
+}
 
 export function defaultAdjustments(): Adjustments {
   return {
@@ -68,6 +121,8 @@ export function normalizeAdjustments(raw: Partial<Adjustments> | null | undefine
   });
   const lv = cleanLevels(raw.levels);
   if (lv) base.levels = lv;
+  const wh = cleanWheels(raw.wheels);
+  if (wh) base.wheels = wh;
   const sel = cleanSelective(raw.selective);
   if (sel) base.selective = sel;
   const rep = cleanReplace(raw.replaceColor);
@@ -134,7 +189,7 @@ const isIdentityCurve = (p: CurvePoint[]) => p.length === 2 && p[0].y === 0 && p
 export function isNeutral(a: Adjustments | undefined | null): boolean {
   if (!a) return true;
   if (NUMERIC_KEYS.some((k) => a[k] !== 0)) return false;
-  if (cleanLevels(a.levels) || a.replaceColor || hasColorOps(a)) return false;
+  if (cleanLevels(a.levels) || cleanWheels(a.wheels) || a.replaceColor || hasColorOps(a)) return false;
   if (!isIdentityCurve(a.curves.rgb) || !isIdentityCurve(a.curves.r) || !isIdentityCurve(a.curves.g) || !isIdentityCurve(a.curves.b)) return false;
   return a.hsl.every((b) => !b.h && !b.s && !b.l);
 }
@@ -206,13 +261,22 @@ export function lensVignetteGain(strength: number, u: number, v: number): number
 }
 
 /** LUTs finales por canal: maestra primero y luego la curva de cada canal. */
-export function buildChannelLuts(c: Curves, size = 256, levels?: Levels): { r: Float32Array; g: Float32Array; b: Float32Array } {
+export function buildChannelLuts(c: Curves, size = 256, levels?: Levels, wheels?: ColorWheels): { r: Float32Array; g: Float32Array; b: Float32Array } {
   let m = buildCurveLut(c.rgb, size);
   const master = m;
   if (levels) m = Float32Array.from({ length: size }, (_, i) => sampleLut(master, applyLevels(i / (size - 1), levels)));
   const r = buildCurveLut(c.r, size), g = buildCurveLut(c.g, size), b = buildCurveLut(c.b, size);
   const out = { r: new Float32Array(size), g: new Float32Array(size), b: new Float32Array(size) };
-  for (let i = 0; i < size; i++) { out.r[i] = sampleLut(r, m[i]); out.g[i] = sampleLut(g, m[i]); out.b[i] = sampleLut(b, m[i]); }
+  // Las ruedas son corrección primaria: van antes de las curvas por canal y de la curva general.
+  const w = cleanWheels(wheels);
+  for (let i = 0; i < size; i++) {
+    if (!w) { out.r[i] = sampleLut(r, m[i]); out.g[i] = sampleLut(g, m[i]); out.b[i] = sampleLut(b, m[i]); continue; }
+    let v = i / (size - 1);
+    if (levels) v = applyLevels(v, levels);
+    out.r[i] = sampleLut(r, sampleLut(master, applyWheels(v, 0, w)));
+    out.g[i] = sampleLut(g, sampleLut(master, applyWheels(v, 1, w)));
+    out.b[i] = sampleLut(b, sampleLut(master, applyWheels(v, 2, w)));
+  }
   return out;
 }
 
@@ -317,7 +381,7 @@ export const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b)
 
 export interface DevelopContext { adj: Adjustments; luts: { r: Float32Array; g: Float32Array; b: Float32Array }; hasHsl: boolean }
 export const prepareDevelop = (adj: Adjustments): DevelopContext => ({
-  adj, luts: buildChannelLuts(adj.curves, 256, adj.levels), hasHsl: adj.hsl.some((b) => b.h || b.s || b.l),
+  adj, luts: buildChannelLuts(adj.curves, 256, adj.levels, adj.wheels), hasHsl: adj.hsl.some((b) => b.h || b.s || b.l),
 });
 
 /** Procesa un píxel (0..1). u, v = posición normalizada (viñeta y grano). No incluye claridad, textura, nitidez ni reducción de ruido (usan vecinos). */

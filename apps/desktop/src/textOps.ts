@@ -130,6 +130,13 @@ export function withTextPreview(doc: StudioDocument): StudioDocument {
   return ids.reduce((d, id) => (d.layers.find((x) => x.id === id)?.kind === "text" ? updateLayer(d, id, patch as Partial<TextLayer>) : d), doc);
 }
 
+/** Mientras se escribe en él, un texto deformado se ve recto para que el cursor caiga sobre sus letras. */
+export function straightWhileEditing(doc: StudioDocument): StudioDocument {
+  const id = useTextEdit.getState().id;
+  const l = id ? doc.layers.find((x) => x.id === id) : null;
+  return l?.kind === "text" && l.warp ? updateLayer(doc, l.id, { warp: undefined } as Partial<TextLayer>) : doc;
+}
+
 /**
  * Cambio desde un control de texto. Mientras se escribe en esa capa: a las letras seleccionadas si es parte del texto
  * y el control lo permite, y si no a toda la capa, sin cerrar la escritura. `live` = arrastre; termina con `endTextPatch`.

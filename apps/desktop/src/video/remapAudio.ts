@@ -1,4 +1,5 @@
-import { clipRemapped, clipSourceTime, type VClip } from "@estudio/document";
+import { clipRemapped, clipSourceTime, clipSpeed, denoiseSteps, type VClip } from "@estudio/document";
+import { buildFxChain, fxChains, type FxChain } from "./audioFx";
 import { mediaBlob } from "./mediaStore";
 
 /** Audio de un clip invertido o con curva, vuelto a muestrear al tiempo del clip (lo usan la vista previa y la exportación). */
@@ -14,7 +15,27 @@ export function resampleClipAudio(make: (channels: number, length: number, rate:
   return out;
 }
 
-const keyOf = (c: VClip) => [c.mediaId, c.in, c.duration, c.speed ?? 1, c.reverse ? 1 : 0, JSON.stringify(c.curve ?? null)].join("|");
+const keyOf = (c: VClip) => [c.mediaId, c.in, c.duration, c.speed ?? 1, c.reverse ? 1 : 0, JSON.stringify(c.curve ?? null), c.audioFx?.denoise ?? 0].join("|");
+
+/** El sonido de este clip no lo puede dar el elemento de video: hay que prepararlo aparte. */
+export const needsBuffer = (c: VClip) => clipRemapped(c) || !!c.audioFx?.denoise;
+
+/** Copia del audio del medio con el ruido reducido en el tramo que usa el clip (todo, si va al revés o con curva). */
+export async function cleanAudio(make: (channels: number, length: number, rate: number) => AudioBuffer, buf: AudioBuffer, c: VClip): Promise<AudioBuffer> {
+  const amount = c.audioFx?.denoise; if (!amount) return buf;
+  const rate = buf.sampleRate, remapped = clipRemapped(c);
+  const from = remapped ? 0 : Math.max(0, Math.floor((c.in - 0.5) * rate));
+  const to = remapped ? buf.length : Math.min(buf.length, Math.ceil((c.in + c.duration * clipSpeed(c) + 0.5) * rate));
+  const out = make(buf.numberOfChannels, buf.length, rate);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const data = buf.getChannelData(ch), steps = denoiseSteps(data.subarray(from, to), amount);
+    let r = steps.next();
+    while (!r.done) { await new Promise((res) => setTimeout(res, 0)); r = steps.next(); }
+    out.getChannelData(ch).set(data);
+    out.getChannelData(ch).set(r.value, from);
+  }
+  return out;
+}
 
 /**
  * Sonido en la vista previa de los clips que no se pueden reproducir con el elemento de video (al revés o con curva):
@@ -23,7 +44,7 @@ const keyOf = (c: VClip) => [c.mediaId, c.in, c.duration, c.speed ?? 1, c.revers
 export class RemapAudio {
   private decoded = new Map<string, AudioBuffer | null | "pending">();
   private built = new Map<string, { key: string; buf: AudioBuffer | "pending" | null }>();
-  private live = new Map<string, { key: string; src: AudioBufferSourceNode; gain: GainNode }>();
+  private live = new Map<string, { key: string; src: AudioBufferSourceNode; gain: GainNode; fx: FxChain }>();
   constructor(private ctx: () => AudioContext | null) {}
 
   private async decode(ctx: AudioContext, mediaId: string): Promise<AudioBuffer | null> {
@@ -37,33 +58,44 @@ export class RemapAudio {
     const key = keyOf(c); const e = this.built.get(c.id);
     if (e && e.key === key) return e.buf;
     this.built.set(c.id, { key, buf: "pending" });
-    void this.decode(ctx, c.mediaId!).then((src) => {
+    const make = (ch: number, len: number, r: number) => ctx.createBuffer(ch, len, r);
+    void this.decode(ctx, c.mediaId!).then(async (src) => {
+      const clean = src ? await cleanAudio(make, src, c) : null;
       const cur = this.built.get(c.id); if (!cur || cur.key !== key) return;
-      this.built.set(c.id, { key, buf: src ? resampleClipAudio((ch, len, r) => ctx.createBuffer(ch, len, r), src, c, ctx.sampleRate) : null });
+      this.built.set(c.id, { key, buf: clean ? resampleClipAudio(make, clean, c, ctx.sampleRate) : null });
     });
     return "pending" as const;
   }
 
-  stopAll() { for (const [, l] of this.live) { try { l.src.stop(); } catch { /* ya parado */ } l.src.disconnect(); l.gain.disconnect(); } this.live.clear(); }
+  private stop(id: string) {
+    const l = this.live.get(id); if (!l) return;
+    try { l.src.stop(); } catch { /* ya parado */ }
+    l.src.disconnect(); l.gain.disconnect(); l.fx.output.disconnect(); this.live.delete(id);
+  }
+
+  stopAll() { for (const id of [...this.live.keys()]) this.stop(id); }
 
   /** Un paso de reproducción hacia adelante en `t`: arranca, ajusta o detiene el sonido de los clips remapeados. */
   sync(t: number, audible: { track: { muted: boolean }; clip: VClip; gain: number }[], rate: number) {
     const ctx = this.ctx(); if (!ctx) return;
     const now = new Set<string>();
     for (const a of audible) {
-      if (!clipRemapped(a.clip)) continue;
+      if (!needsBuffer(a.clip)) continue;
       const b = this.prepare(ctx, a.clip); if (!b || b === "pending") continue;
       now.add(a.clip.id);
       let l = this.live.get(a.clip.id); const key = keyOf(a.clip);
-      if (l && l.key !== key) { try { l.src.stop(); } catch { /* */ } l.src.disconnect(); l.gain.disconnect(); this.live.delete(a.clip.id); l = undefined; }
+      if (l && l.key !== key) { this.stop(a.clip.id); l = undefined; }
       if (!l) {
         const src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = rate;
-        const gain = ctx.createGain(); gain.gain.value = a.gain; src.connect(gain).connect(ctx.destination);
+        const gain = ctx.createGain(); gain.gain.value = a.gain;
+        // mismo ecualizador, compresor y balance que los demás clips
+        const fx = buildFxChain(ctx); fxChains.set(a.clip.id, fx); src.connect(gain).connect(fx.input); fx.output.connect(ctx.destination);
         src.start(0, Math.max(0, Math.min(b.duration - 0.001, t - a.clip.start)));
-        l = { key, src, gain }; this.live.set(a.clip.id, l);
+        l = { key, src, gain, fx }; this.live.set(a.clip.id, l);
       }
+      l.fx.update(a.clip.audioFx, ctx.currentTime);
       l.gain.gain.setTargetAtTime(a.gain, ctx.currentTime, 0.015);
     }
-    for (const [id, l] of this.live) if (!now.has(id)) { try { l.src.stop(); } catch { /* */ } l.src.disconnect(); l.gain.disconnect(); this.live.delete(id); }
+    for (const id of [...this.live.keys()]) if (!now.has(id)) this.stop(id);
   }
 }

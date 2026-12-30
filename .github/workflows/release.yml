@@ -121,14 +121,13 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Tablet: Guardar fallaba desde la 0.1.6 (dejaba archivos vacíos) y ya funciona.
-            - Texto: ajustes de Carácter y Párrafo (grosor, versalitas, superíndice, OpenType, sangrías, justificar y más).
-            - Texto: color, tamaño o estilo solo en las letras seleccionadas, ahora en todos los modos.
-            - Fuentes: al recorrer la lista, el texto muestra cada una antes de elegirla, también con S Pen y dedo.
-            - Capas: la lista sigue a lo que seleccionas en el lienzo, y se renombra con doble clic o doble toque.
-            - Vector: envolturas, malla de degradado, pintura interactiva, formas generativas y abrir o exportar EPS.
-            - Video: secuencias dentro de secuencias y seguimiento de un punto para pegarle títulos o imágenes.
-            - El lienzo vuelve a tener su propio espacio, separado de los menús y paneles.
+            - Foto: quitar el fondo con un clic, deformar con malla, rellenar y mover según el entorno, y recortar en perspectiva. Todo sin IA.
+            - Foto: convertir o redimensionar varias fotos a la vez, y aplicarles una acción grabada.
+            - Texto: deformarlo sin perder la edición, viñetas y números, y estilos de carácter guardados.
+            - Video: reducir el ruido del audio, marcar entrada y salida para exportar solo un tramo, exportar como GIF y ruedas de color (también en Revelado).
+            - Motion: repetir la animación de una capa en bucle o ida y vuelta.
+            - Biblioteca de elementos para usar en varios proyectos del mismo equipo.
+            - Preferencias de la app (Ctrl/⌘ ,), celdas combinadas en tablas, exportar para web en AVIF y curar manchas desde Revelado.
 
             Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).

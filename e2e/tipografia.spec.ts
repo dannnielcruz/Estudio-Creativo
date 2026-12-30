@@ -335,3 +335,27 @@ test("Párrafo por párrafo en UI/Web mientras se escribe, y en el código", asy
   expect(html).toContain("Segundo párrafo");
   expect(errors).toEqual([]);
 });
+
+test("Estilos de carácter: guardar, aplicar a otro texto y conservar en el archivo", async ({ page }) => {
+  const errors = await open(page, "Foto");
+  await addText(page);
+  const panel = page.locator(".typo");
+  await panel.getByText("Carácter", { exact: true }).click();
+  await panel.getByTestId("typo-upper").click();
+  await panel.getByTestId("typo-weight").selectOption("900");
+  await panel.getByTestId("charstyle-save").click();
+  await panel.getByTestId("charstyle-name").fill("Titular");
+  await panel.getByTestId("charstyle-name").blur();
+  await addText(page);
+  await changes(page, () => panel.getByTestId("charstyle-apply").selectOption({ label: "Titular" }));
+  const out = await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    const doc = (window as any).__studio.useApp.getState().doc;
+    const re = (await D.readProjectPackage((await D.writeProjectPackage(doc)).bytes)).doc;
+    const last = re.layers.filter((l: any) => l.kind === "text").at(-1);
+    return { styles: re.charStyles, runs: last.runs };
+  }, DOC);
+  expect(out.styles).toMatchObject([{ name: "Titular", style: { caps: "upper", weight: 900 } }]);
+  expect(out.runs[0]).toMatchObject({ start: 0, caps: "upper", weight: 900 });
+  expect(errors).toEqual([]);
+});

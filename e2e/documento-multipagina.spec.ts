@@ -45,6 +45,16 @@ test("Contenido > Documento: páginas, maestra, estilo, tabla y PDF multipágina
   expect(tbl.cells.length).toBe(5);
   expect(tbl.cells[1][1]).toBe("Dato");
 
+  // combinar la primera celda con la de la derecha y volver a separarla
+  const merges = () => page.evaluate(() => (window as any).__studio.useApp.getState().doc.content.tables[0].merges);
+  await page.getByTestId("table-cell").nth(0).click();
+  await page.getByTestId("table-merge-right").click();
+  expect(await merges()).toEqual([{ r: 0, c: 0, rs: 1, cs: 2 }]);
+  await page.getByTestId("table-split").click();
+  expect(await merges()).toBeUndefined();
+  await page.getByTestId("table-merge-down").click();
+  expect(await merges()).toEqual([{ r: 0, c: 0, rs: 2, cs: 1 }]);
+
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("book-export-pdf").click()]);
   const path = join(DIR, "libro.pdf");
   await dl.saveAs(path);

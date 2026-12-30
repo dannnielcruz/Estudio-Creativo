@@ -1,6 +1,7 @@
-import { OPENTYPE_FEATURES, TEXT_LANGUAGES, baseStyle, coversText, featureOn, paragraphStyle, rangeStyle, styleParagraphs, toggleFeature, type ParagraphFormat, type StyledText, type TextAntialias, type TextRun, type TextRunStyle, type Typography } from "@estudio/document";
+import { OPENTYPE_FEATURES, TEXT_LANGUAGES, baseStyle, coversText, featureOn, paragraphStyle, rangeStyle, styleParagraphs, styleRange, toggleFeature, type ParagraphFormat, type StyledText, type TextAntialias, type TextRun, type TextRunStyle, type Typography } from "@estudio/document";
 import { useState } from "react";
 import { NumberInput } from "./NumberInput";
+import { useApp } from "../store";
 
 /** Valores que el panel puede cambiar: los de carácter (en la selección o en todo) y los del texto entero. */
 export type TypoValue = StyledText & Typography;
@@ -84,6 +85,44 @@ interface Props {
   antialias?: boolean;
 }
 
+/** Guarda el aspecto de las letras con un nombre y lo aplica a la selección o a todo el texto. */
+function CharStyles({ value, sel, style, onRuns }: { value: TypoValue; sel: { start: number; end: number }; style: TextRunStyle; onRuns(runs: TextRun[] | undefined): void }) {
+  const list = useApp((st) => st.doc?.charStyles) ?? [];
+  const commit = useApp((st) => st.commit);
+  const [current, setCurrent] = useState("");
+  const chosen = list.find((c) => c.id === current);
+  // lo que no es igual en toda la selección no forma parte del estilo
+  const snapshot = () => Object.fromEntries(Object.entries(style).filter(([k, v]) => v !== undefined && !["align", "justify", "indentLeft", "indentRight", "indentFirst", "spaceBefore", "spaceAfter", "hyphenate", "kern"].includes(k))) as TextRunStyle;
+  const apply = (id: string) => {
+    setCurrent(id);
+    const c = list.find((x) => x.id === id); if (!c) return;
+    const all = sel.end <= sel.start;
+    onRuns(styleRange(value, all ? 0 : sel.start, all ? value.text.length : sel.end, c.style));
+  };
+  return (
+    <div className="typo-styles">
+      <label className="opt typo-wide">Estilo de carácter
+        <select data-testid="charstyle-apply" value={chosen ? current : ""} onChange={(e) => apply(e.target.value)}>
+          <option value="" disabled>{list.length ? "Aplicar…" : "Ninguno guardado"}</option>
+          {list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <div className="btn-row">
+        <button type="button" className="btn sm" data-testid="charstyle-save" onClick={() => {
+          const id = "cs-" + Date.now().toString(36);
+          commit("Guardar estilo de carácter", (d) => ({ ...d, charStyles: [...(d.charStyles ?? []), { id, name: `${style.fontFamily?.split(",")[0].replace(/["']/g, "") ?? "Estilo"} ${style.fontSize ? Math.round(style.fontSize) : ""}`.trim(), style: snapshot() }] }));
+          setCurrent(id);
+        }}>Guardar como estilo</button>
+        {chosen && <>
+          <button type="button" className="btn sm" data-testid="charstyle-update" title="Cambia el estilo guardado por el aspecto actual" onClick={() => commit("Actualizar estilo de carácter", (d) => ({ ...d, charStyles: d.charStyles?.map((c) => (c.id === chosen.id ? { ...c, style: snapshot() } : c)) }))}>Actualizar</button>
+          <button type="button" className="btn sm" data-testid="charstyle-remove" onClick={() => commit("Borrar estilo de carácter", (d) => ({ ...d, charStyles: d.charStyles?.filter((c) => c.id !== chosen.id) }))}>Borrar</button>
+        </>}
+      </div>
+      {chosen && <label className="opt typo-wide">Nombre<input type="text" data-testid="charstyle-name" defaultValue={chosen.name} key={chosen.id} onKeyDown={(e) => e.stopPropagation()} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== chosen.name) commit("Renombrar estilo de carácter", (d) => ({ ...d, charStyles: d.charStyles?.map((c) => (c.id === chosen.id ? { ...c, name } : c)) })); }} /></label>}
+    </div>
+  );
+}
+
 export function TypographyPanel({ value, sel, caret, onRange, onRuns, onWhole, box, basics, underline, antialias }: Props) {
   const selected = sel.end > sel.start;
   const s: TextRunStyle = selected ? rangeStyle(value, sel.start, sel.end) : baseStyle(value);
@@ -100,6 +139,7 @@ export function TypographyPanel({ value, sel, caret, onRange, onRuns, onWhole, b
   return (
     <div className="typo" data-text-style onPointerDown={keep} onMouseDown={keep}>
       <Group id="caracter" title={selected ? "Carácter (selección)" : "Carácter"}>
+        <CharStyles value={value} sel={sel} style={s} onRuns={onRuns} />
         <label className="opt typo-wide">Grosor
           <select data-testid="typo-weight" value={s.weight === undefined ? "" : s.weight} onChange={(e) => { const weight = Number(e.target.value); char({ weight, ...(weight ? { bold: weight >= 600 } : {}) }); }}>
             {s.weight === undefined && <option value="">Varios</option>}

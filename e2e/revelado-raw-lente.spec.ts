@@ -54,4 +54,17 @@ test.describe("Revelado: RAW y corrección de lente", () => {
     expect(after).not.toBe(before);
     expect(errors.filter((e) => !/favicon|WebGL|GPU/i.test(e))).toEqual([]);
   });
+
+  test("Curar manchas lleva a Foto con la curación puntual", async ({ page }) => {
+    await boot(page);
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: /Abrir/ }).first().click()]);
+    await chooser.setFiles(path.join(process.cwd(), "e2e", "fixtures", "prueba.dng"));
+    await page.getByTestId("raw-open").click();
+    await page.getByTestId("reveal-heal").click();
+    const state = await page.evaluate(() => {
+      const s = (window as any).__studio.useApp.getState();
+      return { ws: s.workspace, tool: s.wsUi.foto.tool };
+    });
+    expect(state).toEqual({ ws: "foto", tool: "spot" });
+  });
 });

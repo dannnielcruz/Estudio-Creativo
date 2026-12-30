@@ -71,7 +71,7 @@ export const SETTING_GROUPS: { id: SettingGroup; label: string; keys: (keyof Adj
   { id: "curves", label: "Curvas", keys: ["curves"] },
   { id: "hsl", label: "Mezclador de color", keys: ["hsl"] },
   { id: "detail", label: "Detalle", keys: ["clarity", "texture", "dehaze", "sharpen", "denoise"] },
-  { id: "grade", label: "Graduación de color", keys: ["toneShadowHue", "toneShadowSat", "toneHighHue", "toneHighSat"] },
+  { id: "grade", label: "Graduación de color", keys: ["toneShadowHue", "toneShadowSat", "toneHighHue", "toneHighSat", "wheels"] },
   { id: "effects", label: "Grano y viñeta", keys: ["grain", "vignette"] },
   { id: "lens", label: "Corrección de lente", keys: ["lensDistortion", "lensVignette", "lensCa"] },
 ];

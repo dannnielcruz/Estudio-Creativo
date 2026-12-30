@@ -1,3 +1,4 @@
+import { fillFromSurroundings } from "../patchOps";
 import { useTouch } from "../touch/touchStore";
 import { allPatterns, definePattern, fillWithPattern, usePatterns } from "../patterns";
 import { NumberInput } from "./NumberInput";
@@ -201,10 +202,18 @@ function OptionsBarInner() {
         )}
         {selRect && <span className="hint small">Edita la forma seleccionada</span>}
       </>)}
+      {tool === "patch" && (<>
+        <span className="seg sm" role="radiogroup" aria-label="Modo del parche">
+          {([["patch", "Parche"], ["move", "Mover según contenido"]] as const).map(([v, l]) => (
+            <button key={v} type="button" role="radio" aria-checked={o.patchMode === v} className={o.patchMode === v ? "on" : ""} data-testid={`patch-mode-${v}`} onClick={() => setOptions({ patchMode: v })}>{l}</button>
+          ))}
+        </span>
+        <button className="btn sm" data-testid="content-fill" onClick={() => fillFromSurroundings()}>Rellenar según el entorno</button>
+      </>)}
       {tool === "crop" && (
         <label className="opt">Proporción
           <select value={o.cropRatio} onChange={(e) => setOptions({ cropRatio: e.target.value as any })}>
-            <option value="free">Libre</option><option value="1:1">1:1</option><option value="4:5">4:5</option><option value="16:9">16:9</option><option value="9:16">9:16</option>
+            <option value="free">Libre</option><option value="original">Original</option>{["1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16"].map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </label>
       )}

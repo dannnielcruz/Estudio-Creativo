@@ -4,6 +4,8 @@ Los instaladores de CI están sin firmar de Apple/Microsoft. Esto es lo que ver�
 
 ## macOS (Gatekeeper)
 
+Los instaladores de Mac son solo para chip Apple (M1 o posterior).
+
 - Al abrir el `.dmg` y arrastrar la app a Aplicaciones, la primera vez macOS muestra que **no puede verificar que la app esté libre de software malicioso** (o que "está dañada" si se descargó con cuarentena y sin firma válida).
 - macOS 15 (Sequoia) y posteriores: ya no sirve clic derecho → Abrir. Hay que intentar abrirla una vez, luego ir a **Ajustes del Sistema → Privacidad y seguridad**, bajar hasta el aviso sobre "Estudio Creativo" y pulsar **Abrir de todos modos** (pide contraseña).
 - macOS 14 y anteriores: clic derecho → **Abrir** → **Abrir**.
@@ -25,6 +27,6 @@ Tras instalar, doble clic en un `.estudio` abre la app (o la enfoca si ya está 
 
 ## Resultado medido en CI (instalación en limpio)
 
-- **macOS (ARM e Intel)**: el `.dmg` monta y la app se copia a Aplicaciones; `codesign` muestra firma **ad-hoc** válida (sellada, sin Team ID); `spctl` → **rejected**; sin ticket de notarización. La asociación `.estudio` está en `Info.plist`. Arranca con un `.estudio` como argumento y un segundo arranque no crea otra instancia.
+- **macOS (chip Apple)**: el `.dmg` monta y la app se copia a Aplicaciones; `codesign` muestra firma **ad-hoc** válida (sellada, sin Team ID); `spctl` → **rejected**; sin ticket de notarización. La asociación `.estudio` está en `Info.plist`. Arranca con un `.estudio` como argumento y un segundo arranque no crea otra instancia.
 - **Windows**: el instalador NSIS se instala en silencio en `%LOCALAPPDATA%\Estudio Creativo`; instalador y `.exe` salen como **NotSigned**; registra `HKCU\Software\Classes\.estudio`; arranca con un `.estudio` y la segunda instancia no abre otra ventana.
 - No probado en CI: el doble clic del Finder/Explorador real (se prueba con argumentos y `open -a`), ni las pantallas de Gatekeeper/SmartScreen (la descripción de arriba es la documentada por cada sistema).

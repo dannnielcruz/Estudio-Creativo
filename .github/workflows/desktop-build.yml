@@ -14,7 +14,6 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, args: "--target aarch64-apple-darwin" }
-          - { os: macos-15-intel, args: "--target x86_64-apple-darwin" }
           - { os: windows-latest, args: "" }
     runs-on: ${{ matrix.os }}
     steps:
@@ -24,7 +23,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin' || matrix.os == 'macos-15-intel' && 'x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with: { workspaces: "apps/desktop/src-tauri -> target" }
       - run: pnpm install --frozen-lockfile

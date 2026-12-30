@@ -2,7 +2,7 @@
 
 Todo el pipeline está implementado en `.github/workflows/release.yml` y `scripts/release-config.mjs`. **Cada bloque se activa solo si existe su secreto**; sin secretos el workflow publica instaladores sin firmar. No hay ninguna credencial en el repositorio.
 
-Para publicar: sube una etiqueta `vX.Y.Z` igual a `version` de `tauri.conf.json` (el workflow lo verifica) → el workflow compila Mac (Apple Silicon e Intel) y Windows y **publica el release directamente** con los instaladores y `latest.json` (no queda borrador: el actualizador solo ve releases públicos).
+Para publicar: sube una etiqueta `vX.Y.Z` igual a `version` de `tauri.conf.json` (el workflow lo verifica) → el workflow compila Mac (solo chip Apple; ya no se publica para Intel) y Windows y **publica el release directamente** con los instaladores y `latest.json` (no queda borrador: el actualizador solo ve releases públicos).
 
 ## 1. Mac: firma + notarización
 
@@ -71,8 +71,8 @@ La etiqueta debe ser `v` + `version` de `tauri.conf.json`. Los instaladores de W
 1. En un PR, sube `version` en `apps/desktop/src-tauri/tauri.conf.json` (por ejemplo `0.1.1`; en pruebas `0.1.1-beta`). Debe ser **mayor** que la instalada: el actualizador solo ofrece versiones superiores.
 2. Fusiona el PR a `main` con CI verde.
 3. Lanza **Actions → Publicar versión** con el tag `v` + esa versión (o sube la etiqueta `vX.Y.Z`). El workflow comprueba que coincidan.
-4. Al terminar (≈ 25 min, unos US$2 de minutos de Actions) el release ya es público y `latest.json` apunta a los instaladores nuevos. Las apps instaladas lo detectan al abrir (a los 8 s) o con **Ayuda → Buscar actualizaciones…**, preguntan «Actualizar / Más tarde» y se reinician solas.
+4. Al terminar (≈ 20 min, unos US$1 de minutos de Actions) el release ya es público y `latest.json` apunta a los instaladores nuevos. Las apps instaladas lo detectan al abrir (a los 8 s) o con **Ayuda → Buscar actualizaciones…**, preguntan «Actualizar / Más tarde» y se reinician solas.
 
-Nota: los tres sistemas se suben en paralelo; durante unos minutos `latest.json` puede no incluir todavía alguna plataforma, y esa plataforma simplemente no ve la actualización hasta la siguiente comprobación.
+Nota: Mac y Windows se suben en paralelo; durante unos minutos `latest.json` puede no incluir todavía alguna plataforma, y esa plataforma simplemente no ve la actualización hasta la siguiente comprobación.
 
-La tablet Android se actualiza con el mismo release (APK firmado + `android-latest.json`); ver [docs/android.md](../android.md).
+Si falla la subida de Mac o de Windows, el APK se compila igual mientras el release ya exista. La tablet Android se actualiza con el mismo release (APK firmado + `android-latest.json`); ver [docs/android.md](../android.md).

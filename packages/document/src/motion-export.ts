@@ -2,7 +2,7 @@
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
 import { activeOverlays } from "./layerfx";
 import { fpsRational } from "./timebase";
-import { EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
+import { expandLoops, EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
 import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
 import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor, colorAlpha, hasStopAlpha } from "./vector";
@@ -112,7 +112,8 @@ export interface LottieImage { src: string; x: number; y: number; width: number;
 /** `rasterText` dibuja una capa de texto sola: Lottie solo admite un estilo por texto. */
 export interface LottieOptions { rasterText?(layer: TextLayer): LottieImage | null }
 
-export function exportLottie(doc: StudioDocument, comp: Composition, opts: LottieOptions = {}): LottieResult {
+export function exportLottie(doc: StudioDocument, source: Composition, opts: LottieOptions = {}): LottieResult {
+  const comp = expandLoops(source);
   const warnings: string[] = [];
   const warn = (s: string) => { if (!warnings.includes(s)) warnings.push(s); };
   if (comp.anims["@camera"]) warn("La cámara 2.5D no se exporta a Lottie.");

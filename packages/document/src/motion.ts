@@ -37,7 +37,11 @@ export interface LayerAnim {
   matte?: LayerMatte;
   /** Si existe, la capa se emite como partículas. */
   particles?: Particles;
+  /** Tras el último fotograma clave, cada propiedad animada vuelve a empezar o va y viene. */
+  loop?: LoopMode;
 }
+export type LoopMode = "cycle" | "pingpong";
+export const LOOP_MODES: { id: LoopMode; label: string }[] = [{ id: "cycle", label: "En bucle" }, { id: "pingpong", label: "Ida y vuelta" }];
 
 /** La cámara 2.5D se anima como una capa más, con este id: paneo (x, y), avance (z) y giro. */
 export const CAMERA_ID = "@camera";
@@ -139,10 +143,57 @@ export function newLayerAnim(): LayerAnim {
   return { values: {}, tracks: {}, parentId: null, pathLayerId: null, autoOrient: false, inT: 0, outT: null };
 }
 
+/** Instante de la pista que corresponde a `t` cuando la animación se repite. */
+export function loopTime(track: Keyframe[], loop: LoopMode | undefined, t: number): number {
+  if (!loop || track.length < 2) return t;
+  const first = track[0].t, last = track[track.length - 1].t, span = last - first;
+  if (span <= 1e-6 || t <= last) return t;
+  if (loop === "cycle") return first + ((t - first) % span);
+  const m = (t - first) % (2 * span);
+  return first + (m <= span ? m : 2 * span - m);
+}
+
+const mirrorEase = (e: Ease): Ease => (e === "hold" ? "hold" : [1 - e[2], 1 - e[3], 1 - e[0], 1 - e[1]]);
+
+/** Las repeticiones escritas como fotogramas reales hasta `duration`, para quien no entiende de bucles (Lottie). */
+export function expandLoops(comp: Composition): Composition {
+  const anims: Record<string, LayerAnim> = {};
+  for (const [id, a] of Object.entries(comp.anims)) {
+    if (!a.loop) { anims[id] = a; continue; }
+    const tracks: LayerAnim["tracks"] = {};
+    for (const [p, tr] of Object.entries(a.tracks) as [PropId, Keyframe[]][]) {
+      const first = tr[0], end = tr[tr.length - 1], span = tr.length > 1 ? end.t - first.t : 0;
+      if (span <= 1e-6) { tracks[p] = tr; continue; }
+      const out = tr.map((k) => ({ ...k }));
+      for (let n = 1; out[out.length - 1].t < comp.duration && out.length < 2000; n++) {
+        const t0 = first.t + n * span, prev = out[out.length - 1];
+        if (a.loop === "cycle") {
+          // Salto seco al principio: el último valor se retiene y la vuelta empieza un instante después.
+          prev.ease = "hold";
+          tr.forEach((k, i) => out.push({ ...k, id: uid("kf"), t: t0 + (i ? k.t - first.t : 0.001) }));
+        } else if (n % 2) {
+          for (let i = tr.length - 2; i >= 0; i--) {
+            out[out.length - 1].ease = mirrorEase(tr[i].ease);
+            out.push({ ...tr[i], id: uid("kf"), t: t0 + (end.t - tr[i].t) });
+          }
+        } else {
+          for (let i = 1; i < tr.length; i++) {
+            out[out.length - 1].ease = tr[i - 1].ease;
+            out.push({ ...tr[i], id: uid("kf"), t: t0 + (tr[i].t - first.t) });
+          }
+        }
+      }
+      tracks[p] = out;
+    }
+    anims[id] = { ...a, tracks, loop: undefined };
+  }
+  return { ...comp, anims };
+}
+
 /** Valor de la propiedad en `t` (animada o fija). `null` para color sin definir. */
 export function valueAt(anim: LayerAnim | undefined, prop: PropId, t: number): number | string {
   const tr = anim?.tracks[prop];
-  if (tr && tr.length) return valueAtTrack(tr, t);
+  if (tr && tr.length) return valueAtTrack(tr, loopTime(tr, anim!.loop, t));
   const v = anim?.values[prop];
   return v === undefined ? PROPS[prop].def : v;
 }
@@ -359,7 +410,7 @@ export function findKeyframe(doc: StudioDocument, compId: string | null, ref: Ke
   return activeOrId(doc, compId).anims[ref.layerId]?.tracks[ref.prop]?.find((k) => k.id === ref.id);
 }
 
-export function setLayerAnim(doc: StudioDocument, compId: string | null, layerId: string, patch: Partial<Pick<LayerAnim, "autoOrient" | "pathLayerId" | "inT" | "outT" | "particles">>): StudioDocument {
+export function setLayerAnim(doc: StudioDocument, compId: string | null, layerId: string, patch: Partial<Pick<LayerAnim, "autoOrient" | "pathLayerId" | "inT" | "outT" | "particles" | "loop">>): StudioDocument {
   return withAnim(doc, compId, layerId, (a) => ({ ...a, ...patch }));
 }
 
@@ -759,6 +810,7 @@ export function sanitizeMotion(raw: unknown): Motion | undefined {
         parentId: typeof a?.parentId === "string" ? a.parentId : null,
         pathLayerId: typeof a?.pathLayerId === "string" ? a.pathLayerId : null,
         autoOrient: !!a?.autoOrient, inT: num(a?.inT, 0), outT: a?.outT == null ? null : num(a.outT, 0),
+        ...(a?.loop === "cycle" || a?.loop === "pingpong" ? { loop: a.loop as LoopMode } : {}),
         ...(sanitizeParticles(a?.particles) ? { particles: sanitizeParticles(a.particles) } : {}),
         ...(a?.matte && typeof a.matte.layerId === "string" && a.matte.layerId !== lid
           ? { matte: { layerId: a.matte.layerId, mode: (["alpha", "alphaInv", "luma", "lumaInv"].includes(a.matte.mode) ? a.matte.mode : "alpha") as MatteMode } }

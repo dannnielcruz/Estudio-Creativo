@@ -129,6 +129,7 @@ jobs:
             - Biblioteca de elementos para usar en varios proyectos del mismo equipo.
             - Preferencias de la app (Ctrl/⌘ ,), celdas combinadas en tablas, exportar para web en AVIF y curar manchas desde Revelado.
 
+            - Tablet: en vertical el lienzo es mucho más grande, los paneles se ajustan y nada queda encimado ni bajo la barra de estado.
             Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
             Instaladores para Mac con chip Apple, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.

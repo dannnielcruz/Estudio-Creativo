@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import { textColorTarget, useTextColorTarget } from "../textColor";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -93,6 +93,27 @@ export function ToolModes() {
 export type Family = { id: string; label: string; members: ToolId[] };
 type ToolDef = { id: ToolId; icon: string; label: string; key: string };
 
+/** Si las familias no caben, la lista muestra solo herramientas enteras (ninguna asomando a medias). */
+function useWholeTools() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current; const bar = box?.parentElement; if (!box || !bar) return;
+    const fit = () => {
+      box.style.maxHeight = "";
+      const tool = box.firstElementChild as HTMLElement | null;
+      if (!tool || box.scrollHeight <= box.clientHeight) return;
+      // Lo que asoma en el relleno de abajo también se ve: la lista acaba justo donde empezaría la siguiente.
+      const css = getComputedStyle(box), pitch = tool.offsetHeight + (parseFloat(css.rowGap) || 0), top = parseFloat(css.paddingTop) || 0;
+      box.style.maxHeight = `${top + Math.max(1, Math.floor((box.clientHeight - top) / pitch)) * pitch}px`;
+    };
+    let frame = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); }); ro.observe(bar);
+    fit();
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); };
+  });
+  return ref;
+}
+
 /** Barra de herramientas por familias, común a Foto y Vector: Mover fijo, familias con scroll, «⋯» y colores fijos abajo. */
 export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: "foto" | "vector"; tools: ToolDef[]; families: Family[]; aria: string; onPick?(id: ToolId): void; colors: React.ReactNode }) {
   const keys = useEffectiveKeys(ws);
@@ -105,6 +126,7 @@ export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: 
   const TOOLS = tools;
   const { last, remember } = useLast();
   const [fly, setFly] = useState<{ kind: "fam" | "all"; fam?: string; top: number; left: number } | null>(null);
+  const scroller = useWholeTools();
   useEffect(() => { const f = familyOf(tool); if (f) remember(`${ws}:${f.id}`, tool); }, [ws, tool, remember]);
   useEffect(() => {
     if (!fly) return;
@@ -122,7 +144,7 @@ export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: 
       <div className="tool-pin">
         <button className={"tool" + (tool === "move" ? " on" : "")} data-tool="move" onClick={() => setTool("move")} title={`${move.label} (${keyOf(move)})`} aria-pressed={tool === "move"}><Icon name={move.icon} size={21} /></button>
       </div>
-      <div className="tool-scroll" role="group" aria-label="Familias de herramientas">
+      <div className="tool-scroll" ref={scroller} role="group" aria-label="Familias de herramientas">
         {FAMILIES.map((f) => {
           const prev = last[`${ws}:${f.id}`];
           const cur = toolById(f.members.includes(tool) ? tool : prev && f.members.includes(prev) ? prev : f.members[0]);
@@ -136,8 +158,8 @@ export function FamilyRail({ ws, tools, families, aria, onPick, colors }: { ws: 
             </button>
           );
         })}
-        <button className="tool tool-more" data-testid="tools-more" title="Más herramientas: todas, con su atajo" aria-haspopup="menu" aria-expanded={fly?.kind === "all"} onClick={(e) => (fly?.kind === "all" ? setFly(null) : open("all", e.currentTarget))}><Icon name="more" size={21} /></button>
       </div>
+      <button className="tool tool-more" data-testid="tools-more" title="Más herramientas: todas, con su atajo" aria-haspopup="menu" aria-expanded={fly?.kind === "all"} onClick={(e) => (fly?.kind === "all" ? setFly(null) : open("all", e.currentTarget))}><Icon name="more" size={21} /></button>
       {colors}
       {fly && createPortal(
         <div className="menu-pop tool-fly" role="menu" data-open="true" data-floating data-testid="tool-fly" style={{ position: "fixed", left: fly.left, top: fly.top, right: "auto", transformOrigin: "top left" }}>

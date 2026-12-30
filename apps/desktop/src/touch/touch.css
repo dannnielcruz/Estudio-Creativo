@@ -209,7 +209,6 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 }
 .app[data-dex] .sidepanel.ui-left { width:330px; }
 /* Revisión: «⋯» siempre a la vista, intercambio de colores separado, riel de UI fuera del tirador y cronómetro con aire. */
-.app:is([data-input="touch"],[data-dex]) .toolbar .tool-scroll .tool-more { position:sticky; bottom:0; z-index:1; flex:none; background:var(--bg); box-shadow:0 -8px 10px -4px var(--bg); }
 .app[data-input="touch"] .colors { height:110px; }
 .app[data-dex] .colors { position:relative; width:44px; height:90px; }
 .app:is([data-input="touch"],[data-dex]) .colors .tiny { bottom:0; left:50%; translate:-50% 0; }
@@ -252,6 +251,11 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
 /* Cabecera del panel: siempre lo primero, también donde las secciones cambian de orden. */
 .app .sidepanel > .panel-pin { order:-3; }
 .app[data-dex] .panel-pin button { min-height:44px; }
+/* «Anclado» siempre a la vista, aunque el panel se desplace para mostrar la capa elegida. */
+.app .sidepanel > .panel-pin { position:sticky; top:0; z-index:5; }
+.app .sidepanel > .panel-pin .pin-btn { background:linear-gradient(var(--ctl-bg),var(--ctl-bg)),var(--surface); }
+.app .sidepanel > .panel-pin .pin-btn.on { background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface); }
+.app .sidepanel:has(> .panel-pin) { scroll-padding-top:56px; }
 .app:is([data-unpin-left],[data-unpin-right]) .ws .ws-body { position:relative; }
 /* `!important`: el cajón manda sobre la rejilla vertical y los anchos de cada espacio. */
 .app[data-unpin-right] .ws .ws-body > :is(.sidepanel:not(.narrow,.vid-left,.motion-left,.ct-left,.ui-left), .ui-right),

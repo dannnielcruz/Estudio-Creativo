@@ -1,7 +1,7 @@
 import { StyledTextarea } from "../components/StyledTextarea";
 import { useState } from "react";
 import { NumberInput } from "../components/NumberInput";
-import {
+import { mergeAt, mergeCells, splitCell,
   addBookPage, addLayer, addMaster, addParagraphStyle, applyParagraphStyle, bookMasters, bookOf, bookPages, defaultParagraphStyles, detachParagraphStyle, masterOf, moveBookPage,
   newTable, pageNumber, paragraphStylesOf, parseTableText, removeBookPage, removeMaster, removeParagraphStyle, removeTable, setDefaultMaster, setPageMaster, setStartNumber, styleFromLayer,
   tablesOf, updateLayer, updateParagraphStyle, upsertTable, withMaster, layersInArtboard, type Artboard, type StudioDocument, type TableSpec, type TextLayer, newTextLayer,
@@ -176,6 +176,9 @@ function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
 
 function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: TableSpec, live?: boolean): void; onRemove(): void }) {
   const [paste, setPaste] = useState("");
+  const [sel, setSel] = useState<[number, number]>([0, 0]);
+  const at = mergeAt(t, sel[0], sel[1]);
+  const [sr, sc] = at ? [at.r, at.c] : sel;
   const rows = t.cells.length, cols = t.colW.length;
   const resize = (r: number, c: number) => {
     r = Math.max(1, Math.min(60, r)); c = Math.max(1, Math.min(12, c));
@@ -189,10 +192,20 @@ function TableEditor({ t, onChange, onRemove }: { t: TableSpec; onChange(next: T
         <label className="opt">Columnas<NumberInput min={1} max={12} data-testid="table-cols" value={cols} onValue={(n) => resize(rows, Math.round(n))} /></label>
       </div>
       <div className="book-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(60px, 1fr))` }}>
-        {t.cells.map((row, i) => row.map((v, j) => (
+        {t.cells.map((row, i) => row.map((v, j) => {
+          const m = mergeAt(t, i, j);
+          if (m && (m.r !== i || m.c !== j)) return null;
+          return (
           <input key={`${i}-${j}`} value={v} aria-label={`Celda ${i + 1}, ${j + 1}`} data-testid="table-cell" className={t.header && i === 0 ? "head" : ""}
+            style={{ gridColumn: `${j + 1} / span ${m?.cs ?? 1}`, gridRow: `${i + 1} / span ${m?.rs ?? 1}` }} onFocus={() => setSel([i, j])}
             onChange={(e) => onChange({ ...t, cells: t.cells.map((r, ri) => (ri === i ? r.map((c, ci) => (ci === j ? e.target.value : c)) : r)) })} />
-        )))}
+          );
+        }))}
+      </div>
+      <div className="btn-row">
+        <button className="btn sm" data-testid="table-merge-right" disabled={sc + (at?.cs ?? 1) >= cols} onClick={() => onChange(mergeCells(t, sr, sc, "right"))} title="Combina la celda elegida con la de su derecha">Combinar →</button>
+        <button className="btn sm" data-testid="table-merge-down" disabled={sr + (at?.rs ?? 1) >= rows} onClick={() => onChange(mergeCells(t, sr, sc, "down"))} title="Combina la celda elegida con la de abajo">Combinar ↓</button>
+        <button className="btn sm" data-testid="table-split" disabled={!at} onClick={() => onChange(splitCell(t, sr, sc))}>Separar</button>
       </div>
       <label className="ct-check"><input type="checkbox" checked={t.header} onChange={(e) => onChange({ ...t, header: e.target.checked })} /><span>Primera fila de encabezado</span></label>
       <label className="ct-check"><input type="checkbox" checked={t.zebra} onChange={(e) => onChange({ ...t, zebra: e.target.checked })} /><span>Filas alternas</span></label>

@@ -133,7 +133,11 @@ export interface TextLayer extends LayerBase, Typography {
   styleId?: string;
   /** Tramos con estilo propio; lo demás usa el estilo de la capa. */
   runs?: TextRun[];
+  /** Deformación del texto (arco, bandera…); sigue siendo texto editable. No aplica sobre trazado. */
+  warp?: TextWarp;
 }
+/** `bend` de -1 a 1. */
+export interface TextWarp { preset: EnvelopePreset; bend: number; vertical: boolean }
 export interface TextRunStyle extends CharTypography, ParagraphFormat { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
 /** `start` y `end` son índices sobre `text`. */
 export interface TextRun extends TextRunStyle { start: number; end: number }
@@ -153,6 +157,9 @@ export interface ShapeLayer extends LayerBase {
 
 /** Punto de ancla Bézier. Las manijas son desplazamientos relativos al ancla (0,0 = sin manija). */
 export interface Anchor { x: number; y: number; inX: number; inY: number; outX: number; outY: number }
+/** Un aspecto de letra con nombre, para aplicarlo a una selección o a todo un texto. */
+export interface CharStylePreset { id: string; name: string; style: TextRunStyle }
+
 export interface Subpath { closed: boolean; nodes: Anchor[] }
 
 export interface GradientStop { offset: number; color: string }
@@ -271,6 +278,11 @@ export interface SelectiveColor {
 /** `fuzziness` 1..200 (tolerancia); `h` -180..180 grados; `s` y `l` -100..100. */
 export interface ReplaceColor { from: string; fuzziness: number; h: number; s: number; l: number }
 
+/** Posición en el círculo de color (`x`, `y` en -1..1, `y` hacia arriba, rojo a la derecha) y luminosidad -100..100. */
+export interface ColorWheel { x: number; y: number; l: number }
+export type WheelId = "lift" | "gamma" | "gain" | "offset";
+export type ColorWheels = Partial<Record<WheelId, ColorWheel>>;
+
 export interface Adjustments {
   exposure: number; contrast: number; highlights: number; shadows: number; whites: number; blacks: number;
   temperature: number; tint: number; vibrance: number; saturation: number;
@@ -284,6 +296,8 @@ export interface Adjustments {
   curves: Curves;
   /** Niveles de Photoshop: punto negro, blanco y gamma de entrada, y salida (0..255). Ausente = sin cambio. */
   levels?: Levels;
+  /** Ruedas de color primarias (sombras, medios, luces y desplazamiento). Ausente = sin cambio. */
+  wheels?: ColorWheels;
   /** Mapa de degradado: la luz de cada píxel elige un color entre `from` (sombras) y `to` (luces). Ausente = sin cambio. */
   gradientMap?: { from: string; to: string };
   /** Color selectivo (Photoshop): tintas cian, magenta, amarillo y negro (-100..100) por gama de color. Ausente = sin cambio. */
@@ -397,6 +411,8 @@ export interface StudioDocument {
   groups?: LayerGroup[];
   /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */
   channels?: SavedChannel[];
+  /** Estilos de carácter guardados (ADR 0086). */
+  charStyles?: CharStylePreset[];
   /** Símbolos de Vector: dibujo maestro reutilizable; sus instancias son grupos de trazados marcados con `symbol` (ADR 0052). Ausente = ninguno. */
   symbols?: import("./symbols").SymbolDef[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */

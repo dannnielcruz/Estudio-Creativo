@@ -85,9 +85,18 @@ function Ruler({ pps, width, fps, markers, onScrub }: { pps: number; width: numb
     <div className="tl-ruler" style={{ width, backgroundSize: `${minor}px 6px` }} onPointerDown={onScrub} data-testid="ruler">
       {marks.map((t) => <span key={t} style={{ left: t * pps }}>{formatDuration(t) + (step < 1 ? (t % 1 ? ".5" : "") : "")}</span>)}
       <i hidden>{fps}</i>
+      <RangeBand pps={pps} width={width} />
       {(markers ?? []).map((m) => <button key={m.id} className="tl-marker" style={{ left: m.t * pps, color: m.color }} title={m.name || "Marcador"} data-testid="marker" onPointerDown={(e) => { e.stopPropagation(); transport.goto(m.t); }}><b>{m.name}</b></button>)}
     </div>
   );
+}
+
+/** Tramo marcado para exportar. */
+function RangeBand({ pps, width }: { pps: number; width: number }) {
+  const range = useVideo((s) => s.range); const docId = useApp((s) => s.doc?.id);
+  if (!range || range.docId !== docId) return null;
+  const a = (range.in ?? 0) * pps, b = range.out === null ? width : range.out * pps;
+  return <div className="tl-range" data-testid="range-band" style={{ left: a, width: Math.max(2, b - a) }} />;
 }
 
 function Playhead({ pps }: { pps: number }) {

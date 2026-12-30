@@ -1,3 +1,4 @@
+import { useLibrary } from "../elementLibrary";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
 import { textColorTarget, useTextColorTarget } from "../textColor";
 import { useTextEdit } from "../textOps";
@@ -13,7 +14,7 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle, type TextRun } from "@estudio/document";
+import { ENVELOPE_PRESETS, type EnvelopePreset, toggleList, BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle, type TextRun } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
 import { useReveal } from "../chrome/reveal";
 import { emptyNameToast, LayerName, useRename } from "../chrome/rename";
@@ -199,6 +200,7 @@ export function LayersPanel() {
   const gActive = gsel ? groupOf(doc, gsel) : null;
   return (
     <Section title="Capas" actions={<>
+      <button className="icon-btn sm" onClick={() => useLibrary.getState().show(true)} title="Biblioteca de elementos" data-testid="layers-library"><Icon name="library" size={16} /></button>
       <button className="icon-btn sm" onClick={addPaintLayer} title="Nueva capa"><Icon name="plus" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.length} onClick={groupSelectedLayers} title="Agrupar capas (Ctrl/⌘ G)" data-testid="layers-group"><Icon name="group" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.some((id) => doc.layers.find((l) => l.id === id)?.groupId)} onClick={ungroupSelectedLayers} title="Desagrupar (Ctrl/⌘ ⇧ G)" data-testid="layers-ungroup"><Icon name="ungroup" size={16} /></button>
@@ -321,6 +323,10 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
           {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patch({ boxWidth: n } as Partial<typeof l>, "Ancho del cuadro")} /></label> : null}</div>
+        <div className="row" {...keepCaret}>
+          <button className="chip" data-testid="text-bullets" title="Pone o quita viñetas en las líneas elegidas (o en todas)" onClick={() => typo(toggleList(l, "bullet", caret?.start, caret?.end) as Partial<typeof l>, "Viñetas")}>• Viñetas</button>
+          <button className="chip" data-testid="text-numbers" title="Numera las líneas elegidas (o todas)" onClick={() => typo(toggleList(l, "number", caret?.start, caret?.end) as Partial<typeof l>, "Lista numerada")}>1. Números</button>
+        </div>
         <div className="grid2">{num("Tamaño", "fontSize", shown.fontSize, 4)}
           <div className="opt">Color<ColorControl label="Color del texto" value={picked?.color ?? shown.color} onChange={(c) => paint(c, "Color de texto", true)} onCommit={paintEnd} /></div></div>
         <BrandDots current={picked?.color ?? shown.color} onPick={(c) => paint(c, "Color de marca")} />
@@ -331,6 +337,19 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         </div>
         <label className="opt">Giro (°)<NumberInput step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onValue={(n) => patch({ rotation: n } as Partial<typeof l>, "Girar texto")} /></label>
         </div>
+        {!l.pathId && <>
+          <label className="opt">Deformar
+            <select data-testid="text-warp" value={l.warp?.preset ?? ""} onChange={(e) => patch({ warp: e.target.value ? { preset: e.target.value as EnvelopePreset, bend: l.warp?.bend ?? 0.5, vertical: l.warp?.vertical ?? false } : undefined } as Partial<typeof l>, "Deformar texto")}>
+              <option value="">Sin deformar</option>
+              {ENVELOPE_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+          {l.warp && <>
+            <label className="opt">Curvatura ({Math.round(l.warp.bend * 100)} %)<input type="range" data-testid="text-warp-bend" min={-100} max={100} value={Math.round(l.warp.bend * 100)}
+              onChange={(e) => patch({ warp: { ...l.warp!, bend: +e.target.value / 100 } } as Partial<typeof l>, "Curvatura del texto", true)} onPointerUp={() => useApp.getState().endPreview("Curvatura del texto")} onKeyUp={() => useApp.getState().endPreview("Curvatura del texto")} /></label>
+            <label className="opt"><input type="checkbox" data-testid="text-warp-vertical" checked={l.warp.vertical} onChange={(e) => patch({ warp: { ...l.warp!, vertical: e.target.checked } } as Partial<typeof l>, "Deformar en vertical")} /> En vertical</label>
+          </>}
+        </>}
         <label className="opt">Texto sobre trazado
           <select data-testid="text-path" aria-label="Texto sobre trazado" value={l.pathId ?? ""} onChange={(e) => patch({ pathId: e.target.value || undefined, pathOffset: e.target.value ? l.pathOffset ?? 0 : undefined } as Partial<typeof l>, "Texto sobre trazado")}>
             <option value="">Ninguno</option>

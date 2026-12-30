@@ -7,12 +7,15 @@ export function patchHeal(
   data: Uint8ClampedArray, width: number, height: number,
   box: { x: number; y: number; width: number; height: number },
   cover: (x: number, y: number) => number, dx: number, dy: number,
+  /** De dónde se copia la textura; por defecto, la propia imagen antes de parchear. */
+  source?: Uint8ClampedArray,
 ): void {
   const x0 = Math.max(0, Math.floor(box.x) - 1), y0 = Math.max(0, Math.floor(box.y) - 1);
   const x1 = Math.min(width, Math.ceil(box.x + box.width) + 1), y1 = Math.min(height, Math.ceil(box.y + box.height) + 1);
   const w = x1 - x0, h = y1 - y0;
   if (w <= 0 || h <= 0) return;
   const orig = new Uint8ClampedArray(data);
+  const from = source ?? orig;
   const ox = Math.round(dx), oy = Math.round(dy);
   const at = (x: number, y: number) => (Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))) * 4;
   const inside = new Uint8Array(w * h);
@@ -24,7 +27,7 @@ export function patchHeal(
     let sum = 0, count = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (inside[y * w + x]) continue;
-      const v = orig[at(x0 + x, y0 + y) + c] - orig[at(x0 + x + ox, y0 + y + oy) + c];
+      const v = orig[at(x0 + x, y0 + y) + c] - from[at(x0 + x + ox, y0 + y + oy) + c];
       diff[y * w + x] = v; sum += v; count++;
     }
     const mean = count ? sum / count : 0;
@@ -44,7 +47,7 @@ export function patchHeal(
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (!inside[y * w + x]) continue;
       const i = at(x0 + x, y0 + y) + c, t = cover(x0 + x, y0 + y);
-      const healed = orig[at(x0 + x + ox, y0 + y + oy) + c] + diff[y * w + x];
+      const healed = from[at(x0 + x + ox, y0 + y + oy) + c] + diff[y * w + x];
       data[i] = orig[i] + (Math.max(0, Math.min(255, healed)) - orig[i]) * t;
     }
   }

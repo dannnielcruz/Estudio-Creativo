@@ -26,11 +26,13 @@ interface VideoUi {
   trackPick: string | null;
   /** Avance del análisis de seguimiento (0..1) o null. */
   tracking: number | null;
+  /** Entrada y salida marcadas para exportar solo un tramo (de la sesión, no se guarda). `null` = sin marcar. */
+  range: { docId: string; in: number | null; out: number | null } | null;
   set(p: Partial<Omit<VideoUi, "set">>): void;
 }
 
 export const useVideo = create<VideoUi>((set) => ({
-  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null,
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null, range: null,
   set: (p) => set(p),
 }));
 
@@ -54,6 +56,26 @@ export const transport = {
   backward() { rateIdx = player.playing && player.direction === -1 ? Math.min(RATES.length - 1, rateIdx + 1) : 0; player.play(RATES[rateIdx], -1); },
   end() { transport.goto(projectDuration(video())); },
 };
+
+// ---------- Rango de exportación ----------
+
+/** El tramo marcado, limitado al montaje; `null` si no hay ninguno o no recorta nada. */
+export function activeRange(docId: string | undefined, range = useVideo.getState().range): { start: number; end: number } | null {
+  if (!range || range.docId !== docId) return null;
+  const dur = projectDuration(video());
+  const start = Math.max(0, Math.min(dur, range.in ?? 0)), end = Math.max(0, Math.min(dur, range.out ?? dur));
+  return end - start > 0.01 && (start > 0.001 || end < dur - 0.001) ? { start, end } : null;
+}
+
+/** Marca la entrada o la salida en el cabezal. Si queda al revés que la otra, la otra se quita. */
+export function markRange(edge: "in" | "out") {
+  const docId = useApp.getState().doc?.id; if (!docId) return;
+  const cur = useVideo.getState().range; const r = cur?.docId === docId ? cur : { docId, in: null, out: null };
+  const t = player.time;
+  const next = edge === "in" ? { ...r, in: t, out: r.out !== null && r.out <= t ? null : r.out } : { ...r, out: t, in: r.in !== null && r.in >= t ? null : r.in };
+  useVideo.setState({ range: next });
+}
+export const clearRange = () => useVideo.setState({ range: null });
 
 // ---------- Edición (todo pasa por commit: deshacer/rehacer incluido) ----------
 const app = () => useApp.getState();

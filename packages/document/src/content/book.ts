@@ -24,10 +24,13 @@ export interface BookData {
   /** Número de la primera página. */
   startNumber: number;
 }
+export interface CellMerge { r: number; c: number; rs: number; cs: number }
 export interface TableSpec {
   id: string; name: string; artboardId: string; x: number; y: number;
   colW: number[]; rowH: number; cells: string[][];
   header: boolean; zebra: boolean;
+  /** Celdas combinadas: la de arriba a la izquierda (`r`, `c`) ocupa `rs` filas y `cs` columnas. */
+  merges?: CellMerge[];
   fontFamily: string; fontSize: number;
   headerFill: string; headerColor: string; bodyColor: string; line: string; zebraFill: string;
 }
@@ -186,17 +189,73 @@ export function newTable(doc: StudioDocument, artboardId: string, o: { rows?: nu
     fontFamily: brandOf(doc).fonts.body, fontSize: 15, headerFill: r.primary, headerColor: r.light, bodyColor: r.dark, line: r.dark, zebraFill: r.light };
 }
 
+/** Solo las combinaciones que caben en la tabla y no se pisan entre sí. */
+export function cleanMerges(raw: unknown, rows: number, cols: number): CellMerge[] {
+  if (!Array.isArray(raw)) return [];
+  const taken = new Set<string>(); const out: CellMerge[] = [];
+  for (const m of raw.slice(0, 720)) {
+    const { r, c, rs, cs } = (m ?? {}) as CellMerge;
+    if (![r, c, rs, cs].every(Number.isInteger) || r < 0 || c < 0 || rs < 1 || cs < 1 || rs * cs < 2 || r + rs > rows || c + cs > cols) continue;
+    const cells = Array.from({ length: rs * cs }, (_, i) => `${r + Math.floor(i / cs)},${c + (i % cs)}`);
+    if (cells.some((k) => taken.has(k))) continue;
+    cells.forEach((k) => taken.add(k)); out.push({ r, c, rs, cs });
+  }
+  return out;
+}
+
+/** La combinación que cubre la celda, si la hay. */
+export const mergeAt = (t: TableSpec, r: number, c: number): CellMerge | undefined => t.merges?.find((m) => r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs);
+
+/**
+ * Une la celda con la de su derecha o la de abajo (crece la combinación entera, absorbiendo las que toque).
+ * Los textos de las celdas cubiertas se juntan en la primera.
+ */
+export function mergeCells(t: TableSpec, r: number, c: number, dir: "right" | "down"): TableSpec {
+  const rows = t.cells.length, cols = t.colW.length;
+  const base = mergeAt(t, r, c) ?? { r, c, rs: 1, cs: 1 };
+  let box = dir === "right" ? { ...base, cs: base.cs + 1 } : { ...base, rs: base.rs + 1 };
+  if (box.r + box.rs > rows || box.c + box.cs > cols) return t;
+  // La caja crece hasta contener enteras las combinaciones que toca.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const m of t.merges ?? []) {
+      const touches = m.r < box.r + box.rs && m.r + m.rs > box.r && m.c < box.c + box.cs && m.c + m.cs > box.c;
+      if (!touches) continue;
+      const r0 = Math.min(box.r, m.r), c0 = Math.min(box.c, m.c), r1 = Math.max(box.r + box.rs, m.r + m.rs), c1 = Math.max(box.c + box.cs, m.c + m.cs);
+      if (r0 !== box.r || c0 !== box.c || r1 - r0 !== box.rs || c1 - c0 !== box.cs) { box = { r: r0, c: c0, rs: r1 - r0, cs: c1 - c0 }; grew = true; }
+    }
+  }
+  const inside = (i: number, j: number) => i >= box.r && i < box.r + box.rs && j >= box.c && j < box.c + box.cs;
+  const text = t.cells.flatMap((row, i) => row.filter((v, j) => inside(i, j) && v)).join(" ");
+  const cells = t.cells.map((row, i) => row.map((v, j) => (!inside(i, j) ? v : i === box.r && j === box.c ? text : "")));
+  const merges = [...(t.merges ?? []).filter((m) => !inside(m.r, m.c)), box];
+  return { ...t, cells, merges };
+}
+
+/** Separa la combinación que cubre la celda. */
+export function splitCell(t: TableSpec, r: number, c: number): TableSpec {
+  const m = mergeAt(t, r, c);
+  if (!m) return t;
+  const merges = t.merges!.filter((x) => x !== m);
+  const { merges: _old, ...rest } = t;
+  return merges.length ? { ...rest, merges } : rest;
+}
+
 /** Capas de una tabla: un fondo por celda y un texto por celda con contenido. Todas con el mismo groupId. */
 export function tableLayers(t: TableSpec): Layer[] {
   const out: Layer[] = []; let y = t.y; const pad = 10;
   t.cells.forEach((row, i) => {
     let x = t.x; const head = t.header && i === 0;
     row.forEach((text, j) => {
-      const w = t.colW[j] ?? 100;
+      const own = t.colW[j] ?? 100;
+      const m = mergeAt(t, i, j);
+      if (m && (m.r !== i || m.c !== j)) { x += own; return; }
+      const w = m ? t.colW.slice(j, j + m.cs).reduce((a, b) => a + b, 0) : own;
+      const h = t.rowH * (m?.rs ?? 1);
       const fill = head ? t.headerFill : t.zebra && i % 2 === 0 ? t.zebraFill : null;
-      out.push(newShapeLayer({ x, y, width: w, height: t.rowH, fill, stroke: t.line, strokeWidth: 1, name: `Celda ${i + 1}·${j + 1}`, groupId: t.id }));
-      if (text) out.push(newTextLayer({ x: x + pad, y: y + Math.max(0, (t.rowH - t.fontSize * 1.2) / 2), text, fontFamily: t.fontFamily, fontSize: t.fontSize, bold: head, color: head ? t.headerColor : t.bodyColor, boxWidth: Math.max(10, w - pad * 2), name: `Texto ${i + 1}·${j + 1}`, groupId: t.id }));
-      x += w;
+      out.push(newShapeLayer({ x, y, width: w, height: h, fill, stroke: t.line, strokeWidth: 1, name: `Celda ${i + 1}·${j + 1}`, groupId: t.id }));
+      if (text) out.push(newTextLayer({ x: x + pad, y: y + Math.max(0, (h - t.fontSize * 1.2) / 2), text, fontFamily: t.fontFamily, fontSize: t.fontSize, bold: head, color: head ? t.headerColor : t.bodyColor, boxWidth: Math.max(10, w - pad * 2), name: `Texto ${i + 1}·${j + 1}`, groupId: t.id }));
+      x += own;
     });
     y += t.rowH;
   });
@@ -208,7 +267,8 @@ export const tableSize = (t: TableSpec) => ({ width: t.colW.reduce((a, b) => a +
 export function upsertTable(doc: StudioDocument, t: TableSpec): StudioDocument {
   const rows = t.cells.length;
   const fixed: TableSpec = { ...t, cells: t.cells.map((r) => Array.from({ length: t.colW.length }, (_, j) => r[j] ?? "")), rowH: Math.max(16, Math.min(400, t.rowH)), name: t.name || "Tabla" };
-  void rows;
+  const merges = cleanMerges(fixed.merges, rows, fixed.colW.length);
+  if (merges.length) fixed.merges = merges; else delete fixed.merges;
   const kept = doc.layers.filter((l) => l.groupId !== t.id);
   const idx = doc.layers.findIndex((l) => l.groupId === t.id);
   const layers = tableLayers(fixed);

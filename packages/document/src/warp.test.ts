@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_SKEW, applyLiquify, createField, fieldIsIdentity, isNoSkew, liquifyBrush, quadBounds, scaleField, skewQuad, warpImage } from "./warp";
+import { NO_SKEW, applyLiquify, createField, fieldIsIdentity, isNoSkew, liquifyBrush, quadBounds, scaleField, skewQuad, warpImage, warpMesh } from "./warp";
 import { NO_REFINE, refineMask, selectSubject } from "./subject";
 import { rectMask } from "./selection";
 
@@ -83,5 +83,32 @@ describe("máscara desde el alfa", () => {
     for (let y = 0; y < h; y++) for (let x = 10; x < 20; x++) d[(y * w + x) * 4 + 3] = x === 10 ? 128 : 255;
     const m = maskFromAlpha(d, w, h)!; expect(m.x).toBe(10); expect(m.width).toBe(10); expect(m.data[0]).toBe(128); expect(m.data[1]).toBe(255);
     expect(maskFromAlpha(new Uint8ClampedArray(w * h * 4), w, h)).toBeNull();
+  });
+});
+
+describe("warpMesh", () => {
+  const solid = (w: number, h: number) => {
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) d.set([200, i % w, Math.floor(i / w), 255], i * 4);
+    return d;
+  };
+
+  it("sin deformación devuelve la misma imagen", () => {
+    const src = solid(40, 30);
+    const r = warpMesh(src, 40, 30, (x, y) => [x, y], 8)!;
+    expect([r.width, r.height, r.offsetX, r.offsetY]).toEqual([40, 30, 0, 0]);
+    expect(Array.from(r.data)).toEqual(Array.from(src));
+  });
+
+  it("amplía la caja y desplaza el origen cuando se estira hacia fuera", () => {
+    const r = warpMesh(solid(20, 10), 20, 10, (x, y) => [x * 2 - 5, y - 3], 4)!;
+    expect([r.width, r.height, r.offsetX, r.offsetY]).toEqual([40, 10, -5, -3]);
+    expect(r.data[(5 * 40 + 20) * 4 + 3]).toBe(255);
+  });
+
+  it("rechaza resultados desmesurados o no finitos", () => {
+    const src = solid(10, 10);
+    expect(warpMesh(src, 10, 10, (x, y) => [x * 1e6, y], 2)).toBeNull();
+    expect(warpMesh(src, 10, 10, () => [NaN, 0], 2)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { openLevels } from "../../maskOps";
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
 import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importEpsFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
-import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, useVideo } from "../../video/videoStore";
+import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, markRange, clearRange, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { addGenerator } from "../../components/GeneratorSection";
 import { useContent } from "../../content/contentStore";
@@ -50,6 +50,9 @@ defineCommands(<Command[]>[
   { id: "video.volumen-envolvente", title: "Envolvente de volumen del clip", hint: "Anima el volumen con fotogramas clave", ...vid, keywords: "volume envelope automation keyframes volumen envolvente subir bajar ducking automatizar audio fotogramas clave", run: () => goSpace("video") },
   { id: "video.insertar", title: "Insertar clip abriendo hueco", hint: "Alt al soltar el medio en la línea de tiempo", ...vid, keywords: "insert ripple insertar ondulacion hueco empujar clips medio cabezal", run: () => goSpace("video") },
   { id: "video.exportar-audio", title: "Exportar solo el audio (WAV)", hint: "Desde Exportar video", ...vid, keywords: "audio wav sonido pista mezcla exportar solo audio bitrate tasa", run: () => { goSpace("video"); useVideo.getState().set({ exportOpen: true }); } },
+  { id: "video.entrada", title: "Marcar entrada del rango", hint: "Desde aquí se exporta", ...vid, shortcut: "I", keywords: "in point punto de entrada rango tramo recortar exportar parte", run: () => { goSpace("video"); markRange("in"); } },
+  { id: "video.salida", title: "Marcar salida del rango", hint: "Hasta aquí se exporta", ...vid, shortcut: "O", keywords: "out point punto de salida rango tramo exportar parte", run: () => { goSpace("video"); markRange("out"); } },
+  { id: "video.sin-rango", title: "Quitar el rango marcado", ...vid, keywords: "borrar entrada salida rango exportar todo", run: () => { goSpace("video"); clearRange(); } },
   { id: "video.marcador", title: "Poner o quitar marcador", hint: "En el cabezal de la línea de tiempo", ...vid, shortcut: "M", keywords: "marker marcador bandera senalar punto cabezal capitulo beat sincronizar musica", run: () => { goSpace("video"); toggleMarker(); } },
   { id: "video.ecualizador", title: "Ecualizador y balance del audio del clip", hint: "Graves, medios, agudos y balance", ...vid, keywords: "equalizer eq audio graves bajos agudos medios tone pan balance estereo izquierda derecha sonido voz mejorar sonido volumen mezcla de audio", run: () => goSpace("video") },
   { id: "video.mezcla", title: "Modo de mezcla del clip", hint: "Multiplicar, trama, superponer…", ...vid, keywords: "blend mode multiply screen overlay mezcla capas superponer multiplicar transparencia doble exposicion", run: () => goSpace("video") },
@@ -77,5 +80,6 @@ defineCommands(<Command[]>[
   { id: "vector.pincel-arte", title: "Pincel de arte y de dispersión", hint: "Borde > Pincel de arte…, en el panel Apariencia de Vector", space: "vector", group: "Espacio", keywords: "art brush scatter brush pincel de arte dispersion esparcir estampar copias a lo largo del trazado estrellas hojas flechas puntos confeti guirnalda", run: () => goSpace("vector") },
   { id: "video.scopes", title: "Scopes: forma de onda, histograma y vectorscopio", hint: "Botón Scopes sobre el visor de Video", ...vid, keywords: "scopes waveform histogram vectorscope parade luma exposure instrumentos forma de onda histograma vectorscopio exposicion fuera de rango nivel de negro blanco saturacion", run: () => goSpace("video") },
   { id: "capa.repetidor", title: "Repetidor de capa (copias con giro, escala y opacidad)", hint: "Sección Repetidor del panel de Vector o de Motion", space: "vector", group: "Espacio", keywords: "repeater array duplicate clone repetir copias duplicar en serie patron radial espiral escalonar offset repetidor after effects cloner", run: () => goSpace("vector") },
+  { id: "video.reducir-ruido", title: "Reducir el ruido del audio", hint: "Zumbido, ventilador o siseo: inspector del clip > Audio", ...vid, keywords: "noise reduction denoise audio ruido de fondo zumbido ventilador siseo hiss limpiar voz mejorar sonido", run: () => goSpace("video") },
   { id: "video.compresor", title: "Compresor y medidor de nivel del clip", hint: "Inspector del clip > Audio", ...vid, keywords: "compressor dynamics limiter normalize meter level vu peak compresor dinamica nivelar volumen parejo voz pareja medidor de nivel decibeles picos saturacion clipping", run: () => goSpace("video") },
 ]);

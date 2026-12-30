@@ -1,3 +1,4 @@
+import { cleanMerges } from "./book";
 import { patchStyled } from "../textruns";
 import { uid } from "../ids";
 import { updateLayer } from "../document";
@@ -91,7 +92,7 @@ function normalizeTables(raw: unknown, ids: Set<string>): TableSpec[] {
     const colW = (t.colW as unknown[]).slice(0, 12).map((w) => num(w, 100, 20, 2000));
     const cells = (t.cells as unknown[]).slice(0, 60).map((r) => (Array.isArray(r) ? r : []).slice(0, colW.length).map((c) => str(c, "", 2000)));
     return { id: str(t.id, uid("table"), 100), name: str(t.name, "Tabla", 100), artboardId: t.artboardId, x: num(t.x, 0, -1e6, 1e6), y: num(t.y, 0, -1e6, 1e6), colW, rowH: num(t.rowH, 40, 16, 400), cells,
-      header: !!t.header, zebra: !!t.zebra, fontFamily: str(t.fontFamily, "Inter, system-ui, sans-serif"), fontSize: num(t.fontSize, 15, 4, 200),
+      header: !!t.header, zebra: !!t.zebra, ...(cleanMerges(t.merges, cells.length, colW.length).length ? { merges: cleanMerges(t.merges, cells.length, colW.length) } : {}), fontFamily: str(t.fontFamily, "Inter, system-ui, sans-serif"), fontSize: num(t.fontSize, 15, 4, 200),
       headerFill: color(t.headerFill, "#6d5efc"), headerColor: color(t.headerColor, "#ffffff"), bodyColor: color(t.bodyColor, "#111111"), line: color(t.line, "#333333"), zebraFill: color(t.zebraFill, "#f4f4f4") };
   }).filter((t: TableSpec) => t.colW.length > 0 && t.cells.length > 0);
 }

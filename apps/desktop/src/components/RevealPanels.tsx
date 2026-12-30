@@ -2,7 +2,7 @@ import { ColorControl } from "../color";
 import { useEffect, useRef, useState } from "react";
 import {
   BUILTIN_PRESETS, HSL_BANDS, RANGES, cleanLevels, identityLevels, type Levels, SELECTIVE_RANGES, cleanSelective, type SelectiveRange, type ReplaceColor, addCurvePoint, applyPreset, buildCurveLut, defaultAdjustments, identityCurve, isNeutral,
-  moveCurvePoint, removeCurvePoint, suggestLens, setAdjustment, setHsl, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
+  moveCurvePoint, removeCurvePoint, suggestLens, setAdjustment, setHsl, setWheel, NEUTRAL_WHEEL, WHEELS, type ColorWheel, setLayerAdjustments, updateLocal, removeLocal, type LocalAdjust,
   type Adjustments, type CurveChannel, type CurvePoint, type DevelopPreset, type Histogram, type NumericAdjustment, type RasterLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -44,6 +44,52 @@ export function AdjSlider({ k, label, adj, set, done, track, step, digits }: { k
   const [min, max] = RANGES[k];
   return <Slider id={k} label={label} value={adj[k]} min={min} max={max} step={step} digits={digits} track={track}
     onChange={(n) => set(setAdjustment(adj, k, n), true)} onDone={() => done(label)} />;
+}
+
+// ---------- Ruedas de color ----------
+
+const WHEEL_BG = "radial-gradient(circle, #888 0%, #8880 70%), conic-gradient(from 90deg, #f00, #f0f, #00f, #0ff, #0f0, #ff0, #f00)";
+
+/** Las cuatro ruedas primarias (sombras, medios, luces y global) con su luminosidad. */
+export function WheelsPanel({ adj, set, done }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; done: ReturnType<typeof useAdjust>["done"] }) {
+  return (
+    <div className="cw-grid" data-testid="color-wheels">
+      {WHEELS.map(({ id, label, hint }) => {
+        const w = adj.wheels?.[id] ?? NEUTRAL_WHEEL;
+        const put = (next: ColorWheel, live: boolean) => set(setWheel(adj, id, next), live);
+        return <ColorWheelControl key={id} id={id} label={label} hint={hint} value={w} onChange={(n) => put(n, true)} onDone={() => done("Ruedas de color")} />;
+      })}
+    </div>
+  );
+}
+
+function ColorWheelControl({ id, label, hint, value, onChange, onDone }: { id: string; label: string; hint: string; value: ColorWheel; onChange(w: ColorWheel): void; onDone(): void }) {
+  const drag = useRef(false);
+  const at = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    onChange({ ...value, x: ((e.clientX - r.left) / r.width) * 2 - 1, y: 1 - ((e.clientY - r.top) / r.height) * 2 });
+  };
+  const reset = () => { onChange(NEUTRAL_WHEEL); onDone(); };
+  const up = () => { if (drag.current) { drag.current = false; onDone(); } };
+  const keys = (e: React.KeyboardEvent) => {
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, [number, number]>)[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 0.1 : 0.02;
+    onChange({ ...value, x: value.x + d[0] * step, y: value.y + d[1] * step });
+  };
+  return (
+    <div className="cw" title={hint}>
+      <div className="cw-head"><span onDoubleClick={reset}>{label}</span><button className="cw-reset" aria-label={`Restablecer ${label}`} data-testid={`wheel-reset-${id}`} disabled={!value.x && !value.y && !value.l} onClick={reset}>↺</button></div>
+      <div className="cw-disk" style={{ background: WHEEL_BG }} data-testid={`wheel-${id}`} role="slider" tabIndex={0} aria-label={`Color de ${label}`} aria-valuetext={`x ${value.x}, y ${value.y}`} aria-valuenow={Math.round(Math.hypot(value.x, value.y) * 100)}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = true; at(e); }} onPointerMove={(e) => { if (drag.current) at(e); }} onPointerUp={up} onPointerCancel={up}
+        onDoubleClick={reset} onKeyDown={keys} onKeyUp={(e) => { if (e.key.startsWith("Arrow")) onDone(); }}>
+        <i style={{ left: `${50 + value.x * 50}%`, top: `${50 - value.y * 50}%` }} />
+      </div>
+      <input type="range" min={-100} max={100} value={value.l} aria-label={`Luminosidad de ${label}`} data-testid={`wheel-light-${id}`}
+        onChange={(e) => onChange({ ...value, l: +e.target.value })} onPointerUp={onDone} onKeyUp={onDone} onDoubleClick={() => { onChange({ ...value, l: 0 }); onDone(); }} />
+    </div>
+  );
 }
 
 // ---------- Histograma ----------
@@ -256,6 +302,7 @@ export function RevealSidebar({ layer, hist }: { layer: RasterLayer | undefined;
         <AdjSlider k="sharpen" label="Nitidez" {...sp} />
         <AdjSlider k="denoise" label="Reducir ruido" {...sp} />
       </Section>
+      <Section title="Ruedas de color" defaultOpen={false}><WheelsPanel {...sp} /></Section>
       <Section title="Graduación de color">
         <AdjSlider k="toneShadowHue" label="Sombras: tono" {...sp} track="linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)" />
         <AdjSlider k="toneShadowSat" label="Sombras: intensidad" {...sp} />

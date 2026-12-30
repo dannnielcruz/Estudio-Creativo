@@ -1,3 +1,4 @@
+import { usePrefs } from "../prefsStore";
 import { clearGuides } from "@estudio/document";
 import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
@@ -40,7 +41,7 @@ export function viewMenuFor(ws: WorkspaceId): MenuDef {
     const grid = s.gridSize > 0;
     items.push(...zoomItems(), "sep",
       { label: s.showRulers ? "Ocultar reglas y guías" : "Mostrar reglas y guías (con imán)", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers), testid: "edit-rulers", keys: "mod+r" },
-      { label: grid ? "Ocultar cuadrícula" : "Mostrar cuadrícula (50 px, con imán)", run: () => useApp.getState().setGridSize(grid ? 0 : 50), testid: "edit-grid", keys: "mod+'" },
+      { label: grid ? "Ocultar cuadrícula" : `Mostrar cuadrícula (${usePrefs.getState().gridStep} px, con imán)`, run: () => useApp.getState().setGridSize(grid ? 0 : usePrefs.getState().gridStep), testid: "edit-grid", keys: "mod+'" },
       { label: "Cuadrícula de 10 px", run: () => useApp.getState().setGridSize(10), testid: "edit-grid-10" },
       { label: "Cuadrícula de 100 px", run: () => useApp.getState().setGridSize(100), testid: "edit-grid-100" },
       snapItem(),

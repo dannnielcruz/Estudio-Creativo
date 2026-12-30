@@ -42,4 +42,18 @@ test.describe("Exportar para web", () => {
   test("si el sistema no codifica WebP (WKWebView) usa el codificador WebAssembly", async ({ page }) => {
     await run(page, true);
   });
+  test("AVIF: el archivo es AVIF real", async ({ page }) => {
+    const errors = await boot(page);
+    await createFromHome(page, "Foto");
+    await addRectLayer(page);
+    await page.getByRole("button", { name: "Exportar" }).click();
+    await page.getByTestId("export-web").click();
+    await page.getByTestId("web-format").selectOption("avif");
+    await page.getByTestId("web-scale").fill("25");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("photo-dialog-ok").click()]);
+    expect(download.suggestedFilename()).toMatch(/\.avif$/);
+    const buf = await readFile((await download.path())!);
+    expect(buf.subarray(4, 12).toString("ascii")).toBe("ftypavif");
+    expect(errors).toEqual([]);
+  });
 });

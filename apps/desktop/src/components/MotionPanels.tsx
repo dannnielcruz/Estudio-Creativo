@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatTimecode, fpsLabel, VIDEO_FPS,
-  CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PARTICLE_LIMITS, PARTICLE_PRESETS, type Particles, EASE_PRESETS, MATTE_MODES, MOTION_PRESETS, PROPS, activeComp, addComposition, applyMotionPreset, clearLayerAnim, duplicateComposition,
+  CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PARTICLE_LIMITS, PARTICLE_PRESETS, type Particles, EASE_PRESETS, MATTE_MODES, LOOP_MODES, type LoopMode, MOTION_PRESETS, PROPS, activeComp, addComposition, applyMotionPreset, clearLayerAnim, duplicateComposition,
   findKeyframe, getMotion, isAnimated, isAncestor, numAt, propsFor, removeComposition, setActiveComp, setKeyframeEase,
   setKeyframeValue, setLayerAnim, setMatte, setParent, setPropValue, toggleAnimated, toggleKeyframe, updateComposition, valueAt,
   type Ease, type KeyRef, type Layer, type MatteMode, type MotionPresetDef, type PropId,
@@ -332,6 +332,12 @@ export function LayerSection() {
             {MATTE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         </label>}
+        <label className="opt-line"><span>Repetir animación</span>
+          <select aria-label="Repetir animación" data-testid="mo-loop" value={a?.loop ?? ""} onChange={(e) => commit("Repetir animación", (d) => setLayerAnim(d, null, layer.id, { loop: (e.target.value || undefined) as LoopMode | undefined }))}>
+            <option value="">No</option>
+            {LOOP_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+        </label>
         <label className="opt-line"><span>Aparece en</span><NumField value={a?.inT ?? 0} step={0.1} min={0} max={comp.duration} decimals={2} suffix="s" onCommit={(v) => commit("Entrada de la capa", (d) => setLayerAnim(d, null, layer.id, { inT: v }))} /></label>
         <label className="opt-line"><span>Desaparece en</span><NumField value={a?.outT ?? comp.duration} step={0.1} min={0} max={comp.duration} decimals={2} suffix="s" onCommit={(v) => commit("Salida de la capa", (d) => setLayerAnim(d, null, layer.id, { outT: v >= comp.duration ? null : v }))} /></label>
         <button className="btn sm" disabled={!a} onClick={() => commit("Quitar animación", (d) => clearLayerAnim(d, null, layer.id))}><Icon name="trash" size={14} /> Quitar toda la animación de la capa</button>

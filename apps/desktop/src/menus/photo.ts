@@ -1,3 +1,6 @@
+import { saveToLibrary, useLibrary } from "../elementLibrary";
+import { useBatch } from "../components/BatchDialog";
+import { fillFromSurroundings } from "../patchOps";
 import { definePattern, fillWithPattern } from "../patterns";
 import { toggleQuickMask } from "../quickMask";
 import { FILTERS, clearGuides } from "@estudio/document";
@@ -13,7 +16,7 @@ import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 import { beginTransform } from "../transformOps";
-import { selectSubjectAuto } from "../warpOps";
+import { removeBackground, selectSubjectAuto, selectionFromLayer } from "../warpOps";
 import { saveSelectionAsChannel, selectColorChannel } from "../channelOps";
 import { selectSubjectAi } from "../ai/subjectAi";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
@@ -62,6 +65,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Niveles y mapa de degradado", run: () => openLevels(), testid: "layer-levels", keys: "mod+l" },
       { label: "Color selectivo", run: () => openLevels("selective"), testid: "layer-selective" },
       { label: "Reemplazar color", run: () => openLevels("replace"), testid: "layer-replace-color" },
+      { label: "Quitar fondo", run: () => { removeBackground(); }, testid: "layer-remove-bg", disabled: lay?.kind !== "raster" || !!lay?.mask },
       { label: "Añadir máscara (mostrar todo)", run: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
       { label: "Añadir máscara (ocultar todo)", run: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
       { label: "Máscara desde la selección", run: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },
@@ -86,14 +90,18 @@ export function photoMenus(): MenuDef[] {
       { label: "Suavizar bordes…", run: () => usePhotoDialog.getState().open("selFeather"), testid: "sel-feather" },
       { label: "Guardar selección…", run: () => { saveSelectionAsChannel(); }, testid: "sel-save" },
       { label: "Canal de luz como selección", run: () => selectColorChannel("lum"), testid: "sel-lum" },
+      { label: "Selección desde la capa (trazado, texto o forma)", run: () => { selectionFromLayer(); }, testid: "sel-from-layer", disabled: !lay },
       { label: "Seleccionar sujeto", run: () => { selectSubjectAuto(); }, testid: "sel-subject" },
       { label: "Seleccionar sujeto con IA", run: () => { void selectSubjectAi(); }, testid: "sel-subject-ai" },
+      { label: "Rellenar según el entorno", run: () => fillFromSurroundings(), testid: "sel-content-fill" },
       { label: "Refinar borde…", run: () => usePhotoDialog.getState().open("refineEdge"), testid: "sel-refine" },
     ] },
     { id: "edit", label: "Editar", icon: "pen", items: [
       { label: "Copiar (Ctrl+C)", run: () => copySelection(false), testid: "edit-copy" },
       { label: "Cortar (Ctrl+X)", run: () => copySelection(true), testid: "edit-cut" },
       { label: "Pegar (Ctrl+V)", run: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
+      { label: "Guardar capas en la biblioteca", run: () => void saveToLibrary(), testid: "edit-library-save" },
+      { label: "Biblioteca de elementos…", run: () => useLibrary.getState().show(true), testid: "edit-library" },
       { label: cmykDoc ? "Documento en modo RGB" : "Documento en modo CMYK", run: () => setDocColorMode(cmykDoc ? "rgb" : "cmyk"), testid: "edit-colormode" },
       { label: s.proofCmyk ? "Ocultar prueba CMYK" : (iccName ? `Prueba CMYK · ${iccName}` : "Prueba de color CMYK"), run: () => useApp.getState().setProofCmyk(!useApp.getState().proofCmyk), testid: "edit-proof" },
       { label: iccName ? `Cambiar perfil CMYK…` : "Cargar perfil CMYK (.icc)…", run: () => void loadIccFromPicker(), testid: "edit-icc-load" },
@@ -107,7 +115,10 @@ export function photoMenus(): MenuDef[] {
       { label: "Transformación libre", run: () => beginTransform(), testid: "img-free-transform", keys: "mod+t" },
       { label: "Transformar capa (números)…", run: () => usePhotoDialog.getState().open("transform"), testid: "img-transform" },
       { label: "Sesgar y perspectiva…", run: () => usePhotoDialog.getState().open("skew"), testid: "img-skew" },
+      { label: "Recortar en perspectiva…", run: () => usePhotoDialog.getState().open("perspCrop"), testid: "img-persp-crop" },
+      { label: "Deformar con malla…", run: () => usePhotoDialog.getState().open("meshWarp"), testid: "img-mesh-warp" },
       { label: "Licuar…", run: () => usePhotoDialog.getState().open("liquify"), testid: "img-liquify" },
+      { label: "Convertir fotos por lotes…", run: () => useBatch.getState().show(true), testid: "img-batch" },
       { label: "Tamaño de imagen…", run: () => usePhotoDialog.getState().open("imageSize"), testid: "img-size", keys: "mod+alt+i" },
       { label: "Fondo del lienzo: blanco", run: () => setCanvasBackground("#ffffff"), testid: "img-bg-white" },
       { label: "Fondo del lienzo: transparente", run: () => setCanvasBackground(null), testid: "img-bg-clear" },

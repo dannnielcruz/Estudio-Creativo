@@ -1,3 +1,4 @@
+import { usePrefs } from "../prefsStore";
 import { useDraw } from "../draw/drawStore";
 import type { WorkspaceId } from "../workspaces";
 import { WORKSPACES } from "../workspaces";
@@ -45,6 +46,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "global", group: "Buscar y ayuda", label: "Buscar cualquier función", keys: "mod+k", inText: true },
   { ws: "global", group: "Buscar y ayuda", label: "Buscar cualquier función (como en el navegador)", keys: "mod+f", inText: true, run: () => usePalette.getState().toggle() },
   { ws: "global", group: "Buscar y ayuda", label: "Mostrar esta lista de atajos", keys: "mod+/", inText: true, run: () => useShortcuts.getState().toggle() },
+  { ws: "global", group: "Ventana", label: "Preferencias", keys: "mod+,", inText: true, run: () => usePrefs.getState().show() },
   { ws: "global", group: "Archivo", label: "Nuevo proyecto", keys: "mod+n" },
   { ws: "global", group: "Archivo", label: "Abrir", keys: "mod+o" },
   { ws: "global", group: "Archivo", label: "Guardar", keys: "mod+s" },
@@ -83,7 +85,7 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "foto", group: "Vista", label: "Entrar o salir del modo de dibujo (Esc también sale)", keys: "shift+d", run: () => { const d = useDraw.getState(); if (d.active) d.exit(); else d.enter(); } },
   { ws: "foto", group: "Vista", label: "Ocultar o mostrar las guías", keys: "mod+;", run: () => toggleGuidesHidden() },
   { ws: "foto", group: "Vista", label: "Bloquear o desbloquear las guías", keys: "mod+alt+;", run: () => toggleGuidesLocked() },
-  { ws: "foto", group: "Vista", label: "Mostrar u ocultar la cuadrícula", keys: "mod+'", run: () => app().setGridSize(app().gridSize > 0 ? 0 : 50) },
+  { ws: "foto", group: "Vista", label: "Mostrar u ocultar la cuadrícula", keys: "mod+'", run: () => app().setGridSize(app().gridSize > 0 ? 0 : usePrefs.getState().gridStep) },
 
   ...(["foto", "vector", "revelado", "ui"] as const).flatMap<Shortcut>((ws) => [
     { ws, group: "Vista", label: "Acercar", keys: "mod+=", run: () => viewCommand("in") },
@@ -125,6 +127,9 @@ export const SHORTCUTS: Shortcut[] = [
   { ws: "video", group: "Edición", label: "Borrar clip", keys: "del" },
   { ws: "video", group: "Edición", label: "Borrar y cerrar el hueco", keys: "shift+del" },
   { ws: "video", group: "Edición", label: "Poner o quitar marcador", keys: "m" },
+  { ws: "video", group: "Edición", label: "Marcar entrada del rango a exportar", keys: "i" },
+  { ws: "video", group: "Edición", label: "Marcar salida del rango a exportar", keys: "o" },
+  { ws: "video", group: "Edición", label: "Quitar el rango marcado", keys: "alt+x" },
   { ws: "video", group: "Edición", label: "Punch-in (acercamiento rápido) en el cabezal", keys: "p" },
   { ws: "video", group: "Edición", label: "Cortar el video en los golpes de la música", keys: "b" },
   { ws: "video", group: "Herramientas", label: "Cambiar la guía de zonas seguras (reel)", keys: "g" },

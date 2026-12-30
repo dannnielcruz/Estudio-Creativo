@@ -1,3 +1,4 @@
+import { LibraryDialog } from "./components/LibraryDialog";
 import { StatusCapsule } from "./components/StatusCapsule";
 import { toggleQuickMask } from "./quickMask";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
@@ -342,6 +343,7 @@ export default function App() {
       <Palette />
       <PreferencesDialog />
       <BatchDialog />
+      <LibraryDialog />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

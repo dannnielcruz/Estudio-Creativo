@@ -113,6 +113,7 @@ const P: Record<string, string> = {
   minus: "M5 12h14",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   symmetry: "M12 3v3 M12 9v3 M12 15v3 M12 21v0.01 M9 7L3 17h6z M15 7l6 10h-6z",
+  library: "M5 4h4v16H5z M11 4h4v16h-4z M17 5l3 .7-3 14.6-2-.4",
   layers: "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5",
   fit: "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
   polyLasso: "M4 7l8-4 8 6-3 8-10 1z M7 18l-2 3",

@@ -1,3 +1,4 @@
+import { saveToLibrary, useLibrary } from "../../elementLibrary";
 import { useBatch } from "../../components/BatchDialog";
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
@@ -61,6 +62,8 @@ defineCommands([
   { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
   { id: "archivo.nube-importar", when: cloudAvailable, title: "Importar desde la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud traer imagen", run: () => useFile.getState().setDialog("import") },
+  { id: "archivo.biblioteca", title: "Biblioteca de elementos…", hint: "Logos y adornos guardados para cualquier proyecto", group: "Archivo", keywords: "library biblioteca compartida entre proyectos recursos logos stickers elementos reutilizar guardados", run: () => useLibrary.getState().show(true) },
+  { id: "capa.guardar-biblioteca", title: "Guardar capas en la biblioteca", hint: "Para usarlas en otros proyectos", group: "Capa", needsDoc: true, keywords: "library biblioteca guardar elemento reutilizar otro proyecto logo recurso", run: () => void saveToLibrary() },
   { id: "exportar.lote", title: "Convertir fotos por lotes…", hint: "Redimensiona y cambia de formato varias a la vez", group: "Archivo", keywords: "batch lote varias fotos a la vez convertir redimensionar reducir peso jpg png webp carpeta masivo", run: () => useBatch.getState().show(true) },
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },

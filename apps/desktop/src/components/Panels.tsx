@@ -1,3 +1,4 @@
+import { useLibrary } from "../elementLibrary";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
 import { textColorTarget, useTextColorTarget } from "../textColor";
 import { useTextEdit } from "../textOps";
@@ -199,6 +200,7 @@ export function LayersPanel() {
   const gActive = gsel ? groupOf(doc, gsel) : null;
   return (
     <Section title="Capas" actions={<>
+      <button className="icon-btn sm" onClick={() => useLibrary.getState().show(true)} title="Biblioteca de elementos" data-testid="layers-library"><Icon name="library" size={16} /></button>
       <button className="icon-btn sm" onClick={addPaintLayer} title="Nueva capa"><Icon name="plus" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.length} onClick={groupSelectedLayers} title="Agrupar capas (Ctrl/⌘ G)" data-testid="layers-group"><Icon name="group" size={16} /></button>
       <button className="icon-btn sm" disabled={!selIds.some((id) => doc.layers.find((l) => l.id === id)?.groupId)} onClick={ungroupSelectedLayers} title="Desagrupar (Ctrl/⌘ ⇧ G)" data-testid="layers-ungroup"><Icon name="ungroup" size={16} /></button>

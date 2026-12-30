@@ -1,3 +1,4 @@
+import { saveToLibrary, useLibrary } from "../elementLibrary";
 import { useBatch } from "../components/BatchDialog";
 import { fillFromSurroundings } from "../patchOps";
 import { definePattern, fillWithPattern } from "../patterns";
@@ -99,6 +100,8 @@ export function photoMenus(): MenuDef[] {
       { label: "Copiar (Ctrl+C)", run: () => copySelection(false), testid: "edit-copy" },
       { label: "Cortar (Ctrl+X)", run: () => copySelection(true), testid: "edit-cut" },
       { label: "Pegar (Ctrl+V)", run: () => { if (!pasteClip()) useApp.getState().toast("No hay nada que pegar.", "error"); }, testid: "edit-paste" },
+      { label: "Guardar capas en la biblioteca", run: () => void saveToLibrary(), testid: "edit-library-save" },
+      { label: "Biblioteca de elementos…", run: () => useLibrary.getState().show(true), testid: "edit-library" },
       { label: cmykDoc ? "Documento en modo RGB" : "Documento en modo CMYK", run: () => setDocColorMode(cmykDoc ? "rgb" : "cmyk"), testid: "edit-colormode" },
       { label: s.proofCmyk ? "Ocultar prueba CMYK" : (iccName ? `Prueba CMYK · ${iccName}` : "Prueba de color CMYK"), run: () => useApp.getState().setProofCmyk(!useApp.getState().proofCmyk), testid: "edit-proof" },
       { label: iccName ? `Cambiar perfil CMYK…` : "Cargar perfil CMYK (.icc)…", run: () => void loadIccFromPicker(), testid: "edit-icc-load" },

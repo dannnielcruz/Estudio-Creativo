@@ -152,7 +152,7 @@ export const topFrameOf = (ui: UiData, rid: string | undefined): string | null =
   return ui.nodes[id] ? id : null;
 };
 
-function svgToBlob(svg: string, w: number, h: number, format: "png" | "jpg" | "webp", background: string | null, quality = 92): Promise<Blob> {
+function svgToBlob(svg: string, w: number, h: number, format: "png" | "jpg" | "webp" | "avif", background: string | null, quality = 92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -166,7 +166,7 @@ function svgToBlob(svg: string, w: number, h: number, format: "png" | "jpg" | "w
   });
 }
 
-export async function exportFrame(frameId: string, format: "png" | "jpg" | "webp" | "svg", scale = 1, quality = 92): Promise<boolean> {
+export async function exportFrame(frameId: string, format: "png" | "jpg" | "webp" | "avif" | "svg", scale = 1, quality = 92): Promise<boolean> {
   const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return false;
   const r = renderFrameSvg(doc.ui, frameId, { assets: doc.assets, measurer, scale, background: format === "jpg" ? "#ffffff" : null }); if (!r) return false;
   const name = (doc.ui.nodes[frameId]?.name || "frame").replace(/[\\/:*?"<>|]+/g, "-") + (scale !== 1 ? `@${scale}x` : "");
@@ -179,7 +179,7 @@ export async function exportFrame(frameId: string, format: "png" | "jpg" | "webp
   } catch { st.toast("No se pudo exportar el frame.", "error"); return false; }
 }
 
-export async function exportSelectedFrame(format: "png" | "jpg" | "webp" | "svg", o: { scale?: number; quality?: number } = {}) {
+export async function exportSelectedFrame(format: "png" | "jpg" | "webp" | "avif" | "svg", o: { scale?: number; quality?: number } = {}) {
   const ui = getUi(); if (!ui) return;
   const id = topFrameOf(ui, useUi.getState().sel[0]) ?? ui.pages.find((p) => p.id === useUi.getState().pageId)?.roots[0] ?? ui.pages[0].roots[0];
   if (!id) { useApp.getState().toast("Primero crea una pantalla para exportar.", "error"); return; }

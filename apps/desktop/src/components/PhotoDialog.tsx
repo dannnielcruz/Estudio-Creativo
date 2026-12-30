@@ -61,7 +61,7 @@ export function PhotoDialog() {
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ok(); } }}>
         <header className="modal-head"><h2 id="photo-dlg-title">{title}</h2></header>
         {kind === "exportWeb" && (<div className="photo-fields">
-          <label className="opt">Formato<select data-testid="web-format" value={webFmt} onChange={(e) => setWebFmt(e.target.value as WebFormat)}><option value="webp">WebP (el más ligero)</option><option value="jpg">JPG</option><option value="png">PNG (sin pérdida)</option></select></label>
+          <label className="opt">Formato<select data-testid="web-format" value={webFmt} onChange={(e) => setWebFmt(e.target.value as WebFormat)}><option value="webp">WebP (recomendado)</option><option value="avif">AVIF (el más ligero, tarda más)</option><option value="jpg">JPG</option><option value="png">PNG (sin pérdida)</option></select></label>
           <label className="opt">Calidad ({webQ})<input data-testid="web-quality" type="range" min={1} max={100} value={webQ} disabled={webFmt === "png"} onChange={(e) => setWebQ(+e.target.value)} /></label>
           <label className="opt">Escala (%)<NumberInput data-testid="web-scale" min={10} max={400} value={webScale} onValue={setWebScale} /></label>
           <p className="hint" data-testid="web-size">Saldrá de {outputSize(doc.width, doc.height, webScale).w} × {outputSize(doc.width, doc.height, webScale).h} px. Con calidad 80 a 85 casi no se nota la diferencia y el archivo pesa mucho menos. En UI/Web exporta la pantalla seleccionada.</p>

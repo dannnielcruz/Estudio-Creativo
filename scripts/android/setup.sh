@@ -38,6 +38,18 @@ cp scripts/android/ExternalMonitor.kt "$JAVA_DIR/ExternalMonitor.kt"
 cp scripts/android/IncomingFiles.kt "$JAVA_DIR/IncomingFiles.kt"
 cp scripts/android/DriveAuth.kt "$JAVA_DIR/DriveAuth.kt"
 cp scripts/android/CloudAuth.kt "$JAVA_DIR/CloudAuth.kt"
+cp scripts/android/SystemBars.kt "$JAVA_DIR/SystemBars.kt"
+# Margen para la barra de estado y la de navegación: MainActivity (de la plantilla de Tauri) llama a SystemBars.
+python3 -I - "$JAVA_DIR/MainActivity.kt" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+if "SystemBars.fit" not in s:
+    call = "super.onCreate(savedInstanceState)"
+    if call not in s:
+        sys.exit("MainActivity cambió: no se encontró " + call)
+    s = s.replace(call, call + "\n    SystemBars.fit(this)", 1)
+    open(p, "w", encoding="utf-8").write(s)
+PY
 python3 - "$MANIFEST" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()

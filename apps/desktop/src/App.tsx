@@ -4,7 +4,7 @@ import { toggleQuickMask } from "./quickMask";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
 import { onPasteEvent } from "./clipboardOps";
 import { Reminders } from "./content/Reminders";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties } from "react";
 import { joinFromUrl, useSession } from "./multiwin/session";
 import { startXfer } from "./multiwin/xfer";
 import { DrawMode } from "./draw/DrawMode";
@@ -102,7 +102,7 @@ export default function App() {
   const disk = useFile((s) => s.disk);
   const newProjectRequest = useNewProject((s) => s.request);
   const dropRef = useRef<HTMLDivElement>(null);
-  const { focus, panelCollapsed, unpinned, peek } = useChrome();
+  const { focus, panelCollapsed, unpinned, peek, dockH } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -270,7 +270,7 @@ export default function App() {
   }, []);
   const editor = screen === "editor" && doc;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"} data-unpin-left={(canPinPanels(isTouch) && unpinned.left) || undefined} data-unpin-right={(canPinPanels(isTouch) && unpinned.right) || undefined} data-peek={peek ?? undefined}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"} data-unpin-left={(canPinPanels(isTouch) && unpinned.left) || undefined} data-unpin-right={(canPinPanels(isTouch) && unpinned.right) || undefined} data-peek={peek ?? undefined} style={dockH === null ? undefined : ({ "--dock-user": `${dockH}px` } as CSSProperties)}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />

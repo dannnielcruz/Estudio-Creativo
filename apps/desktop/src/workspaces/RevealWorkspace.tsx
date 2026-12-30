@@ -1,3 +1,4 @@
+import { scrollCue } from "../chrome/scrollCue";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { useTouchNav } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
@@ -240,7 +241,7 @@ export function RevealWorkspace() {
 
   return (
     <div className="ws ws-reveal">
-      <div className="optionsbar wrap" role="toolbar" aria-label="Opciones de revelado">
+      <div className="optionsbar wrap" ref={scrollCue} role="toolbar" aria-label="Opciones de revelado">
         <div className="seg sm" aria-label="Comparar">
           <button className={compare === "after" ? "on" : ""} onClick={() => setCompare("after")} data-compare="after">Después</button>
           <button className={compare === "before" ? "on" : ""} onClick={() => setCompare("before")} data-compare="before">Antes</button>

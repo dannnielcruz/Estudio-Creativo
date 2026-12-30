@@ -1,3 +1,4 @@
+import { scrollCue } from "../chrome/scrollCue";
 import { useEffect } from "react";
 import { fpsLabel, nominalFps, getVideo, projectDuration } from "@estudio/document";
 import { useApp } from "../store";
@@ -78,7 +79,7 @@ export function VideoWorkspace() {
     <div className="ws ws-video"
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void importFiles(Array.from(e.dataTransfer.files)); } }}>
-      <div className="optionsbar vid-options">
+      <div className="optionsbar vid-options" ref={scrollCue}>
         <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {fpsLabel(v.fps)} fps</span>
         <span className="hint small kbd-hint">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <button className="btn sm" data-testid="reel-format" onClick={setReelFormat} title="Lienzo vertical 1080 × 1920 para reels"><Icon name="phone" size={14} /> Reel 9:16</button>

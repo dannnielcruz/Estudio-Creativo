@@ -11,7 +11,7 @@ import { loadIccFromPicker } from "../../icc";
 import { beginTransform } from "../../transformOps";
 import { copySelection, pasteClip } from "../../clipboardOps";
 import { invertSelection } from "../../selectionOps";
-import { removeBackground, selectSubjectAuto } from "../../warpOps";
+import { removeBackground, selectSubjectAuto, selectionFromLayer } from "../../warpOps";
 import { saveSelectionAsChannel, selectColorChannel } from "../../channelOps";
 import { selectSubjectAi } from "../../ai/subjectAi";
 import { defineCommands } from "../registry";
@@ -80,6 +80,7 @@ defineCommands(<Command[]>[
   { id: "seleccion.canal-azul", title: "Seleccionar según el canal azul", group: "Selección", ...base, keywords: "blue channel canal azul seleccionar color rgb", run: () => selectColorChannel("b") },
   { id: "imagen.recortar-proporcion", title: "Recortar con proporción y enderezar", hint: "3:2, 4:3, 5:4, 16:9, original o libre", group: "Capa", ...base, keywords: "crop aspect ratio recorte relacion de aspecto proporcion 3:2 4:3 16:9 enderezar horizonte revelado", run: () => { useApp.getState().switchWorkspace("foto"); useApp.getState().setTool("crop"); } },
   { id: "capa.quitar-fondo", title: "Quitar fondo", hint: "Deja solo el sujeto, con máscara (sin IA)", group: "Capa", ...base, keywords: "remove background quitar borrar fondo transparente png recortar sujeto producto foto de perfil sin fondo", run: () => { removeBackground(); } },
+  { id: "seleccion.desde-capa", title: "Selección desde la capa o trazado", hint: "Convierte un trazado, texto o forma en selección", group: "Selección", ...base, keywords: "load selection from layer path to selection trazado a seleccion pluma texto forma transparencia cargar", run: () => { selectionFromLayer(); } },
   { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
   { id: "seleccion.sujeto-ia", title: "Seleccionar sujeto con IA", hint: "Usa tu IA conectada; sin ella, la selección local", group: "Selección", ...base, icon: "sparkle", keywords: "select subject ai ia inteligencia artificial sujeto persona objeto pelo recorte preciso", run: () => { void selectSubjectAi(); } },
   { id: "seleccion.refinar", title: "Refinar borde de la selección…", hint: "Suavizar, pluma, contraste y desplazar", group: "Selección", ...base, keywords: "refine edge select and mask refinar borde pelo suavizar contraste desplazar mejorar seleccion", run: pd("refineEdge") },

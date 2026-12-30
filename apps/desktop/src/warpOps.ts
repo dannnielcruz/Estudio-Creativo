@@ -1,4 +1,4 @@
-import { addAsset, applyLiquify, isNoSkew, refineMask, scaleField, selectSubject, skewQuad, updateLayer, warpImage, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
+import { addAsset, applyLiquify, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
 import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap, renderLayers } from "./render";
@@ -70,6 +70,23 @@ export function removeBackground(): boolean {
   addMask("selection");
   setMask(null);
   st.toast("Fondo quitado con una máscara: retócala con el pincel o elimínala.");
+  return true;
+}
+
+/** La forma de la capa activa (trazado, texto, forma o imagen recortada) pasa a ser la selección. */
+export function selectionFromLayer(): boolean {
+  const st = useApp.getState(); const d = st.doc; const l = d?.layers.find((x) => x.id === st.activeLayerId);
+  if (!d || !l) { st.toast("Elige primero una capa.", "info"); return false; }
+  const c = createCanvas(d.width, d.height); const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  // Un trazado sin relleno se cierra y se rellena: la selección es lo que encierra.
+  const shape = l.kind === "path" ? { ...l, fill: "#000000" } : l;
+  renderLayers(ctx, { ...d, layers: [{ ...shape, visible: true, opacity: 1, blendMode: "normal", clip: false, fx: undefined, groupId: null }] });
+  const rgba = ctx.getImageData(0, 0, d.width, d.height).data;
+  const data = new Uint8ClampedArray(d.width * d.height);
+  for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3];
+  const m = trimMask({ x: 0, y: 0, width: d.width, height: d.height, data });
+  if (maskIsEmpty(m)) { st.toast("La capa no tiene nada visible dentro del lienzo.", "info"); return false; }
+  setMask(m);
   return true;
 }
 

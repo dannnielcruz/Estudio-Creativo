@@ -162,3 +162,30 @@ test("Revelado: el botón Recortar lleva al recorte con proporción", async ({ p
   expect(r.width / r.height).toBeCloseTo(1.5, 1);
   expect(errors).toEqual([]);
 });
+
+test("Foto: un trazado se convierte en selección", async ({ page }) => {
+  const errors = await boot(page);
+  await openScene(page);
+  await page.evaluate(async (DOC) => {
+    const D: any = await import(/* @vite-ignore */ DOC);
+    const st = (window as any).__studio.useApp.getState();
+    const nodes = [
+      [20, 20],
+      [100, 20],
+      [100, 70],
+      [20, 70],
+    ].map(([x, y]) => ({ x, y, inX: 0, inY: 0, outX: 0, outY: 0 }));
+    const path = D.newPathLayer({ subpaths: [{ closed: true, nodes }], fill: null, stroke: "#000000", strokeWidth: 2 });
+    st.commit("Trazado", (d: any) => D.addLayer(d, path));
+    (window as any).__studio.useApp.getState().setActive(path.id);
+  }, DOC);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("trazado a seleccion");
+  await page.getByRole("option", { name: /Selección desde la capa o trazado/ }).click();
+  const sel = await page.evaluate(() => (window as any).__studio.useApp.getState().selection);
+  expect(sel.x).toBeGreaterThanOrEqual(19);
+  expect(sel.width).toBeLessThanOrEqual(83);
+  expect(sel.width).toBeGreaterThanOrEqual(79);
+  expect(sel.height).toBeGreaterThanOrEqual(49);
+  expect(errors).toEqual([]);
+});

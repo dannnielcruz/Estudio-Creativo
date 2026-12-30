@@ -120,6 +120,7 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
+            - Tablet: Guardar fallaba desde la 0.1.6 (dejaba archivos vacíos) y ya funciona.
             - Texto: ajustes de Carácter y Párrafo (grosor, versalitas, superíndice, OpenType, sangrías, justificar y más).
             - Texto: color, tamaño o estilo solo en las letras seleccionadas, ahora en todos los modos.
             - Fuentes: al recorrer la lista, el texto muestra cada una antes de elegirla, también con S Pen y dedo.

@@ -274,6 +274,11 @@ export interface SelectiveColor {
 /** `fuzziness` 1..200 (tolerancia); `h` -180..180 grados; `s` y `l` -100..100. */
 export interface ReplaceColor { from: string; fuzziness: number; h: number; s: number; l: number }
 
+/** Posición en el círculo de color (`x`, `y` en -1..1, `y` hacia arriba, rojo a la derecha) y luminosidad -100..100. */
+export interface ColorWheel { x: number; y: number; l: number }
+export type WheelId = "lift" | "gamma" | "gain" | "offset";
+export type ColorWheels = Partial<Record<WheelId, ColorWheel>>;
+
 export interface Adjustments {
   exposure: number; contrast: number; highlights: number; shadows: number; whites: number; blacks: number;
   temperature: number; tint: number; vibrance: number; saturation: number;
@@ -287,6 +292,8 @@ export interface Adjustments {
   curves: Curves;
   /** Niveles de Photoshop: punto negro, blanco y gamma de entrada, y salida (0..255). Ausente = sin cambio. */
   levels?: Levels;
+  /** Ruedas de color primarias (sombras, medios, luces y desplazamiento). Ausente = sin cambio. */
+  wheels?: ColorWheels;
   /** Mapa de degradado: la luz de cada píxel elige un color entre `from` (sombras) y `to` (luces). Ausente = sin cambio. */
   gradientMap?: { from: string; to: string };
   /** Color selectivo (Photoshop): tintas cian, magenta, amarillo y negro (-100..100) por gama de color. Ausente = sin cambio. */

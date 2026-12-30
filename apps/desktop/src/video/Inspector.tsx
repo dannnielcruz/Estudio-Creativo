@@ -14,7 +14,7 @@ import { useApp } from "../store";
 import { pickFiles, saveFile } from "../platform";
 import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
-import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider } from "../components/RevealPanels";
+import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider, WheelsPanel } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
 import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
 import { cancelTracking, followPoint } from "./trackStore";
@@ -211,6 +211,7 @@ function ColorGrade({ adj, set }: { adj: Adjustments; set(next: Adjustments, liv
   );
   return (
     <>
+      {part("primary", "Ruedas de color", <WheelsPanel {...sp} />)}
       {part("wheels", "Sombras y luces", <>
         <AdjSlider k="toneShadowHue" label="Sombras: tono" {...sp} track={HUE_TRACK} />
         <AdjSlider k="toneShadowSat" label="Sombras: intensidad" {...sp} />

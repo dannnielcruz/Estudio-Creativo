@@ -74,3 +74,37 @@ test("Video: las curvas y la graduación del clip cambian el color", async ({ pa
   await expect(page.getByTestId("clip-curves").locator("svg").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Video: las ruedas de color tiñen el clip, se restablecen y sirven en Revelado", async ({ page }) => {
+  const errors = await setup(page);
+  await page
+    .getByRole("button", { name: /^Color/ })
+    .first()
+    .click();
+  await page.getByTestId("clip-primary").locator("summary").click();
+  // La sección se abre con animación: medir antes de que termine daría una posición vieja.
+  await page.waitForTimeout(600);
+  const adj = () =>
+    page.evaluate(() => (window as any).__studio.useApp.getState().doc.timeline.tracks.flatMap((t: any) => t.clips)[0].adjustments);
+  // Arrastrar la rueda global hacia la derecha (rojo).
+  const disk = page.getByTestId("wheel-offset");
+  await disk.scrollIntoViewIfNeeded();
+  const b = (await disk.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.9, b.y + b.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect((await adj()).wheels.offset.x).toBeGreaterThan(0.6);
+  await page.getByTestId("wheel-light-gain").fill("40");
+  await page.getByTestId("wheel-light-gain").press("ArrowRight");
+  expect((await adj()).wheels.gain.l).toBeGreaterThan(30);
+  await page.getByTestId("wheel-reset-offset").click();
+  expect((await adj()).wheels.offset).toBeUndefined();
+  // Un solo paso de deshacer lo devuelve.
+  await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+  expect((await adj()).wheels.offset.x).toBeGreaterThan(0.6);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().switchWorkspace("revelado"));
+  await page.getByRole("button", { name: /Ruedas de color/ }).click();
+  await expect(page.getByTestId("color-wheels")).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -264,7 +264,7 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   }
   setTex(gl, e.tex, 0); gl.uniform1i(u.uTex, 0);
 
-  const luts = buildChannelLuts(adj.curves, 256, adj.levels);
+  const luts = buildChannelLuts(adj.curves, 256, adj.levels, adj.wheels);
   const bytes = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) { bytes[i * 4] = Math.round(luts.r[i] * 255); bytes[i * 4 + 1] = Math.round(luts.g[i] * 255); bytes[i * 4 + 2] = Math.round(luts.b[i] * 255); bytes[i * 4 + 3] = 255; }
   setTex(gl, g.lut, 1);

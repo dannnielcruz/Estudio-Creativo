@@ -17,46 +17,42 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 ## Foto (Photoshop, Affinity, GIMP, Krita, Procreate, Pixelmator)
 
-| Función                                                                                                            | Apps | Estado                                                                                     | P   | Bloque   |
-| ------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------ | --- | -------- |
-| Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes     | 7    | ✅                                                                                         | A   |          |
-| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅ más lazo poligonal y selección rápida                                                   | A   |          |
-| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅ más desenfocar, enfocar y esponja                                                       | A   |          |
-| Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                                         | A   |          |
-| Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                                         | A   |          |
-| Historial de deshacer con salto                                                                                    | 6    | ✅                                                                                         | A   |          |
-| Importar PSD (capas, grupos, texto básico, opacidad, mezcla)                                                       | 6    | ✅ (no importa ajustes ni efectos de capa; no escribe PSD)                                 | A   | F7       |
-| Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                         | 7    | ✅                                                                                         | A   |          |
-| Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (falta mosaico) | 7    | ✅ (mosaico pendiente)                                                                     | A   | F1       |
-| Pincel de curación puntual y de curación, parche, ojos rojos                                                       | 6    | 🟡 puntual, pincel y ojos rojos ✅; falta parche                                           | A   | F2       |
-| Licuar (empujar, hinchar, contraer, remolino)                                                                      | 5    | ✅ pinceles empujar, hinchar, pellizcar, remolino y restaurar (ADR 0046)                   | B   | F3       |
-| Deformar/malla, perspectiva, marioneta                                                                             | 5    | 🟡 transformación libre ✅ (ADR 0036); sesgar/perspectiva ✅ (ADR 0046); falta malla       | B   | F3       |
-| Relleno según contenido / quitar objeto                                                                            | 4    | ⛔ requiere modelo generativo; cubierto por IA de imágenes con llave propia                | B   |          |
-| Quitar fondo con un clic                                                                                           | 5    | 🟡 vía IA de imágenes (llave propia); sin versión local                                    | B   | F4       |
-| Selección de sujeto automática                                                                                     | 5    | ✅ local sin IA o con tu IA conectada (respaldo local) + refinar borde (ADR 0046, 0047)    | B   | F4       |
-| Pinceles: presets, forma, dispersión, estabilizador, sensibilidad a presión                                        | 5    | 🟡 preajustes, espaciado, estabilizador y presión; falta forma/dispersión                  | A   | F5       |
-| Simetría de pincel (espejo/radial)                                                                                 | 4    | ❌                                                                                         | C   | F5       |
-| Grupos de capas con colapsar y modo de mezcla                                                                      | 7    | ✅ (ADR 0039, .estudio v29)                                                                | A   | F6       |
-| Canales (R/G/B/alfa) y selecciones guardadas                                                                       | 5    | ✅ (selecciones guardadas con sumar/restar/intersectar; selección por canal R, G, B y luz) | B   | ADR 0048 |
-| Trazados/plumas en Foto y convertirlos a selección                                                                 | 5    | 🟡 pluma existe en Vector                                                                  | B   | F6       |
-| Animación por fotogramas (Krita/Photoshop/Procreate)                                                               | 4    | ✅ cubierto por Motion con papel cebolla                                                   | B   |          |
-| Acciones/macros y procesamiento por lotes                                                                          | 4    | 🟡 (graba y repite comandos del buscador; sin lotes sobre archivos)                        | C   | ADR 0048 |
-| Lienzo infinito y rotación de vista                                                                                | 3    | ❌                                                                                         | C   |          |
-| 3D, vídeo en Photoshop, plugins de terceros                                                                        | 2    | ⛔ fuera de alcance                                                                        | C   |          |
+| Función                                                                                                            | Apps | Estado                                                                                       | P   | Bloque   |
+| ------------------------------------------------------------------------------------------------------------------ | ---- | -------------------------------------------------------------------------------------------- | --- | -------- |
+| Capas, mezcla (16 modos), opacidad, bloqueo, máscaras, recorte, estilos, capas de ajuste, objetos inteligentes     | 7    | ✅                                                                                           | A   |          |
+| Selecciones (rect, elipse, lazo, varita, invertir, ampliar/contraer, suavizar)                                     | 7    | ✅ más lazo poligonal y selección rápida                                                     | A   |          |
+| Pincel/borrador/degradado/bote/cuentagotas/clonar/dedo/esquivar-quemar                                             | 7    | ✅ más desenfocar, enfocar y esponja                                                         | A   |          |
+| Texto avanzado, formas, recortar, transformar, voltear, tamaño de imagen y lienzo                                  | 7    | ✅                                                                                           | A   |          |
+| Copiar/pegar, reglas, guías, cuadrícula, CMYK/ICC/PDF-X                                                            | 5    | ✅                                                                                           | A   |          |
+| Historial de deshacer con salto                                                                                    | 6    | ✅                                                                                           | A   |          |
+| Importar PSD (capas, grupos, texto básico, opacidad, mezcla)                                                       | 6    | ✅ (no importa ajustes ni efectos de capa; no escribe PSD)                                   | A   | F7       |
+| Filtros: gaussiano, movimiento, enfocar, ruido, pixelar, invertir, B/N, posterizar, umbral                         | 7    | ✅                                                                                           | A   |          |
+| Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (falta mosaico) | 7    | ✅ (mosaico pendiente)                                                                       | A   | F1       |
+| Pincel de curación puntual y de curación, parche, ojos rojos                                                       | 6    | ✅ puntual, pincel, parche (⇧J) y ojos rojos                                                 | A   | F2       |
+| Licuar (empujar, hinchar, contraer, remolino)                                                                      | 5    | ✅ pinceles empujar, hinchar, pellizcar, remolino y restaurar (ADR 0046)                     | B   | F3       |
+| Deformar/malla, perspectiva, marioneta                                                                             | 5    | 🟡 transformación libre ✅ (ADR 0036); sesgar/perspectiva ✅ (ADR 0046); falta malla         | B   | F3       |
+| Relleno según contenido / quitar objeto                                                                            | 4    | ⛔ requiere modelo generativo; cubierto por IA de imágenes con llave propia                  | B   |          |
+| Quitar fondo con un clic                                                                                           | 5    | ✅ local sin IA como máscara (ADR 0086), o con tu IA conectada                               | B   | F4       |
+| Selección de sujeto automática                                                                                     | 5    | ✅ local sin IA o con tu IA conectada (respaldo local) + refinar borde (ADR 0046, 0047)      | B   | F4       |
+| Pinceles: presets, forma, dispersión, estabilizador, sensibilidad a presión                                        | 5    | ✅ preajustes, punta, dispersión, textura, espaciado, estabilizador, presión y pinceles .abr | A   | F5       |
+| Simetría de pincel (espejo/radial)                                                                                 | 4    | ✅ vertical, horizontal, ambas y radial en el modo Dibujo                                    | C   | F5       |
+| Grupos de capas con colapsar y modo de mezcla                                                                      | 7    | ✅ (ADR 0039, .estudio v29)                                                                  | A   | F6       |
+| Canales (R/G/B/alfa) y selecciones guardadas                                                                       | 5    | ✅ (selecciones guardadas con sumar/restar/intersectar; selección por canal R, G, B y luz)   | B   | ADR 0048 |
+| Trazados/plumas en Foto y convertirlos a selección                                                                 | 5    | ✅ trazado, texto o forma a selección (ADR 0086); la pluma se dibuja en Vector               | B   | F6       |
+| Animación por fotogramas (Krita/Photoshop/Procreate)                                                               | 4    | ✅ cubierto por Motion con papel cebolla                                                     | B   |          |
+| Acciones/macros y procesamiento por lotes                                                                          | 4    | 🟡 (graba y repite comandos del buscador; sin lotes sobre archivos)                          | C   | ADR 0048 |
+| Lienzo infinito y rotación de vista                                                                                | 3    | ❌                                                                                           | C   |          |
+| 3D, vídeo en Photoshop, plugins de terceros                                                                        | 2    | ⛔ fuera de alcance                                                                          | C   |          |
 
-## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-29)
+## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-30)
 
-Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y perspectiva, canales y selecciones guardadas, punta, dispersión y textura de pincel, simetría, lazo poligonal, selección rápida, desenfocar, enfocar, esponja, pincel de historial, patrones y parche. Sigue sin existir, de más a menos importante:
+De más a menos importante:
 
-1. Ajustes como capa: niveles con automático, mapa de degradado, color selectivo y reemplazar color ya están.
-2. Parche: ya está (⇧J). Falta «mover según contenido»; relleno según contenido solo vía IA con llave propia — B.
-3. Pincel de historial: ya está (⇧Y); el pincel mezclador llega con la acuarela y el óleo.
-4. Patrones: definir desde la selección, rellenar y sello de patrón (⇧S) ya están. El filtro mosaico es «Pixelar».
-5. Lazo magnético (⇧L) y máscara rápida (⇧Q): ya están. Falta el marco de una fila o columna — C.
-6. **Deformar con malla**, recortar en perspectiva, notas y segmentos — C.
-7. **Texto**: viñetas, estilos de carácter, deformar texto — C. Carácter y párrafo completos con OpenType: ya están (ADR 0085).
-8. Lienzo infinito y lotes sobre archivos — C.
-9. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
+1. «Mover según contenido»; el relleno según contenido solo vía IA con llave propia — B.
+2. **Deformar con malla**, recortar en perspectiva, notas y segmentos, marco de una fila o columna — C.
+3. **Texto**: viñetas y deformar texto — C.
+4. Lienzo infinito y lotes sobre archivos — C.
+5. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 
 ## Revelado (Lightroom, Capture One, Darktable)
 
@@ -68,7 +64,7 @@ Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y
 | Reducción de ruido de luminancia/color                                                                                       | 4    | ✅ (R1)                                                                                                                                                | A   | R1     |
 | Graduación de color (sombras/medios/luces)                                                                                   | 4    | ✅ (R1)                                                                                                                                                | A   | R1     |
 | Ajustes locales: pincel, degradado lineal y radial con máscara                                                               | 4    | ✅ degradado, radial y pincel (ADR 0032)                                                                                                               | A   | R2     |
-| Recorte con enderezado y relación de aspecto                                                                                 | 4    | 🟡 enderezar ✅ (ADR 0040); falta relación de aspecto                                                                                                  | A   | R2     |
+| Recorte con enderezado y relación de aspecto                                                                                 | 4    | ✅ enderezar (ADR 0040) y proporciones; desde Revelado se abre el recorte de Foto                                                                      | A   | R2     |
 | Corrección de lente y perspectiva                                                                                            | 4    | 🟡 distorsión, aberración cromática y viñeteo manuales + sugerencia por focal (ADR 0052); sin perfiles de fabricante                                   | B   |        |
 | Curación puntual en Revelado                                                                                                 | 3    | ❌ (usar Foto F2)                                                                                                                                      | B   |        |
 | Biblioteca: calificaciones, etiquetas, filtros, lote                                                                         | 3    | 🟡 estrellas, marcas, etiquetas, palabras clave, filtros y sincronización por grupos dentro del proyecto (ADR 0052); no hay biblioteca entre proyectos | B   | R3     |
@@ -94,25 +90,25 @@ Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y
 | Mezcla de objetos (blend)                                                                                                             | 3    | ✅ pasos intermedios de forma, color y posición (no queda «viva»)                                                             | C   | V2     |
 | Deformaciones de envoltura y sobres                                                                                                   | 3    | ✅ envolturas de arco, bandera, onda y más, y malla libre, sin perder el original (ADR 0083)                                  | C   |        |
 | Símbolos/instancias en Vector (editar uno cambia todos)                                                                               | 4    | ✅ símbolos con instancias que se actualizan juntas (ADR 0052)                                                                | B   | V3     |
-| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | 🟡 objeto clave y espacio exacto ✅; guías inteligentes solo como imán                                                        | A   | V3     |
+| Alinear a objeto clave, distribuir espaciado, guías inteligentes                                                                      | 5    | ✅ objeto clave, espacio exacto y guías inteligentes con distancias iguales                                                   | A   | V3     |
 | Mallas de degradado                                                                                                                   | 2    | ✅ malla de hasta 8×8 con un color por punto (ADR 0083); PDF aproxima con celdas                                              | C   |        |
 | Importar PDF/AI/EPS, exportar PDF vectorial                                                                                           | 5    | ✅ SVG, PDF vectorial y EPS de salida; PDF y AI como imagen o editables (sin recortes ni degradados); EPS editable (ADR 0083) | B   | V3     |
 | Pintura interactiva (Live Paint)                                                                                                      | 2    | ✅ rellenar recintos entre trazos, se actualiza al editar (ADR 0083)                                                          | C   |        |
 
 ## Maquetación y contenido (InDesign, Publisher, Canva, Express)
 
-| Función                                                                                | Apps | Estado                                                             | P   | Bloque |
-| -------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------ | --- | ------ |
-| Plantillas de redes por plataforma, íconos, kit de marca (colores, tipografías, logos) | 4    | ✅                                                                 | A   |        |
-| Generador de paletas (armonías)                                                        | 3    | ✅                                                                 | A   |        |
-| Documentos de varias páginas con páginas maestras                                      | 3    | ✅ pestaña Documento de Contenido (ADR 0051)                       | B   | M1     |
-| Estilos de párrafo y de carácter                                                       | 3    | ✅ estilos de párrafo vinculados al texto (los de carácter, no)    | B   | M1     |
-| Texto enlazado entre marcos y flujo de texto                                           | 2    | ❌                                                                 | C   |        |
-| Tablas                                                                                 | 3    | ✅ editor de celdas, encabezado y filas alternas (sin combinar)    | B   | M1     |
-| Exportar PDF multipágina, presentaciones                                               | 4    | ✅ PDF multipágina con maestras (presentaciones, no)               | B   | M1     |
-| Biblioteca de fotos/ilustraciones/elementos de stock                                   | 3    | ⛔ requiere licencias y servicios de pago; se ofrece IA e importar | B   |        |
-| Cambio de tamaño mágico entre formatos                                                 | 3    | 🟡 plantillas por red; no reajusta automáticamente                 | B   | M2     |
-| Calendario/programación de publicaciones                                               | 2    | ⛔ requiere APIs de redes                                          | C   |        |
+| Función                                                                                | Apps | Estado                                                                                   | P   | Bloque |
+| -------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------- | --- | ------ |
+| Plantillas de redes por plataforma, íconos, kit de marca (colores, tipografías, logos) | 4    | ✅                                                                                       | A   |        |
+| Generador de paletas (armonías)                                                        | 3    | ✅                                                                                       | A   |        |
+| Documentos de varias páginas con páginas maestras                                      | 3    | ✅ pestaña Documento de Contenido (ADR 0051)                                             | B   | M1     |
+| Estilos de párrafo y de carácter                                                       | 3    | ✅ párrafo vinculados al texto; carácter como estilos guardados que se copian (ADR 0086) | B   | M1     |
+| Texto enlazado entre marcos y flujo de texto                                           | 2    | ❌                                                                                       | C   |        |
+| Tablas                                                                                 | 3    | ✅ editor de celdas, encabezado y filas alternas (sin combinar)                          | B   | M1     |
+| Exportar PDF multipágina, presentaciones                                               | 4    | ✅ PDF multipágina con maestras (presentaciones, no)                                     | B   | M1     |
+| Biblioteca de fotos/ilustraciones/elementos de stock                                   | 3    | ⛔ requiere licencias y servicios de pago; se ofrece IA e importar                       | B   |        |
+| Cambio de tamaño mágico entre formatos                                                 | 3    | ✅ crea los formatos elegidos recolocando y escalando las capas                          | B   | M2     |
+| Calendario/programación de publicaciones                                               | 2    | ⛔ requiere APIs de redes                                                                | C   |        |
 
 ## UI/Web (Figma, Sketch, XD, Penpot, Framer, Webflow)
 
@@ -144,7 +140,7 @@ Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y
 | Congelar fotograma, invertir clip                                                                                                                                              | 4    | ✅ congelar (F) e invertir (R) (ADR 0046)                                                                         | A   | W1     |
 | Marcadores y rangos                                                                                                                                                            | 4    | ✅ marcadores (W1); sin rangos                                                                                    | B   | W1     |
 | Remapeo de tiempo con curva (rampas de velocidad)                                                                                                                              | 4    | 🟡 curva con dos manijas y presets, con sonido en vivo y al exportar (ADR 0046, 0047)                             | B   | W2     |
-| Audio: ganancia por clip con envolvente, balance, medidor, ecualizador, compresor, reducción de ruido                                                                          | 4    | 🟡 volumen animable (envolvente), fundidos, EQ, balance, compresor y medidor                                      | A   | W2     |
+| Audio: ganancia por clip con envolvente, balance, medidor, ecualizador, compresor, reducción de ruido                                                                          | 4    | ✅ envolvente, balance, medidor, ecualizador, compresor y reducción de ruido (ADR 0086)                           | A   | W2     |
 | Scopes (forma de onda, vectorscopio, parada RGB)                                                                                                                               | 3    | ✅ onda, parada RGB, histograma y vectorscopio                                                                    | B   | W2     |
 | Rueda de color primaria/secundaria y curvas en clip                                                                                                                            | 3    | 🟡 sombras y luces, curvas, mezclador, niveles y color selectivo por clip; faltan ruedas circulares               | B   | W2     |
 | Subtítulos automáticos (transcripción)                                                                                                                                         | 3    | ✅ en el equipo con Whisper (ADR 0061); en web, a mano o .srt                                                     | B   |        |
@@ -177,7 +173,7 @@ Ya están: grupos de capas, seleccionar sujeto y refinar borde, licuar, sesgar y
 | Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                               | A   |          |
 | Pestañas de varios documentos abiertos                               | 5    | ✅ (cada proyecto con su historial)                              | B   | ADR 0048 |
 | Preferencias, ayuda y tutoriales dentro de la app                    | 5    | 🟡                                                               | B   | T1       |
-| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ WebP/JPG/PNG con calidad y escala (falta AVIF)                | A   | F7       |
+| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ AVIF/WebP/JPG/PNG con calidad y escala                        | A   | F7       |
 | Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                                   | C   |          |
 | Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                             | B   |          |
 

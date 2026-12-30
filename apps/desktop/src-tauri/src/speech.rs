@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::ipc::{Channel, InvokeBody, Request};
+use tauri::ipc::{Channel, Request};
 use tauri::{AppHandle, Manager, State};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
@@ -230,8 +230,7 @@ pub async fn speech_transcribe(app: AppHandle, speech: State<'_, Speech>, reques
     if language != "auto" && whisper_rs::get_lang_id(&language).is_none() {
         return Err("Idioma no disponible.".into());
     }
-    let InvokeBody::Raw(body) = request.body() else { return Err("Audio no válido.".into()) };
-    let audio = samples(body)?;
+    let audio = samples(&crate::ipc_body::take(&app, &request)?)?;
     let path = dir(&app)?.join(m.file);
     let cancel = speech.cancel_run.clone();
     if header("x-first") == "1" {

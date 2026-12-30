@@ -4,13 +4,15 @@ import { readProjectPackage, type OpenedProject } from "./package";
 
 const isZip = (b: Uint8Array) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5) && (b[3] === 4 || b[3] === 6);
 
+export const EMPTY_FILE_MESSAGE = "Este archivo está vacío (0 bytes): el guardado no se completó. En el equipo donde lo creaste, ábrelo desde Recientes y guárdalo de nuevo.";
+
 /**
  * Punto único para abrir un proyecto, sin importar de dónde vengan los bytes (navegador, Tauri, doble clic).
  * Acepta el paquete zip actual y los JSON heredados v1–v3 (migración automática).
  * Si el archivo es de una versión más nueva, devuelve `readOnly` en lugar de fallar.
  */
 export async function openProject(bytes: Uint8Array): Promise<OpenedProject> {
-  if (bytes.length === 0) throw new InvalidFileError("El archivo está vacío.", "not-project");
+  if (bytes.length === 0) throw new InvalidFileError(EMPTY_FILE_MESSAGE, "not-project");
   if (isZip(bytes)) return readProjectPackage(bytes);
   if (bytes.length > 1024 * 1024 * 1024) throw new InvalidFileError("El archivo es demasiado grande para abrirse.", "too-large");
   let raw: unknown;

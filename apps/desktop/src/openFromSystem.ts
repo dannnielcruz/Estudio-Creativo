@@ -2,6 +2,7 @@
  * Un archivo que llega desde fuera (doble clic, "Abrir con…", "Compartir"): siempre como proyecto
  * propio, sin meterse en el que esté abierto, y en el modo que le toca.
  */
+import { EMPTY_FILE_MESSAGE } from "@estudio/document";
 import { fileKind, mimeFor } from "./fileTypes";
 import { fileActions } from "./fileStore";
 import { fileName } from "./platform";
@@ -34,6 +35,7 @@ function videoSize(file: File): Promise<{ width: number; height: number }> {
 export async function openSystemFile(file: File): Promise<void> {
   const app = useApp.getState();
   const kind = fileKind(file.name);
+  if (!file.size) return app.toast(EMPTY_FILE_MESSAGE, "error");
   switch (kind) {
     case "project": await app.openProjectBytes(new Uint8Array(await file.arrayBuffer())); return;
     case "psd": await (await import("./psdImport")).openPsdFile(file); return;

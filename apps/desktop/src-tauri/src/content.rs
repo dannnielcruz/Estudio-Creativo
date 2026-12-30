@@ -8,7 +8,7 @@
 use std::fs::File;
 use std::io::{self, Read, Write};
 
-use tauri::ipc::{InvokeBody, Request};
+use tauri::ipc::Request;
 use tauri::AppHandle;
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
@@ -43,7 +43,7 @@ fn safe_write(open_write: &dyn Fn() -> io::Result<File>, open_read: &dyn Fn() ->
     let before = read_all(open_read).unwrap_or_default();
     let Err(e) = put(open_write, open_read, bytes) else { return Ok(()) };
     if before.is_empty() {
-        return Err(format!("No se pudo guardar: {e}. Tu proyecto sigue en la app."));
+        return Err(format!("No se pudo guardar: {e}. El archivo nuevo puede haber quedado vacío: bórralo y vuelve a intentarlo. Tu trabajo sigue en la app."));
     }
     // Si no llegó a tocarse (sin permiso, por ejemplo), no hace falta reescribirlo.
     if read_all(open_read).is_ok_and(|now| now == before) || put(open_write, open_read, &before).is_ok() {
@@ -62,13 +62,13 @@ pub async fn content_write(app: AppHandle, request: Request<'_>) -> Result<(), S
     if url.scheme() != "content" {
         return Err("Dirección no válida.".into());
     }
-    let InvokeBody::Raw(bytes) = request.body() else { return Err("El cuerpo debe ser binario.".into()) };
+    let bytes = crate::ipc_body::take(&app, &request)?;
     let open = |write: bool| {
         let mut o = OpenOptions::new();
         o.read(!write).write(write).truncate(write);
         app.fs().open(FilePath::Url(url.clone()), o)
     };
-    safe_write(&|| open(true), &|| open(false), bytes)
+    safe_write(&|| open(true), &|| open(false), &bytes)
 }
 
 #[cfg(test)]

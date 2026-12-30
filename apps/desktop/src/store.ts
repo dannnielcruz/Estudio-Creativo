@@ -1,4 +1,4 @@
-import { APP_INTER } from "@estudio/document";
+import { APP_INTER, EMPTY_FILE_MESSAGE } from "@estudio/document";
 import { create } from "zustand";
 import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
@@ -381,6 +381,7 @@ export const useApp = create<AppState>((set, get) => {
     },
     async openFile(file) {
       try {
+        if (!file.size) return get().toast(EMPTY_FILE_MESSAGE, "error");
         if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
           await get().openProjectBytes(new Uint8Array(await file.arrayBuffer()));
         } else if (isRawFile(file)) {

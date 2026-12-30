@@ -1,4 +1,5 @@
 /** Puente con `src-tauri/src/publish/`. Los tokens nunca pasan por aquí de vuelta. */
+import { invokeBytes } from "../ipcBytes";
 import { create } from "zustand";
 import { runningInTauri } from "../platform";
 
@@ -28,7 +29,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown> | Uint8Array)
 export const api = {
   open: (url: string) => call<void>("publish_open", { url }),
   status: () => call<NetworkStatus[]>("publish_status"),
-  stage: (bytes: Uint8Array) => call<string>("publish_stage", bytes),
+  stage: (bytes: Uint8Array) => invokeBytes<string>("publish_stage", bytes),
   send: (network: NetworkId, post: string, content: PublishContent, notThere: boolean) => call<Outcome>("publish_send", { network, post, content, notThere }),
   facebookPages: (token: string) => call<{ id: string; name: string }[]>("publish_facebook_pages", { token }),
   facebookConnect: (token: string, page: string) => call<Connection>("publish_facebook_connect", { token, page }),

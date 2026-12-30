@@ -75,6 +75,7 @@ export * from "./groups";
 export * from "./channels";
 export * from "./pdfvector";
 export * from "./warp";
+export * from "./aware";
 export * from "./truetype";
 export * from "./subject";
 export * from "./reel";

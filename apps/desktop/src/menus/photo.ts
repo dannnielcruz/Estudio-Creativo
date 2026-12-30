@@ -1,3 +1,4 @@
+import { fillFromSurroundings } from "../patchOps";
 import { definePattern, fillWithPattern } from "../patterns";
 import { toggleQuickMask } from "../quickMask";
 import { FILTERS, clearGuides } from "@estudio/document";
@@ -90,6 +91,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Selección desde la capa (trazado, texto o forma)", run: () => { selectionFromLayer(); }, testid: "sel-from-layer", disabled: !lay },
       { label: "Seleccionar sujeto", run: () => { selectSubjectAuto(); }, testid: "sel-subject" },
       { label: "Seleccionar sujeto con IA", run: () => { void selectSubjectAi(); }, testid: "sel-subject-ai" },
+      { label: "Rellenar según el entorno", run: () => fillFromSurroundings(), testid: "sel-content-fill" },
       { label: "Refinar borde…", run: () => usePhotoDialog.getState().open("refineEdge"), testid: "sel-refine" },
     ] },
     { id: "edit", label: "Editar", icon: "pen", items: [

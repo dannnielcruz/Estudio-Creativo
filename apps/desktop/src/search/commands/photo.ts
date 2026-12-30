@@ -1,3 +1,4 @@
+import { fillFromSurroundings } from "../../patchOps";
 import { usePrefs } from "../../prefsStore";
 import { FILTERS } from "@estudio/document";
 import { toggleQuickMask } from "../../quickMask";
@@ -84,6 +85,8 @@ defineCommands(<Command[]>[
   { id: "seleccion.desde-capa", title: "Selección desde la capa o trazado", hint: "Convierte un trazado, texto o forma en selección", group: "Selección", ...base, keywords: "load selection from layer path to selection trazado a seleccion pluma texto forma transparencia cargar", run: () => { selectionFromLayer(); } },
   { id: "seleccion.sujeto", title: "Seleccionar sujeto", hint: "Detecta lo que no es fondo (sin IA)", group: "Selección", ...base, keywords: "select subject sujeto persona principal fondo automatico seleccion rapida quick selection aislar recortar", run: () => { selectSubjectAuto(); } },
   { id: "seleccion.sujeto-ia", title: "Seleccionar sujeto con IA", hint: "Usa tu IA conectada; sin ella, la selección local", group: "Selección", ...base, icon: "sparkle", keywords: "select subject ai ia inteligencia artificial sujeto persona objeto pelo recorte preciso", run: () => { void selectSubjectAi(); } },
+  { id: "seleccion.rellenar-entorno", title: "Rellenar según el entorno", hint: "Quita lo seleccionado sin IA", group: "Selección", ...base, keywords: "content aware fill relleno segun contenido tapar cable mancha sin ia local", run: () => fillFromSurroundings() },
+  { id: "seleccion.mover-contenido", title: "Mover según contenido", hint: "Arrastra la selección a otro sitio y se rellena el hueco", group: "Selección", ...base, keywords: "content aware move mover objeto recolocar cambiar de sitio desplazar persona", run: () => { const s = useApp.getState(); s.setOptions({ patchMode: "move" }); s.setTool("patch"); } },
   { id: "seleccion.refinar", title: "Refinar borde de la selección…", hint: "Suavizar, pluma, contraste y desplazar", group: "Selección", ...base, keywords: "refine edge select and mask refinar borde pelo suavizar contraste desplazar mejorar seleccion", run: pd("refineEdge") },
   { id: "seleccion.suavizar", title: "Suavizar bordes de la selección…", group: "Selección", ...base, keywords: "feather difuminar borde pluma bordes suaves", run: pd("selFeather") },
   { id: "edicion.copiar", title: "Copiar", group: "Edición", ...base, shortcut: "Ctrl/⌘ C", keywords: "copy", run: () => copySelection(false) },

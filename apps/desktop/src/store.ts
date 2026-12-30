@@ -45,6 +45,8 @@ export interface ToolOptions {
   /** Pincel de historial: paso del historial del que pinta. */
   historyStep: number;
   autoSelect: boolean; cropRatio: CropRatio;
+  /** Herramienta Parche: copiar otra zona sobre la selección, o mover la selección y rellenar el hueco. */
+  patchMode: "patch" | "move";
 }
 
 export interface ViewState { zoom: number; panX: number; panY: number; fitted: boolean; /** Giro de la vista en grados; no se guarda ni se exporta. */ rot?: number }
@@ -291,7 +293,7 @@ export const useApp = create<AppState>((set, get) => {
       marqueeShape: "rect", wandTolerance: 32, wandContiguous: true,
       bucketTolerance: 32, bucketGap: 0, gradientType: "linear",
       retouchSize: 40, retouchStrength: 50, dodgeMode: "dodge", spongeMode: "desaturate", quickSize: 30, historyStep: 0,
-      autoSelect: true, cropRatio: "free",
+      autoSelect: true, cropRatio: "free", patchMode: "patch",
     },
     wsUi: freshWsUi(), histLabels: [], histIndex: 0,
     recents: getRecents(), toasts: [], focusTextTick: 0, saveStatus: "saved", saveError: null, tabsTick: 0,

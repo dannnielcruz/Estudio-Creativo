@@ -27,7 +27,7 @@ import { bucketFill, eyedrop, magicErase, paintGradient, keepAlpha } from "../ph
 import { blockSmart } from "../smartOps";
 import { maskValueOf } from "../maskOps";
 import { beginRetouch, retouchTo, setCloneSource, cloneSource, type RetouchSession } from "../retouchOps";
-import { applyPatch, patchTarget } from "../patchOps";
+import { applyPatch, moveWithContent, patchTarget } from "../patchOps";
 import { patternSheet } from "../patterns";
 import { historyPast } from "../historyBrush";
 import { addPoint, cancelPolyLasso, closePolyLasso, dropLastPoint, usePolyLasso } from "../polyLasso";
@@ -797,7 +797,7 @@ export function CanvasView() {
     delete viewport.current?.dataset.lift;
     const st = useApp.getState();
     if (d.kind === "measure") return;
-    if (d.kind === "patch") { setPatchAt(null); if (Math.hypot(d.dx, d.dy) > 2) applyPatch(d.dx, d.dy); return; }
+    if (d.kind === "patch") { setPatchAt(null); if (Math.hypot(d.dx, d.dy) > 2) (useApp.getState().options.patchMode === "move" ? moveWithContent : applyPatch)(d.dx, d.dy); return; }
     if (d.kind === "guide") {
       const ext = d.axis === "x" ? st.doc!.width : st.doc!.height;
       if (d.raw < 0 || d.raw > ext) { st.preview((x) => removeGuide(x, d.id)); st.endPreview("Quitar guía"); }

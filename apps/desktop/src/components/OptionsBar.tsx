@@ -1,3 +1,4 @@
+import { fillFromSurroundings } from "../patchOps";
 import { useTouch } from "../touch/touchStore";
 import { allPatterns, definePattern, fillWithPattern, usePatterns } from "../patterns";
 import { NumberInput } from "./NumberInput";
@@ -200,6 +201,14 @@ function OptionsBarInner() {
             onDone={() => { if (selRect) useApp.getState().endPreview("Esquinas"); }} />
         )}
         {selRect && <span className="hint small">Edita la forma seleccionada</span>}
+      </>)}
+      {tool === "patch" && (<>
+        <span className="seg sm" role="radiogroup" aria-label="Modo del parche">
+          {([["patch", "Parche"], ["move", "Mover según contenido"]] as const).map(([v, l]) => (
+            <button key={v} type="button" role="radio" aria-checked={o.patchMode === v} className={o.patchMode === v ? "on" : ""} data-testid={`patch-mode-${v}`} onClick={() => setOptions({ patchMode: v })}>{l}</button>
+          ))}
+        </span>
+        <button className="btn sm" data-testid="content-fill" onClick={() => fillFromSurroundings()}>Rellenar según el entorno</button>
       </>)}
       {tool === "crop" && (
         <label className="opt">Proporción

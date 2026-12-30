@@ -12,7 +12,7 @@ const SWATCH: Record<AccentTheme, string[]> = {
 
 /** Apariencia: tema de acento de los modos, tinte tenue del modo, sonidos (apagados por defecto) y movimiento reducido. */
 export function AppearanceMenu() {
-  const { accent, tint, sounds, reduceMotion, glass, set } = useAppearance();
+  const { accent, tint, sounds, reduceMotion, set } = useAppearance();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -48,14 +48,6 @@ export function AppearanceMenu() {
         <button role="switch" aria-checked={reduceMotion} className="switch-row" data-testid="motion-toggle" onClick={() => set({ reduceMotion: !reduceMotion })}>
           <span><strong>Reducir movimiento</strong><small>Fundidos en lugar de desplazamientos y rebotes</small></span><i className="switch" aria-hidden />
         </button>
-        <h3>Cristal sobre el lienzo</h3>
-        <div className="accent-options" role="radiogroup" aria-label="Cristal sobre el lienzo" data-testid="glass-options">
-          {([["auto", "Automático", "Cristal; opaco si este equipo no mueve el lienzo con fluidez"], ["always", "Cristal", "Siempre translúcido"], ["opaque", "Opaco", "Barras y paneles sólidos"]] as const).map(([g, label, hint]) => (
-            <button key={g} role="radio" aria-checked={glass === g} className={"accent-opt" + (glass === g ? " on" : "")} data-testid={`glass-${g}`} onClick={() => set({ glass: g })}>
-              <strong>{label}</strong><small>{hint}</small>
-            </button>
-          ))}
-        </div>
         <h3>Interfaz</h3>
         <div className="accent-options" role="radiogroup" aria-label="Interfaz" data-testid="layout-options">
           {([["auto", "Automática", "Tablet con la pantalla; escritorio si conectas ratón (Samsung DeX)"], ["on", "Tablet", "Paneles a la vista y botones grandes"], ["off", "Escritorio", "Menús y paneles fijos, con teclado y ratón"]] as const).map(([m, label, hint]) => (

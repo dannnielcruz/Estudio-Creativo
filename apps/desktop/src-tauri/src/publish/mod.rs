@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::ipc::{InvokeBody, Request};
+use tauri::ipc::Request;
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
 
@@ -424,9 +424,8 @@ pub fn publish_status(s: State<'_, Publisher>) -> Vec<NetworkStatus> {
 
 /// Cuerpo binario = una imagen o un video. Devuelve el id con el que se referencia al publicar.
 #[tauri::command]
-pub fn publish_stage(s: State<'_, Publisher>, request: Request<'_>) -> Result<String, String> {
-    let InvokeBody::Raw(bytes) = request.body() else { return Err("El cuerpo debe ser binario.".into()) };
-    s.stage(bytes.clone())
+pub fn publish_stage(app: tauri::AppHandle, s: State<'_, Publisher>, request: Request<'_>) -> Result<String, String> {
+    s.stage(crate::ipc_body::take(&app, &request)?.into_owned())
 }
 
 #[tauri::command]

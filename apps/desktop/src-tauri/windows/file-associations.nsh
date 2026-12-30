@@ -50,6 +50,12 @@
   WriteRegStr SHCTX "Software\Classes\.avif\OpenWithProgids" "EstudioCreativo.avif" ""
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".avif" ""
   WriteRegStr SHCTX "Software\Estudio Creativo\Capabilities\FileAssociations" ".avif" "EstudioCreativo.avif"
+  WriteRegStr SHCTX "Software\Classes\EstudioCreativo.eps" "" "Gráfico EPS"
+  WriteRegStr SHCTX "Software\Classes\EstudioCreativo.eps\DefaultIcon" "" '"$INSTDIR\${MAINBINARYNAME}.exe",0'
+  WriteRegStr SHCTX "Software\Classes\EstudioCreativo.eps\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+  WriteRegStr SHCTX "Software\Classes\.eps\OpenWithProgids" "EstudioCreativo.eps" ""
+  WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".eps" ""
+  WriteRegStr SHCTX "Software\Estudio Creativo\Capabilities\FileAssociations" ".eps" "EstudioCreativo.eps"
   WriteRegStr SHCTX "Software\Classes\EstudioCreativo.svg" "" "Gráfico SVG"
   WriteRegStr SHCTX "Software\Classes\EstudioCreativo.svg\DefaultIcon" "" '"$INSTDIR\${MAINBINARYNAME}.exe",0'
   WriteRegStr SHCTX "Software\Classes\EstudioCreativo.svg\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
@@ -207,6 +213,8 @@
   DeleteRegKey SHCTX "Software\Classes\EstudioCreativo.bmp"
   DeleteRegValue SHCTX "Software\Classes\.avif\OpenWithProgids" "EstudioCreativo.avif"
   DeleteRegKey SHCTX "Software\Classes\EstudioCreativo.avif"
+  DeleteRegValue SHCTX "Software\Classes\.eps\OpenWithProgids" "EstudioCreativo.eps"
+  DeleteRegKey SHCTX "Software\Classes\EstudioCreativo.eps"
   DeleteRegValue SHCTX "Software\Classes\.svg\OpenWithProgids" "EstudioCreativo.svg"
   DeleteRegKey SHCTX "Software\Classes\EstudioCreativo.svg"
   DeleteRegValue SHCTX "Software\Classes\.cr2\OpenWithProgids" "EstudioCreativo.raw"

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { uid } from "@estudio/document";
 import { buildProjectFile } from "./project";
 import { useApp } from "./store";
-import { fileName, isContentUri, saveFile } from "./platform";
+import { fileName, isContentUri, saveFile, writeContentUri } from "./platform";
 import { withTask } from "./busy";
 import {
   desktopFiles, joinPath, projectRead, projectStat, projectWrite, sameStat, splitPath,
@@ -108,10 +108,8 @@ const PENDING = "estudio.escritura";
  */
 async function writeContent(uri: string, bytes: Uint8Array, name: string): Promise<{ status: "ok"; stat: Stat }> {
   await useApp.getState().flush();
-  const { invoke } = await import("@tauri-apps/api/core");
   localStorage.setItem(PENDING, name);
-  try { await invoke("content_write", bytes, { headers: { "x-uri": encodeURIComponent(uri) } }); }
-  catch (e) { throw new Error(typeof e === "string" ? e : (e as Error).message, { cause: e }); }
+  try { await writeContentUri(uri, bytes); }
   finally { localStorage.removeItem(PENDING); }
   return { status: "ok", stat: { mtime: 0, size: bytes.length } };
 }

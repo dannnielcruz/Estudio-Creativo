@@ -65,14 +65,11 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Recientes vivos:** cada reciente guarda `modes` (`recentModes.ts`; metadatos locales, no el .estudio) y al pasar el cursor recorre esos modos con su color.
 - Con `prefers-reduced-motion` no hay rebote, latido ni giro.
 
-## Cristal de la capa funcional sobre la obra
+## Material de la capa funcional (el lienzo va en su caja)
 
-- **Token único** (`material.css`, `--mat-base` en `tokens.css`): barra superior, barra de menús, menús, barra de opciones, herramientas, paneles y barra de estado. Fondo, lienzo, tarjetas y diálogos siguen mates.
-- **La obra pasa por debajo** en Foto y Vector: el visor no cambia de tamaño (ajuste, coordenadas, reglas y zoom iguales); solo se deja de recortar el dibujo. En Vector el `<canvas>` cubre la ventana.
-- **Legibilidad:** opacidad 0.82 en claro y 0.88 en oscuro (menús 0.92 / 0.94); `contrast.mjs` comprueba texto AA con negro, blanco y colores saturados debajo.
-- **Menús:** la barra superior y la de menús pintan su cristal en `::before`; con `backdrop-filter` en la barra, sus menús no verían el lienzo.
-- **Reducir transparencia** (`:root[data-transparency="reduced"]`): superficies opacas y la obra vuelve a su recuadro. Lo activan `prefers-reduced-transparency` (Windows), la preferencia de macOS (`a11y.rs`, porque WebKit no tiene la media query) y Apariencia → «Cristal sobre el lienzo: Opaco».
-- **Fluidez** (`chrome/glassPerf.ts`): en «Automático», tras 2 s de movimiento del lienzo, si el cuadro mediano supera 22 ms (45 por segundo) pasa a opaco al terminar el gesto, lo recuerda en ese equipo y no vuelve solo. «Cristal» lo mantiene siempre. El desenfoque es de 12 px: con 20 px mover el lienzo costaba bastante más.
+- **Decisión vigente (2026-12-29):** el lienzo queda recortado en su propia caja redondeada. Barra superior, pestañas, menús, barra de opciones, herramientas y paneles van fuera de ella y nunca encima. Sin transparencia sobre el lienzo (`e2e/recorte.spec.ts`). La barra de estado va dentro de la caja y es sólida.
+- **Material** (`material.css`, `--mat-base` en `tokens.css`): solo sobre el fondo. Lo que flota sobre el lienzo (barra de estado, menús desplegables, barras de Dibujo, barra de contexto y de teclas) es opaco.
+- **Reducir transparencia** del sistema (`prefers-reduced-transparency`, y en macOS `a11y.rs`): superficies opacas.
 
 ## Forma: píldora y radios concéntricos
 

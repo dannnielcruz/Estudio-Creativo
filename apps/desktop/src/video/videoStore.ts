@@ -1,7 +1,8 @@
+import { useTextPreview } from "../textPreview";
 import { create } from "zustand";
 import {
-  angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
-  addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, getVideo, newMediaClip, newTitleClip,
+  patchStyled, angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
+  addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, nestClips, openSequence, closeSequence, unnestClip, getVideo, newMediaClip, newTitleClip,
   editClip, freezeFrame, setClipReverse, setClipCurve, type TimeCurve, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
@@ -21,11 +22,15 @@ interface VideoUi {
   exportOpen: boolean;
   /** Guía de zonas seguras sobre la vista previa (id de formato social); "" = sin guía. No se exporta. */
   guides: string;
+  /** Clip para el que se espera que se pulse un punto a seguir en la vista previa. */
+  trackPick: string | null;
+  /** Avance del análisis de seguimiento (0..1) o null. */
+  tracking: number | null;
   set(p: Partial<Omit<VideoUi, "set">>): void;
 }
 
 export const useVideo = create<VideoUi>((set) => ({
-  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "",
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null,
   set: (p) => set(p),
 }));
 
@@ -166,8 +171,11 @@ export const endPatch = (label: string) => { app().endPreview(label); setTimeout
 
 export function patchTitle(id: string, patch: Partial<TitleStyle>, live = false) {
   const f = findClip(video(), id); if (!f?.clip.title) return;
-  const title = { ...f.clip.title, ...patch };
-  patchClip(id, { title, name: patch.text !== undefined ? (title.text.split("\n")[0].slice(0, 28) || "Título") : f.clip.name }, live, "Editar título");
+  const title = patchStyled<TitleStyle>(f.clip.title, patch);
+  // El nombre sigue al texto solo mientras nadie lo haya cambiado a mano.
+  const auto = (text: string) => text.split("\n")[0].slice(0, 28) || "Título";
+  const follows = patch.text !== undefined && (f.clip.name === auto(f.clip.title.text) || f.clip.name === "Título");
+  patchClip(id, { title, name: follows ? auto(title.text) : f.clip.name }, live, "Editar título");
 }
 
 export function addTitle(style: Partial<TitleStyle> = {}, over: Partial<VClip> = {}, text = "Tu título") {
@@ -244,9 +252,38 @@ export function setSpeedCurve(id: string, curve: TimeCurve | null, live = false)
 export function setSpeed(id: string, speed: number) { edit("Velocidad del clip", (v) => setClipSpeed(v, id, speed)); }
 export function setFps(fps: number) { edit("Cambiar fotogramas por segundo", (v) => ({ ...v, fps })); }
 
+// Al probar una tipografía se repinta el fotograma.
+useTextPreview.subscribe(() => { if (!player.playing) player.refresh(); });
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__video = { useVideo, player, edit };
 
 // ---------- Estabilización ----------
+// ---------- Secuencias anidadas ----------
+
+export function nestSelected() {
+  const r = nestClips(video(), sel());
+  if (!r.clipId) return void app().toast("Selecciona al menos un clip de video o un título para agruparlo en una secuencia.", "info");
+  edit("Agrupar en secuencia", () => r.video);
+  select([r.clipId]);
+}
+export function openClipSequence(clipId: string) {
+  const id = findClip(video(), clipId)?.clip.sequenceId; if (!id) return;
+  player.pause(); select([]);
+  edit("Abrir secuencia", (v) => openSequence(v, id));
+  setTimeout(() => void player.seek(0), 0);
+}
+export function leaveSequence() {
+  player.pause(); select([]);
+  edit("Cerrar secuencia", closeSequence);
+  setTimeout(() => void player.seek(0), 0);
+}
+export function unnestSelected() {
+  const id = sel()[0]; if (!id) return;
+  const r = unnestClip(video(), id);
+  if (!r.ids.length) return;
+  edit("Deshacer secuencia", () => r.video);
+  select(r.ids);
+}
+
 export const stabState = { running: null as null | { clipId: string; abort: AbortController } };
 
 /** Analiza el clip y le pone estabilización (se puede deshacer). `onProgress` 0..1. */

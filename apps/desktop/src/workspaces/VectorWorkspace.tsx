@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { VectorToolbar } from "../components/VectorToolbar";
 import { VectorOptions } from "../components/VectorOptions";
 import { VectorCanvas } from "../components/VectorCanvas";
+import { GeneratorSection } from "../components/GeneratorSection";
 import { VectorSymbols } from "../components/VectorSymbols";
+import { VectorEnvelope, VectorLivePaint } from "../components/VectorAdvanced";
 import { VectorAppearance, VectorArtboards, VectorEffects, VectorLayers, VectorText, VectorTransform } from "../components/VectorPanels";
 import { HistoryPanel } from "../components/Panels";
 import { useApp } from "../store";
@@ -26,6 +28,9 @@ export function VectorWorkspace() {
           <VectorLayers />
           <VectorText />
           <VectorAppearance />
+          <GeneratorSection />
+          <VectorEnvelope />
+          <VectorLivePaint />
           <VectorEffects />
           <VectorTransform />
           <VectorArtboards />

@@ -1,15 +1,23 @@
 import { setFont } from "../canvasFont";
 import {
-  applyMotionFx, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer,
+  applyMotionFx, generatorFrame, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer, isRich,
 } from "@estudio/document";
 import { trimSubpaths } from "@estudio/document";
-import { createCanvas, fontString, layerBounds, renderLayers, textMetrics } from "../render";
+import { createCanvas, fontString, layerBounds, paintSegments, renderLayers, textMetrics, textRows } from "../render";
 
 /** Con `reveal` < 1 dibuja solo las primeras letras, conservando la posición del texto completo. */
 function drawRevealText(ctx: CanvasRenderingContext2D, l: TextLayer, reveal: number) {
   const m = textMetrics(l);
   const total = m.lines.reduce((s, x) => s + x.length, 0) + Math.max(0, m.lines.length - 1);
   let left = Math.floor(reveal * total + 1e-6);
+  if (isRich(l)) {
+    ctx.textBaseline = "alphabetic";
+    for (const row of textRows(l)) {
+      paintSegments(ctx, row.segments, l.x + row.x, l.y + row.baseline, { left });
+      left -= row.segments.reduce((n, s) => n + s.text.length, 0) + 1;
+    }
+    return;
+  }
   setFont(ctx, fontString(l)); ctx.fillStyle = l.color; ctx.textBaseline = "top"; ctx.textAlign = "left";
   m.lines.forEach((t, i) => {
     const n = Math.max(0, Math.min(t.length, left)); left -= t.length + 1;
@@ -62,7 +70,8 @@ function drawParticles(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: La
 function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, anim?: LayerAnim, t = 0) {
   ctx.save();
   ctx.transform(...r.matrix);
-  const sl = styledLayer(l, r);
+  let sl = styledLayer(l, r);
+  if (sl.kind === "path" && sl.generator) sl = { ...sl, subpaths: generatorFrame(sl, t) };
   if (anim?.particles) { drawParticles(ctx, doc, sl, anim, t); ctx.restore(); return; }
   if (sl.kind === "path" && r.trim && (r.trim.start > 0 || r.trim.end < 1)) {
     // el recorte afecta al trazo: el relleno se dibuja entero y el trazo recortado va encima

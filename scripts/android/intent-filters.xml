@@ -13,6 +13,7 @@
     <data android:mimeType="image/gif" />
     <data android:mimeType="image/bmp" />
     <data android:mimeType="image/avif" />
+    <data android:mimeType="application/postscript" />
     <data android:mimeType="image/svg+xml" />
     <data android:mimeType="image/x-adobe-dng" />
     <data android:mimeType="image/x-canon-cr2" />
@@ -78,6 +79,14 @@
     <data android:pathPattern=".*\\..*\\.PSD" />
     <data android:pathPattern=".*\\..*\\..*\\.PSD" />
     <data android:pathPattern=".*\\..*\\..*\\..*\\.PSD" />
+    <data android:pathPattern=".*\\.eps" />
+    <data android:pathPattern=".*\\..*\\.eps" />
+    <data android:pathPattern=".*\\..*\\..*\\.eps" />
+    <data android:pathPattern=".*\\..*\\..*\\..*\\.eps" />
+    <data android:pathPattern=".*\\.EPS" />
+    <data android:pathPattern=".*\\..*\\.EPS" />
+    <data android:pathPattern=".*\\..*\\..*\\.EPS" />
+    <data android:pathPattern=".*\\..*\\..*\\..*\\.EPS" />
     <data android:pathPattern=".*\\.cr2" />
     <data android:pathPattern=".*\\..*\\.cr2" />
     <data android:pathPattern=".*\\..*\\..*\\.cr2" />

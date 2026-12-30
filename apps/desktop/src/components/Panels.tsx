@@ -1,16 +1,22 @@
+import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
+import { textColorTarget, useTextColorTarget } from "../textColor";
+import { useTextEdit } from "../textOps";
+import { StyledTextarea } from "./StyledTextarea";
 import { xferDragEnd } from "../multiwin/xfer";
 import { FxOverlays } from "./FxOverlays";
 import { NumberInput } from "./NumberInput";
 import { bounceRow } from "../chrome/bounce";
 import { FontSelect } from "./FontSelect";
-import { endTextPatch, keepTextFocus, patchText, useShownText } from "../textOps";
+import { endTextPatch, keepTextFocus, patchText, previewTextFont, useShownText } from "../textOps";
 import { getBitmap, onBitmapLoaded, textMetrics } from "../render";
 import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater } from "@estudio/document";
+import { BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle, type TextRun } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
+import { useReveal } from "../chrome/reveal";
+import { emptyNameToast, LayerName, useRename } from "../chrome/rename";
 import { deleteLayers, duplicateLayers, reorderLayers } from "../commands/layerCommands";
 import { groupSelectedLayers, patchGroup, ungroupSelectedLayers } from "../groupOps";
 import { Icon } from "./Icon";
@@ -142,9 +148,12 @@ export function LayersPanel() {
   const { doc, activeLayerId, setActive, patchLayer, setBlend, addPaintLayer, deleteActive, moveActive, commit } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const [gsel, setGsel] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const renaming = useRename((st) => st.id);
   const sel = useApp((st) => selectedLayerIds(st).join(","));
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
+  const picked = useApp((st) => st.layerSel);
+  const folded = doc?.groups?.filter((g) => g.collapsed).map((g) => g.id).join(",");
+  useReveal(flip, activeLayerId, picked, folded);
   if (!doc) return null;
   const active = doc.layers.find((l) => l.id === activeLayerId);
   const list = [...doc.layers].reverse();
@@ -224,7 +233,7 @@ export function LayersPanel() {
           </label>
         </div>
       )}
-      <ul className="layers" ref={flip}>
+      <ul className="layers" ref={flip} data-layer-list>
         {list.length === 0 && <li className="empty">Sin capas. Usa el pincel, el texto o las formas, o importa una imagen.</li>}
         {rows.map((r) => {
           if (r.type === "group") {
@@ -240,18 +249,14 @@ export function LayersPanel() {
                   <Icon name={g.visible ? "eye" : "eyeOff"} size={16} />
                 </button>
                 <span className="kind group"><Icon name="group" size={14} /></span>
-                {renaming === r.id
-                  ? <input className="lname-edit" autoFocus defaultValue={g.name} data-testid="group-rename" onClick={(e) => e.stopPropagation()}
-                      onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== g.name) patchGroup(r.id, { name: v }, "Renombrar grupo"); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
-                  : <span className="lname" data-testid="group-name" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(r.id); }}>{g.name}</span>}
+                <LayerName id={r.id} name={g.name} testId="group-name" inputTestId="group-rename" onRename={(v) => patchGroup(r.id, { name: v }, "Renombrar grupo")} />
                 {(g.opacity < 1 || g.blendMode !== "normal") && <span className="tag" title="El grupo tiene opacidad o mezcla propias">{Math.round(g.opacity * 100)}%</span>}
               </li>
             );
           }
           const l = r.l;
           return (
-          <li key={l.id} data-flip={l.id} className={(selIds.includes(l.id) ? "on " : "") + (dragId === l.id ? "dragging " : "") + (r.indent ? "in-group" : "")} draggable
+          <li key={l.id} data-flip={l.id} data-reveal={l.id} className={(selIds.includes(l.id) ? "on " : "") + (dragId === l.id ? "dragging " : "") + (r.indent ? "in-group" : "")} draggable={renaming !== l.id}
             onDragStart={() => setDragId(l.id)} onDragEnd={(e) => void xferDragEnd(e, selIds.includes(l.id) ? selIds : [l.id])} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(l, copyOnDrop(e))} onClick={(e) => clickLayer(e, l)}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar capa" : "Mostrar capa"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
@@ -259,11 +264,7 @@ export function LayersPanel() {
             {drawing && l.kind === "raster" && !l.adjustsBelow
               ? <LayerThumb l={l} />
               : <span className={"kind " + l.kind}>{l.kind === "raster" ? "▦" : l.kind === "text" ? "T" : "◆"}</span>}
-            {renaming === l.id
-              ? <input className="lname-edit" autoFocus defaultValue={l.name} data-testid="layer-rename" onClick={(e) => e.stopPropagation()}
-                  onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== l.name) patchLayer(l.id, { name: v }, "Renombrar capa"); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); setRenaming(null); } }} />
-              : <span className="lname" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(l.id); }}>{l.name}</span>}
+            <LayerName id={l.id} name={l.name} onRename={(v) => patchLayer(l.id, { name: v }, "Renombrar capa")} />
             {l.kind === "raster" && l.adjustments && <span className="tag" title="Tiene ajustes de Revelado">Revelado</span>}
             {l.clip && <span className="tag" title="Recortada a la capa inferior">Recorte</span>}
             {l.alphaLock && <span className="tag" title="Píxeles transparentes bloqueados">Alfa</span>}
@@ -288,6 +289,9 @@ export function LayersPanel() {
 export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const patchLayer = useApp((st) => st.patchLayer);
   const shown = useShownText(l)!;
+  const picked = useTextColorTarget(l.id);
+  const paint = (c: string, label: string, live?: boolean) => { const t = textColorTarget(l.id); if (t) t.set(c, live); else patch({ color: c }, label, live); };
+  const paintEnd = () => { const t = textColorTarget(l.id); if (t) t.end(); else endTextPatch(l.id, "Color de texto"); };
   const patch = (p: Partial<typeof l>, label: string, live?: boolean) => patchText(l.id, p, label, live);
   const focusTextTick = useApp((st) => st.focusTextTick);
   const allLayers = useApp((st) => st.doc?.layers);
@@ -301,16 +305,26 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
   const num = (label: string, key: string, v: number, min = -99999) => (
     <label className="opt">{label}<NumberInput min={min} value={Math.round(v)} onValue={(n) => patch({ [key]: n } as any, "Editar capa")} /></label>
   );
+  const [panelSel, setPanelSel] = useState<Caret>(null);
+  const canvasSel = useTextEdit((st) => (st.id === l.id ? st.sel : null));
+  const caret: Caret = canvasSel ?? (panelSel && { start: Math.min(panelSel.start, l.text.length), end: Math.min(panelSel.end, l.text.length) });
+  const sel = caret ?? { start: 0, end: 0 };
+  // Con `patch`, usar el panel no cierra la escritura en el lienzo. Fuera de ella, antes se guarda lo escrito en el cuadro.
+  const typo = (p: Partial<typeof l>, label: string) => { if (useTextEdit.getState().id !== l.id) useApp.getState().endPreview("Editar texto"); patch(p, label); };
+  const setRuns = (runs: TextRun[] | undefined) => typo({ runs } as Partial<typeof l>, "Formato de párrafo");
+  const whole = (p: TextPatch) => typo(p as Partial<typeof l>, "Tipografía");
+  const restyle = (style: TextRunStyle) => typo({ runs: styleRange(l, sel.start, sel.end, style) } as Partial<typeof l>, "Estilo de texto");
   return (<>
-        <textarea ref={ta} rows={3} value={l.text} onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onBlur={() => useApp.getState().endPreview("Editar texto")} aria-label="Texto" />
+        <StyledTextarea ref={ta} rows={3} value={l} onSel={setPanelSel} targetId={l.id} aria-label="Texto" onChange={(e) => patchLayer(l.id, { text: e.target.value }, "Editar texto", true)} onLeave={() => useApp.getState().endPreview("Editar texto")}
+          onRuns={(runs, live) => { if (!live) useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto", live); }} onRunsEnd={() => useApp.getState().endPreview("Estilo de texto")} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
-        <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" /></label>
+        <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>
         <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
           {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patch({ boxWidth: n } as Partial<typeof l>, "Ancho del cuadro")} /></label> : null}</div>
         <div className="grid2">{num("Tamaño", "fontSize", shown.fontSize, 4)}
-          <div className="opt">Color<ColorControl label="Color del texto" value={shown.color} onChange={(c) => patch({ color: c }, "Color de texto", true)} onCommit={() => endTextPatch(l.id, "Color de texto")} /></div></div>
-        <BrandDots current={shown.color} onPick={(c) => patch({ color: c }, "Color de marca")} />
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={l.align === a ? "on" : ""} onClick={() => patch({ align: a }, "Alinear texto")}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+          <div className="opt">Color<ColorControl label="Color del texto" value={picked?.color ?? shown.color} onChange={(c) => paint(c, "Color de texto", true)} onCommit={paintEnd} /></div></div>
+        <BrandDots current={picked?.color ?? shown.color} onPick={(c) => paint(c, "Color de marca")} />
+        <div className="seg sm" {...keepCaret}>{(["left", "center", "right"] as const).map((a) => <button key={a} className={paragraphValue(l, caret).align === a && paragraphValue(l, caret).justify === "none" ? "on" : ""} onClick={() => applyParagraph(l, caret, { align: a, justify: "none" }, setRuns, whole)}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
         <div className="grid2">
           <label className="opt">Interlineado<NumberInput step={0.1} min={0.5} max={10} data-testid="text-lh" value={l.lineHeight ?? 1.2} onValue={(n) => patch({ lineHeight: n } as Partial<typeof l>, "Interlineado")} /></label>
           <label className="opt">Espaciado<NumberInput step={1} min={-50} max={500} data-testid="text-ls" value={shown.letterSpacing ?? 0} onValue={(n) => patch({ letterSpacing: n } as Partial<typeof l>, "Espaciado de letras")} /></label>
@@ -324,9 +338,10 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
           </select>
         </label>
         {l.pathId && <label className="opt">Inicio en el trazado (%)<NumberInput step={1} min={0} max={100} data-testid="text-path-offset" value={l.pathOffset ?? 0} onValue={(n) => patch({ pathOffset: n } as Partial<typeof l>, "Inicio del texto en el trazado")} /></label>}
+        <TypographyPanel value={l} sel={sel} caret={caret} onRuns={setRuns} box={!!l.boxWidth && !l.pathId} antialias onRange={restyle} onWhole={whole} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <div className="row"><button className={"chip" + (shown.underline ? " on" : "")} data-testid="text-ul" aria-pressed={!!shown.underline} onClick={() => patch({ underline: !shown.underline } as Partial<typeof l>, "Subrayado")}><u>S</u></button>
-          <button className={"chip" + (shown.bold ? " on" : "")} onClick={() => patch({ bold: !shown.bold }, "Negrita")}><b>N</b></button>
+          <button className={"chip" + (shown.bold ? " on" : "")} onClick={() => patch({ bold: !shown.bold, weight: undefined }, "Negrita")}><b>N</b></button>
           <button className={"chip" + (shown.italic ? " on" : "")} onClick={() => patch({ italic: !shown.italic }, "Cursiva")}><i>K</i></button></div>
         </div>
       </>);
@@ -343,9 +358,15 @@ export function PropertiesPanel() {
   );
   return (<>
     <Section title="Propiedades">
-      <input className="layer-name" value={l.name} onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)} onBlur={() => useApp.getState().endPreview("Renombrar capa")} aria-label="Nombre de la capa" />
+      <input className="layer-name" key={l.id} value={l.name} onFocus={(e) => { e.currentTarget.dataset.was = l.name; }}
+        onChange={(e) => patchLayer(l.id, { name: e.target.value }, "Renombrar capa", true)}
+        onBlur={(e) => {
+          const was = e.currentTarget.dataset.was ?? "";
+          if (!l.name.trim() && was) { patchLayer(l.id, { name: was }, "Renombrar capa", true); emptyNameToast(was); }
+          useApp.getState().endPreview("Renombrar capa");
+        }} aria-label="Nombre de la capa" />
       <div className="grid2">{num("X", "x", l.x)}{num("Y", "y", l.y)}</div>
-      {l.kind === "text" && <TextControls l={l} />}
+      {l.kind === "text" && <TextControls key={`texto-${l.id}`} l={l} />}
       {l.kind === "shape" && (<>
         <div className="grid2">{num("Ancho", "width", l.width)}{num("Alto", "height", l.height)}</div>
         {l.shape !== "line" && <div className="opt">Relleno<ColorControl label="Relleno" value={l.fill ?? "#000000"} onChange={(c) => patchLayer(l.id, { fill: c }, "Relleno", true)} onCommit={() => useApp.getState().endPreview("Relleno")} /></div>}

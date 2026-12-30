@@ -1,8 +1,11 @@
 import { uid } from "./ids";
+import { gridPoint, regularGrid, resampleGrid } from "./meshgrid";
+import type { Pt } from "./path";
 import { updateLayer, addLayer } from "./document";
 import { booleanRegions, regionToSubpaths, type BooleanOp } from "./boolean";
-import { boundsOf, cloneSubpaths, ellipsePath, linePath, polygonPath, rectPath, starPath, transformSubpaths, type Box, type Matrix } from "./path";
-import type { Artboard, Gradient, Layer, Paint, PathLayer, Pattern, PatternKind, StudioDocument, Subpath } from "./types";
+import { transformEnvelope } from "./envelope";
+import { boundsOf, multiply, cloneSubpaths, ellipsePath, linePath, polygonPath, rectPath, starPath, transformSubpaths, type Box, type Matrix } from "./path";
+import type { Artboard, Gradient, Layer, MeshPaint, Paint, PathLayer, Pattern, PatternKind, StudioDocument, Subpath } from "./types";
 
 export type VectorShape = "rect" | "ellipse" | "polygon" | "star" | "line";
 export const SHAPE_NAMES: Record<VectorShape, string> = { rect: "Rectángulo", ellipse: "Elipse", polygon: "Polígono", star: "Estrella", line: "Línea" };
@@ -78,7 +81,8 @@ export function transformLayers(doc: StudioDocument, ids: string[], m: Matrix): 
       const abs = transformSubpaths(l.subpaths, [1, 0, 0, 1, l.x, l.y]);
       const t = transformSubpaths(abs, m);
       const b = boundsOf(t);
-      return { ...l, x: b.x, y: b.y, subpaths: transformSubpaths(t, [1, 0, 0, 1, -b.x, -b.y]), strokeWidth: l.strokeWidth * (det || 1) };
+      const local = multiply([1, 0, 0, 1, -b.x, -b.y], multiply(m, [1, 0, 0, 1, l.x, l.y]));
+      return { ...l, x: b.x, y: b.y, subpaths: transformSubpaths(t, [1, 0, 0, 1, -b.x, -b.y]), strokeWidth: l.strokeWidth * (det || 1), ...(l.envelope ? { envelope: transformEnvelope(l.envelope, local) } : {}) };
     }
     if (l.kind === "raster") return { ...l, x: a * l.x + e, y: d * l.y + f, width: l.width * Math.abs(a), height: l.height * Math.abs(d) };
     if (l.kind === "shape") return { ...l, x: a * l.x + e, y: d * l.y + f, width: l.width * a, height: l.height * d };
@@ -233,13 +237,15 @@ export function setSubpaths(doc: StudioDocument, id: string, subpaths: Subpath[]
 
 // ---------- Rellenos / degradados ----------
 
-export const isGradient = (p: Paint | null | undefined): p is Gradient => !!p && typeof p === "object" && p.type !== "pattern";
+export const isGradient = (p: Paint | null | undefined): p is Gradient => !!p && typeof p === "object" && p.type !== "pattern" && p.type !== "mesh";
+export const isMesh = (p: Paint | null | undefined): p is MeshPaint => !!p && typeof p === "object" && p.type === "mesh";
 export const isPattern = (p: Paint | null | undefined): p is Pattern => !!p && typeof p === "object" && p.type === "pattern";
 
 /** Color sólido que representa un relleno donde no se puede dibujar tal cual (Lottie, CSS...): el color, el del medio del degradado o el del motivo. */
 export function paintFallbackColor(p: Paint): string {
   if (typeof p === "string") return p;
   if (isPattern(p)) return p.fg;
+  if (isMesh(p)) return meshColorAt(p, 0.5, 0.5);
   return p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000";
 }
 
@@ -306,6 +312,42 @@ export function gradientGeometry(g: Gradient, box: Box): { x1: number; y1: numbe
   const a = (g.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
   const half = ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2 || 1) * k;
   return { x1: cx - dx * half, y1: cy - dy * half, x2: cx + dx * half, y2: cy + dy * half };
+}
+
+// ---------- Mallas de degradado ----------
+
+export function defaultMesh(base = "#6d5efc", cols = 2, rows = 2): MeshPaint {
+  const colors = regularGrid(cols, rows).map((p) => (Math.abs(p.x - 0.5) < 0.26 && Math.abs(p.y - 0.5) < 0.26 ? "#ff6bb5" : base));
+  return { type: "mesh", cols, rows, colors, points: regularGrid(cols, rows) };
+}
+
+/** Color de la malla en la celda (i, j) con posición local (a, b) de 0..1: mezcla bilineal de las 4 esquinas. */
+export function meshCellColor(m: MeshPaint, i: number, j: number, a: number, b: number): [number, number, number, number] {
+  const corner = (x: number, y: number) => { const { color, alpha } = colorAlpha(m.colors[y * (m.cols + 1) + x]); return [...(hexRgb(color) ?? [0, 0, 0]), alpha]; };
+  const tl = corner(i, j), tr = corner(i + 1, j), bl = corner(i, j + 1), br = corner(i + 1, j + 1);
+  return tl.map((v, k) => (v + (tr[k] - v) * a) * (1 - b) + (bl[k] + (br[k] - bl[k]) * a) * b) as [number, number, number, number];
+}
+const rgbaHex = ([r, g, b, a]: number[]) => withStopAlpha(`#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`, a);
+export function meshColorAt(m: MeshPaint, u: number, v: number): string {
+  const i = Math.min(m.cols - 1, Math.floor(u * m.cols)), j = Math.min(m.rows - 1, Math.floor(v * m.rows));
+  return rgbaHex(meshCellColor(m, i, j, u * m.cols - i, v * m.rows - j));
+}
+
+/** La malla troceada en cuadriláteros de color liso (coordenadas 0..1), para dibujar y exportar. */
+export function meshQuads(m: MeshPaint, steps = 12): { pts: Pt[]; rgba: [number, number, number, number] }[] {
+  const out: { pts: Pt[]; rgba: [number, number, number, number] }[] = [];
+  for (let j = 0; j < m.rows; j++) for (let i = 0; i < m.cols; i++) {
+    const at = (a: number, b: number) => gridPoint(m.points, m.cols, m.rows, (i + a / steps) / m.cols, (j + b / steps) / m.rows);
+    for (let b = 0; b < steps; b++) for (let a = 0; a < steps; a++) {
+      out.push({ pts: [at(a, b), at(a + 1, b), at(a + 1, b + 1), at(a, b + 1)], rgba: meshCellColor(m, i, j, (a + 0.5) / steps, (b + 0.5) / steps) });
+    }
+  }
+  return out;
+}
+
+/** Cambia las divisiones conservando forma y colores. */
+export function resizeMesh(m: MeshPaint, cols: number, rows: number): MeshPaint {
+  return { type: "mesh", cols, rows, points: resampleGrid(m.points, m.cols, m.rows, cols, rows), colors: regularGrid(cols, rows).map((p) => meshColorAt(m, p.x, p.y)) };
 }
 
 // ---------- Mesas de trabajo ----------

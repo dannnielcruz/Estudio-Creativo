@@ -108,7 +108,11 @@ function lottieStroke(p: Paint | null, w: number, cap: string, join: string, das
 const groupTransform = () => ({ ty: "tr", p: staticProp([0, 0]), a: staticProp([0, 0]), s: staticProp([100, 100]), r: staticProp(0), o: staticProp(100), sk: staticProp(0), sa: staticProp(0) });
 
 /** Exporta la composición a Lottie (JSON). Devuelve también avisos sobre lo que no se pudo representar. */
-export function exportLottie(doc: StudioDocument, comp: Composition): LottieResult {
+export interface LottieImage { src: string; x: number; y: number; width: number; height: number }
+/** `rasterText` dibuja una capa de texto sola: Lottie solo admite un estilo por texto. */
+export interface LottieOptions { rasterText?(layer: TextLayer): LottieImage | null }
+
+export function exportLottie(doc: StudioDocument, comp: Composition, opts: LottieOptions = {}): LottieResult {
   const warnings: string[] = [];
   const warn = (s: string) => { if (!warnings.includes(s)) warnings.push(s); };
   if (comp.anims["@camera"]) warn("La cámara 2.5D no se exporta a Lottie.");
@@ -133,6 +137,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
       origin = { x: tl.align === "center" ? tl.x + w / 2 : tl.align === "right" ? tl.x + w : tl.x, y: tl.y + tl.fontSize * 0.86 };
     }
     if (activeOverlays(l).length) warn(`“${l.name}”: las superposiciones de color y degradado no se exportan a Lottie.`);
+    if (l.kind === "path" && l.generator?.speed) warn(`“${l.name}”: la forma generativa se exporta quieta a Lottie.`);
     if (l.repeater) warn(`“${l.name}”: el repetidor no se exporta a Lottie (sale una sola copia).`);
     if (a && EFFECT_PROPS.some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: los efectos animados (desenfoque, sombra, brillo, tinte, ruido, ondas y degradado) no se exportan a Lottie.`);
     if (a && [...WIGGLE_PROPS, ...TRIM_PROPS].some((p) => a.tracks[p]?.length || a.values[p] !== undefined)) warn(`“${l.name}”: la oscilación y el recorte de trazo no se exportan a Lottie.`);
@@ -186,6 +191,7 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
     const colorTrack = a?.tracks.color; const colorStatic = typeof a?.values.color === "string" && a.values.color ? (a.values.color as string) : undefined;
     const hasColor = !!(colorTrack?.length || colorStatic);
     const override: any = hasColor ? { tracks: [], fn: () => 0, colorTrack, staticColor: colorStatic } : null;
+    let image: LottieImage | null = null;
 
     if (l.kind === "raster") {
       const asset = l.assetId ? doc.assets[l.assetId] : null;
@@ -202,6 +208,17 @@ export function exportLottie(doc: StudioDocument, comp: Composition): LottieResu
         if (l.adjustments) warn(`“${l.name}”: los ajustes de Revelado no se incluyen en Lottie.`);
         if (hasColor) warn(`“${l.name}”: el color animado no aplica a imágenes.`);
       }
+    } else if (l.kind === "text" && (l as TextLayer).runs?.length && (image = opts.rasterText?.(l as TextLayer) ?? null)) {
+      const id = `txt_${l.id}`;
+      assets.push({ id, w: Math.round(image.width), h: Math.round(image.height), u: "", p: image.src, e: 1 });
+      lay.ty = 2; lay.refId = id;
+      origin = { x: image.x, y: image.y };
+      lay.ks.a = tracksOf(a, "anchorX", "anchorY").length
+        ? { a: 1, k: bakedKeys(0, comp.duration, fps, (t) => [r4(ax(t) - origin.x), r4(ay(t) - origin.y), 0]) }
+        : staticProp([r4(ax(0) - origin.x), r4(ay(0) - origin.y), 0]);
+      warn(`“${l.name}”: tiene estilos en parte del texto; sale como imagen para conservarlos (no será texto editable).`);
+      if (a?.tracks.reveal?.length) warn(`“${l.name}”: la animación “máquina de escribir” no se exporta a Lottie (se verá el texto completo).`);
+      if (hasColor) warn(`“${l.name}”: el color animado no aplica a un texto exportado como imagen.`);
     } else if (l.kind === "text") {
       const tl = l as TextLayer;
       if (tl.runs?.length) warn(`“${l.name}”: los estilos por tramo no se exportan a Lottie (sale con el estilo de la capa).`);

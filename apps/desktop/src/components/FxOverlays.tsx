@@ -43,7 +43,7 @@ export function FxOverlays({ l }: { l: Layer }) {
             <label className="opt">Opacidad<input type="range" min={0} max={100} value={pct} aria-label={`Opacidad de ${name}`} onChange={(e) => set(o.id, { opacity: +e.target.value / 100 }, true)} onPointerUp={end} onKeyUp={end} /><span className="val">{pct}%</span></label>
             {typeof o.paint === "string"
               ? <div className="opt">Color<ColorControl label={`Color de ${name}`} value={colorAlpha(o.paint).color} onChange={(c) => set(o.id, { paint: c }, true)} onCommit={end} /></div>
-              : <PaintEditor bare label={name} paint={o.paint} onDone={end} onChange={(p, live) => { if (p && (typeof p === "string" || p.type !== "pattern")) set(o.id, { paint: p }, live); }} />}
+              : <PaintEditor bare label={name} paint={o.paint} onDone={end} onChange={(p, live) => { if (p && (typeof p === "string" || (p.type !== "pattern" && p.type !== "mesh"))) set(o.id, { paint: p }, live); }} />}
           </div>
         );
       })}

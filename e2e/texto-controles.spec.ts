@@ -50,7 +50,7 @@ async function write(page: Page, press: (x: number, y: number) => Promise<void>)
 
 async function pickFont(page: Page, trigger: string, name: string, press: "click" | "tap") {
   await page.getByTestId(trigger)[press]();
-  await page.locator(`.font-pop [data-font="${name}"]`)[press]();
+  await page.locator(`.font-pop [data-font="${name}"]`).first()[press]();
 }
 
 for (const engine of ["Chromium", "WebKit (imitado)"]) {
@@ -139,3 +139,47 @@ test.describe("con el dedo en la tablet", () => {
     expect(errors).toEqual([]);
   });
 });
+
+/** Huella del lienzo, para saber si lo pintado cambió. */
+const painted = (page: Page) =>
+  page
+    .locator(".viewport canvas")
+    .first()
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+const history = (page: Page) => st(page, (s) => `${s.histIndex}/${s.histLabels.length}`);
+
+for (const mode of ["escribiendo", "con la capa elegida", "solo unas letras"] as const) {
+  test(`al recorrer la lista, el texto muestra la fuente bajo el puntero sin aplicarla (${mode})`, async ({ page }) => {
+    const errors = await boot(page);
+    await write(page, (x, y) => page.mouse.click(x, y));
+    if (mode === "con la capa elegida") {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("t");
+    }
+    if (mode === "solo unas letras") await input(page).evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 3));
+    const before = await layer(page);
+    const doc0 = await st(page, (s) => JSON.stringify(s.doc.layers));
+    const h0 = await history(page);
+    await page.waitForTimeout(200);
+    const img0 = await painted(page);
+    await page.getByTestId("opt-font").click();
+    await page.locator('.font-pop [data-font="Courier New"]').first().hover();
+    await expect.poll(() => painted(page)).not.toBe(img0);
+    expect(await st(page, (s) => JSON.stringify(s.doc.layers))).toBe(doc0);
+    expect(await history(page)).toBe(h0);
+    // Fuera de la lista vuelve la original; Esc también la quita.
+    await page.mouse.move(5, 5);
+    await expect.poll(() => painted(page)).toBe(img0);
+    await page.locator('.font-pop [data-font="Georgia"]').first().hover();
+    await page.locator(".font-trigger").first().click();
+    await expect(page.locator(".font-pop")).toHaveCount(0);
+    expect(await layer(page)).toEqual(before);
+    expect(await st(page, (s) => JSON.stringify(s.doc.layers))).toBe(doc0);
+    // Elegir sí la aplica.
+    await pickFont(page, "opt-font", "Courier New", "click");
+    const after = (await layer(page))!;
+    if (mode === "solo unas letras") expect(after.runs).toMatchObject([{ start: 0, end: 3 }]);
+    else expect(after.font).toContain("Courier New");
+    expect(errors).toEqual([]);
+  });
+}

@@ -25,6 +25,16 @@ function browserDownload(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/**
+ * Android: escribe sobre una dirección `content://` con `content.rs`, que relee lo escrito y, si no está
+ * completo, restaura lo que hubiera. Solo termina sin error si el archivo quedó entero.
+ */
+export async function writeContentUri(uri: string, bytes: Uint8Array): Promise<void> {
+  const { invokeBytes } = await import("./ipcBytes");
+  try { await invokeBytes("content_write", bytes, { "x-uri": encodeURIComponent(uri) }); }
+  catch (e) { throw new Error(typeof e === "string" ? e : (e as Error).message, { cause: e }); }
+}
+
 export async function saveFile(opts: {
   blob: Blob; defaultName: string; filterName: string; extensions: string[];
 }): Promise<boolean> {
@@ -42,7 +52,10 @@ async function writeOne(opts: {
       filters: [{ name: opts.filterName, extensions: opts.extensions }],
     });
     if (!path) return false;
-    await writeFile(path, new Uint8Array(await opts.blob.arrayBuffer()));
+    const bytes = new Uint8Array(await opts.blob.arrayBuffer());
+    // En la tablet, `writeFile` recorta antes de tener los datos y no comprueba nada.
+    if (isContentUri(path)) await writeContentUri(path, bytes);
+    else await writeFile(path, bytes);
     return true;
   }
   browserDownload(opts.blob, opts.defaultName);

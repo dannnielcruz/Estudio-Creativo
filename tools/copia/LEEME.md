@@ -25,6 +25,12 @@ Solo lee y escribe dentro de `--folder`, no abre puertos y el navegador interno 
 3. La clave privada vive en memoria (llavero del núcleo). Si la máquina se reinicia, se crea otra y hay que repetir los
    pasos 1 y 2.
 
+**Si la máquina bloquea el llavero del núcleo** (por ejemplo, un contenedor que responde «Operation not permitted»), la
+clave se guarda sin cifrar en `<carpeta de copias>/.firma/semilla-estudio-copia` (carpeta 700, archivo 600), se
+conserva entre reinicios y `project_signing_key` lo avisa. No copies, envíes ni respaldes `.firma`: quien tenga ese
+archivo puede firmar propuestas como este agente. Si se filtra, bórralo, quita la clave en la app y confía en la nueva.
+Si los permisos quedan más abiertos, o hay un enlace simbólico, no se usa.
+
 ## Lo que no hace
 
 Subtítulos automáticos, voz, IA de imagen, nube, publicación y exportación final: se hacen en la app. La vista previa

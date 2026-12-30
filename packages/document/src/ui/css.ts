@@ -1,3 +1,6 @@
+import { charCss, uiTypography } from "./textruns";
+import type { CharTypography } from "../typography";
+import { textToHtml } from "./textruns";
 import { shapePoints } from "./shape";
 import { fmt } from "../path";
 import { isGradient, paintFallbackColor } from "../vector";
@@ -14,7 +17,7 @@ const ALIGN = { start: "flex-start", center: "center", end: "flex-end" } as cons
 
 export function paintCss(p: Paint | null): string | null {
   if (!p) return null;
-  if (typeof p !== "string" && p.type === "pattern") return paintFallbackColor(p);
+  if (typeof p !== "string" && (p.type === "pattern" || p.type === "mesh")) return paintFallbackColor(p);
   if (!isGradient(p)) return p;
   // CSS no tiene "largo del degradado": el tamaño se traduce moviendo las paradas (el lineal crece desde el centro).
   const k = p.scale ?? 1, at = (o: number) => (p.type === "linear" ? 0.5 + (o - 0.5) * k : p.type === "radial" ? o * k : o);
@@ -90,9 +93,21 @@ export function cssDecls(l: LNode, parent: LNode | null): CssDecl[] {
     d.push(["font-family", n.fontFamily], ["font-size", px(n.fontSize)], ["font-weight", String(n.fontWeight)]);
     d.push(["line-height", fmt(Math.round(n.lineHeight * 100) / 100)]);
     if (n.letterSpacing) d.push(["letter-spacing", px(n.letterSpacing)]);
-    if (n.textAlign !== "left") d.push(["text-align", n.textAlign]);
+    if (n.justify && n.justify !== "none") {
+      d.push(["text-align", "justify"]);
+      const last = n.justify === "all" ? "justify" : n.textAlign;
+      if (last !== "left") d.push(["text-align-last", last]);
+    } else if (n.textAlign !== "left") d.push(["text-align", n.textAlign]);
+    const { weight: _w, ...chars } = uiTypography(n) as CharTypography;
+    for (const decl of charCss(chars)) d.push(decl);
+    const deco = [n.underline && "underline", n.strike && "line-through"].filter(Boolean).join(" ");
+    if (deco) d.push(["text-decoration", deco]);
+    if (n.indentFirst) d.push(["text-indent", px(n.indentFirst)]);
+    if (n.indentLeft) d.push(["padding-left", px(n.indentLeft)]);
+    if (n.indentRight) d.push(["padding-right", px(n.indentRight)]);
+    if (n.hyphenate) d.push(["hyphens", "auto"]);
     const c = paintCss(n.fill); if (c && !isGradient(n.fill)) d.push(["color", c]);
-    d.push(["margin", "0"]);
+    d.push(["margin", n.spaceBefore || n.spaceAfter ? `${px(n.spaceBefore ?? 0)} 0 ${px(n.spaceAfter ?? 0)}` : "0"]);
   } else {
     const bg = paintCss(n.fill); if (bg) d.push([isGradient(n.fill) ? "background" : "background-color", bg]);
     if (n.type === "image") d.push(["object-fit", n.fit === "fill" ? "fill" : n.fit]);
@@ -134,7 +149,7 @@ export function frameToCode(root: LNode): { html: string; css: string } {
     const n = l.node; if (!n.visible) return;
     const c = cls(n); const pad = "  ".repeat(depth);
     rules.push(`.${c} {\n${cssText(cssDecls(l, parent), "  ")}\n}`);
-    if (n.type === "text") { lines.push(`${pad}<p class="${c}">${esc(n.text).replace(/\n/g, "<br>")}</p>`); return; }
+    if (n.type === "text") { lines.push(`${pad}<p class="${c}">${textToHtml(n)}</p>`); return; }
     if (n.type === "image") { lines.push(`${pad}<img class="${c}" src="${n.assetId ? `assets/${slug(n.name)}.png` : ""}" alt="${esc(n.name)}">`); return; }
     const kids = l.children.filter((k) => k.node.visible);
     if (!kids.length) { lines.push(`${pad}<div class="${c}"></div>`); return; }

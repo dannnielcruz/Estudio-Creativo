@@ -1,3 +1,5 @@
+import { useReveal } from "../chrome/reveal";
+import { LayerName } from "../chrome/rename";
 import { ModBar } from "../touch/ModBar";
 import { useSidewaysWheel } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
@@ -55,6 +57,7 @@ export function MotionTimeline() {
   const comp = compOf(doc)!;
   const scrollRef = useRef<HTMLDivElement>(null);
   useSidewaysWheel(scrollRef);
+  useReveal(scrollRef, activeId, useApp((s) => s.layerSel), view);
   useTimelineTouch(scrollRef, (ratio, ax) => {
     const el = scrollRef.current; const m = useMotion.getState(); const next = Math.min(600, Math.max(20, m.pps * ratio));
     const t = el ? (el.scrollLeft + ax) / m.pps : 0; m.setPps(next);
@@ -148,12 +151,12 @@ export function MotionTimeline() {
     const inT = a?.inT ?? 0, outT = a?.outT ?? comp.duration;
     const parent = a?.parentId ? doc.layers.find((x) => x.id === a.parentId) : null;
     rows.push(
-      <div key={l.id} className={"mt-row layer" + (isActive ? " active" : "")} style={{ height: rowH }}>
+      <div key={l.id} data-reveal={l.id} className={"mt-row layer" + (isActive ? " active" : "")} style={{ height: rowH }}>
         <div className="mt-label" onClick={() => setActive(l.id)}>
           <button className={"mt-twirl" + (open ? " open" : "")} aria-label={open ? "Plegar" : "Desplegar"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); mo().toggleExpanded(l.id); }}><Icon name="chevron" size={13} /></button>
           <button className="mt-eye" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); useApp.getState().patchLayer(l.id, { visible: !l.visible }, "Visibilidad"); }}><Icon name={l.visible ? "eye" : "eyeOff"} size={14} /></button>
           <span className={"mt-kind " + l.kind} aria-hidden="true" />
-          <span className="mt-name">{l.name}</span>
+          <LayerName className="mt-name" id={l.id} name={l.name} onRename={(v) => useApp.getState().patchLayer(l.id, { name: v }, "Renombrar capa")} />
           {parent && <span className="mt-parent" title={`Principal: ${parent.name}`}>↳ {parent.name}</span>}
         </div>
         <div className="mt-track" style={{ width: trackW }}>
@@ -214,7 +217,7 @@ export function MotionTimeline() {
         </div>
       </div>
       {view === "graph" ? <MotionGraph doc={doc} comp={comp} /> : (
-        <div className="mt-scroll" ref={scrollRef}>
+        <div className="mt-scroll" ref={scrollRef} data-layer-list>
           <div className="mt-inner" style={{ width: LABEL_W + trackW + 48 }}>
             <div className="mt-row ruler-row" style={{ height: 24 }}>
               <div className="mt-label head"><span>Capas</span><span className="hint small" style={{ margin: 0 }}>{doc.layers.length}</span></div>

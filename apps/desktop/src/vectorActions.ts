@@ -1,18 +1,18 @@
 import { fontForLayer, pdfTextLayout } from "./pdfFonts";
 import { type TextLayer,
-  alignLayers, blendLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, placeImportedLayers,
+  alignLayers, blendLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, parseEps, epsSource, encodeEps, placeImportedLayers,
   removeNodes, rotationAbout, scaleAbout, shapeToPath, ungroupLayers, unionBox, boxOfLayer, uid, encodePdfVector, pdfPages,
   type AlignMode, type BooleanOp, type Box, type DistributeMode, type Layer, type StudioDocument, type Subpath,
   OP_NAMES, artboardBounds, createSymbol, deleteSymbol, detachSymbolInstance, getSymbol, insertInstance, instanceLayers, instanceOf, redefineSymbol, renameSymbol,
 } from "@estudio/document";
 import { useApp } from "./store";
-import { createCanvas, ensureAssets, layerBounds, renderDocument } from "./render";
+import { createCanvas, ensureAssets, layerBounds, renderDocument , measureRun } from "./render";
 import { deflate } from "./printOps";
 import { useVector, type NodeRef } from "./vectorStore";
 import { saveFile } from "./platform";
 
 export const selectIds = (ids: string[]) => {
-  useVector.getState().setSel(ids);
+  useVector.getState().setSel([...ids]); // copia: volver a elegir lo mismo también cuenta (chrome/reveal.ts)
   useApp.setState({ activeLayerId: ids.at(-1) ?? null });
 };
 
@@ -261,6 +261,33 @@ export function dropLayer(dragId: string, targetId: string, copy: boolean) {
   selectIds([made ?? dragId]);
 }
 
+// ---------- EPS ----------
+
+export async function importEpsFile(file: File, o: { asNew?: boolean } = {}) {
+  const app = useApp.getState();
+  try {
+    const imp = parseEps(epsSource(new Uint8Array(await file.arrayBuffer())));
+    if (!imp.layers.length) return app.toast("El EPS no tiene formas que se puedan editar.", "error");
+    if (!app.doc || o.asNew) app.newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: Math.max(16, imp.width), height: Math.max(16, imp.height), background: null }, "vector");
+    const st = useApp.getState();
+    const ab = st.doc!.artboards.find((a) => a.id === useVector.getState().artboardId) ?? st.doc!.artboards[0];
+    const layers = imp.layers.map((l) => ({ ...l, x: l.x + (ab?.x ?? 0), y: l.y + (ab?.y ?? 0) }));
+    st.commit("Importar EPS", (d) => ({ ...d, layers: [...d.layers, ...layers], updatedAt: Date.now() }));
+    selectIds(layers.map((l) => l.id));
+    app.toast(`EPS importado: ${layers.length} objeto${layers.length === 1 ? "" : "s"}` + (imp.skipped.length ? ` (aviso: ${imp.skipped.join(", ")})` : ""));
+  } catch (e) { app.toast((e as Error).message || "No se pudo importar el EPS.", "error"); }
+}
+
+export async function exportEpsFile(artboardId?: string) {
+  const app = useApp.getState();
+  if (!app.doc) return;
+  try {
+    const { text, notes } = encodeEps(app.doc, artboardId);
+    if (await saveFile({ blob: new Blob([text], { type: "application/postscript" }), defaultName: `${app.doc.name}.eps`, filterName: "EPS", extensions: ["eps"] }))
+      app.toast("Exportado como EPS" + (notes.length ? ` (aviso: ${notes.join("; ")})` : ""));
+  } catch { app.toast("No se pudo exportar el EPS.", "error"); }
+}
+
 // ---------- SVG ----------
 
 export async function importSvgFile(file: File, o: { asNew?: boolean } = {}) {
@@ -288,7 +315,7 @@ export async function exportSvgFile(artboardId?: string) {
   if (!app.doc) return;
   try {
     const ab = artboardId ? app.doc.artboards.find((a) => a.id === artboardId) : undefined;
-    const svg = exportSvg(app.doc, { artboardId });
+    const svg = exportSvg(app.doc, { artboardId, measure: measureRun });
     const name = ab && app.doc.artboards.length > 1 ? `${app.doc.name} - ${ab.name}` : app.doc.name;
     if (await saveFile({ blob: new Blob([svg], { type: "image/svg+xml" }), defaultName: `${name}.svg`, filterName: "SVG", extensions: ["svg"] })) app.toast("Exportado como SVG");
   } catch { app.toast("No se pudo exportar el SVG.", "error"); }

@@ -1,4 +1,6 @@
 import { xferDragEnd } from "../multiwin/xfer";
+import { NOT_PER_LETTER, textColorTarget, toastOnce, useTextColorTarget } from "../textColor";
+import { holdTextFocus } from "../textFocus";
 import { useTouch } from "../touch/touchStore";
 import { canPinPanels } from "../touch/PanelPin";
 import { NumberInput } from "./NumberInput";
@@ -7,12 +9,15 @@ import { bounceRow } from "../chrome/bounce";
 import { copyOnDrop } from "../dragMods";
 import { useRef, useState } from "react";
 import {
-  addArtboard, colorAlpha, withStopAlpha, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
+  addArtboard, isMesh, defaultMesh, colorAlpha, withStopAlpha, defaultGradient, defaultPattern, PATTERN_KINDS, isGradient, setPathStyle, updateArtboard, removeArtboard,
   updateLayer, type Gradient, type Pattern, type PatternKind, type Paint, type PathLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useFlip } from "../chrome/flip";
+import { useReveal } from "../chrome/reveal";
+import { LayerName, useRename } from "../chrome/rename";
 import { useVector } from "../vectorStore";
+import { MeshEditor } from "./VectorAdvanced";
 import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
 import { Icon } from "./Icon";
@@ -29,6 +34,8 @@ export function VectorLayers() {
   const sel = useVector((s) => s.sel);
   const flip = useFlip<HTMLUListElement>([doc?.layers.map((l) => l.id).join(",")]);
   const dragId = useRef<string | null>(null);
+  useReveal(flip, sel.at(-1), sel);
+  const renaming = useRename((s) => s.id);
   if (!doc) return null;
   const list = [...doc.layers].reverse();
   const click = (e: React.MouseEvent, id: string) => {
@@ -51,17 +58,17 @@ export function VectorLayers() {
       <button className="icon-btn sm" disabled={!has} onClick={() => duplicateSelection()} title="Duplicar (Ctrl/⌘+J)"><Icon name="copy" size={15} /></button>
       <button className="icon-btn sm" disabled={!has} onClick={deleteSelection} title="Eliminar"><Icon name="trash" size={15} /></button>
     </>}>
-      <ul className="layers" data-testid="vector-layers" ref={flip}>
+      <ul className="layers" data-testid="vector-layers" ref={flip} data-layer-list>
         {list.length === 0 && <li className="empty">Aún no hay objetos. Dibuja con la pluma (P) o con una forma (U), o importa un SVG.</li>}
         {list.map((l) => (
-          <li key={l.id} data-flip={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable
+          <li key={l.id} data-flip={l.id} data-reveal={l.id} className={sel.includes(l.id) ? "on" : ""} onClick={(e) => click(e, l.id)} draggable={renaming !== l.id}
             onDragStart={() => { dragId.current = l.id; }} onDragEnd={(e) => void xferDragEnd(e, sel.includes(l.id) ? sel : [l.id])} onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { const from = dragId.current; dragId.current = null; if (from) { dropLayer(from, l.id, copyOnDrop(e)); bounceRow(from); } }}>
             <button className="icon-btn sm" title={l.visible ? "Ocultar" : "Mostrar"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }, l.visible ? "Ocultar" : "Mostrar"); }}>
               <Icon name={l.visible ? "eye" : "eyeOff"} size={16} />
             </button>
             <span className={"kind " + l.kind}>{KIND_GLYPH[l.kind]}</span>
-            <span className="lname">{l.name}</span>
+            <LayerName id={l.id} name={l.name} onRename={(v) => patchLayer(l.id, { name: v }, "Renombrar capa")} />
             {l.kind === "path" && l.symbol ? <span className="tag" title="Instancia de un símbolo">símbolo</span> : l.groupId && <span className="tag" title="Forma parte de un grupo">grupo</span>}
             <button className={"icon-btn sm" + (l.locked ? " lit" : "")} title={l.locked ? "Desbloquear" : "Bloquear"} onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }, "Bloquear"); }}>
               <Icon name="lock" size={14} />
@@ -80,15 +87,17 @@ const DASHES: { id: string; label: string; v: number[] }[] = [
 ];
 const dashMode = (d: number[]) => (!d.length ? "solid" : d[0] < 0.1 ? "dot" : "dash");
 
-export function PaintEditor({ label, paint, onChange, onDone, allowGradient = true, bare = false }: {
+export function PaintEditor({ label, paint, onChange, onDone, allowGradient = true, bare = false, allowMesh = false }: {
   label: string; paint: Paint | null; onChange(p: Paint | null, live: boolean): void; onDone(): void; allowGradient?: boolean;
   /** Sin la cabecera para elegir el tipo de relleno (quien lo usa ya lo decidió). */
   bare?: boolean;
+  /** Malla de degradado (solo el relleno de Vector). */
+  allowMesh?: boolean;
 }) {
   // El tamaño del degradado se edita en la tablet (táctil o DeX); en Mac y Windows solo se respeta.
   const tablet = useTouch((s) => canPinPanels(s.isTouch));
   const pat = paint && typeof paint !== "string" && paint.type === "pattern" ? paint : null;
-  const mode = paint === null ? "none" : pat ? "pattern" : isGradient(paint) ? "gradient" : "solid";
+  const mode = paint === null ? "none" : pat ? "pattern" : isMesh(paint) ? "mesh" : isGradient(paint) ? "gradient" : "solid";
   const g = isGradient(paint) ? paint : null;
   const setP = (patch: Partial<Pattern>, live = true) => onChange({ ...(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color)), ...patch }, live);
   const setG = (patch: Partial<Gradient>, live = true) => onChange({ ...(g ?? defaultGradient()), ...patch }, live);
@@ -102,6 +111,7 @@ export function PaintEditor({ label, paint, onChange, onDone, allowGradient = tr
             <button className={mode === "solid" ? "on" : ""} onClick={() => onChange(typeof paint === "string" ? paint : g ? colorAlpha(g.stops[0].color).color : "#6d5efc", false)}>Sólido</button>
             {allowGradient && <button className={mode === "gradient" ? "on" : ""} onClick={() => onChange(g ?? defaultGradient(typeof paint === "string" ? paint : undefined), false)} data-gradient>Degradado</button>}
             {allowGradient && <button className={mode === "pattern" ? "on" : ""} onClick={() => onChange(pat ?? defaultPattern("dots", typeof paint === "string" ? paint : g?.stops[0].color), false)} data-pattern>Motivo</button>}
+            {allowMesh && <button className={mode === "mesh" ? "on" : ""} onClick={() => onChange(isMesh(paint) ? paint : defaultMesh(typeof paint === "string" ? paint : g?.stops[0].color), false)} data-mesh>Malla</button>}
           </div>
         </div>
       )}
@@ -111,6 +121,7 @@ export function PaintEditor({ label, paint, onChange, onDone, allowGradient = tr
           <BrandDots current={paint as string} onPick={(c) => { onChange(c, false); }} />
         </>
       )}
+      {isMesh(paint) && <MeshEditor mesh={paint} onChange={onChange} onDone={onDone} />}
       {pat && (
         <div className="grad" data-testid="pattern-editor">
           <div className="grad-bar" style={{ background: pat.bg ?? "transparent", backgroundImage: `repeating-linear-gradient(${pat.angle + 45}deg, ${pat.fg} 0 3px, transparent 3px 8px)` }} />
@@ -219,14 +230,22 @@ export function VectorAppearance() {
   const ids = targets.map((l) => l.id);
   const cur = main ?? { fill: v.style.fill, stroke: v.style.stroke, strokeWidth: v.style.strokeWidth, dash: [] as number[], cap: "butt", join: "miter", miterLimit: 4, fillRule: "nonzero", opacity: 1 } as Partial<PathLayer> & Pick<PathLayer, "fill" | "stroke" | "strokeWidth" | "dash" | "cap" | "join" | "miterLimit" | "fillRule" | "opacity">;
 
+  const picked = useTextColorTarget();
   const apply = (patch: Partial<PathLayer>, label: string, live: boolean) => {
+    // Con letras seleccionadas solo cambian ellas: color sólido; lo demás se avisa y no toca el texto.
+    const t = textColorTarget();
+    if (t) {
+      if ("fill" in patch && typeof patch.fill === "string") { t.set(patch.fill, live); if (!live) t.end(); }
+      else toastOnce(NOT_PER_LETTER);
+      return;
+    }
     if ("fill" in patch) v.setStyle({ fill: patch.fill ?? null });
     if ("stroke" in patch) v.setStyle({ stroke: patch.stroke ?? null });
     if ("strokeWidth" in patch) v.setStyle({ strokeWidth: patch.strokeWidth ?? 0 });
     if (!ids.length) return;
     if (live) preview((d) => setPathStyle(d, ids, patch)); else commit(label, (d) => setPathStyle(d, ids, patch));
   };
-  const done = (label: string) => () => { if (ids.length) endPreview(label); };
+  const done = (label: string) => () => { const t = textColorTarget(); if (t) t.end(); else if (ids.length) endPreview(label); };
   // La opacidad vale para cualquier objeto seleccionado (trazados, formas y texto).
   const allSel = doc ? selectedLayers(doc, v.sel) : [];
   const opNow = allSel.length ? allSel[allSel.length - 1].opacity : cur.opacity;
@@ -234,8 +253,10 @@ export function VectorAppearance() {
   if (!doc) return null;
   return (
     <Section title={allSel.length ? "Apariencia" : "Estilo de objetos nuevos"}>
-      <PaintEditor label="Relleno" paint={cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
-      <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
+      <div style={{ display: "contents" }} data-text-style onMouseDown={holdTextFocus}>
+        <PaintEditor label="Relleno" allowMesh paint={picked?.color ?? cur.fill} onChange={(p, live) => apply({ fill: p }, "Relleno", live)} onDone={done("Relleno")} />
+        <PaintEditor label="Borde" paint={cur.stroke} onChange={(p, live) => apply({ stroke: p, strokeWidth: p && !cur.strokeWidth ? 3 : cur.strokeWidth }, "Borde", live)} onDone={done("Borde")} />
+      </div>
       {cur.stroke && (
         <>
           <label className="opt">Grosor<input type="range" min={0} max={60} step={0.5} value={cur.strokeWidth} onChange={(e) => apply({ strokeWidth: +e.target.value }, "Grosor", true)} onPointerUp={done("Grosor")} /><b>{cur.strokeWidth}px</b></label>
@@ -296,7 +317,7 @@ export function VectorText() {
   const doc = useApp((s) => s.doc); const sel = useVector((s) => s.sel);
   const l = sel.length === 1 ? doc?.layers.find((x) => x.id === sel[0]) : undefined;
   if (!l || l.kind !== "text") return null;
-  return <Section title="Texto"><TextControls l={l} /></Section>;
+  return <Section title="Texto"><TextControls key={l.id} l={l} /></Section>;
 }
 
 export function VectorTransform() {

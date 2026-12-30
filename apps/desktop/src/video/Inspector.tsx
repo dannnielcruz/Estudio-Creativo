@@ -1,4 +1,8 @@
-import { APP_INTER, SYSTEM_INTER } from "@estudio/document";
+import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "../components/TypographyPanel";
+import { StyledTextarea } from "../components/StyledTextarea";
+import { FontSelect } from "../components/FontSelect";
+import { previewText } from "../textPreview";
+import { APP_INTER, SYSTEM_INTER, styleRange, type TextRun } from "@estudio/document";
 import { useEffect, useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import { fxChains } from "./audioFx";
@@ -12,13 +16,14 @@ import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
 import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo } from "./videoStore";
+import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
+import { cancelTracking, followPoint } from "./trackStore";
 import { ColorControl } from "../color";
+import { textColorTarget, useTextColorTarget } from "../textColor";
 import { BeatSection, CaptionSection, MotionSection, ZoomSection } from "./ReelPanels";
 import { TRANSITIONS } from "./transitions";
 
 const FONTS = [APP_INTER, SYSTEM_INTER, "Georgia, serif", "'Courier New', monospace", "Impact, sans-serif", "'Trebuchet MS', sans-serif", "'Times New Roman', serif"];
-const nameOf = (f: string) => f.split(",")[0].replace(/'/g, "");
 
 /** Control animable: cronómetro activa la animación; el rombo agrega/quita un fotograma en el cabezal. */
 function AnimSlider({ clip, k, label, min, max, step = 1, digits = 0, reset, scale = 1 }: { clip: VClip; k: ClipProp; label: string; min: number; max: number; step?: number; digits?: number; reset: number; scale?: number }) {
@@ -294,6 +299,46 @@ function StabilizeSection({ clip }: { clip: VClip }) {
   );
 }
 
+/** Seguir un punto del video y pegarle un título o una imagen. */
+function TrackSection({ clip }: { clip: VClip }) {
+  const doc = useApp((s) => s.doc)!;
+  const pick = useVideo((s) => s.trackPick), busy = useVideo((s) => s.tracking);
+  const [target, setTarget] = useState("");
+  const v = getVideo(doc);
+  const others = v.tracks.filter((t) => t.kind === "video" && !t.clips.some((c) => c.id === clip.id)).flatMap((t) => t.clips)
+    .filter((c) => c.start < clip.start + clip.duration && clip.start < c.start + c.duration);
+  const chosen = others.some((c) => c.id === target) ? target : others[0]?.id ?? "";
+  return (
+    <Section title="Seguimiento" defaultOpen={false}>
+      {busy !== null ? (
+        <>
+          <div className="vid-progress" data-testid="track-progress" aria-label="Siguiendo"><div style={{ width: `${Math.round(busy * 100)}%` }} /><span>Siguiendo {Math.round(busy * 100)} %</span></div>
+          <button className="btn sm" onClick={cancelTracking}>Cancelar</button>
+        </>
+      ) : (
+        <button className={`btn sm${pick === clip.id ? " active" : ""}`} data-testid="track-start" onClick={() => useVideo.getState().set({ trackPick: pick === clip.id ? null : clip.id })}>
+          {pick === clip.id ? "Cancelar" : clip.tracker ? "Elegir otro punto" : "Elegir punto a seguir"}
+        </button>
+      )}
+      {clip.tracker && busy === null && (
+        <>
+          {others.length ? (
+            <>
+              <label className="opt-line"><span>Que lo siga</span>
+                <select data-testid="track-target" value={chosen} onChange={(e) => setTarget(e.target.value)}>
+                  {others.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select></label>
+              <button className="btn sm" data-testid="track-apply" onClick={() => followPoint(clip.id, chosen)}>Pegar al punto</button>
+            </>
+          ) : <span className="hint small">Pon un título o una imagen en otra pista, a la vez que este clip, para pegarlo al punto.</span>}
+          <button className="link" onClick={() => patchClip(clip.id, { tracker: undefined }, false, "Quitar seguimiento")}>Quitar seguimiento</button>
+        </>
+      )}
+      <span className="hint small">Lleva el cabezal a un fotograma donde se vea bien y pulsa una esquina o un detalle marcado. No sigue giros ni cambios grandes de tamaño.</span>
+    </Section>
+  );
+}
+
 /** Medidor de nivel de pico del clip (solo vive mientras suena). */
 function LevelMeter({ id }: { id: string }) {
   const [lvl, setLvl] = useState(0);
@@ -336,20 +381,30 @@ function AudioFxControls({ clip }: { clip: VClip }) {
 
 function TitleSection({ clip }: { clip: VClip }) {
   const t = clip.title!;
+  const picked = useTextColorTarget(clip.id);
+  const [panelSel, setPanelSel] = useState<Caret>(null);
+  const caret: Caret = panelSel && { start: Math.min(panelSel.start, t.text.length), end: Math.min(panelSel.end, t.text.length) };
+  const sel = caret ?? { start: 0, end: 0 };
+  const setRuns = (runs: TextRun[] | undefined) => { endPatch("Editar título"); patchTitle(clip.id, { runs }); };
+  const whole = (patch: TextPatch) => patchTitle(clip.id, patch);
   return (
     <Section title="Título">
-      <textarea className="vid-text" rows={3} value={t.text} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onBlur={() => endPatch("Editar título")} />
-      <label className="opt-line"><span>Tipografía</span>
-        <select value={t.fontFamily} onChange={(e) => patchTitle(clip.id, { fontFamily: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{nameOf(f)}</option>)}</select></label>
+      <StyledTextarea className="vid-text" rows={3} value={t} previewId={clip.id} onSel={setPanelSel} aria-label="Texto del título" data-testid="title-text" onChange={(e) => patchTitle(clip.id, { text: e.target.value }, true)} onLeave={() => endPatch("Editar título")}
+        onRuns={(runs, live) => { if (!live) endPatch("Editar título"); patchTitle(clip.id, { runs }, live); }} onRunsEnd={() => endPatch("Editar título")} />
+      <div className="opt-line"><span>Tipografía</span>
+        <FontSelect value={t.fontFamily} extra={FONTS} testId="title-font" onChange={(fontFamily) => patchTitle(clip.id, { fontFamily })}
+          onPreview={(css) => previewText([clip.id], css ? { fontFamily: css } : null)} /></div>
       <div className="grid2">
         <label className="opt">Tamaño <NumberInput min={8} max={600} value={t.fontSize} onValue={(fontSize) => patchTitle(clip.id, { fontSize })} /></label>
-        <div className="opt">Color <ColorControl label="Color del título" value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff"} onChange={(c) => patchTitle(clip.id, { color: c }, true)} onCommit={() => endPatch("Editar título")} /></div>
+        <div className="opt">Color <ColorControl label="Color del título" value={picked?.color ?? (/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#ffffff")} onChange={(c) => { const s = textColorTarget(clip.id); if (s) s.set(c, true); else patchTitle(clip.id, { color: c }, true); }} onCommit={() => endPatch("Editar título")} /></div>
       </div>
       <div className="row">
-        <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold })}><b>N</b></button>
+        <button className={"chip" + (t.bold ? " on" : "")} title="Negrita" onClick={() => patchTitle(clip.id, { bold: !t.bold, weight: undefined })}><b>N</b></button>
         <button className={"chip" + (t.italic ? " on" : "")} title="Cursiva" onClick={() => patchTitle(clip.id, { italic: !t.italic })}><i>K</i></button>
-        <div className="seg sm">{(["left", "center", "right"] as const).map((a) => <button key={a} className={t.align === a ? "on" : ""} onClick={() => patchTitle(clip.id, { align: a })}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
+        <div className="seg sm" {...keepCaret}>{(["left", "center", "right"] as const).map((a) => <button key={a} className={paragraphValue(t, caret).align === a ? "on" : ""} onClick={() => applyParagraph(t, caret, { align: a, justify: "none" }, setRuns, whole)}>{a === "left" ? "Izq." : a === "center" ? "Centro" : "Der."}</button>)}</div>
       </div>
+      <TypographyPanel value={t} sel={sel} caret={caret} onRuns={setRuns} box={false} basics onRange={(patch) => { endPatch("Editar título"); patchTitle(clip.id, { runs: styleRange(t, sel.start, sel.end, patch) }); }}
+        onWhole={whole} />
       <label className="opt-line"><span>Fondo</span>
         <span className="row"><input type="checkbox" checked={!!t.background} onChange={(e) => patchTitle(clip.id, { background: e.target.checked ? "rgba(0,0,0,.55)" : null })} /> Caja detrás del texto</span></label>
       <div className="vid-presetrow">
@@ -386,8 +441,8 @@ export function Inspector() {
     );
   }
   const { clip, track } = f; const m = clip.mediaId ? v.media[clip.mediaId] : undefined;
-  const visual = clip.kind === "title" || m?.kind === "video" || m?.kind === "image";
-  const sound = !!m && m.kind !== "image" && m.hasAudio;
+  const visual = clip.kind !== "media" || m?.kind === "video" || m?.kind === "image";
+  const sound = clip.kind === "sequence" || (!!m && m.kind !== "image" && m.hasAudio);
   const dissolveFrom = clip.transition;
   return (
     <>
@@ -399,6 +454,15 @@ export function Inspector() {
           <div><span>Pista</span><b>{track.name}</b></div>
         </div>
       </Section>
+      {clip.kind === "sequence" && (
+        <Section title="Secuencia">
+          <p className="hint small">Un grupo de clips que se mueve y se ajusta como uno solo. Lo que cambies dentro se ve en todas sus copias.</p>
+          <div className="btn-row">
+            <button className="btn sm" data-testid="seq-open" onClick={() => openClipSequence(clip.id)}>Abrir y editar</button>
+            <button className="btn sm" data-testid="seq-unnest" onClick={unnestSelected}>Deshacer secuencia</button>
+          </div>
+        </Section>
+      )}
       {visual && (
         <Section title="Transformar">
           <AnimSlider clip={clip} k="opacity" label="Opacidad" min={0} max={100} reset={1} scale={100} />
@@ -450,7 +514,9 @@ export function Inspector() {
         </Section>
       )}
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
+      {clip.kind === "sequence" && <CompositeSection clip={clip} />}
       {m && m.kind === "video" && <StabilizeSection clip={clip} />}
+      {m && m.kind === "video" && <TrackSection key={"track-" + clip.id} clip={clip} />}
       {clip.kind === "title" && <TitleSection clip={clip} />}
       {clip.kind === "title" && <CaptionSection clip={clip} />}
       {visual && <MotionSection clip={clip} />}

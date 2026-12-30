@@ -1,3 +1,4 @@
+import type { TitleStyle } from "./video";
 import { clipEnd, newTitleClip, newTrack, normalizeTrack, type VideoProject, type VTrack } from "./video";
 
 export interface SrtCue {
@@ -39,10 +40,28 @@ export function formatSrt(cues: SrtCue[]): string {
 /** Pistas de subtítulos (marcadas con `subtitles`). */
 export const subtitleTracks = (v: VideoProject): VTrack[] => v.tracks.filter((t) => t.kind === "video" && t.subtitles);
 
+/** Texto de un subtítulo con las etiquetas que entienden los reproductores (negrita, cursiva, subrayado y color). */
+function srtText(t: TitleStyle): string {
+  if (!t.runs) return t.text;
+  let out = "", at = 0;
+  for (const r of [...t.runs].sort((a, b) => a.start - b.start)) {
+    const from = Math.max(at, r.start), to = Math.min(t.text.length, r.end);
+    if (to <= from) continue;
+    let s = t.text.slice(from, to);
+    if (r.color && /^#[0-9a-f]{6}$/i.test(r.color)) s = `<font color="${r.color}">${s}</font>`;
+    if (r.underline) s = `<u>${s}</u>`;
+    if (r.italic) s = `<i>${s}</i>`;
+    if (r.bold) s = `<b>${s}</b>`;
+    out += t.text.slice(at, from) + s;
+    at = to;
+  }
+  return out + t.text.slice(at);
+}
+
 /** Subtítulos del proyecto: los títulos de las pistas marcadas como subtítulos, en orden de tiempo. */
 export function subtitleCues(v: VideoProject): SrtCue[] {
   return subtitleTracks(v)
-    .flatMap((t) => t.clips.filter((c) => c.kind === "title" && c.title).map((c) => ({ start: c.start, end: clipEnd(c), text: c.title!.text })))
+    .flatMap((t) => t.clips.filter((c) => c.kind === "title" && c.title).map((c) => ({ start: c.start, end: clipEnd(c), text: srtText(c.title!) })))
     .sort((a, b) => a.start - b.start);
 }
 

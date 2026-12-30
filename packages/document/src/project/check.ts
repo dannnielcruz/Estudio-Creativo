@@ -1,9 +1,13 @@
+import { GRID_MAX } from "../meshgrid";
+import { ENVELOPE_PRESETS } from "../envelope";
+import { sanitizeGenerator } from "../generative";
 import { normalizeSetup } from "../setup";
 import { MAX_RUNS } from "../textruns";
+import { CHAR_KEYS, PARAGRAPH_FORMAT_KEYS, sanitizeTypography } from "../typography";
 import { normalizeVoiceData } from "../voice/project";
-import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Envelope, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
-import { normalizeTracks, type MediaItem, type MediaKind, type VTrack } from "../video";
+import { normalizeTracks, type MediaItem, type MediaKind, type VSequence, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
@@ -101,6 +105,36 @@ function readAnchor(raw: unknown, path: string): Anchor {
   };
 }
 
+function readGrid(raw: unknown, path: string, n: number): { x: number; y: number }[] {
+  const list = arr(raw, path, n).map((p, i) => { const o = rec(p, `${path}[${i}]`); return { x: num(o, "x", `${path}[${i}]`, undefined, -10, 10), y: num(o, "y", `${path}[${i}]`, undefined, -10, 10) }; });
+  if (list.length !== n) bad(path, "no coincide con la rejilla");
+  return list;
+}
+
+function readSubpaths(raw: unknown, path: string): Subpath[] {
+  let nodes = 0;
+  return (raw === undefined ? [] : arr(raw, path, 100_000)).map((s, j) => {
+    const sp = rec(s, `${path}[${j}]`);
+    const list = arr(sp.nodes, `${path}[${j}].nodes`, LIMITS.subpathNodes);
+    nodes += list.length;
+    if (nodes > LIMITS.subpathNodes) throw new InvalidFileError("El proyecto supera el límite razonable de nodos vectoriales.", "too-large");
+    return { closed: bool(sp, "closed", `${path}[${j}]`, false), nodes: list.map((a, k) => readAnchor(a, `${path}[${j}].nodes[${k}]`)) };
+  });
+}
+
+function readEnvelope(raw: unknown, path: string): Envelope {
+  const e = rec(raw, path), w = rec(e.warp, `${path}.warp`), b = rec(e.box, `${path}.box`);
+  let warp: Envelope["warp"];
+  if (w.type === "mesh") {
+    const cols = Math.round(num(w, "cols", `${path}.warp`, 3, 1, GRID_MAX)), rows = Math.round(num(w, "rows", `${path}.warp`, 3, 1, GRID_MAX));
+    warp = { type: "mesh", cols, rows, points: readGrid(w.points, `${path}.warp.points`, (cols + 1) * (rows + 1)) };
+  } else warp = { type: "preset", preset: oneOf(w, "preset", `${path}.warp`, ENVELOPE_PRESETS.map((p) => p.id), "arc"), bend: num(w, "bend", `${path}.warp`, 0.5, -1, 1), vertical: bool(w, "vertical", `${path}.warp`, false) };
+  const m = arr(e.m, `${path}.m`, 6).map((v, i) => (typeof v === "number" && Number.isFinite(v) ? v : bad(`${path}.m[${i}]`, "no es un número válido")));
+  if (m.length !== 6) bad(`${path}.m`, "no es una matriz");
+  return { id: str(e, "id", path, undefined, 200), source: readSubpaths(e.source, `${path}.source`), warp, m: m as Envelope["m"],
+    box: { x: num(b, "x", `${path}.box`), y: num(b, "y", `${path}.box`), width: num(b, "width", `${path}.box`, undefined, 0), height: num(b, "height", `${path}.box`, undefined, 0) } };
+}
+
 function readPaint(raw: unknown, path: string): Paint | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw === "string") return raw.length <= 200 ? raw : bad(path, "no es un color válido");
@@ -110,6 +144,12 @@ function readPaint(raw: unknown, path: string): Paint | null {
       type: "pattern", kind: oneOf(o, "kind", path, PATTERN_KINDS, "dots"), fg: str(o, "fg", path, "#000000", 200),
       bg: o.bg === null || o.bg === undefined ? null : str(o, "bg", path, "#ffffff", 200), size: num(o, "size", path, 24, 2, 2000), angle: num(o, "angle", path, 0, -1e5, 1e5),
     };
+  }
+  if (o.type === "mesh") {
+    const cols = Math.round(num(o, "cols", path, 2, 1, GRID_MAX)), rows = Math.round(num(o, "rows", path, 2, 1, GRID_MAX)), n = (cols + 1) * (rows + 1);
+    const colors = arr(o.colors, `${path}.colors`, n).map((c, i) => (typeof c === "string" && c.length <= 200 ? c : bad(`${path}.colors[${i}]`, "no es un color")));
+    if (colors.length !== n) bad(`${path}.colors`, "no coincide con la rejilla");
+    return { type: "mesh", cols, rows, colors, points: readGrid(o.points, `${path}.points`, n) };
   }
   const stops = arr(o.stops, `${path}.stops`, 64).map((s, i) => {
     const so = rec(s, `${path}.stops[${i}]`);
@@ -144,7 +184,7 @@ function readFx(raw: unknown, path: string): LayerFx | undefined {
     const list = arr(f.overlays, `${path}.overlays`, MAX_OVERLAYS).map((raw, i) => {
       const at = `${path}.overlays[${i}]`; const o = rec(raw, at);
       const paint = readPaint(o.paint, `${at}.paint`);
-      if (!paint || (typeof paint !== "string" && paint.type === "pattern")) bad(`${at}.paint`, "debe ser un color o un degradado");
+      if (!paint || (typeof paint !== "string" && (paint.type === "pattern" || paint.type === "mesh"))) bad(`${at}.paint`, "debe ser un color o un degradado");
       return { id: str(o, "id", at, undefined, 200), enabled: bool(o, "enabled", at, true), opacity: num(o, "opacity", at, 1, 0, 1), paint: paint as string | Gradient };
     });
     if (list.length) out.overlays = list;
@@ -164,6 +204,7 @@ function readRuns(raw: unknown, path: string): TextRun[] {
       ...(r.fontFamily === undefined ? {} : { fontFamily: str(r, "fontFamily", at, "Inter, system-ui, sans-serif", 500) }),
       ...(r.fontSize === undefined ? {} : { fontSize: num(r, "fontSize", at, 64, 1, 20000) }),
       ...(r.letterSpacing === undefined ? {} : { letterSpacing: num(r, "letterSpacing", at, 0, -200, 1000) }),
+      ...sanitizeTypography(r, [...CHAR_KEYS, ...PARAGRAPH_FORMAT_KEYS]),
     };
   });
 }
@@ -235,6 +276,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
         ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
+        ...sanitizeTypography(l),
         ...(typeof l.pathId === "string" && l.pathId ? { pathId: str(l, "pathId", path, "", 200) } : {}),
         ...(l.pathOffset !== undefined ? { pathOffset: num(l, "pathOffset", path, 0, 0, 100) } : {}),
         ...(l.rotation !== undefined ? { rotation: num(l, "rotation", path, 0, -3600, 3600) } : {}) };
@@ -244,20 +286,16 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         fill: strOrNull(l, "fill", path, null), stroke: strOrNull(l, "stroke", path, null),
         strokeWidth: num(l, "strokeWidth", path, 0, 0, 1e5), radius: num(l, "radius", path, 0, 0, 1e6) };
     case "path": {
-      let nodes = 0;
-      const subpaths: Subpath[] = (l.subpaths === undefined ? [] : arr(l.subpaths, `${path}.subpaths`, 100_000)).map((s, j) => {
-        const sp = rec(s, `${path}.subpaths[${j}]`);
-        const list = arr(sp.nodes, `${path}.subpaths[${j}].nodes`, LIMITS.subpathNodes);
-        nodes += list.length;
-        if (nodes > LIMITS.subpathNodes) throw new InvalidFileError("El proyecto supera el límite razonable de nodos vectoriales.", "too-large");
-        return { closed: bool(sp, "closed", `${path}.subpaths[${j}]`, false), nodes: list.map((n, k) => readAnchor(n, `${path}.subpaths[${j}].nodes[${k}]`)) };
-      });
+      const subpaths = readSubpaths(l.subpaths, `${path}.subpaths`);
       const dash = (l.dash === undefined ? [] : arr(l.dash, `${path}.dash`, 64)).map((n, j) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : bad(`${path}.dash[${j}]`, "no es un número válido")));
       return { ...base, kind: "path", subpaths, fill: readPaint(l.fill, `${path}.fill`), stroke: readPaint(l.stroke, `${path}.stroke`),
         strokeWidth: num(l, "strokeWidth", path, 0, 0, 1e5), dash,
         cap: oneOf(l, "cap", path, ["butt", "round", "square"] as const, "butt"), join: oneOf(l, "join", path, ["miter", "round", "bevel"] as const, "miter"),
         miterLimit: num(l, "miterLimit", path, 4, 0, 1000), fillRule: oneOf(l, "fillRule", path, ["nonzero", "evenodd"] as const, "nonzero"),
         ...(isRec(l.brush) ? { brush: readBrush(l.brush, `${path}.brush`) } : {}),
+        ...(isRec(l.envelope) ? { envelope: readEnvelope(l.envelope, `${path}.envelope`) } : {}),
+        ...(sanitizeGenerator(l.generator) ? { generator: sanitizeGenerator(l.generator) } : {}),
+        ...(isRec(l.live) ? { live: { sources: arr(l.live.sources, `${path}.live.sources`, 500).map((x) => (typeof x === "string" && x.length <= 200 ? x : bad(`${path}.live.sources`, "no es válido"))), seed: { x: num(rec(l.live.seed, `${path}.live.seed`), "x", `${path}.live.seed`), y: num(rec(l.live.seed, `${path}.live.seed`), "y", `${path}.live.seed`) }, sig: str(l.live, "sig", `${path}.live`, "", 200) } } : {}),
         ...(isRec(l.symbol) && typeof l.symbol.id === "string" && l.symbol.id && l.symbol.id.length <= 200 ? { symbol: { id: l.symbol.id, w: num(l.symbol, "w", `${path}.symbol`, 0, 0, 1e7), h: num(l.symbol, "h", `${path}.symbol`, 0, 0, 1e7) } } : {}) };
     }
     default:
@@ -314,7 +352,8 @@ function checkTracks(raw: unknown, path: string) {
       for (const k of ["start", "duration", "in", "volume", "speed", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
       if (co.id !== undefined) str(co, "id", p, undefined, 200);
       if (co.mediaId !== undefined && co.mediaId !== null) str(co, "mediaId", p, undefined, 200);
-      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title"] as const, "media");
+      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title", "sequence"] as const, "media");
+      if (co.sequenceId !== undefined) str(co, "sequenceId", p, undefined, 200);
     });
   });
 }
@@ -330,6 +369,17 @@ function readTimeline(d: Rec, version: number): Timeline {
   const rawTracks = legacy ? video?.tracks : tl?.tracks;
   checkTracks(rawTracks, "timeline.tracks");
   const tracks: VTrack[] = normalizeTracks({ tracks: rawTracks }, fps, media);
+  const sequences: Record<string, VSequence> = {};
+  if (isRec(tl?.sequences)) {
+    const entries = Object.entries(tl.sequences);
+    if (entries.length > 200) throw new InvalidFileError("El proyecto supera el límite razonable de secuencias.", "too-large");
+    for (const [id, raw] of entries) {
+      const s = rec(raw, `timeline.sequences.${id}`);
+      checkTracks(s.tracks, `timeline.sequences.${id}.tracks`);
+      sequences[id] = { id, name: str(s, "name", `timeline.sequences.${id}`, "Secuencia", 200), tracks: normalizeTracks({ tracks: s.tracks }, fps, media) };
+    }
+  }
+  const seqPath = Array.isArray(tl?.seqPath) ? tl.seqPath.filter((x): x is string => typeof x === "string" && !!sequences[x]).slice(0, 8) : [];
   const rawMotion = legacy ? d.motion : { comps: tl?.comps, activeId: tl?.activeComp };
   if (isRec(rawMotion) && rawMotion.comps !== undefined) arr(rawMotion.comps, "timeline.comps", LIMITS.comps);
   const motion = sanitizeMotion(rawMotion);
@@ -340,7 +390,7 @@ function readTimeline(d: Rec, version: number): Timeline {
   }
   const markers = sanitizeMarkers(tl?.markers);
   const duckDb = typeof tl?.duckDb === "number" && tl.duckDb > 0 ? Math.min(tl.duckDb, 40) : undefined;
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}) };
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}), ...(Object.keys(sequences).length ? { sequences } : {}), ...(seqPath.length ? { seqPath } : {}) };
 }
 
 /**

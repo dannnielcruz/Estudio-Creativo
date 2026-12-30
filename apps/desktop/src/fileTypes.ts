@@ -1,7 +1,7 @@
 /** Formatos que la app puede abrir desde el sistema. La lista vive en `file-types.json`. */
 import types from "../file-types.json";
 
-export type FileKind = "project" | "psd" | "image" | "svg" | "raw" | "video" | "audio";
+export type FileKind = "project" | "psd" | "image" | "svg" | "eps" | "raw" | "video" | "audio";
 
 const extensionOf = (name: string) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 const groupOf = (name: string) => types.groups.find((g) => g.ext.includes(extensionOf(name)));

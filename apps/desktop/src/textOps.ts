@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { addLayer, newTextLayer, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer } from "@estudio/document";
+import { addLayer, newTextLayer, paragraphStylesOf, updateParagraphStyle, removeLayer, runsAfterPatch, rangeStyle, styleRange, updateLayer, type TextLayer, type TextRunStyle, type StudioDocument, type Layer, isRich } from "@estudio/document";
 import { useApp } from "./store";
+import { previewText, useTextPreview } from "./textPreview";
 import { textMetrics } from "./render";
 import { focusEditor } from "./components/RichTextInput";
 
@@ -27,8 +28,9 @@ export const useTextEdit = create<TState>(() => ({ id: null, isNew: false, origi
  */
 export function hiddenWhileEditing(doc: StudioDocument): string | null {
   const id = useTextEdit.getState().id;
+  if (id && useTextPreview.getState().ids.includes(id)) return null; // al probar una fuente, pinta el lienzo
   const l = id ? doc.layers.find((x) => x.id === id) : null;
-  return l?.kind === "text" && l.runs?.length ? null : id;
+  return l?.kind === "text" && isRich(l) ? null : id;
 }
 
 /** Mínimo de ancho de un cuadro de texto (px de documento). */
@@ -71,16 +73,21 @@ export function setEditingText(text: string) {
   useApp.getState().preview((d) => updateLayer(d, t.id!, { text }));
 }
 
-/** Da estilo solo a las letras seleccionadas; cada cambio es su propio paso de deshacer. */
-export function styleSelection(patch: TextRunStyle) {
+/** Da estilo solo a las letras seleccionadas; cada cambio es un paso de deshacer (`live` = arrastre en curso). */
+export function styleSelection(patch: TextRunStyle, live = false) {
   const t = useTextEdit.getState(); const st = useApp.getState();
   const l = st.doc?.layers.find((x) => x.id === t.id);
   if (!l || l.kind !== "text" || t.sel.end <= t.sel.start) return;
   const runs = styleRange(l, t.sel.start, t.sel.end, patch);
   st.preview((d) => updateLayer(d, l.id, { runs } as Partial<TextLayer>));
-  if (t.isNew) return;
-  st.endPreview("Estilo de texto");
-  useTextEdit.setState({ original: l.text, originalRuns: JSON.stringify(runs ?? []) });
+  if (!live) endStyleSelection();
+  // Al pasar de uno a varios estilos cambia el cuadro de escritura y pierde el foco.
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { if (useTextEdit.getState().id === l.id && document.activeElement === document.body) focusEditor(t.sel.start, t.sel.end); });
+}
+
+export function endStyleSelection() {
+  const { id } = useTextEdit.getState();
+  if (id) endTextPatch(id, "Estilo de texto");
 }
 
 /**
@@ -91,7 +98,7 @@ export function keepTextFocus(e: { target: EventTarget; preventDefault(): void }
   if (useTextEdit.getState().id && (e.target as Element).closest("button")) e.preventDefault();
 }
 
-const RUN_STYLE_KEYS = ["color", "fontSize", "bold", "italic", "underline", "fontFamily", "letterSpacing"];
+const RUN_STYLE_KEYS = ["color", "fontSize", "bold", "italic", "underline", "fontFamily", "letterSpacing", "weight"];
 const partialSel = (sel: { start: number; end: number }, text: string) => sel.end > sel.start && sel.end - sel.start < text.length;
 
 /** Lo que muestran los controles: el estilo de las letras seleccionadas, o el de todo el texto. */
@@ -99,6 +106,28 @@ export function useShownText(l: TextLayer | null): TextLayer | null {
   const id = useTextEdit((s) => s.id), sel = useTextEdit((s) => s.sel);
   if (!l || l.id !== id || !partialSel(sel, l.text)) return l;
   return { ...l, ...rangeStyle(l, sel.start, sel.end) } as TextLayer;
+}
+
+/** Lo que cambia en la capa: si es parte del texto y el cambio lo permite, solo esas letras; si no, toda. */
+function textPatch(l: TextLayer, patch: Partial<TextLayer>): Partial<TextLayer> {
+  const t = useTextEdit.getState();
+  const part = t.id === l.id && partialSel(t.sel, l.text) && Object.keys(patch).every((k) => RUN_STYLE_KEYS.includes(k));
+  return part ? { runs: styleRange(l, t.sel.start, t.sel.end, patch as TextRunStyle) } : patch;
+}
+
+export { useTextPreview } from "./textPreview";
+
+export function previewTextFont(id: string | null, fontFamily: string | null) {
+  const l = id && fontFamily ? useApp.getState().doc?.layers.find((x) => x.id === id) : null;
+  previewText(l && l.kind === "text" ? [l.id] : [], l && l.kind === "text" ? textPatch(l, { fontFamily: fontFamily! }) : null);
+}
+
+/** El documento como se ve mientras se prueba una tipografía (capas de texto o un estilo de párrafo). */
+export function withTextPreview(doc: StudioDocument): StudioDocument {
+  const { ids, patch } = useTextPreview.getState();
+  if (!patch) return doc;
+  if (patch.fontFamily && paragraphStylesOf(doc).some((s) => s.id === ids[0])) return updateParagraphStyle(doc, ids[0], { fontFamily: patch.fontFamily });
+  return ids.reduce((d, id) => (d.layers.find((x) => x.id === id)?.kind === "text" ? updateLayer(d, id, patch as Partial<TextLayer>) : d), doc);
 }
 
 /**
@@ -109,8 +138,7 @@ export function patchText(id: string, patch: Partial<TextLayer>, label: string, 
   const t = useTextEdit.getState(); const st = useApp.getState();
   const l = st.doc?.layers.find((x) => x.id === id);
   if (t.id !== id || !l || l.kind !== "text") { st.patchLayer(id, patch as Partial<Layer>, label, live); return; }
-  const part = partialSel(t.sel, l.text) && Object.keys(patch).every((k) => RUN_STYLE_KEYS.includes(k));
-  const next = part ? { runs: styleRange(l, t.sel.start, t.sel.end, patch as TextRunStyle) } : patch;
+  const next = textPatch(l, patch);
   st.preview((d) => updateLayer(d, id, next as Partial<TextLayer>));
   if (!live) endTextPatch(id, label);
   // Al pasar de uno a varios estilos (o al revés) cambia el cuadro de escritura y pierde el foco.

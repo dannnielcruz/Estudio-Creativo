@@ -15,6 +15,27 @@ export function primaryFamily(css: string): string | null {
 
 export const fontKey = (f: FontUse) => `${f.family.toLowerCase()}|${f.bold ? 1 : 0}|${f.italic ? 1 : 0}`;
 
+/** Las caras que necesitan funciones OpenType, para tenerlas listas antes de dibujar o exportar. */
+export function featureFontsUsed(doc: object): (FontUse & { features: string })[] {
+  const out = new Map<string, FontUse & { features: string }>();
+  const walk = (v: unknown, depth: number, base: Record<string, unknown>) => {
+    if (depth > 64 || !v || typeof v !== "object") return;
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1, base); return; }
+    const o = v as Record<string, unknown>;
+    // Un tramo hereda de su texto la familia y el estilo que no cambia.
+    const own = { ...base, ...o };
+    if (typeof o.features === "string" && o.features && typeof own.fontFamily === "string") {
+      const family = primaryFamily(own.fontFamily);
+      const use = { family: family ?? "", features: o.features, bold: Number(own.weight || own.fontWeight) >= 600 || own.bold === true, italic: own.italic === true };
+      if (family) out.set(`${fontKey(use)}|${use.features}`, use);
+    }
+    const next = typeof o.fontFamily === "string" ? own : base;
+    for (const [k, x] of Object.entries(o)) if (k !== "assets") walk(x, depth + 1, next);
+  };
+  walk(doc, 0, {});
+  return [...out.values()];
+}
+
 /** Todas las caras que usa un documento, en cualquier modo (capas, vector, UI, video, contenido y marca). */
 export function fontsUsed(doc: object): FontUse[] {
   const out = new Map<string, FontUse>();
@@ -28,7 +49,7 @@ export function fontsUsed(doc: object): FontUse[] {
     if (depth > 64 || !v || typeof v !== "object") return;
     if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
     const o = v as Record<string, unknown>;
-    add(o.fontFamily, o.bold === true || Number(o.fontWeight) >= 600, o.italic === true || o.fontStyle === "italic");
+    add(o.fontFamily, o.bold === true || Number(o.fontWeight) >= 600 || Number(o.weight) >= 600, o.italic === true || o.fontStyle === "italic");
     // Un tramo puede cambiar solo la negrita o la cursiva: su cara también viaja.
     if (Array.isArray(o.runs) && typeof o.fontFamily === "string")
       for (const r of o.runs as Record<string, unknown>[]) add(r?.fontFamily ?? o.fontFamily, (r?.bold ?? o.bold) === true, (r?.italic ?? o.italic) === true);

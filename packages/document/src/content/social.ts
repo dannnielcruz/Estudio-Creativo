@@ -1,3 +1,4 @@
+import { patchStyled } from "../textruns";
 import { uid } from "../ids";
 import { updateLayer } from "../document";
 import type { Artboard, Layer, StudioDocument } from "../types";
@@ -189,7 +190,7 @@ function placeLayer(l: Layer, s: number, ncx: number, ncy: number): Layer {
   const b = approxBox(l); const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
   const mx = (x: number) => ncx + (x - cx) * s, my = (y: number) => ncy + (y - cy) * s;
   switch (l.kind) {
-    case "text": { const w = b.width * s, h = b.height * s; return { ...l, fontSize: l.fontSize * s, x: ncx - w / 2, y: ncy - h / 2 }; }
+    case "text": { const w = b.width * s, h = b.height * s; return patchStyled(l, { fontSize: l.fontSize * s, x: ncx - w / 2, y: ncy - h / 2 }); }
     case "raster": return { ...l, x: mx(l.x), y: my(l.y), width: l.width * s, height: l.height * s };
     case "shape": return { ...l, x: mx(l.x), y: my(l.y), width: l.width * s, height: l.height * s, strokeWidth: l.strokeWidth * s, radius: l.radius * s };
     case "path": {

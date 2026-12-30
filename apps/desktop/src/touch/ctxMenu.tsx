@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { Icon } from "../components/Icon";
 import { useApp } from "../store";
+import { useRename } from "../chrome/rename";
 import { useVector } from "../vectorStore";
 import { useUi } from "../uiStore";
 import { copySelection } from "../clipboardOps";
@@ -87,12 +88,15 @@ export function openMouseCtx(e: MouseEvent): boolean {
   const t = e.target as Element;
   // Con el dedo, la pulsación larga solo se atiende aquí en las filas (capas, árbol); los lienzos tienen su propio gesto.
   const touch = (e as PointerEvent).pointerType === "touch";
-  if (e.defaultPrevented || (touch && !t.closest?.(".layers li,.tree-row"))) return false;
+  if (e.defaultPrevented || (touch && !t.closest?.(".layers li,.tree-row,.mt-label"))) return false;
   if (!t.closest?.(".ws") || t.closest("input,textarea,select,[contenteditable=true],.touch-ctx,.toolbar,.menu-pop,.tool-fly")) return false;
-  const row = t.closest<HTMLElement>(".layers li,.clip,.tree-row");
+  const row = t.closest<HTMLElement>(".layers li,.clip,.tree-row,.mt-label");
   row?.click(); // el menú actúa sobre lo que está bajo el cursor
   let items = ctxItemsFor(workspace);
   if (!items.length) items = emptyItems(workspace);
+  // Sobre una fila que admite nombre propio (capa, grupo o elemento), renombrar va primero.
+  const named = row?.querySelector<HTMLElement>("[data-rename]")?.dataset.rename;
+  if (named) items = [{ id: "rename", label: "Renombrar", icon: "pencil", run: () => useRename.getState().start(named) }, ...items];
   if (!items.length) return false;
   e.preventDefault();
   useCtx.getState().show(e.clientX, e.clientY, items, !touch);

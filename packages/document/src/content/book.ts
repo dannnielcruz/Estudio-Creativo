@@ -1,3 +1,4 @@
+import { patchStyled } from "../textruns";
 import { uid } from "../ids";
 import { newShapeLayer, newTextLayer } from "../document";
 import type { Artboard, Layer, StudioDocument, TextLayer } from "../types";
@@ -120,7 +121,7 @@ const fillTokens = (s: string, n: number, total: number) => s.replace(/\{pagina\
 export function withMaster(doc: StudioDocument, pageId: string): StudioDocument {
   const page = doc.artboards.find((a) => a.id === pageId); const m = page && masterOf(doc, pageId); if (!page || !m) return doc;
   const n = pageNumber(doc, pageId), total = bookPages(doc).length;
-  const clones = cloneLayers(layersInArtboard(doc, m), page.x - m.x, page.y - m.y).map((l) => (l.kind === "text" ? { ...l, text: fillTokens(l.text, n, total) } as Layer : l));
+  const clones = cloneLayers(layersInArtboard(doc, m), page.x - m.x, page.y - m.y).map((l) => (l.kind === "text" ? patchStyled(l, { text: fillTokens(l.text, n, total) }) as Layer : l));
   return { ...doc, layers: [...clones, ...doc.layers] };
 }
 /** Documentos por página para un PDF multipágina. */

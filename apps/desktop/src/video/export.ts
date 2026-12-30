@@ -3,7 +3,7 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { normalizeLoudness, frameCountFor, frameTime, audioSettings, audioGain, duckGain, clipEnd, clipRemapped, clipSpeed, frameAt, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { normalizeLoudness, frameCountFor, frameTime, audioSettings, audioGain, duckGain, clipEnd, clipRemapped, clipSpeed, frameAt, flatItems, audioTracks, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
@@ -30,7 +30,7 @@ export class ExportCancelled extends Error { constructor() { super("Exportación
 /** Mezcla todo el audio del proyecto (volumen, fundidos y cruces) con la frecuencia y canales del proyecto (48 kHz estéreo si no dice otra cosa). */
 async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, signal?: AbortSignal, normalize?: boolean): Promise<AudioBuffer | null> {
   const v = getVideo(doc); const dur = projectDuration(v); const { sampleRate: rate, channels } = audioSettings(doc);
-  const jobs = v.tracks.filter((t) => !t.muted).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
+  const jobs = audioTracks(v).filter((t) => !t.muted).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
   if (!jobs.length || dur <= 0) return null;
   const ctx = new OfflineAudioContext(channels, Math.ceil(dur * rate), rate);
   const cache = new Map<string, AudioBuffer | null>();
@@ -130,7 +130,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
       if (opts.signal?.aborted) throw new ExportCancelled();
       const t = frameTime(i, fps); const items = frameAt(v, t);
       const waits: Promise<void>[] = [];
-      for (const it of items) {
+      for (const it of flatItems(items)) {
         if (it.clip.kind !== "media") continue;
         const m = v.media[it.clip.mediaId ?? ""]; if (!m) continue;
         if (m.kind === "image") { if (!images.has(m.id)) { const im = await loadImageFor(m.id); if (im) images.set(m.id, im); } continue; }
@@ -139,7 +139,7 @@ export async function exportVideo(doc: StudioDocument, opts: ExportOptions): Pro
       await Promise.all(waits);
       drawFrame(ctx, v, doc.width, t, src, items);
       await vsrc.add(t, frameTime(1, fps));
-      pool.gc(new Set(items.map((x) => x.clip.id)), 2500);
+      pool.gc(new Set(flatItems(items).map((x) => x.clip.id)), 2500);
       if (i % 4 === 0) opts.onProgress?.({ phase: "video", value: i / total });
     }
     vsrc.close();

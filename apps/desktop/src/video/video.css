@@ -102,11 +102,15 @@
 .clip.audio { background-color: color-mix(in srgb, var(--ws-ui) 55%, #10121a); border-color: color-mix(in srgb, var(--ws-ui) 55%, #000); }
 .clip.audio::before { display: none; }
 .clip.title { background-color: color-mix(in srgb, var(--ws-marca) 70%, #10121a); border-color: color-mix(in srgb, var(--ws-marca) 55%, #000); }
+.clip.sequence { background-color: color-mix(in srgb, var(--ws-vector, #e8a13a) 60%, #10121a); border-color: color-mix(in srgb, var(--ws-vector, #e8a13a) 55%, #000); }
 .clip.sel { outline: 2px solid var(--text); outline-offset: 1px; z-index: 2; }
 .clip.razor { cursor: crosshair; }
 .clip.missing { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 6px, transparent 6px 12px); }
 .clip-label { position: absolute; top: 2px; left: 6px; right: 14px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); pointer-events: none; }
 .clip-label b { color: #fecaca; }
+/* Renombrando: el campo se ve entero aunque el clip sea corto. */
+.clip.renaming { overflow: visible; z-index: 6; }
+.clip.renaming .clip-label { pointer-events: auto; right: auto; width: max(100%, 220px); overflow: visible; display: flex; text-shadow: none; }
 .clip-wave { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; opacity: .9; }
 .clip.audio .clip-wave { top: 0; height: 100%; }
 .clip .handle { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
@@ -223,3 +227,7 @@
 .mc-angle span { position:absolute; left:4px; top:2px; color:#fff; font-size:11px; text-shadow:0 1px 2px #000; }
 .vid-proxies { display:flex; gap:6px; align-items:center; font-size:12px; }
 .mc-proxy { position:absolute; left:4px; top:4px; font-size:10px; padding:1px 5px; border-radius:var(--r-pill); background:rgba(0,0,0,.65); color:#fff; }
+.vid-track-pick { position: absolute; inset: 0; cursor: crosshair; z-index: 5; touch-action: none; }
+.vid-track-pick span { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.vid-track-mark { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #ffd60a; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.vid-track-mark::after { content: ""; position: absolute; left: 6px; top: 6px; width: 2px; height: 2px; background: #ffd60a; }

@@ -7,7 +7,7 @@ import { useVector } from "../vectorStore";
 import { Icon } from "./Icon";
 import { Menu } from "../chrome/Menu";
 import { ToolModes } from "./Toolbar";
-import { booleanOp, cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection, exportSvgFile, exportPdfFile, groupSelection, ungroupSelection, importSvgFile } from "../vectorActions";
+import { booleanOp, cutSelectedNodes, offsetSelection, outlineStrokeSelection, simplifySelection, exportSvgFile, exportPdfFile, groupSelection, ungroupSelection, importSvgFile, importEpsFile, exportEpsFile } from "../vectorActions";
 import { pickFiles } from "../platform";
 
 const SHAPES: VectorShape[] = ["rect", "ellipse", "polygon", "star", "line"];
@@ -43,6 +43,7 @@ export function VectorOptions() {
       )}
       {tool === "pen" && <span className="hint small" style={{ marginLeft: 0 }}>Clic = esquina · Arrastrar = curva · Clic en el primer punto = cerrar · Enter = terminar</span>}
       {tool === "builder" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Selecciona 2 o más formas · Arrastra sobre las regiones para unirlas · Alt + clic o arrastre = borrar regiones · Esc = salir</span>}
+      {tool === "livepaint" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Clic en un recinto entre trazos = pintarlo con el relleno actual · Con trazos seleccionados solo cuentan esos</span>}
       {tool === "ruler" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Arrastra para medir: distancia, ángulo y desplazamientos (Mayús = ángulos de 45°).</span>}
       {tool === "pencil" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Dibuja a mano alzada: se convierte en una curva con pocos nodos. Con Alt cierra la forma.</span>}
       {tool === "direct" && <span className="hint small" style={{ marginLeft: 0 }}>Clic en un trazado y luego en sus nodos · Doble clic en la línea = agregar nodo · Doble clic en un nodo = suave/esquina · Supr = borrar nodo</span>}
@@ -71,10 +72,12 @@ export function VectorOptions() {
         </div>
       )}
       <span className="grow" />
-      <Menu className="btn sm" testid="vector-file-menu" trigger={<><Icon name="more" size={15} /> Archivo SVG/PDF</>} items={[
+      <Menu className="btn sm" testid="vector-file-menu" trigger={<><Icon name="more" size={15} /> Archivo SVG/PDF/EPS</>} items={[
         { label: "Importar SVG…", testid: "vopt-import-svg", onClick: async () => { const f = await pickFiles(".svg,image/svg+xml"); if (f[0]) await importSvgFile(f[0]); } },
         { label: "Exportar SVG…", testid: "vopt-export-svg", onClick: () => void exportSvgFile() },
         { label: "Exportar PDF vectorial…", testid: "vopt-export-pdf", onClick: () => void exportPdfFile() },
+        { label: "Importar EPS…", testid: "vopt-import-eps", onClick: async () => { const f = await pickFiles(".eps,application/postscript"); if (f[0]) await importEpsFile(f[0]); } },
+        { label: "Exportar EPS…", testid: "vopt-export-eps", onClick: () => void exportEpsFile() },
       ]} />
     </div>
   );

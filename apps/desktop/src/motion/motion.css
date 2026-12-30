@@ -70,7 +70,7 @@
 .mt-time span { font-size: var(--fs-xs); color: var(--muted); }
 .mt-zoomctl { display: flex; align-items: center; gap: var(--sp-1); }
 .mt-zoomctl input { width: 92px; accent-color: var(--accent); }
-.mt-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.mt-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; scroll-padding-top: 24px; /* la regla fija */ }
 .mt-inner { position: relative; min-height: 100%; }
 .mt-row { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); }
 .mt-row.layer.active { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }

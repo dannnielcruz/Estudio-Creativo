@@ -4,6 +4,7 @@
  * Los archivos se leen y escriben siempre con estos comandos para que el guardado sea atómico y
  * se detecten cambios hechos por fuera (otro equipo, el sincronizador, otra ventana).
  */
+import { invokeBytes } from "./ipcBytes";
 import { runningInTauri } from "./platform";
 
 /** Firma de un archivo: fecha de modificación (µs) y tamaño. Si cambia, el archivo cambió. */
@@ -14,6 +15,15 @@ export interface Entry { name: string; path: string; is_dir: boolean; stat: Stat
 export type WriteOutcome = { status: "ok"; stat: Stat } | { status: "conflict"; current: Stat | null };
 /** `absent`: el archivo no debe existir · `same`: debe seguir igual a esta firma · `force`: reemplazar sin comprobar. */
 export type Expect = { kind: "absent" } | { kind: "same"; sig: Stat } | { kind: "force" };
+
+/** Como `call`, para los comandos que reciben un archivo. */
+export async function sendBytes<T>(cmd: string, bytes: Uint8Array, headers: Record<string, string>): Promise<T> {
+  try {
+    return await invokeBytes<T>(cmd, bytes, headers);
+  } catch (e) {
+    throw new Error(typeof e === "string" ? e : (e as Error)?.message || "Error del sistema de archivos.", { cause: e });
+  }
+}
 
 export const desktopFiles = runningInTauri;
 /** Abrir, guardar e importar desde la nube. En la tablet solo hay cuenta de Google Drive (sin carpetas sincronizadas). */
@@ -41,7 +51,7 @@ export async function projectRead(path: string): Promise<Uint8Array> {
 export function projectWrite(path: string, bytes: Uint8Array, expect: Expect): Promise<WriteOutcome> {
   const headers: Record<string, string> = { "x-path": encodeURIComponent(path), "x-expect": expect.kind };
   if (expect.kind === "same") { headers["x-mtime"] = String(expect.sig.mtime); headers["x-size"] = String(expect.sig.size); }
-  return call<WriteOutcome>("project_write", bytes, headers);
+  return sendBytes<WriteOutcome>("project_write", bytes, headers);
 }
 
 export const sameStat = (a: Stat | null, b: Stat | null) => (a === null || b === null ? a === b : a.mtime === b.mtime && a.size === b.size);

@@ -1,6 +1,6 @@
 import { createSnapper, snapDrag, type Snapper } from "../../snapping";
 import { SnapOverlay } from "../SnapOverlay";
-import { guideTargets } from "@estudio/document";
+import { type UiNode, guideTargets } from "@estudio/document";
 import { useMods } from "../../touch/modifiers";
 import { useViewCommands } from "../../viewBus";
 import { wheelDelta, zoomFactor } from "../../wheel";
@@ -77,7 +77,10 @@ export function UiCanvas() {
   const [link, setLink] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
 
-  const layouts = useMemo(() => (ui && pageId ? layoutPage(ui, pageId) : []), [ui, pageId]);
+  // Al probar una fuente en la lista se pinta con ella, sin tocar el diseño.
+  const trying = useTextPreview();
+  const shownUi = useMemo(() => (ui && trying.patch ? trying.ids.reduce((u, id) => patchByRid(u, id, trying.patch as Partial<UiNode>), ui) : ui), [ui, trying]);
+  const layouts = useMemo(() => (shownUi && pageId ? layoutPage(shownUi, pageId) : []), [shownUi, pageId]);
   const screenTargets = () => guideTargets(layouts.map((l) => ({ x: l.ax, y: l.ay, width: l.w, height: l.h })));
   const markup = useMemo(() => renderLayouts(layouts, { assets: doc?.assets, showGrids: showGrids && mode === "design", idPrefix: "c" }), [layouts, doc?.assets, showGrids, mode]);
 
@@ -156,7 +159,7 @@ export function UiCanvas() {
     if (!id) { if (!e.shiftKey) setSel([]); drag.current = { kind: "marquee", start: p }; return; }
     let next = sel;
     if (e.shiftKey) next = sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id]; else if (!sel.includes(id)) next = [id];
-    setSel(next);
+    setSel([...next]); // copia: volver a elegir lo mismo también cuenta (chrome/reveal.ts)
     if (mode === "design" && next.includes(id) && !isInstanceChild(ui, id)) {
       const ids = next.filter((s) => !isInstanceChild(ui, s));
       if (e.altKey && ids.length) {
@@ -425,19 +428,108 @@ export function UiCanvas() {
 }
 
 function TextEditor({ l, zoom, panX, panY }: { l: LNode; zoom: number; panX: number; panY: number }) {
-  const ref = useRef<HTMLTextAreaElement>(null); const n = l.node;
+  const ref = useRef<HTMLTextAreaElement>(null); const rich = useRef<HTMLDivElement>(null); const n = l.node;
+  const [draft, setDraft] = useState<StyledText>(() => uiStyled(n));
+  const [sel, setSel] = useState({ start: 0, end: 0 });
+  const latest = useRef(draft); latest.current = draft;
+  const closed = useRef(false);
+  const styled = isRich(draft);
   useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
-  const done = (value: string, cancel = false) => {
+  useEffect(() => {
+    const track = () => {
+      const el = ref.current, box = rich.current;
+      const range = el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : box && document.activeElement === box ? selectedRange(box) : null;
+      if (range) setSel((p) => (p.start === range.start && p.end === range.end ? p : range));
+    };
+    document.addEventListener("selectionchange", track);
+    return () => document.removeEventListener("selectionchange", track);
+  }, []);
+  // El panel derecho trabaja sobre este borrador mientras se escribe.
+  useEffect(() => {
+    useUiText.setState({
+      rid: l.id, draft, sel,
+      setRuns: (runs) => setDraft((d) => ({ ...d, runs })),
+      flush: () => {
+        const { text, runs } = latest.current;
+        commitUi("Editar texto", (u) => patchByRid(u, l.id, { text, runs: runs ?? [] }));
+      },
+    });
+  }, [draft, sel, l.id]);
+  useEffect(() => () => useUiText.setState({ rid: null, draft: null }), []);
+  // Un cambio a todo el nodo (desde el panel) rehace el borrador.
+  const nodeKey = JSON.stringify(uiStyled(n));
+  const seen = useRef(nodeKey);
+  useEffect(() => {
+    if (seen.current === nodeKey) return;
+    seen.current = nodeKey;
+    setDraft(uiStyled(n));
+  }, [nodeKey, n]);
+  const done = (cancel = false) => {
+    if (closed.current) return; closed.current = true;
     useUi.getState().setEditing(null);
     if (useUi.getState().tool === "text") useUi.getState().setTool("move");
-    if (!cancel && value !== n.text) commitUi("Editar texto", (u) => { const id = l.id; return patchRid(u, id, value); });
+    const { text, runs } = latest.current;
+    const restyled = JSON.stringify(runs ?? []) !== JSON.stringify(n.runs ?? []);
+    if (!cancel && (text !== n.text || restyled)) commitUi("Editar texto", (u) => patchByRid(u, l.id, restyled ? { text, runs: runs ?? [] } : { text }));
   };
-  return (
-    <textarea ref={ref} className="ui-text-editor" defaultValue={n.text} onBlur={(e) => done(e.target.value)}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") done(n.text, true); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) (e.target as HTMLTextAreaElement).blur(); }}
-      style={{ left: panX + l.ax * zoom, top: panY + l.ay * zoom, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontFamily: n.fontFamily, fontSize: n.fontSize * zoom, fontWeight: n.fontWeight, lineHeight: n.lineHeight, letterSpacing: n.letterSpacing * zoom, textAlign: n.textAlign, color: typeof n.fill === "string" ? n.fill : "#000" }} />
-  );
+  const [tryFont, setTryFont] = useState<string | null>(null);
+  const restyle = (patch: TextRunStyle) => setDraft((d) => ({ ...d, runs: styleRange(d, sel.start, sel.end, patch) }));
+  const color = sel.end > sel.start ? rangeStyle(draft, sel.start, sel.end).color ?? draft.color : null;
+  const apply = useRef(restyle); apply.current = restyle;
+  useEffect(() => {
+    if (color === null) return;
+    const target: TextColorTarget = { id: l.id, color, set: (c) => apply.current({ color: c }), end: () => {} };
+    useTextSelection.setState({ target });
+    return () => { if (useTextSelection.getState().target === target) useTextSelection.setState({ target: null }); };
+  }, [l.id, color]);
+  const type = (text: string) => setDraft((d) => patchStyled(d, { text }));
+  const focus = () => {
+    if (ref.current) { ref.current.focus(); ref.current.setSelectionRange(sel.start, sel.end); }
+    else if (rich.current) { rich.current.focus(); selectIn(rich.current, sel.start, sel.end); }
+  };
+  const picked = useRef(sel); picked.current = sel;
+  const keeps = () => (picked.current.end > picked.current.start ? TEXT_CONTROLS : "[data-text-style],.color-window,.color-dropper");
+  // Si el foco se quedó en la barra o en el selector de color, pulsar fuera no produce «blur»: se termina aquí.
+  const finish = useRef(done); finish.current = done;
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (t !== ref.current && !rich.current?.contains(t) && !t.closest(keeps())) finish.current();
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, []);
+  const shared = {
+    className: "ui-text-editor", "aria-label": "Escribir sobre el lienzo",
+    onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null; if (!to?.closest(keeps())) done(); },
+    onKeyDown: (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === "Escape") done(true); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) done(); },
+    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+    onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
+  };
+  const base: React.CSSProperties = { left: panX + l.ax * zoom, top: panY + l.ay * zoom, fontFamily: n.fontFamily, fontWeight: n.fontWeight, lineHeight: n.lineHeight, textAlign: n.textAlign, color: draft.color };
+  // Fuente que se está probando en la lista de la selección: solo se ve, no entra en el borrador.
+  const shown = tryFont ? { ...draft, runs: styleRange(draft, sel.start, sel.end, { fontFamily: tryFont }) } : draft;
+  return (<>
+    <StyleBar layer={draft} sel={sel} onStyle={restyle} onRefocus={focus} onPreview={setTryFont} />
+    {styled
+      ? <RichTextInput ref={rich} paint layer={shown} initial={sel} onText={type} {...shared} style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minWidth: 60, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})` }} />
+      : <textarea ref={ref} data-trying={tryFont ? true : undefined} value={draft.text} onChange={(e) => type(e.target.value)} {...shared}
+          style={{ ...base, width: Math.max(60, l.w * zoom + 8), minHeight: l.h * zoom, fontSize: n.fontSize * zoom, letterSpacing: n.letterSpacing * zoom, ...(tryFont ? { color: "transparent" } : {}) }} />}
+    {/* Cambiar el cuadro por el de varios estilos le quitaría el foco: la prueba se pinta encima. */}
+    {!styled && tryFont && (
+      <div aria-hidden data-testid="ui-font-try" className="ui-text-editor" style={{ ...base, width: n.sizeW === "hug" ? "max-content" : l.w, minHeight: l.h, fontSize: n.fontSize, letterSpacing: n.letterSpacing, whiteSpace: n.sizeW === "hug" ? "pre" : "pre-wrap", transform: `scale(${zoom})`, pointerEvents: "none", background: "transparent" }}>
+        {layoutRuns({ ...shown, text: shown.text.replace(/\n/g, "\u2028"), boxWidth: undefined }, () => 0)[0].segments.map((s) => <span key={s.start} style={{ font: runFont(s.style), color: s.style.color }}>{s.text.replace(/\u2028/g, "\n")}</span>)}
+      </div>
+    )}
+  </>);
 }
-import { patchByRid } from "@estudio/document";
+import { layoutRuns, patchByRid, patchStyled, styleRange, uiStyled, type StyledText, isRich } from "@estudio/document";
+import { RichTextInput, select as selectIn, selectedRange } from "../RichTextInput";
+import { StyleBar } from "../TextStyleBar";
+import { runFont } from "../../render";
+import { useTextPreview } from "../../textPreview";
+import { useUiText } from "../../uiStore";
+import { useTextSelection, type TextColorTarget } from "../../textColor";
+import { TEXT_CONTROLS } from "../../textFocus";
+import { rangeStyle, type TextRunStyle } from "@estudio/document";
 import { typing } from "../../shortcuts/keys";
-const patchRid = (u: UiData, id: string, text: string) => patchByRid(u, id, { text });

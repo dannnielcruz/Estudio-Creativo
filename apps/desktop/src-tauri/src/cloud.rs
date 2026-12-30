@@ -20,7 +20,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
-use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::ipc::{Request, Response};
 use tauri::AppHandle;
 use tauri_plugin_fs::FsExt;
 
@@ -494,9 +494,9 @@ pub fn project_write(app: AppHandle, request: Request<'_>) -> Result<WriteOutcom
         }
         _ => return Err("x-expect no válido.".into()),
     };
-    let InvokeBody::Raw(bytes) = request.body() else { return Err("El cuerpo debe ser binario.".into()) };
+    let bytes = crate::ipc_body::take(&app, &request)?;
     let real = authorize_file(&app, &raw)?;
-    atomic_write(&real, bytes, expect).map_err(|e| format!("No se pudo guardar: {e}"))
+    atomic_write(&real, &bytes, expect).map_err(|e| format!("No se pudo guardar: {e}"))
 }
 
 fn percent_decode(s: &str) -> String {

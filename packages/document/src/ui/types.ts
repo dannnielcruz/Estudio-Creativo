@@ -1,3 +1,4 @@
+import { TYPOGRAPHY_KEYS, type Typography } from "../typography";
 import type { Paint } from "../types";
 import type { Corners, UiShape } from "./shape";
 
@@ -63,12 +64,12 @@ export type FontWeight = 300 | 400 | 500 | 600 | 700 | 800;
 /** Propiedades que una instancia puede sobrescribir en los nodos de su componente. */
 export const OVERRIDABLE = [
   "name", "visible", "opacity", "radius", "corners", "shape", "fill", "stroke", "strokeWidth", "effects",
-  "text", "fontSize", "fontWeight", "fontFamily", "textAlign", "lineHeight", "letterSpacing",
+  "text", "fontSize", "fontWeight", "fontFamily", "textAlign", "lineHeight", "letterSpacing", "runs", "underline", ...TYPOGRAPHY_KEYS,
   "w", "h", "sizeW", "sizeH", "assetId", "fit", "styles",
 ] as const;
 export type OverridableKey = (typeof OVERRIDABLE)[number];
 
-export interface UiNode {
+export interface UiNode extends Typography {
   id: string;
   name: string;
   type: UiNodeType;
@@ -97,12 +98,15 @@ export interface UiNode {
   device?: string;
   // texto (el color del texto es `fill`)
   text: string;
+  /** Letras con estilo propio (índices sobre `text`). */
+  runs?: import("../types").TextRun[];
   fontFamily: string;
   fontSize: number;
   fontWeight: FontWeight;
   lineHeight: number; // múltiplo del tamaño
   letterSpacing: number;
   textAlign: "left" | "center" | "right";
+  underline?: boolean;
   // imagen
   assetId: string | null;
   fit: "cover" | "contain" | "fill";

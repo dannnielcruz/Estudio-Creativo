@@ -103,7 +103,7 @@ De más a menos importante:
 | Documentos de varias páginas con páginas maestras                                      | 3    | ✅ pestaña Documento de Contenido (ADR 0051)                                             | B   | M1     |
 | Estilos de párrafo y de carácter                                                       | 3    | ✅ párrafo vinculados al texto; carácter como estilos guardados que se copian (ADR 0086) | B   | M1     |
 | Texto enlazado entre marcos y flujo de texto                                           | 2    | ❌                                                                                       | C   |        |
-| Tablas                                                                                 | 3    | ✅ editor de celdas, encabezado y filas alternas (sin combinar)                          | B   | M1     |
+| Tablas                                                                                 | 3    | ✅ editor de celdas, encabezado, filas alternas y celdas combinadas                      | B   | M1     |
 | Exportar PDF multipágina, presentaciones                                               | 4    | ✅ PDF multipágina con maestras (presentaciones, no)                                     | B   | M1     |
 | Biblioteca de fotos/ilustraciones/elementos de stock                                   | 3    | ⛔ requiere licencias y servicios de pago; se ofrece IA e importar                       | B   |        |
 | Cambio de tamaño mágico entre formatos                                                 | 3    | ✅ crea los formatos elegidos recolocando y escalando las capas                          | B   | M2     |

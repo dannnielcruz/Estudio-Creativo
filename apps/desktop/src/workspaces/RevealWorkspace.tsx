@@ -254,6 +254,7 @@ export function RevealWorkspace() {
           <button className="btn sm" disabled={!layer || images.length < 2} onClick={syncAll} title="Aplica estos ajustes a todas las fotos del proyecto">Sincronizar todas</button>
           <button className="btn sm" disabled={!edited} onClick={reset} data-act="reset"><Icon name="reset" size={14} /> Restablecer</button>
           <button className="btn sm" disabled={!layer} data-testid="reveal-crop" onClick={() => { app.switchWorkspace("foto"); app.setTool("crop"); }} title="Abre el recorte, con proporción y enderezado"><Icon name="crop" size={14} /> Recortar</button>
+          <button className="btn sm" disabled={!layer} data-testid="reveal-heal" onClick={() => { app.switchWorkspace("foto"); app.setTool("spot"); }} title="Quita manchas y motas con la curación puntual"><Icon name="spot" size={14} /> Curar manchas</button>
           <button className="btn sm" onClick={() => app.switchWorkspace("foto")} title="El resultado ya se ve en Foto"><Icon name="image" size={14} /> Ver en Foto</button>
         </div>
       </div>

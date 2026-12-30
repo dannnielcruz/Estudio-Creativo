@@ -182,7 +182,9 @@ test("Foto: un trazado se convierte en selección", async ({ page }) => {
   await page.keyboard.press("Control+k");
   await page.keyboard.type("trazado a seleccion");
   await page.getByRole("option", { name: /Selección desde la capa o trazado/ }).click();
-  const sel = await page.evaluate(() => (window as any).__studio.useApp.getState().selection);
+  const read = () => page.evaluate(() => (window as any).__studio.useApp.getState().selection);
+  await expect.poll(async () => !!(await read())).toBe(true);
+  const sel = await read();
   expect(sel.x).toBeGreaterThanOrEqual(19);
   expect(sel.width).toBeLessThanOrEqual(83);
   expect(sel.width).toBeGreaterThanOrEqual(79);

@@ -112,3 +112,31 @@ test("Foto: sesgar y perspectiva, seleccionar sujeto, refinar borde y licuar", a
   expect((await layer(page)).width).toBe(240);
   expect(errors).toEqual([]);
 });
+
+test("Foto: quitar fondo con un clic deja el sujeto con máscara y se puede deshacer", async ({ page }) => {
+  const errors = await boot(page);
+  await openScene(page);
+  await expect.poll(async () => (await layer(page))?.width).toBe(240);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("quitar fondo");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => !!(await layer(page)).mask).toBe(true);
+  // La esquina queda transparente y el centro del disco se conserva.
+  const alpha = () =>
+    page.evaluate(async () => {
+      const R: any = await import(/* @vite-ignore */ "/src/render.ts");
+      const d = (window as any).__studio.useApp.getState().doc;
+      await R.ensureAssets(d);
+      const c = document.createElement("canvas");
+      c.width = d.width;
+      c.height = d.height;
+      const g = c.getContext("2d")!;
+      R.renderLayers(g, d);
+      return [g.getImageData(5, 5, 1, 1).data[3], g.getImageData(120, 80, 1, 1).data[3]];
+    });
+  await expect.poll(alpha).toEqual([0, 255]);
+  expect(await page.evaluate(() => (window as any).__studio.useApp.getState().selection)).toBeNull();
+  await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+  expect((await layer(page)).mask).toBeUndefined();
+  expect(errors).toEqual([]);
+});

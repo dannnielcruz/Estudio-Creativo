@@ -13,7 +13,7 @@ import { loadIccFromPicker, useIcc } from "../icc";
 import { copySelection, pasteClip } from "../clipboardOps";
 import { invertSelection } from "../selectionOps";
 import { beginTransform } from "../transformOps";
-import { selectSubjectAuto } from "../warpOps";
+import { removeBackground, selectSubjectAuto } from "../warpOps";
 import { saveSelectionAsChannel, selectColorChannel } from "../channelOps";
 import { selectSubjectAi } from "../ai/subjectAi";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../groupOps";
@@ -62,6 +62,7 @@ export function photoMenus(): MenuDef[] {
       { label: "Niveles y mapa de degradado", run: () => openLevels(), testid: "layer-levels", keys: "mod+l" },
       { label: "Color selectivo", run: () => openLevels("selective"), testid: "layer-selective" },
       { label: "Reemplazar color", run: () => openLevels("replace"), testid: "layer-replace-color" },
+      { label: "Quitar fondo", run: () => { removeBackground(); }, testid: "layer-remove-bg", disabled: lay?.kind !== "raster" || !!lay?.mask },
       { label: "Añadir máscara (mostrar todo)", run: () => addMask("reveal"), testid: "mask-add-reveal", disabled: !lay || !!lay.mask },
       { label: "Añadir máscara (ocultar todo)", run: () => addMask("hide"), testid: "mask-add-hide", disabled: !lay || !!lay.mask },
       { label: "Máscara desde la selección", run: () => addMask("selection"), testid: "mask-add-sel", disabled: !lay || !!lay.mask },

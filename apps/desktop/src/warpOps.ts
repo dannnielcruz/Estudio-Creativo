@@ -4,6 +4,7 @@ import { commitFull } from "./raster";
 import { createCanvas, getBitmap, renderLayers } from "./render";
 import { activeRaster } from "./photoOps";
 import { currentMask, setMask } from "./selectionOps";
+import { addMask } from "./maskOps";
 
 /** Píxeles RGBA de la capa a su tamaño. */
 export function layerPixels(l: RasterLayer): ImageData | null {
@@ -51,6 +52,24 @@ export function selectSubjectAuto(sensitivity = 1): boolean {
   if (!m) { st.toast("No encontré un sujeto claro. Prueba con la varita mágica o un fondo más liso.", "info"); return false; }
   setMask(m);
   st.toast("Sujeto seleccionado. Afina el borde en Seleccionar › Refinar borde…");
+  return true;
+}
+
+/**
+ * Quitar fondo (sin IA): busca el sujeto en la capa activa y lo deja como máscara, así que no se borra nada y se
+ * puede retocar con el pincel o quitar. Va mejor con fondos lisos o desenfocados.
+ */
+export function removeBackground(): boolean {
+  const st = useApp.getState(); const d = st.doc; const l = activeRaster(); if (!d || !l) return false;
+  if (l.mask) { st.toast("La capa ya tiene máscara: elimínala antes de quitar el fondo.", "info"); return false; }
+  const c = createCanvas(d.width, d.height); const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  renderLayers(ctx, { ...d, layers: [{ ...l, visible: true, opacity: 1, blendMode: "normal", clip: false, fx: undefined, groupId: null }] });
+  const m = selectSubject(ctx.getImageData(0, 0, d.width, d.height).data, d.width, d.height, { sensitivity: 1 });
+  if (!m) { st.toast("No encontré un sujeto claro. Prueba con la varita mágica, o con «Quitar fondo con IA».", "info"); return false; }
+  setMask(refineMask(m, { smooth: 2, feather: 1, contrast: 0, shift: 0 }, d.width, d.height));
+  addMask("selection");
+  setMask(null);
+  st.toast("Fondo quitado con una máscara: retócala con el pincel o elimínala.");
   return true;
 }
 

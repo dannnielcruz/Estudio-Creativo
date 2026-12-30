@@ -146,7 +146,7 @@ De más a menos importante:
 | Estabilización, seguimiento de movimiento, reducción de ruido de video                                                                                                         | 3    | ✅ estabilización por traslación, reducción de ruido espacial y seguimiento de un punto (solo posición, ADR 0083) | B   |        |
 | Proxies, multicámara, edición anidada                                                                                                                                          | 3    | ✅ proxies, multicámara por sonido (ADR 0082) y secuencias anidadas (ADR 0083)                                    | C   |        |
 | Plantillas y efectos prediseñados (CapCut)                                                                                                                                     | 2    | ✅ presets de Motion; no de Video                                                                                 | B   | W3     |
-| Exportar con ajustes (resolución, bitrate, solo audio, GIF)                                                                                                                    | 4    | ✅ tamaño, calidad, tasa y solo audio (WAV); falta GIF                                                            | B   | W3     |
+| Exportar con ajustes (resolución, bitrate, solo audio, GIF)                                                                                                                    | 4    | ✅ tamaño, calidad, tasa, solo audio (WAV) y GIF animado                                                          | B   | W3     |
 
 ## Motion (After Effects, Apple Motion, Rive, Jitter)
 

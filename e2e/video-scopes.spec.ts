@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { boot, DOC } from "./helpers";
 
 /** Proyecto de video con una imagen de dos mitades (roja | azul) colocada como clip. */
@@ -106,5 +107,24 @@ test("Video: las ruedas de color tiñen el clip, se restablecen y sirven en Reve
   await page.evaluate(() => (window as any).__studio.useApp.getState().switchWorkspace("revelado"));
   await page.getByRole("button", { name: /Ruedas de color/ }).click();
   await expect(page.getByTestId("color-wheels")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Video: se exporta como GIF animado del tamaño elegido", async ({ page }) => {
+  const errors = await setup(page);
+  await page.getByTestId("export").click();
+  await page.getByTestId("export-type-gif").click();
+  await page.getByTestId("export-gif-fps").selectOption("10");
+  const dl = page.waitForEvent("download", { timeout: 90_000 });
+  await page.getByTestId("export-start").click();
+  const file = await dl;
+  expect(file.suggestedFilename()).toMatch(/\.gif$/);
+  const path = test.info().outputPath("salida.gif");
+  await file.saveAs(path);
+  const bytes = readFileSync(path);
+  expect(bytes.subarray(0, 6).toString("latin1")).toBe("GIF89a");
+  // 480p sobre un proyecto 16:9
+  expect([bytes.readUInt16LE(6), bytes.readUInt16LE(8)]).toEqual([854, 480]);
+  await expect(page.getByTestId("export-done")).toContainText("GIF exportado");
   expect(errors).toEqual([]);
 });

@@ -12,7 +12,7 @@ const QUALITIES = [{ id: "media", label: "Estándar" }, { id: "alta", label: "Al
 export function ExportDialog() {
   const doc = useApp((s) => s.doc)!; const set = useVideo((s) => s.set);
   const v = getVideo(doc); const dur = projectDuration(v);
-  const [audioOnly, setAudioOnly] = useState(false); const [mbps, setMbps] = useState(0);
+  const [audioOnly, setAudioOnly] = useState(false); const [gif, setGif] = useState(false); const [gifFps, setGifFps] = useState(15); const [mbps, setMbps] = useState(0);
   const [h, setH] = useState(0); const [q, setQ] = useState<(typeof QUALITIES)[number]["id"]>("alta");
   const [state, setState] = useState<"idle" | "working" | "done" | "error">("idle");
   const [prog, setProg] = useState({ phase: "audio", value: 0 }); const [msg, setMsg] = useState(""); const [res, setRes] = useState<ExportResult | null>(null);
@@ -29,9 +29,9 @@ export function ExportDialog() {
     try {
       // Sin quemarlos, las pistas de subtítulos se ocultan solo para esta exportación.
       const out = burn ? doc : updateVideo(doc, (p) => subs.reduce((acc, t) => updateTrack(acc, t.id, { hidden: true }), p));
-      const r = await exportVideo(out, { height: h, quality: q, audioOnly, normalize: level, bitrateMbps: mbps || undefined, signal: abort.current.signal, onProgress: (p) => setProg(p) });
+      const r = await exportVideo(out, { height: h, quality: q, audioOnly, gifFps: gif && !audioOnly ? gifFps : undefined, normalize: level, bitrateMbps: mbps || undefined, signal: abort.current.signal, onProgress: (p) => setProg(p) });
       setRes(r);
-      const saved = await saveFile({ blob: r.blob, defaultName: `${doc.name}.${r.ext}`, filterName: r.ext === "mp4" ? "Video MP4" : r.ext === "wav" ? "Audio WAV" : "Video WebM", extensions: [r.ext] });
+      const saved = await saveFile({ blob: r.blob, defaultName: `${doc.name}.${r.ext}`, filterName: { mp4: "Video MP4", wav: "Audio WAV", webm: "Video WebM", gif: "GIF animado" }[r.ext], extensions: [r.ext] });
       setState("done"); setMsg(saved ? (r.note ?? "") : "Exportación lista. No se guardó el archivo.");
     } catch (e) {
       if (e instanceof ExportCancelled) { setState("idle"); return; }
@@ -45,10 +45,12 @@ export function ExportDialog() {
         <h2>Exportar video</h2>
         {dur <= 0 ? <p className="empty">La línea de tiempo está vacía. Añade clips para poder exportar.</p> : (
           <>
-            <div className="vid-facts"><div><span>Duración</span><b>{formatDuration(dur)}</b></div><div><span>Fotogramas</span><b>{fpsLabel(v.fps)} fps</b></div><div><span>Formato</span><b>{audioOnly ? "WAV (audio)" : "MP4 (H.264)"}</b></div></div>
+            <div className="vid-facts"><div><span>Duración</span><b>{formatDuration(dur)}</b></div><div><span>Fotogramas</span><b>{fpsLabel(v.fps)} fps</b></div><div><span>Formato</span><b>{audioOnly ? "WAV (audio)" : gif ? "GIF animado" : "MP4 (H.264)"}</b></div></div>
+            <label className="opt-line"><span>Tipo</span><div className="seg sm">{[["mp4", "Video"], ["gif", "GIF animado"]].map(([id, l]) => <button key={id} className={(id === "gif") === gif ? "on" : ""} aria-pressed={(id === "gif") === gif} data-testid={`export-type-${id}`} disabled={state === "working" || audioOnly} onClick={() => { setGif(id === "gif"); if (id === "gif" && !h) setH(480); }}>{l}</button>)}</div></label>
+            {gif && !audioOnly && <label className="opt-line"><span>Fotogramas por segundo</span><select value={gifFps} disabled={state === "working"} onChange={(e) => setGifFps(+e.target.value)} data-testid="export-gif-fps">{[10, 15, 24].map((f) => <option key={f} value={f}>{f}</option>)}</select> <small>Sin sonido, hasta 60 s</small></label>}
             <label className="opt-line"><span>Tamaño</span><select value={h} disabled={state === "working" || audioOnly} onChange={(e) => setH(+e.target.value)} data-testid="export-size">{SIZES.map((s) => <option key={s.h} value={s.h}>{s.label}</option>)}</select></label>
-            <label className="opt-line"><span>Calidad</span><div className="seg sm">{QUALITIES.map((o) => <button key={o.id} className={q === o.id ? "on" : ""} disabled={state === "working"} onClick={() => setQ(o.id)}>{o.label}</button>)}</div></label>
-            <label className="opt-line"><span>Tasa de video</span><select value={mbps} disabled={state === "working" || audioOnly} onChange={(e) => setMbps(+e.target.value)} data-testid="export-bitrate"><option value={0}>Automática (según la calidad)</option>{[2, 5, 8, 12, 20, 35, 50].map((m) => <option key={m} value={m}>{m} Mbps</option>)}</select></label>
+            <label className="opt-line"><span>Calidad</span><div className="seg sm">{QUALITIES.map((o) => <button key={o.id} className={q === o.id ? "on" : ""} disabled={state === "working" || gif} onClick={() => setQ(o.id)}>{o.label}</button>)}</div></label>
+            <label className="opt-line"><span>Tasa de video</span><select value={mbps} disabled={state === "working" || audioOnly || gif} onChange={(e) => setMbps(+e.target.value)} data-testid="export-bitrate"><option value={0}>Automática (según la calidad)</option>{[2, 5, 8, 12, 20, 35, 50].map((m) => <option key={m} value={m}>{m} Mbps</option>)}</select></label>
             {subs.length > 0 && <label className="opt-line"><span>Subtítulos</span><input type="checkbox" checked={burn && !audioOnly} disabled={state === "working" || audioOnly} onChange={(e) => setBurn(e.target.checked)} data-testid="export-burn-subs" /> <small>Escritos sobre la imagen (el .srt se exporta aparte)</small></label>}
             <label className="opt-line"><span>Volumen</span><input type="checkbox" checked={level} disabled={state === "working"} onChange={(e) => setLevel(e.target.checked)} data-testid="export-normalize" /> <small>Igualarlo al de las redes (-14 LUFS)</small></label>
             <label className="opt-line"><span>Solo audio</span><input type="checkbox" checked={audioOnly} disabled={state === "working"} onChange={(e) => setAudioOnly(e.target.checked)} data-testid="export-audio-only" /> <small>WAV sin pérdida</small></label>
@@ -56,7 +58,7 @@ export function ExportDialog() {
         )}
         {usesClonedVoice(v) && <p className="vid-help" data-testid="export-ai-voice">Este video usa voz generada con IA. Al publicarlo, márcalo como contenido generado con IA en TikTok, Instagram o YouTube.</p>}
         {state === "working" && <div className="vid-progress" data-testid="export-progress"><div style={{ width: `${pct}%` }} /><span>{prog.phase === "audio" ? "Preparando audio…" : prog.phase === "video" ? `Creando video… ${pct}%` : "Terminando…"}</span></div>}
-        {state === "done" && <p className="vid-ok" data-testid="export-done">{res?.ext === "wav" ? "Audio exportado" : "Video exportado"}{res ? ` (${res.ext.toUpperCase()}, ${(res.blob.size / 1048576).toFixed(1)} MB)` : ""}. {msg}</p>}
+        {state === "done" && <p className="vid-ok" data-testid="export-done">{res?.ext === "wav" ? "Audio exportado" : res?.ext === "gif" ? "GIF exportado" : "Video exportado"}{res ? ` (${res.ext.toUpperCase()}, ${(res.blob.size / 1048576).toFixed(1)} MB)` : ""}. {msg}</p>}
         {state === "error" && <p className="vid-err">{msg}</p>}
         <div className="vid-dialog-actions">
           {state === "working" ? <button className="btn" onClick={() => abort.current?.abort()}>Cancelar exportación</button>

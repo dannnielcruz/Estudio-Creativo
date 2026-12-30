@@ -371,7 +371,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 .ws-photo .optionsbar.transform-fields { flex-wrap: wrap; overflow: visible; justify-content: center; row-gap: var(--sp-1); }
 .paint .seg { flex-wrap: nowrap; max-width: 100%; padding: 2px; gap: 0; } .paint .seg button { flex: 1 1 auto; min-width: 0; padding: 0 4px; white-space: nowrap; font-size: var(--fs-sm, 12px); }
 /* Con las cinco opciones de relleno (con Malla) van en dos filas, con aire. */
-.paint .seg:has(> [data-mesh]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--r-box); width: 100%; }
+.paint .seg:has(> [data-mesh]) { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 4px; padding: 4px; border-radius: var(--r-box); width: 100%; }
 /* En tablet ni las cuatro de Borde ni las cinco de Relleno caben bien: van en dos columnas. */
 .app[data-input="touch"] .paint .seg:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--r-box); width: 100%; }
 

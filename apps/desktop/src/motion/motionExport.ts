@@ -4,7 +4,7 @@ import {
 import { frameCountFor, frameTime,
   GifEncoder, buildPalette, encodeApng, exportLottie, type Composition, type LottieImage, type StudioDocument, type TextLayer,
 } from "@estudio/document";
-import { createCanvas, ensureAssets, layerBounds, renderLayers } from "../render";
+import { rasterText, createCanvas, ensureAssets, layerBounds, renderLayers } from "../render";
 import { renderMotionFrame } from "./motionRender";
 import type { ExportKind } from "./motionStore";
 
@@ -107,19 +107,6 @@ async function exportApng(doc: StudioDocument, comp: Composition, o: ExportOptio
     if (i % 3 === 0) o.onProgress(i / n);
   }
   return { blob: new Blob([encodeApng(pngs, comp.fps) as BlobPart], { type: "image/png" }), ext: "png", mime: "image/png", warnings: [] };
-}
-
-/** Un texto con estilos en parte de sus letras, dibujado solo y con su giro, para meterlo en Lottie. */
-function rasterText(doc: StudioDocument, l: TextLayer): LottieImage {
-  const b = layerBounds(l), pad = Math.ceil(l.fontSize * 0.3);
-  const rad = ((l.rotation ?? 0) * Math.PI) / 180, cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
-  const w = b.width * cos + b.height * sin, h = b.width * sin + b.height * cos;
-  const x = Math.floor(b.x + b.width / 2 - w / 2) - pad, y = Math.floor(b.y + b.height / 2 - h / 2) - pad;
-  const c = createCanvas(Math.ceil(w) + pad * 2 + 1, Math.ceil(h) + pad * 2 + 1);
-  const ctx = c.getContext("2d")!;
-  ctx.translate(-x, -y);
-  renderLayers(ctx, { ...doc, layers: [{ ...l, opacity: 1, blendMode: "normal", visible: true }] }, { allLayers: doc.layers });
-  return { src: c.toDataURL("image/png"), x, y, width: c.width, height: c.height };
 }
 
 export async function exportMotion(kind: ExportKind, doc: StudioDocument, comp: Composition, o: ExportOptions): Promise<ExportResult> {

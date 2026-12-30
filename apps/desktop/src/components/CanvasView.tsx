@@ -53,7 +53,7 @@ import { appViewAdapter } from "../touch/adapters";
 import { useDrawHands } from "../draw/useDrawHands";
 import { FreeTransform } from "./FreeTransform";
 import { TextEditor } from "./TextEditor";
-import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit, hiddenWhileEditing, useTextPreview, withTextPreview } from "../textOps";
+import { MIN_BOX, beginTextAt, editText, editTextByDoubleClick, useTextEdit, hiddenWhileEditing, straightWhileEditing, useTextPreview, withTextPreview } from "../textOps";
 import { applyTransform, beginTransform, cancelTransform, overSelection, pushTransformStep, setTransformBox, useTransform } from "../transformOps";
 import { moveBox, type TBox } from "../transformMath";
 import { maskIsEmpty, type Mask, type MaskMode } from "@estudio/document";
@@ -170,7 +170,7 @@ export function CanvasView() {
       if (c.height !== st.doc.height) { c.height = st.doc.height; full = true; }
       const clip = !full && pendingDirty.current ? pendingDirty.current : undefined;
       fullRedraw.current = false; pendingDirty.current = null;
-      renderDocument(c.getContext("2d")!, withTextPreview(st.doc), { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: hiddenWhileEditing(st.doc) });
+      renderDocument(c.getContext("2d")!, straightWhileEditing(withTextPreview(st.doc)), { live: live.current, liveMask: liveMask.current, transparent: false, clip, hideLayerId: hiddenWhileEditing(st.doc) });
       drawProof(st.proofCmyk || st.doc.colorMode === "cmyk");
       canvasPainted();
     });

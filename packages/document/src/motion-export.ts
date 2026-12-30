@@ -1,5 +1,6 @@
 // Exportadores puros de Motion: Lottie JSON, GIF animado y PNG animado (APNG).
 // El video (MP4/WebM) se codifica en la app porque necesita WebCodecs.
+import { activeWarp } from "./textwarp";
 import { activeOverlays } from "./layerfx";
 import { fpsRational } from "./timebase";
 import { expandLoops, EFFECT_PROPS, TRIM_PROPS, WIGGLE_PROPS, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "./motion";
@@ -209,7 +210,7 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
         if (l.adjustments) warn(`“${l.name}”: los ajustes de Revelado no se incluyen en Lottie.`);
         if (hasColor) warn(`“${l.name}”: el color animado no aplica a imágenes.`);
       }
-    } else if (l.kind === "text" && (l as TextLayer).runs?.length && (image = opts.rasterText?.(l as TextLayer) ?? null)) {
+    } else if (l.kind === "text" && ((l as TextLayer).runs?.length || activeWarp(l as TextLayer)) && (image = opts.rasterText?.(l as TextLayer) ?? null)) {
       const id = `txt_${l.id}`;
       assets.push({ id, w: Math.round(image.width), h: Math.round(image.height), u: "", p: image.src, e: 1 });
       lay.ty = 2; lay.refId = id;
@@ -217,7 +218,7 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
       lay.ks.a = tracksOf(a, "anchorX", "anchorY").length
         ? { a: 1, k: bakedKeys(0, comp.duration, fps, (t) => [r4(ax(t) - origin.x), r4(ay(t) - origin.y), 0]) }
         : staticProp([r4(ax(0) - origin.x), r4(ay(0) - origin.y), 0]);
-      warn(`“${l.name}”: tiene estilos en parte del texto; sale como imagen para conservarlos (no será texto editable).`);
+      warn(`“${l.name}”: ${activeWarp(l as TextLayer) ? "está deformado; sale como imagen" : "tiene estilos en parte del texto; sale como imagen para conservarlos"} (no será texto editable).`);
       if (a?.tracks.reveal?.length) warn(`“${l.name}”: la animación “máquina de escribir” no se exporta a Lottie (se verá el texto completo).`);
       if (hasColor) warn(`“${l.name}”: el color animado no aplica a un texto exportado como imagen.`);
     } else if (l.kind === "text") {

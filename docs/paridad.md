@@ -49,7 +49,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 De más a menos importante:
 
 1. Marioneta, notas y segmentos, marco de una fila o columna — C.
-2. **Texto**: deformar texto directamente (hoy: convertir a trazados y usar la envolvente de Vector) — C.
+2. **Texto**: deformar con arco, bandera, onda y demás ya está (sigue editable); falta la malla libre sobre texto — C.
 3. Lienzo infinito — C. Lotes: convertir y redimensionar ya está; aplicar acciones o ajustes a archivos sueltos, no.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 

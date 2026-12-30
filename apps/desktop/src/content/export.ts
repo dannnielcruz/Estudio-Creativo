@@ -3,7 +3,7 @@ import {
   faviconHtml, iconFiles, iconTemplateById, iosContentsJson, layersInArtboard, webManifest, zipFiles, type Artboard, type ExportItem, type IconFile, type IconMask, type IconProject,
   type IconPlatform, type StudioDocument,
 } from "@estudio/document";
-import { createCanvas } from "../render";
+import { rasterText, createCanvas } from "../render";
 import { drawArtboard, rasterizeArtboard } from "./artboardRender";
 
 const canvasBytes = (c: HTMLCanvasElement, type: "image/png" | "image/jpeg", q = 0.92): Promise<Uint8Array> =>
@@ -95,11 +95,11 @@ export async function exportIconBundle(doc: StudioDocument, icon: IconProject, p
       const imgs = await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await png({ path: "", size }) })));
       files.push({ path: "web/favicon.ico", data: buildIco(imgs) }, { path: "web/site.webmanifest", data: webManifest(doc.name || "App", bg, brand.primary) },
         { path: "web/head.html", data: faviconHtml(o.sprite) });
-      if (o.sprite) files.push({ path: "web/favicon.svg", data: exportSvg(doc, { artboardId: ab.id }) });
+      if (o.sprite) files.push({ path: "web/favicon.svg", data: exportSvg(doc, { artboardId: ab.id, rasterText: (l) => rasterText(doc, l) }) });
     }
   }
   if (o.sprite) {
-    const items = o.icons.flatMap((i) => (doc.artboards.some((a) => a.id === i.artboardId) ? [{ name: i.name, svg: exportSvg(doc, { artboardId: i.artboardId }) }] : []));
+    const items = o.icons.flatMap((i) => (doc.artboards.some((a) => a.id === i.artboardId) ? [{ name: i.name, svg: exportSvg(doc, { artboardId: i.artboardId, rasterText: (l) => rasterText(doc, l) }) }] : []));
     files.push({ path: "svg/sprite.svg", data: buildSvgSprite(items) });
   }
   return { blob: asBlob(zipFiles(files), "application/zip"), name: `${slug(icon.name)}-iconos.zip`, files: files.length };
@@ -109,7 +109,7 @@ export async function exportIconBundle(doc: StudioDocument, icon: IconProject, p
 export async function exportSingleIcon(doc: StudioDocument, icon: IconProject, kind: "icns" | "ico" | "png" | "svg"): Promise<{ blob: Blob; name: string }> {
   const ab = doc.artboards.find((a) => a.id === icon.artboardId)!;
   const base = slug(icon.name);
-  if (kind === "svg") return { blob: new Blob([exportSvg(doc, { artboardId: ab.id })], { type: "image/svg+xml" }), name: `${base}.svg` };
+  if (kind === "svg") return { blob: new Blob([exportSvg(doc, { artboardId: ab.id, rasterText: (l) => rasterText(doc, l) })], { type: "image/svg+xml" }), name: `${base}.svg` };
   if (kind === "png") return { blob: asBlob(await canvasBytes(await iconCanvas(doc, ab, icon.template, { path: "", size: Math.min(1024, ab.width) }), "image/png"), "image/png"), name: `${base}.png` };
   const sizes = kind === "icns" ? ICNS_SIZES : [16, 24, 32, 48, 64, 128, 256];
   const imgs = await Promise.all(sizes.map(async (size) => ({ size, png: await canvasBytes(await iconCanvas(doc, ab, icon.template, { path: "", size, macos: kind === "icns" }), "image/png") })));

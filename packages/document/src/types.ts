@@ -133,7 +133,11 @@ export interface TextLayer extends LayerBase, Typography {
   styleId?: string;
   /** Tramos con estilo propio; lo demás usa el estilo de la capa. */
   runs?: TextRun[];
+  /** Deformación del texto (arco, bandera…); sigue siendo texto editable. No aplica sobre trazado. */
+  warp?: TextWarp;
 }
+/** `bend` de -1 a 1. */
+export interface TextWarp { preset: EnvelopePreset; bend: number; vertical: boolean }
 export interface TextRunStyle extends CharTypography, ParagraphFormat { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
 /** `start` y `end` son índices sobre `text`. */
 export interface TextRun extends TextRunStyle { start: number; end: number }

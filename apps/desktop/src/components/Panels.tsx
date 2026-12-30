@@ -13,7 +13,7 @@ import { copyOnDrop } from "../dragMods";
 import { useEffect, useId, useRef, useState } from "react";
 import { useChrome } from "../chrome/chromeStore";
 import { useFlip } from "../chrome/flip";
-import { toggleList, BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle, type TextRun } from "@estudio/document";
+import { ENVELOPE_PRESETS, type EnvelopePreset, toggleList, BLEND_MODES, defaultRepeater, duplicateLayer, updateLayer, groupOf, moveLayer, placeLayerBeside, withFx, type Layer, type LayerFx, type Repeater, styleRange, type TextRunStyle, type TextRun } from "@estudio/document";
 import { useApp, selectedLayerIds } from "../store";
 import { useReveal } from "../chrome/reveal";
 import { emptyNameToast, LayerName, useRename } from "../chrome/rename";
@@ -335,6 +335,19 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         </div>
         <label className="opt">Giro (°)<NumberInput step={1} min={-360} max={360} data-testid="text-rot" value={l.rotation ?? 0} onValue={(n) => patch({ rotation: n } as Partial<typeof l>, "Girar texto")} /></label>
         </div>
+        {!l.pathId && <>
+          <label className="opt">Deformar
+            <select data-testid="text-warp" value={l.warp?.preset ?? ""} onChange={(e) => patch({ warp: e.target.value ? { preset: e.target.value as EnvelopePreset, bend: l.warp?.bend ?? 0.5, vertical: l.warp?.vertical ?? false } : undefined } as Partial<typeof l>, "Deformar texto")}>
+              <option value="">Sin deformar</option>
+              {ENVELOPE_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+          {l.warp && <>
+            <label className="opt">Curvatura ({Math.round(l.warp.bend * 100)} %)<input type="range" data-testid="text-warp-bend" min={-100} max={100} value={Math.round(l.warp.bend * 100)}
+              onChange={(e) => patch({ warp: { ...l.warp!, bend: +e.target.value / 100 } } as Partial<typeof l>, "Curvatura del texto", true)} onPointerUp={() => useApp.getState().endPreview("Curvatura del texto")} onKeyUp={() => useApp.getState().endPreview("Curvatura del texto")} /></label>
+            <label className="opt"><input type="checkbox" data-testid="text-warp-vertical" checked={l.warp.vertical} onChange={(e) => patch({ warp: { ...l.warp!, vertical: e.target.checked } } as Partial<typeof l>, "Deformar en vertical")} /> En vertical</label>
+          </>}
+        </>}
         <label className="opt">Texto sobre trazado
           <select data-testid="text-path" aria-label="Texto sobre trazado" value={l.pathId ?? ""} onChange={(e) => patch({ pathId: e.target.value || undefined, pathOffset: e.target.value ? l.pathOffset ?? 0 : undefined } as Partial<typeof l>, "Texto sobre trazado")}>
             <option value="">Ninguno</option>

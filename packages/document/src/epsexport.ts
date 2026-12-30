@@ -3,6 +3,7 @@ import { colorAlpha, gradientGeometry, isGradient, paintFallbackColor } from "./
 import { vectorItem } from "./pdfvector";
 import { boundsOf, fmt, segmentCount, segmentPoints } from "./path";
 import { activeOverlays } from "./layerfx";
+import { activeWarp } from "./textwarp";
 import type { Gradient, Paint, StudioDocument, Subpath, TextLayer } from "./types";
 
 export interface EpsExportResult { text: string; notes: string[] }
@@ -69,7 +70,7 @@ export function encodeEps(doc: StudioDocument, artboardId?: string): EpsExportRe
   for (const l of doc.layers) {
     if (!l.visible) continue;
     if (l.opacity < 1 || l.blendMode !== "normal") notes.add("EPS no admite transparencia ni modos de mezcla");
-    if (l.kind === "text") { out += textOps(l); notes.add("el texto usa Helvetica"); continue; }
+    if (l.kind === "text") { if (activeWarp(l)) notes.add("el texto deformado sale recto"); out += textOps(l); notes.add("el texto usa Helvetica"); continue; }
     const v = vectorItem(l);
     if (!v) { notes.add(l.kind === "raster" ? "las imágenes no se incluyen" : "las capas con efectos, máscara, repetidor o pincel no se incluyen"); continue; }
     if (activeOverlays(l).length) notes.add("las superposiciones no se incluyen");

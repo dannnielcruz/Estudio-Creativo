@@ -3,7 +3,7 @@
  * donde el lienzo dibuja cada letra. El texto original se conserva oculto.
  */
 import { setFont } from "./canvasFont";
-import { baseStyle, isRich, type RunSegment, parsePathData, transformSubpaths, newPathLayer, rectPath, extractFace, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
+import { activeWarp, textWarpFunction, warpSubpaths, baseStyle, isRich, type RunSegment, parsePathData, transformSubpaths, newPathLayer, rectPath, extractFace, type FullStyle, type Subpath, type TextLayer, type PathLayer } from "@estudio/document";
 import opentype from "opentype.js";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
 import inter400i from "@fontsource/inter/files/inter-latin-400-italic.woff?url";
@@ -136,8 +136,10 @@ export async function textToPathLayers(l: TextLayer): Promise<PathLayer[]> {
   }
   if (!byColor.size) throw new TextToPathError("Este texto no tiene letras que convertir.");
   const center = textCenter(l);
+  const warp = activeWarp(l), m = textMetrics(l), box = { x: l.x, y: l.y, width: m.width, height: m.height };
   return [...byColor].map(([color, subs], i) => {
-    const turned = l.rotation && !l.pathId ? rotated(subs, l.rotation, center.x, center.y) : subs;
+    const bent = warp ? warpSubpaths(subs, textWarpFunction(warp, box)) : subs;
+    const turned = l.rotation && !l.pathId ? rotated(bent, l.rotation, center.x, center.y) : bent;
     return newPathLayer({
       name: `${l.name} (trazado${byColor.size > 1 ? ` ${i + 1}` : ""})`, x: l.x, y: l.y, fill: color, opacity: l.opacity, blendMode: l.blendMode, groupId: l.groupId ?? null,
       ...(l.mask ? { mask: l.mask } : {}), ...(l.fx ? { fx: l.fx } : {}), ...(l.clip ? { clip: true } : {}),

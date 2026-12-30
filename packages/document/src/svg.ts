@@ -1,3 +1,4 @@
+import { activeWarp } from "./textwarp";
 import { uid } from "./ids";
 import { wrapText } from "./content/text";
 import { baseStyle, layoutRuns, layoutText, type FullStyle, type MeasureRun } from "./textruns";
@@ -17,6 +18,8 @@ export interface SvgExportOptions {
   artboardId?: string;
   /** Medidor de texto del lienzo; sin él, los anchos se estiman. */
   measure?: MeasureRun;
+  /** Dibuja una capa de texto como imagen; SVG no puede deformar las letras. */
+  rasterText?(layer: TextLayer): { src: string; x: number; y: number; width: number; height: number };
 }
 
 const estimate = (t: string, s: FullStyle) => t.length * (s.fontSize * 0.55 + s.letterSpacing);
@@ -103,6 +106,10 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
         const inner = l.runs?.length ? layoutRuns({ ...l, text: l.text.replace(/\n/g, " ") }, estimate)[0].segments.map((s) => `<tspan${runAttrs(l, s.style)}>${esc(s.text)}</tspan>`).join("") : esc(l.text.replace(/\n/g, " "));
         return `<text font-family="${esc(l.fontFamily)}" font-size="${fmt(l.fontSize)}"${l.bold ? ` font-weight="700"` : ""}${l.italic ? ` font-style="italic"` : ""} fill="${esc(l.color)}"${anchor}${l.letterSpacing ? ` letter-spacing="${fmt(l.letterSpacing)}"` : ""}${common(l)}><textPath href="#${pid}" startOffset="${fmt(l.pathOffset ?? 0)}%">${inner}</textPath></text>`;
       }
+    }
+    if (l.kind === "text" && activeWarp(l) && opts.rasterText) {
+      const img = opts.rasterText(l);
+      return `<image x="${fmt(img.x)}" y="${fmt(img.y)}" width="${fmt(img.width)}" height="${fmt(img.height)}" href="${img.src}"${common({ ...l, fx: undefined })}/>`;
     }
     if (l.kind === "text" && hasTypography(l) || l.kind === "text" && l.runs?.some((r) => hasTypography(r) || r.align !== undefined)) return typeText(l as TextLayer);
     if (l.kind === "text" && l.runs?.length) return styledText(l);

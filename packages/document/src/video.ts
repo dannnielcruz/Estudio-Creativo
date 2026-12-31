@@ -77,8 +77,11 @@ export interface ClipWord { start: number; end: number; text: string }
 
 export interface VClip {
   id: string;
-  /** `sequence` = otra línea de tiempo metida como un clip (edición anidada). */
-  kind: "media" | "title" | "sequence";
+  /**
+   * `sequence` = otra línea de tiempo metida como un clip (edición anidada).
+   * `adjust` = capa de ajuste: su color y LUT se aplican a todo lo que se ve debajo mientras dura (ADR 0127).
+   */
+  kind: "media" | "title" | "sequence" | "adjust";
   /** Secuencia que muestra un clip `sequence`. */
   sequenceId?: string;
   mediaId: string | null;
@@ -154,8 +157,19 @@ export interface VTrack {
   subtitles?: boolean;
   /** Pista de voz: mientras suena, las demás pistas de audio bajan (si `duckDb` está puesto). */
   voice?: boolean;
+  /** Volumen de la pista en el mezclador, 0..2 (ausente = 1). */
+  volume?: number;
+  /** Balance de la pista, -1 (izquierda) a 1 (derecha). Ausente = centro. */
+  pan?: number;
+  /** Solo: mientras alguna pista lo tenga, las demás callan. */
+  solo?: boolean;
+  /** Solo en las pistas virtuales de secuencias (`audioTracks`): pista de arriba por la que suenan. */
+  parent?: string;
   clips: VClip[];
 }
+
+/** Salida general del mezclador (ADR 0126). */
+export interface MasterMix { volume?: number; pan?: number; muted?: boolean }
 
 /** Secuencia anidada: sus propias pistas, con los clips colocados desde 0. */
 export interface VSequence { id: string; name: string; tracks: VTrack[] }
@@ -171,6 +185,8 @@ export interface VideoProject {
   markers?: TimelineMarker[];
   /** Cuántos dB baja la música bajo la voz. Ausente = no baja. */
   duckDb?: number;
+  /** Salida general del mezclador. Ausente = sin cambios. */
+  master?: MasterMix;
   /** Pistas de video de abajo hacia arriba (la última se dibuja encima), luego las de audio. */
   tracks: VTrack[];
 }
@@ -204,8 +220,8 @@ const viewCache = new WeakMap<VTrack[], VideoProject>();
 export function getVideo(doc: StudioDocument): VideoProject {
   const tl = doc.timeline;
   const hit = viewCache.get(tl.tracks);
-  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts && hit.markers === tl.markers && hit.duckDb === tl.duckDb && hit.sequences === tl.sequences && hit.seqPath === tl.seqPath) return hit;
-  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}), ...(tl.markers ? { markers: tl.markers } : {}), ...(tl.duckDb ? { duckDb: tl.duckDb } : {}), ...(tl.sequences ? { sequences: tl.sequences } : {}), ...(tl.seqPath ? { seqPath: tl.seqPath } : {}) };
+  if (hit && hit.fps === tl.fps && hit.media === tl.media && hit.luts === tl.luts && hit.markers === tl.markers && hit.duckDb === tl.duckDb && hit.master === tl.master && hit.sequences === tl.sequences && hit.seqPath === tl.seqPath) return hit;
+  const view: VideoProject = { fps: tl.fps, media: tl.media, tracks: tl.tracks, ...(tl.luts ? { luts: tl.luts } : {}), ...(tl.markers ? { markers: tl.markers } : {}), ...(tl.duckDb ? { duckDb: tl.duckDb } : {}), ...(tl.master ? { master: tl.master } : {}), ...(tl.sequences ? { sequences: tl.sequences } : {}), ...(tl.seqPath ? { seqPath: tl.seqPath } : {}) };
   viewCache.set(tl.tracks, view);
   return view;
 }
@@ -215,8 +231,8 @@ export function updateVideo(doc: StudioDocument, fn: (v: VideoProject) => VideoP
   const cur = getVideo(doc); const next = fn(cur);
   if (next === cur) return doc;
   viewCache.set(next.tracks, next);
-  const { luts: _l, markers: _m, duckDb: _d, sequences: _s, seqPath: _p, ...tl } = doc.timeline; void _l; void _m; void _d; void _s; void _p;
-  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}), ...(next.markers?.length ? { markers: next.markers } : {}), ...(next.duckDb ? { duckDb: next.duckDb } : {}), ...(next.sequences && Object.keys(next.sequences).length ? { sequences: next.sequences } : {}), ...(next.seqPath?.length ? { seqPath: next.seqPath } : {}) }, updatedAt: Date.now() };
+  const { luts: _l, markers: _m, duckDb: _d, master: _x, sequences: _s, seqPath: _p, ...tl } = doc.timeline; void _x; void _l; void _m; void _d; void _s; void _p;
+  return { ...doc, timeline: { ...tl, fps: next.fps, media: next.media, tracks: next.tracks, ...(next.luts && Object.keys(next.luts).length ? { luts: next.luts } : {}), ...(next.markers?.length ? { markers: next.markers } : {}), ...(next.duckDb ? { duckDb: next.duckDb } : {}), ...(next.master ? { master: next.master } : {}), ...(next.sequences && Object.keys(next.sequences).length ? { sequences: next.sequences } : {}), ...(next.seqPath?.length ? { seqPath: next.seqPath } : {}) }, updatedAt: Date.now() };
 }
 
 export function newMediaClip(item: MediaItem, start: number, over: Partial<VClip> = {}): VClip {
@@ -405,7 +421,7 @@ export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 4;
 /** Velocidad efectiva del clip (1 si no tiene). */
 export function clipSpeed(c: VClip): number {
-  return c.kind !== "title" && c.speed && Number.isFinite(c.speed) ? clamp(c.speed, MIN_SPEED, MAX_SPEED) : 1;
+  return c.kind !== "title" && c.kind !== "adjust" && c.speed && Number.isFinite(c.speed) ? clamp(c.speed, MIN_SPEED, MAX_SPEED) : 1;
 }
 
 /** Curva de tiempo interpolada (cúbica monótona): avance en el medio (0..1) para un avance `x` en la línea de tiempo (0..1). */
@@ -486,7 +502,7 @@ export function setClipCurve(v: VideoProject, id: string, curve: TimeCurve | nul
  */
 export function setClipSpeed(v: VideoProject, id: string, speed: number): VideoProject {
   const f = findClip(v, id);
-  if (!f || f.track.locked || f.clip.kind === "title") return v;
+  if (!f || f.track.locked || f.clip.kind === "title" || f.clip.kind === "adjust") return v;
   const { track, clip: c } = f;
   const sp = round3(clamp(speed, MIN_SPEED, MAX_SPEED));
   const old = clipSpeed(c);
@@ -876,7 +892,7 @@ export function audioTracks(v: VideoProject, depth = 0): VTrack[] {
           fadeOut: to - b < EPS && outer.fadeOut ? Math.min(outer.fadeOut, duration) : tail ? c.fadeOut / sp : 0,
         }];
       });
-      if (clips.length) out.push({ ...inner, id: `${outer.id}/${inner.id}`, muted: track.muted || inner.muted, clips });
+      if (clips.length) out.push({ ...inner, id: `${outer.id}/${inner.id}`, parent: track.parent ?? track.id, muted: track.muted || inner.muted, solo: false, clips });
     }
   }
   if (depth === 0) expanded.set(v.tracks, { sequences: v.sequences, tracks: out });
@@ -913,13 +929,83 @@ function cleanTitle(t: TitleStyle): TitleStyle {
   return ok ? { ...rest, runs: ok } : rest;
 }
 
+/** Volumen y balance válidos; lo neutro no se guarda. */
+function cleanMix(m: { volume?: unknown; pan?: unknown }): { volume?: number; pan?: number } {
+  const n = (x: unknown, lo: number, hi: number, neutral: number) => typeof x === "number" && Number.isFinite(x) && clamp(x, lo, hi) !== neutral ? clamp(x, lo, hi) : undefined;
+  const volume = n(m.volume, 0, 2, 1), pan = n(m.pan, -1, 1, 0);
+  return { ...(volume !== undefined ? { volume } : {}), ...(pan !== undefined ? { pan } : {}) };
+}
+
+export function cleanMaster(raw: unknown): MasterMix | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const m: MasterMix = { ...cleanMix(raw as MasterMix), ...((raw as MasterMix).muted === true ? { muted: true } : {}) };
+  return Object.keys(m).length ? m : undefined;
+}
+
+/** Cambia el volumen, balance, silencio o solo de una pista. */
+export function setTrackMix(v: VideoProject, id: string, patch: { volume?: number; pan?: number; muted?: boolean; solo?: boolean }): VideoProject {
+  return mapTrack(v, id, (t) => {
+    const { volume, pan, solo, ...rest } = { ...t, ...patch };
+    return { ...rest, ...cleanMix({ volume, pan }), ...(solo ? { solo: true } : {}) };
+  });
+}
+
+export function setMaster(v: VideoProject, patch: MasterMix): VideoProject {
+  const { master: _m, ...rest } = v; void _m;
+  const master = cleanMaster({ ...v.master, ...patch });
+  return master ? { ...rest, master } : rest;
+}
+
+export const hasSolo = (v: Pick<VideoProject, "tracks">) => v.tracks.some((t) => t.solo);
+
+/** Ganancia y balance del canal de una pista (también de las virtuales de secuencias). Vista previa y exportación usan esto. */
+export function trackMix(v: Pick<VideoProject, "tracks">, track: VTrack): { gain: number; pan: number } {
+  const top = track.parent ? v.tracks.find((t) => t.id === track.parent) ?? track : track;
+  const silent = top.muted || track.muted || (hasSolo(v) && !top.solo);
+  const gain = silent ? 0 : (top.volume ?? 1) * (top === track ? 1 : track.volume ?? 1);
+  return { gain, pan: clamp((top.pan ?? 0) + (top === track ? 0 : track.pan ?? 0), -1, 1) };
+}
+
+export function masterMix(v: Pick<VideoProject, "master">): { gain: number; pan: number } {
+  return { gain: v.master?.muted ? 0 : v.master?.volume ?? 1, pan: v.master?.pan ?? 0 };
+}
+
+// ---------- Capas de ajuste ----------
+
+export function newAdjustClip(start: number, duration: number, over: Partial<VClip> = {}): VClip {
+  return {
+    id: uid("clip"), kind: "adjust", mediaId: null, name: "Capa de ajuste", start: round3(start), duration: round3(Math.max(MIN_CLIP, duration)), in: 0,
+    volume: 1, fadeIn: 0, fadeOut: 0, opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...over,
+  };
+}
+
+/**
+ * Pone una capa de ajuste que cubre los clips dados (o `fallback`), en la primera pista libre por encima de todos ellos;
+ * si no la hay, crea una justo encima para no afectar lo que ya estaba más arriba.
+ */
+export function addAdjustLayer(v: VideoProject, ids: string[], fallback: { start: number; duration: number }, over: Partial<VClip> = {}): { video: VideoProject; id: string } {
+  const hit = v.tracks.flatMap((t, i) => (t.kind === "video" ? t.clips.filter((c) => ids.includes(c.id)).map((c) => ({ c, i })) : []));
+  const start = hit.length ? Math.min(...hit.map((h) => h.c.start)) : Math.max(0, fallback.start);
+  const end = hit.length ? Math.max(...hit.map((h) => clipEnd(h.c))) : start + fallback.duration;
+  const clip = newAdjustClip(start, end - start, over);
+  const videoIdx = v.tracks.map((t, i) => (t.kind === "video" ? i : -1)).filter((i) => i >= 0);
+  const busy = (t: VTrack) => t.clips.some((c) => c.start < end - EPS && clipEnd(c) > start + EPS);
+  // Sin selección, la capa va por encima de todo lo que se vea en ese tramo.
+  const above = hit.length ? Math.max(...hit.map((h) => h.i)) : Math.max(-1, ...videoIdx.filter((i) => busy(v.tracks[i])));
+  const free = videoIdx.find((i) => i > above && !v.tracks[i].locked && !v.tracks[i].subtitles && !busy(v.tracks[i]));
+  if (free !== undefined) return { video: mapTrack(v, v.tracks[free].id, (t) => ({ ...t, clips: [...t.clips, clip] })), id: clip.id };
+  const track = { ...newTrack("video", videoIdx.length + 1), clips: [clip] };
+  const tracks = v.tracks.slice(); tracks.splice((above >= 0 ? above : Math.max(-1, ...videoIdx)) + 1, 0, track);
+  return { video: { ...v, tracks }, id: clip.id };
+}
+
 /** Valida/repara las pistas leídas de un archivo. `fps` y medios los valida el reloj compartido. */
 export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaItem> = {}): VTrack[] {
   const base = createVideoProject(fps, media);
   const tracks: VTrack[] = Array.isArray(raw?.tracks) && raw.tracks.length
     ? raw.tracks.map((t: any, i: number): VTrack => ({
       id: t.id ?? uid("trk"), name: t.name ?? `P${i + 1}`, kind: t.kind === "audio" ? "audio" : "video",
-      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}), ...(t.voice === true && t.kind === "audio" ? { voice: true } : {}),
+      muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...cleanMix(t), ...(t.solo === true ? { solo: true } : {}), ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}), ...(t.voice === true && t.kind === "audio" ? { voice: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
         opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, tracker: c.kind === "media" ? sanitizeTracker(c.tracker) : undefined, roto: c.kind !== "title" ? sanitizeRoto(c.roto) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined, multicam: c.kind !== "title" ? sanitizeMulticam(c.multicam) : undefined,

@@ -37,6 +37,11 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 - Las llaves de IA se guardan solo mientras la app está abierta.
 - Motion y Video no tienen gestos propios en la línea de tiempo (sí el lápiz y el dedo como puntero).
 
+## Grabar la pantalla ([ADR 0128](adr/0128-grabar-pantalla.md))
+
+`scripts/android/ScreenRecorder.kt` (lo copia `setup.sh`). Pide micrófono, avisos y el permiso de proyección en cada
+toma; mientras graba hay un aviso fijo con «Detener». Máximo 15 minutos.
+
 ## Actualizaciones automáticas ([ADR 0058](adr/0058-actualizacion-automatica-android.md))
 
 Cada release (`Publicar versión`) compila también el APK firmado y lo publica junto a los instaladores de Mac y Windows, con `android-latest.json`. La app en la tablet busca 8 s después de abrir, descarga en segundo plano y muestra «Versión X disponible · Instalar». Al tocar Instalar espera a lo que esté en curso, guarda el proyecto ([ADR 0066](adr/0066-guardar-antes-de-actualizar.md)) y Android instala encima (sin pantalla extra en Android 12+ si la app instaló la versión anterior; si no, confirma una vez). También: buscador → «Buscar actualizaciones».

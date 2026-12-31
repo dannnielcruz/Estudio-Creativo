@@ -24,7 +24,7 @@ const NAVIGATION = ["escuela.", "espacio.", "tema."];
 const COVERAGE: Record<string, { how: string; ids: string }> = {
   datos: {
     how: "su resultado son datos del proyecto: el agente lo consigue con doc.set, doc.insert y doc.remove",
-    ids: `archivo.inter-de-la-app archivo.ajustes herramienta.foto.text herramienta.foto.shape herramienta.vector.direct herramienta.vector.pen herramienta.vector.pencil herramienta.vector.artboard capa.objeto-inteligente capa.ajuste capa.mascara-alternar capa.mascara-eliminar capa.recorte capa.alfa capa.referencia capa.duplicar capa.eliminar capa.nueva color.cmyk imagen.girar-der imagen.girar-izq imagen.transformacion-libre imagen.transformar imagen.lienzo texto.enlazar contenido.documento ui.pizarra ui.estados motion.estados ui.smart-animate vector.malla-degradado video.secuencia video.invertir video.remapeo video.volumen-envolvente video.insertar video.marcador video.ecualizador video.mezcla video.recorte-bordes video.rotoscopia video.croma motion.recortar-trazo revelado.ajustes-locales revelado.local foto.agrupar-capas foto.desagrupar-capas foto.enderezar vector.motivos-relleno vector.degradado-conico vector.pincel-arte video.reducir-ruido video.compresor revelado.lente revelado.catalogo revelado.sincronizar vector.simbolo-crear vector.simbolo-actualizar carrusel.duplicar-lamina carrusel.texto carrusel.cruzar carrusel.maestra perfil.reel calendario.cola presentacion.nueva reel.formato reel.punch reel.transiciones`,
+    ids: `archivo.inter-de-la-app archivo.ajustes herramienta.foto.text herramienta.foto.shape herramienta.vector.direct herramienta.vector.pen herramienta.vector.pencil herramienta.vector.artboard capa.objeto-inteligente capa.ajuste capa.mascara-alternar capa.mascara-eliminar capa.recorte capa.alfa capa.referencia capa.duplicar capa.eliminar capa.nueva color.cmyk imagen.girar-der imagen.girar-izq imagen.transformacion-libre imagen.transformar imagen.lienzo texto.enlazar contenido.documento ui.pizarra ui.estados motion.estados ui.smart-animate vector.malla-degradado video.secuencia video.invertir video.remapeo video.volumen-envolvente video.insertar video.marcador video.ecualizador video.mezcla video.recorte-bordes video.rotoscopia video.croma motion.recortar-trazo revelado.ajustes-locales revelado.local foto.agrupar-capas foto.desagrupar-capas foto.enderezar vector.motivos-relleno vector.degradado-conico vector.pincel-arte video.reducir-ruido video.compresor revelado.lente revelado.catalogo revelado.sincronizar vector.simbolo-crear vector.simbolo-actualizar carrusel.duplicar-lamina carrusel.texto carrusel.cruzar carrusel.maestra perfil.reel calendario.cola presentacion.nueva reel.formato reel.punch reel.transiciones video.mezclador video.capa-ajuste`,
   },
   comando: {
     how: "la app maqueta el resultado: deck.manual, deck.create y deck.addSlide",
@@ -40,7 +40,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   calculo: {
     how: "la app calcula el resultado (geometría o análisis): falta un comando propio",
-    ids: `herramienta.foto.crop imagen.recortar-proporcion imagen.tamano capa.vectorizar capa.rasterizar capa.rasterizar-objeto herramienta.vector.builder herramienta.vector.livepaint vector.mezclar vector.desplazar vector.simplificar vector.tijeras vector.contorno-trazo vector.envoltura vector.pintura-interactiva capa.repetidor motion.forma-generativa video.seguimiento video.estabilizar video.congelar reel.subtitulos reel.golpes`,
+    ids: `herramienta.foto.crop imagen.recortar-proporcion imagen.tamano capa.vectorizar capa.rasterizar capa.rasterizar-objeto herramienta.vector.builder herramienta.vector.livepaint vector.mezclar vector.desplazar vector.simplificar vector.tijeras vector.contorno-trazo vector.envoltura vector.pintura-interactiva capa.repetidor motion.forma-generativa video.seguimiento video.estabilizar video.congelar reel.subtitulos reel.golpes video.quitar-silencios video.vertical-auto video.recortar-persona`,
   },
   archivos: {
     how: "entra o sale un archivo de un formato que el agente todavía no maneja",
@@ -57,6 +57,10 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   ia: {
     how: "usa IA externa o de pago: fuera hasta que la persona lo autorice",
     ids: `ia.crear ia.quitar-fondo ia.rellenar ia.expandir ia.variaciones seleccion.sujeto-ia`,
+  },
+  soloPersona: {
+    how: "graba lo que hay en el equipo: solo lo inicia la persona, con el permiso del sistema; nunca un agente",
+    ids: `video.grabar-pantalla`,
   },
   fueraDelProyecto: {
     how: "toca cuentas o bibliotecas de fuera del proyecto: fuera",

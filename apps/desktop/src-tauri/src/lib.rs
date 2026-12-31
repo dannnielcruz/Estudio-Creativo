@@ -27,6 +27,7 @@ mod opener;
 mod pen_net;
 mod publish;
 mod remote;
+mod screenrec;
 mod speech;
 #[cfg(desktop)]
 mod voice;
@@ -116,6 +117,11 @@ pub fn run() {
             android_update::app_update_status,
             android_update::app_update_confirm,
             android_update::app_update_browser,
+            screenrec::screenrec_start,
+            screenrec::screenrec_status,
+            screenrec::screenrec_stop,
+            screenrec::screenrec_discard,
+            screenrec::screenrec_read,
             fonts::system_fonts,
             fonts::font_file,
             cloud::cloud_folders,
@@ -201,6 +207,11 @@ pub fn run() {
                 tablet_mac::install(move |sample| {
                     let _ = handle.emit("tablet-sample", sample);
                 });
+            }
+            // Grabar pantalla en Mac: WebKit solo deja si la app contesta a su petición (vale para todas las ventanas).
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                screenrec::allow_display_capture(&window);
             }
             app.manage(accounts::init(app.handle())?);
             app.manage(publish::init(app.handle())?);

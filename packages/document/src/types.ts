@@ -353,6 +353,8 @@ export interface Artboard {
  */
 export interface Timeline {
   duckDb?: number;
+  /** Salida general del mezclador de Video (ADR 0126). */
+  master?: import("./video").MasterMix;
   fps: number;
   media: Record<string, MediaItem>;
   tracks: VTrack[];

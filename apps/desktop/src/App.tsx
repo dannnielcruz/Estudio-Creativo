@@ -1,3 +1,4 @@
+import { ScreenRec } from "./screenrec/ScreenRec";
 import { LibraryDialog } from "./components/LibraryDialog";
 import { PsdDialog } from "./components/PsdDialog";
 import { HistoryDialog } from "./versions/HistoryDialog";
@@ -362,6 +363,7 @@ export default function App() {
       <PsdDialog />
       <HistoryDialog />
       <RecordVoice />
+      <ScreenRec />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

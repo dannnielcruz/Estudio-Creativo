@@ -489,6 +489,7 @@ async function runCommand(name: string) {
     const near = search(name, cmds, { limit: 6 }).map((h) => `${h.cmd.id} («${h.cmd.title}»)`);
     throw new Error(`No existe el comando «${name}». ${near.length ? `Parecidos: ${near.join("; ")}.` : "Usa buscar_comandos."}`);
   }
+  if (cmd.id === "video.grabar-pantalla") throw new Error("Grabar la pantalla solo lo puede iniciar una persona desde la app.");
   if (cmd.needsDoc && !app().doc) throw new Error(`«${cmd.title}» necesita un proyecto abierto.`);
   execute(cmd);
   await frame();

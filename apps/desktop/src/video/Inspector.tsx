@@ -18,7 +18,7 @@ import { useDevelop } from "../developStore";
 import { Section } from "../components/Panels";
 import { AdjSlider, ColorOpsPanel, CurveEditor, HslPanel, LevelsPanel, Slider, WheelsPanel } from "../components/RevealPanels";
 import { Icon } from "../components/Icon";
-import { applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
+import { addAdjustment, applyClipLut, cancelStabilize, stabilizeClip, endPatch, importLut, patchClip, patchTitle, reverseSelected, setClipProp, setFps, setSpeed, setSpeedCurve, setTransition, toggleClipAnim, useVideo, openClipSequence, unnestSelected } from "./videoStore";
 import { cancelTracking, followPoint } from "./trackStore";
 import { ColorControl } from "../color";
 import { textColorTarget, useTextColorTarget } from "../textColor";
@@ -176,14 +176,14 @@ function UserPresets({ adj, apply }: { adj: Adjustments; apply: (a: Adjustments)
   );
 }
 
-function ColorSection({ clip }: { clip: VClip }) {
+function ColorSection({ clip, open = false }: { clip: VClip; open?: boolean }) {
   const adj = clip.adjustments ?? defaultAdjustments();
   const set = (next: Adjustments, live: boolean) => {
     const a = isNeutral(next) ? undefined : next;
     if (live) patchClip(clip.id, { adjustments: a }, true); else patchClip(clip.id, { adjustments: a }, false, "Color");
   };
   return (
-    <Section title="Color" defaultOpen={false}>
+    <Section title="Color" defaultOpen={open}>
       <div className="vid-presetrow">
         {BUILTIN_PRESETS.slice(0, 6).map((p) => <button key={p.id} className="chipbtn" onClick={() => set(applyPreset(adj, p), false)}>{p.name}</button>)}
       </div>
@@ -427,10 +427,40 @@ function TrDuration({ clip }: { clip: VClip }) {
     onChange={setD} onDone={() => { if (Math.abs(d - tr.duration) > 0.01) setTransition(clip.id, tr.type, d); }} />;
 }
 
+/** Capa de ajuste: solo color, cuánto se nota y sus fundidos; no tiene imagen ni sonido propios. */
+function AdjustInspector({ clip, track }: { clip: VClip; track: string }) {
+  const fps = getVideo(useApp.getState().doc!).fps;
+  return (
+    <>
+      <Section title="Capa de ajuste">
+        <input className="vid-name" value={clip.name} aria-label="Nombre del clip" onChange={(e) => patchClip(clip.id, { name: e.target.value }, true)} onBlur={() => endPatch("Renombrar clip")} />
+        <div className="vid-facts">
+          <div><span>Inicio</span><b>{formatTimecode(clip.start, fps)}</b></div>
+          <div><span>Duración</span><b>{formatTimecode(clip.duration, fps)}</b></div>
+          <div><span>Pista</span><b>{track}</b></div>
+        </div>
+        <p className="vid-help">Su color se aplica a todo lo que se ve debajo mientras dura. Muévela o recórtala como cualquier clip.</p>
+        <AnimSlider clip={clip} k="opacity" label="Intensidad" min={0} max={100} reset={1} scale={100} />
+      </Section>
+      <ColorSection key={clip.id} clip={clip} open />
+      <Section title="Fundidos" defaultOpen={false}>
+        <ClipSlider clip={clip} k="fadeIn" label="Fundido de entrada (s)" min={0} max={Math.min(5, clip.duration)} step={0.1} digits={1} reset={0} />
+        <ClipSlider clip={clip} k="fadeOut" label="Fundido de salida (s)" min={0} max={Math.min(5, clip.duration)} step={0.1} digits={1} reset={0} />
+      </Section>
+    </>
+  );
+}
+
 export function Inspector() {
   const doc = useApp((s) => s.doc)!; const selected = useVideo((s) => s.selected);
   const v = getVideo(doc); const f = selected.length === 1 ? findClip(v, selected[0]) : null;
-  if (selected.length > 1) return <Section title="Selección"><p className="empty">{selected.length} clips seleccionados. Puedes moverlos, duplicarlos o borrarlos juntos.</p></Section>;
+  if (selected.length > 1) return (
+    <Section title="Selección">
+      <p className="empty">{selected.length} clips seleccionados. Puedes moverlos, duplicarlos o borrarlos juntos.</p>
+      <p className="vid-help">Para darles el mismo color a todos, ponles encima una capa de ajuste.</p>
+      <button className="btn sm" data-testid="adjust-selection" onClick={addAdjustment}>Capa de ajuste sobre la selección</button>
+    </Section>
+  );
   if (!f) {
     return (
       <Section title="Proyecto">
@@ -446,6 +476,7 @@ export function Inspector() {
     );
   }
   const { clip, track } = f; const m = clip.mediaId ? v.media[clip.mediaId] : undefined;
+  if (clip.kind === "adjust") return <AdjustInspector clip={clip} track={track.name} />;
   const visual = clip.kind !== "media" || m?.kind === "video" || m?.kind === "image";
   const sound = clip.kind === "sequence" || (!!m && m.kind !== "image" && m.hasAudio);
   const dissolveFrom = clip.transition;

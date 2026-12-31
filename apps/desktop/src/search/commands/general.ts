@@ -25,6 +25,8 @@ import { useProposalDialog } from "../../components/ProposalDialog";
 import { useNewProject } from "../../components/newProject/store";
 import { usePsdExport } from "../../components/PsdDialog";
 import { openRecorder } from "../../video/recorder/recordStore";
+import { openScreenRecorder } from "../../screenrec/store";
+import { addAdjustment, useVideo } from "../../video/videoStore";
 import { useVersions } from "../../versions/HistoryDialog";
 
 const app = () => useApp.getState();
@@ -68,6 +70,9 @@ defineCommands([
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.importar-fuente", title: "Importar fuente…", hint: "Añade un archivo .ttf, .otf o .ttc", group: "Archivo", keywords: "tipografia tipo de letra font instalar ttf otf cargar", run: () => void importFonts() },
   { id: "archivo.inter-de-la-app", title: "Pasar el proyecto a la Inter de la app", hint: "Para que el texto se vea igual en todos los equipos", group: "Archivo", keywords: "tipografia tipo de letra font inter unificar", run: () => projectToAppInter() },
+  { id: "video.grabar-pantalla", title: "Grabar pantalla", hint: "Para tutoriales y demos, con micrófono", group: "Espacio", icon: "play", needsDoc: true, keywords: "grabar pantalla screencast screen recording tutorial demo capturar video de la pantalla record", run: () => void openScreenRecorder() },
+  { id: "video.mezclador", title: "Mezclador de audio", hint: "Volumen, balance, silenciar, solo y medidores por pista", group: "Espacio", icon: "sliders", space: "video", keywords: "mezclador mixer audio volumen de pista balance solo silenciar medidor vumetro master general decibelios", run: () => { goSpace("video"); useVideo.setState({ mixerOpen: true }); } },
+  { id: "video.capa-ajuste", title: "Capa de ajuste en Video", hint: "Un mismo color para varios clips a la vez", group: "Espacio", icon: "palette", space: "video", keywords: "capa de ajuste adjustment layer color varios clips a la vez correccion lut grupo", run: () => { goSpace("video"); addAdjustment(); } },
   { id: "video.grabar-voz", title: "Grabar voz", hint: "Con el micrófono, sobre el video", group: "Espacio", icon: "mic", space: "video", keywords: "grabar narracion voz en off voice over microfono audio locucion record", run: () => { goSpace("video"); openRecorder(); } },
   { id: "archivo.versiones", title: "Historial de versiones…", hint: "Volver a como estaba el proyecto antes", group: "Archivo", needsDoc: true, icon: "history", keywords: "versiones anteriores restaurar recuperar ayer copia de seguridad respaldo volver atras historial", run: () => useVersions.getState().show(true) },
   { id: "archivo.ajustes", title: "Ajustes del proyecto…", hint: "Lienzo, ppp, fondo, color, fps y audio", group: "Archivo", needsDoc: true, keywords: "configuracion documento propiedades ppp dpi unidades sangrado fondo del proyecto", run: () => useProjectSettings.getState().set(true) },

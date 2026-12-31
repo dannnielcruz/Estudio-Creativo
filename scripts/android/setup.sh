@@ -39,6 +39,7 @@ cp scripts/android/IncomingFiles.kt "$JAVA_DIR/IncomingFiles.kt"
 cp scripts/android/DriveAuth.kt "$JAVA_DIR/DriveAuth.kt"
 cp scripts/android/CloudAuth.kt "$JAVA_DIR/CloudAuth.kt"
 cp scripts/android/SystemBars.kt "$JAVA_DIR/SystemBars.kt"
+cp scripts/android/ScreenRecorder.kt "$JAVA_DIR/ScreenRecorder.kt"
 # Margen para la barra de estado y la de navegación: MainActivity (de la plantilla de Tauri) llama a SystemBars.
 python3 -I - "$JAVA_DIR/MainActivity.kt" <<'PY'
 import sys
@@ -72,7 +73,7 @@ PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"
 # La plantilla de Tauri termina sin salto de línea: sin esto la primera regla queda dentro de un comentario.
 [ -z "$(tail -c1 "$PRO")" ] || echo >> "$PRO"
-for c in ApkInstaller Immersive ExternalMonitor IncomingFiles DriveAuth CloudAuth; do
+for c in ApkInstaller Immersive ExternalMonitor IncomingFiles DriveAuth CloudAuth ScreenRecorder; do
   rule="-keep class app.estudiocreativo.desktop.$c { *; }"
   grep -qxF -- "$rule" "$PRO" || echo "$rule" >> "$PRO"
 done
@@ -88,6 +89,26 @@ if "DriveAuthActivity" not in s:
             android:exported="false"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>""", 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
+# Grabar la pantalla (ScreenRecorder.kt): permisos, la ventana que los pide y el servicio con su aviso fijo.
+python3 -I - "$MANIFEST" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+for perm in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION", "FOREGROUND_SERVICE_MICROPHONE", "POST_NOTIFICATIONS"):
+    if 'android.permission.%s"' % perm not in s:
+        s = s.replace("<application", '<uses-permission android:name="android.permission.%s" />\n    <application' % perm, 1)
+if "ScreenRecordService" not in s:
+    s = s.replace("</application>", """    <activity
+            android:name=".ScreenRecordActivity"
+            android:exported="false"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".ScreenRecordService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
     </application>""", 1)
 open(p, "w", encoding="utf-8").write(s)
 PY

@@ -10,7 +10,7 @@ import { CHAR_KEYS, PARAGRAPH_FORMAT_KEYS, sanitizeTypography } from "../typogra
 import { normalizeVoiceData } from "../voice/project";
 import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Envelope, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
 import { SPACE_SLICES } from "../spaces";
-import { normalizeTracks, type MediaItem, type MediaKind, type VSequence, type VTrack } from "../video";
+import { normalizeTracks, cleanMaster, type MediaItem, type MediaKind, type VSequence, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
@@ -350,6 +350,7 @@ function checkTracks(raw: unknown, path: string) {
   tracks.forEach((t, i) => {
     const to = rec(t, `${path}[${i}]`);
     if (to.id !== undefined) str(to, "id", `${path}[${i}]`, undefined, 200);
+    for (const k of ["volume", "pan"]) if (to[k] !== undefined) num(to, k, `${path}[${i}]`, 0);
     if (to.clips === undefined) return;
     arr(to.clips, `${path}[${i}].clips`, LIMITS.clipsTotal).forEach((c, j) => {
       clips++;
@@ -358,7 +359,7 @@ function checkTracks(raw: unknown, path: string) {
       for (const k of ["start", "duration", "in", "volume", "speed", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
       if (co.id !== undefined) str(co, "id", p, undefined, 200);
       if (co.mediaId !== undefined && co.mediaId !== null) str(co, "mediaId", p, undefined, 200);
-      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title", "sequence"] as const, "media");
+      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title", "sequence", "adjust"] as const, "media");
       if (co.sequenceId !== undefined) str(co, "sequenceId", p, undefined, 200);
     });
   });
@@ -396,7 +397,8 @@ function readTimeline(d: Rec, version: number): Timeline {
   }
   const markers = sanitizeMarkers(tl?.markers);
   const duckDb = typeof tl?.duckDb === "number" && tl.duckDb > 0 ? Math.min(tl.duckDb, 40) : undefined;
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}), ...(Object.keys(sequences).length ? { sequences } : {}), ...(seqPath.length ? { seqPath } : {}) };
+  const master = cleanMaster(tl?.master);
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}), ...(master ? { master } : {}), ...(Object.keys(sequences).length ? { sequences } : {}), ...(seqPath.length ? { seqPath } : {}) };
 }
 
 /**

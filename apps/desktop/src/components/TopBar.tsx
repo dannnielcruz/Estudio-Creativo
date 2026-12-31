@@ -1,5 +1,6 @@
 import { useProjectSettings } from "./ProjectSettingsDialog";
 import { exportItems } from "../menus/exportItems";
+import { useVersions } from "../versions/HistoryDialog";
 import { undoTransformStep } from "../transformOps";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../store";
@@ -215,6 +216,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
                 ...others.map((o) => ({ label: `Enviar capas a «${o.name}»`, testid: `send-to-${o.id}`, onClick: () => void sendSelectionTo(o.id) })),
               ]} />
             <SaveStatus />
+            <button className="icon-btn tb-file" onClick={() => useVersions.getState().show(true)} title="Historial de versiones" aria-label="Historial de versiones" data-testid="versions-open"><Icon name="history" /></button>
             <button className={"btn tb-file tb-slim" + (glow ? " glow" : "")} onClick={doSave} aria-label="Guardar" title="Guardar (Ctrl/⌘+S)"><Icon name="save" size={16} /> <span>Guardar</span></button>
             {androidApp() && <button className="btn tb-file tb-slim" onClick={() => void fileActions.saveAs()} data-testid="save-as-button" title="Guardar como…">Guardar como</button>}
             {cloudAvailable() && (

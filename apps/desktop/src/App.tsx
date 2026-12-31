@@ -1,5 +1,7 @@
 import { LibraryDialog } from "./components/LibraryDialog";
 import { PsdDialog } from "./components/PsdDialog";
+import { HistoryDialog } from "./versions/HistoryDialog";
+import { startVersions } from "./versions/auto";
 import { StatusCapsule } from "./components/StatusCapsule";
 import { toggleQuickMask } from "./quickMask";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
@@ -189,6 +191,7 @@ export default function App() {
   useEffect(() => startAndroidUpdates(), []);
   useEffect(() => void loadImportedFonts(), []);
   useEffect(() => startAgentBridge(), []);
+  useEffect(() => startVersions(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);
@@ -356,6 +359,7 @@ export default function App() {
       <BatchDialog />
       <LibraryDialog />
       <PsdDialog />
+      <HistoryDialog />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

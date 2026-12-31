@@ -1,0 +1,11 @@
+.modal.versions { width: min(620px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: var(--sp-3); }
+.versions-new { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.versions-new input { flex: 1; min-width: 200px; }
+.versions-list { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 120px; display: flex; flex-direction: column; gap: var(--sp-2); }
+.versions-list li { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-box); }
+.versions-list img, .versions-nothumb { width: 64px; height: 44px; object-fit: contain; border-radius: var(--r-thumb); background: var(--surface3); display: flex; align-items: center; justify-content: center; }
+.versions-info { flex: 1; min-width: 150px; display: flex; flex-direction: column; }
+.versions-actions { display: flex; align-items: center; gap: var(--sp-2); }
+.versions-foot { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; justify-content: flex-end; }
+.versions-foot > span { flex: 1; }
+.versions-foot select { margin-left: var(--sp-2); }

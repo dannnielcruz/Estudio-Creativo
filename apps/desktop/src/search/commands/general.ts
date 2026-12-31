@@ -22,6 +22,7 @@ import { useAgentsDialog } from "../../components/AgentsDialog";
 import { useProposalDialog } from "../../components/ProposalDialog";
 import { useNewProject } from "../../components/newProject/store";
 import { usePsdExport } from "../../components/PsdDialog";
+import { useVersions } from "../../versions/HistoryDialog";
 
 const app = () => useApp.getState();
 
@@ -59,6 +60,7 @@ defineCommands([
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.importar-fuente", title: "Importar fuente…", hint: "Añade un archivo .ttf, .otf o .ttc", group: "Archivo", keywords: "tipografia tipo de letra font instalar ttf otf cargar", run: () => void importFonts() },
   { id: "archivo.inter-de-la-app", title: "Pasar el proyecto a la Inter de la app", hint: "Para que el texto se vea igual en todos los equipos", group: "Archivo", keywords: "tipografia tipo de letra font inter unificar", run: () => projectToAppInter() },
+  { id: "archivo.versiones", title: "Historial de versiones…", hint: "Volver a como estaba el proyecto antes", group: "Archivo", needsDoc: true, icon: "history", keywords: "versiones anteriores restaurar recuperar ayer copia de seguridad respaldo volver atras historial", run: () => useVersions.getState().show(true) },
   { id: "archivo.ajustes", title: "Ajustes del proyecto…", hint: "Lienzo, ppp, fondo, color, fps y audio", group: "Archivo", needsDoc: true, keywords: "configuracion documento propiedades ppp dpi unidades sangrado fondo del proyecto", run: () => useProjectSettings.getState().set(true) },
   { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },

@@ -41,6 +41,8 @@ export * from "./develop";
 export * from "./colorops";
 export * from "./patch";
 export * from "./localadj";
+export * from "./segmask";
+export * from "./lrpreset";
 export * from "./video";
 export * from "./sequences";
 export * from "./timebase";

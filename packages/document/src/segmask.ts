@@ -66,7 +66,7 @@ function boxMean(src: Float32Array, w: number, h: number, r: number): Float32Arr
  * Filtro guiado (He et al.): pega el borde de la máscara a los bordes de la foto. `rgba` y `mask` miden w×h.
  * Endurece un poco el resultado para que el interior quede en 0 o 255.
  */
-export function refineMask(mask: Uint8ClampedArray | Uint8Array, rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, radius = Math.max(2, Math.round(Math.max(w, h) / 100)), eps = 1e-3): Uint8ClampedArray {
+export function snapMaskToEdges(mask: Uint8ClampedArray | Uint8Array, rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, radius = Math.max(2, Math.round(Math.max(w, h) / 100)), eps = 1e-3): Uint8ClampedArray {
   const n = w * h; const I = new Float32Array(n), p = new Float32Array(n), Ip = new Float32Array(n), II = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     I[i] = (0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2]) / 255; p[i] = mask[i] / 255;

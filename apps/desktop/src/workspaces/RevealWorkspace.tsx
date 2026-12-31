@@ -6,11 +6,11 @@ import { revealGestures } from "../touch/adapters";
 import { appViewAdapter } from "../touch/adapters";
 import { sideways, wheelDelta, zoomFactor } from "../wheel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATALOG_LABELS, catalogPhotos, filterPhotos, metaOf, addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type RasterLayer } from "@estudio/document";
+import { CATALOG_LABELS, catalogPhotos, filterPhotos, metaOf, addBrushStroke, addLocal, newLocal, defaultAdjustments, hasLocalEffect, isNeutral, normalizeAdjustments, setLayerAdjustments, adjustmentsKey, type Histogram, type LocalAdjust, type RasterLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { useDevelop } from "../developStore";
 import { createCanvas, ensureAssets, getBitmap, onBitmapLoaded } from "../render";
-import { developInto, developLayerInto, histogramOf } from "../develop";
+import { developInto, developLayerInto, histogramOf, maskCanvas } from "../develop";
 import { RevealSidebar } from "../components/RevealPanels";
 import { flag, rate } from "../components/CatalogPanel";
 import { matches } from "../shortcuts/keys";
@@ -34,6 +34,18 @@ function proxyFor(assetId: string, src: HTMLCanvasElement, max: number): HTMLCan
     while (proxies.size > 6) proxies.delete(proxies.keys().next().value!);
   }
   return p;
+}
+
+/** Tinte sobre la zona de una selección automática, mientras aún no se le ha cambiado nada. */
+function MaskTint({ local, w, h }: { local: LocalAdjust; w: number; h: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const k = Math.min(1, 1024 / Math.max(w, h)); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const ctx = c.getContext("2d")!; ctx.drawImage(maskCanvas(local, c.width, c.height), 0, 0);
+    ctx.globalCompositeOperation = "source-in"; ctx.fillStyle = "rgba(239,68,68,.45)"; ctx.fillRect(0, 0, c.width, c.height);
+  }, [local.mask?.rle, local.invert, w, h]);
+  return <canvas ref={ref} data-testid="mask-tint" style={{ position: "absolute", left: 0, top: 0, width: w, height: h, pointerEvents: "none" }} />;
 }
 
 function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): void }) {
@@ -134,7 +146,8 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
         <div className="checker" />
         <canvas ref={after} className="rv-after" style={{ width: W, height: H }} data-testid="reveal-after" />
         <canvas ref={before} className="rv-before" style={{ width: W, height: H, opacity: mode === "after" ? 0 : 1, clipPath: mode === "split" ? `inset(0 ${100 - split}% 0 0)` : undefined }} data-testid="reveal-before" />
-        {(draft || sel) && mode !== "before" && (
+        {sel?.kind === "mask" && sel.enabled && isNeutral(sel.adj) && mode !== "before" && <MaskTint local={sel} w={W} h={H} />}
+        {(draft || (sel && sel.kind !== "mask")) && mode !== "before" && (
           <svg className="rv-local-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" style={{ width: W, height: H }} data-testid="local-overlay">
             {draft && localTool === "linear" && draft.pts.length > 1 && <line x1={draft.pts[0][0]} y1={draft.pts[0][1]} x2={draft.pts[1][0]} y2={draft.pts[1][1]} vectorEffect="non-scaling-stroke" />}
             {draft && localTool === "radial" && draft.pts.length > 1 && <ellipse cx={draft.pts[0][0]} cy={draft.pts[0][1]} rx={Math.abs(draft.pts[1][0] - draft.pts[0][0])} ry={Math.abs(draft.pts[1][1] - draft.pts[0][1])} vectorEffect="non-scaling-stroke" />}

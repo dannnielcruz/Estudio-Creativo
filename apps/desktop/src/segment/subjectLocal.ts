@@ -13,7 +13,7 @@ export const useSegmenting = create<{ busy: SubjectKind | null }>(() => ({ busy:
 function revealLayer(): RasterLayer | undefined {
   const s = useApp.getState();
   const images = (s.doc?.layers ?? []).filter((l): l is RasterLayer => l.kind === "raster" && !!l.assetId);
-  return images.find((l) => l.id === s.activeId) ?? images.at(-1);
+  return images.find((l) => l.id === s.activeLayerId) ?? images.at(-1);
 }
 
 export async function addSubjectMask(kind: SubjectKind): Promise<void> {
@@ -31,7 +31,7 @@ export async function addSubjectMask(kind: SubjectKind): Promise<void> {
     const local = { ...newLocal("mask"), subject: kind, mask: packMask(found.data, found.width, found.height) };
     useDevelop.getState().setLocalTool(null); useDevelop.getState().setLocalSel(local.id);
     useApp.getState().commit(`Seleccionar ${SUBJECT_LABEL[kind].toLowerCase()}`, (d) => addLocal(d, layer.id, local));
-    useApp.getState().toast(`${SUBJECT_LABEL[kind]} seleccionado. Mueve los ajustes de abajo para cambiar solo esa zona.`);
+    useApp.getState().toast(`${kind === "sky" ? "Cielo seleccionado" : "Persona seleccionada"}. Mueve los ajustes de abajo para cambiar solo esa zona.`);
   } catch (e) {
     useApp.getState().toast(`No se pudo detectar automáticamente: ${e instanceof Error ? e.message : String(e)}`);
   } finally {

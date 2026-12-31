@@ -2,7 +2,7 @@
  * Selección automática con modelos locales incluidos en la app (nada sale del equipo): el cielo con PP-MobileSeg
  * y las personas con `person.ts`, el mismo modelo que usa Video.
  */
-import { maskCoverage, refineMask, resizeMask, type SubjectKind } from "@estudio/document";
+import { maskCoverage, snapMaskToEdges, resizeMask, type SubjectKind } from "@estudio/document";
 import { personMask } from "./person";
 
 export const MODEL_PATH = "models/pp-mobileseg-base-ade20k.onnx";
@@ -47,7 +47,7 @@ export async function segment(src: CanvasImageSource, width: number, height: num
     const found = await personMask(src, width, height, opts.maxSide ?? 1024);
     ({ data, width: w, height: h } = found);
   } else data = resizeMask(await skyProbabilities(src), SIZE, SIZE, w, h);
-  if (opts.refine !== false) data = refineMask(data, draw(src, w, h), w, h);
+  if (opts.refine !== false) data = snapMaskToEdges(data, draw(src, w, h), w, h);
   return { data, width: w, height: h, coverage: maskCoverage(data) };
 }
 

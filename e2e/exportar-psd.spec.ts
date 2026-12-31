@@ -6,7 +6,9 @@ import path from "node:path";
 import { DOC, boot } from "./helpers";
 
 // ag-psd vive en la app, no en la raíz.
-const { readPsd, initializeCanvas } = createRequire(path.join(process.cwd(), "apps", "desktop", "package.json"))("ag-psd") as typeof import("../apps/desktop/node_modules/ag-psd");
+const { readPsd, initializeCanvas } = createRequire(path.join(process.cwd(), "apps", "desktop", "package.json"))(
+  "ag-psd",
+) as typeof import("../apps/desktop/node_modules/ag-psd");
 // En Node no hay lienzos: basta con dar los búferes de píxeles.
 initializeCanvas(
   () => null as any,
@@ -29,7 +31,11 @@ test("exporta a PSD conservando capas, grupos, opacidad, mezcla, máscara y text
     const D: any = await import(/* @vite-ignore */ DOC);
     const st = (window as any).__studio.useApp.getState();
     st.commit("Preparar", (d: any) => {
-      let next = D.addLayer(d, { ...D.newShapeLayer({ x: 10, y: 10, shape: "rect" }), name: "Forma", width: 40, height: 30, fill: "#00ff00" }, null);
+      let next = D.addLayer(
+        d,
+        { ...D.newShapeLayer({ x: 10, y: 10, shape: "rect" }), name: "Forma", width: 40, height: 30, fill: "#00ff00" },
+        null,
+      );
       const c = document.createElement("canvas");
       c.width = 40;
       c.height = 30;
@@ -38,7 +44,15 @@ test("exporta a PSD conservando capas, grupos, opacidad, mezcla, máscara y text
       next = D.addAsset(next, asset);
       const id = next.layers.at(-1).id;
       next = D.updateLayer(next, id, { mask: { assetId: asset.id, x: 0, y: 0, width: 40, height: 30, outside: 0, enabled: true } });
-      return D.addLayer(next, { ...D.newRasterLayer(next, "Ajuste", null, { width: next.width, height: next.height }), adjustsBelow: true, adjustments: { ...D.defaultAdjustments(), exposure: 1 } }, null);
+      return D.addLayer(
+        next,
+        {
+          ...D.newRasterLayer(next, "Ajuste", null, { width: next.width, height: next.height }),
+          adjustsBelow: true,
+          adjustments: { ...D.defaultAdjustments(), exposure: 1 },
+        },
+        null,
+      );
     });
   }, DOC);
 

@@ -9,3 +9,6 @@
 .versions-foot { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; justify-content: flex-end; }
 .versions-foot > span { flex: 1; }
 .versions-foot select { margin-left: var(--sp-2); }
+
+/* En la tablet el historial vive en el menú: la barra no tiene sitio para otro botón. */
+.app[data-input="touch"] .tb-history { display: none; }

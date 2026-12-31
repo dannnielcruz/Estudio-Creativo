@@ -2,7 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { boot, createFromHome } from "./helpers";
 
 // Micrófono de mentira de Chromium: un tono continuo, sin preguntar permiso.
-test.use({ permissions: ["microphone"], launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) } });
+test.use({
+  permissions: ["microphone"],
+  launchOptions: {
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+  },
+});
 
 const voice = (page: Page) =>
   page.evaluate(() => {

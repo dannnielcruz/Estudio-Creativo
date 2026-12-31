@@ -60,7 +60,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   fueraDelProyecto: {
     how: "toca cuentas o bibliotecas de fuera del proyecto: fuera",
-    ids: `calendario.cuentas archivo.biblioteca capa.guardar-biblioteca ui.biblioteca`,
+    ids: `calendario.cuentas archivo.biblioteca capa.guardar-biblioteca ui.biblioteca ui.importar-figma`,
   },
 };
 

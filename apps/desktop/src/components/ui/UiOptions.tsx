@@ -8,6 +8,7 @@ const MODES: { id: UiMode; label: string; icon: string }[] = [
   { id: "design", label: "Diseño", icon: "frame" }, { id: "prototype", label: "Prototipo", icon: "link" }, { id: "inspect", label: "Inspeccionar", icon: "code" }, { id: "board", label: "Pizarra", icon: "frame" },
 ];
 
+import { useFigma } from "../../figmaStore";
 import { exportUiRive, useRiveNotes } from "../../rive/uiExport";
 
 export function UiOptions() {
@@ -37,6 +38,7 @@ export function UiOptions() {
         <button className="icon-btn sm" onClick={fit} title="Ajustar a la pantalla (Ctrl/⌘+0)"><UiIcon name="fit" size={15} /></button>
       </div>
       <span className="vsep" />
+      <button className="btn sm" onClick={() => useFigma.getState().show(true)} title="Traer páginas, marcos y componentes de un archivo de Figma" data-act="import-figma">Importar Figma</button>
       <button className="btn sm" onClick={() => exportSelectedFrame("png")} title="Exportar la pantalla seleccionada como PNG"><UiIcon name="download" size={14} /> PNG</button>
       <button className="btn sm" onClick={() => exportSelectedFrame("svg")} title="Exportar la pantalla seleccionada como SVG"><UiIcon name="download" size={14} /> SVG</button>
       <button className="btn sm" onClick={() => void exportUiRive()} disabled={rive.busy} title="Exportar el prototipo, con sus interacciones, a Rive" data-act="export-rive"><UiIcon name="download" size={14} /> Rive</button>

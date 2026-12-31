@@ -60,6 +60,8 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
       const openQueue: (string | null)[] = [];
       const speech = (w.__speech = { have: new Set<string>(), calls: [] as any[], words: [] as any[], hold: false, stop: false });
       w.__aiMock = { keys: {} as Record<string, string>, requests: [] as any[] };
+      // Figma (simula src-tauri/src/figma.rs): la llave se queda "en Rust"; la interfaz no puede leerla.
+      w.__figma = { token: "", file: null, images: {}, png: "", status: 200, retry: null, hold: false, calls: [] as any[] };
       // Nombre visible de cada dirección `content://` (lo da Android al pedir `basename`).
       const names = new Map<string, string>();
       w.__fs = {
@@ -434,6 +436,26 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
             if (!f) throw "El archivo vinculado ya no existe.";
             return f.bytes.slice().buffer;
           }
+          case "figma_token_set":
+            w.__figma.token = args.token;
+            return null;
+          case "figma_token_has":
+            return !!w.__figma.token;
+          case "figma_token_clear":
+            w.__figma.token = "";
+            return null;
+          case "figma_get":
+            w.__figma.calls.push(args.what + ":" + args.fileKey);
+            while (w.__figma.hold) await new Promise((r) => setTimeout(r, 20));
+            if (w.__figma.status !== 200) return { status: w.__figma.status, retry_after: w.__figma.retry, body: "" };
+            return {
+              status: 200,
+              retry_after: null,
+              body: JSON.stringify(args.what === "file" ? w.__figma.file : { meta: { images: w.__figma.images } }),
+            };
+          case "figma_image":
+            w.__figma.calls.push("image:" + args.url);
+            return { mime: "image/png", data: w.__figma.png };
           // IA: llavero y proxy del proveedor (la llave se queda "en Rust": la interfaz solo la guarda).
           case "ai_key_set":
             w.__aiMock.keys[args.provider] = args.key;

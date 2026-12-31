@@ -42,8 +42,18 @@ keyring = { version = "3", features = ["apple-native"] }
 # Presión de tabletas gráficas (ver src/tablet_mac.rs).
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSWorkspace", "NSAccessibility", "block2"] }
 block2 = "0.6"
-# Método que WebKit exige para grabar la pantalla (src/screenrec.rs).
-objc2 = "0.6"
+# Grabar la pantalla con ScreenCaptureKit (src/screenrec/mac.rs).
+objc2 = { version = "0.6", features = ["exception"] }
+objc2-foundation = "0.3"
+objc2-screen-capture-kit = "0.3"
+objc2-av-foundation = { version = "0.3", features = ["objc2-core-media"] }
+objc2-avf-audio = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-audio-types = "0.3"
+dispatch2 = "0.3"
 # Memoria disponible como la cuenta macOS (voz generada).
 libc = "0.2"
 [target.'cfg(target_os = "windows")'.dependencies]

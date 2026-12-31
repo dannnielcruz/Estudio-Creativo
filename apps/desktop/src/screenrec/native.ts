@@ -1,10 +1,12 @@
-/** Puente con la grabación de pantalla propia de Android (ScreenRecorder.kt): la vista web de la tablet no puede capturar. */
+/** Puente con los grabadores propios de Android (ScreenRecorder.kt) y Mac (screenrec/mac.rs): su vista web no puede capturar. */
 import { invoke } from "@tauri-apps/api/core";
 
 export interface NativeStatus { state: "idle" | "asking" | "recording" | "done" | "error"; seconds: number; level: number; size: number; error: string; sound: boolean; mic: boolean }
 
 export const native = {
-  start: (mic: boolean, sound: boolean, maxSeconds: number) => invoke<void>("screenrec_start", { mic, sound, maxSeconds }),
+  /** Pantallas y ventanas que se pueden elegir en Mac: [identificador, nombre]. */
+  sources: () => invoke<[string, string][]>("screenrec_sources"),
+  start: (source: string, mic: boolean, sound: boolean, maxSeconds: number) => invoke<void>("screenrec_start", { source, mic, sound, maxSeconds }),
   status: async (): Promise<NativeStatus> => JSON.parse(await invoke<string>("screenrec_status")),
   stop: () => invoke<void>("screenrec_stop"),
   discard: () => invoke<void>("screenrec_discard"),

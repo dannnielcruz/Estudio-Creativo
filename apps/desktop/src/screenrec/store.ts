@@ -12,7 +12,7 @@ import { importMediaFile } from "../video/mediaStore";
 import { edit, player, useVideo } from "../video/videoStore";
 import { micError, useRecorder } from "../video/recorder/recordStore";
 import { screenError, support, type Support } from "./system";
-import { native } from "./android";
+import { native } from "./native";
 
 export type ScreenPhase = "closed" | "ready" | "asking" | "countdown" | "recording" | "saving";
 const PREFS = "estudio.pantalla.grabar.v1";
@@ -31,11 +31,14 @@ interface State extends Prefs {
   withMic: boolean;
   withSound: boolean;
   devices: { id: string; label: string }[];
+  /** Mac: pantallas y ventanas para elegir, y la elegida. */
+  sources: [string, string][];
+  source: string;
   set(p: Partial<Prefs>): void;
 }
 
 export const useScreenRec = create<State>((set, get) => ({
-  ...loadPrefs(), phase: "closed", count: 0, seconds: 0, level: 0, error: "", withMic: false, withSound: false, devices: [],
+  ...loadPrefs(), phase: "closed", count: 0, seconds: 0, level: 0, error: "", withMic: false, withSound: false, devices: [], sources: [], source: "",
   set(p) {
     set(p);
     const { mic, sound, countdown, device } = get();
@@ -67,8 +70,20 @@ export async function openScreenRecorder() {
   if (useScreenRec.getState().phase !== "closed" || useRecorder.getState().phase !== "closed") return;
   player.pause();
   put({ phase: "ready", error: deviceSupport().screen ? "" : "Este equipo no permite grabar la pantalla desde la app.", seconds: 0, level: 0 });
+  if (deviceSupport().system === "mac" && deviceSupport().own) await loadSources();
   const all = await navigator.mediaDevices?.enumerateDevices?.().catch(() => []) ?? [];
   put({ devices: all.filter((d) => d.kind === "audioinput" && d.deviceId && d.label).map((d) => ({ id: d.deviceId, label: d.label })) });
+}
+
+/** En Mac la app pregunta qué hay para grabar; sin permiso o con un macOS antiguo, lo explica. */
+async function loadSources() {
+  try {
+    const sources = await native.sources();
+    const kept = sources.find(([id]) => id === useScreenRec.getState().source);
+    put({ sources, source: (kept ?? sources[0])?.[0] ?? "" });
+  } catch (e) {
+    put({ sources: [], source: "", error: String((e as Error)?.message ?? e) });
+  }
 }
 
 function release() {
@@ -84,7 +99,7 @@ function release() {
 export function cancelScreenRecording() {
   attempt++;
   if (session?.recorder && session.recorder.state !== "inactive") { session.recorder.onstop = null; session.recorder.stop(); }
-  if (deviceSupport().system === "android") void native.discard().catch(() => undefined);
+  if (deviceSupport().own) void native.discard().catch(() => undefined);
   release();
   put({ phase: "closed" });
 }
@@ -110,7 +125,7 @@ export async function startScreenRecording() {
   const mine = ++attempt;
   const { mic, device } = useScreenRec.getState();
   const sound = useScreenRec.getState().sound && can.computerSound;
-  if (can.system === "android") return startNative(doc.id, mine, mic, sound, can.maxSeconds);
+  if (can.own) return startNative(doc.id, mine, mic, sound, can.maxSeconds);
 
   put({ phase: "asking", error: "" });
   const s = (session = newSession(doc.id));
@@ -175,14 +190,14 @@ export async function startScreenRecording() {
   }, 200);
 }
 
-// ---------- Tablet ----------
+// ---------- Tablet y Mac ----------
 
 async function startNative(docId: string, mine: number, mic: boolean, sound: boolean, maxSeconds: number) {
   put({ phase: "asking", error: "" });
   try {
     if (!(await countdown(mine))) return;
     put({ phase: "asking" });
-    await native.start(mic, sound, maxSeconds);
+    await native.start(useScreenRec.getState().source, mic, sound, maxSeconds);
   } catch (e) {
     if (mine === attempt) put({ phase: "ready", error: String((e as Error)?.message ?? e) });
     return;
@@ -192,7 +207,7 @@ async function startNative(docId: string, mine: number, mic: boolean, sound: boo
   watchNative(mine);
 }
 
-/** La grabación de Android vive en su propio servicio: aquí solo se le pregunta cómo va. */
+/** La grabación propia vive fuera de la vista web: aquí solo se le pregunta cómo va. */
 function watchNative(mine: number) {
   const s = session!;
   let busy = false;
@@ -201,7 +216,8 @@ function watchNative(mine: number) {
     try {
       const st = await native.status();
       if (mine !== attempt) return;
-      if (st.state === "recording") put({ phase: "recording", seconds: st.seconds, level: st.level, withMic: st.mic, withSound: st.sound });
+      if (st.state === "recording" && useScreenRec.getState().phase !== "saving") put({ phase: "recording", seconds: st.seconds, level: st.level, withMic: st.mic, withSound: st.sound });
+      else if (st.state === "recording") return;
       else if (st.state === "done") { window.clearInterval(s.timer); await finishNative(st.size, mine); }
       else if (st.state === "error" || st.state === "idle") {
         release(); put({ phase: "ready", error: st.error || "No se grabó nada." });
@@ -223,9 +239,9 @@ async function finishNative(size: number, mine: number) {
   }
 }
 
-/** Al abrir la app en la tablet: si quedó una grabación en marcha o sin recoger, se recupera. */
+/** Al abrir la app en la tablet o el Mac: si quedó una grabación en marcha o sin recoger, se recupera. */
 export async function resumeNative() {
-  if (deviceSupport().system !== "android" || session) return;
+  if (!deviceSupport().own || session) return;
   const st = await native.status().catch(() => null);
   const doc = useApp.getState().doc;
   if (!st || !doc || (st.state !== "recording" && st.state !== "done")) return;

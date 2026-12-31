@@ -36,8 +36,15 @@ function Card() {
         {idle && can.screen && (
           <>
             <p className="vid-help">{can.choose}</p>
+            {r.sources.length > 0 && (
+              <label className="opt-line"><span>Qué se graba</span>
+                <select value={r.source} onChange={(e) => useScreenRec.setState({ source: e.target.value })} data-testid="screenrec-source">
+                  {r.sources.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            )}
             <label className="voice-check"><input type="checkbox" checked={r.mic} onChange={(e) => r.set({ mic: e.target.checked })} data-testid="screenrec-mic" /> Grabar mi micrófono</label>
-            {r.mic && r.devices.length > 1 && can.system !== "android" && (
+            {r.mic && r.devices.length > 1 && !can.own && (
               <label className="opt-line"><span>Micrófono</span>
                 <select value={r.device} onChange={(e) => r.set({ device: e.target.value })}>
                   <option value="">El del sistema</option>
@@ -55,7 +62,7 @@ function Card() {
         {r.phase === "asking" && <p className="vid-help" role="status">Esperando a que elijas y des permiso…</p>}
         <div className="btn-row">
           <button className="btn" onClick={cancelScreenRecording} data-testid="screenrec-cancel">Cancelar</button>
-          {idle && can.screen && <button className="btn primary" onClick={() => void startScreenRecording()} data-testid="screenrec-start" autoFocus>Grabar</button>}
+          {idle && can.screen && <button className="btn primary" onClick={() => void startScreenRecording()} data-testid="screenrec-start" disabled={can.system === "mac" && can.own && !r.source} autoFocus>Grabar</button>}
         </div>
       </div>
     </div>

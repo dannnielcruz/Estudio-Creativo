@@ -117,6 +117,7 @@ pub fn run() {
             android_update::app_update_status,
             android_update::app_update_confirm,
             android_update::app_update_browser,
+            screenrec::screenrec_sources,
             screenrec::screenrec_start,
             screenrec::screenrec_status,
             screenrec::screenrec_stop,
@@ -209,10 +210,6 @@ pub fn run() {
                 });
             }
             // Grabar pantalla en Mac: WebKit solo deja si la app contesta a su petición (vale para todas las ventanas).
-            #[cfg(target_os = "macos")]
-            if let Some(window) = app.get_webview_window("main") {
-                screenrec::allow_display_capture(&window);
-            }
             app.manage(accounts::init(app.handle())?);
             app.manage(publish::init(app.handle())?);
             // Tras actualizar: vuelve a permitir el archivo del proyecto que estaba abierto.

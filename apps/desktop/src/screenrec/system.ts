@@ -5,6 +5,8 @@ export interface Support {
   system: System;
   /** ¿Se puede grabar la pantalla? */
   screen: boolean;
+  /** ¿Lo graba la app con su propio grabador, y no la vista web? */
+  own: boolean;
   /** ¿Puede entregar el sonido del equipo? */
   computerSound: boolean;
   /** Qué pasa al pulsar «Grabar»: quién deja elegir lo que se graba. */
@@ -17,19 +19,22 @@ const MIN = 60;
 
 export function support(ua: string, inApp: boolean, hasDisplayMedia: boolean): Support {
   if (inApp && /Android/i.test(ua)) return {
-    system: "android", screen: true, computerSound: true, maxSeconds: 15 * MIN,
+    system: "android", screen: true, own: true, computerSound: true, maxSeconds: 15 * MIN,
     choose: "La tablet te pedirá permiso. En Android 14 o posterior eliges toda la pantalla o una sola app; antes, se graba toda la pantalla.",
     soundNote: "Algunas apps no dejan grabar su sonido; de ellas se graba solo la imagen.",
+  };
+  if (inApp && /Mac/i.test(ua)) return {
+    system: "mac", screen: true, own: true, computerSound: true, maxSeconds: 30 * MIN,
+    choose: "Elige qué pantalla o ventana se graba. La primera vez, el Mac pide el permiso de grabación de pantalla.",
+    soundNote: "Se graba lo que suene en el Mac mientras dura la toma. Necesita macOS 13 o posterior.",
   };
   const mac = /Mac/i.test(ua), windows = /Windows/i.test(ua);
   const system: System = !hasDisplayMedia ? "none" : mac ? "mac" : windows ? "windows" : "web";
   return {
-    system, screen: hasDisplayMedia, computerSound: hasDisplayMedia && !mac, maxSeconds: 30 * MIN,
-    choose: mac
-      ? "Al pulsar Grabar, el Mac te deja elegir qué pantalla o ventana se graba."
-      : "Al pulsar Grabar, el sistema te deja elegir qué pantalla o ventana se graba.",
+    system, screen: hasDisplayMedia, own: false, computerSound: hasDisplayMedia && !mac, maxSeconds: 30 * MIN,
+    choose: "Al pulsar Grabar, el sistema te deja elegir qué pantalla o ventana se graba.",
     soundNote: mac
-      ? "El Mac no entrega el sonido del equipo a la app: graba tu voz con el micrófono."
+      ? "El navegador no entrega aquí el sonido del equipo: graba tu voz con el micrófono."
       : "En la ventana que se abre, activa «Compartir audio». Windows lo ofrece al compartir toda la pantalla; al elegir una sola ventana puede no aparecer.",
   };
 }
@@ -38,7 +43,6 @@ export function support(ua: string, inApp: boolean, hasDisplayMedia: boolean): S
 export function screenError(e: unknown, system: System): string {
   const name = (e as { name?: string })?.name;
   if (name === "NotAllowedError" || name === "SecurityError") {
-    if (system === "mac") return "No se grabó nada. Si no apareció la ventana para elegir, activa Estudio Creativo en Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla y vuelve a abrir la app.";
     return "No se eligió nada para grabar. Pulsa Grabar y elige una pantalla o ventana.";
   }
   if (name === "NotReadableError") return "El sistema no pudo capturar la pantalla. Cierra otras apps que la estén grabando y vuelve a intentarlo.";

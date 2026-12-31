@@ -44,7 +44,8 @@ export function Preview() {
           {GUIDES.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select>
       )}
-      <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
+      <div className="vid-fit">
+      <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ "--ar": doc.width / doc.height } as React.CSSProperties}>
         <div className="vid-zoom" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
         {doc.height > doc.width && <SafeGuides id={guides} />}
@@ -58,6 +59,7 @@ export function Preview() {
           </div>
         )}
         </div>
+      </div>
       </div>
       <MulticamBar />
       {scopesOn && <Scopes source={ref} />}

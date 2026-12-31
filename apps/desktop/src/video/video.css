@@ -53,7 +53,9 @@
 /* Centro */
 .vid-center { container: vidcenter / inline-size; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); }
 .vid-preview { flex: 1; min-height: 160px; display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
-.vid-screen { position: relative; max-width: 100%; max-height: 100%; height: 100%; background: #000; border-radius: var(--r-box); box-shadow: var(--stage-shadow); overflow: hidden; }
+/* El cuadro conserva la proporción del proyecto: las capas de encima (máscara, seguimiento, guías) coinciden con la imagen. */
+.vid-fit { flex: 1; min-height: 0; align-self: stretch; display: flex; align-items: center; justify-content: center; container-type: size; }
+.vid-screen { position: relative; aspect-ratio: var(--ar); width: min(100cqw, 100cqh * var(--ar)); flex: none; background: #000; border-radius: var(--r-box); box-shadow: var(--stage-shadow); overflow: hidden; }
 .vid-screen canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 .vid-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); color: rgba(255, 255, 255, .7); text-align: center; padding: var(--sp-4); }
 .vid-empty b { color: #fff; font-size: var(--fs-lg); }

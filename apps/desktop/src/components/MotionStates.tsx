@@ -31,7 +31,7 @@ export function StatesSection() {
       {!states.length && <p className="hint small">Parte la animación en estados (reposo, activo…) que cambian al hacer clic, al pasar el cursor o al terminar.</p>}
       {states.map((s, i) => (
         <div key={s.id} className="inter-card" data-testid="motion-state">
-          <div className="btn-row">
+          <div className="btn-row state-head">
             <input type="text" aria-label="Nombre del estado" defaultValue={s.name} key={s.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== s.name) patch(s.id, { name: v }); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); e.stopPropagation(); }} />
             <button className="icon-btn sm" title="Quitar estado" onClick={() => change("Quitar estado", (l) => removeState(l, s.id))}><Icon name="trash" size={14} /></button>
           </div>

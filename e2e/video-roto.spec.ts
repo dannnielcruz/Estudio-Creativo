@@ -122,3 +122,16 @@ test.describe("tablet", () => {
     expect(errors).toEqual([]);
   });
 });
+
+// La máscara se dibuja encima de la imagen: el cuadro debe conservar su proporción también en una ventana alta y estrecha.
+test("Rotoscopía en vertical: el cuadro conserva la proporción del proyecto", async ({ page }) => {
+  await boot(page);
+  await setup(page);
+  await page.setViewportSize({ width: 1048, height: 1678 });
+  await expect
+    .poll(async () => {
+      const box = (await page.getByTestId("video-screen").boundingBox())!;
+      return Math.abs(box.width / box.height - 640 / 360) < 0.05;
+    })
+    .toBe(true);
+});

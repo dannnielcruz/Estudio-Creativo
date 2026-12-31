@@ -22,7 +22,9 @@ export function ModBar({ inline }: { inline?: boolean }) {
     if (!inline) useMods.getState().clear();
   }, [inline, workspace, tool, transforming, isTouch]);
   const timeline = workspace === "video" || workspace === "motion";
-  const mods = isTouch && timeline === !!inline ? modsFor(workspace, tool, !!transforming) : [];
+  // La pizarra no usa las herramientas de UI, así que sus teclas no pintan nada.
+  const board = useUi((s) => s.mode === "board") && workspace === "ui";
+  const mods = isTouch && !board && timeline === !!inline ? modsFor(workspace, tool, !!transforming) : [];
   if (!mods.length) return null;
   return (
     <div className={inline ? "mod-bar inline" : "mod-bar"} role="toolbar" aria-label="Teclas en pantalla" data-testid="mod-bar" onContextMenu={(e) => e.preventDefault()}>

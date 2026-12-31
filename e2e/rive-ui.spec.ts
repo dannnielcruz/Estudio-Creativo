@@ -109,13 +109,11 @@ const build = (page: Page) =>
     link(next, { trigger: "click", action: "navigate", target: two, transition: { type: "dissolve", duration: 300, easing: "linear" } });
     link(back, { trigger: "click", action: "back", transition: { type: "slide-left", duration: 300, easing: "ease-out" } });
     ui = D.setFlowStart(ui, one);
-    (window as any).__studio.useApp
-      .getState()
-      .commit("Diseño", (d: any) => ({
-        ...d,
-        assets: { ...d.assets, a1: { id: "a1", mime: "image/png", src: png.toDataURL(), width: 60, height: 40 } },
-        ui,
-      }));
+    (window as any).__studio.useApp.getState().commit("Diseño", (d: any) => ({
+      ...d,
+      assets: { ...d.assets, a1: { id: "a1", mime: "image/png", src: png.toDataURL(), width: 60, height: 40 } },
+      ui,
+    }));
     return { one, two, inst: inst.id };
   }, DOC);
 

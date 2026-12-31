@@ -26,7 +26,7 @@ let cssZoom = 1;
 export const appliedScale = () => applied;
 export const pixelRatio = () => (window.devicePixelRatio || 1) * cssZoom;
 
-const useViewport = () => !runningInTauri() || androidApp();
+const setViewportScale = () => !runningInTauri() || androidApp();
 
 function setViewport(scale: number) {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
@@ -39,7 +39,7 @@ function setViewport(scale: number) {
 /** Aplica el tamaño elegido y devuelve el que quedó. */
 export async function applyUiScale(chosen: number): Promise<number> {
   if (typeof document === "undefined") return chosen;
-  if (useViewport()) {
+  if (setViewportScale()) {
     // El ancho real no cambia con el aumento: es el ancho útil por el aumento que ya hay.
     const min = window.matchMedia?.("(pointer: coarse)").matches || androidApp() ? MIN_TOUCH : MIN_DESKTOP;
     const next = effectiveScale(chosen, window.innerWidth * cssZoom, window.innerHeight * cssZoom, min);

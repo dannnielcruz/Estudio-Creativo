@@ -1,0 +1,73 @@
+name: Publicar APK
+# Se llama desde release.yml. Es un flujo aparte solo para poder pasar los identificadores de las nubes como secretos:
+# así GitHub los oculta en los registros aunque en el repositorio estén como variables.
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: false, default: "" }
+    secrets:
+      ANDROID_KEYSTORE_BASE64: { required: false }
+      ANDROID_KEYSTORE_PASSWORD: { required: false }
+      ANDROID_KEY_ALIAS: { required: false }
+      ANDROID_KEY_PASSWORD: { required: false }
+      RELEASES_REPO_TOKEN: { required: false }
+      ESTUDIO_MICROSOFT_CLIENT_ID: { required: false }
+      ESTUDIO_DROPBOX_CLIENT_ID: { required: false }
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      RELEASES_REPO: ${{ vars.RELEASES_REPO || github.repository }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+      # OneDrive y Dropbox en la tablet (identificadores públicos; Google usa la autorización de Android).
+      ESTUDIO_MICROSOFT_CLIENT_ID: ${{ secrets.ESTUDIO_MICROSOFT_CLIENT_ID }}
+      ESTUDIO_DROPBOX_CLIENT_ID: ${{ secrets.ESTUDIO_DROPBOX_CLIENT_ID }}
+    steps:
+      - name: ¿Hay llave de firma?
+        id: key
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning::Sin ANDROID_KEYSTORE_BASE64: se omite el APK (ver docs/android.md)."; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+      - name: El release ya existe y la etiqueta coincide
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión $v de tauri.conf.json"; exit 1; }
+          gh release view "$TAG" --repo "$RELEASES_REPO" --json tagName
+      - uses: pnpm/action-setup@v4
+        if: steps.key.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        if: steps.key.outputs.ok == 'true'
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+        if: steps.key.outputs.ok == 'true'
+        # El valor por defecto pide "tools", paquete que Google retiró del SDK.
+        with: { packages: platform-tools }
+      - name: NDK
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          sdkmanager "ndk;27.0.12077973" "platforms;android-35" "build-tools;35.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.key.outputs.ok == 'true'
+      - uses: swatinem/rust-cache@v2
+        if: steps.key.outputs.ok == 'true'
+        with: { workspaces: "apps/desktop/src-tauri -> target" }
+      - name: Compilar y firmar el APK
+        if: steps.key.outputs.ok == 'true'
+        run: bash scripts/android/release.sh
+      - name: Subir al release
+        if: steps.key.outputs.ok == 'true'
+        run: gh release upload "$TAG" dist/android/estudio-creativo-android.apk dist/android/android-latest.json --repo "$RELEASES_REPO" --clobber

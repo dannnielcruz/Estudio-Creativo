@@ -8,42 +8,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-latest, args: "--target aarch64-apple-darwin" }
-          - { os: windows-latest, args: "" }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
-      - uses: swatinem/rust-cache@v2
-        with: { workspaces: "apps/desktop/src-tauri -> target" }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm tauri:build ${{ matrix.args }}
-        env:
-          # Identificadores públicos de las cuentas de nube (variables del repositorio; vacíos = sin ese servicio).
-          ESTUDIO_GOOGLE_CLIENT_ID: ${{ vars.ESTUDIO_GOOGLE_CLIENT_ID }}
-          ESTUDIO_GOOGLE_CLIENT_SECRET: ${{ vars.ESTUDIO_GOOGLE_CLIENT_SECRET }}
-          ESTUDIO_MICROSOFT_CLIENT_ID: ${{ vars.ESTUDIO_MICROSOFT_CLIENT_ID }}
-          ESTUDIO_DROPBOX_CLIENT_ID: ${{ vars.ESTUDIO_DROPBOX_CLIENT_ID }}
-      - name: Prueba de instalación en limpio (Windows)
-        if: runner.os == 'Windows'
-        run: pwsh scripts/smoke/windows.ps1
-      - name: Prueba de instalación en limpio (macOS)
-        if: runner.os == 'macOS'
-        run: bash scripts/smoke/macos.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: estudio-${{ matrix.os }}
-          path: |
-            apps/desktop/src-tauri/target/**/release/bundle/dmg/*.dmg
-            apps/desktop/src-tauri/target/**/release/bundle/msi/*.msi
-            apps/desktop/src-tauri/target/**/release/bundle/nsis/*.exe
+    uses: ./.github/workflows/build-escritorio.yml
+    secrets:
+      # Primero el secreto de Actions; si no existe, la variable del repositorio. Los dos quedan ocultos.
+      ESTUDIO_GOOGLE_CLIENT_ID: ${{ secrets.ESTUDIO_GOOGLE_CLIENT_ID || vars.ESTUDIO_GOOGLE_CLIENT_ID }}
+      ESTUDIO_GOOGLE_CLIENT_SECRET: ${{ secrets.ESTUDIO_GOOGLE_CLIENT_SECRET || vars.ESTUDIO_GOOGLE_CLIENT_SECRET }}
+      ESTUDIO_MICROSOFT_CLIENT_ID: ${{ secrets.ESTUDIO_MICROSOFT_CLIENT_ID || vars.ESTUDIO_MICROSOFT_CLIENT_ID }}
+      ESTUDIO_DROPBOX_CLIENT_ID: ${{ secrets.ESTUDIO_DROPBOX_CLIENT_ID || vars.ESTUDIO_DROPBOX_CLIENT_ID }}

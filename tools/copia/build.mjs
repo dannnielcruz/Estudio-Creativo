@@ -1,9 +1,24 @@
-// Arma `estudio-copia-linux` (x86_64): servidor, página compilada, Chromium de versión fija, Node y el puente, en un
-// .tar.gz con su SHA-256. Se entrega en privado: no se publica junto a los instaladores.
-// Uso: node tools/copia/build.mjs [carpeta de salida]   (necesita Linux x86_64, cargo y el Chromium de Playwright)
+// Arma el paquete de copia para agentes (Linux x86_64). Deja dos cosas en la carpeta de salida:
+//  - estudio-copia-linux-X.tar.gz + estudio-copia-latest.json: la actualización, que se publica firmada con las
+//    versiones. Solo código propio y dependencias de licencia libre (ver AVISOS.txt); Node y Chromium no van dentro.
+//  - estudio-copia-instalacion-X.tar.gz (+ .sha256): instalación inicial completa, con Node y Chromium, para
+//    entregarla en privado una sola vez. Se omite con --solo-actualizacion.
+// Uso: node tools/copia/build.mjs [--solo-actualizacion] [carpeta de salida]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,30 +28,35 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const here = join(root, "tools/copia");
 const require = createRequire(join(here, "package.json"));
 const run = (cmd, args, cwd = root) => execFileSync(cmd, args, { cwd, stdio: "inherit" });
-const version = JSON.parse(readFileSync(join(root, "apps/desktop/src-tauri/tauri.conf.json"), "utf8")).version;
+const capture = (cmd, args) => execFileSync(cmd, args, { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString();
+const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-run("pnpm", ["--filter", "estudio-creativo-desktop...", "exec", "true"]);
+const updateOnly = process.argv.includes("--solo-actualizacion");
+const version = process.env.ESTUDIO_COPY_VERSION || json(join(root, "apps/desktop/src-tauri/tauri.conf.json")).version;
+const out = resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || join(here, "dist/paquete"));
+const runtime = json(join(here, "runtime.json"));
+const playwright = require(join(dirname(require.resolve("playwright-core/package.json")), "browsers.json"));
+const expected = playwright.browsers.find((b) => b.name === "chromium-headless-shell").browserVersion;
+if (expected !== runtime.chromium.version) throw new Error(`playwright-core espera Chromium ${expected}: actualiza runtime.json.`);
+
 run("pnpm", ["exec", "vite", "build", "--config", "vite.copy.config.ts"], join(root, "apps/desktop"));
 run("cargo", ["build", "--release", "--locked"], join(root, "apps/estudio-mcp"));
 
-// ESTUDIO_COPY_REV distingue un paquete rearmado de la misma versión de la app.
-const rev = process.env.ESTUDIO_COPY_REV;
-const name = `estudio-copia-linux-${version}${rev ? `-${rev}` : ""}`;
-const out = resolve(process.argv[2] || join(here, "dist/paquete"));
+const name = `estudio-copia-linux-${version}`;
 const stage = join(out, name);
 rmSync(stage, { recursive: true, force: true });
 for (const d of ["app/dist", "bin", "app/src"]) mkdirSync(join(stage, d), { recursive: true });
-
 cpSync(join(here, "src"), join(stage, "app/src"), { recursive: true });
 cpSync(join(here, "dist/page"), join(stage, "app/dist/page"), { recursive: true });
 writeFileSync(join(stage, "app/dist/version.txt"), version + "\n");
 cpSync(join(root, "apps/estudio-mcp/target/release/estudio-mcp"), join(stage, "bin/estudio-mcp"));
-cpSync(process.execPath, join(stage, "bin/node"), { dereference: true });
+cpSync(join(here, "LEEME.md"), join(stage, "LEEME.md"));
 
 // Dependencias de producción, instaladas sueltas (sin los enlaces del espacio de trabajo).
-const pkg = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
+const pkg = json(join(here, "package.json"));
 const exact = Object.fromEntries(
-  Object.keys(pkg.dependencies).map((d) => [d, require(join(here, "node_modules", d, "package.json")).version]),
+  Object.keys(pkg.dependencies).map((d) => [d, json(join(here, "node_modules", d, "package.json")).version]),
 );
 writeFileSync(
   join(stage, "app/package.json"),
@@ -44,44 +64,87 @@ writeFileSync(
 );
 run("npm", ["install", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], join(stage, "app"));
 
-// Chromium oficial (Chrome Headless Shell) de la versión que espera playwright-core, comprobado por su huella.
-const CHROMIUM = { version: "153.0.8010.12", sha256: "a9da028861a0cf789ff25c2fed45f5f1aaf969ed9247835b6a7821a4f7af9d1d" };
-const expected = require(join(dirname(require.resolve("playwright-core/package.json")), "browsers.json")).browsers.find(
-  (b) => b.name === "chromium-headless-shell",
-).browserVersion;
-if (expected !== CHROMIUM.version) throw new Error(`playwright-core espera Chromium ${expected}: actualiza versión y huella en build.mjs.`);
-const zip = join(out, `chromium-${CHROMIUM.version}.zip`);
-if (!existsSync(zip)) {
-  run("curl", [
-    "-sSf",
-    "-o",
-    zip,
-    `https://storage.googleapis.com/chrome-for-testing-public/${CHROMIUM.version}/linux64/chrome-headless-shell-linux64.zip`,
-  ]);
-}
-if (createHash("sha256").update(readFileSync(zip)).digest("hex") !== CHROMIUM.sha256)
-  throw new Error("La descarga de Chromium no coincide con su huella.");
-run("unzip", ["-q", zip, "-d", stage]);
-renameSync(join(stage, "chrome-headless-shell-linux64"), join(stage, "chromium"));
+writeFileSync(join(stage, "AVISOS.txt"), notices());
 
+run("tar", ["-czf", `${name}.tar.gz`, "--owner=0", "--group=0", name], out);
+const archive = join(out, `${name}.tar.gz`);
 writeFileSync(
-  join(stage, "estudio-copia"),
-  `#!/bin/sh
-# Servidor MCP por stdio. Uso: estudio-copia --folder <carpeta con las copias .estudio>
-here=$(dirname "$(readlink -f "$0")")
-unset DEBUG # los registros de depuración del navegador incluirían la clave de firma
-export ESTUDIO_MCP_BIN="$here/bin/estudio-mcp" ESTUDIO_CHROMIUM="$here/chromium/chrome-headless-shell"
-exec "$here/bin/node" "$here/app/src/server.mjs" "$@"
-`,
+  join(out, "estudio-copia-latest.json"),
+  JSON.stringify(
+    { kind: "estudio-copia-linux", version, archive: { sha256: sha256(archive), size: statSync(archive).size }, runtime },
+    null,
+    2,
+  ) + "\n",
 );
-chmodSync(join(stage, "estudio-copia"), 0o755);
+console.log(`Actualización: ${archive}`);
 
-cpSync(join(here, "LEEME.md"), join(stage, "LEEME.md"));
+if (!updateOnly) full();
 
-const archive = `${name}.tar.gz`;
-run("tar", ["-czf", archive, name], out);
-const sum = createHash("sha256")
-  .update(readFileSync(join(out, archive)))
-  .digest("hex");
-writeFileSync(join(out, `${archive}.sha256`), `${sum}  ${archive}\n`);
-console.log(`${join(out, archive)}\nSHA-256 ${sum}`);
+/** Instalación inicial: lo mismo que deja el actualizador, con su entorno ya puesto. */
+function full() {
+  const top = `estudio-copia-instalacion-${version}`;
+  const install = join(out, top);
+  rmSync(install, { recursive: true, force: true });
+  mkdirSync(join(install, "versiones"), { recursive: true });
+  mkdirSync(join(install, "runtime"), { recursive: true });
+  cpSync(stage, join(install, "versiones", version), { recursive: true, verbatimSymlinks: true });
+  const dirs = {};
+  for (const [kind, { version: v, url, sha256: sum }] of Object.entries(runtime)) {
+    const file = join(out, url.split("/").pop());
+    if (!existsSync(file)) run("curl", ["-sSfL", "-o", file, url]);
+    if (sha256(file) !== sum) throw new Error(`La descarga de ${kind} no coincide con su huella.`);
+    const tmp = join(out, `tmp-${kind}`);
+    rmSync(tmp, { recursive: true, force: true });
+    mkdirSync(tmp);
+    if (file.endsWith(".zip")) run("unzip", ["-q", file, "-d", tmp]);
+    else run("tar", ["-xzf", file, "-C", tmp]);
+    dirs[kind] = `${kind}-${v}-${sum.slice(0, 8)}`;
+    renameSync(join(tmp, readdirSync(tmp)[0]), join(install, "runtime", dirs[kind]));
+    rmSync(tmp, { recursive: true });
+  }
+  symlinkSync(`../../runtime/${dirs.node}/bin/node`, join(install, "versiones", version, "node"));
+  symlinkSync(`../../runtime/${dirs.chromium}`, join(install, "versiones", version, "chromium"));
+  symlinkSync(`versiones/${version}`, join(install, "actual"));
+  cpSync(join(here, "clave-publica.txt"), join(install, "clave-publica.txt"));
+  cpSync(join(here, "LEEME.md"), join(install, "LEEME.md"));
+  cpSync(join(here, "estudio-copia"), join(install, "estudio-copia"));
+  chmodSync(join(install, "estudio-copia"), 0o755);
+  run("tar", ["-czf", `${top}.tar.gz`, "--owner=0", "--group=0", top], out);
+  const sum = sha256(join(out, `${top}.tar.gz`));
+  writeFileSync(join(out, `${top}.tar.gz.sha256`), `${sum}  ${top}.tar.gz\n`);
+  console.log(`Instalación: ${join(out, `${top}.tar.gz`)}\nSHA-256 ${sum}`);
+}
+
+/** Licencias de todo lo que va dentro de la actualización: paquetes npm de la app y del servidor, y crates del puente. */
+function notices() {
+  const texts = (dir) =>
+    readdirSync(dir)
+      .filter((f) => /^(licen[cs]e|copying|notice|ofl)/i.test(f) && statSync(join(dir, f)).isFile())
+      .map((f) => readFileSync(join(dir, f), "utf8").trim());
+  const entries = new Map();
+  const npm = JSON.parse(
+    capture("pnpm", ["licenses", "list", "--prod", "--json", "--filter", "@estudio/desktop...", "--filter", "@estudio/copia..."]),
+  );
+  for (const list of Object.values(npm))
+    for (const p of list) entries.set(p.name, { license: p.license, text: (p.paths ?? []).filter(existsSync).flatMap(texts) });
+  const cargo = JSON.parse(
+    capture("cargo", [
+      "metadata",
+      "--manifest-path",
+      "apps/estudio-mcp/Cargo.toml",
+      "--format-version",
+      "1",
+      "--filter-platform",
+      "x86_64-unknown-linux-gnu",
+    ]),
+  );
+  for (const p of cargo.packages)
+    if (p.name !== "estudio-mcp") entries.set(`${p.name} (Rust)`, { license: p.license ?? "", text: texts(dirname(p.manifest_path)) });
+  return (
+    "Software de terceros incluido en este paquete.\n" +
+    [...entries]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([n, { license, text }]) => `\n=== ${n}: ${license} ===\n${[...new Set(text)].join("\n\n")}\n`)
+      .join("")
+  );
+}

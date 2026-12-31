@@ -4,7 +4,7 @@
  * y se avisa antes de exportar (`psdReport`).
  */
 import { writePsdUint8Array, type BlendMode as PsdBlendMode, type Layer as PsdLayer, type LayerTextData, type Psd } from "ag-psd";
-import { TYPOGRAPHY_KEYS, CHAR_DEFAULTS, PARAGRAPH_DEFAULTS, hasFx, activeOverlays, repeatCount, isNeutral, hasLocalEffect, type BlendMode, type Layer, type LayerGroup, type StudioDocument, type TextLayer } from "@estudio/document";
+import { TYPOGRAPHY_KEYS, CHAR_DEFAULTS, PARAGRAPH_DEFAULTS, hasFx, activeOverlays, repeatCount, isNeutral, hasLocalEffect, type BlendMode, type Layer, type LayerGroup, type StudioDocument, type TextLayer, widthReach } from "@estudio/document";
 import { createCanvas, ensureAssets, exportBitmap, getBitmap, layerBounds, renderDocument, renderLayerAlone, textContentHeight, textMetrics } from "./render";
 import { ensureFonts } from "./projectFonts";
 import { materializeSources } from "./raster";
@@ -81,7 +81,7 @@ function trim(c: HTMLCanvasElement, at: Box): { canvas: HTMLCanvasElement; left:
 function regionOf(doc: StudioDocument, l: Layer): Box {
   const b = layerBounds(l);
   const rotated = (l.kind === "raster" || l.kind === "text") && l.rotation ? Math.hypot(b.width, b.height) / 2 : 0;
-  const pad = 32 + rotated + (l.kind === "path" || l.kind === "shape" ? l.strokeWidth * 2 : 0) + (l.kind === "text" ? l.fontSize : 0);
+  const pad = 32 + rotated + (l.kind === "path" || l.kind === "shape" ? l.strokeWidth * 2 * (l.kind === "path" ? widthReach(l) : 1) : 0) + (l.kind === "text" ? l.fontSize : 0);
   if (l.repeater && repeatCount(l) > 1) return { x: 0, y: 0, width: doc.width, height: doc.height };
   const x0 = Math.floor(Math.max(-doc.width / 2, Math.min(b.x, b.x + b.width) - pad)), y0 = Math.floor(Math.max(-doc.height / 2, Math.min(b.y, b.y + b.height) - pad));
   const x1 = Math.ceil(Math.min(doc.width * 1.5, Math.max(b.x, b.x + b.width) + pad)), y1 = Math.ceil(Math.min(doc.height * 1.5, Math.max(b.y, b.y + b.height) + pad));

@@ -8,6 +8,7 @@ mod content;
 mod fonts;
 mod google_native;
 mod external;
+mod figma;
 #[cfg(target_os = "macos")]
 mod tablet_mac;
 mod immersive;
@@ -151,6 +152,11 @@ pub fn run() {
             ai::ai_key_has,
             ai::ai_key_clear,
             ai::ai_http,
+            figma::figma_token_set,
+            figma::figma_token_has,
+            figma::figma_token_clear,
+            figma::figma_get,
+            figma::figma_image,
             #[cfg(desktop)]
             voice::voice_status,
             #[cfg(desktop)]

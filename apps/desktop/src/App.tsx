@@ -4,6 +4,7 @@ import { ProjectInfoDialog } from "./projects/ProjectInfoDialog";
 import { ScreenRec } from "./screenrec/ScreenRec";
 import { LibraryDialog } from "./components/LibraryDialog";
 import { DeckTemplateDialog } from "./content/DeckTemplateDialog";
+import { FigmaDialog } from "./components/FigmaDialog";
 import { PsdDialog } from "./components/PsdDialog";
 import { HistoryDialog } from "./versions/HistoryDialog";
 import { RecordVoice } from "./video/recorder/RecordVoice";
@@ -374,6 +375,7 @@ export default function App() {
       <MergeDialog />
       <LibraryDialog />
       <DeckTemplateDialog />
+      <FigmaDialog />
       <PsdDialog />
       <HistoryDialog />
       <RecordVoice />

@@ -175,6 +175,7 @@ export async function exportRiveMotion(doc: StudioDocument, source: Composition,
     const odd = l.mask ? "tiene máscara de capa"
       : l.fx?.shadow?.enabled || l.fx?.glow?.enabled || l.fx?.stroke?.enabled || activeOverlays(l).length ? "tiene estilos de capa"
       : l.kind === "path" && l.brush ? "usa un pincel de arte"
+      : l.kind === "path" && l.stroke && l.widths?.length ? "tiene un trazo de ancho variable"
       : paints.some((p) => p && typeof p !== "string" && !isGradient(p)) ? "usa un motivo o una malla de relleno"
       : null;
 

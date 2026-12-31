@@ -26,7 +26,7 @@ export const uiViewAdapter: NavAdapter = {
 /** Gestos de un dedo por espacio: el toque selecciona solo con la herramienta de selección, el doble toque edita y la pulsación larga abre el menú. */
 const longMenu = (x: number, y: number) => openCtxAt(x, y);
 export const photoGestures: GestureOpts = { through: () => { const s = useApp.getState(); return s.wsUi[s.workspace].tool === "move"; }, onLong: longMenu };
-export const vectorGestures: GestureOpts = { through: () => ["move", "direct"].includes(useApp.getState().wsUi.vector.tool), onLong: longMenu };
+export const vectorGestures: GestureOpts = { through: () => ["move", "direct", "width"].includes(useApp.getState().wsUi.vector.tool), onLong: longMenu };
 export const uiGestures: GestureOpts = { through: () => useUi.getState().tool === "move", onLong: longMenu };
 /** Revelado: el doble toque ajusta la vista (dblclick del lienzo); sin menú. */
 export const revealGestures: GestureOpts = {};

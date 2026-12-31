@@ -99,6 +99,7 @@ proyecto.estudio
 | v58    | v59 añade `review` (comentarios y visto bueno, ADR 0120) e `info` (cliente, carpeta y etiquetas, ADR 0121), opcionales. Un lector anterior abre el proyecto solo para ver.                                                                                                                                                                                                                                                                                                          |
 | v59    | v60 añade `brand.source` (marca guardada de la que viene el kit) y `title.plate` (placa de color de un título de video), opcionales (ADR 0123 y 0124).                                                                                                                                                                                                                                                                                                                              |
 | v60    | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste.                                                                                                                                                                                                                                                         |
+| v61    | v62 añade `widths` en trazados (ancho variable a lo largo del trazo, ADR 0132), opcional. Un lector anterior dibuja el ancho uniforme.                                                                                                                                                                                                                                                                                                                                              |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 
@@ -121,3 +122,7 @@ El **alfa** del PNG es la visibilidad (255 = visible). La caja `x, y, width, hei
 | `stroke` | `enabled`, `color`, `opacity`, `width`, `position` (`outside` o `inside`) |
 
 Un color que no sea `#rrggbb` o un valor fuera de rango es archivo dañado.
+
+## Ancho variable del trazo (v62)
+
+`layer.widths` (opcional, solo en trazados): hasta 200 puntos `{ "t": 0..1, "l": 0..20, "r": 0..20 }`, ordenados por `t`. `t` es la fracción de la longitud de cada subtrazado y `l`/`r` multiplican medio grosor a cada lado (ADR 0132). Sin puntos, el trazo es uniforme.

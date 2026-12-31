@@ -38,6 +38,7 @@ export * from "./epsexport";
 export * from "./blend";
 export * from "./paintsvg";
 export * from "./brush";
+export * from "./width";
 export * from "./repeater";
 export * from "./shapebuilder";
 export * from "./svg";

@@ -6,6 +6,7 @@ import {
 import { useApp } from "../store";
 import { patchClip, player, transport, useVideo } from "./videoStore";
 import { Section } from "../components/Panels";
+import { autoRoto } from "./auto/autoStore";
 
 const inside = (clip: VClip, t: number) => t >= clip.start - 1e-3 && t < clipEnd(clip);
 /** Instante del medio que se ve en el cabezal. */
@@ -38,8 +39,9 @@ export function RotoSection({ clip }: { clip: VClip }) {
   return (
     <Section title="Rotoscopía" defaultOpen={!!r}>
       {!r && <>
-        <p className="hint small">Recorta a mano una figura: dibuja su contorno en algunos fotogramas y la máscara se mueve sola entre ellos.</p>
-        <button className="btn sm" data-testid="roto-new" onClick={create}>Crear máscara</button>
+        <p className="hint small">Recorta a una persona automáticamente, o dibuja a mano su contorno en algunos fotogramas y la máscara se mueve sola entre ellos.</p>
+        <button className="btn sm primary" data-testid="roto-auto" onClick={() => void autoRoto(clip.id)}>Recortar persona automáticamente</button>
+        <button className="btn sm" data-testid="roto-new" onClick={create}>Dibujar a mano</button>
       </>}
       {r && <>
         <button className={"btn sm" + (editing ? " primary" : "")} data-testid="roto-edit" aria-pressed={editing} onClick={() => edit(!editing)}>{editing ? "Terminar de dibujar" : "Dibujar sobre el video"}</button>
@@ -57,6 +59,7 @@ export function RotoSection({ clip }: { clip: VClip }) {
         <label className="opt"><input type="checkbox" data-testid="roto-invert" checked={r.invert} onChange={(e) => setRoto(clip.id, { ...r, invert: e.target.checked }, "Invertir máscara")} /> Invertir (borrar lo de dentro)</label>
         <label className="opt"><input type="checkbox" data-testid="roto-follow" checked={!!r.follow} disabled={!clip.tracker} onChange={(e) => setRoto(clip.id, { ...r, follow: e.target.checked || undefined }, "Máscara sigue el punto")} /> Acompañar al punto seguido</label>
         {!clip.tracker && <p className="hint small">Para acompañarlo, sigue primero un punto en la sección de seguimiento.</p>}
+        <button className="btn sm" data-testid="roto-auto" onClick={() => void autoRoto(clip.id)}>Volver a recortar la persona</button>
         <button className="btn sm" data-testid="roto-remove" onClick={() => { edit(false); setRoto(clip.id, undefined, "Quitar máscara"); }}>Quitar máscara</button>
       </>}
     </Section>

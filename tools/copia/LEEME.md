@@ -38,12 +38,14 @@ Si uno está bloqueado, sigue la versión anterior y se dice cuál falta (en `es
 
 ## Uso
 
+La lista completa de comandos y funciones, con un ejemplo de cada uno, está en `GUIA.md`.
+
 1. `project_open` abre un `.estudio` de la carpeta. Lo que hagas vive en una copia en memoria.
 2. `project_summary` (con `path`, una parte concreta) y `project_preview` para mirar.
 3. `project_apply` cambia tu copia: añadir, modificar y borrar contenido.
 4. `project_run` ejecuta funciones de la app: seleccionar, filtros, pintar, retocar, deformar, vectores, video
    automático, cielo y persona, importar archivos de la carpeta y crear proyectos. Sin `action` devuelve el catálogo.
-5. `project_save` la guarda como `.estudio` nuevo y `project_export` saca PNG, JPG, WebP, TIFF, PDF, SVG, EPS, PSD, video, audio, GIF o ZIP (web de UI, carrusel o todas las mesas).
+5. `project_save` la guarda como `.estudio` nuevo y `project_export` saca PNG, JPG, WebP, TIFF, PDF, SVG, EPS, PSD, video, audio, GIF, Rive o ZIP (web de UI, carrusel o todas las mesas).
 6. Opcional: `project_propose` firma los cambios hechos con `project_apply` para que la persona los aplique a su
    original (`project_signing_key`). Si usaste `project_run`, entrega la copia guardada.
 

@@ -29,3 +29,6 @@ la petición (10 minutos). Publicar, enviar, gastar y cambiar cuentas siguen fue
 Cada función declara además un contrato estricto (`actionSchemas.ts`): un nombre fuera de la lista, un argumento de más o
 fuera de rango se rechazan antes de ejecutar, y el catálogo publica ese contrato. Fuentes y perfiles de color del equipo y
 la biblioteca de preajustes no se tocan desde la app en vivo.
+
+Sobre su copia, el agente puede quitar el candado de una capa (como en la interfaz); cambiar el contenido de una capa
+bloqueada sin quitarlo antes se sigue rechazando.

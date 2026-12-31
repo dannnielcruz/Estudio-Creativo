@@ -37,6 +37,7 @@ export interface ProjectSummary {
   available: string[];
   /** secciones que se pueden leer con `path` y cambiar con `doc.set`, `doc.insert` y `doc.remove` */
   sections: string[];
+  /** lo que ni los comandos ni `project_run` hacen: no lo intentes */
   uiOnly: Record<string, string[]>;
 }
 

@@ -81,10 +81,11 @@ describe("edición general", () => {
       refused(doc, command, "invalid_request");
   });
 
-  it("respeta el candado, menos para mostrar y ocultar", () => {
+  it("respeta el candado, menos para mostrar, ocultar o quitarlo", () => {
     const doc = project({ layers: [newShapeLayer({ id: "a", x: 0, y: 0, locked: true })] });
     refused(doc, { type: "doc.remove", path: ["layers", a] }, "target_locked");
-    refused(doc, { type: "doc.set", path: ["layers", a, "locked"], value: false }, "target_locked");
+    refused(doc, { type: "doc.set", path: ["layers", a, "name"], value: "otra" }, "target_locked");
+    expect(applied(doc, { type: "doc.set", path: ["layers", a, "locked"], value: false }).layers[0]!.locked).toBe(false);
     refused(doc, { type: "doc.set", path: ["layers"], value: [] }, "target_locked");
     expect(applied(doc, { type: "doc.set", path: ["layers", a, "visible"], value: false }).layers[0]!.visible).toBe(false);
   });

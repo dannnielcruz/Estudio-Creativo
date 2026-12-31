@@ -51,7 +51,7 @@ cpSync(join(here, "src"), join(stage, "app/src"), { recursive: true });
 cpSync(join(here, "dist/page"), join(stage, "app/dist/page"), { recursive: true });
 writeFileSync(join(stage, "app/dist/version.txt"), version + "\n");
 cpSync(join(root, "apps/estudio-mcp/target/release/estudio-mcp"), join(stage, "bin/estudio-mcp"));
-cpSync(join(here, "LEEME.md"), join(stage, "LEEME.md"));
+for (const doc of ["LEEME.md", "GUIA.md"]) cpSync(join(here, doc), join(stage, doc));
 
 // Dependencias de producción, instaladas sueltas (sin los enlaces del espacio de trabajo).
 const pkg = json(join(here, "package.json"));
@@ -106,7 +106,7 @@ function full() {
   symlinkSync(`../../runtime/${dirs.chromium}`, join(install, "versiones", version, "chromium"));
   symlinkSync(`versiones/${version}`, join(install, "actual"));
   cpSync(join(here, "clave-publica.txt"), join(install, "clave-publica.txt"));
-  cpSync(join(here, "LEEME.md"), join(install, "LEEME.md"));
+  for (const doc of ["LEEME.md", "GUIA.md"]) cpSync(join(here, doc), join(install, doc));
   cpSync(join(here, "estudio-copia"), join(install, "estudio-copia"));
   chmodSync(join(install, "estudio-copia"), 0o755);
   run("tar", ["-czf", `${top}.tar.gz`, "--owner=0", "--group=0", top], out);

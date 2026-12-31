@@ -260,11 +260,11 @@ export function applyEdit(doc: StudioDocument, cmd: EditCommand): StudioDocument
   if (!changed) return doc;
   const result = next as unknown as StudioDocument;
 
-  // El candado protege el contenido; mostrar y ocultar sigue permitido, como en la interfaz.
+  // El candado protege el contenido; mostrar, ocultar y quitar el candado siguen permitidos, como en la interfaz.
   for (const layer of doc.layers) {
     if (!layer.locked) continue;
     const now = result.layers.find((l) => l.id === layer.id);
-    if (!now || canonical({ ...now, visible: 0 }) !== canonical({ ...layer, visible: 0 })) {
+    if (!now || canonical({ ...now, visible: 0, locked: 0 }) !== canonical({ ...layer, visible: 0, locked: 0 })) {
       throw new EditRefused("target_locked", `La capa «${layer.name}» está bloqueada.`);
     }
   }

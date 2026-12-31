@@ -1,4 +1,5 @@
 /** `project_run` solo ejecuta lo declarado, con los argumentos de su contrato (ADR 0112). */
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SCHEMAS } from "./actionSchemas";
 
@@ -52,4 +53,11 @@ describe("funciones para agentes", () => {
   it("el catálogo publica el contrato de cada función", () => {
     for (const entry of agent.catalog()) expect(entry.schema).toMatchObject({ type: "object", additionalProperties: false });
   });
+});
+
+it("la guía del paquete de copia trae un ejemplo válido de cada función", () => {
+  const guide = readFileSync(new URL("../../../../tools/copia/GUIA.md", import.meta.url), "utf8");
+  const examples = guide.split("```jsonl\n")[1]!.split("```")[0]!.trim().split("\n").map((l) => JSON.parse(l) as { action: string; params: unknown });
+  for (const { action, params } of examples) expect(() => agent.parseAction(action, params), action).not.toThrow();
+  expect(examples.map((e) => e.action).sort()).toEqual(Object.keys(SCHEMAS).sort());
 });

@@ -274,7 +274,8 @@ test("Foto: marioneta clava chinchetas, mueve una parte, deforma la máscara y s
   await page.evaluate(async () => {
     (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("puppet");
   });
-  await page.mouse.click(...at(0.5, 0.5));
+  // El diálogo entra animado: pulsar sobre el lienzo espera a que esté quieto y usa su posición actual.
+  await page.getByTestId("puppet-area").click();
   await page.getByTestId("puppet-remove").click();
   await expect(page.getByTestId("puppet-pin-0")).toHaveCount(0);
   expect(errors).toEqual([]);

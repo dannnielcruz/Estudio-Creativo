@@ -310,8 +310,8 @@ function InkGroup({ hex, onPick }: { hex: string; onPick(color: string): void })
   const base: Ink = own ?? { c: Math.round(approx.c * 100), m: Math.round(approx.m * 100), y: Math.round(approx.y * 100), k: Math.round(approx.k * 100) };
   const [draft, setDraft] = useState(base);
   const [name, setName] = useState(own?.spot ?? "");
-  const use = (ink: Ink) => onPick(addInk(ink));
-  const done = () => { if (["c", "m", "y", "k"].some((k) => draft[k as "c"] !== base[k as "c"])) use({ c: draft.c, m: draft.m, y: draft.y, k: draft.k }); };
+  const applyInk = (ink: Ink) => onPick(addInk(ink));
+  const done = () => { if (["c", "m", "y", "k"].some((k) => draft[k as "c"] !== base[k as "c"])) applyInk({ c: draft.c, m: draft.m, y: draft.y, k: draft.k }); };
   const spots = Object.entries(inks).filter(([, i]) => i.spot);
   return (
     <div className="color-group" data-testid="color-inks">
@@ -328,12 +328,12 @@ function InkGroup({ hex, onPick }: { hex: string; onPick(color: string): void })
       </div>
       <span className="color-title">{own ? (own.spot ? `Tinta plana «${own.spot}»` : "Valores exactos: llegan así al PDF") : "Equivalente aproximado de este color"}</span>
       <div className="btn-row">
-        <button type="button" className="btn sm" onClick={() => use(PURE_BLACK)} title="C 0 M 0 Y 0 K 100: texto y líneas finas">Negro puro</button>
-        <button type="button" className="btn sm" onClick={() => use(RICH_BLACK)} title="C 60 M 40 Y 40 K 100: fondos negros grandes">Negro enriquecido</button>
+        <button type="button" className="btn sm" onClick={() => applyInk(PURE_BLACK)} title="C 0 M 0 Y 0 K 100: texto y líneas finas">Negro puro</button>
+        <button type="button" className="btn sm" onClick={() => applyInk(RICH_BLACK)} title="C 60 M 40 Y 40 K 100: fondos negros grandes">Negro enriquecido</button>
       </div>
       <div className="btn-row">
         <input value={name} placeholder="Nombre de tinta plana" aria-label="Nombre de tinta plana" data-testid="spot-name" onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
-        <button type="button" className="btn sm" data-testid="spot-add" disabled={!spotName(name)} onClick={() => use({ c: draft.c, m: draft.m, y: draft.y, k: draft.k, spot: name })}>Usar como tinta plana</button>
+        <button type="button" className="btn sm" data-testid="spot-add" disabled={!spotName(name)} onClick={() => applyInk({ c: draft.c, m: draft.m, y: draft.y, k: draft.k, spot: name })}>Usar como tinta plana</button>
       </div>
       {spots.length > 0 && (
         <div className="color-swatches">

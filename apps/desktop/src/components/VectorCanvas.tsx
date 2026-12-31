@@ -15,7 +15,7 @@ import { fromCenter } from "../dragMods";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addArtboard, addLayer, anchor, applyShapeBuilder, paintRegion, envelopeOf, builderRegions, regionAtPoint, shapeToPath, fitOpen, artboardBounds, boundsOf, closestOnSubpath, expandGroups, isSmooth, newPathLayer, newTextLayer, newShapeFromDrag,
-  pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
+  widthsFromPressure, setPathStyle, type PressurePoint, type WidthPoint, pathToD, rotationAbout, scaleAbout, setSubpaths, splitSegment, subpathToD, toggleSmooth, transformLayers, unionBox, updateArtboard, boxOfLayer,
   type Anchor, type Box, type PathLayer, type StudioDocument, type Subpath,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -35,6 +35,9 @@ import { endGuideDrag, guideDragFromTarget, moveGuideDrag, type GuideDrag } from
 import { ensureAssets, onBitmapLoaded, pickLayer, renderLayers } from "../render";
 import { boxOf, keyObject, selectIds, selectionBox, transformAll, translateLayers, duplicateSelection } from "../vectorActions";
 import { typing } from "../shortcuts/keys";
+import { penPressure } from "../touch/penInput";
+import { tablet } from "../draw/tabletState";
+import { dragWidth, grabWidth, useWidth, widthHandles, type WidthDrag } from "../widthTool";
 
 type Pt = { x: number; y: number };
 type Handle = { hx: 0 | 0.5 | 1; hy: 0 | 0.5 | 1 };
@@ -49,7 +52,8 @@ type Drag =
   | { kind: "handle"; ref: NodeRef; which: "in" | "out"; startDoc: StudioDocument; smooth: boolean }
   | { kind: "shape"; id: string; x0: number; y0: number }
   | { kind: "pen"; index: number }
-  | { kind: "pencil"; pts: Pt[] }
+  | { kind: "pencil"; pts: PressurePoint[]; pen: boolean }
+  | { kind: "width"; g: WidthDrag; startDoc: StudioDocument; start: Pt; changed: boolean }
   | { kind: "builder" }
   | { kind: "gridpoint"; target: GridTarget; index: number; startDoc: StudioDocument }
   | { kind: "measure" }
@@ -151,6 +155,7 @@ export function VectorCanvas() {
 
   useViewCommands((op) => { if (op === "fit") fit(); else if (viewport.current) zoomAroundCenter(viewport.current, op, 64); });
   const builder = useBuilder();
+  const widthPoint = useWidth((s) => s.point);
   const st_showRulers = useApp((a) => a.showRulers);
   /** Imán del arrastre en curso (se crea en el primer movimiento). */
   const snapper = useRef<Snapper | null>(null);
@@ -182,17 +187,17 @@ export function VectorCanvas() {
   }, []);
 
   // ---- pluma ----
-  const draftToLayer = (nodes: Anchor[], closed: boolean, label = "Pluma") => {
+  const draftToLayer = (nodes: Anchor[], closed: boolean, label = "Pluma", widths?: WidthPoint[]) => {
     const st = useApp.getState(), vs = useVector.getState();
     if (nodes.length < 2) { vs.setDraft(null); return; }
     const box = boundsOf([{ closed, nodes }]);
     const local: Subpath = { closed, nodes: nodes.map((n) => ({ ...n, x: n.x - box.x, y: n.y - box.y })) };
-    const sw = vs.style.strokeWidth || 3;
+    const sw = vs.style.strokeWidth || (widths ? 8 : 3);
     const layer = newPathLayer({
       name: closed ? "Forma" : "Trazado", x: box.x, y: box.y, subpaths: [local],
       fill: closed ? vs.style.fill : null,
       stroke: closed ? (vs.style.strokeWidth > 0 ? vs.style.stroke : null) : (vs.style.stroke ?? "#111111"),
-      strokeWidth: closed ? vs.style.strokeWidth : sw, cap: "round", join: "round",
+      strokeWidth: closed ? vs.style.strokeWidth : sw, cap: "round", join: "round", ...(widths ? { widths } : {}),
     });
     st.commit(label, (d) => addLayer(d, layer, st.activeLayerId));
     vs.setDraft(null); selectIds([layer.id]);
@@ -215,6 +220,7 @@ export function VectorCanvas() {
       if (e.key === "Escape") { vs.setNodes([]); selectIds([]); return; }
       if (mod) return;
       if (e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); st.setTool("builder"); return; }
+      if (e.shiftKey && e.key.toLowerCase() === "w") { e.preventDefault(); st.setTool("width"); return; }
       if (e.shiftKey && e.key.toLowerCase() === "i") { e.preventDefault(); st.setTool("ruler"); return; }
       const next = toolForKey("vector", e.key) as ToolId | null;
       if (next) { if (t === "pen" && next !== "pen") finishDraft(false); st.setTool(next); }
@@ -293,6 +299,21 @@ export function VectorCanvas() {
         if (hit.t.kind === "mesh") vs.setMeshPoint(hit.index);
         drag.current = { kind: "gridpoint", target: hit.t, index: hit.index, startDoc: doc0 }; return;
       }
+    }
+
+    if (tool === "width") {
+      const g = grabWidth(doc0, vs.sel, p, (e.pointerType === "mouse" ? 8 : 18) / view.zoom);
+      if (g) {
+        const changed = (doc0.layers.find((l) => l.id === g.id) as PathLayer).widths !== g.widths;
+        selectIds([g.id]); useWidth.getState().set({ point: g.index });
+        if (changed) st.preview(() => setPathStyle(doc0, [g.id], { widths: g.widths }));
+        drag.current = { kind: "width", g, startDoc: doc0, start: p, changed }; return;
+      }
+      const hit = pickLayer(doc0, p.x, p.y, tol);
+      const layer = doc0.layers.find((l) => l.id === hit);
+      selectIds(hit ? [hit] : []);
+      if (layer && (layer.kind !== "path" || !layer.stroke || !layer.strokeWidth)) st.toast(layer.kind !== "path" ? "La anchura se edita en trazados. Convierte la forma a trazado." : "Ponle un borde al trazado para cambiar su ancho.", "info");
+      return;
     }
 
     if (tool === "zoom") { zoomAt(e.altKey ? 1 / 1.5 : 1.5, scr.x, scr.y); return; }
@@ -376,7 +397,7 @@ export function VectorCanvas() {
       b.set({ erase: e.altKey, picked: r ? [r.id] : [], trail: [{ x: p.x, y: p.y }] });
       drag.current = { kind: "builder" }; return;
     }
-    if (tool === "pencil") { drag.current = { kind: "pencil", pts: [{ x: p.x, y: p.y }] }; vs.setDraft([anchor(p.x, p.y)]); return; }
+    if (tool === "pencil") { drag.current = { kind: "pencil", pts: [{ x: p.x, y: p.y, pressure: penPressure(e) }], pen: e.pointerType === "pen" || (tablet.active && e.pointerType === "mouse") }; vs.setDraft([anchor(p.x, p.y)]); return; }
 
     if (tool === "pen") {
       const draft = vs.draft ?? [];
@@ -473,9 +494,15 @@ export function VectorCanvas() {
     } else if (d.kind === "builder") {
       const b = useBuilder.getState(); const r = regionAtPoint(b.regions, p);
       b.set({ trail: [...b.trail, { x: p.x, y: p.y }], picked: r && !b.picked.includes(r.id) ? [...b.picked, r.id] : b.picked });
+    } else if (d.kind === "width") {
+      if (!d.changed && Math.hypot(p.x - d.start.x, p.y - d.start.y) * view.zoom < 3) return;
+      d.changed = true;
+      const next = dragWidth(d.startDoc, d.g, p, e.altKey || useWidth.getState().oneSide);
+      useWidth.getState().set({ point: next.index });
+      st.preview(() => setPathStyle(d.startDoc, [d.g.id], { widths: next.widths }));
     } else if (d.kind === "pencil") {
       const last = d.pts[d.pts.length - 1];
-      if (Math.hypot(p.x - last.x, p.y - last.y) * view.zoom >= 2) { d.pts.push({ x: p.x, y: p.y }); vs.setDraft(d.pts.map((q) => anchor(q.x, q.y))); }
+      if (Math.hypot(p.x - last.x, p.y - last.y) * view.zoom >= 2) { d.pts.push({ x: p.x, y: p.y, pressure: penPressure(e) }); vs.setDraft(d.pts.map((q) => anchor(q.x, q.y))); }
     } else if (d.kind === "pen") {
       const draft = vs.draft; if (!draft) return;
       const a = draft[d.index];
@@ -513,8 +540,9 @@ export function VectorCanvas() {
       if (d.pts.length < 2) return;
       const sp = fitOpen(d.pts, Math.max(0.5, 2 / view.zoom));
       const closed = e.altKey && sp.nodes.length >= 3;
-      draftToLayer(sp.nodes, closed, "Lápiz");
+      draftToLayer(sp.nodes, closed, "Lápiz", d.pen && useWidth.getState().pressure ? widthsFromPressure(d.pts) : undefined);
     }
+    else if (d.kind === "width") { if (d.changed) st.endPreview("Ancho del trazo"); }
     else if (d.kind === "builder") {
       const b = useBuilder.getState(); const picked = b.picked; b.set({ picked: [], trail: [] });
       if (!picked.length) return;
@@ -647,6 +675,17 @@ export function VectorCanvas() {
             </g>
           );
         })()}
+        {tool === "width" && widthHandles(doc, v.sel).map((h) => {
+          const c = toScr(h.c), a = toScr(h.l), b = toScr(h.r), on = widthPoint === h.index;
+          return (
+            <g key={`${h.layer.id}-${h.sub}-${h.index}`} data-testid="width-handle" className={on ? "width-on" : undefined}>
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="hline" />
+              <circle cx={a.x} cy={a.y} r={on ? 5 : 4} className="hdot" data-width="l" />
+              <circle cx={b.x} cy={b.y} r={on ? 5 : 4} className="hdot" data-width="r" />
+              <rect x={c.x - 4} y={c.y - 4} width={8} height={8} className={"node" + (on ? " on" : "")} data-width="t" />
+            </g>
+          );
+        })}
         {tool === "direct" && gridTargets(doc, v.sel).map((t) => (
           <g key={t.kind + t.ids.join()} data-testid={`${t.kind}-grid`}>
             {t.points.map((q, i) => {

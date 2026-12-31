@@ -1,4 +1,5 @@
 import { uid } from "./ids";
+import { widthReach } from "./width";
 import { gridPoint, regularGrid, resampleGrid } from "./meshgrid";
 import type { Pt } from "./path";
 import { updateLayer, addLayer } from "./document";
@@ -50,7 +51,7 @@ export function newShapeFromDrag(shape: VectorShape, x0: number, y0: number, x1:
 
 export function layerBox(l: PathLayer): Box {
   const b = boundsOf(l.subpaths);
-  const half = l.stroke && l.strokeWidth > 0 ? l.strokeWidth / 2 : 0;
+  const half = l.stroke && l.strokeWidth > 0 ? (l.strokeWidth / 2) * widthReach(l) : 0;
   return { x: l.x + b.x - half, y: l.y + b.y - half, width: b.width + half * 2, height: b.height + half * 2 };
 }
 

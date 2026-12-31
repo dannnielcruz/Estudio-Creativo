@@ -48,6 +48,7 @@ const PHOTO: Record<string, TouchMod[]> = {
 const VECTOR: Record<string, TouchMod[]> = {
   move: [add, dup, straight, center],
   direct: [add, m("break", "Romper tirador", { alt: true })],
+  width: [m("side", "Un solo lado", { alt: true })],
   pencil: [m("close", "Cerrar trazado", { alt: true })],
   shape: [ratio, center],
   builder: [m("erase", "Borrar región", { alt: true })],

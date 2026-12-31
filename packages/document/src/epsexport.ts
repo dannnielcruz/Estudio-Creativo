@@ -75,7 +75,8 @@ export function encodeEps(doc: StudioDocument, artboardId?: string): EpsExportRe
     if (!v) { notes.add(l.kind === "raster" ? "las imágenes no se incluyen" : "las capas con efectos, máscara, repetidor o pincel no se incluyen"); continue; }
     if (activeOverlays(l).length) notes.add("las superposiciones no se incluyen");
     if (v.fill) out += fill(v.fill, v.subs, v.evenodd);
-    if (v.stroke && v.strokeWidth > 0) {
+    if (v.outline && v.stroke) out += fill(v.stroke, v.outline, false);
+    else if (v.stroke && v.strokeWidth > 0) {
       if (typeof v.stroke !== "string") notes.add("los bordes con degradado salen con color sólido");
       out += `${rgb(paintFallbackColor(v.stroke))} rg ${fmt(v.strokeWidth)} setlinewidth ${{ butt: 0, round: 1, square: 2 }[v.cap]} setlinecap ${{ miter: 0, round: 1, bevel: 2 }[v.join]} setlinejoin ${fmt(Math.max(1, v.miter))} setmiterlimit [${v.dash.map(fmt).join(" ")}] 0 setdash newpath\n${pathOps(v.subs)}stroke\n`;
     }

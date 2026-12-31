@@ -114,3 +114,7 @@ El **alfa** del PNG es la visibilidad (255 = visible). La caja `x, y, width, hei
 | `stroke` | `enabled`, `color`, `opacity`, `width`, `position` (`outside` o `inside`) |
 
 Un color que no sea `#rrggbb` o un valor fuera de rango es archivo dañado.
+
+## Ancho variable del trazo (v67)
+
+`layer.widths` (opcional, solo en trazados): hasta 200 puntos `{ "t": 0..1, "l": 0..20, "r": 0..20 }`, ordenados por `t`. `t` es la fracción de la longitud de cada subtrazado y `l`/`r` multiplican medio grosor a cada lado (ADR 0132). Sin puntos, el trazo es uniforme.

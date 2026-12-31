@@ -4,6 +4,7 @@ import type { ToolId } from "./store";
 export const VECTOR_TOOL_DEFS: { id: ToolId; icon: string; label: string; key: string }[] = [
   { id: "move", icon: "select", label: "Selección", key: "V" },
   { id: "direct", icon: "direct", label: "Selección directa (editar nodos)", key: "A" },
+  { id: "width", icon: "strokeWidth", label: "Anchura del trazo (grosor variable)", key: "Mayús+W" },
   { id: "pen", icon: "penTool", label: "Pluma (curvas Bézier)", key: "P" },
   { id: "pencil", icon: "pen", label: "Lápiz (dibujo libre)", key: "N" },
   { id: "builder", icon: "union", label: "Constructor de formas (unir o borrar regiones)", key: "Mayús+M" },
@@ -18,7 +19,7 @@ export const VECTOR_TOOL_DEFS: { id: ToolId; icon: string; label: string; key: s
 
 /** Mismo patrón de familias que Foto: un botón por familia y el modo en la barra de opciones. */
 export const VECTOR_FAMILIES: { id: string; label: string; members: ToolId[] }[] = [
-  { id: "nodes", label: "Nodos", members: ["direct"] },
+  { id: "nodes", label: "Nodos", members: ["direct", "width"] },
   { id: "draw", label: "Dibujo", members: ["pen", "pencil"] },
   { id: "shapes", label: "Formas", members: ["shape", "builder", "livepaint"] },
   { id: "text", label: "Texto", members: ["text"] },

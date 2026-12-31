@@ -261,6 +261,7 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
         }
         const fl = lottiePaint(p.fill, lb, p.x, p.y, p.fillRule, warn, override && p.fill ? override : null, fps);
         if (fl) items.push(fl);
+        if (p.widths?.length && p.stroke) warn(`El trazo de ancho variable de «${l.name}» no existe en Lottie: sale con el grosor uniforme.`);
         if (p.brush) warn(`El pincel de arte de «${l.name}» no existe en Lottie: sale con el trazo normal.`);
         const st = lottieStroke(p.stroke, p.strokeWidth, p.cap, p.join, p.dash, warn, l.name);
         if (st) { if (override && !p.fill) st.c = colorProp(override, fps); items.push(st); }

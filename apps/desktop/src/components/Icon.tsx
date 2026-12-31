@@ -57,6 +57,7 @@ const P: Record<string, string> = {
   cloud: "M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z",
   select: "M5 3l13 8-6 1.5L9.5 19z",
   direct: "M5 3l11 7-5.5 1.5L8 17z M16 16h5v5h-5z",
+  strokeWidth: "M3 19C8 19 9 7 21 4c-4 8-9 15-18 15z M11 7l5 7",
   penTool: "M14 4l6 6-8 8-7 2 2-7z M6 18l5-5",
   artboard: "M7 3v18 M17 3v18 M3 7h18 M3 17h18",
   group: "M4 4h10v10H4z M10 10h10v10H10z",

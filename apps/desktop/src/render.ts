@@ -1,5 +1,5 @@
 import { setFont } from "./canvasFont";
-import { activeWarp, textWarpFunction, warpedBox, warpMesh, brushSubpaths, repeatCopy, repeatCount,
+import { activeWarp, textWarpFunction, warpedBox, warpMesh, brushSubpaths, layerStrokeOutline, repeatCopy, repeatCount,
   adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isMesh, meshQuads, type MeshPaint, isRich, layoutRuns, layoutText, type RunSegment, type TextAntialias, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer, type StyledText,
 } from "@estudio/document";
@@ -485,6 +485,16 @@ function brushPath(l: PathLayer): Path2D {
   return path;
 }
 
+const variableCache = new WeakMap<object, { key: string; path: Path2D }>();
+function variablePath(l: PathLayer): Path2D {
+  const key = JSON.stringify([l.widths, l.strokeWidth, l.cap, l.join, l.miterLimit, l.dash]);
+  const e = variableCache.get(l.subpaths);
+  if (e && e.key === key) return e.path;
+  const path = new Path2D(pathToD(layerStrokeOutline(l) ?? []));
+  variableCache.set(l.subpaths, { key, path });
+  return path;
+}
+
 function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
   const { path, box } = pathFor(l);
   ctx.save();
@@ -492,6 +502,8 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
   if (l.fill) { ctx.fillStyle = paintFor(ctx, l.fill, box); ctx.fill(path, l.fillRule); }
   if (l.brush && l.stroke) {
     ctx.fillStyle = paintFor(ctx, l.stroke, box); ctx.fill(brushPath(l), "nonzero");
+  } else if (l.widths?.length && l.stroke && l.strokeWidth > 0) {
+    ctx.fillStyle = paintFor(ctx, l.stroke, box); ctx.fill(variablePath(l), "nonzero");
   } else if (l.stroke && l.strokeWidth > 0) {
     ctx.strokeStyle = paintFor(ctx, l.stroke, box); ctx.lineWidth = l.strokeWidth;
     ctx.lineCap = l.cap; ctx.lineJoin = l.join; ctx.miterLimit = l.miterLimit; ctx.setLineDash(l.dash);
@@ -815,6 +827,7 @@ export function hitPath(l: PathLayer, px: number, py: number, tol = 4): boolean 
   c.lineCap = l.cap; c.lineJoin = l.join;
   const hit = c.isPointInStroke(path, x, y);
   c.restore();
+  if (l.widths?.length && l.stroke && c.isPointInPath(variablePath(l), x, y, "nonzero")) return true;
   return hit && (!!l.stroke || !l.fill || tol > 0);
 }
 

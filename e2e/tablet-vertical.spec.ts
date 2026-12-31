@@ -120,9 +120,20 @@ test("la hoja se arrastra entre tres alturas, recuerda la del proyecto y las pes
 });
 
 test("todos los modos: hoja colapsada, pestañas y el modo activo a la vista", async ({ page }) => {
+  // Si la app se cae o se recarga, que el registro diga por qué.
+  page.on("pageerror", (e) => console.log("pageerror", e.stack ?? e.message));
+  page.on("console", (m) => m.type() === "error" && console.log("console", m.text().slice(0, 600)));
+  page.on("framenavigated", (f) => f === page.mainFrame() && console.log("nav", f.url()));
   await open(page);
   await addRectLayer(page);
   for (const mode of ["Dibujo", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Contenido", "Marca"]) {
+    // Antes de tocar la pestaña, que esté; si no, se deja dicho qué hay en pantalla.
+    await expect(page.locator("nav.switcher .ws-tab", { hasText: mode }), mode)
+      .toHaveCount(1, { timeout: 15_000 })
+      .catch(async (e) => {
+        console.log("sin barra de modos:", page.url(), (await page.content()).replace(/<style[\s\S]*?<\/style>/g, "").slice(-3000));
+        throw e;
+      });
     await switchTo(page, mode);
     await page.waitForTimeout(1200);
     expect(await sheetHeight(page), mode).toBeLessThan(150);

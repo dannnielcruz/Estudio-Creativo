@@ -1,4 +1,7 @@
 packages:
-  - "packages/*"
-  - "tools/*"
-  - "apps/*"
+  - packages/*
+  - tools/*
+  - apps/*
+
+patchedDependencies:
+  '@mediapipe/tasks-vision@1.5.0': patches/@mediapipe__tasks-vision@1.5.0.patch

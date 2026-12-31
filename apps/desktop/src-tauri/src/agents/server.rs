@@ -194,7 +194,7 @@ impl Drop for Busy<'_> {
 /// La app dibuja la imagen; el archivo lo escribe Rust, en la carpeta del permiso y solo si sigue vigente.
 async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: Option<ProjectRef>, at: u64) -> Value {
     let format = match request.params["format"].as_str().unwrap_or("png") {
-        format @ ("png" | "jpg" | "pdf" | "svg" | "video" | "psd" | "tiff" | "web" | "eps" | "html" | "carrusel" | "paginas" | "audio" | "gif") => format,
+        format @ ("png" | "jpg" | "pdf" | "svg" | "video" | "psd" | "tiff" | "web" | "eps" | "html" | "carrusel" | "paginas" | "audio" | "gif" | "rive") => format,
         _ => return failure("invalid_request", "Ese formato de exportación no existe."),
     };
     let folder = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).and_then(|g| g.export_dir.clone());
@@ -220,6 +220,7 @@ async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: 
         ("web", _) => "webp",
         ("html" | "carrusel" | "paginas", _) => "zip",
         ("audio", _) => "wav",
+        ("rive", _) => "riv",
         (other, _) => other,
     };
     let bytes = match export::decode(drawn["data"].as_str().unwrap_or_default(), extension) {
@@ -238,8 +239,12 @@ async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: 
         Ok(Ok(file)) => {
             let mut result = json!({ "file": file, "bytes": bytes.len(), "width": drawn["width"], "height": drawn["height"] });
             let fonts: Vec<&str> = drawn["missingFonts"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            let mut notes: Vec<String> = drawn["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
             if !fonts.is_empty() {
-                result["aviso"] = json!(format!("Faltan fuentes ({}): ese texto se ve con otra letra.", fonts.join(", ")));
+                notes.insert(0, format!("Faltan fuentes ({}): ese texto se ve con otra letra.", fonts.join(", ")));
+            }
+            if !notes.is_empty() {
+                result["aviso"] = json!(notes.join(" "));
             }
             json!({ "ok": true, "result": result })
         }

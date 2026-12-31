@@ -40,6 +40,7 @@ pub fn decode(data: &str, extension: &str) -> Result<Vec<u8>, &'static str> {
         "zip" => bytes.starts_with(b"PK\x03\x04"),
         "wav" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE"),
         "gif" => bytes.starts_with(b"GIF8"),
+        "riv" => bytes.starts_with(b"RIVE"),
         "psd" => bytes.starts_with(b"8BPS"),
         "svg" => bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml"),
         "mp4" => bytes.get(4..8) == Some(b"ftyp"),

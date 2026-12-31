@@ -306,19 +306,20 @@ server.registerTool(
       "Exporta tu copia como imagen (png, jpg, web, tiff), documento (pdf, svg, eps, psd), video, audio, gif o ZIP (html, carrusel, paginas) nuevo en la carpeta. No sobrescribe ningún archivo.",
     inputSchema: {
       format: z
-        .enum(["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif"])
+        .enum(["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive"])
         .optional(),
       name: z.string().max(60).optional(),
     },
   },
   tool(async ({ format = "png", name }) => {
-    const { data, width, height, extension, missingFonts, missingMedia } = await call("export", format);
+    const { data, width, height, extension, missingFonts, missingMedia, warnings } = await call("export", format);
     const bytes = Buffer.from(data, "base64");
     const out = await newFile(name ?? openName(), extension, (to) => writeFile(to, bytes, { flag: "wx" }));
     const avisos = [
       "Dibujada en la máquina del agente: letras, efectos y colores pueden variar un poco respecto a la app.",
       missingFonts.length && `Faltan fuentes (${missingFonts.join(", ")}): ese texto se ve con otra letra.`,
       missingMedia && `Faltan ${missingMedia} archivos de medios en la copia: no aparecen.`,
+      ...(warnings ?? []),
     ].filter(Boolean);
     return text({ file: out, width, height, bytes: bytes.length, aviso: avisos.join(" ") });
   }),

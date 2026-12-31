@@ -20,10 +20,11 @@ pruebas.
   `apps/desktop/src/search/agentes-cobertura.test.ts`.
 
 **2. La app tiene que calcular el resultado** (píxeles, geometría, análisis, modelos locales, archivos). Regístrala
-en `apps/desktop/src/agent/actions.ts`: nombre, qué hace, parámetros validados y la llamada a la misma función que usa
+en `apps/desktop/src/agent/actions.ts`: nombre, qué hace, parámetros y su contrato estricto en `actionSchemas.ts` (sin él no se ejecuta) y la llamada a la misma función que usa
 la interfaz. El agente la ejecuta con `project_run`, en la app en vivo y en la copia de Sky (ADR 0112). Luego pon su id
 en la lista `funcion` de `apps/desktop/src/search/agentes-cobertura.test.ts`.
 
+- Añade su fila en la prueba «cada función para agentes…» de `e2e/copia.spec.ts`; si falta, falla.
 - La función no puede abrir diálogos ni selectores de archivo: recibe todo en `params` (o el archivo ya leído).
 - Sus avisos (`toast`) le llegan al agente; un aviso de error sin cambios se devuelve como fallo.
 - Si de verdad es un dato calculado que debe poder ir en una propuesta, hazlo comando puro en `packages/commands`.

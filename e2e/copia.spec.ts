@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { addRectLayer, boot, createFromHome } from "./helpers";
 import { syntheticCmykIcc } from "./synthetic-icc";
+import { addNode, createUiData, newUiNode } from "../packages/document/src/ui/model";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 // El SDK es una dependencia del paquete de copia, no de la raíz.
@@ -409,16 +410,42 @@ test("cada función para agentes hace lo suyo sobre la copia", async ({ browserN
   await says("video.recortar-persona", { clipId: (await video()).id });
 
   // Todas las salidas.
-  for (const format of ["png", "jpg", "pdf", "svg", "video", "psd", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif"]) {
+  for (const format of [
+    "png",
+    "jpg",
+    "pdf",
+    "svg",
+    "video",
+    "psd",
+    "tiff",
+    "web",
+    "eps",
+    "html",
+    "carrusel",
+    "paginas",
+    "audio",
+    "gif",
+    "rive",
+  ]) {
     const { json, error } = await call("project_export", { format, name: `todo-${format}` });
-    // La web pide pantallas de UI y el carrusel, láminas: sin ellas lo dice.
-    if (format === "html" || format === "carrusel") {
+    // La web y Rive piden pantallas de UI y el carrusel, láminas: sin ellas lo dice.
+    if (format === "html" || format === "carrusel" || format === "rive") {
       expect(json.error).toContain("Este proyecto no tiene");
       continue;
     }
     expect(error, `${format}: ${json.error}`).toBe(false);
     expect(statSync(join(folder, json.file)).size, format).toBeGreaterThan(40);
   }
+
+  // Rive sale de un proyecto con pantallas; los datos los pone el propio agente.
+  await blank(400, 800);
+  const added = await call("project_apply", {
+    commands: [{ type: "doc.set", path: ["ui"], value: addNode(createUiData(), newUiNode("frame", { w: 360, h: 640 }), null) }],
+  });
+  expect(added.error, added.json.error).toBe(false);
+  const riv = await call("project_export", { format: "rive", name: "prototipo" });
+  expect(riv.json.file).toBe("prototipo.riv");
+  expect(readFileSync(join(folder, "prototipo.riv")).subarray(0, 4).toString()).toBe("RIVE");
 
   // La tabla cubre el catálogo entero: una función nueva sin fila hace fallar esta prueba.
   const catalog = (await call("project_run")).json.actions.map((x: any) => x.action);

@@ -58,6 +58,7 @@ export * from "./lut";
 export * from "./motion";
 export * from "./motionstates";
 export * from "./motion-export";
+export * from "./rive";
 export * from "./motionfx";
 export * from "./textpath";
 export * from "./ui";

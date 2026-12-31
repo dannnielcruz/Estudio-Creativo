@@ -154,31 +154,32 @@ De más a menos importante:
 
 ## Motion (After Effects, Apple Motion, Rive, Jitter)
 
-| Función                                                                                                                                                     | Apps | Estado                                                                                                   | P   | Bloque |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------- | --- | ------ |
-| Composiciones, capas, fotogramas clave, curvas, padres, trayecto, mates, efectos animables (desenfoque, sombra), presets, exportar Lottie/GIF/APNG/MP4/WebM | 4    | ✅                                                                                                       | A   |        |
-| Recortar trazos (Trim Paths) en trazados                                                                                                                    | 4    | ✅                                                                                                       | A   | A1     |
-| Expresión tipo oscilación (wiggle) y bucle                                                                                                                  | 4    | ✅ oscilación (A1) y bucle o ida y vuelta por capa (ADR 0088)                                            | A   | A1     |
-| Repetidor y formas generativas                                                                                                                              | 3    | ✅ repetidor (ADR 0050) y formas generativas animables (ADR 0083)                                        | B   | A2     |
-| Más efectos: brillo, tinte, ondas, ruido, degradado                                                                                                         | 4    | ✅ desenfoque, sombra, brillo, tinte, ruido, ondas y degradado                                           | B   | A2     |
-| Cámara 2.5D y capas 3D                                                                                                                                      | 3    | ✅ cámara 2.5D (paneo, avance, giro) y profundidad por capa (ADR 0081); sin capas 3D con rotación en X/Y | B   | A3     |
-| Máquinas de estados interactivas (Rive)                                                                                                                     | 1    | ✅ estados en UI / Web (variantes) y en Motion (tramos), probables en la app; sin exportar como Rive     | C   |        |
-| Seguimiento de movimiento, estabilizar, rotoscopía                                                                                                          | 3    | ✅ seguimiento, estabilización y rotoscopía manual con fotogramas clave; sin detección automática        | C   |        |
-| Partículas                                                                                                                                                  | 3    | ✅ emisor por capa con chispas, confeti, nieve y burbujas (ADR 0081)                                     | C   | A3     |
+| Función                                                                                                                                                     | Apps | Estado                                                                                                         | P   | Bloque |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------- | --- | ------ |
+| Composiciones, capas, fotogramas clave, curvas, padres, trayecto, mates, efectos animables (desenfoque, sombra), presets, exportar Lottie/GIF/APNG/MP4/WebM | 4    | ✅                                                                                                             | A   |        |
+| Recortar trazos (Trim Paths) en trazados                                                                                                                    | 4    | ✅                                                                                                             | A   | A1     |
+| Expresión tipo oscilación (wiggle) y bucle                                                                                                                  | 4    | ✅ oscilación (A1) y bucle o ida y vuelta por capa (ADR 0088)                                                  | A   | A1     |
+| Repetidor y formas generativas                                                                                                                              | 3    | ✅ repetidor (ADR 0050) y formas generativas animables (ADR 0083)                                              | B   | A2     |
+| Más efectos: brillo, tinte, ondas, ruido, degradado                                                                                                         | 4    | ✅ desenfoque, sombra, brillo, tinte, ruido, ondas y degradado                                                 | B   | A2     |
+| Cámara 2.5D y capas 3D                                                                                                                                      | 3    | ✅ cámara 2.5D (paneo, avance, giro) y profundidad por capa (ADR 0081); sin capas 3D con rotación en X/Y       | B   | A3     |
+| Máquinas de estados interactivas (Rive)                                                                                                                     | 1    | ✅ estados en UI / Web (variantes) y en Motion (tramos), probables en la app y exportables a `.riv` (ADR 0110) | C   |        |
+| Seguimiento de movimiento, estabilizar, rotoscopía                                                                                                          | 3    | ✅ seguimiento, estabilización y rotoscopía manual con fotogramas clave; sin detección automática              | C   |        |
+| Partículas                                                                                                                                                  | 3    | ✅ emisor por capa con chispas, confeti, nieve y burbujas (ADR 0081)                                           | C   | A3     |
 
 ## Transversal
 
-| Función                                                              | Apps | Estado                                                           | P   | Bloque   |
-| -------------------------------------------------------------------- | ---- | ---------------------------------------------------------------- | --- | -------- |
-| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                                                    | A   |          |
-| Atajos personalizables                                               | 5    | ✅ teclas de herramienta y atajos propios para cualquier comando | B   | T1       |
-| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                               | A   |          |
-| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                               | A   |          |
-| Pestañas de varios documentos abiertos                               | 5    | ✅ (cada proyecto con su historial)                              | B   | ADR 0048 |
-| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | ✅ preferencias (Ctrl/⌘ ,), buscador y Escuela                   | B   | T1       |
-| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ AVIF/WebP/JPG/PNG con calidad y escala                        | A   | F7       |
-| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                                   | C   |          |
-| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                             | B   |          |
+| Función                                                              | Apps | Estado                                                               | P   | Bloque   |
+| -------------------------------------------------------------------- | ---- | -------------------------------------------------------------------- | --- | -------- |
+| Buscador inteligente de funciones (Cmd+K)                            | 5    | ✅ (Ctrl/⌘+K)                                                        | A   |          |
+| Atajos personalizables                                               | 5    | ✅ teclas de herramienta y atajos propios para cualquier comando     | B   | T1       |
+| Espacios de trabajo, un proyecto en todos, iconos, tema claro/oscuro | 5    | ✅                                                                   | A   |          |
+| Tamaño de la interfaz y alto contraste                               | 4    | ✅ 90 a 130 % y alto contraste, a mano o según el sistema (ADR 0109) | B   |          |
+| Nube por carpeta y por cuenta, IA de imágenes, formato `.estudio`    | 5    | ✅                                                                   | A   |          |
+| Pestañas de varios documentos abiertos                               | 5    | ✅ (cada proyecto con su historial)                                  | B   | ADR 0048 |
+| Preferencias, ayuda y tutoriales dentro de la app                    | 5    | ✅ preferencias (Ctrl/⌘ ,), buscador y Escuela                       | B   | T1       |
+| Exportar para web con ajustes (WebP/AVIF, calidad, escala)           | 5    | ✅ AVIF/WebP/JPG/PNG con calidad y escala                            | A   | F7       |
+| Complementos/plugins                                                 | 5    | ⛔ requiere plataforma pública                                       | C   |          |
+| Colaboración y comentarios                                           | 5    | ⛔ requiere servidor                                                 | B   |          |
 
 ## Plan de bloques
 

@@ -4,6 +4,7 @@ import { ACCENT_THEMES, useAppearance } from "../appearanceStore";
 import { useTouch } from "../touch/touchStore";
 import { DEFAULT_PREFS, HISTORY_STEPS, MEMORY_MB, usePrefs } from "../prefsStore";
 import { useShortcuts } from "../shortcuts/dialogStore";
+import { UI_SCALES, scaleLabel } from "../uiScale";
 import { useSchool } from "../school/schoolStore";
 import { Block, Field, Num, Segmented } from "./newProject/fields";
 
@@ -34,7 +35,7 @@ function Body() {
   const setStep = (n: number) => { prefs.set({ gridStep: n }); if (gridSize > 0) setGridSize(usePrefs.getState().gridStep); };
   const reset = () => {
     prefs.set(DEFAULT_PREFS);
-    look.set({ accent: "clasico", tint: true, sounds: false, reduceMotion: false });
+    look.set({ accent: "clasico", tint: true, sounds: false, reduceMotion: false, highContrast: false, uiScale: 1 });
     touch.setTabletMode("auto"); touch.setFingerMode("pan"); touch.setTiltShading(false);
     setSnapEdges(true);
     if (gridSize > 0) setGridSize(DEFAULT_PREFS.gridStep);
@@ -50,8 +51,11 @@ function Body() {
             <Check id="pref-tint" label="Tinte del modo en menús y botones" checked={look.tint} onChange={(v) => look.set({ tint: v })} />
             <Check id="pref-sounds" label="Sonidos sutiles" checked={look.sounds} onChange={(v) => look.set({ sounds: v })} />
             <Check id="pref-motion" label="Reducir movimiento" checked={look.reduceMotion} onChange={(v) => look.set({ reduceMotion: v })} />
+            <Check id="pref-contrast" label="Alto contraste" checked={look.highContrast} onChange={(v) => look.set({ highContrast: v })} />
           </Block>
           <Block title="Interfaz">
+            <Field label="Tamaño"><Segmented label="Tamaño de la interfaz" value={look.uiScale} options={UI_SCALES.map((v): [typeof v, string] => [v, scaleLabel(v)])} onChange={(uiScale) => look.set({ uiScale })} testid="pref-scale" /></Field>
+            {look.shownScale < look.uiScale && <p className="hint">En esta ventana cabe hasta {scaleLabel(look.shownScale)}.</p>}
             <Field label="Diseño"><Segmented label="Diseño" value={touch.tabletMode} options={[["auto", "Automático"], ["on", "Tablet"], ["off", "Escritorio"]]} onChange={touch.setTabletMode} /></Field>
             {touch.touchCapable && (
               <>

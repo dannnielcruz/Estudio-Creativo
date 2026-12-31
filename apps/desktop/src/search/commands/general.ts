@@ -3,6 +3,8 @@ import { useBatch } from "../../components/BatchDialog";
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
 import { useApp } from "../../store";
+import { useAppearance } from "../../appearanceStore";
+import { UI_SCALES, scaleLabel } from "../../uiScale";
 import { usePrefs } from "../../prefsStore";
 import { WORKSPACES, type WorkspaceId } from "../../workspaces";
 import { PRESET_GROUPS } from "@estudio/document";
@@ -49,6 +51,11 @@ export function goSpace(id: WorkspaceId) {
 }
 
 defineCommands([
+  ...UI_SCALES.map<Command>((v) => ({
+    id: `interfaz.tamano-${Math.round(v * 100)}`, title: `Tamaño de la interfaz: ${scaleLabel(v)}`, hint: "Toda la app más chica o más grande; también en Apariencia", group: "Vista", icon: "palette",
+    keywords: "tamano interfaz escala agrandar achicar letra grande chica botones pequenos ui scale scaling zoom de la interfaz accesibilidad vista", run: () => useAppearance.getState().set({ uiScale: v }),
+  })),
+  { id: "interfaz.alto-contraste", title: "Alto contraste", hint: "Activa o desactiva fondos lisos, letra marcada y bordes visibles", group: "Vista", icon: "palette", keywords: "high contrast accesibilidad baja vision ver mejor bordes texto legible contraste alto apariencia", run: () => useAppearance.getState().set({ highContrast: !useAppearance.getState().highContrast }) },
   ...WORKSPACES.map<Command>((w) => ({
     id: `espacio.${w.id}`, title: `Ir a ${w.label}`, hint: w.tagline, group: "Espacio", icon: w.icon, space: undefined,
     keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`,

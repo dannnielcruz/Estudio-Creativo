@@ -1,3 +1,4 @@
+import { pixelRatio } from "../uiScale";
 import { scrollCue } from "../chrome/scrollCue";
 import { useViewCommands, zoomAroundCenter } from "../viewBus";
 import { useTouchNav } from "../touch/touchNav";
@@ -82,7 +83,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
       const a = after.current, b = before.current; if (!a || !b || !bmp) return;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       const want = Math.min(4096, Math.max(1024, Math.ceil(Math.max(W, H) * view.zoom * dpr)));
       const src = proxyFor(layer.assetId!, bmp, want);
       developLayerInto(a, src, layer.adjustments ?? defaultAdjustments(), layer.local, { maxSize: 8192 });

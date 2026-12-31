@@ -19,6 +19,9 @@ importers:
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
+      '@rive-app/canvas-advanced-single':
+        specifier: 2.61.0
+        version: 2.61.0
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
@@ -534,6 +537,9 @@ packages:
 
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
+
+  '@rive-app/canvas-advanced-single@2.61.0':
+    resolution: {integrity: sha512-dT95alQcYy7hNx+jGrxpg7sUikn6VQQXNB2scuYQ9kf1NR7hPKzB53/Wi5aqGjx7rg+rJyoIEXC78awgn+cuwA==}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     resolution: {integrity: sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ==}
@@ -2715,6 +2721,8 @@ snapshots:
   '@protobufjs/pool@1.1.0': {}
 
   '@protobufjs/utf8@1.1.2': {}
+
+  '@rive-app/canvas-advanced-single@2.61.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true

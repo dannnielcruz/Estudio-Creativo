@@ -25,3 +25,7 @@ sobre una copia.
 
 El paquete de copia incluye el modelo de cielo y personas, y crece. Un video largo puede tardar más que el límite de
 la petición (10 minutos). Publicar, enviar, gastar y cambiar cuentas siguen fuera.
+
+Cada función declara además un contrato estricto (`actionSchemas.ts`): un nombre fuera de la lista, un argumento de más o
+fuera de rango se rechazan antes de ejecutar, y el catálogo publica ese contrato. Fuentes y perfiles de color del equipo y
+la biblioteca de preajustes no se tocan desde la app en vivo.

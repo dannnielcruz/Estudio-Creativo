@@ -44,7 +44,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   archivos: {
     how: "entra o sale un archivo de un formato que el agente todavía no maneja",
-    ids: `archivo.importar-fuente archivo.abrir exportar.psd video.grabar-voz exportar.lote exportar.web exportar.tiff exportar.pdf presentacion.pdf capa.reemplazar-contenido ui.exportar-html vector.exportar-pdf vector.importar-eps vector.exportar-eps video.exportar-audio reel.stickers carrusel.exportar perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics revelado.abrir-raw color.perfil-icc`,
+    ids: `archivo.importar-fuente archivo.abrir exportar.psd video.grabar-voz exportar.lote exportar.web exportar.tiff exportar.pdf presentacion.pdf capa.reemplazar-contenido ui.exportar-html ui.exportar-rive vector.exportar-pdf vector.importar-eps vector.exportar-eps video.exportar-audio reel.stickers carrusel.exportar perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics revelado.abrir-raw color.perfil-icc`,
   },
   nuevoProyecto: {
     how: "crea un proyecto: los agentes parten de uno existente",
@@ -52,7 +52,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   interfaz: {
     how: "no cambia el proyecto (vista, navegación, portapapeles, preferencias o historial de la persona)",
-    ids: `app.inicio archivo.versiones archivo.guardar archivo.guardar-como archivo.propuesta edicion.deshacer edicion.rehacer edicion.copiar edicion.cortar edicion.pegar ajustes.preferencias herramienta.foto.move herramienta.foto.eyedropper herramienta.foto.ruler herramienta.foto.zoom herramienta.foto.hand foto.definir-patron foto.pinceles color.prueba-cmyk accion.grabar carrusel.vista-previa perfil.abrir calendario.abrir presentacion.presentar video.scopes video.entrada video.salida video.sin-rango video.salir-secuencia reel.guias vista.tema-oscuro vista.enfoque vista.panel vista.reglas vista.iman-borde vista.cuadricula vista.reglas-vector vista.reglas-ui vista.reglas-motion vista.guias-ocultar-foto vista.guias-bloquear-foto vista.guias-ocultar-vector vista.guias-bloquear-vector vista.guias-ocultar-ui vista.guias-bloquear-ui vista.guias-ocultar-motion vista.guias-bloquear-motion`,
+    ids: `app.inicio archivo.versiones archivo.guardar archivo.guardar-como archivo.propuesta edicion.deshacer edicion.rehacer edicion.copiar edicion.cortar edicion.pegar ajustes.preferencias herramienta.foto.move herramienta.foto.eyedropper herramienta.foto.ruler herramienta.foto.zoom herramienta.foto.hand foto.definir-patron foto.pinceles color.prueba-cmyk accion.grabar carrusel.vista-previa perfil.abrir calendario.abrir presentacion.presentar video.scopes video.entrada video.salida video.sin-rango video.salir-secuencia reel.guias vista.tema-oscuro interfaz.tamano-90 interfaz.tamano-100 interfaz.tamano-115 interfaz.tamano-130 interfaz.alto-contraste vista.enfoque vista.panel vista.reglas vista.iman-borde vista.cuadricula vista.reglas-vector vista.reglas-ui vista.reglas-motion vista.guias-ocultar-foto vista.guias-bloquear-foto vista.guias-ocultar-vector vista.guias-bloquear-vector vista.guias-ocultar-ui vista.guias-bloquear-ui vista.guias-ocultar-motion vista.guias-bloquear-motion`,
   },
   ia: {
     how: "usa IA externa o de pago: fuera hasta que la persona lo autorice",

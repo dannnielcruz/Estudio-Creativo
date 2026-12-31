@@ -107,7 +107,7 @@ export function RigSection() {
         <div className="mo-props" data-testid="bone-props">
           <NameField key={bone.id} value={bone.name} onCommit={(n) => edit("Renombrar hueso", (c) => renameBone(c, bone.id, n))} />
           <PropRow id={bone.id} prop="rotation" label="Giro" />
-          {!bone.parentId && <><PropRow id={bone.id} prop="x" label="Mover X" /><PropRow id={bone.id} prop="y" label="Mover Y" /></>}
+          {!bone.parentId && <><PropRow id={bone.id} prop="x" label="X" /><PropRow id={bone.id} prop="y" label="Y" /></>}
           <div className="btn-row">
             <button className="btn sm" data-act="rig-ik" disabled={rig.iks.some((k) => k.boneId === bone.id)} onClick={addTarget}>Cinemática inversa</button>
             <button className="btn sm" data-act="rig-remove" onClick={() => { edit("Eliminar hueso", (c) => removeBone(c, bone.id)); setRig({ rigSel: null }); }}><Icon name="trash" size={14} /> Eliminar hueso</button>
@@ -122,15 +122,15 @@ export function RigSection() {
           <label className="opt-line"><span>Doblar al otro lado</span>
             <input type="checkbox" checked={!!ik.flip} onChange={(e) => edit("Doblar la articulación", (c) => updateIk(c, ik.id, { flip: e.target.checked }))} />
           </label>
-          <PropRow id={ik.id} prop="x" label="Objetivo X" />
-          <PropRow id={ik.id} prop="y" label="Objetivo Y" />
+          <PropRow id={ik.id} prop="x" label="X" />
+          <PropRow id={ik.id} prop="y" label="Y" />
           <div className="btn-row"><button className="btn sm" onClick={() => { edit("Quitar cinemática inversa", (c) => removeIk(c, ik.id)); setRig({ rigSel: ik.boneId }); }}><Icon name="trash" size={14} /> Quitar objetivo</button></div>
         </div>
       )}
       {rig.bones.length > 0 && (
         <>
           {layer ? (
-            <label className="opt-line"><span>Capa «{layer.name}»</span>
+            <label className="opt-line mo-bind"><span>Capa «{layer.name}»</span>
               <select value={bindValue} onChange={(e) => onBind(e.target.value)} aria-label="Unir la capa al esqueleto" data-testid="rig-bind">
                 <option value="">Sin unir</option>
                 <option value="mesh">Se dobla con los huesos</option>

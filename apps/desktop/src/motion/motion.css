@@ -149,3 +149,5 @@
 .mo-bones button.on { background: var(--accent-soft); color: var(--accent-text); font-weight: var(--fw-semibold); }
 .mo-bones button.ik { font-size: .92em; }
 @media (pointer: coarse) { .mo-bones button { min-height: 44px; } }
+.mo-bind.opt-line { flex-direction: column; align-items: stretch; }
+.mo-bind > span { overflow-wrap: anywhere; }

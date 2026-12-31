@@ -121,16 +121,10 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Foto: quitar el fondo con un clic, deformar con malla, rellenar y mover según el entorno, y recortar en perspectiva. Todo sin IA.
-            - Foto: convertir o redimensionar varias fotos a la vez, y aplicarles una acción grabada.
-            - Texto: deformarlo sin perder la edición, viñetas y números, y estilos de carácter guardados.
-            - Video: reducir el ruido del audio, marcar entrada y salida para exportar solo un tramo, exportar como GIF y ruedas de color (también en Revelado).
-            - Motion: repetir la animación de una capa en bucle o ida y vuelta.
-            - Biblioteca de elementos para usar en varios proyectos del mismo equipo.
-            - Preferencias de la app (Ctrl/⌘ ,), celdas combinadas en tablas, exportar para web en AVIF y curar manchas desde Revelado.
+            - Tablet en vertical: el lienzo ocupa casi toda la pantalla y los paneles viven en una hoja inferior que subes con el dedo o el S Pen (cerrada, media altura o casi completa).
+            - Tablet en vertical: barras más delgadas, herramientas y opciones flotan dentro del espacio de trabajo y la barra de modos se desliza.
 
-            - Tablet: en vertical el lienzo es mucho más grande, los paneles se ajustan y nada queda encimado ni bajo la barra de estado.
-            Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
+            En Mac y Windows no cambia nada respecto a la 0.1.10. Los proyectos son compatibles entre la 0.1.10 y la 0.1.11.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
             Instaladores para Mac con chip Apple, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.

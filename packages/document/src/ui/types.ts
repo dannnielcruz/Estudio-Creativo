@@ -50,12 +50,16 @@ export type TransitionType = "instant" | "dissolve" | "slide-left" | "slide-righ
 export interface Transition { type: TransitionType; duration: number; easing: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" }
 export interface Interaction {
   id: string;
-  trigger: "click" | "hover" | "after";
+  /** "press": mientras se mantiene pulsado (solo cambios de estado). */
+  trigger: "click" | "hover" | "after" | "press";
   /** Milisegundos (solo trigger "after"). */
   delay: number;
-  action: "navigate" | "back";
+  /** "variant": la instancia cambia de estado (variante) sin salir de la pantalla. */
+  action: "navigate" | "back" | "variant";
   /** Id del frame de destino (navigate). */
   target: string | null;
+  /** Valores de variante a los que cambia (action "variant"). */
+  variant?: Record<string, string>;
   transition: Transition;
 }
 

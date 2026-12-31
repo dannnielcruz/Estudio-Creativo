@@ -53,7 +53,9 @@
 /* Centro */
 .vid-center { container: vidcenter / inline-size; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); }
 .vid-preview { flex: 1; min-height: 160px; display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
-.vid-screen { position: relative; max-width: 100%; max-height: 100%; height: 100%; background: #000; border-radius: var(--r-box); box-shadow: var(--stage-shadow); overflow: hidden; }
+/* El cuadro conserva la proporción del proyecto: las capas de encima (máscara, seguimiento, guías) coinciden con la imagen. */
+.vid-fit { flex: 1; min-height: 0; align-self: stretch; display: flex; align-items: center; justify-content: center; container-type: size; }
+.vid-screen { position: relative; aspect-ratio: var(--ar); width: min(100cqw, 100cqh * var(--ar)); flex: none; background: #000; border-radius: var(--r-box); box-shadow: var(--stage-shadow); overflow: hidden; }
 .vid-screen canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 .vid-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); color: rgba(255, 255, 255, .7); text-align: center; padding: var(--sp-4); }
 .vid-empty b { color: #fff; font-size: var(--fs-lg); }
@@ -232,3 +234,10 @@
 .vid-track-pick span { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .vid-track-mark { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #ffd60a; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .vid-track-mark::after { content: ""; position: absolute; left: 6px; top: 6px; width: 2px; height: 2px; background: #ffd60a; }
+.vid-roto { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; touch-action: none; pointer-events: none; }
+.vid-roto polygon { fill: none; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.vid-roto circle { pointer-events: all; cursor: grab; vector-effect: non-scaling-stroke; }
+.vid-roto .vr-hit { fill: transparent; }
+.vid-roto .vr-dot { fill: #fff; stroke: var(--accent); stroke-width: 2px; pointer-events: none; }
+.vid-roto .vr-dot.on { fill: var(--accent); }
+.vid-roto .vr-mid { fill: var(--accent); opacity: 0.55; }

@@ -123,6 +123,10 @@ export interface TextLayer extends LayerBase, Typography {
   underline?: boolean;
   /** Texto en cuadro: ancho en px al que se ajustan las líneas. Ausente = texto libre (sin cuadro). */
   boxWidth?: number;
+  /** Alto del marco: el texto que no quepa pasa al siguiente marco enlazado. */
+  boxHeight?: number;
+  /** Id del siguiente marco de la misma historia (texto enlazado, ADR 0093). */
+  nextFrame?: string;
   /** Giro libre en grados, alrededor del centro del texto. */
   rotation?: number;
   /** Capa de trazado (`PathLayer`) sobre la que corre el texto. */
@@ -137,7 +141,11 @@ export interface TextLayer extends LayerBase, Typography {
   warp?: TextWarp;
 }
 /** `bend` de -1 a 1. */
-export interface TextWarp { preset: EnvelopePreset; bend: number; vertical: boolean }
+export interface TextWarp {
+  preset: EnvelopePreset; bend: number; vertical: boolean;
+  /** Malla libre sobre la caja del texto (puntos en 0..1); si está, sustituye a la forma prediseñada. */
+  mesh?: { cols: number; rows: number; points: { x: number; y: number }[] };
+}
 export interface TextRunStyle extends CharTypography, ParagraphFormat { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
 /** `start` y `end` son índices sobre `text`. */
 export interface TextRun extends TextRunStyle { start: number; end: number }
@@ -407,6 +415,8 @@ export interface StudioDocument {
   content?: ContentData;
   /** Guías de alineación (reglas). Ausente si no hay. */
   guides?: DocGuide[];
+  /** Pizarra del proyecto (ADR 0094). */
+  board?: import("./board").BoardData;
   /** Datos de los grupos de capas (Foto): nombre, plegado, visibilidad, opacidad y mezcla. Ausente = grupos con valores por defecto (ADR 0039). */
   groups?: LayerGroup[];
   /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */

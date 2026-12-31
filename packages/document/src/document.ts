@@ -112,6 +112,7 @@ export function duplicateLayer(doc: StudioDocument, id: string): { doc: StudioDo
   const src = getLayer(doc, id);
   if (!src) return { doc, layer: null };
   const copy = { ...src, id: uid("layer"), name: `${src.name} copia` } as Layer;
+  if (copy.kind === "text") delete copy.nextFrame;
   return { doc: addLayer(doc, copy, id), layer: copy };
 }
 

@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
 import { MulticamBar } from "./Multicam";
 import { pickTrackPoint } from "./trackStore";
+import { RotoOverlay } from "./Roto";
 import { Icon } from "../components/Icon";
 import { useTouchNav, type NavAdapter, type View } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
@@ -43,11 +44,13 @@ export function Preview() {
           {GUIDES.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select>
       )}
-      <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ aspectRatio: `${doc.width} / ${doc.height}` }}>
+      <div className="vid-fit">
+      <div className="vid-screen" ref={screen} data-testid="video-screen" data-zoom={view.zoom.toFixed(2)} style={{ "--ar": doc.width / doc.height } as React.CSSProperties}>
         <div className="vid-zoom" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
         {doc.height > doc.width && <SafeGuides id={guides} />}
         <TrackOverlay />
+        <RotoOverlay />
         {empty && (
           <div className="vid-empty">
             <Icon name="film" size={34} />
@@ -56,6 +59,7 @@ export function Preview() {
           </div>
         )}
         </div>
+      </div>
       </div>
       <MulticamBar />
       {scopesOn && <Scopes source={ref} />}
@@ -73,7 +77,7 @@ function TrackOverlay() {
   return (
     <>
       {pick && (
-        <div className="vid-track-pick" data-testid="track-pick" onPointerDown={(e) => {
+        <div className="vid-track-pick" data-testid="track-pick" data-direct-touch onPointerDown={(e) => {
           e.stopPropagation();
           const r = e.currentTarget.getBoundingClientRect();
           pickTrackPoint({ x: ((e.clientX - r.left) / r.width - 0.5) * doc.width, y: ((e.clientY - r.top) / r.height - 0.5) * doc.height });

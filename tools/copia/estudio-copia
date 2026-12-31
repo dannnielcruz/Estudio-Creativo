@@ -1,0 +1,7 @@
+#!/bin/sh
+# Servidor MCP por stdio. Uso: estudio-copia --folder <carpeta con las copias .estudio>  |  estudio-copia --update
+here=$(dirname "$(readlink -f "$0")")
+v=$(readlink -f "$here/actual") # fija la versión de este arranque aunque se actualice mientras tanto
+unset DEBUG # los registros de depuración del navegador incluirían la clave de firma
+export NODE_USE_ENV_PROXY=1 ESTUDIO_INSTALL="$here" ESTUDIO_MCP_BIN="$v/bin/estudio-mcp" ESTUDIO_CHROMIUM="$v/chromium/chrome-headless-shell"
+exec "$v/node" "$v/app/src/server.mjs" "$@"

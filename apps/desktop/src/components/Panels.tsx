@@ -1,3 +1,5 @@
+import { FrameControls } from "./FrameControls";
+import { usePhotoDialog } from "../photoOps";
 import { useLibrary } from "../elementLibrary";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
 import { textColorTarget, useTextColorTarget } from "../textColor";
@@ -321,8 +323,9 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
           onRuns={(runs, live) => { if (!live) useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto", live); }} onRunsEnd={() => useApp.getState().endPreview("Estilo de texto")} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>
-        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
+        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)), ...(l.boxWidth ? { boxHeight: undefined, nextFrame: undefined } : {}) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
           {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patch({ boxWidth: n } as Partial<typeof l>, "Ancho del cuadro")} /></label> : null}</div>
+        <FrameControls layer={l} />
         <div className="row" {...keepCaret}>
           <button className="chip" data-testid="text-bullets" title="Pone o quita viñetas en las líneas elegidas (o en todas)" onClick={() => typo(toggleList(l, "bullet", caret?.start, caret?.end) as Partial<typeof l>, "Viñetas")}>• Viñetas</button>
           <button className="chip" data-testid="text-numbers" title="Numera las líneas elegidas (o todas)" onClick={() => typo(toggleList(l, "number", caret?.start, caret?.end) as Partial<typeof l>, "Lista numerada")}>1. Números</button>
@@ -339,12 +342,17 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         </div>
         {!l.pathId && <>
           <label className="opt">Deformar
-            <select data-testid="text-warp" value={l.warp?.preset ?? ""} onChange={(e) => patch({ warp: e.target.value ? { preset: e.target.value as EnvelopePreset, bend: l.warp?.bend ?? 0.5, vertical: l.warp?.vertical ?? false } : undefined } as Partial<typeof l>, "Deformar texto")}>
+            <select data-testid="text-warp" value={l.warp?.mesh ? "mesh" : l.warp?.preset ?? ""} onChange={(e) => {
+              if (e.target.value === "mesh") return usePhotoDialog.getState().open("textMesh");
+              patch({ warp: e.target.value ? { preset: e.target.value as EnvelopePreset, bend: l.warp && !l.warp.mesh ? l.warp.bend : 0.5, vertical: l.warp?.vertical ?? false } : undefined } as Partial<typeof l>, "Deformar texto");
+            }}>
               <option value="">Sin deformar</option>
               {ENVELOPE_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              <option value="mesh">Malla libre…</option>
             </select>
           </label>
-          {l.warp && <>
+          {l.warp?.mesh && <button className="btn sm" data-testid="text-mesh-edit" onClick={() => usePhotoDialog.getState().open("textMesh")}>Editar malla</button>}
+          {l.warp && !l.warp.mesh && <>
             <label className="opt">Curvatura ({Math.round(l.warp.bend * 100)} %)<input type="range" data-testid="text-warp-bend" min={-100} max={100} value={Math.round(l.warp.bend * 100)}
               onChange={(e) => patch({ warp: { ...l.warp!, bend: +e.target.value / 100 } } as Partial<typeof l>, "Curvatura del texto", true)} onPointerUp={() => useApp.getState().endPreview("Curvatura del texto")} onKeyUp={() => useApp.getState().endPreview("Curvatura del texto")} /></label>
             <label className="opt"><input type="checkbox" data-testid="text-warp-vertical" checked={l.warp.vertical} onChange={(e) => patch({ warp: { ...l.warp!, vertical: e.target.checked } } as Partial<typeof l>, "Deformar en vertical")} /> En vertical</label>

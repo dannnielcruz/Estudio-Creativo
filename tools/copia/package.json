@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Paquete de copia para agentes: abre un .estudio en una máquina Linux aparte y devuelve propuestas firmadas (ADR 0080).",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
     "playwright-core": "1.63.0",

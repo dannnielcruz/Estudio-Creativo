@@ -133,7 +133,7 @@ export function warpMesh(src: Uint8ClampedArray, sw: number, sh: number, f: (x: 
   const ox = Math.floor(x0 + 1e-6), oy = Math.floor(y0 + 1e-6);
   const W = Math.max(1, Math.ceil(x1 - 1e-6) - ox), H = Math.max(1, Math.ceil(y1 - 1e-6) - oy);
   if (W > MAX_WARP || H > MAX_WARP || W * H > MAX_WARP_AREA) return null;
-  const data = new Uint8ClampedArray(W * H * 4);
+  const data = new Uint8ClampedArray(W * H * 4), probe = new Uint8ClampedArray(4);
   const tri = (ia: number, ib: number, ic: number, au: number, av: number, bu: number, bv: number, cu: number, cv: number) => {
     const ax = dst[ia][0] - ox, ay = dst[ia][1] - oy, bx = dst[ib][0] - ox, by = dst[ib][1] - oy, cx = dst[ic][0] - ox, cy = dst[ic][1] - oy;
     const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
@@ -146,7 +146,10 @@ export function warpMesh(src: Uint8ClampedArray, sw: number, sh: number, f: (x: 
       if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
       const u = wa * au + wb * bu + wc * cu, v = wa * av + wb * bv + wc * cv;
       if (edge && (u < -0.5 || v < -0.5 || u > sw + 0.5 || v > sh + 0.5)) continue;
-      sample(src, sw, sh, u, v, data, (y * W + x) * 4, edge);
+      // Donde la malla se pliega, un trozo vacío no tapa lo que ya hay.
+      const o = (y * W + x) * 4, before = data[o + 3];
+      if (before) { sample(src, sw, sh, u, v, probe, 0, edge); if (probe[3]) data.set(probe, o); }
+      else sample(src, sw, sh, u, v, data, o, edge);
     }
   };
   for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < nx - 1; i++) {

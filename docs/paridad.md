@@ -30,7 +30,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (mosaico = Pixelar) | 7    | ✅ (mosaico = Pixelar)                                                                                                                              | A   | F1       |
 | Pincel de curación puntual y de curación, parche, ojos rojos                                                           | 6    | ✅ puntual, pincel, parche (⇧J) y ojos rojos                                                                                                        | A   | F2       |
 | Licuar (empujar, hinchar, contraer, remolino)                                                                          | 5    | ✅ pinceles empujar, hinchar, pellizcar, remolino y restaurar (ADR 0046)                                                                            | B   | F3       |
-| Deformar/malla, perspectiva, marioneta                                                                                 | 5    | ✅ transformación libre (ADR 0036), sesgar/perspectiva (ADR 0046) y malla con formas; sin marioneta                                                 | B   | F3       |
+| Deformar/malla, perspectiva, marioneta                                                                                 | 5    | ✅ transformación libre (ADR 0036), sesgar/perspectiva (ADR 0046), malla y marioneta (ADR 0092)                                                     | B   | F3       |
 | Relleno según contenido / quitar objeto                                                                                | 4    | 🟡 «Rellenar según el entorno» y «Mover según contenido» sin IA (buenos en fondos lisos o con textura); para escenas complejas, IA con llave propia | B   |          |
 | Quitar fondo con un clic                                                                                               | 5    | ✅ local sin IA como máscara (ADR 0086), o con tu IA conectada                                                                                      | B   | F4       |
 | Selección de sujeto automática                                                                                         | 5    | ✅ local sin IA o con tu IA conectada (respaldo local) + refinar borde (ADR 0046, 0047)                                                             | B   | F4       |
@@ -41,16 +41,16 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Trazados/plumas en Foto y convertirlos a selección                                                                     | 5    | ✅ trazado, texto o forma a selección (ADR 0086); la pluma se dibuja en Vector                                                                      | B   | F6       |
 | Animación por fotogramas (Krita/Photoshop/Procreate)                                                                   | 4    | ✅ cubierto por Motion con papel cebolla                                                                                                            | B   |          |
 | Acciones/macros y procesamiento por lotes                                                                              | 4    | ✅ graba y repite comandos; por lotes aplica una acción, redimensiona y convierte (solo pasos sin ventana)                                          | C   | ADR 0048 |
-| Lienzo infinito y rotación de vista                                                                                    | 3    | 🟡 la vista gira; sin lienzo infinito                                                                                                               | C   |          |
+| Lienzo infinito y rotación de vista                                                                                    | 3    | 🟡 la vista gira; lienzo infinito solo en la pizarra                                                                                                | C   |          |
 | 3D, vídeo en Photoshop, plugins de terceros                                                                            | 2    | ⛔ fuera de alcance                                                                                                                                 | C   |          |
 
 ## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-30)
 
 De más a menos importante:
 
-1. Marioneta, notas y segmentos, marco de una fila o columna — C.
-2. **Texto**: deformar con arco, bandera, onda y demás ya está (sigue editable); falta la malla libre sobre texto — C.
-3. Lienzo infinito — C. Lotes: acción, tamaño y formato ya están.
+1. Notas y segmentos, marco de una fila o columna — C.
+2. **Texto**: deformar con formas y con malla libre ya está, y sigue editable (ADR 0090, 0091).
+3. Lienzo infinito fuera de la pizarra — C. Lotes: acción, tamaño y formato ya están.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 
 ## Revelado (Lightroom, Capture One, Darktable)
@@ -102,7 +102,7 @@ De más a menos importante:
 | Generador de paletas (armonías)                                                        | 3    | ✅                                                                                       | A   |        |
 | Documentos de varias páginas con páginas maestras                                      | 3    | ✅ pestaña Documento de Contenido (ADR 0051)                                             | B   | M1     |
 | Estilos de párrafo y de carácter                                                       | 3    | ✅ párrafo vinculados al texto; carácter como estilos guardados que se copian (ADR 0086) | B   | M1     |
-| Texto enlazado entre marcos y flujo de texto                                           | 2    | ❌                                                                                       | C   |        |
+| Texto enlazado entre marcos y flujo de texto                                           | 2    | ✅ marcos enlazados, también entre páginas (ADR 0093)                                    | C   |        |
 | Tablas                                                                                 | 3    | ✅ editor de celdas, encabezado, filas alternas y celdas combinadas                      | B   | M1     |
 | Exportar PDF multipágina, presentaciones                                               | 4    | ✅ PDF multipágina con maestras (presentaciones, no)                                     | B   | M1     |
 | Biblioteca de fotos/ilustraciones/elementos de stock                                   | 3    | ⛔ requiere licencias y servicios de pago; se ofrece IA e importar                       | B   |        |
@@ -122,7 +122,7 @@ De más a menos importante:
 | Puntos de interrupción responsivos y vista por breakpoint                                                                                             | 3    | ✅ pantallas variantes por ancho (@media al exportar)                                                                  | B   | U3     |
 | Exportar a HTML/CSS (sitio estático)                                                                                                                  | 3    | ✅ página HTML y sitio estático .zip con enlaces del prototipo                                                         | B   | U3     |
 | Comentarios y revisión                                                                                                                                | 4    | ❌ (proyecto de una sola persona; se difiere a cuando haya colaboración)                                               | C   |        |
-| Pizarra tipo FigJam                                                                                                                                   | 2    | ❌                                                                                                                     | C   |        |
+| Pizarra tipo FigJam                                                                                                                                   | 2    | ✅ en UI / Web: notas, formas, conectores, trazos, zoom sin límite de página y PNG; sin colaboración                   | C   |        |
 | Bibliotecas compartidas entre proyectos                                                                                                               | 4    | ✅ componentes de UI con .estudio-lib y biblioteca de elementos (capas) en el equipo                                   | B   | U2     |
 | Plugins/API de extensiones                                                                                                                            | 4    | ⛔ requiere plataforma pública                                                                                         | C   |        |
 | Colaboración en tiempo real                                                                                                                           | 5    | ⛔ requiere servidor; app local por diseño                                                                             | B   |        |
@@ -158,8 +158,8 @@ De más a menos importante:
 | Repetidor y formas generativas                                                                                                                              | 3    | ✅ repetidor (ADR 0050) y formas generativas animables (ADR 0083)                                        | B   | A2     |
 | Más efectos: brillo, tinte, ondas, ruido, degradado                                                                                                         | 4    | ✅ desenfoque, sombra, brillo, tinte, ruido, ondas y degradado                                           | B   | A2     |
 | Cámara 2.5D y capas 3D                                                                                                                                      | 3    | ✅ cámara 2.5D (paneo, avance, giro) y profundidad por capa (ADR 0081); sin capas 3D con rotación en X/Y | B   | A3     |
-| Máquinas de estados interactivas (Rive)                                                                                                                     | 1    | ❌                                                                                                       | C   |        |
-| Seguimiento de movimiento, estabilizar, rotoscopía                                                                                                          | 3    | 🟡 seguimiento y estabilización en Video; sin rotoscopía                                                 | C   |        |
+| Máquinas de estados interactivas (Rive)                                                                                                                     | 1    | ✅ estados en UI / Web (variantes) y en Motion (tramos), probables en la app; sin exportar como Rive     | C   |        |
+| Seguimiento de movimiento, estabilizar, rotoscopía                                                                                                          | 3    | ✅ seguimiento, estabilización y rotoscopía manual con fotogramas clave; sin detección automática        | C   |        |
 | Partículas                                                                                                                                                  | 3    | ✅ emisor por capa con chispas, confeti, nieve y burbujas (ADR 0081)                                     | C   | A3     |
 
 ## Transversal

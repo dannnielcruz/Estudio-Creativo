@@ -1,9 +1,9 @@
 // Servidor MCP (stdio) del paquete de copia. Trabaja solo dentro de una carpeta, no abre puertos y el navegador sin
 // ventana no tiene salida a la red: la página se le entrega desde disco.
 // Uso: estudio-copia --folder <carpeta con las copias .estudio>
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { chromium } from "playwright-core";
 import { z } from "zod";
+import { attempt, FAILURE } from "./update.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const PAGE = resolve(process.env.ESTUDIO_COPY_PAGE || here("../dist/page"));
@@ -26,13 +27,39 @@ const TYPES = {
   ".woff2": "font/woff2",
 };
 
+// Instalado (lo pone el lanzador). Sin esto, el paquete no se actualiza solo.
+const INSTALL = process.env.ESTUDIO_INSTALL;
+if (INSTALL && process.argv.includes("--update")) {
+  try {
+    const result = await attempt({ root: INSTALL });
+    console.log(result.updated ? `Instalada la ${result.version}.` : `Ya está al día (${result.version}).`);
+    process.exit(0);
+  } catch (e) {
+    console.error(`No se actualizó: ${e.message}`);
+    process.exit(1);
+  }
+}
+
 const at = process.argv.indexOf("--folder");
 if (at < 0 || !process.argv[at + 1]) {
-  console.error("Uso: estudio-copia --folder <carpeta con las copias .estudio>");
+  console.error("Uso: estudio-copia --folder <carpeta con las copias .estudio>  |  estudio-copia --update");
   process.exit(1);
 }
 const FOLDER = realpathSync(process.argv[at + 1]);
 const version = () => readFileSync(join(PAGE, "../version.txt"), "utf8").trim();
+const RUNNING = INSTALL ? version() : "";
+
+/** Si ya hay otra versión instalada, se usa al volver a arrancar el servidor. */
+function restartNotice() {
+  if (!INSTALL) return undefined;
+  const installed = readFileSync(join(INSTALL, "actual/app/dist/version.txt"), "utf8").trim();
+  if (installed !== RUNNING) return `Ya está instalada la ${installed}. Reinicia este servidor MCP para usarla.`;
+  try {
+    return `La última actualización falló y sigue la ${installed}: ${readFileSync(join(INSTALL, FAILURE), "utf8").trim()}`;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Solo nombres sueltos dentro de la carpeta; un enlace que salga de ella se rechaza. */
 function inFolder(name) {
@@ -139,7 +166,17 @@ server.registerTool(
   { description: "Abre una copia .estudio de la carpeta permitida y devuelve su resumen.", inputSchema: { file: z.string().max(255) } },
   tool(async ({ file: name }) => {
     file = inFolder(name);
-    return text(await call("open", "/project"));
+    try {
+      return text({ ...(await call("open", "/project")), aviso: restartNotice() });
+    } catch (e) {
+      // Copia hecha con una app más nueva: se trae la versión publicada y se pide reiniciar.
+      if (!INSTALL || !String(e.message).includes("versión más nueva")) throw e;
+      const { busy } = await attempt({ root: INSTALL });
+      const pending = busy && "Se está descargando la versión nueva. Vuelve a intentarlo en unos minutos.";
+      throw new Error(restartNotice() || pending || "La copia es de una versión más nueva que la publicada para este paquete.", {
+        cause: e,
+      });
+    }
   }),
 );
 server.registerTool(
@@ -208,3 +245,10 @@ const stop = async () => {
 process.stdin.on("end", stop);
 process.on("SIGTERM", stop);
 await server.connect(new StdioServerTransport());
+
+// En segundo plano y aparte: si este servidor se cierra, la descarga sigue. Lo que pase queda en actualizacion.log.
+if (INSTALL && !process.env.ESTUDIO_NO_UPDATE) {
+  const log = openSync(join(INSTALL, "actualizacion.log"), "a");
+  spawn(process.execPath, [here("./update.mjs"), INSTALL], { detached: true, stdio: ["ignore", log, log] }).unref();
+  closeSync(log);
+}

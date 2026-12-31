@@ -1,4 +1,4 @@
-import { addAsset, applyLiquify, warpFunction, warpMesh, type EnvelopeWarp, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, rectifyImage, rectifySize, resizeCanvas, type Quad, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
+import { addAsset, applyLiquify, puppetFunction, type PuppetPin, warpFunction, warpMesh, type EnvelopeWarp, isNoSkew, refineMask, scaleField, maskIsEmpty, selectSubject, skewQuad, trimMask, updateLayer, warpImage, rectifyImage, rectifySize, resizeCanvas, type Quad, type LiquifyField, type Mask, type RasterLayer, type RefineOptions, type SkewParams } from "@estudio/document";
 import { useApp } from "./store";
 import { commitFull } from "./raster";
 import { createCanvas, getBitmap, renderLayers } from "./render";
@@ -49,8 +49,18 @@ function maskPixels(l: RasterLayer): ImageData | null {
 /** Deforma la capa activa con una malla. La máscara se deforma con ella. */
 export function meshWarpActive(warp: EnvelopeWarp): boolean {
   const l = activeRaster(); if (!l) return false;
+  return warpActive(l, meshFunction(warp, l.width, l.height), "Deformar con malla");
+}
+
+/** Deforma la capa activa con chinchetas (en píxeles de la capa). */
+export function puppetWarpActive(pins: PuppetPin[]): boolean {
+  const l = activeRaster(); if (!l) return false;
+  return warpActive(l, puppetFunction(pins), "Deformar con marioneta");
+}
+
+/** Lleva cada píxel de la capa a donde diga `f` y deja el cambio como un paso del historial. */
+function warpActive(l: RasterLayer, f: (x: number, y: number) => [number, number], label: string): boolean {
   const px = layerPixels(l); if (!px) return false;
-  const f = meshFunction(warp, l.width, l.height);
   const div = 96;
   const r = warpMesh(px.data, l.width, l.height, f, div);
   if (!r) { useApp.getState().toast("El resultado sería demasiado grande.", "error"); return false; }
@@ -71,7 +81,7 @@ export function meshWarpActive(warp: EnvelopeWarp): boolean {
     ctx.drawImage(t, m.offsetX - r.offsetX, m.offsetY - r.offsetY);
     maskAsset = commitFull(null, c);
   }
-  useApp.getState().commit("Deformar con malla", (d) => {
+  useApp.getState().commit(label, (d) => {
     let next = addAsset(d, asset);
     if (maskAsset) next = addAsset(next, maskAsset);
     return updateLayer(next, l.id, {

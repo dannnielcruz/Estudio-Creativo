@@ -33,9 +33,10 @@ export function gridPoint(points: Pt[], cols: number, rows: number, u: number, v
     });
     return { x: catmull(col[0].x, col[1].x, col[2].x, col[3].x, b), y: catmull(col[0].y, col[1].y, col[2].y, col[3].y, b) };
   };
-  const cu = clampT(tu), cv = clampT(tv), p = evalAt(cu, cv);
-  if (cu !== tu) { const q = evalAt(cu > 0.5 ? cu - 0.001 : cu + 0.001, cv); const k = (tu - cu) / (cu > 0.5 ? 0.001 : -0.001); p.x += (p.x - q.x) * k; p.y += (p.y - q.y) * k; }
-  if (cv !== tv) { const q = evalAt(cu, cv > 0.5 ? cv - 0.001 : cv + 0.001); const k = (tv - cv) / (cv > 0.5 ? 0.001 : -0.001); p.x += (p.x - q.x) * k; p.y += (p.y - q.y) * k; }
+  const cu = clampT(tu), cv = clampT(tv), base = evalAt(cu, cv), p = { x: base.x, y: base.y };
+  // Fuera de la celda se prolonga con la pendiente del borde; cada eje parte del punto base (en las esquinas se suman).
+  if (cu !== tu) { const h = cu > 0.5 ? -0.001 : 0.001, q = evalAt(cu + h, cv), k = (tu - cu) / h; p.x += (q.x - base.x) * k; p.y += (q.y - base.y) * k; }
+  if (cv !== tv) { const h = cv > 0.5 ? -0.001 : 0.001, q = evalAt(cu, cv + h), k = (tv - cv) / h; p.x += (q.x - base.x) * k; p.y += (q.y - base.y) * k; }
   return p;
 }
 

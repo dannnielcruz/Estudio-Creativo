@@ -1,5 +1,5 @@
 import { pickFiles } from "../../platform";
-import { defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
+import { chainOf, defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
 import { useVector } from "../../vectorStore";
 import { definePattern, fillWithPattern } from "../../patterns";
 import { openLevels } from "../../maskOps";
@@ -9,6 +9,8 @@ import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importE
 import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, markRange, clearRange, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { addGenerator } from "../../components/GeneratorSection";
+import { linkToNewFrame } from "../../components/FrameControls";
+import { useUi } from "../../uiStore";
 import { useContent } from "../../content/contentStore";
 import { exportHtml } from "../../uiActions";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
@@ -19,8 +21,19 @@ const vec = { space: "vector" as const, needsDoc: true, group: "Capa" as const }
 const vid = { space: "video" as const, needsDoc: true, group: "Espacio" as const };
 
 defineCommands(<Command[]>[
+  { id: "texto.enlazar", title: "Texto enlazado: seguir en otro marco", hint: "Lo que no cabe en un cuadro continúa en el siguiente", needsDoc: true, group: "Capa", keywords: "texto enlazado marcos encadenar flujo de texto linked text frames thread columnas indesign continuar pagina cuadro", run: () => {
+    const s = useApp.getState(); const l = s.doc?.layers.find((x) => x.id === s.activeLayerId);
+    if (!l || l.kind !== "text") { s.toast("Selecciona primero un texto en cuadro."); return; }
+    if (!l.boxWidth || l.pathId) { s.toast("Ponlo primero como texto en cuadro."); return; }
+    let id: string | null = null;
+    s.commit("Enlazar marco nuevo", (d) => { const tail = chainOf(d, l.id); const r = linkToNewFrame(d, tail ? tail[tail.length - 1].id : l.id, (f) => ({ x: f.x + f.boxWidth! + 24, y: f.y })); id = r.id; return r.doc; });
+    if (id) useApp.getState().setActive(id);
+  } },
   { id: "contenido.documento", title: "Documento de varias páginas", hint: "Páginas, maestras, estilos de párrafo y tablas", space: "contenido", needsDoc: true, group: "Espacio", keywords: "multipage multipagina paginas maestras master pages estilos de parrafo paragraph styles tablas table folleto revista libro indesign publisher pdf", run: () => { goSpace("contenido"); useContent.getState().set({ view: "crear", tab: "documento" }); } },
   { id: "ui.exportar-html", title: "Exportar página HTML o sitio estático", hint: "HTML y CSS con versiones responsivas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export html css sitio web estatico site responsive breakpoints media queries grid pagina webflow framer", run: () => { goSpace("ui"); void exportHtml(null, "sitio"); } },
+  { id: "ui.pizarra", title: "Pizarra con lienzo infinito", hint: "Notas, formas, conectores y dibujo a mano", space: "ui", needsDoc: true, group: "Espacio", keywords: "whiteboard pizarra pizarron lienzo infinito figjam miro notas adhesivas post-it lluvia de ideas brainstorming mapa mental diagrama de flujo conectores", run: () => { goSpace("ui"); useUi.getState().setMode("board"); } },
+  { id: "ui.estados", title: "Estados interactivos en el prototipo", hint: "Una instancia cambia de variante al hacer clic o pasar el cursor", space: "ui", needsDoc: true, group: "Espacio", keywords: "interactive components componentes interactivos estados hover presionado variantes microinteraccion maquina de estados", run: () => { goSpace("ui"); useUi.getState().setMode("prototype"); } },
+  { id: "motion.estados", title: "Máquina de estados de la animación", hint: "Tramos que cambian al hacer clic, pasar el cursor o terminar", space: "motion", needsDoc: true, group: "Espacio", keywords: "state machine maquina de estados rive interactiva animacion estados transiciones disparadores", run: () => goSpace("motion") },
   { id: "ui.biblioteca", title: "Bibliotecas compartidas de componentes", hint: "Publicar e importar componentes y estilos entre proyectos", space: "ui", needsDoc: true, group: "Espacio", keywords: "shared library biblioteca componentes estilos publicar importar compartir proyectos design system sistema de diseno", run: () => goSpace("ui") },
   { id: "ui.smart-animate", title: "Animación inteligente (Smart Animate)", hint: "Transición de prototipo que mueve capas con el mismo nombre", space: "ui", needsDoc: true, group: "Espacio", keywords: "smart animate animacion inteligente transicion prototipo interpolar capas mismo nombre", run: () => goSpace("ui") },
   { id: "vector.exportar-pdf", title: "Exportar PDF vectorial", hint: "Curvas reales en una página", ...vec, group: "Archivo" as const, keywords: "export pdf vector imprimir illustrator curvas escalable ai", run: () => void exportPdfFile() },
@@ -57,6 +70,7 @@ defineCommands(<Command[]>[
   { id: "video.ecualizador", title: "Ecualizador y balance del audio del clip", hint: "Graves, medios, agudos y balance", ...vid, keywords: "equalizer eq audio graves bajos agudos medios tone pan balance estereo izquierda derecha sonido voz mejorar sonido volumen mezcla de audio", run: () => goSpace("video") },
   { id: "video.mezcla", title: "Modo de mezcla del clip", hint: "Multiplicar, trama, superponer…", ...vid, keywords: "blend mode multiply screen overlay mezcla capas superponer multiplicar transparencia doble exposicion", run: () => goSpace("video") },
   { id: "video.recorte-bordes", title: "Recortar bordes del clip", hint: "Quita franjas por lado", ...vid, keywords: "crop clip recortar bordes barras negras letterbox encuadre", run: () => goSpace("video") },
+  { id: "video.rotoscopia", title: "Rotoscopía (máscara dibujada a mano)", hint: "Recorta una figura del video con fotogramas clave", ...vid, keywords: "roto rotoscoping rotobrush mascara recortar persona silueta fotogramas clave quitar fondo magic mask roto brush", run: () => goSpace("video") },
   { id: "video.croma", title: "Croma (pantalla verde)", hint: "Quita un color de fondo del clip", ...vid, keywords: "chroma key green screen pantalla verde fondo azul keying quitar fondo video ultra key", run: () => goSpace("video") },
   { id: "motion.recortar-trazo", title: "Recortar trazo y oscilación", hint: "Trim paths y wiggle en Motion", space: "motion", group: "Espacio", keywords: "trim paths dibujar linea animada trazo que se dibuja wiggle temblor vibrar aleatorio", run: () => goSpace("motion") },
   { id: "revelado.ajustes-locales", title: "Ajustes locales (degradado, radial, pincel)", hint: "Corrige solo una zona de la foto", space: "revelado", group: "Espacio", keywords: "local adjustments graduated filter radial filter adjustment brush degradado graduado filtro radial pincel de ajuste oscurecer cielo aclarar cara solo una parte retoque selectivo dodge burn", run: () => goSpace("revelado") },

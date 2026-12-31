@@ -121,10 +121,14 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Tablet en vertical: el lienzo ocupa casi toda la pantalla y los paneles viven en una hoja inferior que subes con el dedo o el S Pen (cerrada, media altura o casi completa).
-            - Tablet en vertical: barras más delgadas, herramientas y opciones flotan dentro del espacio de trabajo y la barra de modos se desliza.
+            - Pizarra con lienzo sin bordes en UI / Web: notas, formas, conectores, dibujo a mano y exportar a PNG.
+            - Video: rotoscopía. Dibuja el contorno de una figura en unos cuantos fotogramas y la máscara se mueve entre ellos.
+            - Foto: deformación de marioneta con chinchetas. Texto: deformar con malla libre.
+            - Texto enlazado: lo que no cabe en un cuadro sigue en otro, también en otra página.
+            - UI / Web y Motion: estados interactivos que cambian al hacer clic, al pasar el cursor o al terminar.
+            - Todo local y sin IA.
 
-            En Mac y Windows no cambia nada respecto a la 0.1.10. Los proyectos son compatibles entre la 0.1.10 y la 0.1.11.
+            Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
             Instaladores para Mac con chip Apple, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
           # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
@@ -210,3 +214,43 @@ jobs:
       - name: Subir al release
         if: steps.key.outputs.ok == 'true'
         run: gh release upload "$TAG" dist/android/estudio-creativo-android.apk dist/android/android-latest.json --repo "$RELEASES_REPO" --clobber
+
+  # Actualización del paquete de copia para agentes (ADR 0080): la descargan solas las instalaciones de Linux. Va aparte:
+  # si falla, Mac, Windows y la tablet se publican igual y los agentes se quedan con la versión que tenían.
+  # Linux: ≈ 5 min (unos US$0,03).
+  copia-agentes:
+    needs: release
+    if: >-
+      ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'failure')
+      && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      RELEASES_REPO: ${{ vars.RELEASES_REPO || github.repository }}
+      GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: El release ya existe y la etiqueta coincide
+        run: |
+          v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión $v de tauri.conf.json"; exit 1; }
+          gh release view "$TAG" --repo "$RELEASES_REPO" --json tagName
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: "apps/estudio-mcp -> target" }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @estudio/copia test
+      - run: node tools/copia/build.mjs --solo-actualizacion dist/copia
+      - name: Firmar con la llave del actualizador y comprobar con la clave fija
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "::warning::Sin llave del actualizador: no se publica el paquete de agentes."; exit 0; fi
+          pnpm --filter @estudio/desktop exec tauri signer sign "$PWD/dist/copia/estudio-copia-latest.json" > /dev/null
+          node tools/copia/verificar.mjs dist/copia/estudio-copia-latest.json
+          gh release upload "$TAG" dist/copia/estudio-copia-linux-*.tar.gz dist/copia/estudio-copia-latest.json.sig dist/copia/estudio-copia-latest.json --repo "$RELEASES_REPO" --clobber

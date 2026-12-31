@@ -1,5 +1,6 @@
+import { cpuBlur } from "../motion/motionRender";
 import { setFont } from "../canvasFont";
-import { patchStyled } from "@estudio/document";
+import { rotoAt, patchStyled } from "@estudio/document";
 import { useTextPreview } from "../textPreview";
 import { isRich, layoutRuns, sliceRuns, type RunSegment, type TitleStyle } from "@estudio/document";
 import { measureRun, paintSegments, runFont, textBox, textRows } from "../render";
@@ -100,6 +101,30 @@ function keyed(src: CanvasImageSource, sw: number, sh: number, chroma: ClipChrom
   const c = scratchKey.getContext("2d", { willReadFrequently: true })!; c.clearRect(0, 0, w, h); c.drawImage(src, 0, 0, w, h);
   const img = c.getImageData(0, 0, w, h); applyChroma(img.data, chroma); c.putImageData(img, 0, 0);
   return scratchKey;
+}
+
+let rotoCanvas: HTMLCanvasElement | null = null, rotoMask: HTMLCanvasElement | null = null;
+
+/** Recorta el fotograma con la máscara de rotoscopía (borde suave sin depender de `ctx.filter`, que falta en algunos visores). */
+function rotoscoped(src: CanvasImageSource, sw: number, sh: number, clip: VClip, sourceTime: number, maxW: number, ghost: boolean): HTMLCanvasElement {
+  const roto = clip.roto!;
+  const k = Math.min(1, maxW / Math.max(sw, sh)); const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  const mk = Math.min(1, 640 / Math.max(w, h)); const mw = Math.max(1, Math.round(w * mk)), mh = Math.max(1, Math.round(h * mk));
+  rotoCanvas ??= createCanvas(w, h); rotoMask ??= createCanvas(mw, mh);
+  if (rotoCanvas.width !== w || rotoCanvas.height !== h) { rotoCanvas.width = w; rotoCanvas.height = h; }
+  if (rotoMask.width !== mw || rotoMask.height !== mh) { rotoMask.width = mw; rotoMask.height = mh; }
+  const m = rotoMask.getContext("2d", { willReadFrequently: true })!;
+  m.clearRect(0, 0, mw, mh); m.beginPath();
+  const p = rotoAt(roto, sourceTime, clip.tracker);
+  for (let i = 0; i < p.length; i += 2) m[i ? "lineTo" : "moveTo"](p[i] * mw, p[i + 1] * mh);
+  m.closePath(); m.fillStyle = "#000"; m.fill();
+  if (roto.feather > 0) cpuBlur(rotoMask, roto.feather * mw);
+  const c = rotoCanvas.getContext("2d")!;
+  c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.clearRect(0, 0, w, h); c.drawImage(src, 0, 0, w, h);
+  c.globalCompositeOperation = roto.invert ? "destination-out" : "destination-in"; c.drawImage(rotoMask, 0, 0, w, h);
+  if (ghost) { c.globalCompositeOperation = "destination-over"; c.globalAlpha = 0.35; c.drawImage(src, 0, 0, w, h); c.globalAlpha = 1; }
+  c.globalCompositeOperation = "source-over";
+  return rotoCanvas;
 }
 
 const titleFont = (t: NonNullable<VClip["title"]>) => `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
@@ -214,7 +239,11 @@ function nestedCanvas(w: number, h: number, depth: number): HTMLCanvasElement {
   return c;
 }
 
-export interface DrawSource { video(clip: VClip): HTMLVideoElement | null; image(mediaId: string, t?: number): HTMLImageElement | HTMLCanvasElement | null }
+export interface DrawSource {
+  video(clip: VClip): HTMLVideoElement | null; image(mediaId: string, t?: number): HTMLImageElement | HTMLCanvasElement | null;
+  /** Clip cuya máscara se está editando: fuera de ella se ve atenuado en vez de desaparecer. */
+  ghostRoto?: string | null;
+}
 
 /** Dibuja el fotograma del proyecto en `t`. `projW` es el ancho del proyecto: los px de los clips se escalan a la salida. */
 export function drawFrame(ctx: CanvasRenderingContext2D, project: VideoProject, projW: number, t: number, src: DrawSource, items = frameAt(project, t)) {
@@ -253,6 +282,7 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
     }
   }
   if (c.kind !== "title" && source && c.chroma) { const d = keyed(source, sw, sh, c.chroma, Math.max(W, H) * 1.25); source = d; sw = d.width; sh = d.height; }
+  if (c.kind !== "title" && source && c.roto) { const d = rotoscoped(source, sw, sh, c, it.sourceTime, Math.max(W, H) * 1.25, src.ghostRoto === c.id); source = d; sw = d.width; sh = d.height; }
   ctx.save();
   if (c.blend) ctx.globalCompositeOperation = c.blend as GlobalCompositeOperation;
   const tr = it.transition; const p = tr?.progress ?? 1;
@@ -314,6 +344,9 @@ export class Player {
 
   attach(canvas: HTMLCanvasElement | null) { this.canvas = canvas; this.ctx2d = canvas?.getContext("2d") ?? null; }
   duration() { return projectDuration(this.host.project()); }
+
+  /** Muestra atenuado lo que la máscara del clip dejaría fuera, mientras se edita. */
+  ghostRoto(id: string | null) { this.drawSrc.ghostRoto = id; this.refresh(); }
 
   /** Dibuja el estado actual sin mover el cabezal (p. ej. tras editar). */
   refresh() { void this.seek(this.time); }

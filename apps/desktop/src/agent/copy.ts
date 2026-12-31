@@ -3,6 +3,7 @@
  * la propuesta. Es una página sin interfaz que maneja `tools/copia`; nunca escribe sobre el archivo que abre.
  */
 import "@fontsource-variable/inter";
+import { detectCopyEngine } from "../video/subtitles/engine";
 import "@fontsource-variable/inter/wght-italic.css";
 import { CommandSession, PROTOCOL_VERSION, readProject, signerId, summarizeProject, writeProposal, type Command, type Segment } from "@estudio/commands";
 import { bytesToBase64, createDocument, openProject, uid, type StudioDocument } from "@estudio/document";
@@ -84,6 +85,7 @@ const api = {
       session = { base: blank, work: blank, log: [], ran: true };
     }
     const state = state_();
+    await detectCopyEngine();
     if (useApp.getState().doc !== state.work) await useApp.getState().openDocument(state.work);
     const result = await runAction(action, params, { id: "copia", name: "Agente" }, file);
     state.work = useApp.getState().doc!;

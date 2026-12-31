@@ -102,7 +102,9 @@ Sin `layerId` se usa la capa activa. Los puntos van en coordenadas del documento
 {"action":"revelado.seleccionar","params":{"layerId":"ID","subject":"sky"}}
 ```
 
-`video.subtitulos` solo funciona en la app; en la copia importa un `.srt` con `archivo.importar`. Para importar, el
+`video.subtitulos` escucha el montaje con el mismo motor de la app. La primera vez descarga el modelo de voz
+(`base`, 57 MB, o `small`, 181 MB) desde huggingface.co; el audio no sale del equipo. Si no hay red, pon el archivo del
+modelo en la carpeta `modelos` de la instalación (el aviso dice cuál) o importa un `.srt` con `archivo.importar`. Para importar, el
 archivo tiene que estar en la carpeta de copias (imagen, SVG, EPS, video, audio, `.srt`, fuente `.ttf`/`.otf`, `.icc`,
 `.xmp`, RAW o PSD).
 
@@ -115,4 +117,4 @@ archivo tiene que estar en la carpeta de copias (imagen, SVG, EPS, video, audio,
 
 ## Lo que no se puede
 
-Subtítulos automáticos en la copia; grabar voz; publicar, enviar, gastar, cambiar cuentas e IA externa o de pago.
+Grabar voz; publicar, enviar, gastar, cambiar cuentas e IA externa o de pago.

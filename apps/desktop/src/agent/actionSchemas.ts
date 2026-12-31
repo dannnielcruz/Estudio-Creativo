@@ -74,7 +74,7 @@ export const SCHEMAS = {
   "video.quitar-silencios": obj({ clipId: opt(id), threshold: opt(n(-90, 0)), minSilence: opt(n(0.1, 30)), pad: opt(n(0, 5)), shiftOthers: opt(z.boolean()) }),
   "video.vertical-auto": none,
   "video.recortar-persona": obj({ clipId: opt(id) }),
-  "video.subtitulos": obj({ language: opt(z.enum(["es", "en", "auto"])) }),
+  "video.subtitulos": obj({ language: opt(z.enum(["es", "en", "auto"])), model: opt(z.enum(["base", "small"])) }),
   "video.golpes": obj({ every: opt(n(1, 64)), clipIds: opt(list) }),
   "video.estabilizar": obj({ clipId: id }),
   "video.congelar": obj({ time: n(0, 1e6), seconds: opt(n(0.1, 60)), clipId: opt(id) }),

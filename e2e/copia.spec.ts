@@ -325,7 +325,8 @@ test("cada función para agentes hace lo suyo sobre la copia", async ({ browserN
   await bring("voz.wav", { space: "video" });
   await run("video.quitar-silencios", { clipId: (await clips())[0].id });
   await bring("textos.srt");
-  await says("video.subtitulos", {}, "necesitan la app instalada");
+  // Con el paquete armado hay motor de voz y el montaje son tonos: lo que dice depende de eso.
+  await says("video.subtitulos", {}, process.env.ESTUDIO_COPY_PACKAGE ? "No se oyó ninguna frase" : "motor de voz");
   await bring("persona.webm", { space: "video", addToTimeline: false });
   const media = Object.values((await value("timeline", "media")) as Record<string, any>).find((m) => m.kind === "video");
   await run("video.anadir", { mediaId: media.id, at: 0 });

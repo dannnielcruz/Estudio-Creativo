@@ -518,18 +518,20 @@ export const ACTIONS: Record<string, Action> = {
     },
   },
   "video.subtitulos": {
-    about: "Escucha el montaje y escribe los subtítulos con el modelo local ya descargado. Solo en la app en vivo.",
-    params: "language?: es|en|auto",
+    about: "Escucha el montaje y escribe los subtítulos con el modelo local ya descargado. En la copia, el modelo se descarga la primera vez.",
+    params: "language?: es|en|auto; model? base|small",
     async run(p) {
       const { engineAvailable, listModels } = await import("../video/subtitles/engine");
-      if (!engineAvailable()) fail("Los subtítulos automáticos necesitan la app instalada: en la copia impórtalos desde un archivo .srt.");
+      if (!engineAvailable()) fail("Aquí no está el motor de voz: importa los subtítulos desde un archivo .srt.");
       const { transcribe, useSubs } = await import("../video/subtitles/subtitleStore");
       const s = useSubs.getState();
-      // El agente no descarga modelos: usa el que la persona ya tenga.
-      if (!(await listModels()).some((m) => m.id === s.model && m.downloaded)) fail("La persona aún no ha descargado el modelo de voz: que lo haga en Video › Subtítulos.");
+      // En la app el agente no descarga modelos: usa uno que la persona ya tenga.
+      const model = p.model === undefined ? s.model : pick(p, "model", ["base", "small"] as const);
+      if (!(await listModels()).some((m) => m.id === model && m.downloaded)) fail("La persona aún no ha descargado ese modelo de voz: que lo haga en Video › Subtítulos.");
       app().switchWorkspace("video");
-      s.set({ language: pick(p, "language", ["es", "en", "auto"], "auto") as typeof s.language });
-      await transcribe();
+      const before = s.model;
+      s.set({ language: pick(p, "language", ["es", "en", "auto"], "auto") as typeof s.language, model });
+      try { await transcribe(); } finally { useSubs.getState().set({ model: before }); }
       const error = useSubs.getState().error;
       if (error) fail(error);
     },

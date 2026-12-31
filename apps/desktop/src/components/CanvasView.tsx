@@ -15,7 +15,7 @@ import {
 import { useMods } from "../touch/modifiers";
 import { useApp, selectedLayerIds, type Rect } from "../store";
 import { duplicateLayers } from "../commands/layerCommands";
-import { expandGroups, addGuide, cmykLabel, moveGuide, removeGuide, rgbToCmyk, guideTargets, snapGuidePos } from "@estudio/document";
+import { expandGroups, addGuide, cmykLabel, inkCmyk, moveGuide, removeGuide, rgbToCmyk, guideTargets, snapGuidePos } from "@estudio/document";
 import { Rulers, GuideLines } from "./Rulers";
 import { snapDoc } from "../guideStore";
 import { MeasureOverlay } from "./MeasureOverlay";
@@ -1027,7 +1027,11 @@ export function CanvasView() {
 function cmykAt(c: HTMLCanvasElement | null, x: number, y: number): string {
   if (!c || x < 0 || y < 0 || x >= c.width || y >= c.height) return "";
   const [r, g, b, a] = c.getContext("2d")!.getImageData(x, y, 1, 1).data;
-  return a < 8 ? "" : cmykLabel(iccReady() ? iccPixelCmyk(r, g, b) : rgbToCmyk(r, g, b));
+  if (a < 8) return "";
+  // una tinta apuntada se lee con sus valores exactos
+  const ink = useApp.getState().doc?.print?.inks["#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")];
+  if (ink) return (ink.spot ? `${ink.spot} · ` : "") + cmykLabel(inkCmyk(ink));
+  return cmykLabel(iccReady() ? iccPixelCmyk(r, g, b) : rgbToCmyk(r, g, b));
 }
 
 const isTyping = (e: KeyboardEvent) => typing(e.target, e);

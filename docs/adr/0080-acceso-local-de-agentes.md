@@ -59,6 +59,19 @@ comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
   firmar como el agente; se corta quitando la clave en la app.
 - La relee quien la recibe: la app vuelve a validar firma, proyecto, comandos y conflictos.
 
+## Regla de la copia (31 dic 2026)
+
+Pedida por Dani: un agente que parte de un proyecto trabaja siempre en una copia, y en esa copia puede hacer lo que
+necesite, incluido borrar contenido y exportar.
+
+- **Paquete de copia.** `project_apply` cambia una copia en memoria, `project_save` la escribe como `.estudio` nuevo
+  con **otro id** (abrirlo en la app no pisa el proyecto de la biblioteca) y sin vínculos a archivos externos, y
+  `project_export` saca PNG o JPG. Todo archivo se crea sin sobrescribir. Sustituye la condición anterior de exportar
+  solo desde Mac, Windows o tablet; la paridad de píxeles sigue sin garantizarse. La propuesta queda como opción.
+- **Edición general.** `doc.set`, `doc.insert` y `doc.remove` llegan a cualquier dato del documento. Cada cambio pasa
+  por `validateDocument` y se rechaza si el formato descartaría o recortaría algo. No escribe imágenes, medios, voz,
+  rutas de archivos ni el id. Publicar, enviar, gastar y cambiar cuentas siguen sin existir.
+
 ## Falta
 
 - Video, PDF y TIFF no se exportan por aquí.

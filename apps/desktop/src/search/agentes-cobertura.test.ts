@@ -52,7 +52,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   archivos: {
     how: "entra o sale un archivo de un formato que el agente todavía no maneja",
-    ids: `archivo.abrir perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics presentacion.pdf`,
+    ids: `archivo.abrir foto.hdr foto.panorama foto.exportar-16 perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics presentacion.pdf`,
   },
   interfaz: {
     how: "no cambia el proyecto (vista, navegación, portapapeles, preferencias o historial de la persona)",

@@ -1,5 +1,6 @@
 import { APP_INTER, EMPTY_FILE_MESSAGE, mergeReview, newestInfo, onlyNotes, reviewNews } from "@estudio/document";
 import { getEntry, noteProject } from "./projects/catalog";
+import { registerDeep } from "./deepStore";
 import { create } from "zustand";
 import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
@@ -444,6 +445,7 @@ export const useApp = create<AppState>((set, get) => {
         const asset = newAsset(src, w, h, file.type || "image/png");
         const c = createCanvas(w, h); c.getContext("2d")!.drawImage(img, 0, 0);
         setBitmap(asset.id, c);
+        registerDeep(asset);
         // ajustar al lienzo si es más grande
         const s = Math.min(1, doc.width / w, doc.height / h);
         const lw = Math.round(w * s), lh = Math.round(h * s);

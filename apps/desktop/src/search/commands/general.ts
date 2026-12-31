@@ -1,5 +1,7 @@
 import { saveToLibrary, useLibrary } from "../../elementLibrary";
 import { useBatch } from "../../components/BatchDialog";
+import { useMerge } from "../../components/MergeDialog";
+import { openDeepExport } from "../../components/DeepExportDialog";
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
 import { useApp } from "../../store";
@@ -88,7 +90,10 @@ defineCommands([
   { id: "archivo.elementos", title: "Elementos listos para usar", hint: "Insignias, flechas, etiquetas, marcos y maquetas con tu marca", group: "Archivo", keywords: "elementos stickers formas flechas insignias sellos botones globos marcos adornos maquetas mockup clipart recursos canva", run: () => useLibrary.getState().show(true, "listos") },
   { id: "archivo.biblioteca", title: "Biblioteca de elementos…", hint: "Logos y adornos guardados para cualquier proyecto", group: "Archivo", keywords: "library biblioteca compartida entre proyectos recursos logos stickers elementos reutilizar guardados", run: () => useLibrary.getState().show(true) },
   { id: "capa.guardar-biblioteca", title: "Guardar capas en la biblioteca", hint: "Para usarlas en otros proyectos", group: "Capa", needsDoc: true, keywords: "library biblioteca guardar elemento reutilizar otro proyecto logo recurso", run: () => void saveToLibrary() },
-  { id: "exportar.lote", title: "Convertir fotos por lotes…", hint: "Redimensiona y cambia de formato varias a la vez", group: "Archivo", keywords: "batch lote varias fotos a la vez convertir redimensionar reducir peso jpg png webp carpeta masivo", run: () => useBatch.getState().show(true) },
+  { id: "foto.hdr", title: "Unir en HDR…", hint: "Funde varias exposiciones de la misma escena", group: "Archivo", keywords: "hdr alto rango dinamico exposiciones bracketing horquillado fusionar contraluz merge", run: () => useMerge.getState().show("hdr") },
+  { id: "foto.panorama", title: "Crear panorama…", hint: "Une varias fotos en una panorámica", group: "Archivo", keywords: "panorama panoramica unir coser fotos 360 gran angular stitch photomerge", run: () => useMerge.getState().show("pano") },
+  { id: "foto.exportar-16", title: "Exportar en 16 bits (TIFF o PNG)…", hint: "Foto RAW, HDR o panorama a máxima calidad y tamaño completo", group: "Archivo", keywords: "16 bits tiff png maxima calidad raw imprenta exportar tamaño completo", run: openDeepExport },
+  { id: "exportar.lote", title: "Exportar fotos por lotes…", hint: "Marca de agua, datos de cámara, tamaño, formato y nombre", group: "Archivo", keywords: "batch lote varias fotos a la vez convertir redimensionar reducir peso jpg png webp carpeta masivo marca de agua watermark exif metadatos camara ubicacion gps renombrar", run: () => useBatch.getState().show(true) },
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
   { id: "exportar.web", title: "Exportar para web (WebP, AVIF, calidad y escala)", hint: "WebP, AVIF, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },

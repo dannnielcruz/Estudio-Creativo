@@ -453,7 +453,7 @@ export const ACTIONS: Record<string, Action> = {
       if (/\.(dng|cr2|cr3|nef|arw|raf|orf|rw2|pef|srw)$/i.test(file.name)) {
         const { openRaw, useRaw } = await import("../rawImport");
         useRaw.setState({ fresh: p.asProject === true });
-        try { await openRaw(file, { wb: "camera", half: false, autoBright: true, lens: true }); } finally { useRaw.setState({ fresh: false }); }
+        try { await openRaw(file, { wb: "camera", half: false, autoBright: true, lens: true, deep: true }); } finally { useRaw.setState({ fresh: false }); }
         return;
       }
       if (p.space !== undefined) app().switchWorkspace(pick(p, "space", ["foto", "dibujo", "vector", "video", "ui", "motion"]));

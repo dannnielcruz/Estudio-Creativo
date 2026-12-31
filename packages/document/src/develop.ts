@@ -163,12 +163,12 @@ export function autoLevels(h: { l: Uint32Array; count: number }): Levels {
 }
 
 /** Sustituye en sitio cada color por el del degradado según su luz. */
-export function applyGradientMap(data: Uint8ClampedArray, map: { from: string; to: string }): void {
-  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export function applyGradientMap(data: Uint8ClampedArray | Uint16Array, map: { from: string; to: string }, max = 255, stride = 4): void {
+  const rgb = (h: string) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) * max) / 255);
   const a = rgb(map.from), b = rgb(map.to);
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0) continue;
-    const t = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+  for (let i = 0; i < data.length; i += stride) {
+    if (stride === 4 && data[i + 3] === 0) continue;
+    const t = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / max;
     data[i] = a[0] + (b[0] - a[0]) * t; data[i + 1] = a[1] + (b[1] - a[1]) * t; data[i + 2] = a[2] + (b[2] - a[2]) * t;
   }
 }
@@ -176,10 +176,10 @@ export function applyGradientMap(data: Uint8ClampedArray, map: { from: string; t
 export const hasColorOps = (a: Adjustments) => hasReplace(a) || hasSelective(a) || !!a.gradientMap;
 
 /** Pasos de color que se aplican al final, igual con o sin WebGL. */
-export function applyColorOps(data: Uint8ClampedArray, adj: Adjustments): void {
-  if (hasReplace(adj)) applyReplaceColor(data, adj.replaceColor!);
-  if (hasSelective(adj)) applySelective(data, adj.selective!);
-  if (adj.gradientMap) applyGradientMap(data, adj.gradientMap);
+export function applyColorOps(data: Uint8ClampedArray | Uint16Array, adj: Adjustments, max = 255, stride = 4): void {
+  if (hasReplace(adj)) applyReplaceColor(data, adj.replaceColor!, max, stride);
+  if (hasSelective(adj)) applySelective(data, adj.selective!, max, stride);
+  if (adj.gradientMap) applyGradientMap(data, adj.gradientMap, max, stride);
 }
 
 export const makeAdjustments = (p: Partial<Adjustments>): Adjustments => normalizeAdjustments({ ...defaultAdjustments(), ...p });
@@ -392,7 +392,9 @@ export const prepareDevelop = (adj: Adjustments): DevelopContext => ({
 });
 
 /** Procesa un píxel (0..1). u, v = posición normalizada (viñeta y grano). No incluye claridad, textura, nitidez ni reducción de ruido (usan vecinos). */
-export function developPixel(rgb: [number, number, number], ctx: DevelopContext, u = 0.5, v = 0.5): [number, number, number] {
+export function developPixel(rgb: [number, number, number], ctx: DevelopContext, u = 0.5, v = 0.5,
+  /** Detalle local (textura, nitidez, claridad): lo pone quien tiene los píxeles vecinos, en el mismo punto que el sombreador. */
+  detail?: (r: number, g: number, b: number) => [number, number, number]): [number, number, number] {
   const a = ctx.adj;
   const gain = Math.pow(2, a.exposure) * (a.lensVignette ? lensVignetteGain(a.lensVignette, u, v) : 1), tk = a.temperature / 100, nk = a.tint / 100;
   let r = srgbToLin(rgb[0]) * gain * (1 + 0.3 * tk), g = srgbToLin(rgb[1]) * gain * (1 - 0.2 * nk), b = srgbToLin(rgb[2]) * gain * (1 - 0.3 * tk);
@@ -434,6 +436,7 @@ export function developPixel(rgb: [number, number, number], ctx: DevelopContext,
   r = gray + (r - gray) * vf; g = gray + (g - gray) * vf; b = gray + (b - gray) * vf;
   const sf = 1 + a.saturation / 100, g2 = lum(r, g, b);
   r = clamp(g2 + (r - g2) * sf, 0, 1); g = clamp(g2 + (g - g2) * sf, 0, 1); b = clamp(g2 + (b - g2) * sf, 0, 1);
+  if (detail) { [r, g, b] = detail(r, g, b); r = clamp(r, 0, 1); g = clamp(g, 0, 1); b = clamp(b, 0, 1); }
   // graduación de color (sombras / luces)
   if (a.toneShadowSat || a.toneHighSat) {
     const Ls = clamp(lum(r, g, b), 0, 1);

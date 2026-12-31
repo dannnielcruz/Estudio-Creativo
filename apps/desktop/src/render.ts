@@ -4,6 +4,7 @@ import { activeWarp, textWarpFunction, warpedBox, warpMesh, brushSubpaths, repea
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer, type StyledText,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
+import { deepFor, onDeepLoaded, registerDeep } from "./deepStore";
 import { onOtFontLoaded, otFamily } from "./otFonts";
 import { perfApi, record } from "./perf";
 import { collect, getVersionBitmap, isVersion, setDecodedLookup, setOnRestored, setPinned } from "./raster";
@@ -38,6 +39,7 @@ export function setLayerOverride(layerId: string, o: LayerOverride | null) {
 }
 
 export const onBitmapLoaded = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+onDeepLoaded(() => listeners.forEach((f) => f()));
 // Una variante OpenType recién cargada también obliga a volver a dibujar.
 onOtFontLoaded(() => listeners.forEach((f) => f()));
 
@@ -102,6 +104,7 @@ async function decodeAsset(a: Asset) {
   const c = createCanvas(img.naturalWidth || a.width, img.naturalHeight || a.height);
   c.getContext("2d")!.drawImage(img, 0, 0);
   bitmaps.set(a.id, c);
+  registerDeep(a);
 }
 
 const measureCtx = createCanvas(1, 1).getContext("2d")!;
@@ -507,10 +510,12 @@ function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean):
   if ((!l.adjustments || isNeutral(l.adjustments)) && !hasLocal) return bmp;
   const adj = l.adjustments ?? defaultAdjustments();
   if (live) return developLayerInto(document.createElement("canvas"), bmp, adj, l.local, { fresh: true });
-  const key = `${l.assetId}|${adjustmentsKey(adj)}|${hasLocal ? JSON.stringify(l.local) : ""}`;
+  // Las fotos de 16 bits se revelan desde sus 16 bits y sin el tope de 4096 px.
+  const deep = deepFor(l.assetId);
+  const key = `${l.assetId}|${adjustmentsKey(adj)}|${hasLocal ? JSON.stringify(l.local) : ""}${deep ? "|16" : ""}`;
   let c = developed.get(key);
   if (c) { developed.delete(key); developed.set(key, c); return c; }
-  c = developLayerInto(document.createElement("canvas"), bmp, adj, l.local);
+  c = developLayerInto(document.createElement("canvas"), bmp, adj, l.local, deep ? { deep, maxSize: 8192 } : undefined);
   developed.set(key, c);
   while (developed.size > 8) developed.delete(developed.keys().next().value!);
   return c;

@@ -117,3 +117,14 @@ Usa `.sidepanel` (isla), `.optionsbar` (isla acoplada), `<Section>`, `.btn`/`.ic
 - **Sin líneas rectas** en Buscador, atajos (cada grupo es su propia ventana redondeada), pestañas de UI/Web (segmentado en píldora), cabecera de selección y separadores de barras. Las pistas de las líneas de tiempo conservan su rejilla: es contenido, no menú.
 - **Clic secundario** en los ocho modos: acciones de la selección; sin selección, Seleccionar o Vista.
 - **Inventario**: [inventario.md](inventario.md) dice dónde vive cada función.
+
+## Alto contraste y tamaño de la interfaz
+
+Los dos viven en **Apariencia**, en Preferencias y en el buscador, y son de cada equipo (no viajan en el `.estudio`).
+
+- **Alto contraste** (`contrast.css`, `data-contrast="high"`): mismos tokens con fondos lisos, texto al máximo, bordes
+  visibles, acentos más profundos y lo elegido con marco. Se activa solo si el sistema pide más contraste.
+  `tools/design/contrast.mjs` exige 7:1 en el texto. No cambia ninguna medida.
+- **Tamaño** (`uiScale.ts`): 90, 100, 115 o 130 %. En Mac y Windows es el zoom nativo de la vista web; en la tablet,
+  la etiqueta `viewport`. Cambia el ancho útil, así que la app se reacomoda sola. Escala **todo**, también la obra en
+  pantalla (el archivo no cambia). En una ventana chica se recorta para no bajar de 1000 × 620 (700 × 560 en tablet).

@@ -1,3 +1,4 @@
+import { exportUiRive } from "../rive/uiExport";
 import { cutOnBeats, setReelFormat, zoomClip } from "../video/reelActions";
 import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
@@ -116,6 +117,7 @@ function uiMenus(): MenuDef[] {
     { id: "proto", label: "Prototipo", icon: "play", items: [{ label: "Reproducir el prototipo", keys: "mod+enter", run: () => useUi.getState().setPlaying(true) }] },
     { id: "file", label: "Archivo", icon: "download", items: [
       { label: "Exportar marco como PNG", run: () => void U.exportSelectedFrame("png") }, { label: "Exportar marco como JPG", run: () => void U.exportSelectedFrame("jpg") }, { label: "Exportar marco como SVG", run: () => void U.exportSelectedFrame("svg") },
+      { label: "Exportar prototipo a Rive", run: () => void exportUiRive() },
     ] },
   ];
 }

@@ -259,3 +259,147 @@ Generado por `node tools/design/contrast.mjs` (falla en CI si un par requerido b
 | tema neon · ui (texto de acento)                     | --surface          | 12.67 | 4.5                         | ✅  |
 | tema neon · marca (texto de acento)                  | --surface          | 7.21  | 4.5                         | ✅  |
 | tema neon · contenido (texto de acento)              | --surface          | 5.01  | 4.5                         | ✅  |
+
+## Alto contraste, tema claro
+
+| Par                                        | Fondo         | Ratio | Mínimo |     |
+| ------------------------------------------ | ------------- | ----- | ------ | --- |
+| --text                                     | --bg          | 21.00 | 7      | ✅  |
+| --text-2                                   | --bg          | 18.88 | 7      | ✅  |
+| --muted                                    | --bg          | 15.91 | 7      | ✅  |
+| --border-strong                            | --bg          | 21.00 | 3      | ✅  |
+| --text                                     | --surface     | 21.00 | 7      | ✅  |
+| --text-2                                   | --surface     | 18.88 | 7      | ✅  |
+| --muted                                    | --surface     | 15.91 | 7      | ✅  |
+| --border-strong                            | --surface     | 21.00 | 3      | ✅  |
+| --text                                     | --surface2    | 18.26 | 7      | ✅  |
+| --text-2                                   | --surface2    | 16.42 | 7      | ✅  |
+| --muted                                    | --surface2    | 13.84 | 7      | ✅  |
+| --border-strong                            | --surface2    | 18.26 | 3      | ✅  |
+| --danger                                   | --surface     | 8.17  | 7      | ✅  |
+| clasico · foto (blanco sobre relleno)      | acento fuerte | 9.05  | 7      | ✅  |
+| clasico · foto (texto de acento)           | --surface     | 9.05  | 7      | ✅  |
+| clasico · dibujo (blanco sobre relleno)    | acento fuerte | 9.58  | 7      | ✅  |
+| clasico · dibujo (texto de acento)         | --surface     | 9.58  | 7      | ✅  |
+| clasico · vector (blanco sobre relleno)    | acento fuerte | 8.92  | 7      | ✅  |
+| clasico · vector (texto de acento)         | --surface     | 8.92  | 7      | ✅  |
+| clasico · revelado (blanco sobre relleno)  | acento fuerte | 9.00  | 7      | ✅  |
+| clasico · revelado (texto de acento)       | --surface     | 9.00  | 7      | ✅  |
+| clasico · video (blanco sobre relleno)     | acento fuerte | 9.01  | 7      | ✅  |
+| clasico · video (texto de acento)          | --surface     | 9.01  | 7      | ✅  |
+| clasico · motion (blanco sobre relleno)    | acento fuerte | 9.03  | 7      | ✅  |
+| clasico · motion (texto de acento)         | --surface     | 9.03  | 7      | ✅  |
+| clasico · ui (blanco sobre relleno)        | acento fuerte | 8.96  | 7      | ✅  |
+| clasico · ui (texto de acento)             | --surface     | 8.96  | 7      | ✅  |
+| clasico · marca (blanco sobre relleno)     | acento fuerte | 8.94  | 7      | ✅  |
+| clasico · marca (texto de acento)          | --surface     | 8.94  | 7      | ✅  |
+| clasico · contenido (blanco sobre relleno) | acento fuerte | 10.03 | 7      | ✅  |
+| clasico · contenido (texto de acento)      | --surface     | 10.03 | 7      | ✅  |
+| pastel · foto (blanco sobre relleno)       | acento fuerte | 8.97  | 7      | ✅  |
+| pastel · foto (texto de acento)            | --surface     | 8.97  | 7      | ✅  |
+| pastel · dibujo (blanco sobre relleno)     | acento fuerte | 9.22  | 7      | ✅  |
+| pastel · dibujo (texto de acento)          | --surface     | 9.22  | 7      | ✅  |
+| pastel · vector (blanco sobre relleno)     | acento fuerte | 8.71  | 7      | ✅  |
+| pastel · vector (texto de acento)          | --surface     | 8.71  | 7      | ✅  |
+| pastel · revelado (blanco sobre relleno)   | acento fuerte | 8.70  | 7      | ✅  |
+| pastel · revelado (texto de acento)        | --surface     | 8.70  | 7      | ✅  |
+| pastel · video (blanco sobre relleno)      | acento fuerte | 8.78  | 7      | ✅  |
+| pastel · video (texto de acento)           | --surface     | 8.78  | 7      | ✅  |
+| pastel · motion (blanco sobre relleno)     | acento fuerte | 8.79  | 7      | ✅  |
+| pastel · motion (texto de acento)          | --surface     | 8.79  | 7      | ✅  |
+| pastel · ui (blanco sobre relleno)         | acento fuerte | 8.68  | 7      | ✅  |
+| pastel · ui (texto de acento)              | --surface     | 8.68  | 7      | ✅  |
+| pastel · marca (blanco sobre relleno)      | acento fuerte | 8.96  | 7      | ✅  |
+| pastel · marca (texto de acento)           | --surface     | 8.96  | 7      | ✅  |
+| pastel · contenido (blanco sobre relleno)  | acento fuerte | 8.89  | 7      | ✅  |
+| pastel · contenido (texto de acento)       | --surface     | 8.89  | 7      | ✅  |
+| neon · foto (blanco sobre relleno)         | acento fuerte | 8.87  | 7      | ✅  |
+| neon · foto (texto de acento)              | --surface     | 8.87  | 7      | ✅  |
+| neon · dibujo (blanco sobre relleno)       | acento fuerte | 9.13  | 7      | ✅  |
+| neon · dibujo (texto de acento)            | --surface     | 9.13  | 7      | ✅  |
+| neon · vector (blanco sobre relleno)       | acento fuerte | 8.91  | 7      | ✅  |
+| neon · vector (texto de acento)            | --surface     | 8.91  | 7      | ✅  |
+| neon · revelado (blanco sobre relleno)     | acento fuerte | 8.85  | 7      | ✅  |
+| neon · revelado (texto de acento)          | --surface     | 8.85  | 7      | ✅  |
+| neon · video (blanco sobre relleno)        | acento fuerte | 8.91  | 7      | ✅  |
+| neon · video (texto de acento)             | --surface     | 8.91  | 7      | ✅  |
+| neon · motion (blanco sobre relleno)       | acento fuerte | 8.97  | 7      | ✅  |
+| neon · motion (texto de acento)            | --surface     | 8.97  | 7      | ✅  |
+| neon · ui (blanco sobre relleno)           | acento fuerte | 8.79  | 7      | ✅  |
+| neon · ui (texto de acento)                | --surface     | 8.79  | 7      | ✅  |
+| neon · marca (blanco sobre relleno)        | acento fuerte | 9.06  | 7      | ✅  |
+| neon · marca (texto de acento)             | --surface     | 9.06  | 7      | ✅  |
+| neon · contenido (blanco sobre relleno)    | acento fuerte | 9.14  | 7      | ✅  |
+| neon · contenido (texto de acento)         | --surface     | 9.14  | 7      | ✅  |
+
+## Alto contraste, tema oscuro
+
+| Par                                        | Fondo         | Ratio | Mínimo |     |
+| ------------------------------------------ | ------------- | ----- | ------ | --- |
+| --text                                     | --bg          | 21.00 | 7      | ✅  |
+| --text-2                                   | --bg          | 19.26 | 7      | ✅  |
+| --muted                                    | --bg          | 17.14 | 7      | ✅  |
+| --border-strong                            | --bg          | 21.00 | 3      | ✅  |
+| --text                                     | --surface     | 21.00 | 7      | ✅  |
+| --text-2                                   | --surface     | 19.26 | 7      | ✅  |
+| --muted                                    | --surface     | 17.14 | 7      | ✅  |
+| --border-strong                            | --surface     | 21.00 | 3      | ✅  |
+| --text                                     | --surface2    | 18.10 | 7      | ✅  |
+| --text-2                                   | --surface2    | 16.60 | 7      | ✅  |
+| --muted                                    | --surface2    | 14.77 | 7      | ✅  |
+| --border-strong                            | --surface2    | 18.10 | 3      | ✅  |
+| --danger                                   | --surface     | 12.03 | 7      | ✅  |
+| clasico · foto (blanco sobre relleno)      | acento fuerte | 9.05  | 7      | ✅  |
+| clasico · foto (texto de acento)           | --surface     | 12.46 | 7      | ✅  |
+| clasico · dibujo (blanco sobre relleno)    | acento fuerte | 9.58  | 7      | ✅  |
+| clasico · dibujo (texto de acento)         | --surface     | 12.85 | 7      | ✅  |
+| clasico · vector (blanco sobre relleno)    | acento fuerte | 8.92  | 7      | ✅  |
+| clasico · vector (texto de acento)         | --surface     | 14.31 | 7      | ✅  |
+| clasico · revelado (blanco sobre relleno)  | acento fuerte | 9.00  | 7      | ✅  |
+| clasico · revelado (texto de acento)       | --surface     | 13.16 | 7      | ✅  |
+| clasico · video (blanco sobre relleno)     | acento fuerte | 9.01  | 7      | ✅  |
+| clasico · video (texto de acento)          | --surface     | 12.25 | 7      | ✅  |
+| clasico · motion (blanco sobre relleno)    | acento fuerte | 9.03  | 7      | ✅  |
+| clasico · motion (texto de acento)         | --surface     | 12.12 | 7      | ✅  |
+| clasico · ui (blanco sobre relleno)        | acento fuerte | 8.96  | 7      | ✅  |
+| clasico · ui (texto de acento)             | --surface     | 13.70 | 7      | ✅  |
+| clasico · marca (blanco sobre relleno)     | acento fuerte | 8.94  | 7      | ✅  |
+| clasico · marca (texto de acento)          | --surface     | 13.01 | 7      | ✅  |
+| clasico · contenido (blanco sobre relleno) | acento fuerte | 10.03 | 7      | ✅  |
+| clasico · contenido (texto de acento)      | --surface     | 11.96 | 7      | ✅  |
+| pastel · foto (blanco sobre relleno)       | acento fuerte | 8.97  | 7      | ✅  |
+| pastel · foto (texto de acento)            | --surface     | 13.48 | 7      | ✅  |
+| pastel · dibujo (blanco sobre relleno)     | acento fuerte | 9.22  | 7      | ✅  |
+| pastel · dibujo (texto de acento)          | --surface     | 15.23 | 7      | ✅  |
+| pastel · vector (blanco sobre relleno)     | acento fuerte | 8.71  | 7      | ✅  |
+| pastel · vector (texto de acento)          | --surface     | 15.40 | 7      | ✅  |
+| pastel · revelado (blanco sobre relleno)   | acento fuerte | 8.70  | 7      | ✅  |
+| pastel · revelado (texto de acento)        | --surface     | 16.17 | 7      | ✅  |
+| pastel · video (blanco sobre relleno)      | acento fuerte | 8.78  | 7      | ✅  |
+| pastel · video (texto de acento)           | --surface     | 12.71 | 7      | ✅  |
+| pastel · motion (blanco sobre relleno)     | acento fuerte | 8.79  | 7      | ✅  |
+| pastel · motion (texto de acento)          | --surface     | 13.10 | 7      | ✅  |
+| pastel · ui (blanco sobre relleno)         | acento fuerte | 8.68  | 7      | ✅  |
+| pastel · ui (texto de acento)              | --surface     | 15.95 | 7      | ✅  |
+| pastel · marca (blanco sobre relleno)      | acento fuerte | 8.96  | 7      | ✅  |
+| pastel · marca (texto de acento)           | --surface     | 14.49 | 7      | ✅  |
+| pastel · contenido (blanco sobre relleno)  | acento fuerte | 8.89  | 7      | ✅  |
+| pastel · contenido (texto de acento)       | --surface     | 12.91 | 7      | ✅  |
+| neon · foto (blanco sobre relleno)         | acento fuerte | 8.87  | 7      | ✅  |
+| neon · foto (texto de acento)              | --surface     | 11.27 | 7      | ✅  |
+| neon · dibujo (blanco sobre relleno)       | acento fuerte | 9.13  | 7      | ✅  |
+| neon · dibujo (texto de acento)            | --surface     | 15.70 | 7      | ✅  |
+| neon · vector (blanco sobre relleno)       | acento fuerte | 8.91  | 7      | ✅  |
+| neon · vector (texto de acento)            | --surface     | 15.75 | 7      | ✅  |
+| neon · revelado (blanco sobre relleno)     | acento fuerte | 8.85  | 7      | ✅  |
+| neon · revelado (texto de acento)          | --surface     | 17.97 | 7      | ✅  |
+| neon · video (blanco sobre relleno)        | acento fuerte | 8.91  | 7      | ✅  |
+| neon · video (texto de acento)             | --surface     | 9.75  | 7      | ✅  |
+| neon · motion (blanco sobre relleno)       | acento fuerte | 8.97  | 7      | ✅  |
+| neon · motion (texto de acento)            | --surface     | 10.76 | 7      | ✅  |
+| neon · ui (blanco sobre relleno)           | acento fuerte | 8.79  | 7      | ✅  |
+| neon · ui (texto de acento)                | --surface     | 17.43 | 7      | ✅  |
+| neon · marca (blanco sobre relleno)        | acento fuerte | 9.06  | 7      | ✅  |
+| neon · marca (texto de acento)             | --surface     | 13.44 | 7      | ✅  |
+| neon · contenido (blanco sobre relleno)    | acento fuerte | 9.14  | 7      | ✅  |
+| neon · contenido (texto de acento)         | --surface     | 10.36 | 7      | ✅  |

@@ -1,3 +1,4 @@
+import { pixelRatio } from "../uiScale";
 import { useSidewaysWheel } from "../wheel";
 import { createSnapper, docTargets, snapDrag, visualBounds, type Snapper } from "../snapping";
 import { SnapOverlay } from "./SnapOverlay";
@@ -68,7 +69,7 @@ export function MotionCanvas() {
   }), []);
   useTouchNav(wrapRef, adapter);
   useTouchGestures(wrapRef, useMemo(() => ({ through: () => true, onLong: (x: number, y: number) => openCtxAt(x, y), onDouble: () => useMotion.getState().setZoom("fit") }), []));
-  const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  const dpr = typeof window !== "undefined" ? Math.min(2, pixelRatio()) : 1;
   const bs = Math.min(1, 2200 / Math.max(doc.width, doc.height), Math.max(0.15, zoom * dpr));
   const pw = Math.max(1, Math.round(doc.width * bs)), ph = Math.max(1, Math.round(doc.height * bs));
 

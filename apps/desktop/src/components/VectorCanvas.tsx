@@ -1,3 +1,4 @@
+import { pixelRatio } from "../uiScale";
 import { fitInset } from "../fitInset";
 import { viewDelta, viewPoint } from "../viewRotate";
 import { RotationChip } from "./RotationChip";
@@ -96,7 +97,7 @@ export function VectorCanvas() {
       raf.current = 0;
       const st = useApp.getState(); const c = canvas.current, vp = viewport.current;
       if (!c || !vp || !st.doc) return;
-      const dpr = window.devicePixelRatio || 1, w = vp.clientWidth, h = vp.clientHeight;
+      const dpr = pixelRatio(), w = vp.clientWidth, h = vp.clientHeight;
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
       const vw = st.wsUi[st.workspace].view; const ctx = c.getContext("2d")!;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);

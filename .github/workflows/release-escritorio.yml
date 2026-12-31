@@ -127,12 +127,33 @@ jobs:
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
             Novedades de esta versión:
-            - Pizarra con lienzo sin bordes en UI / Web: notas, formas, conectores, dibujo a mano y exportar a PNG.
-            - Video: rotoscopía. Dibuja el contorno de una figura en unos cuantos fotogramas y la máscara se mueve entre ellos.
-            - Foto: deformación de marioneta con chinchetas. Texto: deformar con malla libre.
+
+            Video
+            - Graba tu voz con el micrófono sin salir de Video.
+            - Quitar silencios: revisas los cortes propuestos antes de aplicarlos.
+            - Vertical automático: pasa a 9:16 siguiendo a la persona.
+            - Rotoscopía automática de personas (o a mano, dibujando el contorno en unos cuantos fotogramas).
+
+            Foto y Revelado
+            - Revelado selecciona el cielo o la persona de un toque e importa preajustes de Lightroom (.xmp).
+            - Exportar a PSD para quien usa Photoshop.
+            - Deformación de marioneta con chinchetas. Texto: deformar con malla libre.
+
+            Diseño, marca y publicación
+            - Presentaciones y manual de marca, con salida en PDF.
+            - CMYK para imprenta: tintas exactas, tintas planas, sangrado y marcas de corte.
+            - Publicar en redes desde la tablet (cada envío te pide confirmación).
+            - Pizarra con lienzo sin bordes en UI / Web, y estados interactivos en UI / Web y Motion.
+            - Exportar a Rive (.riv) desde Motion y UI / Web.
             - Texto enlazado: lo que no cabe en un cuadro sigue en otro, también en otra página.
-            - UI / Web y Motion: estados interactivos que cambian al hacer clic, al pasar el cursor o al terminar.
-            - Todo local y sin IA.
+
+            En toda la app
+            - Historial de versiones para volver a como estaba un proyecto antes.
+            - Tamaño de la interfaz (90 a 130 %) y alto contraste.
+            - Los agentes pueden usar las funciones de la app, siempre sobre una copia del proyecto.
+            - La selección y la rotoscopía automáticas corren en tu equipo: no suben fotos ni videos.
+
+            Límites: la rotoscopía y el vertical automáticos solo siguen personas; el CMYK y el PSD no se han probado en una imprenta ni en Photoshop; las presentaciones no tienen transiciones ni notas; el historial no pasa a otro equipo.
 
             Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).

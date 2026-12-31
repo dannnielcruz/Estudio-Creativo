@@ -10,6 +10,7 @@ import { PanelPin } from "../touch/PanelPin";
 import { ArtboardCanvas, fitBox, useBox } from "./artboardRender";
 import { currentDeck, exportDeckPdf, newPresentation, newSlide, openBrandManual, placeSlideImage, startPresenting } from "./deckActions";
 import { useContent } from "./contentStore";
+import { openDeckTemplates } from "./deckTemplateStore";
 
 /** Presentación elegida y lámina elegida (o la primera). */
 function useDeck(): { doc: StudioDocument; deck: Deck | null; slides: Artboard[]; slide: Artboard | null } | null {
@@ -32,6 +33,7 @@ export function DeckLeft() {
           </button>
         ))}
         <button className="btn ct-wide" data-testid="deck-new" onClick={newPresentation}><Icon name="plus" size={14} /> Nueva presentación</button>
+        <button className="btn ct-wide" data-testid="deck-templates" onClick={openDeckTemplates}><Icon name="library" size={14} /> Desde plantilla</button>
         <button className="btn ct-wide" data-testid="deck-manual" onClick={() => openBrandManual()}><Icon name="palette" size={14} /> {hasManual ? "Abrir el manual de marca" : "Crear manual de marca"}</button>
         {deck?.kind === "manual" && <>
           <button className="btn ct-wide" data-testid="deck-regenerate" onClick={() => openBrandManual(true)}>Volver a generar desde el kit</button>
@@ -59,7 +61,8 @@ export function DeckStage() {
           <Icon name="play" size={28} />
           <p>Crea una presentación desde cero o un manual de marca con tus logotipos, colores y tipografías.</p>
           <div className="btn-row">
-            <button className="btn primary" data-testid="deck-empty-new" onClick={newPresentation}>Nueva presentación</button>
+            <button className="btn primary" data-testid="deck-empty-templates" onClick={openDeckTemplates}>Elegir una plantilla</button>
+            <button className="btn" data-testid="deck-empty-new" onClick={newPresentation}>Nueva presentación</button>
             <button className="btn" data-testid="deck-empty-manual" onClick={() => openBrandManual()}>Crear manual de marca</button>
           </div>
         </div>

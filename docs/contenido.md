@@ -55,6 +55,12 @@ En Contenido → Crear → **Presentaciones y manual** (o «Manual de marca (PDF
 disposición, se editan sus textos e imagen a la derecha (o todo en «Editar en Vector»), se presentan a pantalla completa
 (flechas, espacio, toque o deslizamiento; Esc sale) y se exportan a PDF, una página por lámina.
 
+## Marcas guardadas, plantillas y elementos (ADR 0123–0125)
+
+- **Marcas guardadas** (Marca → «Kit de marca»): guardar, usar en otro proyecto, actualizar y pasar por archivo `.estudio-marca`.
+- **Plantillas de presentación** (Contenido → Presentaciones → «Desde plantilla») y **de video** (Video → Títulos).
+- **Elementos** (Biblioteca → «Listos para usar»; también en el buscador).
+
 ## Documento multipágina (ADR 0051)
 
 La pestaña **Documento** de Contenido arma textos largos y folletos con las mismas mesas y capas del proyecto:

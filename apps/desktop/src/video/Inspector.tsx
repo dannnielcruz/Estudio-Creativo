@@ -410,8 +410,18 @@ function TitleSection({ clip }: { clip: VClip }) {
       </div>
       <TypographyPanel value={t} sel={sel} caret={caret} onRuns={setRuns} box={false} basics onRange={(patch) => { endPatch("Editar título"); patchTitle(clip.id, { runs: styleRange(t, sel.start, sel.end, patch) }); }}
         onWhole={whole} />
-      <label className="opt-line"><span>Fondo</span>
-        <span className="row"><input type="checkbox" checked={!!t.background} onChange={(e) => patchTitle(clip.id, { background: e.target.checked ? "rgba(0,0,0,.55)" : null })} /> Caja detrás del texto</span></label>
+      {t.plate ? (<>
+        <div className="opt-line"><span>Color de la placa</span>
+          <ColorControl label="Color de la placa" value={/^#[0-9a-f]{6}$/i.test(t.background ?? "") ? t.background! : "#000000"} onChange={(c) => patchTitle(clip.id, { background: c }, true)} onCommit={() => endPatch("Editar título")} /></div>
+        <div className="grid2">
+          <label className="opt">Ancho <NumberInput aria-label="Ancho de la placa" min={1} max={20000} value={Math.round(t.plate.width)} onValue={(width) => patchTitle(clip.id, { plate: { ...t.plate!, width } })} /></label>
+          <label className="opt">Alto <NumberInput aria-label="Alto de la placa" min={1} max={20000} value={Math.round(t.plate.height)} onValue={(height) => patchTitle(clip.id, { plate: { ...t.plate!, height } })} /></label>
+          <label className="opt">Esquinas <NumberInput min={0} max={10000} value={Math.round(t.plate.radius ?? 0)} onValue={(radius) => patchTitle(clip.id, { plate: { ...t.plate!, radius } })} /></label>
+        </div>
+      </>) : (
+        <label className="opt-line"><span>Fondo</span>
+          <span className="row"><input type="checkbox" checked={!!t.background} onChange={(e) => patchTitle(clip.id, { background: e.target.checked ? "rgba(0,0,0,.55)" : null })} /> Caja detrás del texto</span></label>
+      )}
       <div className="vid-presetrow">
         <button className="chipbtn" onClick={() => patchClip(clip.id, { x: 0, y: 0 }, false, "Posición")}>Centro</button>
         <button className="chipbtn" onClick={() => patchClip(clip.id, { x: 0, y: -(useApp.getState().doc!.height * 0.32) }, false, "Posición")}>Arriba</button>

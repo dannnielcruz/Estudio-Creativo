@@ -129,7 +129,13 @@ function rotoscoped(src: CanvasImageSource, sw: number, sh: number, clip: VClip,
 
 const titleFont = (t: NonNullable<VClip["title"]>) => `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
 
+/** Caja del título: con placa, el texto se alinea dentro de ella (con un margen) y la caja es la de la placa. */
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
+  const m = textSize(ctx, clip); const p = clip.title!.plate;
+  return p ? { ...m, width: p.width, height: Math.max(p.height, m.height) } : m;
+}
+
+function textSize(ctx: CanvasRenderingContext2D, clip: VClip) {
   const t = clip.title!; setFont(ctx, titleFont(t));
   if (isRich(t)) {
     const box = textBox(t);
@@ -154,7 +160,7 @@ function wordPieces(t: TitleStyle, a: number, b: number) {
 
 /** Palabra por palabra: coloca cada palabra por separado para poder animarla (ADR 0065). */
 function drawCaption(ctx: CanvasRenderingContext2D, clip: VClip, local: number) {
-  const t = clip.title!; const cap = clip.caption!; const m = titleSize(ctx, clip);
+  const t = clip.title!; const cap = clip.caption!; const m = textSize(ctx, clip);
   const words = captionWords(clip); const on = activeWord(words, local);
   ctx.textBaseline = "middle"; ctx.textAlign = "center";
   if (cap.anim === "una") {
@@ -205,10 +211,18 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(10,8,14,.75)"; ctx.lineWidth = size * 0.12; ctx.strokeText(text, x, y); ctx.fillText(text, x, y);
 }
 
+function drawPlate(ctx: CanvasRenderingContext2D, t: TitleStyle) {
+  if (!t.plate || !t.background) return;
+  const { width: w, height: h, radius = 0 } = t.plate;
+  ctx.fillStyle = t.background; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(radius, w / 2, h / 2)); ctx.fill();
+}
+
 function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip, local: number, reveal: number) {
+  drawPlate(ctx, clip.title!);
   if (clip.caption) { setFont(ctx, titleFont(clip.title!)); drawCaption(ctx, clip, local); return; }
-  const t = clip.title!; const m = titleSize(ctx, clip);
-  if (t.background) { const pad = t.fontSize * 0.3; ctx.fillStyle = t.background; ctx.fillRect(-m.width / 2 - pad, -m.height / 2 - pad * 0.6, m.width + pad * 2, m.height + pad * 1.2); }
+  const t = clip.title!; const m = textSize(ctx, clip);
+  if (t.plate) m.width = Math.max(1, t.plate.width - Math.min(t.fontSize, t.plate.width * 0.1) * 2);
+  if (t.background && !t.plate) { const pad = t.fontSize * 0.3; ctx.fillStyle = t.background; ctx.fillRect(-m.width / 2 - pad, -m.height / 2 - pad * 0.6, m.width + pad * 2, m.height + pad * 1.2); }
   ctx.fillStyle = t.color; ctx.textBaseline = "middle"; ctx.textAlign = t.align;
   const x = t.align === "left" ? -m.width / 2 : t.align === "right" ? m.width / 2 : 0;
   let left = reveal >= 1 ? Infinity : Math.ceil(t.text.replace(/\n/g, "").length * reveal);

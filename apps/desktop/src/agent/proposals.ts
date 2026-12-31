@@ -3,7 +3,7 @@
  * navegador, sin red. La lista de firmantes es de este equipo: ningún proyecto puede añadirse a ella.
  */
 import { CommandSession, PROTOCOL_VERSION, proposalConflicts, readProposal, signerId, type Command, type EditCommand, type Pairing, type Proposal } from "@estudio/commands";
-import { base64ToBytes, bytesToBase64, type StudioDocument } from "@estudio/document";
+import { VIDEO_TEMPLATES, deckTemplateById, elementById, base64ToBytes, bytesToBase64, type StudioDocument } from "@estudio/document";
 
 const KEY = "estudio.agentes.firmas";
 
@@ -73,7 +73,12 @@ export function describeCommands(doc: StudioDocument, commands: Command[]): stri
     if (c.type === "comment.add") return `Comentar: «${c.text}»`;
     if (c.type === "comment.reply") return `Responder a un comentario: «${c.text}»`;
     if (c.type === "deck.manual") return "Crear el manual de marca con el kit del proyecto";
-    if (c.type === "deck.create") return `Crear la presentación «${c.name ?? "Presentación"}»`;
+    if (c.type === "deck.create") {
+      const tpl = c.template ? deckTemplateById(c.template) : undefined;
+      return tpl ? `Crear la presentación «${c.name ?? tpl.name}» desde la plantilla «${tpl.name}»` : `Crear la presentación «${c.name ?? "Presentación"}»`;
+    }
+    if (c.type === "element.insert") return `Insertar el elemento «${elementById(c.elementId)?.name ?? c.elementId}»`;
+    if (c.type === "video.addTemplate") return `Añadir la plantilla de video «${VIDEO_TEMPLATES.find((t) => t.id === c.template)!.name}» en el segundo ${c.at ?? 0}`;
     if (c.type === "deck.addSlide") return `Añadir una lámina${c.title ? ` «${c.title}»` : ""} a la presentación`;
     if (c.type === "layer.addText") {
       names.set(c.layerId, c.name ?? c.text);

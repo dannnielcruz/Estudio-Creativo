@@ -16,7 +16,9 @@ export const LOGO_VARIANTS: LogoVariant[] = ["principal", "monocromo", "icono"];
 /** El logotipo vive como `Asset` del documento (se guarda dentro del `.estudio`); aquí solo se referencia. */
 export interface BrandLogo { id: string; name: string; assetId: string; variant: LogoVariant }
 
-export interface BrandKit { name: string; colors: BrandColor[]; fonts: BrandFonts; logos: BrandLogo[] }
+/** De qué marca guardada salió el kit: `hash` es la versión que el proyecto aceptó; `ignored`, una nueva que prefirió no tomar. */
+export interface BrandSource { id: string; hash: string; ignored?: string }
+export interface BrandKit { name: string; colors: BrandColor[]; fonts: BrandFonts; logos: BrandLogo[]; source?: BrandSource }
 
 /** Pilas de fuentes seguras (no se incrustan archivos de fuente: ver límites en docs/contenido.md). */
 export const FONT_CHOICES: { label: string; value: string }[] = [
@@ -121,6 +123,9 @@ export function normalizeBrand(raw: any, assets: Record<string, Asset>): BrandKi
     .filter((l: any) => l && typeof l.assetId === "string" && assets[l.assetId])
     .map((l: any) => ({ id: str(l.id, 100, uid("logo")), name: str(l.name, 80, "Logotipo"), assetId: l.assetId, variant: LOGO_VARIANTS.includes(l.variant) ? l.variant : "principal" }));
   const font = (v: unknown, def: string) => (typeof v === "string" && v.length > 0 && v.length <= 200 && !/[;{}<>]/.test(v) ? v : def);
-  return { name: str(raw.name, 80, "Mi marca"), colors: colors.length ? colors : DEFAULT_BRAND.colors, logos,
+  const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 100;
+  const src = raw.source;
+  const source: BrandSource | undefined = src && id(src.id) && id(src.hash) ? { id: src.id, hash: src.hash, ...(id(src.ignored) ? { ignored: src.ignored } : {}) } : undefined;
+  return { name: str(raw.name, 80, "Mi marca"), colors: colors.length ? colors : DEFAULT_BRAND.colors, logos, ...(source ? { source } : {}),
     fonts: { heading: font(raw.fonts?.heading, DEFAULT_BRAND.fonts.heading), body: font(raw.fonts?.body, DEFAULT_BRAND.fonts.body) } };
 }

@@ -44,6 +44,8 @@ export const TRANSITION_TYPES: VTransitionType[] = ["dissolve", "wipe", "slide",
 /** Transición de entrada: el clip se solapa con el anterior de su pista durante `duration` segundos. */
 export interface VTransition { type: VTransitionType; duration: number }
 
+export interface TitlePlate { width: number; height: number; radius?: number }
+
 export interface TitleStyle extends Typography {
   underline?: boolean;
   /** Interlineado como múltiplo del tamaño (1.2 por defecto). */
@@ -60,6 +62,8 @@ export interface TitleStyle extends Typography {
   align: "left" | "center" | "right";
   /** fondo detrás del texto (null = sin fondo) */
   background: string | null;
+  /** Placa de tamaño fijo centrada en el clip: el fondo la llena y el texto se alinea dentro (ADR 0124). */
+  plate?: TitlePlate;
   /** Letras con estilo propio (índices sobre `text`). */
   runs?: import("./types").TextRun[];
 }
@@ -905,10 +909,11 @@ export function formatDuration(t: number): string {
 }
 
 function cleanTitle(t: TitleStyle): TitleStyle {
-  const { runs, underline, lineHeight, letterSpacing, ...plain } = t;
+  const { runs, underline, lineHeight, letterSpacing, plate, ...plain } = t;
   const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined;
   const lh = num(lineHeight, 0.5, 10), ls = num(letterSpacing, -200, 1000);
-  const rest: TitleStyle = { ...cleanTypography(plain), ...(underline === true ? { underline } : {}), ...(lh === undefined ? {} : { lineHeight: lh }), ...(ls === undefined ? {} : { letterSpacing: ls }) };
+  const pw = num(plate?.width, 1, 20000), ph = num(plate?.height, 1, 20000), pr = num(plate?.radius, 0, 10000);
+  const rest: TitleStyle = { ...cleanTypography(plain), ...(pw !== undefined && ph !== undefined ? { plate: { width: pw, height: ph, ...(pr ? { radius: pr } : {}) } } : {}), ...(underline === true ? { underline } : {}), ...(lh === undefined ? {} : { lineHeight: lh }), ...(ls === undefined ? {} : { letterSpacing: ls }) };
   const ok = sanitizeRuns(runs);
   return ok ? { ...rest, runs: ok } : rest;
 }

@@ -86,6 +86,8 @@ describe("archivo de propuesta", () => {
       "deck.manual",
       "deck.create",
       "deck.addSlide",
+      "element.insert",
+      "video.addTemplate",
       "doc.set",
       "doc.insert",
       "doc.remove",

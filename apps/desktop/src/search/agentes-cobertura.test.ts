@@ -43,8 +43,8 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
     ids: `herramienta.vector.builder herramienta.vector.livepaint vector.pintura-interactiva`,
   },
   comando: {
-    how: "la app maqueta el resultado: deck.manual, deck.create y deck.addSlide",
-    ids: `marca.manual`,
+    how: "la app maqueta el resultado: deck.manual, deck.create, deck.addSlide, element.insert y video.addTemplate",
+    ids: `marca.manual archivo.elementos presentacion.plantillas`,
   },
   comentar: {
     how: "el agente lee los comentarios y contesta con comment.add y comment.reply, firmado como agente; resolver y aprobar son de la persona",
@@ -64,7 +64,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   fueraDelProyecto: {
     how: "toca cuentas o bibliotecas de fuera del proyecto: fuera",
-    ids: `calendario.cuentas archivo.biblioteca capa.guardar-biblioteca ui.biblioteca`,
+    ids: `calendario.cuentas archivo.biblioteca capa.guardar-biblioteca ui.biblioteca marca.guardadas`,
   },
 };
 

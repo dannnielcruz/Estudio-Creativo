@@ -9,4 +9,6 @@ export * from "./icons";
 export * from "./zip";
 export * from "./book";
 export * from "./decks";
+export * from "./deckTemplates";
 export * from "./calendar";
+export * from "./brandLibrary";

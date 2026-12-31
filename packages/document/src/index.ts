@@ -48,6 +48,8 @@ export * from "./localadj";
 export * from "./segmask";
 export * from "./lrpreset";
 export * from "./video";
+export * from "./videoTemplates";
+export * from "./elements";
 export * from "./sequences";
 export * from "./timebase";
 export * from "./setup";

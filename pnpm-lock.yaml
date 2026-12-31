@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@mediapipe/tasks-vision@1.5.0':
+    hash: e22600d504dd7ef448d7e3a16ce4f27b6b39d6d58741b9035cf0a2ce4a881004
+    path: patches/@mediapipe__tasks-vision@1.5.0.patch
+
 importers:
 
   .:
@@ -41,6 +46,9 @@ importers:
       '@jsquash/webp':
         specifier: ^1.5.0
         version: 1.5.0
+      '@mediapipe/tasks-vision':
+        specifier: ^1.5.0
+        version: 1.5.0(patch_hash=e22600d504dd7ef448d7e3a16ce4f27b6b39d6d58741b9035cf0a2ce4a881004)
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
@@ -402,6 +410,9 @@ packages:
   '@ljharb/through@2.3.14':
     resolution: {integrity: sha512-ajBvlKpWucBB17FuQYUShqpqy8GRgYEpJW0vWJbUu1CV9lWyrDCapy0lScU8T8Z6qn49sSwJB3+M+evYIdGg+A==}
     engines: {node: '>= 0.4'}
+
+  '@mediapipe/tasks-vision@1.5.0':
+    resolution: {integrity: sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==}
 
   '@modelcontextprotocol/sdk@1.32.3':
     resolution: {integrity: sha512-S6tReHTa9RR8WYYnofFPnLG4nqKWAQV6Oso4565HRMaPf0UwwMnfjM1SM+7wwVWhnleXTxuf0C1C6CAqUjE90w==}
@@ -2601,6 +2612,8 @@ snapshots:
   '@ljharb/through@2.3.14':
     dependencies:
       call-bind: 1.0.9
+
+  '@mediapipe/tasks-vision@1.5.0(patch_hash=e22600d504dd7ef448d7e3a16ce4f27b6b39d6d58741b9035cf0a2ce4a881004)': {}
 
   '@modelcontextprotocol/sdk@1.32.3(zod@4.6.7)':
     dependencies:

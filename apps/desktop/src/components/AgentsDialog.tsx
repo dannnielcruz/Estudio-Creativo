@@ -44,6 +44,7 @@ export function AgentsDialog() {
   const [status, setStatus] = useState<AgentStatus | null>(null);
   const [name, setName] = useState("");
   const [canExport, setCanExport] = useState(false);
+  const [canImport, setCanImport] = useState(false);
   const [paired, setPaired] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,16 +101,20 @@ export function AgentsDialog() {
                       e.preventDefault();
                       void run(async () => {
                         const projectId = await openCopyFor(name.trim());
-                        setPaired(await agentInvoke<string>("agent_pair", { name, projectId, export: canExport }));
+                        setPaired(await agentInvoke<string>("agent_pair", { name, projectId, export: canExport, import: canImport }));
                         setName("");
                       });
                     }}>
                       <input aria-label="Nombre del agente" placeholder="Nombre del agente" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
                       <label className="agents-switch">
                         <input type="checkbox" data-testid="agents-export" checked={canExport} onChange={(e) => setCanExport(e.target.checked)} />
-                        <span>También guardar imágenes en una carpeta que elijas</span>
+                        <span>También exportar a una carpeta que elijas</span>
                       </label>
-                      <button className="btn primary" type="submit" disabled={busy || !name.trim()}>{isAgentCopy(projectId) ? "Permitir en" : "Crear copia de"} «{projectName}»{canExport ? " y elegir carpeta" : ""}</button>
+                      <label className="agents-switch">
+                        <input type="checkbox" data-testid="agents-import" checked={canImport} onChange={(e) => setCanImport(e.target.checked)} />
+                        <span>También traer archivos desde una carpeta que elijas</span>
+                      </label>
+                      <button className="btn primary" type="submit" disabled={busy || !name.trim()}>{isAgentCopy(projectId) ? "Permitir en" : "Crear copia de"} «{projectName}»{canExport || canImport ? " y elegir carpeta" : ""}</button>
                     </form>
                   ) : <p className="agents-note">Abre el proyecto que quieres compartir.</p>}
                 </section>
@@ -128,7 +133,7 @@ export function AgentsDialog() {
                   <ul className="agents-list">
                     {status.agents.map((a) => (
                       <li key={a.id} data-testid="agent-row">
-                        <span><b>{a.name}</b><small>{a.projectId === projectId ? "Este proyecto" : "Otro proyecto"} · {expired(a) ? "venció" : a.paused ? "en pausa" : `vence ${when(a.expiresAt)}`}{a.exportDir ? ` · exporta a ${a.exportDir}` : ""}</small></span>
+                        <span><b>{a.name}</b><small>{a.projectId === projectId ? "Este proyecto" : "Otro proyecto"} · {expired(a) ? "venció" : a.paused ? "en pausa" : `vence ${when(a.expiresAt)}`}{a.exportDir ? ` · exporta a ${a.exportDir}` : ""}{a.importDir ? ` · importa de ${a.importDir}` : ""}</small></span>
                         <button className="btn" disabled={busy} onClick={() => void run(() => agentInvoke("agent_pause", { id: a.id, paused: !a.paused }))}>{a.paused ? "Reanudar" : "Pausar"}</button>
                         <button className="btn danger" disabled={busy} onClick={() => { if (paired === a.id) setPaired(null); void run(() => agentInvoke("agent_revoke", { id: a.id })); }}>Revocar</button>
                       </li>

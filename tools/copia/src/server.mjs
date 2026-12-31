@@ -4,7 +4,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { link, readFile, rm, writeFile } from "node:fs/promises";
+import { link, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -19,6 +19,7 @@ const PAGE = resolve(process.env.ESTUDIO_COPY_PAGE || here("../dist/page"));
 const BRIDGE = process.env.ESTUDIO_MCP_BIN || here("../bin/estudio-mcp");
 const ORIGIN = "https://copia.invalid"; // https: la página necesita contexto seguro para firmar
 const MAX_PROJECT = 1100 * 1024 * 1024;
+const MAX_IMPORT = 100 * 1024 * 1024;
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -97,6 +98,7 @@ async function seed() {
 
 let session = null;
 let file = null;
+let importing = null;
 
 async function start() {
   if (session) return session;
@@ -112,6 +114,8 @@ async function start() {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
     if (url.pathname === "/project" && file) return route.fulfill({ body: await readFile(file), contentType: "application/zip" });
+    if (url.pathname === "/import" && importing)
+      return route.fulfill({ body: await readFile(importing), contentType: "application/octet-stream" });
     const path = join(PAGE, url.pathname === "/" ? "copy.html" : decodeURIComponent(url.pathname));
     if (!resolve(path).startsWith(PAGE + sep)) return route.abort();
     try {
@@ -244,12 +248,44 @@ server.registerTool(
   },
   tool(async ({ commands: list }) => text(await call("apply", withIds(list)))),
 );
+/** Un archivo de la carpeta para traer a la copia: nombre suelto y sin salir de ella. */
+function importable(name) {
+  if (typeof name !== "string" || basename(name) !== name || name.startsWith("."))
+    throw new Error("Da el nombre de un archivo de la carpeta, sin ruta.");
+  const real = realpathSync(join(FOLDER, name));
+  if (!real.startsWith(FOLDER + sep) || !statSync(real).isFile()) throw new Error("Ese archivo sale de la carpeta permitida.");
+  if (statSync(real).size > MAX_IMPORT) throw new Error("El archivo pasa de 100 MB.");
+  return real;
+}
+server.registerTool(
+  "project_run",
+  {
+    description:
+      "Ejecuta una función de la app sobre tu copia: seleccionar, filtros, pintar, retocar, vectores, video automático, importar o crear proyectos. Sin `action` devuelve el catálogo; `archivo.listar` enseña qué se puede importar.",
+    inputSchema: { action: z.string().max(60).optional(), params: z.record(z.string(), z.unknown()).optional() },
+  },
+  tool(async ({ action, params = {} }) => {
+    if (!action) return text({ actions: await call("catalog") });
+    if (action === "archivo.listar")
+      return text({
+        files: (await readdir(FOLDER, { withFileTypes: true }))
+          .filter((e) => e.isFile() && !e.name.startsWith("."))
+          .map((e) => e.name)
+          .slice(0, 500),
+      });
+    importing = action === "archivo.importar" ? importable(params.file) : null;
+    try {
+      return text(await call("run", action, params, importing ? params.file : undefined));
+    } finally {
+      importing = null;
+    }
+  }),
+);
 server.registerTool(
   "project_save",
   { description: "Guarda tu copia de trabajo como un .estudio nuevo en la carpeta. No sobrescribe ningún archivo." },
   tool(async () => {
     const { page } = await start();
-    if (!file) throw new Error("Primero abre una copia con project_open.");
     const download = page.waitForEvent("download", { timeout: 80_000 });
     download.catch(() => undefined);
     const rest = await call("save", "agente");
@@ -267,17 +303,24 @@ server.registerTool(
 server.registerTool(
   "project_export",
   {
-    description: "Exporta tu copia de trabajo como PNG o JPG nuevo en la carpeta. No sobrescribe ningún archivo.",
-    inputSchema: { format: z.enum(["png", "jpg"]).optional(), name: z.string().max(60).optional() },
+    description:
+      "Exporta tu copia como imagen (png, jpg, web, tiff), documento (pdf, svg, eps, psd), video, audio, gif o ZIP (html, carrusel, paginas) nuevo en la carpeta. No sobrescribe ningún archivo.",
+    inputSchema: {
+      format: z
+        .enum(["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive"])
+        .optional(),
+      name: z.string().max(60).optional(),
+    },
   },
   tool(async ({ format = "png", name }) => {
-    const { data, width, height, missingFonts, missingMedia } = await call("export", format);
+    const { data, width, height, extension, missingFonts, missingMedia, warnings } = await call("export", format);
     const bytes = Buffer.from(data, "base64");
-    const out = await newFile(name ?? openName(), format, (to) => writeFile(to, bytes, { flag: "wx" }));
+    const out = await newFile(name ?? openName(), extension, (to) => writeFile(to, bytes, { flag: "wx" }));
     const avisos = [
       "Dibujada en la máquina del agente: letras, efectos y colores pueden variar un poco respecto a la app.",
       missingFonts.length && `Faltan fuentes (${missingFonts.join(", ")}): ese texto se ve con otra letra.`,
       missingMedia && `Faltan ${missingMedia} archivos de medios en la copia: no aparecen.`,
+      ...(warnings ?? []),
     ].filter(Boolean);
     return text({ file: out, width, height, bytes: bytes.length, aviso: avisos.join(" ") });
   }),

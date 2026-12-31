@@ -18,6 +18,7 @@
     "@fontsource/inter": "^5.3.2",
     "@jsquash/avif": "^2.1.1",
     "@jsquash/webp": "^1.5.0",
+    "@mediapipe/tasks-vision": "^1.5.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
@@ -27,10 +28,12 @@
     "lcms-wasm": "^1.0.5",
     "libraw-wasm": "^1.6.0",
     "mediabunny": "^1.66.8",
+    "onnxruntime-web": "1.31.1",
     "opentype.js": "1.3.4",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

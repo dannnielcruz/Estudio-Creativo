@@ -6,7 +6,7 @@ import { androidApp, runningInTauri } from "../platform";
 
 export const agentsSupported = () => runningInTauri() && !androidApp();
 
-export interface AgentInfo { id: string; name: string; projectId: string; expiresAt: number; paused: boolean; exportDir: string | null }
+export interface AgentInfo { id: string; name: string; projectId: string; expiresAt: number; paused: boolean; exportDir: string | null; importDir: string | null }
 export interface AgentStatus { enabled: boolean; agents: AgentInfo[]; dir: string; bridge: string | null; log: string[] }
 
 export async function agentInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {

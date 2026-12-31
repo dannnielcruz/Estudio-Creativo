@@ -58,6 +58,20 @@ export function pdfText(s: string): string {
 }
 const xmlEsc = (s: string) => s.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
 
+/** Metadatos XMP; con `x4` declaran PDF/X-4. */
+export function pdfXmp(title: string, now: Date, x4: boolean): Uint8Array {
+  const iso = now.toISOString().replace(/\.\d+Z$/, "+00:00");
+  return enc.encode(`<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfxid="http://www.npes.org/pdfx/ns/id/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/">
+<dc:format>application/pdf</dc:format><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xmlEsc(title)}</rdf:li></rdf:Alt></dc:title>
+<xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate><xmp:MetadataDate>${iso}</xmp:MetadataDate><xmp:CreatorTool>Estudio Creativo</xmp:CreatorTool>
+<pdf:Producer>Estudio Creativo</pdf:Producer><pdf:Trapped>False</pdf:Trapped>${x4 ? "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>" : ""}
+<xmpMM:DocumentID>uuid:${hex(crypto.getRandomValues(new Uint8Array(16)))}</xmpMM:DocumentID>
+</rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>`);
+}
+
 export async function encodePdfCmyk(o: PdfCmykOptions): Promise<Uint8Array> {
   const dpi = o.dpi ?? 300;
   const bPx = Math.max(0, Math.min(Math.floor((Math.min(o.width, o.height) - 1) / 2), Math.round(o.bleedPx ?? 0)));
@@ -68,21 +82,13 @@ export async function encodePdfCmyk(o: PdfCmykOptions): Promise<Uint8Array> {
   const title = o.title || "Sin título", now = o.now ?? new Date();
   const p2 = (n: number) => String(n).padStart(2, "0");
   const d = `${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}`;
-  const pdfDate = `(D:${d}Z)`, iso = now.toISOString().replace(/\.\d+Z$/, "+00:00");
+  const pdfDate = `(D:${d}Z)`;
   const x = !!o.icc && o.icc.length > 0;
   const imgData = await o.deflate(o.cmyk.subarray(0, o.width * o.height * 4));
   const iccData = x ? await o.deflate(o.icc!) : null;
   const condition = o.profileName || "Perfil CMYK";
 
-  const xmp = enc.encode(`<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfxid="http://www.npes.org/pdfx/ns/id/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/">
-<dc:format>application/pdf</dc:format><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xmlEsc(title)}</rdf:li></rdf:Alt></dc:title>
-<xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate><xmp:MetadataDate>${iso}</xmp:MetadataDate><xmp:CreatorTool>Estudio Creativo</xmp:CreatorTool>
-<pdf:Producer>Estudio Creativo</pdf:Producer><pdf:Trapped>False</pdf:Trapped>${x ? "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>" : ""}
-<xmpMM:DocumentID>uuid:${hex(crypto.getRandomValues(new Uint8Array(16)))}</xmpMM:DocumentID>
-</rdf:Description></rdf:RDF></x:xmpmeta>
-<?xpacket end="w"?>`);
+  const xmp = pdfXmp(title, now, x);
 
   const parts: Uint8Array[] = []; const offsets: number[] = []; let pos = 0;
   const push = (b: Uint8Array | string) => { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); pos += u.length; };

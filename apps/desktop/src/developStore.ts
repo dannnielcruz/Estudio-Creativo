@@ -1,11 +1,11 @@
 import { create } from "zustand";
-import { ALL_GROUPS, makeUserPreset, type CatalogFilter, type SettingGroup, normalizeAdjustments, type Adjustments, type CurveChannel, type DevelopPreset } from "@estudio/document";
+import { ALL_GROUPS, makeUserPreset, type CatalogFilter, type SettingGroup, normalizeAdjustments, type Adjustments, type CurveChannel, type DevelopPreset, cleanKeys } from "@estudio/document";
 
 const KEY = "estudio.develop-presets";
 const load = (): DevelopPreset[] => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(raw) ? raw.filter((p) => p && typeof p.name === "string" && p.adjustments).map((p) => ({ id: String(p.id), name: p.name, adjustments: normalizeAdjustments(p.adjustments) })) : [];
+    return Array.isArray(raw) ? raw.filter((p) => p && typeof p.name === "string" && p.adjustments).map((p) => ({ id: String(p.id), name: p.name, adjustments: normalizeAdjustments(p.adjustments), ...cleanKeys(p.keys) })) : [];
   } catch { return []; }
 };
 const save = (p: DevelopPreset[]) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* sin espacio */ } };

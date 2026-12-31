@@ -1,4 +1,5 @@
 import { RotoSection } from "./Roto";
+import { SilenceSection, VerticalSection } from "./auto/AutoSections";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "../components/TypographyPanel";
 import { StyledTextarea } from "../components/StyledTextarea";
 import { FontSelect } from "../components/FontSelect";
@@ -519,6 +520,8 @@ export function Inspector() {
       )}
       {m && (m.kind === "video" || m.kind === "image") && <CompositeSection clip={clip} />}
       {clip.kind === "sequence" && <CompositeSection clip={clip} />}
+      {sound && m && <SilenceSection clip={clip} />}
+      {m && (m.kind === "video" || m.kind === "image") && <VerticalSection key={"vert-" + clip.id} clip={clip} />}
       {m && (m.kind === "video" || m.kind === "image") && <RotoSection clip={clip} />}
       {m && m.kind === "video" && <StabilizeSection clip={clip} />}
       {m && m.kind === "video" && <TrackSection key={"track-" + clip.id} clip={clip} />}

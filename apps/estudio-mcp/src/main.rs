@@ -32,7 +32,7 @@ impl Bridge {
     /// Una conexión por llamada: así revocar o reiniciar la app no deja nada colgado.
     async fn forward(&self, method: &str, params: Value) -> Value {
         let request = json!({ "agentId": self.agent_id, "secret": self.secret, "method": method, "params": params });
-        match tokio::time::timeout(Duration::from_secs(if method == "project.export" { 610 } else { 70 }), self.exchange(format!("{request}\n"))).await {
+        match tokio::time::timeout(Duration::from_secs(if method == "project.export" || method == "project.run" { 610 } else { 70 }), self.exchange(format!("{request}\n"))).await {
             Ok(Ok(reply)) => reply,
             _ => failure("not_available", "La app está cerrada o el acceso de agentes está apagado."),
         }
@@ -96,14 +96,30 @@ fn export_tool() -> Tool {
     let schema = json!({
         "type": "object",
         "properties": {
-            "format": { "type": "string", "enum": ["png", "jpg"], "description": "png (con transparencia) si se omite" },
+            "format": { "type": "string", "enum": ["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive"], "description": "png (con transparencia) si se omite; video saca MP4 o WebM; web es WebP; html, carrusel y paginas salen en un ZIP; rive exporta el prototipo de UI / Web (.riv)" },
             "name": { "type": "string", "maxLength": 80, "description": "Nombre del archivo, sin carpeta ni extensión" }
         },
         "additionalProperties": false
     });
     Tool::new(
         "project_export",
-        "Guarda la página abierta como imagen en la carpeta que la persona eligió. Requiere permiso de exportar. No pisa archivos.",
+        "Exporta tu copia (imagen, PDF, SVG o video) en la carpeta que la persona eligió. Requiere permiso de exportar. No pisa archivos.",
+        Arc::new(schema.as_object().cloned().unwrap_or_default()),
+    )
+}
+
+fn run_tool() -> Tool {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "action": { "type": "string", "description": "Función a ejecutar. Sin ella, devuelve el catálogo con sus parámetros." },
+            "params": { "type": "object" }
+        },
+        "additionalProperties": false
+    });
+    Tool::new(
+        "project_run",
+        "Ejecuta una función de la app sobre tu copia: seleccionar, filtros, pintar, retocar, vectores, video automático, importar o crear proyectos. La persona puede deshacerlo.",
         Arc::new(schema.as_object().cloned().unwrap_or_default()),
     )
 }
@@ -144,7 +160,7 @@ impl ServerHandler for Bridge {
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(vec![summary_tool(), preview_tool(), edit_tool(), export_tool()]))
+        Ok(ListToolsResult::with_all_items(vec![summary_tool(), preview_tool(), edit_tool(), run_tool(), export_tool()]))
     }
 
     async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
@@ -153,6 +169,7 @@ impl ServerHandler for Bridge {
             "project_preview" => "project.preview",
             "project_edit" => "project.edit",
             "project_export" => "project.export",
+            "project_run" => "project.run",
             _ => return Err(ErrorData::invalid_params("Esa herramienta no existe.", None)),
         };
         let mut reply = self.forward(method, request.arguments.map(Value::Object).unwrap_or_else(|| json!({}))).await;

@@ -427,6 +427,8 @@ export interface StudioDocument {
   symbols?: import("./symbols").SymbolDef[];
   /** Modo de color del documento. Ausente = RGB. `cmyk`: vista y exportación de imagen como saldrían impresas, colores nuevos dentro de gamut (ADR 0026). */
   colorMode?: "cmyk";
+  /** Tintas exactas y negro puro del documento CMYK (ADR 0107). Ausente = todo se convierte. */
+  print?: import("./inks").PrintData;
   /** Unidades, resolución, sangrado y audio del proyecto (ADR 0059). */
   setup?: DocSetup;
   createdAt: number;

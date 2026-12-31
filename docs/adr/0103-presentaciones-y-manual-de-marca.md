@@ -2,7 +2,7 @@
 
 ## Decisión
 
-- Una presentación es una lista ordenada de mesas de 1920×1080 (`content.decks`, .estudio v59). Las láminas son capas
+- Una presentación es una lista ordenada de mesas de 1920×1080 (`content.decks`, .estudio v57). Las láminas son capas
   comunes: se editan con Vector o Foto y salen en PDF con el mismo codificador que los documentos.
 - El manual de marca es una presentación más, maquetada desde el kit (logotipos, área y tamaño mínimo, fondos, usos
   incorrectos, colores con HEX/RGB/CMYK aproximado, contraste, tipografías y aplicaciones). Volver a generarlo es un

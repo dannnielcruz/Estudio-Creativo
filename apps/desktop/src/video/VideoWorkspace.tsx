@@ -11,6 +11,8 @@ import { Timeline } from "./Timeline";
 import { LeftPanel } from "./LeftPanel";
 import { Inspector } from "./Inspector";
 import { ExportDialog } from "./ExportDialog";
+import { AutoDialogs } from "./auto/AutoDialogs";
+import { autoVertical, openSilences } from "./auto/autoStore";
 import { Icon } from "../components/Icon";
 import {
   deleteSelected, toggleMarker, markRange, clearRange, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo, switchCamera } from "./videoStore";
@@ -84,6 +86,8 @@ export function VideoWorkspace() {
         <span className="vid-proj"><Icon name="film" size={16} /> {doc.width} × {doc.height} · {fpsLabel(v.fps)} fps</span>
         <span className="hint small kbd-hint">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <button className="btn sm" data-testid="reel-format" onClick={setReelFormat} title="Lienzo vertical 1080 × 1920 para reels"><Icon name="phone" size={14} /> Reel 9:16</button>
+        <button className="btn sm" data-testid="vertical-auto" disabled={!hasClips} onClick={() => void autoVertical()} title="Pasar a vertical 9:16 siguiendo a la persona"><Icon name="phone" size={14} /> Vertical automático</button>
+        <button className="btn sm" data-testid="silence-auto" disabled={!hasClips} onClick={() => void openSilences()} title="Buscar y cortar las pausas del clip elegido"><Icon name="scissors" size={14} /> Quitar silencios</button>
         <span className="grow" />
         <button className="btn sm" data-testid="record-voice" onClick={openRecorder} title="Grabar tu voz con el micrófono"><Icon name="mic" size={14} /> Grabar voz</button>
         <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
@@ -102,6 +106,7 @@ export function VideoWorkspace() {
         </aside>
       </div>
       {exportOpen && <ExportDialog />}
+      <AutoDialogs />
     </div>
   );
 }

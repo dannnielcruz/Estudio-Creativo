@@ -6,9 +6,11 @@ import { PROTOCOL_VERSION, readProject, summarizeProject, type Command, type Seg
 import { uid } from "@estudio/document";
 import { useApp } from "../store";
 import { agentInvoke, agentsSupported } from "./access";
-import { isAgentCopy } from "./copies";
+import { catalog, runAction } from "./actions";
+import { base64ToBytes } from "@estudio/document";
+import { isAgentCopy, rememberAgentProject } from "./copies";
 import { renderPreview } from "./preview";
-import { renderExport } from "./exporting";
+import { exportFormat, renderExport } from "./exporting";
 
 interface AgentParams {
   offset?: number;
@@ -17,6 +19,11 @@ interface AgentParams {
   format?: string;
   commands?: Command[];
   dryRun?: boolean;
+  action?: string;
+  params?: Record<string, unknown>;
+  /** Lo pone Rust al leer de la carpeta autorizada: nunca lo que mande el agente. */
+  fileName?: string;
+  fileData?: string;
   /** Lo pone Rust a partir del permiso: el agente no puede elegir con qué nombre queda en el historial. */
   agent?: { id: string; name: string };
 }
@@ -39,6 +46,19 @@ function edit(params: AgentParams, projectId: string) {
   return response;
 }
 
+/** Ejecuta una función de la app sobre la copia. Sin «action», devuelve el catálogo. */
+async function run(params: AgentParams) {
+  if (!params.action) return { actions: catalog() };
+  const author = { id: params.agent?.id ?? "agente", name: params.agent?.name ?? "Agente" };
+  const file = params.fileData !== undefined ? new File([base64ToBytes(params.fileData) as BlobPart], params.fileName ?? "archivo") : undefined;
+  const result = await runAction(params.action, params.params ?? {}, author, file);
+  if (result.newProjectId) {
+    rememberAgentProject(result.newProjectId);
+    await agentInvoke("agent_project", { id: result.newProjectId });
+  }
+  return result;
+}
+
 export async function answerAgentRequest(request: AgentRequest): Promise<unknown> {
   const { doc, screen, agentRevision } = useApp.getState();
   if (screen !== "editor" || !doc || doc.id !== request.projectId) throw new Error("El proyecto compartido no está abierto.");
@@ -50,7 +70,8 @@ export async function answerAgentRequest(request: AgentRequest): Promise<unknown
   }
   if (method === "project.preview") return renderPreview(doc, agentRevision() ?? 0, params.maxSize);
   if (method === "project.edit") return edit(params, doc.id);
-  if (method === "project.export") return renderExport(doc, params.format === "jpg" ? "jpg" : "png");
+  if (method === "project.run") return run(params);
+  if (method === "project.export") return renderExport(doc, exportFormat(params.format));
   throw new Error("Esta versión de la app no admite esa petición.");
 }
 

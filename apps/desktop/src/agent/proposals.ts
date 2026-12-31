@@ -41,7 +41,7 @@ const SECTIONS: Record<string, string> = {
   name: "nombre del proyecto", width: "ancho del lienzo", height: "alto del lienzo", background: "fondo", layers: "capas",
   artboards: "mesas", timeline: "línea de tiempo y animación", ui: "diseño de interfaz", brand: "kit de marca",
   content: "contenido", guides: "guías", board: "pizarra", groups: "grupos", channels: "selecciones guardadas",
-  charStyles: "estilos de texto", symbols: "símbolos", colorMode: "modo de color", setup: "ajustes del lienzo",
+  charStyles: "estilos de texto", symbols: "símbolos", colorMode: "modo de color", setup: "ajustes del lienzo", print: "tintas de imprenta",
 };
 
 const short = (value: unknown) => {

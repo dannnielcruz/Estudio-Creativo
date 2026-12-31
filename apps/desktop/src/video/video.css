@@ -241,3 +241,10 @@
 .vid-roto .vr-dot { fill: #fff; stroke: var(--accent); stroke-width: 2px; pointer-events: none; }
 .vid-roto .vr-dot.on { fill: var(--accent); }
 .vid-roto .vr-mid { fill: var(--accent); opacity: 0.55; }
+
+/* Cortes automáticos (ADR 0100) */
+.vid-dialog.wide { width: min(560px, 94vw); max-height: 90vh; overflow: auto; }
+.vid-strip { width: 100%; height: 64px; color: var(--text-2, #888); background: var(--surface2); border-radius: 6px; }
+.vid-cuts { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; }
+.vid-cuts li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 28px; }
+.vid-cuts label { display: flex; align-items: center; gap: 8px; }

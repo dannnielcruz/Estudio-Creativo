@@ -1,3 +1,5 @@
+import { addSubjectMask } from "../../segment/subjectLocal";
+import { importLightroomPresets } from "../../lrImport";
 import { exportUiRive } from "../../rive/uiExport";
 import { pickFiles } from "../../platform";
 import { chainOf, defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
@@ -7,6 +9,7 @@ import { openLevels } from "../../maskOps";
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
 import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importEpsFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
+import { autoRoto, autoVertical, openSilences } from "../../video/auto/autoStore";
 import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, markRange, clearRange, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { addGenerator } from "../../components/GeneratorSection";
@@ -73,9 +76,15 @@ defineCommands(<Command[]>[
   { id: "video.mezcla", title: "Modo de mezcla del clip", hint: "Multiplicar, trama, superponer…", ...vid, keywords: "blend mode multiply screen overlay mezcla capas superponer multiplicar transparencia doble exposicion", run: () => goSpace("video") },
   { id: "video.recorte-bordes", title: "Recortar bordes del clip", hint: "Quita franjas por lado", ...vid, keywords: "crop clip recortar bordes barras negras letterbox encuadre", run: () => goSpace("video") },
   { id: "video.rotoscopia", title: "Rotoscopía (máscara dibujada a mano)", hint: "Recorta una figura del video con fotogramas clave", ...vid, keywords: "roto rotoscoping rotobrush mascara recortar persona silueta fotogramas clave quitar fondo magic mask roto brush", run: () => goSpace("video") },
+  { id: "video.quitar-silencios", title: "Quitar silencios", hint: "Busca las pausas, las muestra y las corta", ...vid, keywords: "remove silence jump cut cortes automaticos pausas silencios recortar voz muletillas editar solo", run: () => { goSpace("video"); void openSilences(); } },
+  { id: "video.vertical-auto", title: "Vertical automático siguiendo a la persona", hint: "Pasa a 9:16 y encuadra al sujeto", ...vid, keywords: "auto reframe smart reframe reencuadre automatico vertical 9:16 seguir sujeto persona reels tiktok shorts historias", run: () => { goSpace("video"); void autoVertical(); } },
+  { id: "video.recortar-persona", title: "Rotoscopía automática de personas", hint: "Quita el fondo del video sin pantalla verde", ...vid, keywords: "auto rotoscoping rotobrush magic mask quitar fondo del video persona automatico silueta sin croma remove background video", run: () => { goSpace("video"); void autoRoto(); } },
   { id: "video.croma", title: "Croma (pantalla verde)", hint: "Quita un color de fondo del clip", ...vid, keywords: "chroma key green screen pantalla verde fondo azul keying quitar fondo video ultra key", run: () => goSpace("video") },
   { id: "motion.recortar-trazo", title: "Recortar trazo y oscilación", hint: "Trim paths y wiggle en Motion", space: "motion", group: "Espacio", keywords: "trim paths dibujar linea animada trazo que se dibuja wiggle temblor vibrar aleatorio", run: () => goSpace("motion") },
   { id: "revelado.ajustes-locales", title: "Ajustes locales (degradado, radial, pincel)", hint: "Corrige solo una zona de la foto", space: "revelado", group: "Espacio", keywords: "local adjustments graduated filter radial filter adjustment brush degradado graduado filtro radial pincel de ajuste oscurecer cielo aclarar cara solo una parte retoque selectivo dodge burn", run: () => goSpace("revelado") },
+  { id: "revelado.seleccionar-cielo", title: "Seleccionar el cielo automáticamente", hint: "En Revelado, sin enviar la foto a ningún sitio", space: "revelado", group: "Espacio", keywords: "select sky mascara de cielo automatica ia detectar cielo nubes azul", run: () => { goSpace("revelado"); void addSubjectMask("sky"); } },
+  { id: "revelado.seleccionar-persona", title: "Seleccionar la persona automáticamente", hint: "En Revelado, sin enviar la foto a ningún sitio", space: "revelado", group: "Espacio", keywords: "select person subject people mascara de persona automatica ia detectar gente retrato piel cara", run: () => { goSpace("revelado"); void addSubjectMask("person"); } },
+  { id: "revelado.importar-xmp", title: "Importar preajustes de Lightroom (.xmp)", hint: "Convierte y avisa lo que no se puede traducir", space: "revelado", group: "Archivo", keywords: "xmp preset preajuste lightroom camera raw importar convertir filtro comprado", run: () => { goSpace("revelado"); void importLightroomPresets(); } },
   { id: "revelado.local", title: "Neblina, textura, grano y ruido", hint: "Controles de Revelado", space: "revelado", group: "Espacio", keywords: "dehaze neblina bruma niebla texture textura grain grano noise reduction reducir ruido graduacion de color split toning sombras luces", run: () => goSpace("revelado") },
   { id: "vista.reglas-vector", title: "Mostrar u ocultar reglas y guías", hint: "Arrastra desde una regla para crear una guía; las formas se pegan a ella", space: "vector", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ R", keywords: "rulers guides reglas guias imán snap alinear lineas de guia medir cuadricula smart guides", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },
   { id: "vista.reglas-ui", title: "Mostrar u ocultar reglas y guías", hint: "Arrastra desde una regla para crear una guía; las formas se pegan a ella", space: "ui", needsDoc: true, group: "Vista", shortcut: "Ctrl/⌘ R", keywords: "rulers guides reglas guias imán snap alinear lineas de guia medir cuadricula smart guides", run: () => useApp.getState().setShowRulers(!useApp.getState().showRulers) },

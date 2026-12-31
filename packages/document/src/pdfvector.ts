@@ -7,6 +7,8 @@ import { isRich } from "./textruns";
  * Hecho a mano, sin dependencias; la compresión se inyecta. No es PDF/X.
  */
 import { hasFx } from "./layerfx";
+import { applyInks, inkFor } from "./inks";
+import { CROP_MARK, pdfText, pdfXmp } from "./pdfx";
 import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
 import { colorAlpha, gradientGeometry, hasStopAlpha, isGradient, isMesh, meshQuads, paintFallbackColor } from "./vector";
@@ -29,6 +31,19 @@ export interface PdfVectorOptions {
   textLayout?(layer: TextLayer): { lines: string[]; widths: number[]; lh: number; sp: number; width: number; baseline: number };
   title?: string;
   now?: Date;
+  /** Salida en CMYK para imprenta (ADR 0107). Sin esto, el PDF es RGB como siempre. */
+  cmyk?: PdfCmykVector;
+}
+export interface PdfCmykVector {
+  /** RGB (3 bytes por píxel) → CMYK (4 bytes, 255 = tinta completa), con el perfil o la aproximación. */
+  convert(rgb: Uint8Array): Uint8Array;
+  /** Perfil ICC CMYK: con él y con `print` el PDF sale como PDF/X-4. */
+  icc?: Uint8Array;
+  profileName?: string;
+  /** Página para imprenta: sangrado (px del documento), marcas de corte y, para rellenar el sangrado, el dibujo plano con el borde prolongado. */
+  print?: { bleedPx: number; marks: boolean; bleedImage?: { cmyk: Uint8Array; width: number; height: number } };
+  /** Todo lo que hay hasta esta capa (incluida) va en una sola imagen: capas de ajuste, recortes y grupos con mezcla. */
+  flatten?: { upTo: number; piece: RasterPiece };
 }
 export interface PdfVectorResult { bytes: Uint8Array; vectorLayers: number; rasterLayers: number; /** capas de texto como texto real */ textLayers?: number; notes: string[] }
 
@@ -48,6 +63,7 @@ export function rgbOf(c: string): [number, number, number] {
   return [parseInt(f.slice(0, 2), 16) / 255, parseInt(f.slice(2, 4), 16) / 255, parseInt(f.slice(4, 6), 16) / 255];
 }
 const rg = (c: string) => rgbOf(c).map(n).join(" ");
+const hex2 = (v: number) => Math.round(v).toString(16).padStart(2, "0");
 
 /** Operadores de PDF para dibujar los subtrazados (sin pintar). */
 export function pathOps(subs: Subpath[], dx = 0, dy = 0): string {
@@ -121,12 +137,54 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
   let vectorLayers = 0, rasterLayers = 0, textLayers = 0;
   const hex4 = (v: number) => v.toString(16).padStart(4, "0");
   const pageIds: number[] = [];
+  const cm = o.cmyk;
+  const note = (m: string) => { if (!notes.includes(m)) notes.push(m); };
+  // Color → componentes CMYK: la tinta apuntada si la hay; si no, la conversión.
+  const converted = new Map<string, number[]>();
+  const convertHex = (hex: string): number[] => {
+    let v = converted.get(hex);
+    if (!v) { v = Array.from(cm!.convert(Uint8Array.from(rgbOf(hex), (x) => Math.round(x * 255))), (x) => x / 255); converted.set(hex, v); }
+    return v;
+  };
+  const hexOf = (c: string) => "#" + rgbOf(c).map((v) => hex2(v * 255)).join("");
+  const comps = (c: string): string => {
+    if (!cm) return rg(c);
+    const ink = inkFor(doc0.print, hexOf(c));
+    return (ink ? [ink.c, ink.m, ink.y, ink.k].map((v) => v / 100) : convertHex(hexOf(c))).map(n).join(" ");
+  };
+  const spots = new Map<string, { name: string; id: number }>();
+  /** Operador de color de relleno o de borde. Las tintas planas van como `Separation` con su equivalente CMYK. */
+  const paintOp = (c: string, stroke: boolean): string => {
+    if (!cm) return `${rg(c)} ${stroke ? "RG" : "rg"}`;
+    const ink = inkFor(doc0.print, hexOf(c));
+    if (!ink?.spot) return `${comps(c)} ${stroke ? "K" : "k"}`;
+    let s = spots.get(ink.spot);
+    if (!s) {
+      const safe = Array.from(enc.encode(ink.spot), (b) => (b > 32 && b < 127 && !"#()<>[]{}/%".includes(String.fromCharCode(b)) ? String.fromCharCode(b) : `#${hex2(b)}`)).join("");
+      const id = add(`[/Separation /${safe} /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [${[ink.c, ink.m, ink.y, ink.k].map((v) => n(v / 100)).join(" ")}] /N 1 >>]`);
+      s = { name: `/CS${spots.size + 1}`, id }; spots.set(ink.spot, s);
+    }
+    return stroke ? `${s.name} CS 1 SCN` : `${s.name} cs 1 scn`;
+  };
+  /** Imagen con transparencia: datos de color (RGB o CMYK) y alfa aparte. `black`: es texto o forma rasterizada. */
+  const addImage = async (piece: RasterPiece, black: boolean): Promise<number> => {
+    const px = piece.pxW * piece.pxH; const rgb = new Uint8Array(px * 3), a = new Uint8Array(px);
+    for (let i = 0; i < px; i++) { rgb[i * 3] = piece.rgba[i * 4]; rgb[i * 3 + 1] = piece.rgba[i * 4 + 1]; rgb[i * 3 + 2] = piece.rgba[i * 4 + 2]; a[i] = piece.rgba[i * 4 + 3]; }
+    const color = cm ? applyInks(cm.convert(rgb), piece.rgba, doc0.print, { black, tolerance: black ? 2 : 0 }) : rgb;
+    if (cm && Object.values(doc0.print?.inks ?? {}).some((i) => i.spot)) note("En las imágenes, las tintas planas salen con su equivalente en cuatricromía.");
+    const maskId = add(`/Type /XObject /Subtype /Image /Width ${piece.pxW} /Height ${piece.pxH} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, await o.deflate(a));
+    return add(`/Type /XObject /Subtype /Image /Width ${piece.pxW} /Height ${piece.pxH} /ColorSpace /${cm ? "DeviceCMYK" : "DeviceRGB"} /BitsPerComponent 8 /SMask ${maskId} 0 R /Filter /FlateDecode`, await o.deflate(color));
+  };
 
   const buildPage = async (doc: StudioDocument, abId: string | undefined) => {
   const ab = abId ? doc.artboards.find((a) => a.id === abId) : undefined;
   const box = ab ?? { x: 0, y: 0, width: doc.width, height: doc.height };
-  const k = doc.setup?.dpi ? 72 / doc.setup.dpi : PT_PER_PX;
-  const PW = box.width * k, PH = box.height * k;
+  const print = cm?.print;
+  const k = doc.setup?.dpi ? 72 / doc.setup.dpi : print ? 72 / 300 : PT_PER_PX;
+  const TW = box.width * k, TH = box.height * k; // tamaño final
+  const bleed = print ? Math.max(0, print.bleedPx) * k : 0;
+  const S = print ? bleed + (print.marks ? CROP_MARK.gap + CROP_MARK.len + CROP_MARK.pad : 0) : 0; // margen de la página
+  const PW = TW + 2 * S, PH = TH + 2 * S;
   const gstates = new Map<string, string>(); const xobjects: string[] = []; const shadings: string[] = [];
   const gs = (opacity: number, blend: BlendMode): string | null => {
     if (opacity >= 1 && blend === "normal") return null;
@@ -135,8 +193,23 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     return gstates.get(key)!;
   };
   const fonts = new Map<TTFont, { name: string; id: number; used: Map<number, number> }>();
-  let c = `${n(k)} 0 0 ${n(-k)} ${n(-box.x * k)} ${n((box.y + box.height) * k)} cm\n`;
-  if (doc.background) c += `q ${rg(doc.background)} rg ${n(box.x)} ${n(box.y)} ${n(box.width)} ${n(box.height)} re f Q\n`;
+  let c = "";
+  const bPx = bleed / k;
+  if (print && bleed > 0) {
+    // Primero el borde prolongado, solo fuera del tamaño final; lo que de verdad sobresale se dibuja encima.
+    const img = print.bleedImage;
+    if (img) {
+      const id = add(`/Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Filter /FlateDecode`, await o.deflate(img.cmyk));
+      xobjects.push(`/Im${id} ${id} 0 R`);
+      c += `q ${n(S - bleed)} ${n(S - bleed)} ${n(TW + 2 * bleed)} ${n(TH + 2 * bleed)} re ${n(S)} ${n(S)} ${n(TW)} ${n(TH)} re W* n ${n(TW + 2 * bleed)} 0 0 ${n(TH + 2 * bleed)} ${n(S - bleed)} ${n(S - bleed)} cm /Im${id} Do Q\n`;
+    }
+  }
+  // recorte al sangrado (con marcas, el dibujo no puede invadirlas)
+  if (print) c += `q ${n(S - bleed)} ${n(S - bleed)} ${n(TW + 2 * bleed)} ${n(TH + 2 * bleed)} re W n\n`;
+  c += `${n(k)} 0 0 ${n(-k)} ${n(S - box.x * k)} ${n(S + (box.y + box.height) * k)} cm\n`;
+  // el fondo llega al sangrado solo si no hay borde prolongado (que ya lo incluye y no se debe tapar)
+  const grow = print?.bleedImage ? 0 : bPx;
+  if (doc.background) c += `q ${paintOp(doc.background, false)} ${n(box.x - grow)} ${n(box.y - grow)} ${n(box.width + 2 * grow)} ${n(box.height + 2 * grow)} re f Q\n`;
 
   const effective = (l: Layer): { visible: boolean; opacity: number } => {
     let opacity = l.opacity, visible = l.visible;
@@ -150,7 +223,8 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     const shading = (space: string, fn: string) => "cx" in geo
       ? add(`<< /ShadingType 3 /ColorSpace /${space} /Coords [${n(geo.cx)} ${n(geo.cy)} 0 ${n(geo.cx)} ${n(geo.cy)} ${n((geo as { r: number }).r)}] /Function ${fn} /Extend [true true] >>`)
       : add(`<< /ShadingType 2 /ColorSpace /${space} /Coords [${n(geo.x1)} ${n(geo.y1)} ${n(geo.x2)} ${n(geo.y2)}] /Function ${fn} /Extend [true true] >>`);
-    const id = shading("DeviceRGB", gradientFunction(g));
+    if (cm && g.stops.some((s) => inkFor(doc0.print, hexOf(colorAlpha(s.color).color))?.spot)) note("En los degradados, las tintas planas salen con su equivalente en cuatricromía.");
+    const id = shading(cm ? "DeviceCMYK" : "DeviceRGB", gradientFunction(g, (x) => comps(colorAlpha(x).color)));
     shadings.push(`/Sh${id} ${id} 0 R`);
     let mask = "";
     if (hasStopAlpha(g)) {
@@ -167,14 +241,22 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
   const paintMesh = (m: MeshPaint, subs: Subpath[], evenodd: boolean) => {
     const b = boundsOfSubs(subs);
     const quads = meshQuads(m).map(({ pts, rgba }) => {
-      const color = rg(`#${rgba.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`);
-      return `${color} rg ${color} RG ${pts.map((q, i) => `${n(b.x + q.x * b.width)} ${n(b.y + q.y * b.height)} ${i ? "l" : "m"}`).join(" ")} h B`;
+      const color = comps(`#${rgba.slice(0, 3).map(hex2).join("")}`);
+      return `${color} ${cm ? "k" : "rg"} ${color} ${cm ? "K" : "RG"} ${pts.map((q, i) => `${n(b.x + q.x * b.width)} ${n(b.y + q.y * b.height)} ${i ? "l" : "m"}`).join(" ")} h B`;
     }).join("\n");
     return `q ${pathOps(subs)}${evenodd ? "W*" : "W"} n 0.7 w\n${quads}\nQ\n`;
   };
   const solid = (p: Paint | null): string | null => (p == null ? null : typeof p !== "string" && p.type === "pattern" ? paintFallbackColor(p) : isMesh(p) ? paintFallbackColor(p) : isGradient(p) ? p.stops[Math.floor(p.stops.length / 2)]?.color ?? "#000000" : p);
 
-  for (const l of doc.layers) {
+  const flatDone = cm?.flatten;
+  if (flatDone) {
+    const piece = flatDone.piece; const id = await addImage(piece, false); rasterLayers++;
+    xobjects.push(`/Im${id} ${id} 0 R`);
+    c += `q ${n(piece.width)} 0 0 ${n(-piece.height)} ${n(piece.x)} ${n(piece.y + piece.height)} cm /Im${id} Do Q\n`;
+  }
+
+  for (const [index, l] of doc.layers.entries()) {
+    if (flatDone && index <= flatDone.upTo) continue;
     const { visible, opacity } = effective(l);
     if (!visible) continue;
     const g = gs(opacity, l.blendMode);
@@ -192,10 +274,10 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
       if (isGradient(v.fill)) c += paintShading(v.fill, v.subs, v.evenodd);
       if (isMesh(v.fill)) c += paintMesh(v.fill, v.subs, v.evenodd);
       const solidFill = isGradient(v.fill) || isMesh(v.fill) ? null : v.fill;
-      if (solidFill) c += `${rg(solidFill)} rg\n`;
+      if (solidFill) c += `${paintOp(solidFill, false)}\n`;
       if (hasStroke) {
         if (isGradient(v.stroke) || isMesh(v.stroke)) notes.push(`El borde con degradado de «${l.name}» sale con un color sólido.`);
-        c += `${rg(solid(v.stroke)!)} RG ${n(v.strokeWidth)} w ${{ butt: 0, round: 1, square: 2 }[v.cap]} J ${{ miter: 0, round: 1, bevel: 2 }[v.join]} j ${n(v.miter)} M ${v.dash.length ? `[${v.dash.map(n).join(" ")}] 0 d` : "[] 0 d"}\n`;
+        c += `${paintOp(solid(v.stroke)!, true)} ${n(v.strokeWidth)} w ${{ butt: 0, round: 1, square: 2 }[v.cap]} J ${{ miter: 0, round: 1, bevel: 2 }[v.join]} j ${n(v.miter)} M ${v.dash.length ? `[${v.dash.map(n).join(" ")}] 0 d` : "[] 0 d"}\n`;
       }
       const ops = pathOps(v.subs);
       if (solidFill && hasStroke) c += `${ops}${v.evenodd ? "B*" : "B"}\n`;
@@ -213,7 +295,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
         if (cps.every((line) => line.every((cp) => font.glyphFor(cp) > 0))) {
           let f = fonts.get(font);
           if (!f) { f = { name: `F${fonts.size + 1}`, id: next++, used: new Map() }; fonts.set(font, f); }
-          c += `q ${g ? `${g} gs ` : ""}${rg(l.color)} rg\n`;
+          c += `q ${g ? `${g} gs ` : ""}${paintOp(l.color, false)}\n`;
           if (l.rotation) {
             const ex = Math.max(1, ...lay.widths), cx = l.x + (lay.width || ex) / 2, cy = l.y + (lay.lh * lay.lines.length) / 2, a = (l.rotation * Math.PI) / 180;
             c += `1 0 0 1 ${n(cx)} ${n(cy)} cm ${n(Math.cos(a))} ${n(Math.sin(a))} ${n(-Math.sin(a))} ${n(Math.cos(a))} 0 0 cm 1 0 0 1 ${n(-cx)} ${n(-cy)} cm\n`;
@@ -235,10 +317,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     const piece = await o.rasterize(l);
     if (!piece || piece.pxW < 1 || piece.pxH < 1) continue;
     rasterLayers++;
-    const px = piece.pxW * piece.pxH; const rgb = new Uint8Array(px * 3), a = new Uint8Array(px);
-    for (let i = 0; i < px; i++) { rgb[i * 3] = piece.rgba[i * 4]; rgb[i * 3 + 1] = piece.rgba[i * 4 + 1]; rgb[i * 3 + 2] = piece.rgba[i * 4 + 2]; a[i] = piece.rgba[i * 4 + 3]; }
-    const maskId = add(`/Type /XObject /Subtype /Image /Width ${piece.pxW} /Height ${piece.pxH} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, await o.deflate(a));
-    const imgId = add(`/Type /XObject /Subtype /Image /Width ${piece.pxW} /Height ${piece.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${maskId} 0 R /Filter /FlateDecode`, await o.deflate(rgb));
+    const imgId = await addImage(piece, l.kind === "text" || l.kind === "shape" || l.kind === "path");
     xobjects.push(`/Im${imgId} ${imgId} 0 R`);
     c += `q ${g ? `${g} gs ` : ""}${n(piece.width)} 0 0 ${n(-piece.height)} ${n(piece.x)} ${n(piece.y + piece.height)} cm /Im${imgId} Do Q\n`;
   }
@@ -261,10 +340,22 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     objs.push({ id: f.id, dict: `<< /Type /Font /Subtype /Type0 /BaseFont /${bn} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tu} 0 R >>` });
     fontRes.push(`/${f.name} ${f.id} 0 R`);
   }
+  if (print) {
+    c += "Q\n";
+    if (print.marks) {
+      // marcas en negro de registro (todas las tintas), fuera del sangrado; en coordenadas de página
+      const off = bleed + CROP_MARK.gap, L = CROP_MARK.len, lines: string[] = [];
+      for (const [cx, sx] of [[S, -1], [S + TW, 1]] as const) for (const [cy, sy] of [[S, -1], [S + TH, 1]] as const) {
+        lines.push(`${n(cx + sx * off)} ${n(cy)} m ${n(cx + sx * (off + L))} ${n(cy)} l S`);
+        lines.push(`${n(cx)} ${n(cy + sy * off)} m ${n(cx)} ${n(cy + sy * (off + L))} l S`);
+      }
+      c += `q 1 1 1 1 K 0.25 w ${lines.join(" ")} Q\n`;
+    }
+  }
   const content = await o.deflate(enc.encode(c));
   const gsDict = [...gstates].map(([k, name]) => { const [op, bl] = k.split("|"); return `${name} << /Type /ExtGState /ca ${op} /CA ${op} /BM /${BM[bl as BlendMode]} >>`; }).join(" ");
   const contentId = add("/Filter /FlateDecode", content);
-  const pid = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}] /Resources << /ExtGState << ${[gsDict, ...softMasks].join(" ")} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents ${contentId} 0 R >>`);
+  const pid = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(PW)} ${n(PH)}]${print ? ` /TrimBox [${n(S)} ${n(S)} ${n(S + TW)} ${n(S + TH)}] /BleedBox [${n(S - bleed)} ${n(S - bleed)} ${n(S + TW + bleed)} ${n(S + TH + bleed)}]` : ""}${cm ? " /Group << /S /Transparency /CS /DeviceCMYK >>" : ""} /Resources << ${spots.size ? `/ColorSpace << ${[...spots.values()].map((s) => `${s.name} ${s.id} 0 R`).join(" ")} >> ` : ""}/ExtGState << ${[gsDict, ...softMasks].join(" ")} >> /XObject << ${xobjects.join(" ")} >> /Shading << ${shadings.join(" ")} >> /Font << ${fontRes.join(" ")} >> >> /Contents ${contentId} 0 R >>`);
   pageIds.push(pid);
   };
 
@@ -275,20 +366,31 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
   const p2 = (v: number) => String(v).padStart(2, "0");
   const date = `(D:${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}Z)`;
   const title = (o.title || doc.name || "Sin título").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
-  const infoId = add(`<< /Title (${title}) /Producer (Estudio Creativo) /Creator (Estudio Creativo) /CreationDate ${date} >>`);
+  // PDF/X-4: intención de salida con el perfil, metadatos XMP y Trapped. Sin perfil no se declara.
+  const x4 = !!cm?.print && !!cm.icc?.length;
+  let catalog = "<< /Type /Catalog /Pages 2 0 R >>";
+  if (x4) {
+    const iccId = add("/N 4 /Alternate /DeviceCMYK /Filter /FlateDecode", await o.deflate(cm!.icc!));
+    const cond = pdfText(cm!.profileName || "Perfil CMYK");
+    const intent = add(`<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier ${cond} /OutputCondition ${cond} /Info ${cond} /RegistryName (http://www.color.org) /DestOutputProfile ${iccId} 0 R >>`);
+    const meta = add("/Type /Metadata /Subtype /XML", pdfXmp(o.title || doc.name || "Sin título", now, true));
+    catalog = `<< /Type /Catalog /Pages 2 0 R /Metadata ${meta} 0 R /OutputIntents [${intent} 0 R] >>`;
+  }
+  const infoId = add(`<< /Title (${title}) /Producer (Estudio Creativo) /Creator (Estudio Creativo) /CreationDate ${date}${x4 ? ` /ModDate ${date} /Trapped /False /GTS_PDFXVersion (PDF/X-4)` : ""} >>`);
 
   const write = (id: number, dict: string, stream?: Uint8Array) => {
     offsets[id] = pos; push(`${id} 0 obj\n`);
     if (stream) { push(`<< ${dict} /Length ${stream.length} >>\nstream\n`); push(stream); push("\nendstream\nendobj\n"); } else push(`${dict}\nendobj\n`);
   };
-  push("%PDF-1.5\n%\xE2\xE3\xCF\xD3\n");
-  write(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  push(x4 ? "%PDF-1.6\n%\xE2\xE3\xCF\xD3\n" : "%PDF-1.5\n%\xE2\xE3\xCF\xD3\n");
+  write(1, catalog);
   write(2, `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`);
   for (const ob of objs) write(ob.id, ob.dict, ob.stream);
   const xref = pos, total = next;
   let t = `xref\n0 ${total}\n0000000000 65535 f \n`;
   for (let i = 1; i < total; i++) t += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-  t += `trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const fileId = x4 ? Array.from(crypto.getRandomValues(new Uint8Array(16)), hex2).join("") : "";
+  t += `trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoId} 0 R${x4 ? ` /ID [<${fileId}> <${fileId}>]` : ""} >>\nstartxref\n${xref}\n%%EOF\n`;
   push(t);
   const out = new Uint8Array(pos); let off = 0; for (const p of parts) { out.set(p, off); off += p.length; }
   return { bytes: out, vectorLayers, rasterLayers, textLayers, notes: [...new Set(notes)] };

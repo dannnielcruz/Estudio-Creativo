@@ -7,10 +7,12 @@ import { regionOf, regionToSubpaths } from "./boolean";
 type Ring = [number, number][];
 type Multi = Ring[][];
 
+// polygon-clipping 0.15 se rompe («segment … SweepLine tree») cuando dos vértices difieren solo en el ruido del coseno.
+const snap = (v: number) => Math.round(v * 1e6) / 1e6;
 const circle = (c: Pt, r: number, n = 28): Ring => {
   const k = Math.max(12, Math.min(48, Math.round(n + r / 4)));
   const ring: Ring = [];
-  for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2; ring.push([c.x + Math.cos(a) * r, c.y + Math.sin(a) * r]); }
+  for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2; ring.push([snap(c.x + Math.cos(a) * r), snap(c.y + Math.sin(a) * r)]); }
   ring.push(ring[0]);
   return ring;
 };

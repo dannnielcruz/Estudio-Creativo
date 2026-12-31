@@ -96,7 +96,7 @@ fn export_tool() -> Tool {
     let schema = json!({
         "type": "object",
         "properties": {
-            "format": { "type": "string", "enum": ["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive", "calendario", "paquete", "perfil"], "description": "png (con transparencia) si se omite; video saca MP4 o WebM; web es WebP; html, carrusel y paginas salen en un ZIP; rive exporta el prototipo de UI / Web (.riv); calendario (.ics), paquete (publicaciones con fecha) y perfil (cuadrícula) salen de Contenido" },
+            "format": { "type": "string", "enum": ["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive", "calendario", "paquete", "perfil", "react", "foto16"], "description": "png (con transparencia) si se omite; video saca MP4 o WebM; web es WebP; html, carrusel y paginas salen en un ZIP; rive exporta el prototipo de UI / Web (.riv); calendario (.ics), paquete (publicaciones con fecha) y perfil (cuadrícula) salen de Contenido; react es un proyecto de React (.zip) de UI / Web; foto16 es la foto de 16 bits (RAW, HDR, panorama) en TIFF" },
             "name": { "type": "string", "maxLength": 80, "description": "Nombre del archivo, sin carpeta ni extensión" }
         },
         "additionalProperties": false

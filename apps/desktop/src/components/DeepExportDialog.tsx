@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { create } from "zustand";
-import { normalizeAdjustments, safeName, type RasterLayer } from "@estudio/document";
+import { normalizeAdjustments, safeName, type RasterLayer, type StudioDocument } from "@estudio/document";
 import { withTask } from "../busy";
-import { deepJob, hasDeep, pngBytes } from "../deepStore";
+import { deepJob, hasDeep, pngBytes, registerDeep } from "../deepStore";
 import { saveFile } from "../platform";
 import { useApp } from "../store";
 import { Shell } from "./WarpDialogs";
@@ -20,6 +20,26 @@ export function openDeepExport() {
   const l = deepLayer();
   if (l) useDeepExport.getState().show(l.id);
   else useApp.getState().toast("Esta opción es para fotos de 16 bits: un RAW, un HDR o un panorama.");
+}
+
+/** La foto de 16 bits revelada, a la resolución del original. */
+async function renderDeep(doc: StudioDocument, l: RasterLayer, format: "tiff" | "png", progress?: (f: number) => void): Promise<Blob> {
+  const png = await pngBytes(doc.assets[l.assetId!].src);
+  const out = await deepJob<Uint8Array>("export", {
+    png, format, docWidth: doc.width, docHeight: doc.height,
+    adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
+    framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
+  }, [png.buffer], progress);
+  return new Blob([out as BlobPart], { type: format === "tiff" ? "image/tiff" : "image/png" });
+}
+
+/** Lo mismo que «Exportar en 16 bits», en TIFF, para un agente. */
+export async function deepTiff(doc: StudioDocument): Promise<Blob> {
+  for (const asset of Object.values(doc.assets)) registerDeep(asset);
+  const photos = doc.layers.filter((l): l is RasterLayer => l.kind === "raster" && hasDeep(l.assetId));
+  const l = photos.at(-1);
+  if (!l) throw new Error("No hay ninguna foto de 16 bits (RAW, HDR o panorama) en el proyecto.");
+  return renderDeep(doc, l, "tiff");
 }
 
 /** Guarda la foto revelada a 16 bits por canal y a la resolución del original. */
@@ -40,14 +60,9 @@ function Body() {
     setProgress(0);
     try {
       await withTask("una foto de 16 bits que se está exportando", async () => {
-        const png = await pngBytes(doc.assets[l.assetId!].src);
-        const out = await deepJob<Uint8Array>("export", {
-          png, format, docWidth: doc.width, docHeight: doc.height,
-          adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
-          framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
-        }, [png.buffer], setProgress);
+        const blob = await renderDeep(doc, l, format, setProgress);
         const ext = format === "tiff" ? "tif" : "png";
-        const saved = await saveFile({ blob: new Blob([out as BlobPart], { type: format === "tiff" ? "image/tiff" : "image/png" }), defaultName: `${safeName(l.name)}-16bits.${ext}`, filterName: format === "tiff" ? "TIFF de 16 bits" : "PNG de 16 bits", extensions: [ext] });
+        const saved = await saveFile({ blob, defaultName: `${safeName(l.name)}-16bits.${ext}`, filterName: format === "tiff" ? "TIFF de 16 bits" : "PNG de 16 bits", extensions: [ext] });
         if (saved) { useApp.getState().toast("Foto exportada a 16 bits."); close(); }
       });
     } catch (e) { useApp.getState().toast((e as Error).message, "error"); }

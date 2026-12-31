@@ -205,12 +205,17 @@ export async function exportHtml(frameId: string | null, scope: "pantalla" | "si
   } catch { st.toast("No se pudo exportar el HTML.", "error"); }
 }
 
+/** Los archivos del proyecto de React de todo el diseño (lo usan Exportar y los agentes). */
+export async function reactPackage(doc: StudioDocument) {
+  const stored = await reactFonts(doc.ui!);
+  return reactProject(doc.ui!, { measurer, asset: (id) => doc.assets[id]?.src, name: doc.name, font: (family) => stored.get(family) });
+}
+
 /** Exporta todo el diseño como un proyecto de React (Vite + TypeScript) en .zip. */
 export async function exportReact() {
   const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return;
   try {
-    const stored = await reactFonts(doc.ui);
-    const out = reactProject(doc.ui, { measurer, asset: (id) => doc.assets[id]?.src, name: doc.name, font: (family) => stored.get(family) });
+    const out = await reactPackage(doc);
     if (!out.screens.length) { st.toast("No hay pantallas para exportar.", "error"); return; }
     const blob = new Blob([zipFiles(out.files) as BlobPart], { type: "application/zip" });
     if (!(await saveFile({ blob, defaultName: `${doc.name || "diseno"}-react.zip`, filterName: "ZIP", extensions: ["zip"] }))) return;

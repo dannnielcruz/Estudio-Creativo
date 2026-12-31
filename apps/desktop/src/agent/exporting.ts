@@ -9,7 +9,7 @@ import { encodeCanvas } from "../encodeImage";
 import { renderForWeb } from "../exportWeb";
 import { riveUiHooks } from "../rive/uiHooks";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "../icc";
-import { measurer } from "../uiActions";
+import { measurer, reactPackage } from "../uiActions";
 import { proofCanvas } from "../colorMode";
 import { withDensity } from "../density";
 import { missingFonts } from "../projectFonts";
@@ -18,7 +18,7 @@ import { pdfOf } from "../vectorActions";
 
 const MAX_BYTES = 200 * 1024 * 1024;
 
-export const EXPORT_FORMATS = ["png", "jpg", "pdf", "svg", "video", "psd", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive", "calendario", "paquete", "perfil"] as const;
+export const EXPORT_FORMATS = ["png", "jpg", "pdf", "svg", "video", "psd", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive", "calendario", "paquete", "perfil", "react", "foto16"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export const exportFormat = (v: unknown): ExportFormat => EXPORT_FORMATS.find((f) => f === v) ?? "png";
 
@@ -75,6 +75,17 @@ export async function renderExport(doc: StudioDocument, format: ExportFormat) {
     const files = siteFiles(doc.ui, { measurer, asset: (id) => doc.assets[id]?.src });
     if (!files.length) throw new Error("No hay pantallas para exportar.");
     return reply(doc, zip(files), "zip");
+  }
+  if (format === "react") {
+    if (!doc.ui) throw new Error("Este proyecto no tiene pantallas de UI / Web.");
+    await ensureAssets(doc);
+    const out = await reactPackage(doc);
+    if (!out.screens.length) throw new Error("No hay pantallas para exportar.");
+    return { ...(await reply(doc, zip(out.files), "zip")), warnings: out.warnings };
+  }
+  if (format === "foto16") {
+    const { deepTiff } = await import("../components/DeepExportDialog");
+    return reply(doc, await deepTiff(doc), "tif");
   }
   if (format === "rive") {
     if (!doc.ui) throw new Error("Este proyecto no tiene pantallas de UI / Web.");

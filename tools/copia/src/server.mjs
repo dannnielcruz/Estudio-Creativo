@@ -328,7 +328,7 @@ server.registerTool(
   "project_export",
   {
     description:
-      "Exporta tu copia como imagen (png, jpg, web, tiff), documento (pdf, svg, eps, psd), video, audio, gif o ZIP (html, carrusel, paginas) nuevo en la carpeta. No sobrescribe ningún archivo.",
+      "Exporta tu copia como imagen (png, jpg, web, tiff), documento (pdf, svg, eps, psd), video, audio, gif, foto de 16 bits (foto16, en TIFF) o ZIP (html, carrusel, paginas, react) nuevo en la carpeta. No sobrescribe ningún archivo.",
     inputSchema: {
       format: z
         .enum([
@@ -350,6 +350,8 @@ server.registerTool(
           "calendario",
           "paquete",
           "perfil",
+          "react",
+          "foto16",
         ])
         .optional(),
       name: z.string().max(60).optional(),

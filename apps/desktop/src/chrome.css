@@ -575,3 +575,7 @@ button[aria-disabled="true"]:hover { background: inherit; }
 :where(label) > input[type="range"] { cursor:pointer; }
 [data-scrubbing], [data-scrubbing] * { cursor:ew-resize !important; }
 .patch-source { position: absolute; pointer-events: none; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #000; }
+
+/* Avisos tras exportar a Rive (UI/Web) */
+.rive-notes { position: fixed; right: var(--sp-4); bottom: var(--sp-4); z-index: 60; max-width: min(420px, calc(100vw - 2 * var(--sp-4))); max-height: 40vh; overflow: auto; padding: var(--sp-3) var(--sp-4); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow); }
+.rive-notes ul { margin: var(--sp-2) 0; padding-left: 18px; }

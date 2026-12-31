@@ -8,7 +8,10 @@ const MODES: { id: UiMode; label: string; icon: string }[] = [
   { id: "design", label: "Diseño", icon: "frame" }, { id: "prototype", label: "Prototipo", icon: "link" }, { id: "inspect", label: "Inspeccionar", icon: "code" }, { id: "board", label: "Pizarra", icon: "frame" },
 ];
 
+import { exportUiRive, useRiveNotes } from "../../rive/uiExport";
+
 export function UiOptions() {
+  const rive = useRiveNotes();
   const { mode, setMode, zoom, setView, fit, showGrids, setShowGrids, sel, setPlaying } = useUi();
   const has = sel.length > 0; void useApp;
   const zoomBy = (f: number) => { const s = useUi.getState(); const z = Math.min(8, Math.max(0.05, s.zoom * f)); const el = document.querySelector(".ui-viewport") as HTMLElement | null; const cx = (el?.clientWidth ?? 800) / 2, cy = (el?.clientHeight ?? 600) / 2; setView({ zoom: z, panX: cx - ((cx - s.panX) / s.zoom) * z, panY: cy - ((cy - s.panY) / s.zoom) * z }); };
@@ -36,8 +39,16 @@ export function UiOptions() {
       <span className="vsep" />
       <button className="btn sm" onClick={() => exportSelectedFrame("png")} title="Exportar la pantalla seleccionada como PNG"><UiIcon name="download" size={14} /> PNG</button>
       <button className="btn sm" onClick={() => exportSelectedFrame("svg")} title="Exportar la pantalla seleccionada como SVG"><UiIcon name="download" size={14} /> SVG</button>
+      <button className="btn sm" onClick={() => void exportUiRive()} disabled={rive.busy} title="Exportar el prototipo, con sus interacciones, a Rive" data-act="export-rive"><UiIcon name="download" size={14} /> Rive</button>
       <button className="btn sm primary" onClick={() => setPlaying(true)} data-act="play-top"><UiIcon name="playBtn" size={14} /> Reproducir</button>
       </>}
+      {rive.warnings.length > 0 && (
+        <div className="rive-notes" role="status" data-testid="export-warnings">
+          <b>Lo que Rive no pudo llevar igual</b>
+          <ul>{rive.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+          <button className="btn sm" onClick={() => useRiveNotes.setState({ warnings: [] })}>Entendido</button>
+        </div>
+      )}
     </div>
   );
 }

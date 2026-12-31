@@ -1,3 +1,4 @@
+import { exportUiRive } from "../../rive/uiExport";
 import { pickFiles } from "../../platform";
 import { chainOf, defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
 import { useVector } from "../../vectorStore";
@@ -30,6 +31,7 @@ defineCommands(<Command[]>[
     if (id) useApp.getState().setActive(id);
   } },
   { id: "contenido.documento", title: "Documento de varias páginas", hint: "Páginas, maestras, estilos de párrafo y tablas", space: "contenido", needsDoc: true, group: "Espacio", keywords: "multipage multipagina paginas maestras master pages estilos de parrafo paragraph styles tablas table folleto revista libro indesign publisher pdf", run: () => { goSpace("contenido"); useContent.getState().set({ view: "crear", tab: "documento" }); } },
+  { id: "ui.exportar-rive", title: "Exportar prototipo a Rive (.riv)", hint: "Pantallas, transiciones y estados interactivos", space: "ui", needsDoc: true, group: "Archivo", keywords: "export rive riv animacion interactiva maquina de estados prototipo interacciones runtime", run: () => { goSpace("ui"); void exportUiRive(); } },
   { id: "ui.exportar-html", title: "Exportar página HTML o sitio estático", hint: "HTML y CSS con versiones responsivas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export html css sitio web estatico site responsive breakpoints media queries grid pagina webflow framer", run: () => { goSpace("ui"); void exportHtml(null, "sitio"); } },
   { id: "ui.pizarra", title: "Pizarra con lienzo infinito", hint: "Notas, formas, conectores y dibujo a mano", space: "ui", needsDoc: true, group: "Espacio", keywords: "whiteboard pizarra pizarron lienzo infinito figjam miro notas adhesivas post-it lluvia de ideas brainstorming mapa mental diagrama de flujo conectores", run: () => { goSpace("ui"); useUi.getState().setMode("board"); } },
   { id: "ui.estados", title: "Estados interactivos en el prototipo", hint: "Una instancia cambia de variante al hacer clic o pasar el cursor", space: "ui", needsDoc: true, group: "Espacio", keywords: "interactive components componentes interactivos estados hover presionado variantes microinteraccion maquina de estados", run: () => { goSpace("ui"); useUi.getState().setMode("prototype"); } },

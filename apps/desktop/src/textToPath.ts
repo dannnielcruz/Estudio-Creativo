@@ -170,6 +170,26 @@ async function outline(l: TextLayer, perGlyph: boolean): Promise<{ layers: { lay
   return { layers, total };
 }
 
+/** Contornos de un tramo de una sola línea: `x` es su borde izquierdo y `y` la línea base. Devuelve también su ancho. */
+export async function outlineRun(st: { fontFamily: string; bold: boolean; italic: boolean; size: number }, text: string, x: number, y: number, spacing = 0, sx = 1, sy = 1): Promise<{ subpaths: Subpath[]; width: number }> {
+  const fonts = await faces(st);
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  setFont(ctx, `${st.italic ? "italic " : ""}${st.bold ? 700 : 400} ${st.size}px ${st.fontFamily}`);
+  const subpaths: Subpath[] = [];
+  let at = 0, prefix = "", width = 0;
+  for (const ch of text) {
+    const left = spacing ? at : ctx.measureText(prefix).width;
+    at += ctx.measureText(ch).width + spacing;
+    prefix += ch;
+    width = (spacing ? at : ctx.measureText(prefix).width) * sx;
+    if (!ch.trim()) continue;
+    const font = fonts.find((f) => f.charToGlyphIndex(ch) > 0);
+    if (!font) throw new TextToPathError(`La tipografía no tiene contornos para «${ch}».`);
+    subpaths.push(...transformSubpaths(parsePathData(font.charToGlyph(ch).getPath(0, 0, st.size).toPathData(3)), [sx, 0, 0, sy, x + left * sx, y]));
+  }
+  return { subpaths, width };
+}
+
 function rotated(subs: Subpath[], degrees: number, cx: number, cy: number): Subpath[] {
   const a = (degrees * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   return transformSubpaths(subs, [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy]);

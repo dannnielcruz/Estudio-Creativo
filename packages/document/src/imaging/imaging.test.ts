@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildExif, embedExif, exifDate, exifFromShot, readExif, readTiffExif, tagText, type ExifData } from "./exif";
-import { outputName, placeWatermark, safeName, uniqueName } from "./batch";
+import { outputName, placeWatermark, safeName, uniqueName, writeWithoutOverwrite } from "./batch";
 
 const ascii = (tag: number, s: string) => { const d = new TextEncoder().encode(s + "\0"); return { tag, type: 2, count: d.length, data: d }; };
 const short = (tag: number, v: number) => ({ tag, type: 3, count: 1, data: new Uint8Array([v, 0]) });
@@ -72,5 +72,16 @@ describe("lote", () => {
     }
     expect(placeWatermark(1000, 500, 100, 1000, 90, 4, "c")[0].height).toBeLessThanOrEqual(500);
     expect(placeWatermark(1000, 500, 400, 100, 20, 4, "tile").length).toBeGreaterThan(4);
+  });
+});
+
+describe("guardar el lote en una carpeta", () => {
+  it("nunca pisa un archivo que ya existe", async () => {
+    const disk = new Set(["a.jpg", "a-2.jpg"]);
+    const write = async (name: string) => { if (disk.has(name)) throw new Error("failed to open file: File exists (os error 17)"); disk.add(name); };
+    expect(await writeWithoutOverwrite("a.jpg", new Uint8Array(), write)).toBe("a-3.jpg");
+  });
+  it("otro error no se confunde con un nombre ocupado", async () => {
+    await expect(writeWithoutOverwrite("a.jpg", new Uint8Array(), async () => { throw new Error("No space left on device (os error 28)"); })).rejects.toThrow("No space");
   });
 });

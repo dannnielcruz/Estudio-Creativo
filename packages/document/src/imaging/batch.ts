@@ -51,3 +51,18 @@ export function placeWatermark(w: number, h: number, mw: number, mh: number, siz
   const y = position.startsWith("n") ? m : position.startsWith("s") ? h - m - height : (h - height) / 2;
   return [{ x, y, width, height }];
 }
+
+const EXISTS = /os error (17|80|183)\b|already exists|file exists/i;
+/**
+ * Escribe en la carpeta sin pisar nada: `write` debe fallar si el archivo ya existe, y entonces se prueba con
+ * `-2`, `-3`… Devuelve el nombre con el que quedó.
+ */
+export async function writeWithoutOverwrite(name: string, bytes: Uint8Array, write: (name: string, bytes: Uint8Array) => Promise<void>): Promise<string> {
+  const dot = name.lastIndexOf("."), base = name.slice(0, dot), ext = name.slice(dot);
+  for (let i = 1; i < 1000; i++) {
+    const candidate = i === 1 ? name : `${base}-${i}${ext}`;
+    try { await write(candidate, bytes); return candidate; }
+    catch (e) { if (!EXISTS.test(String((e as Error)?.message ?? e))) throw e; }
+  }
+  throw new Error(`Ya hay demasiados archivos llamados «${base}» en esa carpeta.`);
+}

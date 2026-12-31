@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { WATERMARK_POSITIONS, zipFiles } from "@estudio/document";
+import { WATERMARK_POSITIONS, writeWithoutOverwrite, zipFiles } from "@estudio/document";
+import { ColorControl } from "../color/ColorControl";
 import { withTask } from "../busy";
 import {
-  batchName, composeOutput, encodeOutput, loadBatchSettings, markBitmap, openSource, saveBatchSettings, writeWithoutOverwrite,
+  batchName, composeOutput, encodeOutput, loadBatchSettings, markBitmap, openSource, saveBatchSettings,
   type BatchExt, type BatchOutput, type BatchSettings, type Source, type Watermark,
 } from "../batchExport";
 import { androidApp, pickFiles, readFileAsDataURL, runningInTauri, saveFile } from "../platform";
@@ -177,7 +178,7 @@ function Body() {
         </label>
         {m.kind === "text" && <>
           <label className="opt">Texto<input type="text" data-testid="mark-text" value={m.text} maxLength={120} placeholder="© Tu nombre" onChange={(e) => mark({ text: e.target.value })} /></label>
-          <label className="opt">Color<input type="color" data-testid="mark-color" value={m.color} onChange={(e) => mark({ color: e.target.value })} /></label>
+          <div className="opt">Color<ColorControl label="Color de la marca" testid="mark-color" value={m.color} onChange={(c) => mark({ color: c })}><i style={{ background: m.color }} /></ColorControl></div>
         </>}
         {m.kind === "image" && <div className="row">
           <button className="btn sm" data-testid="mark-pick" onClick={async () => { const [f] = await pickFiles("image/png,image/svg+xml,image/webp,image/jpeg"); if (f) mark({ image: await smallMark(f) }); }}>Elegir imagen…</button>

@@ -33,7 +33,10 @@ test("RAW en 16 bits: se revela, se exporta a TIFF y se conserva al guardar y ab
   expect((await state(page)).bits).toBe(16);
   const before = (await state(page)).pixel;
 
-  const darker = page.getByTestId("slider-exposure").or(page.getByRole("slider", { name: /Exposición/ })).first();
+  const darker = page
+    .getByTestId("slider-exposure")
+    .or(page.getByRole("slider", { name: /Exposición/ }))
+    .first();
   await darker.fill("-1");
   await expect.poll(async () => (await state(page)).pixel[0]).toBeLessThan(before[0] - 10);
 

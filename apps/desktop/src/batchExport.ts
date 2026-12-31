@@ -2,6 +2,7 @@
 import { buildExif, embedExif, exifDate, exifFromShot, outputName, placeWatermark, readExif, uniqueName, type ExifData, type WatermarkPosition } from "@estudio/document";
 import { isRawFile } from "./rawExt";
 import { createCanvas, loadImage } from "./render";
+import { setFont } from "./canvasFont";
 
 export const BATCH_FORMATS = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 export type BatchExt = keyof typeof BATCH_FORMATS;
@@ -49,10 +50,10 @@ export async function markBitmap(m: Watermark): Promise<CanvasImageSource & { wi
   const font = '600 200px "Inter", "Inter Variable", system-ui, sans-serif';
   await document.fonts.load(font).catch(() => undefined);
   const probe = createCanvas(1, 1).getContext("2d")!;
-  probe.font = font;
+  setFont(probe, font);
   const c = createCanvas(Math.min(8000, Math.ceil(probe.measureText(m.text).width) + 40), 280);
   const x = c.getContext("2d")!;
-  x.font = font; x.textBaseline = "middle"; x.textAlign = "center";
+  setFont(x, font); x.textBaseline = "middle"; x.textAlign = "center";
   // una sombra suave para que se lea sobre zonas claras y oscuras
   x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 12; x.shadowOffsetY = 4;
   x.fillStyle = m.color;
@@ -113,19 +114,4 @@ export function batchName(taken: Set<string>, s: BatchSettings, file: File, inde
   const d = new Date(file.lastModified);
   const date = exifDate(exif) ?? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return uniqueName(taken, outputName(s.template, { name: file.name.replace(/\.[^.]+$/, ""), index, total, date }), ext);
-}
-
-const EXISTS = /os error (17|80|183)\b|already exists|file exists/i;
-/**
- * Escribe en la carpeta sin pisar nada: `write` debe fallar si el archivo ya existe, y entonces se prueba con
- * `-2`, `-3`… Devuelve el nombre con el que quedó.
- */
-export async function writeWithoutOverwrite(name: string, bytes: Uint8Array, write: (name: string, bytes: Uint8Array) => Promise<void>): Promise<string> {
-  const dot = name.lastIndexOf("."), base = name.slice(0, dot), ext = name.slice(dot);
-  for (let i = 1; i < 1000; i++) {
-    const candidate = i === 1 ? name : `${base}-${i}${ext}`;
-    try { await write(candidate, bytes); return candidate; }
-    catch (e) { if (!EXISTS.test(String((e as Error)?.message ?? e))) throw e; }
-  }
-  throw new Error(`Ya hay demasiados archivos llamados «${base}» en esa carpeta.`);
 }

@@ -18,7 +18,7 @@ export const RICH_BLACK: Ink = { c: 60, m: 40, y: 40, k: 100 };
 
 const pct = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v)) * 10) / 10 : 0);
 /** Nombre de tinta plana: sin caracteres de control y corto (es un nombre dentro del PDF). */
-export const spotName = (s: unknown): string => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "");
+export const spotName = (s: unknown): string => (typeof s === "string" ? s.replace(/\p{Cc}/gu, "").trim().slice(0, 60) : "");
 export function cleanInk(raw: unknown): Ink | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const o = raw as Record<string, unknown>; const spot = spotName(o.spot);

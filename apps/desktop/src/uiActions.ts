@@ -1,7 +1,8 @@
+import { storedFont } from "./projectFonts";
 import { setFont } from "./canvasFont";
 import {
   addAsset, addNode, addScreen, createUiData, deviceForSize, duplicateNode, enableAutoLayout, disableAutoLayout, groupInFrame, layoutRoot, makeComponent,
-  moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer, screenToHtml, siteFiles, zipFiles,
+  moveNode, newAsset, newUiNode, parseRid, patchByRid, removeNode, renderFrameSvg, reorderNode, ungroup, buildDemoUi, createMeasurer, screenToHtml, siteFiles, reactProject, zipFiles, fontsUsed, canEmbed,
   type LNode, type Measurer, type StudioDocument, type TextSpec, type UiData, type UiNode, type UiNodeType,
 } from "@estudio/document";
 import { useApp } from "./store";
@@ -202,4 +203,28 @@ export async function exportHtml(frameId: string | null, scope: "pantalla" | "si
     const blob = new Blob([zipFiles(files) as BlobPart], { type: "application/zip" });
     if (await saveFile({ blob, defaultName: `${doc.name || "sitio"}-web.zip`, filterName: "ZIP", extensions: ["zip"] })) st.toast(`Sitio exportado: ${files.length} ${files.length === 1 ? "página" : "páginas"}.`);
   } catch { st.toast("No se pudo exportar el HTML.", "error"); }
+}
+
+/** Exporta todo el diseño como un proyecto de React (Vite + TypeScript) en .zip. */
+export async function exportReact() {
+  const st = useApp.getState(); const doc = st.doc; if (!doc?.ui) return;
+  try {
+    const stored = await reactFonts(doc.ui);
+    const out = reactProject(doc.ui, { measurer, asset: (id) => doc.assets[id]?.src, name: doc.name, font: (family) => stored.get(family) });
+    if (!out.screens.length) { st.toast("No hay pantallas para exportar.", "error"); return; }
+    const blob = new Blob([zipFiles(out.files) as BlobPart], { type: "application/zip" });
+    if (!(await saveFile({ blob, defaultName: `${doc.name || "diseno"}-react.zip`, filterName: "ZIP", extensions: ["zip"] }))) return;
+    const n = out.warnings.length;
+    st.toast(`Proyecto de React exportado: ${out.screens.length} ${out.screens.length === 1 ? "pantalla" : "pantallas"}.${n ? ` ${n} ${n === 1 ? "aviso" : "avisos"} en README.md.` : ""}`);
+  } catch (e) { console.warn(e); st.toast("No se pudo exportar el proyecto de React.", "error"); }
+}
+
+/** Tipografías guardadas en este equipo que se pueden incluir en el proyecto exportado. */
+async function reactFonts(ui: UiData) {
+  const out = new Map<string, { bytes: Uint8Array; bold: boolean; italic: boolean }[]>();
+  for (const use of fontsUsed(ui)) {
+    const f = await storedFont(use);
+    if (f && canEmbed(f.bytes)) out.set(use.family, [...(out.get(use.family) ?? []), { bytes: f.bytes, bold: f.bold, italic: f.italic }]);
+  }
+  return out;
 }

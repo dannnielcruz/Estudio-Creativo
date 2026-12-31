@@ -99,6 +99,7 @@ describe("buscador inteligente", () => {
     ["descargar diapositivas numeradas en zip", "carrusel.exportar"],
     ["exportar sitio web estatico responsive", "ui.exportar-html"],
     ["exportar rive del prototipo", "ui.exportar-rive"],
+    ["exportar a react componentes", "ui.exportar-react"],
     ["compartir componentes entre proyectos", "ui.biblioteca"],
     ["smart animate entre pantallas", "ui.smart-animate"],
     ["oscurecer solo el cielo", "revelado.ajustes-locales"],

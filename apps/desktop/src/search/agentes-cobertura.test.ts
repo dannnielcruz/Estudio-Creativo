@@ -44,7 +44,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   archivos: {
     how: "entra o sale un archivo de un formato que el agente todavía no maneja",
-    ids: `archivo.importar-fuente archivo.abrir exportar.psd video.grabar-voz exportar.lote exportar.web exportar.tiff exportar.pdf presentacion.pdf capa.reemplazar-contenido ui.exportar-html ui.exportar-rive vector.exportar-pdf vector.importar-eps vector.exportar-eps video.exportar-audio reel.stickers carrusel.exportar perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics revelado.abrir-raw color.perfil-icc`,
+    ids: `archivo.importar-fuente archivo.abrir exportar.psd video.grabar-voz exportar.lote exportar.web exportar.tiff exportar.pdf presentacion.pdf capa.reemplazar-contenido ui.exportar-html ui.exportar-react ui.exportar-rive vector.exportar-pdf vector.importar-eps vector.exportar-eps video.exportar-audio reel.stickers carrusel.exportar perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics revelado.abrir-raw color.perfil-icc`,
   },
   nuevoProyecto: {
     how: "crea un proyecto: los agentes parten de uno existente",

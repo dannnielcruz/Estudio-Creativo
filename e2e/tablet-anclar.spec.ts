@@ -69,25 +69,23 @@ test("Vector: desanclar esconde al tocar el lienzo, la pestaña lo abre y se rec
   await expect.poll(() => width(page)).toBeLessThan(anchored + 2);
 });
 
-test("Video: cada lado se ancla por separado, horizontal y vertical", async ({ page }) => {
+test("Video: cada lado se ancla por separado en horizontal", async ({ page }) => {
   await open(page, "Video");
   const left = page.locator(".vid-left"),
     right = page.locator(".vid-right");
-  for (const viewport of [
-    { width: 1480, height: 924 },
-    { width: 924, height: 1480 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await page.getByTestId("panel-pin-left").click();
-    await tapCanvas(page);
-    await expect(left).not.toBeInViewport();
-    await expect(right).toBeInViewport({ ratio: 0.9 });
-    await page.getByTestId("panel-restore-left").click();
-    await expect(left).toBeInViewport({ ratio: 0.9 });
-    await page.getByTestId("panel-pin-left").click();
-    await expect(left).toBeInViewport({ ratio: 0.9 });
-    await expect(right).toBeInViewport({ ratio: 0.9 });
-  }
+  await page.getByTestId("panel-pin-left").click();
+  await tapCanvas(page);
+  await expect(left).not.toBeInViewport();
+  await expect(right).toBeInViewport({ ratio: 0.9 });
+  await page.getByTestId("panel-restore-left").click();
+  await expect(left).toBeInViewport({ ratio: 0.9 });
+  await page.getByTestId("panel-pin-left").click();
+  await expect(left).toBeInViewport({ ratio: 0.9 });
+  await expect(right).toBeInViewport({ ratio: 0.9 });
+  // En vertical no hay cajones: los dos lados son pestañas de la hoja inferior (e2e/tablet-vertical.spec.ts).
+  await page.setViewportSize({ width: 924, height: 1480 });
+  await expect(page.getByTestId("bottom-sheet")).toBeVisible();
+  await expect(page.getByTestId("bottom-sheet").getByRole("tab", { name: "Medios" })).toBeVisible();
 });
 
 test("Todos los modos: con los dos lados desanclados el lienzo queda libre y cada pestaña abre el suyo", async ({ page }) => {

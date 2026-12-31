@@ -27,6 +27,8 @@ import { androidApp, runningInTauri } from "../platform";
 import { useTouch } from "../touch/touchStore";
 import { NameButton } from "../touch/NameButton";
 import { TouchDock } from "../touch/TouchDock";
+import { useSheetMode } from "../touch/useSheetMode";
+import { scrollCue } from "../chrome/scrollCue";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
 
 /** Píldora deslizante del switcher de espacios: un resorte que, si cambias de idea a medio camino, sigue desde donde va. */
@@ -106,12 +108,19 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const { panelCollapsed, setFocus } = useChrome();
   const panelOpen = !panelCollapsed;
   const inEditor = screen === "editor" && !!doc;
+  const sheetMode = useSheetMode();
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
   const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name]);
   const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n + !!rail.tight + !!rail.snug);
   const shown = rail.mode === "more" ? (() => { const ids = new Set<string>(); if (inEditor) ids.add(workspace); for (const w of WORKSPACES) if (ids.size < rail.n) ids.add(w.id); return WORKSPACES.filter((w) => ids.has(w.id)); })() : WORKSPACES;
   const hidden = WORKSPACES.filter((w) => !shown.includes(w));
+  // En vertical los modos van en una fila que se desliza: el activo queda a la vista y el fundido avisa que hay más.
+  useEffect(() => (sheetMode ? scrollCue(nav.current) : undefined), [sheetMode, nav]);
+  useEffect(() => {
+    const n = nav.current, tab = n?.querySelector<HTMLElement>(".ws-tab.active");
+    if (sheetMode && n && tab) n.scrollTo({ left: tab.offsetLeft - (n.clientWidth - tab.offsetWidth) / 2 });
+  }, [sheetMode, workspace, inEditor, nav]);
   // Clic en la pestaña ya activa: abre el selector de modos (en vez de no hacer nada).
   const [picker, setPicker] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
@@ -229,7 +238,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
         {!inEditor && cloudAvailable() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
-        {inEditor && <TouchDock />}
+        {inEditor && !sheetMode && <TouchDock />}
         {inEditor && <MenuSheet onOpen={onOpen} onSave={doSave} onExport={doExport} />}
         <AppearanceMenu />
         <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema" aria-label="Cambiar tema">

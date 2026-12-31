@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Stop } from "../touch/sheet";
 
 /** Estado puramente visual del chrome (no es parte del documento ni del historial). Se recuerda entre sesiones. */
 export type Side = "left" | "right";
@@ -14,9 +15,13 @@ interface ChromeState {
   peek: Side | null;
   setPinned(side: Side, pinned: boolean): void;
   setPeek(side: Side | null): void;
-  /** Alto de los paneles de abajo (tablet en vertical) en px; null = el de cada modo. */
-  dockH: number | null;
-  setDockH(h: number | null): void;
+  /** Hoja inferior (tablet en vertical): altura elegida por proyecto, pestaña por modo y alto mientras se arrastra. */
+  sheets: Record<string, Stop>;
+  sheetTabs: Record<string, string>;
+  sheetDrag: number | null;
+  setSheet(docId: string, stop: Stop): void;
+  setSheetTab(workspace: string, tab: string): void;
+  setSheetDrag(h: number | null): void;
   /** Memoria de secciones plegables: clave `espacio:título` → abierta. */
   sections: Record<string, boolean>;
   setFocus(v: boolean): void;
@@ -35,8 +40,12 @@ export const useChrome = create<ChromeState>((set, get) => ({
   sections: saved.sections ?? {},
   unpinned: { left: !!saved.unpinned?.left, right: !!saved.unpinned?.right },
   peek: null,
-  dockH: typeof saved.dockH === "number" ? saved.dockH : null,
-  setDockH: (dockH) => { set({ dockH }); persist(get()); },
+  sheets: saved.sheets ?? {},
+  sheetTabs: saved.sheetTabs ?? {},
+  sheetDrag: null,
+  setSheet: (docId, stop) => { set({ sheets: { ...get().sheets, [docId]: stop } }); persist(get()); },
+  setSheetTab: (workspace, tab) => { set({ sheetTabs: { ...get().sheetTabs, [workspace]: tab } }); persist(get()); },
+  setSheetDrag: (sheetDrag) => set({ sheetDrag }),
   // Al desanclar queda abierto, para que se vea de dónde sale después.
   setPinned: (side, pinned) => { set({ unpinned: { ...get().unpinned, [side]: !pinned }, peek: pinned ? null : side }); persist(get()); },
   setPeek: (peek) => set({ peek }),
@@ -46,5 +55,5 @@ export const useChrome = create<ChromeState>((set, get) => ({
 }));
 
 function persist(s: ChromeState) {
-  try { localStorage.setItem(KEY, JSON.stringify({ panelHidden: s.panelCollapsed, sections: s.sections, unpinned: s.unpinned, dockH: s.dockH })); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ panelHidden: s.panelCollapsed, sections: s.sections, unpinned: s.unpinned, sheets: s.sheets, sheetTabs: s.sheetTabs })); } catch { /* sin almacenamiento */ }
 }

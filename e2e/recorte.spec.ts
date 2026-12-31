@@ -70,9 +70,12 @@ async function count(page: Page) {
 const covering = (page: Page) =>
   page.evaluate(() => {
     const v = document.querySelector(".ws .viewport")!.getBoundingClientRect();
-    const sel = "header.topbar, .doc-tabs, .photo-menus, .ws .optionsbar, .ws .toolbar, .ws .sidepanel";
+    // En la tablet en vertical las herramientas y sus opciones flotan dentro del espacio de trabajo (30-12-2026).
+    const floating = document.querySelector(".app[data-sheet]") ? "" : ", .ws .optionsbar, .ws .toolbar";
+    const sel = "header.topbar, .doc-tabs, .photo-menus, .ws .sidepanel" + floating;
     return [...document.querySelectorAll<HTMLElement>(sel)]
       .filter((n) => {
+        if (getComputedStyle(n).visibility === "hidden") return false;
         const r = n.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && r.left < v.right - 1 && r.right > v.left + 1 && r.top < v.bottom - 1 && r.bottom > v.top + 1;
       })

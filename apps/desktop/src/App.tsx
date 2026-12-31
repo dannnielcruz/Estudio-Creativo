@@ -71,6 +71,10 @@ import { useAi } from "./ai/aiStore";
 import { ColorRequestHost } from "./color";
 import { ChromeLayer } from "./chrome/ChromeLayer";
 import { useChrome } from "./chrome/chromeStore";
+import { BottomSheet } from "./touch/BottomSheet";
+import { TouchDock } from "./touch/TouchDock";
+import { useSheetMode } from "./touch/useSheetMode";
+import { stopHeight } from "./touch/sheet";
 import { toggleRightPanel } from "./chrome/panel";
 import { Icon } from "./components/Icon";
 import { Palette } from "./search/Palette";
@@ -102,7 +106,7 @@ export default function App() {
   const disk = useFile((s) => s.disk);
   const newProjectRequest = useNewProject((s) => s.request);
   const dropRef = useRef<HTMLDivElement>(null);
-  const { focus, panelCollapsed, unpinned, peek, dockH } = useChrome();
+  const { focus, panelCollapsed, unpinned, peek, sheets, sheetDrag } = useChrome();
   const isTouch = useTouch((s) => s.isTouch);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -268,9 +272,13 @@ export default function App() {
     document.addEventListener("contextmenu", openMouseCtx, true);
     return () => document.removeEventListener("contextmenu", openMouseCtx, true);
   }, []);
+  const sheetMode = useSheetMode();
   const editor = screen === "editor" && doc;
+  // Tablet en vertical: los paneles van en la hoja inferior (no en el modo Dibujo a pantalla completa ni con ellos ocultos).
+  const sheet = sheetMode && editor && !(drawing && fullCanvas) ? (sheets[doc.id] ?? "low") : null;
+  const sheetShown = !!sheet && !panelCollapsed && !focus;
   return (
-    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"} data-unpin-left={(canPinPanels(isTouch) && unpinned.left) || undefined} data-unpin-right={(canPinPanels(isTouch) && unpinned.right) || undefined} data-peek={peek ?? undefined} style={dockH === null ? undefined : ({ "--dock-user": `${dockH}px` } as CSSProperties)}>
+    <div className="app" ref={dropRef} data-input={isTouch ? "touch" : "pointer"} data-dex={isDexLayout(isTouch, navigator.userAgent) || undefined} data-workspace={mode} data-focus={focus && !!editor} data-draw={(drawing && fullCanvas && !!editor) || undefined} data-panel={panelCollapsed ? "collapsed" : "open"} data-unpin-left={(!sheetMode && canPinPanels(isTouch) && unpinned.left) || undefined} data-unpin-right={(!sheetMode && canPinPanels(isTouch) && unpinned.right) || undefined} data-peek={peek ?? undefined} data-sheet={sheet ?? undefined} data-sheet-drag={sheetDrag !== null || undefined} style={sheet ? ({ "--sheet-low": `${sheetShown ? stopHeight("low", window.innerHeight) : 0}px`, "--sheet-h": `${sheetDrag ?? stopHeight(sheet, window.innerHeight)}px` } as CSSProperties) : undefined}>
       {penRole === "pad" && <PadSurface />}
       <PenNetDialog />
       <TopBar onOpen={onOpen} onSave={onSave} onExport={onExport} />
@@ -283,7 +291,9 @@ export default function App() {
       )}
       {editor && <DocTabs />}
       <RecordingPill />
-      {editor && <PanelHandles />}
+      {editor && !sheetMode && <PanelHandles />}
+      {sheetShown && <BottomSheet />}
+      {sheetMode && editor && workspace !== "marca" && workspace !== "contenido" && <div className="float-dock"><TouchDock /></div>}
       {editor && <ContextBar />}
       {editor && <ModBar />}
       <TouchContextMenu />

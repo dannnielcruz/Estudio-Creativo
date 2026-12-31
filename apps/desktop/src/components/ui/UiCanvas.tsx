@@ -1,3 +1,4 @@
+import { fitInset } from "../../fitInset";
 import { createSnapper, snapDrag, type Snapper } from "../../snapping";
 import { SnapOverlay } from "../SnapOverlay";
 import { type UiNode, guideTargets } from "@estudio/document";
@@ -90,11 +91,14 @@ export function UiCanvas() {
   }, []);
   useEffect(() => {
     const b = boundsOfLayouts(layouts); if (!b) return;
-    const z = Math.max(0.05, Math.min(1, (size.w - 120) / b.w, (size.h - 120) / b.h));
-    useUi.getState().setView({ zoom: z, panX: (size.w - b.w * z) / 2 - b.x * z, panY: (size.h - b.h * z) / 2 - b.y * z });
+    const i = ref.current ? fitInset(ref.current) : null;
+    const w = size.w - (i ? i.l + i.r : 0), h = size.h - (i ? i.t + i.b : 0), pad = i?.any ? 32 : 120;
+    const z = Math.max(0.05, Math.min(1, (w - pad) / b.w, (h - pad) / b.h));
+    useUi.getState().setView({ zoom: z, panX: (i?.l ?? 0) + (w - b.w * z) / 2 - b.x * z, panY: (i?.t ?? 0) + (h - b.h * z) / 2 - b.y * z });
     // solo cuando se pide ajustar
      
-  }, [fitTick, size.w > 0]);
+    // En la tablet en vertical el hueco termina de acomodarse después de montar: se vuelve a ajustar si cambia.
+  }, [fitTick, size.w > 0, ref.current?.closest(".app[data-sheet]") ? `${size.w}x${size.h}` : ""]);
 
   useViewCommands((op) => {
     const u = useUi.getState();

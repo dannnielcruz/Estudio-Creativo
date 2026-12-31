@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { createHash, createPublicKey, verify as verifySignature } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readdir, readFile, readlink, rename, rm, stat, symlink } from "node:fs/promises";
+import { mkdir, readdir, readFile, readlink, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -44,9 +44,35 @@ export function verify(publicKey, signature, data) {
   );
 }
 
+/** Sigue las redirecciones una a una para poder decir qué dominio falló (GitHub entrega los archivos desde otro). */
+async function request(url) {
+  const signal = AbortSignal.timeout(20 * 60_000);
+  let at = new URL(url);
+  for (let hop = 0; hop < 6; hop++) {
+    const blocked = (why) =>
+      new Error(
+        `No se pudo descargar ${basename(at.pathname)} desde ${at.hostname} (${why}). Comprueba que este equipo tenga salida a ${at.hostname}.`,
+      );
+    let response;
+    try {
+      response = await fetch(at, { signal, redirect: "manual" });
+    } catch (e) {
+      throw blocked(e.cause?.code ?? e.cause?.message ?? e.message);
+    }
+    if (response.status >= 300 && response.status < 400 && response.headers.get("location")) {
+      const next = new URL(response.headers.get("location"), at);
+      if (at.protocol === "https:" && next.protocol !== "https:") throw blocked("redirige fuera de https");
+      at = next;
+      continue;
+    }
+    if (!response.ok) throw blocked(response.status);
+    return response;
+  }
+  throw new Error(`Demasiadas redirecciones al descargar ${url}.`);
+}
+
 async function get(url, limit) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(20 * 60_000) });
-  if (!response.ok) throw new Error(`No se pudo descargar ${url} (${response.status}).`);
+  const response = await request(url);
   const parts = [];
   let size = 0;
   for await (const part of response.body) {
@@ -58,8 +84,7 @@ async function get(url, limit) {
 
 /** A disco, y solo vale si la huella coincide: una descarga cortada o cambiada se rechaza. */
 async function download(url, path, sha256, limit) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(20 * 60_000) });
-  if (!response.ok) throw new Error(`No se pudo descargar ${url} (${response.status}).`);
+  const response = await request(url);
   const hash = createHash("sha256");
   let size = 0;
   const check = new Transform({
@@ -69,7 +94,11 @@ async function download(url, path, sha256, limit) {
       done(null, part);
     },
   });
-  await pipeline(Readable.fromWeb(response.body), check, createWriteStream(path));
+  try {
+    await pipeline(Readable.fromWeb(response.body), check, createWriteStream(path));
+  } catch (e) {
+    throw new Error(`Se cortó la descarga de ${basename(path)} desde ${new URL(response.url).hostname}: ${e.message}`, { cause: e });
+  }
   if (hash.digest("hex") !== sha256) throw new Error(`La huella de ${basename(path)} no coincide: descarga incompleta o alterada.`);
 }
 
@@ -189,10 +218,25 @@ async function prune(root, keep) {
     if (!used.has(r)) await rm(join(root, "runtime", r), { recursive: true, force: true });
 }
 
+/** El último fallo, para que las herramientas lo digan; se borra cuando vuelve a ir bien. */
+export const FAILURE = "actualizacion.error";
+
+export async function attempt(options) {
+  const note = join(options.root, FAILURE);
+  try {
+    const result = await update(options);
+    await rm(note, { force: true });
+    return result;
+  } catch (e) {
+    await writeFile(note, e.message + "\n").catch(() => {});
+    throw e;
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.argv[2];
   try {
-    const result = await update({ root });
+    const result = await attempt({ root });
     console.log(new Date().toISOString(), result.updated ? `Instalada la ${result.version}.` : `Sin cambios (${result.version}).`);
   } catch (e) {
     console.log(new Date().toISOString(), `No se actualizó: ${e.message}`);

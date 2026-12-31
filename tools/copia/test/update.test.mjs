@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { newer, update, verify } from "../src/update.mjs";
+import { attempt, newer, update, verify } from "../src/update.mjs";
 
 const skip = process.platform !== "linux" && "el paquete es para Linux";
 const b64 = (s) => Buffer.from(s).toString("base64");
@@ -38,6 +38,7 @@ before(async () => {
   work = mkdtempSync(join(tmpdir(), "copia-"));
   server = createServer((request, response) => {
     const file = files.get(request.url);
+    if (file?.to) return response.writeHead(302, { location: file.to }).end();
     if (!file) return response.writeHead(404).end();
     if (file.cut) {
       response.writeHead(200, { "content-length": file.body.length });
@@ -140,6 +141,19 @@ for (const [name, options, error] of [
     assert.equal((await run(root)).updated, true);
   });
 }
+
+test("si un dominio está bloqueado, dice cuál y se queda la anterior", { skip }, async () => {
+  const root = install("0.1.11");
+  publish("0.1.12");
+  // Como GitHub: la descarga redirige a otro dominio, y ese no responde (.invalid no existe nunca).
+  files.set("/download/v0.1.12/estudio-copia-linux-0.1.12.tar.gz", { to: "http://archivos.invalid/x.tar.gz" });
+  await assert.rejects(attempt({ root, base, origins: [`${base}/`] }), /salida a archivos\.invalid/);
+  assert.equal(installed(root), "0.1.11");
+  assert.match(readFileSync(join(root, "actualizacion.error"), "utf8"), /archivos\.invalid/);
+  publish("0.1.12");
+  assert.equal((await attempt({ root, base, origins: [`${base}/`] })).updated, true);
+  assert.throws(() => readFileSync(join(root, "actualizacion.error")));
+});
 
 test("no vuelve a una versión más vieja", { skip }, async () => {
   const root = install("0.1.11");

@@ -22,8 +22,18 @@ actualizaciones de la app (la clave pública está fija en `clave-publica.txt`),
 vieja que la instalada. Si algo falla, sigue la que había. Se usa al **volver a arrancar** el servidor; las
 herramientas lo avisan. Para forzarlo: `estudio-copia --update`. Lo ocurrido queda en `actualizacion.log`.
 
-Necesita salida a `github.com`, `objects.githubusercontent.com` y, solo cuando cambian Node o Chromium, a `nodejs.org`
-y `storage.googleapis.com`. Tu carpeta de copias y tu clave de firma no se tocan.
+Dominios a los que necesita salida (HTTPS):
+
+| Dominio                                | Para qué                                        |
+| -------------------------------------- | ----------------------------------------------- |
+| `github.com`                           | Preguntar por la versión nueva                  |
+| `release-assets.githubusercontent.com` | Descargarla (GitHub redirige ahí)               |
+| `objects.githubusercontent.com`        | Reserva: GitHub lo usó antes para las descargas |
+| `nodejs.org`                           | Solo cuando cambia Node                         |
+| `storage.googleapis.com`               | Solo cuando cambia Chromium                     |
+
+Si uno está bloqueado, sigue la versión anterior y se dice cuál falta (en `estudio-copia --update`,
+`actualizacion.log` y el aviso de `project_open`). Tu carpeta de copias y tu clave de firma no se tocan.
 
 ## Uso
 

@@ -12,7 +12,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { chromium } from "playwright-core";
 import { z } from "zod";
-import { update } from "./update.mjs";
+import { attempt, FAILURE } from "./update.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const PAGE = resolve(process.env.ESTUDIO_COPY_PAGE || here("../dist/page"));
@@ -31,7 +31,7 @@ const TYPES = {
 const INSTALL = process.env.ESTUDIO_INSTALL;
 if (INSTALL && process.argv.includes("--update")) {
   try {
-    const result = await update({ root: INSTALL });
+    const result = await attempt({ root: INSTALL });
     console.log(result.updated ? `Instalada la ${result.version}.` : `Ya está al día (${result.version}).`);
     process.exit(0);
   } catch (e) {
@@ -53,7 +53,12 @@ const RUNNING = INSTALL ? version() : "";
 function restartNotice() {
   if (!INSTALL) return undefined;
   const installed = readFileSync(join(INSTALL, "actual/app/dist/version.txt"), "utf8").trim();
-  return installed === RUNNING ? undefined : `Ya está instalada la ${installed}. Reinicia este servidor MCP para usarla.`;
+  if (installed !== RUNNING) return `Ya está instalada la ${installed}. Reinicia este servidor MCP para usarla.`;
+  try {
+    return `La última actualización falló y sigue la ${installed}: ${readFileSync(join(INSTALL, FAILURE), "utf8").trim()}`;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Solo nombres sueltos dentro de la carpeta; un enlace que salga de ella se rechaza. */
@@ -166,7 +171,7 @@ server.registerTool(
     } catch (e) {
       // Copia hecha con una app más nueva: se trae la versión publicada y se pide reiniciar.
       if (!INSTALL || !String(e.message).includes("versión más nueva")) throw e;
-      const { busy } = await update({ root: INSTALL });
+      const { busy } = await attempt({ root: INSTALL });
       const pending = busy && "Se está descargando la versión nueva. Vuelve a intentarlo en unos minutos.";
       throw new Error(restartNotice() || pending || "La copia es de una versión más nueva que la publicada para este paquete.", {
         cause: e,

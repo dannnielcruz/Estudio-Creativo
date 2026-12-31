@@ -210,3 +210,43 @@ jobs:
       - name: Subir al release
         if: steps.key.outputs.ok == 'true'
         run: gh release upload "$TAG" dist/android/estudio-creativo-android.apk dist/android/android-latest.json --repo "$RELEASES_REPO" --clobber
+
+  # Actualización del paquete de copia para agentes (ADR 0080): la descargan solas las instalaciones de Linux. Va aparte:
+  # si falla, Mac, Windows y la tablet se publican igual y los agentes se quedan con la versión que tenían.
+  # Linux: ≈ 5 min (unos US$0,03).
+  copia-agentes:
+    needs: release
+    if: >-
+      ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'failure')
+      && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      RELEASES_REPO: ${{ vars.RELEASES_REPO || github.repository }}
+      GH_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: El release ya existe y la etiqueta coincide
+        run: |
+          v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión $v de tauri.conf.json"; exit 1; }
+          gh release view "$TAG" --repo "$RELEASES_REPO" --json tagName
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: "apps/estudio-mcp -> target" }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @estudio/copia test
+      - run: node tools/copia/build.mjs --solo-actualizacion dist/copia
+      - name: Firmar con la llave del actualizador y comprobar con la clave fija
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "::warning::Sin llave del actualizador: no se publica el paquete de agentes."; exit 0; fi
+          pnpm --filter @estudio/desktop exec tauri signer sign "$PWD/dist/copia/estudio-copia-latest.json" > /dev/null
+          node tools/copia/verificar.mjs dist/copia/estudio-copia-latest.json
+          gh release upload "$TAG" dist/copia/estudio-copia-linux-*.tar.gz dist/copia/estudio-copia-latest.json.sig dist/copia/estudio-copia-latest.json --repo "$RELEASES_REPO" --clobber

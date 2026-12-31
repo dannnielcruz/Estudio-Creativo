@@ -40,10 +40,15 @@ comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
 
 - **Sacarla.** «Propuestas de agentes» → «Sacar una copia para un agente…». Antes de generar nada se lista el proyecto,
   las imágenes, los medios (nombre y tamaño), las fuentes que viajan y las que no.
-- **`estudio-copia-linux`** (`tools/copia`, se arma con `node tools/copia/build.mjs` en Linux x86_64): servidor MCP por
-  stdio, una página sin interfaz de la app (`apps/desktop/copy.html`, mismo código de apertura, comandos, vista previa
-  y firma), Chrome Headless Shell oficial de versión fija comprobado por huella, Node y el puente. Sale un `.tar.gz`
-  con su SHA-256. **No se publica** con los instaladores: se entrega en privado y la huella se manda aparte.
+- **`estudio-copia-linux`** (`tools/copia`, `node tools/copia/build.mjs` en Linux x86_64): servidor MCP por stdio, una
+  página sin interfaz de la app (`apps/desktop/copy.html`, mismo código de apertura, comandos, vista previa y firma),
+  Chrome Headless Shell y Node oficiales fijados por huella (`runtime.json`), y el puente.
+- **Instalación y actualización.** La primera vez se entrega en privado la instalación completa con su SHA-256. Después
+  «Publicar versión» sube al repositorio público la actualización (solo código propio y dependencias de licencia libre,
+  con `AVISOS.txt`) y un manifiesto firmado con la llave del actualizador de la app. Node y Chromium no se
+  redistribuyen: se bajan de sus sitios oficiales si cambian. Dani aprobó hacerlo público (31 dic 2026); antes el
+  paquete era solo privado. La instalación rechaza firmas ajenas, descargas incompletas y versiones más viejas, cambia
+  de versión con un enlace atómico y no toca la carpeta de copias ni la clave.
 - **Aislamiento.** Solo una carpeta; nombres sueltos; no pisa archivos; sin puertos; el navegador no resuelve nombres y
   cualquier petición que no sea la página o la copia abierta se corta.
 - **Firma.** `estudio-mcp --signing-seed` guarda la clave en el llavero del núcleo. Se pierde al reiniciar y la persona

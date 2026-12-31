@@ -113,6 +113,38 @@ for (const [name, t] of Object.entries(themes)) {
     }
   out.push(`## Tema ${name}`, "", "| Par | Fondo | Ratio | Mínimo | AA |", "|---|---|---|---|---|", ...rows, "");
 }
+// Alto contraste (contrast.css): texto ≥ 7:1 (AAA) y bordes fuertes ≥ 3:1. Los acentos repiten la mezcla del CSS.
+const hcCss = readFileSync("apps/desktop/src/contrast.css", "utf8");
+const hcBlock = (sel) => vars(hcCss.match(new RegExp(sel.replace(/[[\]"]/g, "\\$&") + "\\s*\\{([\\s\\S]*?)\\n\\}"))?.[1] ?? "");
+const toward = (c, to, pct) => [0, 1, 2].map((i) => Math.round(hex(c)[i] * pct + to * (1 - pct)));
+const solid = (v) => ({ ...root, ...Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith("ws-"))) });
+for (const [name, sel] of [
+  ["claro", '[data-theme="light"]'],
+  ["oscuro", '[data-theme="dark"]'],
+]) {
+  const t = { ...themes[name], ...hcBlock(`:root[data-contrast="high"]${sel}`) };
+  const rows = [];
+  const add = (label, fg, bgc, bgName, min) => {
+    const r = ratio(fg, bgc);
+    if (r < min) fail++;
+    rows.push(`| ${label} | ${bgName} | ${r.toFixed(2)} | ${min} | ${r >= min ? "✅" : "❌"} |`);
+  };
+  for (const bgName of ["bg", "surface", "surface2"]) {
+    for (const k of ["text", "text-2", "muted"]) add(`--${k}`, hex(t[k]), hex(t[bgName]), `--${bgName}`, 7);
+    add("--border-strong", hex(t["border-strong"]), hex(t[bgName]), `--${bgName}`, 3);
+  }
+  add("--danger", hex(t.danger), hex(t.surface), "--surface", 7);
+  const sets = { clasico: solid({}) };
+  for (const m of themeCss.matchAll(/:root\[data-accent="(\w+)"\] \{([^}]*)\}/g)) sets[m[1]] = { ...root, ...vars(m[2]) };
+  for (const [th, v] of Object.entries(sets))
+    for (const ws of Object.keys(accents)) {
+      if (!v[`ws-${ws}`]) continue;
+      const fill = toward(v[`ws-strong-${ws}`], 0, 0.65);
+      add(`${th} · ${ws} (blanco sobre relleno)`, [255, 255, 255], fill, "acento fuerte", 7);
+      add(`${th} · ${ws} (texto de acento)`, name === "claro" ? fill : toward(v[`ws-${ws}`], 255, 0.45), hex(t.surface), "--surface", 7);
+    }
+  out.push(`## Alto contraste, tema ${name}`, "", "| Par | Fondo | Ratio | Mínimo | |", "|---|---|---|---|---|", ...rows, "");
+}
 mkdirSync("docs/diseno", { recursive: true });
 writeFileSync("docs/diseno/contraste.md", out.join("\n"));
 console.log(out.join("\n"));

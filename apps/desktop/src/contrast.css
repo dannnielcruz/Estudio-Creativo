@@ -1,0 +1,40 @@
+/* Alto contraste (Apariencia, o el que pida el sistema). Parte de los mismos tokens: fondos lisos, texto al máximo,
+   bordes visibles y acentos más profundos (texto ≥ 7:1, lo comprueba tools/design/contrast.mjs). No mueve nada: los
+   contornos son `outline`, que no ocupa sitio. */
+:root[data-contrast="high"] {
+  --blur: none; --aurora: none; --tint-small: 0%; --tint-large: 0%; --focus-w: 4px;
+  --brand-grad: linear-gradient(135deg, #3f27a8 0%, #8d1f5c 100%); --brand: #5b3fd6; --brand-strong: #3f27a8;
+}
+:root[data-contrast="high"][data-theme="light"] {
+  --bg: #ffffff; --surface: #ffffff; --glass: #ffffff; --glass-strong: #ffffff; --mat-base: #ffffff; --mat-light: transparent;
+  --surface2: #efefef; --surface3: #dcdcdc; --canvas: #cfcfcf; --rail-bg: #efefef; --rail-active: #ffffff; --ctl-bg: #efefef; --ctl-bg-hover: #dcdcdc;
+  --text: #000000; --text-2: #111111; --muted: #222222; --danger: #9b1c13;
+  --border: #5c5c5c; --border-strong: #000000; --scroll-thumb: #222222;
+}
+:root[data-contrast="high"][data-theme="dark"] {
+  --bg: #000000; --surface: #000000; --glass: #000000; --glass-strong: #000000; --mat-base: #000000; --mat-light: transparent;
+  --surface2: #161616; --surface3: #2c2c2c; --canvas: #000000; --rail-bg: #161616; --ctl-bg: #161616; --ctl-bg-hover: #2c2c2c;
+  --text: #ffffff; --text-2: #f5f5f5; --muted: #e8e8e8; --danger: #ffb0a8; --on-danger: #000000;
+  --border: #a0a0a0; --border-strong: #ffffff; --scroll-thumb: #e8e8e8; --seg-on: #3d3d3d;
+}
+
+/* Acentos: el relleno (letra blanca) se oscurece; en oscuro, el texto de acento se aclara. */
+:root[data-contrast="high"] [data-workspace="home"] { --accent: #5b3fd6; --accent-strong: #3f27a8; --accent-dark: #cfc2ff; }
+:root[data-contrast="high"] [data-workspace="foto"] { --accent-strong: color-mix(in srgb, var(--ws-strong-foto) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-foto) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="dibujo"] { --accent-strong: color-mix(in srgb, var(--ws-strong-dibujo) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-dibujo) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="vector"] { --accent-strong: color-mix(in srgb, var(--ws-strong-vector) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-vector) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="revelado"] { --accent-strong: color-mix(in srgb, var(--ws-strong-revelado) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-revelado) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="video"] { --accent-strong: color-mix(in srgb, var(--ws-strong-video) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-video) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="motion"] { --accent-strong: color-mix(in srgb, var(--ws-strong-motion) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-motion) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="ui"] { --accent-strong: color-mix(in srgb, var(--ws-strong-ui) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-ui) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="marca"] { --accent-strong: color-mix(in srgb, var(--ws-strong-marca) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-marca) 45%, #fff); }
+:root[data-contrast="high"] [data-workspace="contenido"] { --accent-strong: color-mix(in srgb, var(--ws-strong-contenido) 65%, #000); --accent-dark: color-mix(in srgb, var(--ws-contenido) 45%, #fff); }
+
+:root[data-contrast="high"] .btn.primary { box-shadow: none; }
+/* Contornos: controles, campos, paneles y menús se distinguen sin depender de un tono de fondo. */
+:root[data-contrast="high"] :is(.btn, .chipbtn, select, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="color"]), .sidepanel > .side-section, .toolbar, .optionsbar, .topbar, .menu-pop, .modal, .card, .preset, .recent) { outline: 1px solid var(--border-strong); outline-offset: -1px; }
+/* Lo elegido lleva marco, no solo color. */
+:root[data-contrast="high"] .app :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]:not([role="switch"]), [aria-current="true"], .active, .tool.on, .layers li.sel) { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+:root[data-contrast="high"] :is(button, input, select, textarea, [tabindex], [role="button"], [role="tab"], [role="menuitem"]):focus-visible { outline: var(--focus-w) solid var(--text) !important; outline-offset: 1px; }
+:root[data-contrast="high"] button:disabled { opacity: .6; }
+:root[data-contrast="high"] .switch { outline: 1px solid var(--border-strong); }

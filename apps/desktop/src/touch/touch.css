@@ -389,3 +389,10 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
   .app[data-input="touch"] .fx-group > label.opt:not(.fx-head) input { width:100%; min-width:0; }
   .app[data-input="touch"] .fx-group > :not(label) { align-self:flex-start; }
 }
+
+/* Vertical con la interfaz agrandada (queda menos ancho): los menús del modo siguen en una sola fila. */
+@media (orientation:portrait) and (min-width:700px) and (max-width:899px) {
+  .app[data-input="touch"] .photo-menus { flex-wrap:nowrap; gap:0; padding-inline:4px; }
+  .app[data-input="touch"] .photo-menus .menu > .btn { padding-inline:8px; gap:4px; }
+  .app[data-input="touch"] .photo-menus .menubar-search { padding-inline:8px; font-size:0; gap:0; min-width:44px; justify-content:center; }
+}

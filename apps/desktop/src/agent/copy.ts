@@ -8,6 +8,7 @@ import { CommandSession, PROTOCOL_VERSION, readProject, signerId, summarizeProje
 import { bytesToBase64, openProject, uid, type StudioDocument } from "@estudio/document";
 import * as ed from "@noble/ed25519";
 import { loadInter } from "../loadInter";
+import { unlinked } from "./copies";
 import { buildProjectFile } from "../project";
 import { adoptProjectFonts, ensureFonts, missingFonts } from "../projectFonts";
 import { adoptPackageMedia } from "../video/mediaStore";
@@ -15,6 +16,7 @@ import { renderExport } from "./exporting";
 import { renderPreview } from "./preview";
 
 /** El archivo tal como se abrió (base de las propuestas), la copia de trabajo y los cambios que la separan. */
+let missingMedia = 0;
 let session: { base: StudioDocument; work: StudioDocument; log: Command[] } | null = null;
 
 const state_ = () => {
@@ -22,16 +24,6 @@ const state_ = () => {
   return session;
 };
 const project = () => state_().work;
-
-/** Sin vínculos a archivos de fuera: la copia se queda con las imágenes incrustadas y no vuelve a leer nada. */
-const unlinked = (doc: StudioDocument): StudioDocument => ({
-  ...doc,
-  layers: doc.layers.map((l) => {
-    if (l.kind !== "raster" || !l.link) return l;
-    const { link: _link, ...rest } = l;
-    return rest;
-  }),
-});
 
 /** El documento con los comandos aplicados en memoria. Si alguno no se puede, no se aplica ninguno. */
 function applied(doc: StudioDocument, commands: Command[]): StudioDocument {
@@ -65,7 +57,8 @@ const api = {
     await adoptProjectFonts(opened.fonts);
     await ensureFonts(opened.doc);
     session = { base: opened.doc, work: unlinked(opened.doc), log: [] };
-    return { ...summary(), missingMedia: opened.missingMedia.length };
+    missingMedia = opened.missingMedia.length;
+    return { ...summary(), missingMedia };
   },
   summary,
   preview(commands: Command[] | undefined, maxSize?: number) {
@@ -95,7 +88,9 @@ const api = {
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     return { skippedMedia: built.skippedMedia, restrictedFonts: built.restrictedFonts };
   },
-  export: (format: "png" | "jpg") => renderExport(project(), format),
+  async export(format: "png" | "jpg") {
+    return { ...(await renderExport(project(), format)), missingMedia };
+  },
   async propose(commands: Command[] | undefined, seed: string, appVersion: string) {
     const { base, log } = state_();
     const all = [...log, ...(commands ?? [])];

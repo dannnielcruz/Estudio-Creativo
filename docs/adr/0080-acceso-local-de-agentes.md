@@ -71,6 +71,13 @@ necesite, incluido borrar contenido y exportar.
 - **Edición general.** `doc.set`, `doc.insert` y `doc.remove` llegan a cualquier dato del documento. Cada cambio pasa
   por `validateDocument` y se rechaza si el formato descartaría o recortaría algo. No escribe imágenes, medios, voz,
   rutas de archivos ni el id. Publicar, enviar, gastar y cambiar cuentas siguen sin existir.
+- **App en vivo.** Al dar permiso, la app crea una copia (otro id, «… — copia de <agente> <fecha>», sin vínculos a
+  archivos), la abre en otra pestaña y ata el permiso a ella; el original no se vuelve a escribir. Además, la interfaz
+  solo atiende a un agente sobre una copia que ella misma hizo. `project_edit` cambia la copia (permiso de 8 horas) y
+  cada cambio es un paso de deshacer con el nombre del agente. Las copias quedan en la biblioteca local y ocupan lo que
+  ocupe el proyecto sin los medios, que se comparten; en la tablet no hay agentes en vivo.
+- **Funciones nuevas.** `apps/desktop/src/search/agentes-cobertura.test.ts` falla si una función del buscador no
+  declara cómo llega un agente a ella o por qué no, y `edit.test.ts` si el documento gana una sección sin declarar.
 
 ## Falta
 

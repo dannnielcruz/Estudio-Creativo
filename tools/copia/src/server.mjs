@@ -270,10 +270,15 @@ server.registerTool(
     inputSchema: { format: z.enum(["png", "jpg"]).optional(), name: z.string().max(60).optional() },
   },
   tool(async ({ format = "png", name }) => {
-    const { data, width, height } = await call("export", format);
+    const { data, width, height, missingFonts, missingMedia } = await call("export", format);
     const bytes = Buffer.from(data, "base64");
     const out = await newFile(name ?? openName(), format, (to) => writeFile(to, bytes, { flag: "wx" }));
-    return text({ file: out, width, height, bytes: bytes.length });
+    const avisos = [
+      "Dibujada en la máquina del agente: letras, efectos y colores pueden variar un poco respecto a la app.",
+      missingFonts.length && `Faltan fuentes (${missingFonts.join(", ")}): ese texto se ve con otra letra.`,
+      missingMedia && `Faltan ${missingMedia} archivos de medios en la copia: no aparecen.`,
+    ].filter(Boolean);
+    return text({ file: out, width, height, bytes: bytes.length, aviso: avisos.join(" ") });
   }),
 );
 server.registerTool(

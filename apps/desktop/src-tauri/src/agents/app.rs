@@ -156,13 +156,17 @@ pub async fn agent_enable(window: WebviewWindow, app: AppHandle, agents: State<'
 /// La persona lo pide desde la pantalla (esa es la confirmación). El secreto va al llavero y no vuelve a la interfaz.
 /// Exportar pide además elegir la carpeta en el diálogo del sistema (la interfaz nunca la dicta) y dura 8 horas.
 #[tauri::command]
-pub async fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_, Agents>, name: String, days: u64, export: bool) -> Result<String, String> {
+pub async fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_, Agents>, name: String, project_id: String, export: bool) -> Result<String, String> {
     main_only(&window)?;
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 60 {
         return Err("Escribe un nombre de hasta 60 caracteres.".into());
     }
     let project = agents.window.project.lock().unwrap().clone().ok_or("Abre el proyecto que quieres compartir.")?;
+    // La interfaz dice qué copia acaba de crear; si a la vista hay otra cosa, no se da permiso sobre ella.
+    if project.id != project_id {
+        return Err("La copia para el agente no está a la vista. Vuelve a intentarlo.".into());
+    }
     let folder = if export {
         let picked = app.dialog().file().set_parent(&window).set_title("Carpeta donde el agente puede exportar").blocking_pick_folder();
         let picked = picked.ok_or("No se eligió ninguna carpeta.")?.into_path().map_err(|e| e.to_string())?;
@@ -175,9 +179,9 @@ pub async fn agent_pair(window: WebviewWindow, app: AppHandle, agents: State<'_,
     let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     let shared = shared(&app, &agents)?;
     let mut grants = shared.grants.lock().unwrap();
-    let level = if folder.is_some() { Level::Export } else { Level::Read };
-    let seconds = days.clamp(1, 7) * 24 * 3600;
-    let token = grants.pair(&id, name, project, level, seconds, now()).map_err(|e| e.to_string())?;
+    let level = if folder.is_some() { Level::Export } else { Level::Edit };
+    // Se escribe (en la copia o en la carpeta): el permiso dura lo máximo de su nivel, 8 horas.
+    let token = grants.pair(&id, name, project, level, level.max_seconds(), now()).map_err(|e| e.to_string())?;
     if let Some(folder) = folder {
         grants.set_export_dir(&id, folder).map_err(|e| e.to_string())?;
     }

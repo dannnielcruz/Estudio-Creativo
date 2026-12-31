@@ -1,3 +1,4 @@
+import { fitInset } from "../fitInset";
 import { createSnapper, docTargets, movingBox, snapDrag, type Snapper } from "../snapping";
 import { SnapOverlay } from "./SnapOverlay";
 import { viewDelta, viewPoint } from "../viewRotate";
@@ -187,6 +188,12 @@ export function CanvasView() {
   const fit = useCallback(() => {
     const vp = viewport.current; const d = useApp.getState().doc;
     if (!vp || !d) return;
+    const i = fitInset(vp);
+    if (i.any) {
+      const w = vp.clientWidth - i.l - i.r, h = vp.clientHeight - i.t - i.b;
+      const z = Math.min((w - 16) / d.width, h / d.height, 1);
+      return useApp.getState().setView({ rot: 0, zoom: z, panX: i.l + (w - d.width * z) / 2, panY: i.t + (h - d.height * z) / 2, fitted: true });
+    }
     const zoom = Math.min((vp.clientWidth - 80) / d.width, (vp.clientHeight - 96) / d.height, 1);
     useApp.getState().setView({ rot: 0, zoom, panX: (vp.clientWidth - d.width * zoom) / 2, panY: (vp.clientHeight - 48 - d.height * zoom) / 2, fitted: true });
   }, []);

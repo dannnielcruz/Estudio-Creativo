@@ -196,7 +196,9 @@ export function DrawMode() {
     const b = bar.current; if (!b) return;
     const view = document.querySelector(".viewport")?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
     // Fila abajo solo si el hueco del lienzo es más alto que ancho; si no, columna al lado, sin tapar el papel.
-    if ((view.height > view.width) !== tall) { setTall(view.height > view.width); return; }
+    // Con la hoja inferior (tablet en vertical) va en columna, como la barra de herramientas de los demás modos.
+    const bottom = view.height > view.width && !document.querySelector(".app[data-sheet]");
+    if (bottom !== tall) { setTall(bottom); return; }
     fitColumn(b, tall ? null : view.height - (full ? 16 : 56));
     const clamp = (v: number, max: number) => Math.max(8, Math.min(v, Math.max(8, max - 8)));
     if (pos) { b.style.left = clamp(pos.x, innerWidth - b.offsetWidth) + "px"; b.style.top = clamp(pos.y, innerHeight - b.offsetHeight) + "px"; }

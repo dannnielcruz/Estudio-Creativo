@@ -27,6 +27,8 @@ import { androidApp, runningInTauri } from "../platform";
 import { useTouch } from "../touch/touchStore";
 import { NameButton } from "../touch/NameButton";
 import { TouchDock } from "../touch/TouchDock";
+import { useSheetMode } from "../touch/useSheetMode";
+import { scrollCue } from "../chrome/scrollCue";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
 
 /** Píldora deslizante del switcher de espacios: un resorte que, si cambias de idea a medio camino, sigue desde donde va. */
@@ -80,13 +82,13 @@ function railOverflows(h: HTMLElement) {
   return false;
 }
 
-function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) {
+function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[], scrolls: boolean) {
   const [rail, setRail] = useState<Rail>(RAIL_FULL);
   // El reinicio va ANTES de la medición: si fuera después, su valor pisaría el ajuste de la misma pasada
   // y el riel quedaba completo, montado sobre las acciones (Video, Motion…).
   useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const h = head.current; if (!h) return;
+    const h = head.current; if (!h || scrolls) return;
     if (!railOverflows(h)) return;
     setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" && !r.tight ? { ...r, tight: true } : r.mode === "compact" && !r.snug ? { ...r, snug: true } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1, tight: true, snug: true } : r.n > 1 ? { ...r, n: r.n - 1 } : r));
   });
@@ -96,7 +98,8 @@ function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) 
     const ro = new ResizeObserver(() => { if (h.clientWidth !== w) { w = h.clientWidth; setRail(RAIL_FULL); } });
     ro.observe(h); return () => ro.disconnect();
   }, [head]);
-  return rail;
+  // Si el riel se desliza (tablet en vertical) no hay nada que encoger: van todos los modos, con su nombre.
+  return scrolls ? RAIL_FULL : rail;
 }
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg" | "tiff" | "pdf"): void }) {
@@ -106,12 +109,19 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const { panelCollapsed, setFocus } = useChrome();
   const panelOpen = !panelCollapsed;
   const inEditor = screen === "editor" && !!doc;
+  const sheetMode = useSheetMode();
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
-  const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name]);
+  const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name, sheetMode], sheetMode);
   const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n + !!rail.tight + !!rail.snug);
   const shown = rail.mode === "more" ? (() => { const ids = new Set<string>(); if (inEditor) ids.add(workspace); for (const w of WORKSPACES) if (ids.size < rail.n) ids.add(w.id); return WORKSPACES.filter((w) => ids.has(w.id)); })() : WORKSPACES;
   const hidden = WORKSPACES.filter((w) => !shown.includes(w));
+  // En vertical los modos van en una fila que se desliza: el activo queda a la vista y el fundido avisa que hay más.
+  useEffect(() => (sheetMode ? scrollCue(nav.current) : undefined), [sheetMode, nav]);
+  useEffect(() => {
+    const n = nav.current, tab = n?.querySelector<HTMLElement>(".ws-tab.active");
+    if (sheetMode && n && tab) n.scrollTo({ left: tab.offsetLeft - (n.clientWidth - tab.offsetWidth) / 2 });
+  }, [sheetMode, workspace, inEditor, nav]);
   // Clic en la pestaña ya activa: abre el selector de modos (en vez de no hacer nada).
   const [picker, setPicker] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
@@ -229,7 +239,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
         )}
         {!inEditor && <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir</button>}
         {!inEditor && cloudAvailable() && <button className="btn" onClick={() => setDialog("open")} data-testid="cloud-open-top"><Icon name="cloud" size={16} /> Nube</button>}
-        {inEditor && <TouchDock />}
+        {inEditor && !sheetMode && <TouchDock />}
         {inEditor && <MenuSheet onOpen={onOpen} onSave={doSave} onExport={doExport} />}
         <AppearanceMenu />
         <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Cambiar tema" aria-label="Cambiar tema">

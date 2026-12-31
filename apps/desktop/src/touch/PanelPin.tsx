@@ -1,7 +1,6 @@
 import { isDexLayout, useTouch } from "./touchStore";
 import { useChrome, type Side } from "../chrome/chromeStore";
 import { Icon } from "../components/Icon";
-import { DockGrip } from "./DockGrip";
 
 /** ¿Aquí se pueden anclar los paneles? En la tablet, con su interfaz táctil o en DeX; en Mac y Windows no. */
 export const canPinPanels = (isTouch: boolean) => isTouch || isDexLayout(isTouch, navigator.userAgent);
@@ -14,7 +13,6 @@ export function PanelPin({ side }: { side: Side }) {
   const name = side === "left" ? "izquierdo" : "derecho";
   return (
     <div className="panel-pin">
-      <DockGrip />
       <button type="button" className={"pin-btn" + (pinned ? " on" : "")} aria-pressed={pinned} data-testid={`panel-pin-${side}`} title={pinned ? `Desanclar el panel ${name}` : `Anclar el panel ${name}`} onClick={() => useChrome.getState().setPinned(side, !pinned)}>
         <Icon name="pin" size={16} />
         {pinned ? "Anclado" : "Anclar"}

@@ -1,3 +1,4 @@
+import { fitInset } from "../fitInset";
 import { viewDelta, viewPoint } from "../viewRotate";
 import { RotationChip } from "./RotationChip";
 import type { ToolId } from "../store";
@@ -117,6 +118,12 @@ export function VectorCanvas() {
     const vp = viewport.current; const d = useApp.getState().doc;
     if (!vp || !d) return;
     const b = artboardBounds(d);
+    const i = fitInset(vp);
+    if (i.any) {
+      const w = vp.clientWidth - i.l - i.r, h = vp.clientHeight - i.t - i.b;
+      const z = Math.min((w - 32) / b.width, (h - 32) / b.height, 2);
+      return useApp.getState().setView({ rot: 0, zoom: z, panX: i.l + (w - b.width * z) / 2 - b.x * z, panY: i.t + (h - b.height * z) / 2 - b.y * z, fitted: true });
+    }
     const zoom = Math.min((vp.clientWidth - 120) / b.width, (vp.clientHeight - 120) / b.height, 2);
     useApp.getState().setView({ rot: 0, zoom, panX: (vp.clientWidth - b.width * zoom) / 2 - b.x * zoom, panY: (vp.clientHeight - b.height * zoom) / 2 - b.y * zoom, fitted: true });
   }, []);

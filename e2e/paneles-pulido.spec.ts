@@ -22,9 +22,10 @@ const manyLayers = (page: Page) =>
 /** «Anclado» entero y sin nada encima. */
 const pinVisible = (page: Page) =>
   page.evaluate(() => {
-    const pin = document.querySelector('[data-testid="panel-pin-right"]')!;
+    // En vertical el control vive en la cabecera de la hoja inferior.
+    const pin = document.querySelector('[data-testid="sheet-pin"], [data-testid="panel-pin-right"]')!;
     const r = pin.getBoundingClientRect();
-    const box = pin.closest(".sidepanel")!.getBoundingClientRect();
+    const box = pin.closest(".bsheet, .sidepanel")!.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && pin.contains(hit);
   });

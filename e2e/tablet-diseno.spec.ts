@@ -11,24 +11,31 @@ const tablet = async (page: Page, space: string) => {
   await createFromHome(page, space);
 };
 
-for (const [name, viewport] of [
-  ["horizontal", { width: 1480, height: 924 }],
-  ["vertical", { width: 924, height: 1480 }],
-] as const) {
-  test(`Tablet en ${name}: los ocho modos se ven completos`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await tablet(page, "Foto");
-    const tabs = page.locator("nav.switcher .ws-tab");
-    await expect(tabs).toHaveCount(9);
-    for (const t of await tabs.all()) {
-      await expect(t.locator("span")).toBeVisible();
-      const r = (await t.boundingBox())!;
-      expect(r.x).toBeGreaterThanOrEqual(0);
-      expect(r.x + r.width).toBeLessThanOrEqual(viewport.width);
-      expect(r.height).toBeGreaterThanOrEqual(48);
-    }
-  });
-}
+test("Tablet en horizontal: los ocho modos se ven completos", async ({ page }) => {
+  await tablet(page, "Foto");
+  const tabs = page.locator("nav.switcher .ws-tab");
+  await expect(tabs).toHaveCount(9);
+  for (const t of await tabs.all()) {
+    await expect(t.locator("span")).toBeVisible();
+    const r = (await t.boundingBox())!;
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    expect(r.x + r.width).toBeLessThanOrEqual(1480);
+    expect(r.height).toBeGreaterThanOrEqual(48);
+  }
+});
+
+test("Tablet en vertical: los modos van en una fila que se desliza y avisa que hay más", async ({ page }) => {
+  await page.setViewportSize({ width: 924, height: 1480 });
+  await tablet(page, "Foto");
+  const nav = page.locator("nav.switcher");
+  await expect(nav).toHaveAttribute("data-more", "right");
+  const last = nav.locator(".ws-tab").last();
+  await last.click();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  await expect(last).toHaveClass(/active/);
+  expect((await last.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await expect(nav).toHaveAttribute("data-more", "left");
+});
 
 test("Tablet en Contenido: los dos paneles están a la vista y son opacos", async ({ page }) => {
   await tablet(page, "Contenido");

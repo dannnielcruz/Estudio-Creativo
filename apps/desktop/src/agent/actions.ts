@@ -4,9 +4,12 @@
  * copia del paquete Linux, así que el resultado y sus límites son los mismos.
  */
 import {
-  addAsset, createDocument, createField, cropDocument, liquifyBrush, defaultWarp, FILTERS, GENERATOR_KINDS, setEnvelope, updateLayer, type BooleanOp, type FilterId, type Layer, type MaskMode, type RasterLayer,
+  addAsset, applyPreset, createDocument, createField, cropDocument, defaultAdjustments, parseLightroomXmp, liquifyBrush, defaultWarp, FILTERS, GENERATOR_KINDS, setEnvelope, updateLayer, type BooleanOp, type FilterId, type Layer, type MaskMode, type RasterLayer,
 } from "@estudio/document";
+import { z } from "zod";
 import { applyFilterToLayer, rasterizeActive } from "../filterOps";
+import { runningInTauri } from "../platform";
+import { SCHEMAS } from "./actionSchemas";
 import { mergeDown, mergeVisible, flattenImage, fillActive, clearActive } from "../layerOps";
 import { paintGradient } from "../photoTools";
 import { fillFromSurroundings, moveWithContent, applyPatch } from "../patchOps";
@@ -416,12 +419,14 @@ export const ACTIONS: Record<string, Action> = {
     },
   },
   "archivo.importar": {
-    about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, subtítulos .srt, fuente, perfil .icc, preajuste .xmp, RAW o PSD.",
-    params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión); replaceLayerId? (sustituye el contenido de esa capa). Un PSD siempre abre un proyecto nuevo.",
+    about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, subtítulos .srt, fuente .ttf/.otf, perfil .icc, preajuste .xmp (se aplica a layerId), RAW o PSD.",
+    params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión); replaceLayerId? (sustituye el contenido de ese objeto inteligente); layerId? (para .xmp). Un PSD siempre abre un proyecto nuevo.",
     async run(p, file) {
       if (!file) return fail("No se recibió el archivo.");
       if (/\.estudio(-propuesta)?$/i.test(file.name)) return fail("Un proyecto no se importa: la persona lo abre y comparte su copia.");
-      if (/\.(ttf|otf|woff2?)$/i.test(file.name)) {
+      // La biblioteca de fuentes y el perfil de color son del equipo, no del proyecto: en la app los pone la persona.
+      if (/\.(ttf|otf|ttc|otc|ic[cm])$/i.test(file.name) && runningInTauri()) fail("Las fuentes y los perfiles de color del equipo los instala la persona.");
+      if (/\.(ttf|otf|ttc|otc)$/i.test(file.name)) {
         const { importFontFiles } = await import("../projectFonts");
         const r = await importFontFiles([{ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }]);
         if (!r.added.length) fail("No se pudo leer esa fuente.");
@@ -438,8 +443,11 @@ export const ACTIONS: Record<string, Action> = {
         return;
       }
       if (/\.xmp$/i.test(file.name)) {
-        const report = await (await import("../lrImport")).importXmpFiles([file]);
-        if (report[0]?.error) fail(report[0].error);
+        // Se aplica a la capa; no entra en la biblioteca de preajustes de la persona.
+        const l = raster(p);
+        if (file.size > 2_000_000) fail("El archivo es demasiado grande para ser un preajuste.");
+        const { preset } = parseLightroomXmp(await file.text(), file.name.replace(/\.xmp$/i, ""));
+        app().commit(`Preajuste: ${preset.name}`, (d) => updateLayer(d, l.id, { adjustments: applyPreset(l.adjustments ?? defaultAdjustments(), preset) } as Partial<RasterLayer>));
         return;
       }
       if (/\.(dng|cr2|cr3|nef|arw|raf|orf|rw2|pef|srw)$/i.test(file.name)) {
@@ -576,13 +584,26 @@ export const ACTIONS: Record<string, Action> = {
   },
 };
 
-export const catalog = () => Object.entries(ACTIONS).map(([action, a]) => ({ action, about: a.about, params: a.params }));
+export const catalog = () => Object.entries(ACTIONS).map(([action, a]) => ({ action, about: a.about, params: a.params, schema: z.toJSONSchema(SCHEMAS[action as keyof typeof SCHEMAS]) }));
+
+/** Solo las funciones de la lista, con los argumentos de su contrato. */
+export function parseAction(name: string, params: unknown): Params {
+  // `hasOwn`: «toString» o «constructor» no son funciones.
+  if (!Object.hasOwn(ACTIONS, name) || !Object.hasOwn(SCHEMAS, name)) fail("No existe esa función. Pide el catálogo sin «action».");
+  const parsed = SCHEMAS[name as keyof typeof SCHEMAS].safeParse(params);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return fail(`Argumentos de «${name}»: ${issue.path.join(".") || "params"}: ${issue.message}`);
+  }
+  return parsed.data;
+}
 
 export interface ActionResult { changed: boolean; newProjectId?: string; messages: string[] }
 
 /** Ejecuta una función como el agente: un solo paso en el historial, con su nombre, y los avisos de la app de vuelta. */
 export async function runAction(name: string, params: Params, author: AgentAuthor, file?: File): Promise<ActionResult> {
-  const action = ACTIONS[name] ?? fail("No existe esa función. Pide el catálogo sin «action».");
+  const args = parseAction(name, params);
+  const action = ACTIONS[name];
   const before = doc();
   const seen = new Set(app().toasts.map((t) => t.id));
   const messages: { text: string; kind: string }[] = [];
@@ -591,7 +612,7 @@ export async function runAction(name: string, params: Params, author: AgentAutho
   });
   try {
     await ensureAssets(before);
-    await app().asAgent({ kind: "agent", ...author }, action.about.split(/[.:(]/)[0].trim(), async () => { await action.run(params, file); });
+    await app().asAgent({ kind: "agent", ...author }, action.about.split(/[.:(]/)[0].trim(), async () => { await action.run(args, file); });
   } finally {
     off();
   }

@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, test, type TestInfo } from "@playwright/test";
 import { addRectLayer, boot, createFromHome } from "./helpers";
+import { syntheticCmykIcc } from "./synthetic-icc";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 // El SDK es una dependencia del paquete de copia, no de la raíz.
@@ -31,35 +32,8 @@ function tone(parts: number[], seconds: number): Buffer {
   return out;
 }
 
-test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ page }, info) => {
-  test.skip(process.platform !== "linux", "El paquete de copia es para Linux.");
-  test.setTimeout(240_000);
-  const errors = await boot(page);
-  await createFromHome(page, "Foto");
-  await addRectLayer(page);
-  const layers = () =>
-    page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => ({ id: l.id, name: l.name })));
-  const [first] = await layers();
-  const open = async () => {
-    await page.keyboard.press("Control+k");
-    await page.keyboard.type("propuestas de agentes");
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("proposal-dialog")).toBeVisible();
-  };
-  const dialog = page.getByTestId("proposal-dialog");
-
-  // La persona: ve qué va a salir y solo entonces se genera la copia.
-  await open();
-  await dialog.getByRole("button", { name: "Sacar una copia para un agente…" }).click();
-  await expect(page.getByTestId("agent-copy")).toContainText("Proyecto «");
-  await expect(page.getByTestId("agent-copy")).toContainText("la nube de Meta");
-  const download = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Guardar copia" }).click();
-  const folder = info.outputPath("copias");
-  mkdirSync(folder, { recursive: true });
-  await (await download).saveAs(join(folder, "copia.estudio"));
-
-  // La máquina del agente: la página sin interfaz y el servidor del paquete, con una clave fija en lugar del puente.
+/** La máquina del agente: la página sin interfaz y el servidor del paquete, con una clave fija en lugar del puente. */
+async function connect(info: TestInfo, folder: string) {
   const dist = info.outputPath("dist");
   execFileSync("pnpm", ["exec", "vite", "build", "--config", "vite.copy.config.ts", "--outDir", join(dist, "page")], {
     cwd: path("../apps/desktop"),
@@ -99,6 +73,39 @@ test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ 
     const content = result.content as any[];
     return { error: !!result.isError, content, json: JSON.parse(content.find((c) => c.type === "text").text) };
   };
+
+  return { client, call };
+}
+
+test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ page }, info) => {
+  test.skip(process.platform !== "linux", "El paquete de copia es para Linux.");
+  test.setTimeout(240_000);
+  const errors = await boot(page);
+  await createFromHome(page, "Foto");
+  await addRectLayer(page);
+  const layers = () =>
+    page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.map((l: any) => ({ id: l.id, name: l.name })));
+  const [first] = await layers();
+  const open = async () => {
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("propuestas de agentes");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("proposal-dialog")).toBeVisible();
+  };
+  const dialog = page.getByTestId("proposal-dialog");
+
+  // La persona: ve qué va a salir y solo entonces se genera la copia.
+  await open();
+  await dialog.getByRole("button", { name: "Sacar una copia para un agente…" }).click();
+  await expect(page.getByTestId("agent-copy")).toContainText("Proyecto «");
+  await expect(page.getByTestId("agent-copy")).toContainText("la nube de Meta");
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Guardar copia" }).click();
+  const folder = info.outputPath("copias");
+  mkdirSync(folder, { recursive: true });
+  await (await download).saveAs(join(folder, "copia.estudio"));
+
+  const { client, call } = await connect(info, folder);
 
   expect((await call("project_open", { file: "../copia.estudio" })).error).toBe(true);
   const summary = await call("project_open", { file: "copia.estudio" });
@@ -235,4 +242,186 @@ test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ 
   expect(after.map((l: any) => l.name)).toContain("Fondo");
   expect(after).toHaveLength(2);
   expect(errors).toEqual([]);
+});
+
+/** Una fila por función declarada (ADR 0112): todas corren sobre la copia, o dicen por qué no. */
+test("cada función para agentes hace lo suyo sobre la copia", async ({ browserName: _browser }, info) => {
+  test.skip(process.platform !== "linux", "El paquete de copia es para Linux.");
+  test.setTimeout(420_000);
+  const folder = info.outputPath("copias");
+  mkdirSync(folder, { recursive: true });
+  for (const name of ["prueba.dng", "prueba.psd", "persona.jpg", "persona.webm", "cielo.jpg"])
+    copyFileSync(path(`fixtures/${name}`), join(folder, name));
+  // pdfjs-dist es dependencia de la app y trae una fuente TrueType suelta.
+  const app = createRequire(path("../apps/desktop/package.json"));
+  const font = join(app.resolve("pdfjs-dist/package.json"), "../standard_fonts/LiberationSans-Regular.ttf");
+  copyFileSync(font, join(folder, "letra.ttf"));
+  writeFileSync(join(folder, "perfil.icc"), Buffer.from(syntheticCmykIcc()));
+  writeFileSync(join(folder, "voz.wav"), tone([1, 0, 1], 2));
+  writeFileSync(join(folder, "textos.srt"), "1\n00:00:00,500 --> 00:00:01,500\nHola\n");
+  writeFileSync(
+    join(folder, "look.xmp"),
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="+0.50"/></rdf:RDF></x:xmpmeta>',
+  );
+  writeFileSync(
+    join(folder, "formas.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect x="10" y="10" width="100" height="100" fill="#f00"/><rect x="60" y="60" width="100" height="100" fill="#00f"/><path d="M10 180 L100 130 L200 180" stroke="#000" stroke-width="6" fill="none"/></svg>',
+  );
+  const { client, call } = await connect(info, folder);
+
+  const used = new Set<string>();
+  const summary = async () => (await call("project_summary")).json;
+  const layers = async () => (await summary()).layers as { id: string; kind: string }[];
+  const value = async (...at: unknown[]) => (await call("project_summary", { path: at })).json.value;
+  const clips = async () => ((await value("timeline", "tracks")) as any[]).flatMap((t) => t.clips);
+  /** Corre la función y exige que cambie la copia. */
+  const run = async (action: string, params: Record<string, unknown> = {}) => {
+    used.add(action);
+    const { json } = await call("project_run", { action, params });
+    expect(json.error, `${action} ${JSON.stringify(params)}: ${json.error}`).toBeUndefined();
+    expect(json.changed, `${action} ${JSON.stringify(params)}: ${JSON.stringify(json.messages)}`).toBe(true);
+    return json;
+  };
+  /** Funciones que no cambian el documento, o que aquí deben explicar por qué no. */
+  const says = async (action: string, params: Record<string, unknown>, text?: string) => {
+    used.add(action);
+    const { json } = await call("project_run", { action, params });
+    if (text) expect(`${json.error ?? ""} ${(json.messages ?? []).join(" ")}`, action).toContain(text);
+    else expect(json.error, `${action}: ${json.error}`).toBeUndefined();
+  };
+  const blank = (width = 300, height = 200) => run("proyecto.nuevo", { width, height, background: "#ffffff" });
+  const bring = (file: string, more: Record<string, unknown> = {}) => run("archivo.importar", { file, ...more });
+
+  await blank();
+  // Nada fuera de la lista, y nada con argumentos de más.
+  for (const action of ["toString", "ejecutar_comando", "publicar", "ia.generar-imagen", "cuenta.cambiar"])
+    expect((await call("project_run", { action })).json.error).toContain("No existe esa función");
+  expect((await call("project_run", { action: "proyecto.nuevo", params: { shell: "ls" } })).json.error).toContain("Argumentos de");
+
+  // Selección y píxeles.
+  await bring("cielo.jpg");
+  const photo = async () => (await layers()).filter((l) => l.kind === "raster").at(-1)!.id;
+  let image = await photo();
+  await run("revelado.seleccionar", { layerId: image, subject: "sky" });
+  await says("seleccion.crear", { shape: "rect", x: 20, y: 20, width: 80, height: 60 });
+  for (const params of [{ op: "invert" }, { op: "grow", px: 4 }, { op: "refine", smooth: 4 }]) await says("seleccion.ajustar", params);
+  await run("seleccion.canal", { op: "save", name: "zona" });
+  const [channel] = await value("channels");
+  await says("seleccion.canal", { op: "load", channelId: channel.id });
+  await says("seleccion.canal", { op: "color", channel: "lum" });
+  await says("seleccion.crear", { shape: "rect", x: 30, y: 30, width: 40, height: 40 });
+  await run("imagen.rellenar", { layerId: image, op: "surroundings" });
+  await run("imagen.rellenar", { layerId: image, op: "move", dx: 20, dy: 0 });
+  await run("imagen.rellenar", { layerId: image, op: "patch", dx: 30, dy: 10 });
+  await says("seleccion.crear", { shape: "none" });
+  await run("imagen.filtro", { layerId: image, filter: "invert" });
+  await run("imagen.pintar", {
+    layerId: image,
+    strokes: [
+      {
+        points: [
+          { x: 10, y: 10 },
+          { x: 90, y: 40 },
+        ],
+        size: 10,
+        color: "#00ff00",
+      },
+    ],
+  });
+  await run("imagen.retocar", { layerId: image, tool: "clone", points: [{ x: 120, y: 60 }], source: { x: 20, y: 20 }, size: 30 });
+  await run("imagen.degradado", { layerId: image, from: { x: 0, y: 0 }, to: { x: 100, y: 0 }, color: "#000000", color2: "#ff0000" });
+  await run("imagen.licuar", {
+    layerId: image,
+    strokes: [
+      {
+        points: [
+          { x: 50, y: 50 },
+          { x: 90, y: 70 },
+        ],
+        size: 80,
+        strength: 1,
+      },
+    ],
+  });
+  await run("imagen.deformar", { layerId: image, op: "skew", skewX: 8 });
+  await run("imagen.deformar", {
+    layerId: image,
+    op: "puppet",
+    pins: [
+      { x: 10, y: 10, tx: 30, ty: 20 },
+      { x: 100, y: 100, tx: 100, ty: 100 },
+    ],
+  });
+  await run("imagen.capa", { layerId: image, op: "flip-h" });
+  await run("imagen.capa", { layerId: image, op: "mask-hide" });
+  await run("imagen.capa", { layerId: image, op: "mask-delete" });
+  await bring("look.xmp", { layerId: image });
+  await run("imagen.recortar", { x: 0, y: 0, width: 250, height: 180 });
+  await run("imagen.tamano", { op: "image", width: 200, height: 150 });
+  await says("archivo.importar", { file: "cielo.jpg", replaceLayerId: image }, "objeto inteligente");
+  await run("imagen.vectorizar", { layerId: await photo() });
+
+  // RAW, PSD, fuente y perfil.
+  await bring("prueba.dng", { asProject: true });
+  image = await photo();
+  expect(((await summary()).width as number) > 50).toBe(true);
+  await run("imagen.filtro", { layerId: image, filter: "invert" });
+  await bring("prueba.psd");
+  expect((await layers()).length).toBeGreaterThan(0);
+  await says("archivo.importar", { file: "letra.ttf" });
+  await says("archivo.importar", { file: "perfil.icc" }, "Perfil CMYK cargado");
+
+  // Vectores.
+  await blank();
+  await bring("formas.svg", { space: "vector" });
+  const vector = async () => (await layers()).filter((l) => l.kind !== "raster").map((l) => l.id);
+  let ids = await vector();
+  expect(ids.length).toBeGreaterThanOrEqual(3);
+  await run("vector.organizar", { layerIds: ids, op: "align", mode: "left" });
+  await run("vector.organizar", { layerIds: ids, op: "group" });
+  await run("vector.combinar", { layerIds: ids.slice(0, 2), op: "union" });
+  ids = await vector();
+  ids = await vector();
+  await run("vector.trazado", { layerIds: ids.slice(0, 1), op: "offset", distance: 8 });
+  await run("vector.envoltura", { layerIds: ids.slice(0, 1), bend: 0.6 });
+  await blank();
+  await bring("formas.svg", { space: "vector" });
+  const line = (await vector()).at(-1)!;
+  await run("vector.cortar", { layerId: line, nodes: [{ sub: 0, idx: 1 }] });
+  await run("vector.generativa", { kind: "espiral" });
+
+  // Video.
+  await blank(320, 180);
+  await bring("voz.wav", { space: "video" });
+  await run("video.quitar-silencios", { clipId: (await clips())[0].id });
+  await bring("textos.srt");
+  await says("video.subtitulos", {}, "necesitan la app instalada");
+  await bring("persona.webm", { space: "video", addToTimeline: false });
+  const media = Object.values((await value("timeline", "media")) as Record<string, any>).find((m) => m.kind === "video");
+  await run("video.anadir", { mediaId: media.id, at: 0 });
+  const video = async () => (await clips()).find((c) => c.mediaId === media.id);
+  await says("video.golpes", { every: 2 }, "golpes");
+  await run("video.congelar", { time: 0.2, seconds: 0.5, clipId: (await video()).id });
+  await says("video.seguir", { clipId: (await video()).id, time: 0.1, x: 0, y: 0 });
+  await says("video.estabilizar", { clipId: (await video()).id });
+  await run("video.sticker", { id: "estrella", time: 0.1 });
+  await run("video.vertical-auto");
+  await says("video.recortar-persona", { clipId: (await video()).id });
+
+  // Todas las salidas.
+  for (const format of ["png", "jpg", "pdf", "svg", "video", "psd", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif"]) {
+    const { json, error } = await call("project_export", { format, name: `todo-${format}` });
+    // La web pide pantallas de UI y el carrusel, láminas: sin ellas lo dice.
+    if (format === "html" || format === "carrusel") {
+      expect(json.error).toContain("Este proyecto no tiene");
+      continue;
+    }
+    expect(error, `${format}: ${json.error}`).toBe(false);
+    expect(statSync(join(folder, json.file)).size, format).toBeGreaterThan(40);
+  }
+
+  // La tabla cubre el catálogo entero: una función nueva sin fila hace fallar esta prueba.
+  const catalog = (await call("project_run")).json.actions.map((x: any) => x.action);
+  expect([...used].filter((a) => catalog.includes(a)).sort()).toEqual([...catalog].sort());
+  await client.close();
 });

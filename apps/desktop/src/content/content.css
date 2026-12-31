@@ -224,6 +224,7 @@
 .presenter canvas { display:block; }
 .presenter-bar { position:absolute; left:50%; bottom:max(12px, env(safe-area-inset-bottom)); translate:-50% 0; display:flex; align-items:center; gap:4px; padding:4px 8px; border-radius:999px; background:rgba(20,20,24,.78); color:#fff; opacity:.35; transition:opacity .15s; }
 .presenter-bar:hover, .presenter-bar:focus-within { opacity:1; }
+:root[data-contrast="high"] .presenter-bar { opacity:1; background:#000; border:1px solid #fff; }
 @media (pointer:coarse) { .presenter-bar { opacity:.7; } }
 .presenter-bar button { min-width:44px; height:44px; border:0; border-radius:999px; background:transparent; color:inherit; font-size:24px; display:grid; place-items:center; }
 .presenter-bar button:disabled { opacity:.35; }

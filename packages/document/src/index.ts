@@ -103,3 +103,5 @@ export * from "./board";
 export * from "./imaging/exif";
 export * from "./imaging/batch";
 export * from "./imaging/deep";
+export * from "./imaging/hdr";
+export * from "./imaging/pano";

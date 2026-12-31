@@ -30,6 +30,13 @@ export function deepJob<T>(op: DeepOp, job: DeepJobs[DeepOp], transfer: Transfer
   });
 }
 
+/** Detiene lo que esté calculando (libera su memoria al momento). */
+export function cancelDeepJobs() {
+  worker?.terminate(); worker = null;
+  for (const w of waiting.values()) w.fail(new DOMException("Cancelado", "AbortError"));
+  waiting.clear();
+}
+
 /** Bytes del PNG de un `data:` URL, solo si es de 16 bits (se mira la cabecera, sin leerlo entero). */
 const PREFIX = "data:image/png;base64,";
 export function isDeepSource(src: string): boolean {

@@ -91,6 +91,7 @@ import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
 import { PreferencesDialog } from "./components/PreferencesDialog";
 import { BatchDialog } from "./components/BatchDialog";
 import { DeepExportDialog } from "./components/DeepExportDialog";
+import { MergeDialog } from "./components/MergeDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { typing } from "./shortcuts/keys";
@@ -362,6 +363,7 @@ export default function App() {
       <PreferencesDialog />
       <BatchDialog />
       <DeepExportDialog />
+      <MergeDialog />
       <LibraryDialog />
       <PsdDialog />
       <HistoryDialog />

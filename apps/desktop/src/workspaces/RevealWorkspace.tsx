@@ -20,6 +20,7 @@ import { pickFiles } from "../platform";
 import { RAW_ACCEPT } from "../rawExt";
 import { deepFor, hasDeep } from "../deepStore";
 import { openDeepExport } from "../components/DeepExportDialog";
+import { useMerge } from "../components/MergeDialog";
 
 const isImageLayer = (l: { kind: string; assetId?: string | null }): l is RasterLayer => l.kind === "raster" && !!(l as RasterLayer).assetId;
 
@@ -267,6 +268,8 @@ export function RevealWorkspace() {
         <span className="hint small" style={{ marginLeft: 0 }}>Mantén <kbd>\</kbd> para ver el antes</span>
         <span className="grow" />
         <div className="btn-row">
+          <button className="btn sm" data-testid="reveal-hdr" onClick={() => useMerge.getState().show("hdr")} title="Funde varias exposiciones de la misma escena">HDR…</button>
+          <button className="btn sm" data-testid="reveal-pano" onClick={() => useMerge.getState().show("pano")} title="Une varias fotos en una panorámica">Panorama…</button>
           {layer && hasDeep(layer.assetId) && <button className="btn sm" data-testid="reveal-deep-export" onClick={openDeepExport} title="TIFF o PNG de 16 bits a tamaño completo">Exportar en 16 bits</button>}
           <button className="btn sm" disabled={!layer} onClick={copy}>Copiar ajustes</button>
           <button className="btn sm" disabled={!layer || !clipboard} onClick={paste}>Pegar ajustes</button>

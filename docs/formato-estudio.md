@@ -1,4 +1,4 @@
-# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v39)
+# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v64)
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
@@ -92,6 +92,7 @@ proyecto.estudio
 | v53    | sin cambios de estructura; v54 añade en las tablas `merges` (celdas combinadas), opcional. Un lector anterior las muestra sin combinar.                                                                                                                                                                                                                                                                                                                                             |
 | v54    | sin cambios de estructura; v55 añade `warp` (texto deformado), opcional. Un lector anterior lo muestra recto.                                                                                                                                                                                                                                                                                                                                                                       |
 | v55    | sin cambios de estructura; v56 añade `warp.mesh` (malla libre en texto) y `boxHeight` / `nextFrame` (texto enlazado), `board` (pizarra), los estados de Motion (`comps[].states`) las interacciones de cambio de estado en UI y la máscara de rotoscopía de los clips (`roto`), opcionales. Un lector anterior los descarta: cada marco conserva el texto que mostraba.                                                                                                             |
+| v59    | sin cambios de estructura; v64 añade, opcionales, `brand.source` (marca guardada de la que viene el kit) y `title.plate` (placa de color de un título de video). Se abre y, al guardar, queda en v64 (ADR 0123 y 0124)                                                                                                                                                                                                                                                              |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 

@@ -1,3 +1,4 @@
+import { useBrandTab } from "../brandLibraryStore";
 import { useMemo, useState } from "react";
 import { useApp } from "../store";
 import { DocPreview } from "../components/DocPreview";
@@ -32,7 +33,7 @@ const HARMONIES: Record<string, { label: string; offsets: number[] }> = {
 export function BrandWorkspace() {
   const { fg, setColors, toast } = useApp();
   const [harmony, setHarmony] = useState("analogous");
-  const [view, setView] = useState<"paleta" | "kit">("paleta");
+  const view = useBrandTab((s) => s.view); const setView = useBrandTab((s) => s.open);
   const [h, s, l] = hex2hsl(fg);
   const colors = useMemo(() => {
     const o = HARMONIES[harmony].offsets;

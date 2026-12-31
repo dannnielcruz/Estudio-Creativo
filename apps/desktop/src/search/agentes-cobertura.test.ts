@@ -27,8 +27,8 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
     ids: `archivo.inter-de-la-app archivo.ajustes herramienta.foto.text herramienta.foto.shape herramienta.vector.direct herramienta.vector.pen herramienta.vector.pencil herramienta.vector.artboard capa.objeto-inteligente capa.ajuste capa.mascara-alternar capa.mascara-eliminar capa.recorte capa.alfa capa.referencia capa.duplicar capa.eliminar capa.nueva color.cmyk imagen.girar-der imagen.girar-izq imagen.transformacion-libre imagen.transformar imagen.lienzo texto.enlazar contenido.documento ui.pizarra ui.estados motion.estados ui.smart-animate vector.malla-degradado video.secuencia video.invertir video.remapeo video.volumen-envolvente video.insertar video.marcador video.ecualizador video.mezcla video.recorte-bordes video.rotoscopia video.croma motion.recortar-trazo revelado.ajustes-locales revelado.local foto.agrupar-capas foto.desagrupar-capas foto.enderezar vector.motivos-relleno vector.degradado-conico vector.pincel-arte video.reducir-ruido video.compresor revelado.lente revelado.catalogo revelado.sincronizar vector.simbolo-crear vector.simbolo-actualizar carrusel.duplicar-lamina carrusel.texto carrusel.cruzar carrusel.maestra perfil.reel calendario.cola presentacion.nueva reel.formato reel.punch reel.transiciones`,
   },
   comando: {
-    how: "la app maqueta el resultado: deck.manual, deck.create y deck.addSlide",
-    ids: `marca.manual`,
+    how: "la app maqueta el resultado: deck.manual, deck.create, deck.addSlide, element.insert y video.addTemplate",
+    ids: `marca.manual archivo.elementos presentacion.plantillas`,
   },
   exportar: {
     how: "project_export saca el mismo resultado",
@@ -60,7 +60,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   fueraDelProyecto: {
     how: "toca cuentas o bibliotecas de fuera del proyecto: fuera",
-    ids: `calendario.cuentas archivo.biblioteca capa.guardar-biblioteca ui.biblioteca`,
+    ids: `calendario.cuentas archivo.biblioteca capa.guardar-biblioteca ui.biblioteca marca.guardadas`,
   },
 };
 

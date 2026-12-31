@@ -282,6 +282,17 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
+              },
+              "template": {
+                "type": "string",
+                "enum": [
+                  "propuesta",
+                  "pitch",
+                  "portafolio",
+                  "resultados",
+                  "lanzamiento",
+                  "taller"
+                ]
               }
             },
             "required": [
@@ -333,6 +344,123 @@
               "deckId",
               "slideId",
               "layout"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "element.insert"
+              },
+              "elementId": {
+                "type": "string",
+                "enum": [
+                  "sello-nuevo",
+                  "sello-descuento",
+                  "medalla",
+                  "sello-garantia",
+                  "numero",
+                  "cinta",
+                  "boton",
+                  "boton-contorno",
+                  "boton-flecha",
+                  "etiqueta-precio",
+                  "hashtag",
+                  "rotulo-nombre",
+                  "flecha-curva",
+                  "flecha-gruesa",
+                  "flecha-fina",
+                  "linea-ondulada",
+                  "linea-puntos",
+                  "subrayado",
+                  "rodeo",
+                  "globo-redondo",
+                  "globo-ovalado",
+                  "globo-pensamiento",
+                  "marco-simple",
+                  "marco-esquinas",
+                  "marco-polaroid",
+                  "marco-arco",
+                  "destellos",
+                  "rayos",
+                  "rejilla-puntos",
+                  "mancha",
+                  "semicirculos",
+                  "hexagono",
+                  "estrellas",
+                  "maqueta-telefono",
+                  "maqueta-portatil",
+                  "maqueta-navegador"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{8,128}$"
+              },
+              "artboardId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "x": {
+                "type": "number",
+                "minimum": -10000000,
+                "maximum": 10000000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -10000000,
+                "maximum": 10000000
+              },
+              "width": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 20000
+              }
+            },
+            "required": [
+              "type",
+              "elementId",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "video.addTemplate"
+              },
+              "template": {
+                "type": "string",
+                "enum": [
+                  "intro",
+                  "rotulo",
+                  "seccion",
+                  "lista",
+                  "cita",
+                  "oferta",
+                  "evento",
+                  "cierre"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{8,128}$"
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 36000
+              }
+            },
+            "required": [
+              "type",
+              "template",
+              "id"
             ],
             "additionalProperties": false
           },

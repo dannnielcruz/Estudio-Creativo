@@ -1,4 +1,5 @@
 import { LibraryDialog } from "./components/LibraryDialog";
+import { DeckTemplateDialog } from "./content/DeckTemplateDialog";
 import { PsdDialog } from "./components/PsdDialog";
 import { HistoryDialog } from "./versions/HistoryDialog";
 import { RecordVoice } from "./video/recorder/RecordVoice";
@@ -359,6 +360,7 @@ export default function App() {
       <PreferencesDialog />
       <BatchDialog />
       <LibraryDialog />
+      <DeckTemplateDialog />
       <PsdDialog />
       <HistoryDialog />
       <RecordVoice />

@@ -4,6 +4,7 @@
  * Todo objeto es estricto: un campo de más es un error, nunca se ignora.
  */
 import { z } from "zod";
+import { DECK_TEMPLATE_IDS, ELEMENTS, VIDEO_TEMPLATES, type DeckTemplateId, type VideoTemplateId } from "@estudio/document";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -80,7 +81,12 @@ export const command = z.discriminatedUnion("type", [
   }),
   /** Presentaciones y manual de marca (ADR 0103): la app maqueta las láminas con el kit de marca. */
   z.strictObject({ type: z.literal("deck.manual"), deckId: newId }),
-  z.strictObject({ type: z.literal("deck.create"), deckId: newId, name: name.optional() }),
+  z.strictObject({
+    type: z.literal("deck.create"),
+    deckId: newId,
+    name: name.optional(),
+    template: z.enum(DECK_TEMPLATE_IDS as [DeckTemplateId, ...DeckTemplateId[]]).optional(),
+  }),
   z.strictObject({
     type: z.literal("deck.addSlide"),
     deckId: ref,
@@ -88,6 +94,22 @@ export const command = z.discriminatedUnion("type", [
     layout: z.enum(["portada", "seccion", "contenido", "columnas", "imagen", "cierre"]),
     title: text(0, COMMAND_LIMITS.textLength).optional(),
     body: text(0, COMMAND_LIMITS.textLength).optional(),
+  }),
+  /** Elementos y plantillas de video (ADR 0124 y 0125): la app los dibuja con la marca del proyecto. */
+  z.strictObject({
+    type: z.literal("element.insert"),
+    elementId: z.enum(ELEMENTS.map((e) => e.id) as [string, ...string[]]),
+    id: newId,
+    artboardId: ref.optional(),
+    x: coordinate.optional(),
+    y: coordinate.optional(),
+    width: z.number().min(10).max(20_000).optional(),
+  }),
+  z.strictObject({
+    type: z.literal("video.addTemplate"),
+    template: z.enum(VIDEO_TEMPLATES.map((t) => t.id) as [VideoTemplateId, ...VideoTemplateId[]]),
+    id: newId,
+    at: z.number().min(0).max(36_000).optional(),
   }),
   /** Edición general (ver `edit.ts`): vale para cualquier parte del proyecto que el formato acepte. */
   z.strictObject({ type: z.literal("doc.set"), path, value: z.json() }),

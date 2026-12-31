@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { StickersPanel } from "./ReelPanels";
 import { TRANSITIONS } from "./transitions";
+import { VideoTemplatesPanel } from "./VideoTemplatesPanel";
 import { SubtitlesPanel } from "./subtitles/SubtitlesPanel";
 import { VoicePanel } from "./voice/VoicePanel";
 import { addCueAtPlayhead } from "./subtitles/subtitleStore";
@@ -127,6 +128,7 @@ function TitlesPanel() {
   const set = useVideo((s) => s.set);
   return (
     <div className="vid-presets">
+      <VideoTemplatesPanel />
       <p className="vid-help">Un título se coloca en el cabezal, en la pista de video libre más alta. Edita texto, tipografía y color en el panel derecho.</p>
       <div className="preset-grid">
         {TITLE_PRESETS.map((p) => (

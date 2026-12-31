@@ -8,6 +8,7 @@ import { loadImage } from "../render";
 import { pickFiles, readFileAsDataURL } from "../platform";
 import { ColorControl } from "../color";
 import { openBrandManual } from "../content/deckActions";
+import { SavedBrands } from "../components/SavedBrands";
 
 const MAX_LOGO = 4 * 1024 * 1024;
 
@@ -38,6 +39,7 @@ export function BrandKitView({ generated }: { generated: string[] }) {
         <p className="hint">Defínelo una vez: Contenido lo usa en las plantillas y en los íconos, y Foto y Vector te lo ofrecen como colores y tipografías de un clic. Se guarda dentro del proyecto.</p>
         <button className="btn primary" data-testid="kit-manual" onClick={() => openBrandManual()}><Icon name="file" size={14} /> Manual de marca (PDF)</button>
       </header>
+      <SavedBrands />
       <section className="kit-card">
         <label className="kit-name"><span>Nombre de la marca</span><input value={kit.name} aria-label="Nombre de la marca" data-testid="kit-name" onChange={(e) => commit("Nombre de la marca", (d) => setBrandName(d, e.target.value))} /></label>
       </section>

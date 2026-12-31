@@ -10,9 +10,10 @@ import { materializeSources } from "./raster";
 
 export interface LibraryItem { id: string; name: string; createdAt: number; thumb: string; pkg: LayerPackage }
 
-export const useLibrary = create<{ open: boolean; items: LibraryItem[]; show(open: boolean): void }>((set) => ({
-  open: false, items: [],
-  show: (open) => { set({ open }); if (open) void refresh(); },
+export type LibraryTab = "listos" | "mios";
+export const useLibrary = create<{ open: boolean; tab: LibraryTab; items: LibraryItem[]; show(open: boolean, tab?: LibraryTab): void }>((set) => ({
+  open: false, tab: "mios", items: [],
+  show: (open, tab) => { set({ open, ...(tab ? { tab } : {}) }); if (open) void refresh(); },
 }));
 
 const STORE = "items";

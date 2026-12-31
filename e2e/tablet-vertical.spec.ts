@@ -86,6 +86,10 @@ test("la hoja se arrastra entre tres alturas, recuerda la del proyecto y las pes
   };
   await drag(480);
   await expect.poll(() => sheetHeight(page)).toBeCloseTo(Math.round(H * 0.45), -1);
+  // La pestaña elegida aprovecha todo el ancho.
+  await expect
+    .poll(async () => (await box(page, ".ws .sidepanel[data-sheet-active] > [data-sheet-active]")).width)
+    .toBeGreaterThan(924 * 0.9);
   await shot(page, "vertical-media");
   await drag(600);
   await expect.poll(() => sheetHeight(page)).toBeCloseTo(Math.round(H * 0.85), -1);
@@ -124,6 +128,24 @@ test("todos los modos: hoja colapsada, pestañas y el modo activo a la vista", a
     expect(await sheetHeight(page), mode).toBeLessThan(150);
     expect(await page.locator(".bsheet [role=tab]").count(), mode).toBeGreaterThan(0);
     await expect(page.locator("nav.switcher .ws-tab.active"), mode).toBeInViewport({ ratio: 0.99 });
+    // La fila de vistazo no deja nada a medias: ningún control cruza el borde de abajo ni el del corte.
+    const cut = await page.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>(".ws .sidepanel[data-sheet-active]")!;
+      const y = panel.getBoundingClientRect().bottom;
+      const half = Array.from(panel.querySelectorAll("button, input, select, li, canvas")).filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.height > 0 && r.top < y - 1 && r.bottom > y + 1;
+      });
+      return { y, half: half.length };
+    });
+    expect(cut.half, mode).toBe(0);
+    expect(cut.y, mode).toBeLessThanOrEqual(H);
+    if (mode === "Video") {
+      const rows = await page
+        .locator(".tl-toolbar > :visible")
+        .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)));
+      expect(Math.max(...rows) - Math.min(...rows), "barra de tiempo en una fila").toBeLessThan(10);
+    }
     await shot(page, `modo-${mode.replace(/[ /]+/g, "-")}`);
   }
 });

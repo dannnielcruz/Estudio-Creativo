@@ -12,6 +12,8 @@ import { snapStop, stopHeight, type Stop } from "./sheet";
 const PANELS = ".ws .ws-body > .sidepanel, .ws .ws-body > .ui-right > .sidepanel";
 /** Los paneles de la izquierda son una sola pestaña. */
 const WHOLE: [string, string][] = [["vid-left", "Medios"], ["ui-left", "Capas"], ["ct-left", "Contenido"]];
+/** Alto del agarre y las pestañas: lo que queda debajo es del panel. */
+const SHEET_HEAD = 72;
 const SHORT: Record<string, string> = { "Canales y selecciones": "Canales" };
 const FIRST = ["Capas", "Historial"];
 
@@ -45,13 +47,38 @@ function show(tabs: Tab[], active: Tab | undefined) {
   for (const el of active?.els ?? []) if (el.matches('.side-section[data-open="false"]')) el.querySelector<HTMLElement>(".side-toggle")?.click();
 }
 
+/** Colapsada se corta el panel entre filas: nada a medias. Lo que no cabe entero no asoma. */
+function trim(panel: HTMLElement, low: boolean) {
+  for (const prop of ["height", "bottom", "padding-bottom"]) panel.style.removeProperty(prop);
+  if (!low) return;
+  panel.scrollTop = 0;
+  const top = panel.getBoundingClientRect().top;
+  const space = stopHeight("low", window.innerHeight) - SHEET_HEAD;
+  const rows = Array.from(panel.querySelectorAll<HTMLElement>("button, input, select, li, canvas, svg, p, h3, label, .hist-scale"))
+    .map((e) => e.getBoundingClientRect())
+    .filter((r) => r.height > 0)
+    .map((r) => [r.top - top, r.bottom - top]);
+  const cut = rows
+    .map(([, bottom]) => bottom)
+    .filter((y) => y <= space - 4 && !rows.some(([a, b]) => a < y - 1 && b > y + 1))
+    .reduce((a, b) => Math.max(a, b), 0);
+  if (!cut) return;
+  // El panel acaba donde acaba la fila; `bottom` compensa para que no se mueva.
+  const height = Math.ceil(cut) + 1;
+  panel.style.height = `${height}px`;
+  panel.style.bottom = `${space - height}px`;
+  panel.style.paddingBottom = "0";
+}
+
 export function BottomSheet() {
   const workspace = useApp((s) => s.workspace);
   const docId = useApp((s) => s.doc?.id ?? "");
   const stop = useChrome((s) => s.sheets[docId] ?? "low");
   const chosen = useChrome((s) => s.sheetTabs[workspace]);
   const pinned = useChrome((s) => !s.unpinned.right);
+  const dragging = useChrome((s) => s.sheetDrag !== null);
   const [tabs, setTabs] = useState<Tab[]>([]);
+  const [changes, setChanges] = useState(0);
   const active = tabs.find((t) => t.key === chosen) ?? tabs[0];
 
   useLayoutEffect(() => {
@@ -61,12 +88,18 @@ export function BottomSheet() {
       setTabs((prev) => (prev.length === next.length && prev.every((t, i) => t.key === next[i].key && t.els.length === next[i].els.length && t.els.every((e, j) => e === next[i].els[j])) ? prev : next));
     };
     read();
-    const mo = new MutationObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(read); });
+    const mo = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { read(); setChanges((n) => n + 1); });
+    });
     const app = document.querySelector(".app");
     if (app) mo.observe(app, { childList: true, subtree: true });
     return () => { mo.disconnect(); cancelAnimationFrame(frame); };
   }, [workspace, docId]);
   useLayoutEffect(() => { show(tabs, active); }, [tabs, active]);
+  useLayoutEffect(() => {
+    for (const t of tabs) trim(t.panel, t.panel === active?.panel && stop === "low" && !dragging);
+  }, [tabs, active, stop, dragging, changes]);
 
   const setStop = useCallback((s: Stop) => useChrome.getState().setSheet(docId, s), [docId]);
   // Sin anclar, tocar el espacio de trabajo la baja.

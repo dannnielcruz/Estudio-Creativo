@@ -33,7 +33,7 @@
   .app[data-input="touch"]:not([data-draw]) .ws .ws-body:has(> :is(.sidepanel.narrow,.vid-left,.ct-left)) > :is(.sidepanel,.ui-right):not(.narrow,.vid-left,.ct-left) { grid-column:3; }
   .app[data-input="touch"] .ui-right > .sidepanel { width:100%; }
   /* Con un solo panel abajo hay ancho para dos columnas de secciones: se ve más sin desplazar. */
-  .app[data-input="touch"] .ws .ws-body:not(:has(> :is(.sidepanel.narrow,.vid-left,.ct-left))) > .sidepanel:has(> .side-section) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:min-content; align-content:start; align-items:start; }
+  .app[data-input="touch"]:not([data-sheet]) .ws .ws-body:not(:has(> :is(.sidepanel.narrow,.vid-left,.ct-left))) > .sidepanel:has(> .side-section) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:min-content; align-content:start; align-items:start; }
   .app[data-input="touch"][data-panel="collapsed"] .ws .ws-body > :is(.sidepanel,.ui-right) { display:none !important; }
   .app[data-input="touch"][data-panel="open"] .mod-bar:not(.inline) { bottom:calc(var(--dock-h) + 140px); }
   .app[data-input="touch"][data-panel="open"] .context-bar { bottom:calc(var(--dock-h) + 64px); }
@@ -363,13 +363,25 @@ html:has(.app[data-input="touch"]), html:has(.app[data-input="touch"]) body { ov
   .app[data-sheet] .ws .ws-body .sidepanel > .side-section { background:var(--surface); margin:0; }
   .app[data-sheet] .ws .ws-body .sidepanel > .side-section .side-toggle { display:none; }
   .app[data-sheet][data-sheet-drag] :is(.bsheet,.sidepanel) { transition:none !important; }
-  /* Colapsada, la fila de vistazo: en Capas, la lista (dos por fila). */
+  /* Colapsada, la fila de vistazo: una fila entera (el corte exacto lo pone BottomSheet). Sin títulos ni marcos. */
   .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel { overflow:hidden; }
-  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel > .side-section:has(.layers) :is(.side-head,.side-body > :not(.layers)) { display:none; }
-  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel > .side-section:has(.layers) { padding:0; background:transparent; box-shadow:none; }
+  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel > .side-section { padding:0; background:transparent; box-shadow:none; }
+  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel > .side-section > .side-head { display:none; }
+  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel > .side-section:has(.layers li) .side-body > :not(.layers) { display:none; }
   .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel > .side-section:has(.layers) :is(.side-body,.layers) { padding:0; margin:0; }
-  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel .layers { flex-direction:row; flex-wrap:wrap; overflow:hidden; max-height:48px; }
+  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel .layers { flex-direction:row; flex-wrap:wrap; max-height:none; }
   .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel .layers li { flex:1 1 40%; min-height:48px; min-width:0; }
+  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .sidepanel .hist canvas { height:52px !important; }
+  /* Con la hoja arriba, las píldoras flotantes no se asoman sobre los paneles. */
+  .app[data-sheet]:not([data-sheet="low"]) :is(.mod-bar:not(.inline),.context-bar,.fab,.float-dock) { display:none; }
+  .app[data-sheet] .draw-bar { z-index:13; }
+  .app[data-sheet] .mod-bar.inline { z-index:auto; }
+  .app[data-sheet="low"]:not([data-sheet-drag]) .ws .brand-side .mini { display:none; }
+  /* La barra de la línea de tiempo, en una fila que se desliza. */
+  .app[data-sheet] .tl-toolbar { flex-wrap:nowrap; }
+  .app[data-sheet] .tl-toolbar[data-more="right"] { mask-image:linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  .app[data-sheet] .tl-toolbar[data-more="left"] { mask-image:linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+  .app[data-sheet] .tl-toolbar[data-more="both"] { mask-image:linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 
   /* Estilos de capa: cada control en su renglón, sin encimarse. */
   .app[data-input="touch"] .fx-group { display:flex; flex-direction:column; align-items:stretch; gap:var(--sp-1); }

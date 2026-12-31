@@ -16,6 +16,7 @@ import { patchClip,
   addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, nestSelected, leaveSequence, openClipSequence, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
+import { scrollCue } from "../chrome/scrollCue";
 
 const HEAD_W = 148, RULER_H = 28, ROW_V = 58, ROW_A = 46;
 const rowH = (t: VTrack) => (t.kind === "video" ? ROW_V : ROW_A);
@@ -242,7 +243,7 @@ export function Timeline() {
 
   return (
     <div className="vid-timeline" data-testid="timeline">
-      <div className="tl-toolbar">
+      <div className="tl-toolbar" ref={scrollCue}>
         <ModBar inline />
         <div className="seg sm">
           <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)" aria-label="Seleccionar"><Icon name="cursor" size={14} /><span className="tl-lbl"> Seleccionar</span></button>

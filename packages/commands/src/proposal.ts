@@ -91,7 +91,7 @@ function targetsOf(commands: Command[]): { keys: Set<string>; added: Set<string>
   for (const c of commands) {
     if (c.type === "deck.manual") made.push(`${c.deckId}-`);
     else if (c.type === "deck.addSlide") made.push(`${c.slideId}-`);
-    else if (c.type === "deck.create") continue;
+    else if (c.type === "deck.create" || c.type === "comment.add" || c.type === "comment.reply") continue;
     else if (c.type === "layer.addText") {
       added.add(c.layerId);
     } else if ("path" in c) {

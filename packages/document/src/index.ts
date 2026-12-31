@@ -102,4 +102,6 @@ export * from "./typography";
 export * from "./hyphenate";
 export * from "./puppet";
 export * from "./textflow";
+export * from "./review";
+export * from "./reviewStamp";
 export * from "./board";

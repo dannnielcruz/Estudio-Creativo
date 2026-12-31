@@ -3,7 +3,7 @@
  * el puente y los permisos llegan después.
  */
 import { CommandSession, type CommandError, type CommandResponse } from "@estudio/commands";
-import type { History, HistoryAuthor, StudioDocument } from "@estudio/document";
+import { onlyNotes, type History, type HistoryAuthor, type StudioDocument } from "@estudio/document";
 
 /** Una sesión por proyecto, aunque se cierre y se vuelva a abrir. */
 const sessions = new Map<string, CommandSession>();
@@ -40,6 +40,8 @@ export function applyAgentRequest(o: {
   }
   const { response, commit } = sessionFor(doc).run(doc, o.input, o.author);
   if (!commit) return { response };
-  history.push(commit.doc, commit.label, commit.author);
+  // Un comentario del agente no es un paso de diseño: queda fuera de deshacer, como los de las personas.
+  if (onlyNotes(history.current, commit.doc)) history.replace(commit.doc);
+  else history.push(commit.doc, commit.label, commit.author);
   return { response, doc: commit.doc, label: commit.label };
 }

@@ -1,3 +1,4 @@
+import { CanvasComments } from "../review/surfaces";
 import { pixelRatio } from "../uiScale";
 import { useSidewaysWheel } from "../wheel";
 import { createSnapper, docTargets, snapDrag, visualBounds, type Snapper } from "../snapping";
@@ -226,6 +227,9 @@ export function MotionCanvas() {
             {overlay}
             <SnapOverlay snap={drag.current?.kind === "move" ? drag.current.snap?.last ?? null : null} zoom={zoom} />
           </svg>
+          <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `scale(${zoom})` }}>
+            <CanvasComments width={doc.width} height={doc.height} zoom={zoom} space="motion" />
+          </div>
         </div>
       </div>
       <div className="mo-zoom" role="group" aria-label="Zoom">

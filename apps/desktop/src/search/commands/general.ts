@@ -26,6 +26,9 @@ import { useNewProject } from "../../components/newProject/store";
 import { usePsdExport } from "../../components/PsdDialog";
 import { openRecorder } from "../../video/recorder/recordStore";
 import { useVersions } from "../../versions/HistoryDialog";
+import { useReview } from "../../review/reviewStore";
+import { useProjects, useProjectInfo } from "../../projects/projectsStore";
+import { cachedCatalog } from "../../projects/catalog";
 
 const app = () => useApp.getState();
 
@@ -70,6 +73,9 @@ defineCommands([
   { id: "archivo.inter-de-la-app", title: "Pasar el proyecto a la Inter de la app", hint: "Para que el texto se vea igual en todos los equipos", group: "Archivo", keywords: "tipografia tipo de letra font inter unificar", run: () => projectToAppInter() },
   { id: "video.grabar-voz", title: "Grabar voz", hint: "Con el micrófono, sobre el video", group: "Espacio", icon: "mic", space: "video", keywords: "grabar narracion voz en off voice over microfono audio locucion record", run: () => { goSpace("video"); openRecorder(); } },
   { id: "archivo.versiones", title: "Historial de versiones…", hint: "Volver a como estaba el proyecto antes", group: "Archivo", needsDoc: true, icon: "history", keywords: "versiones anteriores restaurar recuperar ayer copia de seguridad respaldo volver atras historial", run: () => useVersions.getState().show(true) },
+  { id: "comentarios.ver", title: "Comentarios y visto bueno", hint: "Comentar, responder, resolver y aprobar dentro del proyecto", group: "Archivo", needsDoc: true, icon: "comment", keywords: "comentario comment nota anotar revisar revision feedback aprobar aprobacion approval visto bueno cliente frame.io figma", run: () => useReview.getState().show(true) },
+  { id: "proyectos.ver", title: "Proyectos y clientes…", hint: "Buscar por cliente, carpeta o etiqueta", group: "Archivo", icon: "folders", keywords: "carpetas organizar etiquetas tags clientes biblioteca de proyectos buscar proyecto finder", run: () => useProjects.getState().show(true) },
+  { id: "proyectos.organizar", title: "Cliente, carpeta y etiquetas…", hint: "Organizar este proyecto", group: "Archivo", needsDoc: true, icon: "folders", keywords: "organizar clasificar etiquetar tag cliente carpeta", run: () => useProjectInfo.getState().show(app().doc?.id ?? null) },
   { id: "archivo.ajustes", title: "Ajustes del proyecto…", hint: "Lienzo, ppp, fondo, color, fps y audio", group: "Archivo", needsDoc: true, keywords: "configuracion documento propiedades ppp dpi unidades sangrado fondo del proyecto", run: () => useProjectSettings.getState().set(true) },
   { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
@@ -98,6 +104,11 @@ defineCommands([
 // Proyectos recientes y capas del proyecto abierto: cambian en cada búsqueda.
 defineProvider(() => app().recents.slice(0, 12).map<Command>((r) => ({
   id: `reciente.${r.id}`, title: `Abrir «${r.name}»`, hint: `${r.width}×${r.height} px`, group: "Proyecto", keywords: "reciente proyecto abrir continuar", run: () => void app().openRecent(r.id),
+})));
+// Proyectos organizados: se buscan por cliente, carpeta o etiqueta.
+defineProvider(() => cachedCatalog().filter((e) => e.info?.client || e.info?.folder || e.info?.tags?.length).map<Command>((e) => ({
+  id: `proyecto.${e.id}`, title: `Abrir «${e.name}»`, hint: [e.info?.client, e.info?.folder].filter(Boolean).join(" · "), group: "Proyecto",
+  keywords: ["proyecto cliente", e.info?.client, e.info?.folder, ...(e.info?.tags ?? [])].filter(Boolean).join(" "), run: () => void app().openRecent(e.id),
 })));
 defineProvider(() => {
   const s = app(); if (s.screen !== "editor" || !s.doc) return [];

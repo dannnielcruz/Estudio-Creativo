@@ -1,4 +1,5 @@
-import { APP_INTER, EMPTY_FILE_MESSAGE } from "@estudio/document";
+import { APP_INTER, EMPTY_FILE_MESSAGE, mergeReview, newestInfo, onlyNotes, reviewNews } from "@estudio/document";
+import { getEntry, noteProject } from "./projects/catalog";
 import { create } from "zustand";
 import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
@@ -122,6 +123,8 @@ interface AppState {
   importImage(file: File): Promise<void>;
   rename(name: string): void;
 
+  /** Cambia comentarios u organización del proyecto: se guarda, pero no entra en deshacer (ADR 0120). */
+  annotate(fn: (d: StudioDocument) => StudioDocument): void;
   /** Aplica cambio y lo registra en el historial. */
   commit(label: string, fn: (d: StudioDocument) => StudioDocument): void;
   /** Aplica cambio sin historial (arrastre en vivo). */
@@ -291,6 +294,15 @@ export const useApp = create<AppState>((set, get) => {
     syncHist();
     syncHooks.local?.("commit", g.label);
   };
+  /** Deshacer y rehacer cambian el diseño, no lo que se comentó ni la organización del proyecto. */
+  const keepNotes = (state: StudioDocument) => {
+    const cur = get().doc;
+    if (!cur || (state.review === cur.review && state.info === cur.info)) return state;
+    const next = { ...state };
+    if (cur.review) next.review = cur.review; else delete next.review;
+    if (cur.info) next.info = cur.info; else delete next.info;
+    return history!.replace(next);
+  };
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
     activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: storedSnap(), proofCmyk: false, editTarget: "layer", cropRect: null,
@@ -366,7 +378,9 @@ export const useApp = create<AppState>((set, get) => {
         activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, selMask: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
-      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc), modes: modesUsed(doc) });
+      const thumb = makeThumbnail(doc), modes = modesUsed(doc);
+      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb, modes });
+      await noteProject(doc, { thumb, modes }).catch(() => undefined);
       await saveProject(doc).then(() => { written = doc; }, () => undefined);
       set({ recents: getRecents() });
     },
@@ -375,8 +389,15 @@ export const useApp = create<AppState>((set, get) => {
       await adoptPackageMedia(opened.doc.timeline.media, opened.media);
       await adoptProjectFonts(opened.fonts);
       await forgetAgentAccess(opened.doc.id);
-      await get().openDocument(opened.doc, "foto", opened.readOnly);
+      // Lo comentado u organizado en este equipo no se pierde al abrir una copia del archivo que no lo traía.
+      if (get().doc?.id === opened.doc.id) await get().flush();
+      const known = opened.readOnly ? undefined : await getEntry(opened.doc.id).catch(() => undefined);
+      const kept = reviewNews(opened.doc.review, known?.review);
+      const review = mergeReview(opened.doc.review, known?.review), info = newestInfo(opened.doc.info, known?.info);
+      const doc = known ? { ...opened.doc, ...(review ? { review } : {}), ...(info ? { info } : {}) } : opened.doc;
+      await get().openDocument(doc, "foto", opened.readOnly);
       const notes: string[] = [];
+      if (kept) notes.push(`Se conservaron ${kept} comentario${kept > 1 ? "s" : ""} o respuesta${kept > 1 ? "s" : ""} de este equipo que el archivo no traía: guarda para que viajen con él.`);
       if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");
       else if (opened.migratedFrom !== null) notes.push(`Proyecto actualizado desde el formato v${opened.migratedFrom}. Al guardar se convierte al paquete nuevo.`);
       if (opened.missingMedia.length) notes.push(`Faltan ${opened.missingMedia.length} archivos de medios: reconéctalos en Video.`);
@@ -386,6 +407,8 @@ export const useApp = create<AppState>((set, get) => {
     },
     async openRecent(id, ws) {
       try {
+        // Reabrir el que ya está en memoria: primero se guarda, o se leería la copia de antes.
+        if (get().doc?.id === id) await settle();
         const doc = await loadProject(id);
         if (!doc) return get().toast("No se encontró el proyecto guardado.", "error");
         await get().openDocument(doc, ws);
@@ -432,6 +455,17 @@ export const useApp = create<AppState>((set, get) => {
     },
     rename(name) { get().commit("Renombrar proyecto", (d) => renameDocument(d, name)); },
 
+    annotate(fn) {
+      flushGesture();
+      const { doc, readOnly } = get();
+      if (!doc || !history || readOnly) return;
+      const changed = fn(doc);
+      if (changed === doc) return;
+      const next = { ...changed, updatedAt: Date.now() };
+      if (!mirrorMode) history.replace(next);
+      applyDoc(next);
+      syncHooks.local?.("commit", "Comentarios");
+    },
     commit(label, fn) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
@@ -479,19 +513,19 @@ export const useApp = create<AppState>((set, get) => {
       flushGesture();
       if (get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.("undo");
-      if (history?.canUndo) { applyDoc(history.undo()); syncHist(); syncHooks.local?.("history"); }
+      if (history?.canUndo) { applyDoc(keepNotes(history.undo())); syncHist(); syncHooks.local?.("history"); }
     },
     redo() {
       flushGesture();
       if (get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.("redo");
-      if (history?.canRedo) { applyDoc(history.redo()); syncHist(); syncHooks.local?.("history"); }
+      if (history?.canRedo) { applyDoc(keepNotes(history.redo())); syncHist(); syncHooks.local?.("history"); }
     },
     jumpHistory(i) {
       flushGesture();
       if (!history || get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.({ jump: i });
-      applyDoc(history.jump(i)); syncHist(); syncHooks.local?.("history");
+      applyDoc(keepNotes(history.jump(i))); syncHist(); syncHooks.local?.("history");
     },
 
     /** Sincronía entre ventanas (ADR 0056): documento y etiquetas que llegan de otra ventana. */
@@ -499,7 +533,9 @@ export const useApp = create<AppState>((set, get) => {
       /** Cambio que viene de fuera. `label` = entrada de historial (solo el anfitrión la guarda). */
       apply(doc, label, hist) {
         pinDocument(doc);
-        if (label && !mirrorMode && history) history.push(doc, label);
+        if (label && !mirrorMode && history) {
+          if (onlyNotes(history.current, doc)) history.replace(doc); else history.push(doc, label);
+        }
         applyDoc(doc);
         if (mirrorMode) { set(hist ? { histLabels: hist.labels, histIndex: hist.index } : {}); return; }
         syncHist();

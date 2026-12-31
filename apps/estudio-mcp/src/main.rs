@@ -141,7 +141,7 @@ fn edit_tool() -> Tool {
     )
 }
 
-const COMMANDS: &str = "Comandos en orden: layer.rename{layerId,name}, layer.setVisible{layerId,visible}, layer.setOpacity{layerId,opacity}, layer.setBlendMode{layerId,blendMode}, layer.setPosition{layerId,x,y}, layer.reorder{layerId,toIndex}, layer.addText{text,x,y,fontSize?,color?,name?}, deck.manual{deckId} (manual de marca), deck.create{deckId,name?}, deck.addSlide{deckId,slideId,layout: portada|seccion|contenido|columnas|imagen|cierre,title?,body?}, y para todo lo demás doc.set{path,value}, doc.insert{path,value,index?}, doc.remove{path}. path es una lista como [\"layers\",{\"id\":\"…\"},\"fill\"]; la forma de cada parte se ve con project_summary y path.";
+const COMMANDS: &str = "Comandos en orden: layer.rename{layerId,name}, layer.setVisible{layerId,visible}, layer.setOpacity{layerId,opacity}, layer.setBlendMode{layerId,blendMode}, layer.setPosition{layerId,x,y}, layer.reorder{layerId,toIndex}, layer.addText{text,x,y,fontSize?,color?,name?}, comment.add{commentId,text,layerId?,x?,y?} y comment.reply{commentId,replyId,text} (comentarios firmados como agente; se leen con project_summary path [\"review\"]), deck.manual{deckId} (manual de marca), deck.create{deckId,name?}, deck.addSlide{deckId,slideId,layout: portada|seccion|contenido|columnas|imagen|cierre,title?,body?}, y para todo lo demás doc.set{path,value}, doc.insert{path,value,index?}, doc.remove{path}. path es una lista como [\"layers\",{\"id\":\"…\"},\"fill\"]; la forma de cada parte se ve con project_summary y path.";
 
 /// La imagen viaja como contenido de imagen; lo demás, como texto.
 fn image_result(mut result: Value) -> CallToolResult {

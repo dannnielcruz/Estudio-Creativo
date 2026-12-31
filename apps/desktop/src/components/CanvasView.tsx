@@ -1,3 +1,4 @@
+import { CanvasComments } from "../review/surfaces";
 import { fitInset } from "../fitInset";
 import { createSnapper, docTargets, movingBox, snapDrag, type Snapper } from "../snapping";
 import { SnapOverlay } from "./SnapOverlay";
@@ -993,6 +994,7 @@ export function CanvasView() {
         </svg>
         <QuickMask toDoc={toDoc} />
         <FreeTransform zoom={view.zoom} toDoc={toDoc} />
+        <CanvasComments width={doc.width} height={doc.height} zoom={view.zoom} />
       </div>
       <TextEditor view={view} showFrame={tool === "text" || tool === "move"} />
       </div>

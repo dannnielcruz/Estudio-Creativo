@@ -3,6 +3,11 @@
 Hay dos cosas distintas: el **acceso de agentes que viaja con la app** (la app en vivo y el paquete de copia,
 ADR 0080) y, más abajo, el **MCP de desarrollo** de `tools/mcp`.
 
+## Comentarios del proyecto
+
+El agente los lee en el proyecto y puede dejar `comment.add` y `comment.reply` en su copia, firmados como agente
+(ADR 0120). Resolver, borrar y dar el visto bueno quedan para las personas.
+
 ## Si añades una función: cómo llega a los agentes
 
 Un agente trabaja siempre sobre una copia. Toda función nueva elige uno de estos tres caminos; si no, fallan las

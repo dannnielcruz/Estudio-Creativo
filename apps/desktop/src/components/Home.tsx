@@ -5,7 +5,9 @@ import { PRESET_GROUPS } from "@estudio/document";
 import { useApp } from "../store";
 import { androidApp } from "../platform";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
-import { deleteProject, type RecentItem } from "../storage";
+import { type RecentItem } from "../storage";
+import { dropRecent } from "../projects/actions";
+import { useProjects } from "../projects/projectsStore";
 import { Icon } from "./Icon";
 import { useTouch } from "../touch/touchStore";
 import { Collapse } from "../chrome/Collapse";
@@ -155,6 +157,9 @@ export function Home({ onOpen }: { onOpen(): void }) {
         <div className="block-head">
           <h2>Recientes</h2>
           <div className="row">
+            <button className="btn" onClick={() => useProjects.getState().show(true)} data-testid="home-projects" title="Todos tus proyectos, por cliente, carpeta y etiqueta">
+              <Icon name="folders" size={16} /> Proyectos y clientes
+            </button>
             <button className="btn" onClick={onOpen}><Icon name="open" size={16} /> Abrir archivo o imagen</button>
             <button className="btn" aria-disabled={!desktopFiles()} onClick={() => { if (desktopFiles()) setDialog("open"); }} data-testid="home-cloud"
               title={!desktopFiles() ? "Disponible en la app de escritorio" : androidApp() ? "Abre un proyecto de Google Drive" : "Abre un proyecto de iCloud Drive, OneDrive, Dropbox o Google Drive"}>
@@ -197,7 +202,7 @@ export function Home({ onOpen }: { onOpen(): void }) {
                   <strong title={r.name}>{r.name}</strong>
                   <small>{r.width}×{r.height} · {new Date(r.updatedAt).toLocaleDateString("es")}</small>
                 </div>
-                <button className="icon-btn sm" title="Quitar" aria-label="Quitar de recientes" onClick={async () => { await deleteProject(r.id); setLocal(localRecents.filter((x) => x.id !== r.id)); }}>
+                <button className="icon-btn sm" title="Quitar" aria-label="Quitar de recientes" onClick={async () => { if (await dropRecent(r.id)) useApp.getState().toast("Quitado de Recientes. Sigue en Proyectos."); setLocal(localRecents.filter((x) => x.id !== r.id)); }}>
                   <Icon name="trash" size={15} />
                 </button>
               </div>

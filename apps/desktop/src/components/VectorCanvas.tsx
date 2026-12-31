@@ -1,3 +1,4 @@
+import { CanvasComments } from "../review/surfaces";
 import { pixelRatio } from "../uiScale";
 import { fitInset } from "../fitInset";
 import { viewDelta, viewPoint } from "../viewRotate";
@@ -604,6 +605,11 @@ export function VectorCanvas() {
       <canvas ref={canvas} className="vcanvas" style={{ width: "100%", height: "100%" }} />
       <div className="view-rot" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
         <TextEditor view={view} showFrame={tool === "text" || tool === "move"} frameId={(() => { const l = v.sel.length === 1 ? doc.layers.find((x) => x.id === v.sel[0]) : null; return l?.kind === "text" ? l.id : null; })()} />
+      </div>
+      <div className="cm-host" style={view.rot ? { transform: `rotate(${view.rot}deg)` } : undefined}>
+        <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
+          <CanvasComments width={doc.width} height={doc.height} zoom={view.zoom} />
+        </div>
       </div>
       <svg className="voverlay" width={size.w} height={size.h} data-testid="vector-overlay">
         <g transform={view.rot ? `rotate(${view.rot} ${size.w / 2} ${size.h / 2})` : undefined}>

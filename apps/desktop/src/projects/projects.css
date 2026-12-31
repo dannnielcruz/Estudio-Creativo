@@ -1,0 +1,13 @@
+.pj-body, .pj-form { display: grid; gap: 10px; min-width: 0; }
+.pj-form label { display: grid; gap: 4px; font-size: .85rem; }
+.pj-row { display: flex; gap: 8px; align-items: baseline; }
+.pj-row > span { flex: none; width: 5em; font-size: .8rem; color: var(--muted); }
+.pj-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.pj-chips .chip.on { background: var(--accent-strong); color: #fff; border-color: transparent; }
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.pj-grid li { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.pj-grid strong, .pj-grid small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-grid small { color: var(--muted); }
+.pj-thumb { height: 110px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--r-box); background: var(--surface); color: var(--muted); cursor: pointer; overflow: hidden; padding: 6px; }
+.pj-thumb img { max-width: 100%; max-height: 96px; object-fit: contain; }
+.pj-actions { display: flex; flex-wrap: wrap; gap: 6px; }

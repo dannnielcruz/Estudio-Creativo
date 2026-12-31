@@ -175,6 +175,7 @@ const commands = z
   .describe(
     "Comandos, en orden. Tipos: layer.rename{layerId,name}, layer.setVisible{layerId,visible}, layer.setOpacity{layerId,opacity 0..1}, " +
       "layer.setBlendMode{layerId,blendMode}, layer.setPosition{layerId,x,y}, layer.reorder{layerId,toIndex}, layer.addText{text,x,y,fontSize?,color?,name?}. " +
+      'Comentarios: comment.add{commentId,text,layerId?,x?,y?} y comment.reply{commentId,replyId,text}; se leen con project_summary path ["review"] y quedan firmados como agente; los ids nuevos son de 8 o más letras o números. ' +
       "Presentaciones: deck.manual{deckId} (manual de marca desde el kit), deck.create{deckId,name?} y deck.addSlide{deckId,slideId,layout: portada|seccion|contenido|columnas|imagen|cierre,title?,body?}; los ids nuevos son de 8 o más letras o números. " +
       "Para todo lo demás: doc.set{path,value}, doc.insert{path,value,index?} y doc.remove{path}. `path` es una lista como " +
       '["layers",{"id":"…"},"fill"] o ["timeline","tracks",0]; las secciones salen en project_summary y su forma se ve pidiéndola con `path`.',

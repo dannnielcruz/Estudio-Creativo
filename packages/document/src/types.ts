@@ -431,6 +431,10 @@ export interface StudioDocument {
   print?: import("./inks").PrintData;
   /** Unidades, resolución, sangrado y audio del proyecto (ADR 0059). */
   setup?: DocSetup;
+  /** Comentarios y visto bueno (ADR 0120). No se dibujan ni se exportan. Ausente = ninguno. */
+  review?: import("./review").ReviewData;
+  /** Cliente, carpeta y etiquetas para encontrar el proyecto (ADR 0121). */
+  info?: import("./review").ProjectInfo;
   createdAt: number;
   updatedAt: number;
 }

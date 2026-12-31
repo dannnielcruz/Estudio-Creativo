@@ -11,5 +11,6 @@ export const UI_ONLY: Record<string, string[]> = {
   vector: ["constructor de formas y pintura interactiva"],
   video: ["subtítulos automáticos en la copia (se importan desde .srt)", "grabar voz"],
   contenido: ["publicar, archivos de calendario (.ics), recordatorios y paquetes de publicación"],
+  comentarios: ["resolver, borrar y dar el visto bueno"],
   proyecto: ["abrir otro archivo del equipo", "compartir, enviar, gastar, cuentas e IA externa o de pago"],
 };

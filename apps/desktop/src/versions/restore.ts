@@ -25,7 +25,8 @@ export async function restoreVersion(id: string): Promise<void> {
   await hydrateMedia(old.timeline.media);
   if (useApp.getState().doc?.id !== cur.id) throw new Error("Cambiaste de proyecto: no se restauró nada.");
   useApp.setState({ selection: null, selMask: null, cropRect: null, layerSel: [], editTarget: "layer" });
-  useApp.getState().commit("Restaurar versión", () => ({ ...old, name: cur.name }));
+  // Los comentarios y la organización son de ahora: restaurar el diseño no los rebobina.
+  useApp.getState().commit("Restaurar versión", (d) => ({ ...old, name: d.name, review: d.review, info: d.info }));
 }
 
 /** Abre la versión como un proyecto aparte; el actual no se toca. */

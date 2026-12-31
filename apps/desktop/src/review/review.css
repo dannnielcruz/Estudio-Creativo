@@ -1,0 +1,54 @@
+.cm-panel { position: fixed; z-index: 60; top: var(--cm-top, 60px); right: 8px; bottom: 8px; width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; min-height: 0;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-box); box-shadow: 0 16px 48px rgb(0 0 0 / .28); }
+.cm-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border); }
+.cm-panel h2 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+.cm-body { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 0; flex: 1; overflow-y: auto; }
+.cm-body .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cm-name { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+.cm-name input { flex: 1; min-width: 0; }
+.cm-approvals { display: grid; gap: 6px; }
+.cm-approval { margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: .85rem; }
+.cm-approval em { color: var(--muted); }
+.cm-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center; }
+.cm-ask { border: 1px solid var(--border-strong); border-radius: var(--r-box); padding: 8px; font-size: .85rem; }
+.cm-ask p { margin: 0 0 8px; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; flex: 1 0 auto; }
+.cm-empty { color: var(--muted); font-size: .85rem; }
+.cm-thread { border: 1px solid var(--border); border-radius: var(--r-box); padding: 8px; display: grid; gap: 6px; min-width: 0; }
+.cm-thread.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.cm-about { background: none; border: 0; padding: 0; color: var(--muted); font-size: .8rem; text-align: left; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.cm-num { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; border-radius: 999px; background: var(--accent-strong); color: #fff; font-weight: 700; }
+.cm-msg { display: grid; gap: 2px; justify-items: start; }
+.cm-msg + .cm-msg { border-left: 2px solid var(--border-strong); padding-left: 8px; }
+.cm-who { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: .85rem; }
+.cm-who small { color: var(--muted); }
+.cm-agent { font-size: .7rem; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0 6px; }
+.cm-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
+.cm-text.gone { color: var(--muted); font-style: italic; }
+.cm-resolved { margin: 0; font-size: .8rem; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.cm-reply, .cm-composer { display: grid; gap: 6px; justify-items: end; }
+.cm-reply textarea, .cm-composer textarea { width: 100%; resize: vertical; }
+/* Escribir y enviar quedan a la vista aunque la lista sea larga o la hoja baja. */
+.cm-composer { border-top: 1px solid var(--border); padding: 8px 10px 10px; margin: 0 -10px -10px; position: sticky; bottom: -10px; background: var(--surface); }
+.cm-composer .cm-anchor { justify-self: start; }
+.cm-check { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; }
+.cm-placing { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 12px; }
+.cm-panel.placing { bottom: auto; }
+
+/* Tablet en vertical: hoja abajo, con el lienzo a la vista para señalar. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .cm-panel { left: 8px; right: 8px; top: auto; width: auto; height: min(56vh, 760px); }
+  .cm-panel.placing { height: auto; bottom: 8px; }
+}
+
+.cm-surface { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.cm-surface.placing { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.cm-pin { position: absolute; pointer-events: auto; width: 30px; height: 30px; margin: -30px 0 0; padding: 0; transform-origin: 0 100%; border: 2px solid #fff; border-radius: 50% 50% 50% 2px; background: var(--accent-strong); color: #fff; font: 700 13px/1 system-ui, sans-serif; cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.cm-pin.on { outline: 3px solid var(--accent); }
+.cm-pin.done { opacity: .6; }
+.cm-pin.draft { pointer-events: none; background: #111; }
+.cm-count { position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent-strong); color: #fff; font-size: 10px; line-height: 16px; font-weight: 700; }
+.cm-button { position: relative; }
+.app[data-input="touch"] .cm-quiet { display: none; }
+/* Capa de marcas sobre un lienzo con su propia capa de dibujo: no estorba salvo las marcas. */
+.cm-host { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }

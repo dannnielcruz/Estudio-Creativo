@@ -1,3 +1,4 @@
+import { FrameComments } from "../review/surfaces";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clipEnd, computeScopes, findClip, formatById, formatTimecode, getVideo, projectDuration, trackedPoint, type ScopeData } from "@estudio/document";
 import { useApp } from "../store";
@@ -51,6 +52,7 @@ export function Preview() {
         {doc.height > doc.width && <SafeGuides id={guides} />}
         <TrackOverlay />
         <RotoOverlay />
+        <FrameComments width={doc.width} height={doc.height} zoom={view.zoom} />
         {empty && (
           <div className="vid-empty">
             <Icon name="film" size={34} />

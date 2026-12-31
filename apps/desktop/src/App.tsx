@@ -1,3 +1,6 @@
+import { ReviewPanel } from "./review/ReviewPanel";
+import { ProjectsDialog } from "./projects/ProjectsDialog";
+import { ProjectInfoDialog } from "./projects/ProjectInfoDialog";
 import { LibraryDialog } from "./components/LibraryDialog";
 import { PsdDialog } from "./components/PsdDialog";
 import { HistoryDialog } from "./versions/HistoryDialog";
@@ -297,6 +300,9 @@ export default function App() {
         </div>
       )}
       {editor && <DocTabs />}
+      <ReviewPanel />
+      <ProjectsDialog />
+      <ProjectInfoDialog />
       <RecordingPill />
       {editor && !sheetMode && <PanelHandles />}
       {sheetShown && <BottomSheet />}

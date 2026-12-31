@@ -79,6 +79,16 @@ export const command = z.discriminatedUnion("type", [
       .optional(),
   }),
   /** Presentaciones y manual de marca (ADR 0103): la app maqueta las láminas con el kit de marca. */
+  /** Comentarios (ADR 0120): el autor es siempre el agente que lo pide; no puede firmar por nadie. */
+  z.strictObject({
+    type: z.literal("comment.add"),
+    commentId: newId,
+    text: text(1, 4000),
+    layerId: ref.optional(),
+    x: coordinate.optional(),
+    y: coordinate.optional(),
+  }),
+  z.strictObject({ type: z.literal("comment.reply"), commentId: ref, replyId: newId, text: text(1, 4000) }),
   z.strictObject({ type: z.literal("deck.manual"), deckId: newId }),
   z.strictObject({ type: z.literal("deck.create"), deckId: newId, name: name.optional() }),
   z.strictObject({

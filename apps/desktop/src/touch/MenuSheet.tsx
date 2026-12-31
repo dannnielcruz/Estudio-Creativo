@@ -15,6 +15,8 @@ import { cloudAvailable, desktopFiles } from "../fileio";
 import { modeMenus } from "../menus/modes";
 import type { MenuDef, MenuItemDef } from "../menus/types";
 import { useTouch } from "./touchStore";
+import { useReview } from "../review/reviewStore";
+import { useProjectInfo } from "../projects/projectsStore";
 
 /** Hoja de menús de la tablet: sustituye la barra de menús, Guardar, Exportar, Nube, IA y Escuela por un solo botón. */
 export const useSheet = create<{ open: boolean; set(v: boolean): void }>((set) => ({ open: false, set: (open) => set({ open }) }));
@@ -38,6 +40,8 @@ function fileMenu(a: Actions, workspace: WorkspaceId): MenuDef {
     id: "archivo", label: "Archivo", icon: "save", items: [
       e("Guardar", a.onSave, "sheet-save"), e("Abrir archivo o imagen…", a.onOpen), e("Ajustes del proyecto…", () => useProjectSettings.getState().set(true), "sheet-settings"),
       e("Historial de versiones…", () => useVersions.getState().show(true), "sheet-versions"),
+      e("Comentarios y visto bueno", () => useReview.getState().show(true), "sheet-review"),
+      e("Cliente, carpeta y etiquetas…", () => useProjectInfo.getState().show(useApp.getState().doc?.id ?? null), "sheet-info"),
       ...(cloudAvailable() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Importar desde la nube…", () => useFile.getState().setDialog("import"))] : []),
       ...(desktopFiles() ? [e("Guardar como…", () => void fileActions.saveAs())] : []),
       "sep",

@@ -442,7 +442,7 @@ export function composePanorama(shots: Deep[], cams: Cameras, o: PanoOptions, pr
     });
   });
   progress(0.15);
-  const levels = levelsFor(W, H, 6), align = 1 << (levels - 1);
+  const levels = levelsFor(W, H, 9), align = 1 << (levels - 1);
   const size = [[W, H]];
   for (let l = 1; l < levels; l++) size.push([(size[l - 1][0] + 1) >> 1, (size[l - 1][1] + 1) >> 1]);
   const acc = [0, 1, 2].map(() => size.map(([w, h]) => plane(w, h)));

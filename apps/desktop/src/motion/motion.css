@@ -127,3 +127,5 @@
 .ws-motion .mo-num input, .ws-motion .mo-form select, .ws-motion .mo-form input[type=text], .ws-motion .mt-graph-bar select { border-radius: var(--r-pill); }
 .mt-label .mo-num input { width: 64px !important; padding: 0 var(--sp-2); appearance: textfield; -moz-appearance: textfield; }
 .mt-label .mo-num input::-webkit-inner-spin-button, .mt-label .mo-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.mo-states-stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; }
+.mo-states-stage canvas { max-width: 100%; max-height: 100%; min-height: 0; cursor: pointer; background: #fff; border-radius: 8px; touch-action: manipulation; }

@@ -71,6 +71,8 @@ describe("buscador inteligente", () => {
     ["gradient mesh", "vector.malla-degradado"],
     ["marioneta", "imagen.marioneta"],
     ["lienzo infinito", "ui.pizarra"],
+    ["componentes interactivos", "ui.estados"],
+    ["rive", "motion.estados"],
     ["texto enlazado", "texto.enlazar"],
     ["puppet warp", "imagen.marioneta"],
     ["abrir un archivo postscript", "vector.importar-eps"],

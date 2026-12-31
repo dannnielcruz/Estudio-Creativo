@@ -278,7 +278,7 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
     });
   }
 
-  const json: any = { v: "5.9.0", fr: fps, ip: 0, op, w: W, h: H, nm: comp.name, ddd: 0, assets, layers, markers: [] };
+  const json: any = { v: "5.9.0", fr: fps, ip: 0, op, w: W, h: H, nm: comp.name, ddd: 0, assets, layers, markers: (comp.states ?? []).map((s) => ({ tm: Math.round(s.start * fps), cm: s.name, dr: Math.round((s.end - s.start) * fps) })) };
   if (fonts.length) json.fonts = { list: fonts };
   return { json, warnings };
 }

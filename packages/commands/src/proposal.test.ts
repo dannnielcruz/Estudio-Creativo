@@ -81,6 +81,9 @@ describe("archivo de propuesta", () => {
       "layer.setPosition",
       "layer.reorder",
       "layer.addText",
+      "doc.set",
+      "doc.insert",
+      "doc.remove",
     ]);
   });
 });

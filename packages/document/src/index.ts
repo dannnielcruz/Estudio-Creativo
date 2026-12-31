@@ -9,6 +9,7 @@ export * from "./history";
 export * from "./sync";
 export * from "./transfer";
 export * from "./serialize";
+export { validateDocument } from "./project/check";
 export * from "./presets";
 export * from "./lens";
 export * from "./catalog";

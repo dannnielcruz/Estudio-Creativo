@@ -2,6 +2,7 @@
 import { bytesToBase64, type StudioDocument } from "@estudio/document";
 import { proofCanvas } from "../colorMode";
 import { withDensity } from "../density";
+import { missingFonts } from "../projectFonts";
 import { exportBitmap, exportBlob } from "../render";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -23,5 +24,5 @@ export async function renderExport(doc: StudioDocument, format: "png" | "jpg") {
   } else blob = await exportBlob(doc, type);
   blob = await withDensity(blob, doc.setup?.dpi);
   if (blob.size > MAX_BYTES) throw new Error("La imagen pasa de 50 MB.");
-  return { data: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), width: doc.width, height: doc.height, name: doc.name };
+  return { data: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), width: doc.width, height: doc.height, name: doc.name, missingFonts: missingFonts(doc) };
 }

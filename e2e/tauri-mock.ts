@@ -312,7 +312,7 @@ export async function installTauriMock(page: Page, folders: MockFolder[], seedDi
               id: "a1",
               name: args.name,
               projectId: agents.project,
-              expiresAt: Date.now() / 1000 + args.days * 86400,
+              expiresAt: Date.now() / 1000 + 8 * 3600,
               paused: false,
               exportDir: args.export ? "/salida" : null,
             });

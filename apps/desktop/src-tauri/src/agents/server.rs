@@ -40,10 +40,12 @@ pub trait Host: Send + Sync + 'static {
     fn call(&self, method: String, params: Value, project: ProjectRef) -> Reply;
 }
 
-/// Los únicos métodos que existen, con el permiso que pide cada uno. Ninguno cambia el proyecto.
+/// Los únicos métodos que existen, con el permiso que pide cada uno. El proyecto del permiso es siempre una copia
+/// hecha para el agente (la app la crea al dar el permiso): `project.edit` no alcanza otra cosa.
 fn required_level(method: &str) -> Option<Level> {
     match method {
         "project.summary" | "project.preview" => Some(Level::Read),
+        "project.edit" => Some(Level::Edit),
         "project.export" => Some(Level::Export),
         _ => None,
     }
@@ -100,7 +102,13 @@ async fn answer(shared: &Shared, host: &dyn Host, line: &[u8]) -> Value {
     } else {
         // `authorize` ya comprobó que hay proyecto abierto y que es el autorizado.
         let project = open.clone().unwrap_or(ProjectRef { id: String::new(), path: String::new() });
-        match host.call(request.method.clone(), request.params.clone(), project).await {
+        let mut params = request.params.clone();
+        if let Some(object) = params.as_object_mut() {
+            // El nombre con el que queda en el historial sale del permiso, nunca de la petición.
+            let name = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).map(|g| g.agent_name.clone());
+            object.insert("agent".into(), json!({ "id": request.agent_id, "name": name }));
+        }
+        match host.call(request.method.clone(), params, project).await {
             Ok(value) => match still_allowed(shared, host, &request, need) {
                 Some(denied) => failure(denied.code(), denied.message()),
                 None => json!({ "ok": true, "result": value }),
@@ -169,7 +177,14 @@ async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: 
         partial.publish(folder, &stem, extension).map(Ok)
     });
     match written {
-        Ok(Ok(file)) => json!({ "ok": true, "result": { "file": file, "bytes": bytes.len(), "width": drawn["width"], "height": drawn["height"] } }),
+        Ok(Ok(file)) => {
+            let mut result = json!({ "file": file, "bytes": bytes.len(), "width": drawn["width"], "height": drawn["height"] });
+            let fonts: Vec<&str> = drawn["missingFonts"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            if !fonts.is_empty() {
+                result["aviso"] = json!(format!("Faltan fuentes ({}): ese texto se ve con otra letra.", fonts.join(", ")));
+            }
+            json!({ "ok": true, "result": result })
+        }
         Ok(Err(denied)) => failure(denied.code(), denied.message()),
         Err(_) => failure("not_available", "No se pudo escribir en la carpeta elegida."),
     }

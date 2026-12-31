@@ -1,4 +1,40 @@
-# Claude maneja la app: servidor MCP
+# Agentes y la app
+
+Hay dos cosas distintas: el **acceso de agentes que viaja con la app** (la app en vivo y el paquete de copia,
+ADR 0080) y, más abajo, el **MCP de desarrollo** de `tools/mcp`.
+
+## Si añades una función: cómo llega a los agentes
+
+Un agente trabaja siempre sobre una copia. Toda función nueva elige uno de estos tres caminos; si no, fallan las
+pruebas.
+
+**1. Solo cambia datos del proyecto** (lo normal). No hay que programar nada: el agente la consigue con `doc.set`,
+`doc.insert` y `doc.remove`. Haz esto:
+
+- El dato nuevo se lee en `packages/document/src/project/check.ts`, como exige `.estudio`. Lo que el validador no lee,
+  el comando lo rechaza.
+- Si es una **sección nueva** del documento, decláralo en `packages/commands/src/edit.ts`: `WRITABLE_SECTIONS`, o
+  `CLOSED_SECTIONS` con su motivo.
+- Si el dato apunta a un archivo o guarda binarios, su clave va en `CLOSED_KEYS`.
+- Si la función tiene comando en el buscador, pon su id en la lista `datos` de
+  `apps/desktop/src/search/agentes-cobertura.test.ts`.
+
+**2. La app tiene que calcular el resultado** (geometría, análisis). Hace falta un comando propio y puro:
+
+- `packages/commands/src/schema.ts` (forma) y `execute.ts` (qué hace); luego `pnpm --filter @estudio/commands schema`.
+- Cómo se cuenta en la pantalla de revisión: `apps/desktop/src/agent/proposals.ts`.
+- Su descripción para el agente: `tools/copia/src/server.mjs` y `apps/estudio-mcp/src/main.rs`.
+- La lista de comandos de `packages/commands/src/proposal.test.ts`, y una lista `comando` en la prueba de cobertura.
+
+Los comandos hoy son síncronos y no pintan píxeles. Si tu función necesita lienzo, IA local o crear un archivo de
+medios, declárala en `pixeles`, `calculo` o `archivos` y avisa al hilo de agentes para hacer esa vía.
+
+**3. No es para agentes.** Ponla en la lista que diga por qué (`interfaz`, `ia`, `fueraDelProyecto`…). Publicar,
+enviar, gastar y cambiar cuentas no se ofrecen nunca sin que la persona lo pida expresamente.
+
+`pnpm --filter @estudio/desktop test agentes-cobertura` y `pnpm --filter @estudio/commands test` dicen qué falta.
+
+# Claude maneja la app: servidor MCP de desarrollo
 
 `tools/mcp` es un servidor [MCP](https://modelcontextprotocol.io) local (stdio). Abre la versión web de la app
 en un navegador sin ventana y trabaja sobre el documento real: lo que se ve y se exporta es lo mismo que en la

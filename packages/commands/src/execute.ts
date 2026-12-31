@@ -12,6 +12,7 @@ import {
   type Layer,
   type StudioDocument,
 } from "@estudio/document";
+import { EditRefused, applyEdit, editedLayer } from "./edit";
 import { parseRequest } from "./parse";
 import type { Command, CommandError, CommandRequest, CommandResponse } from "./schema";
 
@@ -52,7 +53,16 @@ function groupsStayTogether(doc: StudioDocument): boolean {
   return true;
 }
 
+/** Lo que un comando cambia, para contárselo a quien lo pidió. */
+const touched = (cmd: Command): string => ("path" in cmd ? (editedLayer(cmd) ?? String(cmd.path[0])) : cmd.layerId);
+
 function apply(doc: StudioDocument, cmd: Command): StudioDocument {
+  if (cmd.type === "doc.set" || cmd.type === "doc.insert" || cmd.type === "doc.remove") {
+    const next = applyEdit(doc, cmd);
+    if (next.layers !== doc.layers && !groupsStayTogether(next))
+      throw new Refused("not_available", "Ese cambio separaría un grupo: sus capas tienen que quedar juntas.");
+    return next;
+  }
   if (cmd.type === "layer.addText") {
     if (doc.layers.some((l) => l.id === cmd.layerId)) throw new Refused("duplicate_id", `Ya existe una capa «${cmd.layerId}».`);
     if (doc.layers.length >= LIMITS.layers) throw new Refused("not_available", "El proyecto ya tiene el máximo de capas.");
@@ -136,10 +146,10 @@ export class CommandSession {
     for (const [commandIndex, cmd] of request.commands.entries()) {
       try {
         const after = apply(next, cmd);
-        if (after !== next) changed.add(cmd.layerId);
+        if (after !== next) changed.add(touched(cmd));
         next = after;
       } catch (e) {
-        if (e instanceof Refused) return this.refuse({ code: e.code, message: e.message, commandIndex });
+        if (e instanceof Refused || e instanceof EditRefused) return this.refuse({ code: e.code, message: e.message, commandIndex });
         throw e;
       }
     }

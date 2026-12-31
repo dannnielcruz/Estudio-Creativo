@@ -1,3 +1,4 @@
+import { usePhotoDialog } from "../photoOps";
 import { useLibrary } from "../elementLibrary";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
 import { textColorTarget, useTextColorTarget } from "../textColor";
@@ -339,12 +340,17 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
         </div>
         {!l.pathId && <>
           <label className="opt">Deformar
-            <select data-testid="text-warp" value={l.warp?.preset ?? ""} onChange={(e) => patch({ warp: e.target.value ? { preset: e.target.value as EnvelopePreset, bend: l.warp?.bend ?? 0.5, vertical: l.warp?.vertical ?? false } : undefined } as Partial<typeof l>, "Deformar texto")}>
+            <select data-testid="text-warp" value={l.warp?.mesh ? "mesh" : l.warp?.preset ?? ""} onChange={(e) => {
+              if (e.target.value === "mesh") return usePhotoDialog.getState().open("textMesh");
+              patch({ warp: e.target.value ? { preset: e.target.value as EnvelopePreset, bend: l.warp && !l.warp.mesh ? l.warp.bend : 0.5, vertical: l.warp?.vertical ?? false } : undefined } as Partial<typeof l>, "Deformar texto");
+            }}>
               <option value="">Sin deformar</option>
               {ENVELOPE_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              <option value="mesh">Malla libre…</option>
             </select>
           </label>
-          {l.warp && <>
+          {l.warp?.mesh && <button className="btn sm" data-testid="text-mesh-edit" onClick={() => usePhotoDialog.getState().open("textMesh")}>Editar malla</button>}
+          {l.warp && !l.warp.mesh && <>
             <label className="opt">Curvatura ({Math.round(l.warp.bend * 100)} %)<input type="range" data-testid="text-warp-bend" min={-100} max={100} value={Math.round(l.warp.bend * 100)}
               onChange={(e) => patch({ warp: { ...l.warp!, bend: +e.target.value / 100 } } as Partial<typeof l>, "Curvatura del texto", true)} onPointerUp={() => useApp.getState().endPreview("Curvatura del texto")} onKeyUp={() => useApp.getState().endPreview("Curvatura del texto")} /></label>
             <label className="opt"><input type="checkbox" data-testid="text-warp-vertical" checked={l.warp.vertical} onChange={(e) => patch({ warp: { ...l.warp!, vertical: e.target.checked } } as Partial<typeof l>, "Deformar en vertical")} /> En vertical</label>

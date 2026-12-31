@@ -137,7 +137,11 @@ export interface TextLayer extends LayerBase, Typography {
   warp?: TextWarp;
 }
 /** `bend` de -1 a 1. */
-export interface TextWarp { preset: EnvelopePreset; bend: number; vertical: boolean }
+export interface TextWarp {
+  preset: EnvelopePreset; bend: number; vertical: boolean;
+  /** Malla libre sobre la caja del texto (puntos en 0..1); si está, sustituye a la forma prediseñada. */
+  mesh?: { cols: number; rows: number; points: { x: number; y: number }[] };
+}
 export interface TextRunStyle extends CharTypography, ParagraphFormat { color?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: number; letterSpacing?: number }
 /** `start` y `end` son índices sobre `text`. */
 export interface TextRun extends TextRunStyle { start: number; end: number }

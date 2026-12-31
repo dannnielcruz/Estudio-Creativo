@@ -49,7 +49,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 De más a menos importante:
 
 1. Marioneta, notas y segmentos, marco de una fila o columna — C.
-2. **Texto**: deformar con arco, bandera, onda y demás ya está (sigue editable); falta la malla libre sobre texto — C.
+2. **Texto**: deformar con formas y con malla libre ya está, y sigue editable (ADR 0090, 0091).
 3. Lienzo infinito — C. Lotes: acción, tamaño y formato ya están.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 

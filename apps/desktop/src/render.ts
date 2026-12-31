@@ -324,6 +324,16 @@ function drawWarped(ctx: CanvasRenderingContext2D, l: TextLayer): void {
   ctx.restore();
 }
 
+/** El texto recto (sin giro ni deformación) sobre un lienzo, con margen; para el editor de malla. */
+export function flatTextImage(l: TextLayer, maxSide: number) {
+  const m = textMetrics(l), pad = Math.ceil(l.fontSize * 0.4 + Math.abs(l.baseline ?? 0));
+  const s = maxSide / Math.max(1, m.width + pad * 2, m.height + pad * 2);
+  const c = createCanvas(Math.ceil((m.width + pad * 2) * s), Math.ceil((m.height + pad * 2) * s)), ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.scale(s, s); ctx.translate(pad, pad);
+  drawGlyphs(ctx, { ...l, x: 0, y: 0, rotation: 0, warp: undefined, pathId: undefined });
+  return { data: ctx.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, box: { x: pad * s, y: pad * s, width: m.width * s, height: m.height * s } };
+}
+
 /** Un texto dibujado solo (con giro y deformación), para los formatos que no saben describirlo. */
 export function rasterText(doc: StudioDocument, l: TextLayer) {
   const b = layerBounds(l), pad = Math.ceil(l.fontSize * 0.3);

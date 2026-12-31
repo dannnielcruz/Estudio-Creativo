@@ -372,13 +372,15 @@ export async function runExport() {
   const comp = compOf(doc)!; m.setPlaying(false);
   const ctl = { cancelled: false }; exportCtl = ctl;
   const end = beginTask("una exportación de animación");
-  useMotion.getState().setExport({ exporting: 0 });
+  useMotion.getState().setExport({ exporting: 0, exportWarnings: [] });
   try {
     const res = await exportMotion(m.exportKind, doc, comp, { scale: m.exportScale, signal: ctl, time: m.t, onProgress: (p) => useMotion.getState().setExport({ exporting: p }) });
     const info = EXPORT_INFO[m.exportKind];
     const saved = await saveFile({ blob: res.blob, defaultName: `${doc.name}.${res.ext}`, filterName: info.label, extensions: [res.ext] });
     if (saved) app.toast(`Exportado como ${info.label} (${(res.blob.size / 1024 / 1024).toFixed(1)} MB)`);
+    useMotion.getState().setExport({ exportWarnings: res.warnings });
     res.warnings.slice(0, 3).forEach((w) => app.toast(w));
+    if (res.warnings.length > 3) app.toast(`Hay ${res.warnings.length - 3} avisos más en el panel Exportar.`);
   } catch (e) {
     if (!ctl.cancelled) app.toast((e as Error).message || "No se pudo exportar.", "error");
   } finally { useMotion.getState().setExport({ exporting: null }); exportCtl = null; end(); }
@@ -387,16 +389,17 @@ export async function runExport() {
 export function ExportSection() {
   const kind = useMotion((s) => s.exportKind); const scale = useMotion((s) => s.exportScale); const busy = useMotion((s) => s.exporting);
   const set = useMotion((s) => s.setExport);
+  const warnings = useMotion((s) => s.exportWarnings);
   return (
     <Section title="Exportar">
       <div className="mo-form">
         <label className="opt-line"><span>Formato</span>
-          <select value={kind} disabled={busy !== null} onChange={(e) => { const k = e.target.value as typeof kind; set({ exportKind: k, exportScale: k === "gif" ? 0.5 : 1 }); }}>
+          <select value={kind} disabled={busy !== null} onChange={(e) => { const k = e.target.value as typeof kind; set({ exportKind: k, exportScale: k === "gif" ? 0.5 : 1, exportWarnings: [] }); }}>
             {Object.entries(EXPORT_INFO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </label>
         <div className="hint small" style={{ margin: 0 }}>{EXPORT_INFO[kind].hint}</div>
-        {kind !== "lottie" && <label className="opt-line"><span>Tamaño</span>
+        {kind !== "lottie" && kind !== "riv" && <label className="opt-line"><span>Tamaño</span>
           <select value={scale} disabled={busy !== null} onChange={(e) => set({ exportScale: +e.target.value })}>
             {[1, 0.75, 0.5, 0.25].map((s) => <option key={s} value={s}>{Math.round(s * 100)}%</option>)}
           </select>
@@ -404,6 +407,7 @@ export function ExportSection() {
         {busy === null
           ? <button className="btn" onClick={() => void runExport()} data-act="export-motion"><Icon name="download" size={15} /> Exportar {EXPORT_INFO[kind].label}</button>
           : <div className="mo-progress"><div style={{ width: `${Math.round(busy * 100)}%` }} /><button className="btn sm" onClick={() => { if (exportCtl) exportCtl.cancelled = true; }}>Cancelar</button></div>}
+        {warnings.length > 0 && <ul className="hint small" data-testid="export-warnings" style={{ margin: 0, paddingLeft: 16 }}>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
       </div>
     </Section>
   );

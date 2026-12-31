@@ -64,7 +64,7 @@ async function installed(family: string, bold: boolean, italic: boolean): Promis
   } catch { return null; }
 }
 
-interface Placed { ch: string; x: number; y: number; angle: number; style: FullStyle; size: number; sx: number; sy: number }
+interface Placed { ch: string; x: number; y: number; angle: number; style: FullStyle; size: number; sx: number; sy: number; /** Posición de la letra contando los saltos de línea (máquina de escribir). */ at?: number }
 interface Underline { color: string; subs: Subpath[] }
 
 const bar = (x: number, y: number, w: number, h: number): Subpath[] => rectPath(w, h, 0).map((s) => ({ ...s, nodes: s.nodes.map((n) => ({ ...n, x: n.x + x, y: n.y + y })) }));
@@ -95,13 +95,15 @@ function layout(l: TextLayer): { glyphs: Placed[]; underlines: Underline[] } {
       segments: [{ ...plain(baseStyle(l)), text: t, x: 0, width: m.widths[i], shift: 0 }],
     }));
   const glyphs: Placed[] = [], underlines: Underline[] = [];
-  for (const row of rows) {
+  let at = 0;
+  for (const [n, row] of rows.entries()) {
+    if (n) at++;
     for (const s of row.segments) {
       const x0 = l.x + row.x + s.x, y = l.y + row.baseline + s.shift, sp = s.style.letterSpacing + s.style.kern;
       applyRunFont(ctx, s.style, s.size);
       let x = 0, prefix = "";
       for (const ch of s.text) {
-        glyphs.push({ ch, x: x0 + (sp ? x : ctx.measureText(prefix).width) * s.sx, y, angle: 0, style: s.style, size: s.size, sx: s.sx, sy: s.sy });
+        glyphs.push({ ch, x: x0 + (sp ? x : ctx.measureText(prefix).width) * s.sx, y, angle: 0, style: s.style, size: s.size, sx: s.sx, sy: s.sy, at: at++ });
         x += ctx.measureText(ch).width + sp;
         prefix += ch;
       }
@@ -116,12 +118,29 @@ function layout(l: TextLayer): { glyphs: Placed[]; underlines: Underline[] } {
 
 /** Trazados equivalentes al texto (uno por color), con la misma caja, mezcla, máscara y estilos. */
 export async function textToPathLayers(l: TextLayer): Promise<PathLayer[]> {
+  return (await outline(l, false)).layers.map((o) => o.layer);
+}
+
+/** Un trazado por letra con su posición en el texto (-1 = subrayados), para escribirlas una a una. */
+export async function textToGlyphLayers(l: TextLayer): Promise<{ layers: { layer: PathLayer; index: number }[]; total: number }> {
+  return outline(l, true);
+}
+
+async function outline(l: TextLayer, perGlyph: boolean): Promise<{ layers: { layer: PathLayer; index: number }[]; total: number }> {
   const { glyphs, underlines } = layout(l);
   const loaded = new Map<string, Promise<opentype.Font[]>>();
   const byColor = new Map<string, Subpath[]>();
-  const add = (color: string, subs: Subpath[]) => byColor.set(color, [...(byColor.get(color) ?? []), ...subs]);
+  const each: { color: string; subs: Subpath[]; index: number }[] = [];
+  const add = (color: string, subs: Subpath[], index = -1) => {
+    if (perGlyph) each.push({ color, subs, index });
+    else byColor.set(color, [...(byColor.get(color) ?? []), ...subs]);
+  };
   for (const u of underlines) add(u.color, u.subs);
-  for (const g of glyphs) {
+  let total = 0;
+  for (const [i, g] of glyphs.entries()) {
+    // Sobre un trazado las letras no llevan salto de línea: cuenta su orden.
+    const index = g.at ?? i;
+    total = Math.max(total, index + 1);
     if (!g.ch.trim()) continue;
     const bold = g.style.weight ? g.style.weight >= 600 : g.style.bold;
     const key = `${g.style.fontFamily}|${bold}|${g.style.italic}`;
@@ -132,20 +151,23 @@ export async function textToPathLayers(l: TextLayer): Promise<PathLayer[]> {
     let part = parsePathData(font.charToGlyph(g.ch).getPath(0, 0, g.size).toPathData(3));
     part = transformSubpaths(part, [g.sx, 0, 0, g.sy, g.x, g.y]);
     if (g.angle) part = rotated(part, g.angle, g.x, g.y);
-    add(g.style.color, part);
+    add(g.style.color, part, index);
   }
-  if (!byColor.size) throw new TextToPathError("Este texto no tiene letras que convertir.");
+  const groups = perGlyph ? each : [...byColor].map(([color, subs]) => ({ color, subs, index: 0 }));
+  if (!groups.length) throw new TextToPathError("Este texto no tiene letras que convertir.");
   const center = textCenter(l);
   const warp = activeWarp(l), m = textMetrics(l), box = { x: l.x, y: l.y, width: m.width, height: m.height };
-  return [...byColor].map(([color, subs], i) => {
+  const layers = groups.map(({ color, subs, index }, i) => {
     const bent = warp ? warpSubpaths(subs, textWarpFunction(warp, box)) : subs;
     const turned = l.rotation && !l.pathId ? rotated(bent, l.rotation, center.x, center.y) : bent;
-    return newPathLayer({
-      name: `${l.name} (trazado${byColor.size > 1 ? ` ${i + 1}` : ""})`, x: l.x, y: l.y, fill: color, opacity: l.opacity, blendMode: l.blendMode, groupId: l.groupId ?? null,
+    const layer = newPathLayer({
+      name: `${l.name} (trazado${groups.length > 1 ? ` ${i + 1}` : ""})`, x: l.x, y: l.y, fill: color, opacity: l.opacity, blendMode: l.blendMode, groupId: l.groupId ?? null,
       ...(l.mask ? { mask: l.mask } : {}), ...(l.fx ? { fx: l.fx } : {}), ...(l.clip ? { clip: true } : {}),
       subpaths: transformSubpaths(turned, [1, 0, 0, 1, -l.x, -l.y]),
     });
+    return { layer, index };
   });
+  return { layers, total };
 }
 
 function rotated(subs: Subpath[], degrees: number, cx: number, cy: number): Subpath[] {

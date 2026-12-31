@@ -5,7 +5,7 @@ import {
 import { useApp } from "../store";
 
 export interface OnionOptions { on: boolean; before: number; after: number; stepFrames: number; solo: boolean }
-export type ExportKind = "mp4" | "webm" | "gif" | "apng" | "lottie" | "png";
+export type ExportKind = "mp4" | "webm" | "gif" | "apng" | "lottie" | "riv" | "png";
 
 interface MotionUi {
   t: number;
@@ -21,6 +21,8 @@ interface MotionUi {
   exportKind: ExportKind;
   exportScale: number;
   exporting: number | null;
+  /** Lo que la última exportación no pudo traducir. */
+  exportWarnings: string[];
   presetDur: number | null;
 
   setT(t: number): void;
@@ -33,13 +35,13 @@ interface MotionUi {
   setGraphProp(g: MotionUi["graphProp"]): void;
   setZoom(z: "fit" | number): void;
   setOnion(o: Partial<OnionOptions>): void;
-  setExport(p: Partial<Pick<MotionUi, "exportKind" | "exportScale" | "exporting">>): void;
+  setExport(p: Partial<Pick<MotionUi, "exportKind" | "exportScale" | "exporting" | "exportWarnings">>): void;
 }
 
 export const useMotion = create<MotionUi>((set, get) => ({
   t: 0, playing: false, loop: true, selKeys: [], expanded: {}, pps: 120, view: "timeline", graphProp: null,
   zoom: "fit", onion: { on: false, before: 2, after: 2, stepFrames: 4, solo: true },
-  exportKind: "mp4", exportScale: 1, exporting: null, presetDur: null,
+  exportKind: "mp4", exportScale: 1, exporting: null, exportWarnings: [], presetDur: null,
   setT: (t) => set({ t: Math.max(0, t) }),
   setPlaying: (playing) => set({ playing }),
   setLoop: (loop) => set({ loop }),

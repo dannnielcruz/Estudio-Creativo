@@ -21,6 +21,7 @@ import { agentsSupported } from "../../agent/access";
 import { useAgentsDialog } from "../../components/AgentsDialog";
 import { useProposalDialog } from "../../components/ProposalDialog";
 import { useNewProject } from "../../components/newProject/store";
+import { usePsdExport } from "../../components/PsdDialog";
 
 const app = () => useApp.getState();
 
@@ -68,6 +69,7 @@ defineCommands([
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
   { id: "exportar.web", title: "Exportar para web (WebP, AVIF, calidad y escala)", hint: "WebP, AVIF, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },
+  { id: "exportar.psd", title: "Exportar a Photoshop (PSD)…", hint: "Con capas, máscaras y grupos", group: "Archivo", needsDoc: true, keywords: "export psd photoshop adobe capas compartir enviar", run: () => usePsdExport.getState().show(true) },
   { id: "exportar.tiff", title: "Exportar como TIFF CMYK", group: "Archivo", needsDoc: true, keywords: "export imprenta impresion cmyk cuatricromia", run: () => appActions().exportAs("tiff") },
   { id: "exportar.pdf", title: "Exportar PDF de imprenta", hint: "Con sangrado y marcas de corte", group: "Archivo", needsDoc: true, keywords: "export print imprimir imprenta sangrado bleed marcas de corte", run: () => appActions().exportAs("pdf") },
   { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },

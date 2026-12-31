@@ -1,6 +1,7 @@
 import { runExport } from "../components/MotionPanels";
 import { useVideo } from "../video/videoStore";
 import { usePhotoDialog } from "../photoOps";
+import { usePsdExport } from "../components/PsdDialog";
 import type { WorkspaceId } from "../workspaces";
 
 type Raster = "png" | "jpg" | "tiff" | "pdf";
@@ -12,6 +13,7 @@ export const exportItems = (workspace: WorkspaceId, doExport: (t: Raster) => voi
   { label: "PNG (con transparencia)", run: () => doExport("png") },
   { label: "JPG (más ligero)", run: () => doExport("jpg") },
   { label: "Para web: WebP, calidad y escala…", run: () => usePhotoDialog.getState().open("exportWeb"), testid: "export-web" },
+  ...(workspace === "video" || workspace === "ui" ? [] : [{ label: "PSD (Photoshop, con capas)…", run: () => usePsdExport.getState().show(true), testid: "export-psd" }]),
   { label: "TIFF CMYK (imprenta)", run: () => doExport("tiff"), testid: "export-tiff" },
   { label: "PDF CMYK / PDF/X-4 (imprenta)", run: () => doExport("pdf"), testid: "export-pdf" },
   { label: "PDF con sangrado y marcas de corte…", run: () => usePhotoDialog.getState().open("printPdf"), testid: "export-pdf-print" },

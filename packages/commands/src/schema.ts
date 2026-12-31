@@ -78,6 +78,17 @@ export const command = z.discriminatedUnion("type", [
       .regex(/^#[0-9a-fA-F]{6}$/)
       .optional(),
   }),
+  /** Presentaciones y manual de marca (ADR 0103): la app maqueta las láminas con el kit de marca. */
+  z.strictObject({ type: z.literal("deck.manual"), deckId: newId }),
+  z.strictObject({ type: z.literal("deck.create"), deckId: newId, name: name.optional() }),
+  z.strictObject({
+    type: z.literal("deck.addSlide"),
+    deckId: ref,
+    slideId: newId,
+    layout: z.enum(["portada", "seccion", "contenido", "columnas", "imagen", "cierre"]),
+    title: text(0, COMMAND_LIMITS.textLength).optional(),
+    body: text(0, COMMAND_LIMITS.textLength).optional(),
+  }),
   /** Edición general (ver `edit.ts`): vale para cualquier parte del proyecto que el formato acepte. */
   z.strictObject({ type: z.literal("doc.set"), path, value: z.json() }),
   z.strictObject({ type: z.literal("doc.insert"), path, value: z.json(), index: z.int().min(0).max(1_000_000).optional() }),

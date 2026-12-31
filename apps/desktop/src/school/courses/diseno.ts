@@ -299,7 +299,7 @@ export const marca: Course = {
           ],
         },
         {
-          title: "Publicar desde Estudio (Mac y Windows)",
+          title: "Publicar desde Estudio",
           body: [
             "Puedes publicar en Facebook, YouTube, Instagram (solo reels) y LinkedIn con tus propias cuentas. «Cuentas para publicar» trae la guía paso a paso.",
             "Antes de enviar revisas cuenta, red, quién lo verá y el contenido. Si hay un corte, Estudio comprueba o te pregunta: no repite solo.",
@@ -335,7 +335,7 @@ export const marca: Course = {
         {
           id: "publish",
           via: "right",
-          say: "Mira abajo cómo se publica en tu equipo: con «Cuentas para publicar» en Mac y Windows, o con el paquete manual.",
+          say: "Mira abajo cómo se publica en tu equipo: con «Cuentas para publicar» en la app instalada, o con el paquete manual.",
           hint: "Panel derecho → «Todo el calendario».",
           target: '[data-testid="cal-accounts"] | [data-testid="pub-unavailable"]',
           manual: true,

@@ -24,7 +24,11 @@ const NAVIGATION = ["escuela.", "espacio.", "tema."];
 const COVERAGE: Record<string, { how: string; ids: string }> = {
   datos: {
     how: "su resultado son datos del proyecto: el agente lo consigue con doc.set, doc.insert y doc.remove",
-    ids: `archivo.inter-de-la-app archivo.ajustes herramienta.foto.text herramienta.foto.shape herramienta.vector.direct herramienta.vector.pen herramienta.vector.pencil herramienta.vector.artboard capa.objeto-inteligente capa.ajuste capa.mascara-alternar capa.mascara-eliminar capa.recorte capa.alfa capa.referencia capa.duplicar capa.eliminar capa.nueva color.cmyk imagen.girar-der imagen.girar-izq imagen.transformacion-libre imagen.transformar imagen.lienzo texto.enlazar contenido.documento ui.pizarra ui.estados motion.estados ui.smart-animate vector.malla-degradado video.secuencia video.invertir video.remapeo video.volumen-envolvente video.insertar video.marcador video.ecualizador video.mezcla video.recorte-bordes video.rotoscopia video.croma motion.recortar-trazo revelado.ajustes-locales revelado.local foto.agrupar-capas foto.desagrupar-capas foto.enderezar vector.motivos-relleno vector.degradado-conico vector.pincel-arte video.reducir-ruido video.compresor revelado.lente revelado.catalogo revelado.sincronizar vector.simbolo-crear vector.simbolo-actualizar carrusel.duplicar-lamina carrusel.texto carrusel.cruzar carrusel.maestra perfil.reel calendario.cola reel.formato reel.punch reel.transiciones`,
+    ids: `archivo.inter-de-la-app archivo.ajustes herramienta.foto.text herramienta.foto.shape herramienta.vector.direct herramienta.vector.pen herramienta.vector.pencil herramienta.vector.artboard capa.objeto-inteligente capa.ajuste capa.mascara-alternar capa.mascara-eliminar capa.recorte capa.alfa capa.referencia capa.duplicar capa.eliminar capa.nueva color.cmyk imagen.girar-der imagen.girar-izq imagen.transformacion-libre imagen.transformar imagen.lienzo texto.enlazar contenido.documento ui.pizarra ui.estados motion.estados ui.smart-animate vector.malla-degradado video.secuencia video.invertir video.remapeo video.volumen-envolvente video.insertar video.marcador video.ecualizador video.mezcla video.recorte-bordes video.rotoscopia video.croma motion.recortar-trazo revelado.ajustes-locales revelado.local foto.agrupar-capas foto.desagrupar-capas foto.enderezar vector.motivos-relleno vector.degradado-conico vector.pincel-arte video.reducir-ruido video.compresor revelado.lente revelado.catalogo revelado.sincronizar vector.simbolo-crear vector.simbolo-actualizar carrusel.duplicar-lamina carrusel.texto carrusel.cruzar carrusel.maestra perfil.reel calendario.cola presentacion.nueva reel.formato reel.punch reel.transiciones`,
+  },
+  comando: {
+    how: "la app maqueta el resultado: deck.manual, deck.create y deck.addSlide",
+    ids: `marca.manual`,
   },
   exportar: {
     how: "project_export saca el mismo resultado",
@@ -40,7 +44,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   archivos: {
     how: "entra o sale un archivo de un formato que el agente todavía no maneja",
-    ids: `archivo.importar-fuente archivo.abrir exportar.lote exportar.web exportar.tiff exportar.pdf capa.reemplazar-contenido ui.exportar-html vector.exportar-pdf vector.importar-eps vector.exportar-eps video.exportar-audio reel.stickers carrusel.exportar perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics revelado.abrir-raw color.perfil-icc`,
+    ids: `archivo.importar-fuente archivo.abrir exportar.lote exportar.web exportar.tiff exportar.pdf presentacion.pdf capa.reemplazar-contenido ui.exportar-html vector.exportar-pdf vector.importar-eps vector.exportar-eps video.exportar-audio reel.stickers carrusel.exportar perfil.importar perfil.exportar calendario.recordatorio calendario.paquete calendario.ics revelado.abrir-raw color.perfil-icc`,
   },
   nuevoProyecto: {
     how: "crea un proyecto: los agentes parten de uno existente",
@@ -48,7 +52,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   interfaz: {
     how: "no cambia el proyecto (vista, navegación, portapapeles, preferencias o historial de la persona)",
-    ids: `app.inicio archivo.guardar archivo.guardar-como archivo.propuesta edicion.deshacer edicion.rehacer edicion.copiar edicion.cortar edicion.pegar ajustes.preferencias herramienta.foto.move herramienta.foto.eyedropper herramienta.foto.ruler herramienta.foto.zoom herramienta.foto.hand foto.definir-patron foto.pinceles color.prueba-cmyk accion.grabar carrusel.vista-previa perfil.abrir calendario.abrir video.scopes video.entrada video.salida video.sin-rango video.salir-secuencia reel.guias vista.tema-oscuro vista.enfoque vista.panel vista.reglas vista.iman-borde vista.cuadricula vista.reglas-vector vista.reglas-ui vista.reglas-motion vista.guias-ocultar-foto vista.guias-bloquear-foto vista.guias-ocultar-vector vista.guias-bloquear-vector vista.guias-ocultar-ui vista.guias-bloquear-ui vista.guias-ocultar-motion vista.guias-bloquear-motion`,
+    ids: `app.inicio archivo.guardar archivo.guardar-como archivo.propuesta edicion.deshacer edicion.rehacer edicion.copiar edicion.cortar edicion.pegar ajustes.preferencias herramienta.foto.move herramienta.foto.eyedropper herramienta.foto.ruler herramienta.foto.zoom herramienta.foto.hand foto.definir-patron foto.pinceles color.prueba-cmyk accion.grabar carrusel.vista-previa perfil.abrir calendario.abrir presentacion.presentar video.scopes video.entrada video.salida video.sin-rango video.salir-secuencia reel.guias vista.tema-oscuro vista.enfoque vista.panel vista.reglas vista.iman-borde vista.cuadricula vista.reglas-vector vista.reglas-ui vista.reglas-motion vista.guias-ocultar-foto vista.guias-bloquear-foto vista.guias-ocultar-vector vista.guias-bloquear-vector vista.guias-ocultar-ui vista.guias-bloquear-ui vista.guias-ocultar-motion vista.guias-bloquear-motion`,
   },
   ia: {
     how: "usa IA externa o de pago: fuera hasta que la persona lo autorice",

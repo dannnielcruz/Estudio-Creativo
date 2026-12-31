@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../store";
+import { androidApp } from "../platform";
 import { api, canPublish, expiryWarning, usePublish, type NetworkStatus, type PublishError } from "./client";
 import { DISABLED_REASON, GUIDES, type Step } from "./guides";
 
@@ -53,7 +54,7 @@ function Connect({ net, onDone }: { net: NetworkStatus; onDone: () => void }) {
         </div>
       </>}
       {error && <p className="cal-warn" role="alert">{error}</p>}
-      <p className="hint small">Se guarda en el llavero de este equipo. No va dentro del proyecto ni sale a otro lugar que la propia red.</p>
+      <p className="hint small">{androidApp() ? "Se guarda cifrado en esta tablet." : "Se guarda en el llavero de este equipo."} No va dentro del proyecto ni sale a otro lugar que la propia red.</p>
     </div>
   );
 }
@@ -113,7 +114,7 @@ export function AccountsDialog() {
     <div className="modal-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="modal pub-dialog" role="dialog" aria-modal="true" aria-labelledby="pub-acc-title" data-testid="pub-accounts" tabIndex={-1} ref={box} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
         <header className="modal-head"><h2 id="pub-acc-title">Cuentas para publicar</h2><button className="btn sm" onClick={close}>Cerrar</button></header>
-        {!canPublish() ? <p>Publicar desde Estudio está disponible en la app de Mac y Windows. Aquí usa el paquete para publicar.</p> : <>
+        {!canPublish() ? <p>Publicar desde Estudio está disponible en la app instalada (Mac, Windows y tablet). Aquí usa el paquete para publicar.</p> : <>
           <div className="pub-nets" role="group" aria-label="Red">
             {networks.map((n) => <button key={n.network} className={"btn sm" + (n.network === current ? " primary" : "") + (n.enabled ? "" : " off")} aria-pressed={n.network === current} data-testid={`pub-net-${n.network}`} onClick={() => usePublish.getState().openAccounts(n.network)}>{n.label}{n.account ? " ✓" : ""}</button>)}
           </div>

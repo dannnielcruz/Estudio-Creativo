@@ -33,7 +33,7 @@ adb install -r <ruta del .apk>   # o copia el APK a la tablet y ábrelo (permite
 - **Archivos hacia Rust**: en Android Tauri no recibe cuerpos binarios (llegan como lista JSON). Ningún comando exige `InvokeBody::Raw` (`ipc_body::take`) y la interfaz manda los archivos con `invokeBytes`, por trozos. Guardar y exportar usan `content_write`, que relee lo escrito y restaura lo anterior si falla.
 - **Google Drive en línea** (ADR 0074): conectar la cuenta, explorar, abrir, importar y guardar, como en escritorio. OneDrive y Dropbox no tienen conexión propia ni hay carpetas sincronizadas. **Abrir** y **Guardar como** usan el selector del sistema, que ya incluye Drive, OneDrive y Dropbox si tienen su app; el selector presta solo lectura al abrir, así que el primer Guardar de un proyecto abierto así pregunta dónde, sin detección de cambios hechos por fuera ni reemplazo atómico.
 - Una sola ventana y sin vincular archivos (objetos inteligentes vinculados).
-- Sin voz generada ni publicación directa en redes (solo Mac y Windows).
+- Sin voz generada (solo Mac y Windows). La publicación directa en redes sí funciona (ADR 0104).
 - Las llaves de IA se guardan solo mientras la app está abierta.
 - Motion y Video no tienen gestos propios en la línea de tiempo (sí el lápiz y el dedo como puntero).
 

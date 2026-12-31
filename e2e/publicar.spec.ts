@@ -130,10 +130,34 @@ test.describe("en la tablet", () => {
     hasTouch: true,
     viewport: { width: 1480, height: 924 },
   });
-  test("no ofrece publicar directo y explica por qué", async ({ page }) => {
+  test("conecta, confirma y publica imágenes y video igual que en el escritorio", async ({ page }) => {
+    const errors = await scheduled(page);
+    await connectFacebook(page);
+    await expect(page.getByTestId("pub-accounts")).not.toContainText("llavero");
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.getByTestId("cal-publish").click();
+    await expect(page.getByTestId("pub-summary")).toContainText("Marea Estudio");
+    expect(await sends(page)).toHaveLength(0);
+    await page.getByTestId("pub-send").click();
+    await expect(page.getByTestId("pub-done")).toContainText("Publicada en Facebook");
+    expect((await sends(page))[0].content.images).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("sube un video a YouTube por trozos", async ({ page }) => {
     await scheduled(page);
-    await expect(page.getByTestId("pub-unavailable")).toContainText("Mac y Windows");
-    await expect(page.getByTestId("cal-publish")).toHaveCount(0);
-    await expect(page.getByTestId("cal-accounts")).toHaveCount(0);
+    await page.getByTestId("cal-accounts").click();
+    await page.getByTestId("pub-net-youtube").click();
+    await page.getByTestId("pub-yt-id").fill("cliente-de-prueba.apps.googleusercontent.com");
+    await page.getByTestId("pub-yt-secret").fill("secreto-de-prueba");
+    await page.getByTestId("pub-yt-connect").click();
+    await expect(page.getByTestId("pub-account")).toContainText("Canal de Marea");
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.getByTestId("cal-publish").click();
+    await page.getByTestId("pub-video").setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(1_300_000, 7) });
+    await page.getByTestId("pub-kids-no").click();
+    await page.getByTestId("pub-send").click();
+    await expect(page.getByTestId("pub-done")).toBeVisible();
+    expect((await sends(page))[0].content.video).toBe("s1");
   });
 });

@@ -169,6 +169,9 @@ const newSlideBoard = (doc: StudioDocument, id: string, name: string): Artboard 
 function insertSlide(doc: StudioDocument, deckId: string, slideId: string, name: string, build: (s: Sheet) => void, index?: number): StudioDocument {
   const deck = deckById(doc, deckId); if (!deck || deck.slides.length >= MAX_DECK_SLIDES || doc.artboards.some((a) => a.id === slideId)) return doc;
   const ab = newSlideBoard(doc, slideId, name); const sheet = new Sheet(ab); build(sheet);
+  // Un elemento que la persona sacó de su lámina sobrevive a volver a generarla: su id no se repite.
+  const taken = new Set(doc.layers.map((l) => l.id));
+  for (const l of sheet.layers) while (taken.has(l.id)) l.id = `${l.id}-b`;
   const next: StudioDocument = { ...doc, artboards: [...doc.artboards, ab], layers: [...doc.layers, ...sheet.layers] };
   return withDecks(next, (list) => list.map((d) => {
     if (d.id !== deckId) return d;
@@ -212,7 +215,7 @@ export function colorCodes(hex: string): { hex: string; rgb: string; cmyk: strin
   const [r, g, b] = hexRgb(hex); const k = rgbToCmyk(r, g, b); const p = (v: number) => Math.round(v * 100);
   return { hex: hex.toUpperCase(), rgb: `${r} · ${g} · ${b}`, cmyk: `${p(k.c)} · ${p(k.m)} · ${p(k.y)} · ${p(k.k)}` };
 }
-const fontName = (stack: string) => stack.split(",")[0].replace(/['"]/g, "").trim();
+const fontName = (stack: string) => stack.split(",")[0].replace(/['"]/g, "").replace(/ Variable$/, "").trim();
 const roleName = (c: BrandColor) => BRAND_ROLES.find((r) => r.id === c.role)?.label;
 
 /** Parejas de colores de la marca ordenadas por contraste, con su veredicto (WCAG 2.1). */

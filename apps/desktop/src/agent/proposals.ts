@@ -70,6 +70,9 @@ export function describeCommands(doc: StudioDocument, commands: Command[]): stri
   const names = new Map(doc.layers.map((l) => [l.id, l.name]));
   return commands.map((c) => {
     if (c.type === "doc.set" || c.type === "doc.insert" || c.type === "doc.remove") return describeEdit(c, names);
+    if (c.type === "deck.manual") return "Crear el manual de marca con el kit del proyecto";
+    if (c.type === "deck.create") return `Crear la presentación «${c.name ?? "Presentación"}»`;
+    if (c.type === "deck.addSlide") return `Añadir una lámina${c.title ? ` «${c.title}»` : ""} a la presentación`;
     if (c.type === "layer.addText") {
       names.set(c.layerId, c.name ?? c.text);
       return `Añadir el texto «${c.text}»`;

@@ -1,7 +1,7 @@
 import type { StyledText, TextRun } from "@estudio/document";
 import { create } from "zustand";
 
-export type UiMode = "design" | "prototype" | "inspect";
+export type UiMode = "design" | "prototype" | "inspect" | "board";
 export type UiTool = "move" | "frame" | "rect" | "ellipse" | "line" | "arrow" | "polygon" | "star" | "text" | "hand";
 
 interface UiState {

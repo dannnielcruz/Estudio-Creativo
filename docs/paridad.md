@@ -41,7 +41,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Trazados/plumas en Foto y convertirlos a selección                                                                     | 5    | ✅ trazado, texto o forma a selección (ADR 0086); la pluma se dibuja en Vector                                                                      | B   | F6       |
 | Animación por fotogramas (Krita/Photoshop/Procreate)                                                                   | 4    | ✅ cubierto por Motion con papel cebolla                                                                                                            | B   |          |
 | Acciones/macros y procesamiento por lotes                                                                              | 4    | ✅ graba y repite comandos; por lotes aplica una acción, redimensiona y convierte (solo pasos sin ventana)                                          | C   | ADR 0048 |
-| Lienzo infinito y rotación de vista                                                                                    | 3    | 🟡 la vista gira; sin lienzo infinito                                                                                                               | C   |          |
+| Lienzo infinito y rotación de vista                                                                                    | 3    | 🟡 la vista gira; lienzo infinito solo en la pizarra                                                                                                | C   |          |
 | 3D, vídeo en Photoshop, plugins de terceros                                                                            | 2    | ⛔ fuera de alcance                                                                                                                                 | C   |          |
 
 ## Foto: lo que aún falta frente a Photoshop (revisado en el código, 2026-12-30)
@@ -50,7 +50,7 @@ De más a menos importante:
 
 1. Notas y segmentos, marco de una fila o columna — C.
 2. **Texto**: deformar con formas y con malla libre ya está, y sigue editable (ADR 0090, 0091).
-3. Lienzo infinito — C. Lotes: acción, tamaño y formato ya están.
+3. Lienzo infinito fuera de la pizarra — C. Lotes: acción, tamaño y formato ya están.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.
 
 ## Revelado (Lightroom, Capture One, Darktable)
@@ -122,7 +122,7 @@ De más a menos importante:
 | Puntos de interrupción responsivos y vista por breakpoint                                                                                             | 3    | ✅ pantallas variantes por ancho (@media al exportar)                                                                  | B   | U3     |
 | Exportar a HTML/CSS (sitio estático)                                                                                                                  | 3    | ✅ página HTML y sitio estático .zip con enlaces del prototipo                                                         | B   | U3     |
 | Comentarios y revisión                                                                                                                                | 4    | ❌ (proyecto de una sola persona; se difiere a cuando haya colaboración)                                               | C   |        |
-| Pizarra tipo FigJam                                                                                                                                   | 2    | ❌                                                                                                                     | C   |        |
+| Pizarra tipo FigJam                                                                                                                                   | 2    | ✅ en UI / Web: notas, formas, conectores, trazos, zoom sin límite de página y PNG; sin colaboración                   | C   |        |
 | Bibliotecas compartidas entre proyectos                                                                                                               | 4    | ✅ componentes de UI con .estudio-lib y biblioteca de elementos (capas) en el equipo                                   | B   | U2     |
 | Plugins/API de extensiones                                                                                                                            | 4    | ⛔ requiere plataforma pública                                                                                         | C   |        |
 | Colaboración en tiempo real                                                                                                                           | 5    | ⛔ requiere servidor; app local por diseño                                                                             | B   |        |

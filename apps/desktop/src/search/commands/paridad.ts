@@ -10,6 +10,7 @@ import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleM
 import { useApp } from "../../store";
 import { addGenerator } from "../../components/GeneratorSection";
 import { linkToNewFrame } from "../../components/FrameControls";
+import { useUi } from "../../uiStore";
 import { useContent } from "../../content/contentStore";
 import { exportHtml } from "../../uiActions";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
@@ -30,6 +31,7 @@ defineCommands(<Command[]>[
   } },
   { id: "contenido.documento", title: "Documento de varias páginas", hint: "Páginas, maestras, estilos de párrafo y tablas", space: "contenido", needsDoc: true, group: "Espacio", keywords: "multipage multipagina paginas maestras master pages estilos de parrafo paragraph styles tablas table folleto revista libro indesign publisher pdf", run: () => { goSpace("contenido"); useContent.getState().set({ view: "crear", tab: "documento" }); } },
   { id: "ui.exportar-html", title: "Exportar página HTML o sitio estático", hint: "HTML y CSS con versiones responsivas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export html css sitio web estatico site responsive breakpoints media queries grid pagina webflow framer", run: () => { goSpace("ui"); void exportHtml(null, "sitio"); } },
+  { id: "ui.pizarra", title: "Pizarra con lienzo infinito", hint: "Notas, formas, conectores y dibujo a mano", space: "ui", needsDoc: true, group: "Espacio", keywords: "whiteboard pizarra pizarron lienzo infinito figjam miro notas adhesivas post-it lluvia de ideas brainstorming mapa mental diagrama de flujo conectores", run: () => { goSpace("ui"); useUi.getState().setMode("board"); } },
   { id: "ui.biblioteca", title: "Bibliotecas compartidas de componentes", hint: "Publicar e importar componentes y estilos entre proyectos", space: "ui", needsDoc: true, group: "Espacio", keywords: "shared library biblioteca componentes estilos publicar importar compartir proyectos design system sistema de diseno", run: () => goSpace("ui") },
   { id: "ui.smart-animate", title: "Animación inteligente (Smart Animate)", hint: "Transición de prototipo que mueve capas con el mismo nombre", space: "ui", needsDoc: true, group: "Espacio", keywords: "smart animate animacion inteligente transicion prototipo interpolar capas mismo nombre", run: () => goSpace("ui") },
   { id: "vector.exportar-pdf", title: "Exportar PDF vectorial", hint: "Curvas reales en una página", ...vec, group: "Archivo" as const, keywords: "export pdf vector imprimir illustrator curvas escalable ai", run: () => void exportPdfFile() },

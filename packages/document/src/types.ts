@@ -415,6 +415,8 @@ export interface StudioDocument {
   content?: ContentData;
   /** Guías de alineación (reglas). Ausente si no hay. */
   guides?: DocGuide[];
+  /** Pizarra del proyecto (ADR 0094). */
+  board?: import("./board").BoardData;
   /** Datos de los grupos de capas (Foto): nombre, plegado, visibilidad, opacidad y mezcla. Ausente = grupos con valores por defecto (ADR 0039). */
   groups?: LayerGroup[];
   /** Selecciones guardadas (canales alfa), con nombre (ADR 0048). Ausente = ninguna. */

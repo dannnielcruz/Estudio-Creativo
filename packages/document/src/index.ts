@@ -60,6 +60,7 @@ export * from "./ui";
 export * from "./content";
 export * from "./guides";
 export * from "./cmyk";
+export * from "./inks";
 export * from "./pdfx";
 export * from "./spaces";
 export * from "./keyframes";

@@ -15,6 +15,16 @@ El sangrado es el margen que se imprime más allá del tamaño final para que, a
 
 **Editar → Documento en modo CMYK** pone el proyecto a trabajar «como saldrá impreso»: la vista muestra siempre la prueba de color (con tu perfil si lo cargaste), el primer plano y el fondo se ajustan a colores imprimibles al elegirlos, y PNG/JPG salen tal como se ven. Se puede deshacer y vuelve a RGB desde el mismo menú. Los píxeles siguen guardándose en RGB (ver ADR 0026): no hay canales C/M/Y/K editables por separado.
 
+## Colores exactos, negro y tintas planas
+
+En un documento CMYK, el selector de color (formato CMYK) guarda los valores que escribes y son los que llegan al PDF (ADR 0107):
+
+- **C, M, Y, K**: se aplican al salir de los campos o con Intro.
+- **Negro puro** (solo K) y **Negro enriquecido** (60/40/40/100). El negro y los casi negros salen solo en K.
+- **Tinta plana**: pon el nombre que use tu imprenta y pulsa **Usar como tinta plana**. Sale como separación propia en el PDF.
+
+El PDF de un documento CMYK es vectorial: formas y texto se mantienen como vectores (con las excepciones de «Límites»).
+
 ## Con y sin perfil ICC
 
 - **Sin perfil**: aproximación propia (sustitución de gris, límite de tinta del 300 % y tintas algo más apagadas que la pantalla). Sirve para anticipar, no para entregar a imprenta.
@@ -32,4 +42,10 @@ La app no incluye perfiles propios por licencia: cada perfil tiene sus condicion
 
 ## Límites
 
-El PDF/X-4 se genera a mano y **no se ha validado con un preflight oficial** (Acrobat, callas, veraPDF): pídele a tu imprenta que lo compruebe antes de producir. El modo de documento CMYK es una simulación sobre RGB (sin canales CMYK editables) y no hay otras intenciones de conversión; ver `docs/brechas.md`.
+El PDF se comprobó con herramientas libres (Ghostscript y pypdf), lo que **no sustituye la validación de una imprenta**: no se ha pasado un preflight oficial (Acrobat, callas, veraPDF). Pide a tu imprenta una prueba antes de producir.
+
+- Las fotos e imágenes se convierten a CMYK al exportar; no hay canales editables por píxel ni sobreimpresión.
+- Las tintas planas pasan a cuatricromía dentro de imágenes y degradados.
+- Las capas de ajuste, los recortes y los grupos con mezcla convierten en imagen lo que queda debajo.
+- En la versión web el texto sale como imagen solo en negro (K).
+- El PDF del libro de varias páginas va sin sangrado ni perfil.

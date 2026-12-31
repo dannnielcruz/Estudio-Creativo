@@ -1,3 +1,4 @@
+import { normalizePrint } from "../inks";
 import { sanitizeRuns } from "../textruns";
 import { sanitizeTextWarp } from "../textwarp";
 import { sanitizeBoard } from "../board";
@@ -487,6 +488,8 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     if (list.length) doc.symbols = list;
   }
   if (d.colorMode === "cmyk") doc.colorMode = "cmyk";
+  const print = normalizePrint(d.print);
+  if (print) doc.print = print;
   const voice = normalizeVoiceData(d.voice);
   if (voice) doc.voice = voice;
   const setup = normalizeSetup(d.setup);

@@ -1,0 +1,4 @@
+# El binario se ejecuta en otra máquina: nada de instrucciones propias de la que compila, ni OpenMP.
+[env]
+GGML_NATIVE = "OFF"
+GGML_OPENMP = "OFF"

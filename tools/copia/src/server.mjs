@@ -3,7 +3,7 @@
 // Uso: estudio-copia --folder <carpeta con las copias .estudio>
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { link, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,11 +12,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { chromium } from "playwright-core";
 import { z } from "zod";
+import { transcribe } from "./speech.mjs";
 import { attempt, FAILURE } from "./update.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const PAGE = resolve(process.env.ESTUDIO_COPY_PAGE || here("../dist/page"));
 const BRIDGE = process.env.ESTUDIO_MCP_BIN || here("../bin/estudio-mcp");
+const VOICE = process.env.ESTUDIO_VOICE_BIN || here("../../bin/estudio-voz"); // <versión>/bin: el lanzador ya instalado no cambia al actualizar
 const ORIGIN = "https://copia.invalid"; // https: la página necesita contexto seguro para firmar
 const MAX_PROJECT = 1100 * 1024 * 1024;
 const MAX_IMPORT = 100 * 1024 * 1024;
@@ -100,6 +102,25 @@ let session = null;
 let file = null;
 let importing = null;
 
+/** Subtítulos: la página manda el audio y recibe las palabras. Sin motor en el paquete, no existe. */
+async function speech(route, url) {
+  const request = route.request();
+  if (!VOICE || !existsSync(VOICE)) return route.fulfill({ status: 404, body: "" });
+  if (request.method() !== "POST") return route.fulfill({ body: "ok" });
+  try {
+    const body = await transcribe({
+      binary: VOICE,
+      dir: INSTALL ? join(INSTALL, "modelos") : join(FOLDER, ".modelos"),
+      model: url.searchParams.get("model") ?? "",
+      language: url.searchParams.get("lang") ?? "",
+      audio: request.postDataBuffer() ?? Buffer.alloc(0),
+    });
+    return route.fulfill({ body, contentType: "application/json" });
+  } catch (e) {
+    return route.fulfill({ status: 500, body: e.message });
+  }
+}
+
 async function start() {
   if (session) return session;
   const browser = await chromium.launch({
@@ -116,6 +137,7 @@ async function start() {
     if (url.pathname === "/project" && file) return route.fulfill({ body: await readFile(file), contentType: "application/zip" });
     if (url.pathname === "/import" && importing)
       return route.fulfill({ body: await readFile(importing), contentType: "application/octet-stream" });
+    if (url.pathname === "/speech") return speech(route, url);
     const path = join(PAGE, url.pathname === "/" ? "copy.html" : decodeURIComponent(url.pathname));
     if (!resolve(path).startsWith(PAGE + sep)) return route.abort();
     try {
@@ -307,7 +329,26 @@ server.registerTool(
       "Exporta tu copia como imagen (png, jpg, web, tiff), documento (pdf, svg, eps, psd), video, audio, gif o ZIP (html, carrusel, paginas) nuevo en la carpeta. No sobrescribe ningún archivo.",
     inputSchema: {
       format: z
-        .enum(["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive"])
+        .enum([
+          "png",
+          "jpg",
+          "pdf",
+          "svg",
+          "psd",
+          "video",
+          "tiff",
+          "web",
+          "eps",
+          "html",
+          "carrusel",
+          "paginas",
+          "audio",
+          "gif",
+          "rive",
+          "calendario",
+          "paquete",
+          "perfil",
+        ])
         .optional(),
       name: z.string().max(60).optional(),
     },

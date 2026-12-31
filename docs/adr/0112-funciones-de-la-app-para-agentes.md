@@ -32,3 +32,7 @@ la biblioteca de preajustes no se tocan desde la app en vivo.
 
 Sobre su copia, el agente puede quitar el candado de una capa (como en la interfaz); cambiar el contenido de una capa
 bloqueada sin quitarlo antes se sigue rechazando.
+
+**Subtítulos en la copia.** El paquete lleva `estudio-voz` (`apps/estudio-voz`), que comparte con la app el código de
+transcripción (`speech_core.rs`) y los modelos con la misma huella. La página manda el audio al servidor del paquete;
+el modelo se descarga una vez desde la dirección fija de la app. En la app en vivo el agente sigue sin descargar modelos.

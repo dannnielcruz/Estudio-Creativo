@@ -4,10 +4,12 @@
  * copia del paquete Linux, así que el resultado y sus límites son los mismos.
  */
 import {
-  addAsset, applyPreset, createDocument, createField, cropDocument, defaultAdjustments, parseLightroomXmp, liquifyBrush, defaultWarp, FILTERS, GENERATOR_KINDS, setEnvelope, updateLayer, type BooleanOp, type FilterId, type Layer, type MaskMode, type RasterLayer,
+  addAsset, addImportedPost, applyPreset, applyShapeBuilder, builderRegions, paintRegion, regionAtPoint, shapeToPath, type PathLayer, createDocument, createField, cropDocument, defaultAdjustments, parseLightroomXmp, liquifyBrush, defaultWarp, FILTERS, GENERATOR_KINDS, setEnvelope, updateLayer, type BooleanOp, type FilterId, type Layer, type MaskMode, type RasterLayer,
 } from "@estudio/document";
 import { z } from "zod";
 import { applyFilterToLayer, rasterizeActive } from "../filterOps";
+import { historyPast } from "../historyBrush";
+import { allPatterns, definePattern, fillWithPattern, patternSheet, usePatterns } from "../patterns";
 import { runningInTauri } from "../platform";
 import { SCHEMAS } from "./actionSchemas";
 import { mergeDown, mergeVisible, flattenImage, fillActive, clearActive } from "../layerOps";
@@ -98,7 +100,14 @@ function composite() {
 }
 
 const MODES: readonly MaskMode[] = ["replace", "add", "subtract", "intersect"];
-const RETOUCH: readonly RetouchTool[] = ["clone", "heal", "spot", "smudge", "dodge", "blur", "sharpen", "sponge", "redeye", "bgerase"];
+const RETOUCH: readonly RetouchTool[] = ["clone", "heal", "spot", "smudge", "dodge", "blur", "sharpen", "sponge", "redeye", "bgerase", "pattern", "history"];
+
+/** Deja elegido el patrón pedido (integrado o guardado en el equipo) mientras dura la función. */
+function withPattern<T>(p: Params, run: () => T): T {
+  const before = usePatterns.getState().current;
+  if (p.pattern !== undefined) usePatterns.getState().pick(allPatterns(usePatterns.getState().own).find((x) => x.id === p.pattern)?.id ?? fail(`No existe ese patrón: ${allPatterns(usePatterns.getState().own).map((x) => x.id).join(", ")}.`));
+  try { return run(); } finally { usePatterns.getState().pick(before); }
+}
 
 export const ACTIONS: Record<string, Action> = {
   "seleccion.crear": {
@@ -275,14 +284,14 @@ export const ACTIONS: Record<string, Action> = {
     },
   },
   "imagen.retocar": {
-    about: "Retoque con el pincel: clonar, corregir, quitar manchas, difuminar, enfocar, aclarar, ojos rojos o borrar el fondo.",
-    params: `layerId; tool: ${RETOUCH.join("|")}; points:[{x,y}]; size?; strength? 1..100; source? {x,y} (clone y heal)`,
+    about: "Retoque con el pincel: clonar, corregir, quitar manchas, difuminar, enfocar, aclarar, ojos rojos, borrar el fondo, sello de motivos o pincel de historia.",
+    params: `layerId; tool: ${RETOUCH.join("|")}; points:[{x,y}]; size?; strength? 1..100; source? {x,y} (clone y heal); pattern? (id, con pattern); step? (paso del historial de esta sesión, con history; 0 = como se abrió)`,
     run(p) {
       const l = raster(p), tool = pick(p, "tool", RETOUCH), list = points(p);
       if (l.rotation) fail("Rasteriza la capa girada antes de retocarla.");
       const options = app().options;
       const size = num(p, "size", 1, 2000, 40);
-      app().setOptions({ ...(tool === "bgerase" ? { eraserSize: size } : { retouchSize: size }), retouchStrength: num(p, "strength", 1, 100, 50) });
+      app().setOptions({ ...(tool === "bgerase" ? { eraserSize: size } : { retouchSize: size }), retouchStrength: num(p, "strength", 1, 100, 50), historyStep: Math.round(num(p, "step", 0, 10_000, 0)) });
       try {
         if (tool === "clone" || tool === "heal") {
           const s = (p.source ?? fail("Indica «source» {x, y}: de dónde se copia.")) as Params;
@@ -290,13 +299,28 @@ export const ACTIONS: Record<string, Action> = {
         }
         const local = list.map((q) => ({ x: q.x - l.x, y: q.y - l.y }));
         // El sello de clonar trabaja en coordenadas del documento; el resto, en las de la capa.
-        const session = beginRetouch(tool, getBitmap(l.assetId)!, l.width, l.height, l.x, l.y, local[0]) ?? fail("No se pudo empezar el retoque en ese punto.");
+        const sheet = tool === "history" ? historyPast(l) : tool === "pattern" ? withPattern(p, () => patternSheet(l)) : undefined;
+        if (sheet === null) return fail(tool === "history" ? "La capa no tenía imagen en ese paso del historial." : "Ese patrón no está listo.");
+        const session = beginRetouch(tool, getBitmap(l.assetId)!, l.width, l.height, l.x, l.y, local[0], sheet) ?? fail("No se pudo empezar el retoque en ese punto.");
         local.forEach((q, i) => { retouchTo(session, q, i === 0); session.last = q; });
         session.work.getContext("2d")!.putImageData(session.img, 0, 0);
         commitPixels("Retocar", l, session.work);
       } finally {
-        app().setOptions({ retouchSize: options.retouchSize, eraserSize: options.eraserSize, retouchStrength: options.retouchStrength });
+        app().setOptions({ retouchSize: options.retouchSize, eraserSize: options.eraserSize, retouchStrength: options.retouchStrength, historyStep: options.historyStep });
       }
+    },
+  },
+  "imagen.patron": {
+    about: "Rellena la capa (o la selección) con un patrón, o define uno nuevo con lo seleccionado.",
+    params: "op: fill (layerId, pattern?) | define (solo en la copia)",
+    run(p) {
+      if (p.op === "define") {
+        // La biblioteca de patrones es del equipo de la persona: en la app no se toca.
+        if (runningInTauri()) fail("Los patrones del equipo los define la persona.");
+        return definePattern();
+      }
+      raster(p);
+      withPattern(p, fillWithPattern);
     },
   },
   "imagen.capa": {
@@ -365,6 +389,29 @@ export const ACTIONS: Record<string, Action> = {
       distributeSelection(pick(p, "mode", ["h", "v"]) as Parameters<typeof distributeSelection>[0]);
     },
   },
+  "vector.constructor": {
+    about: "Constructor de formas: une o borra las regiones que forman las formas al cruzarse.",
+    params: "layerIds (2 o más); points: uno dentro de cada región; erase? (borrarlas en lugar de unirlas)",
+    run(p) {
+      const ids = vectors(p, 2);
+      const prepared = ids.reduce((acc, id) => shapeToPath(acc, id), doc());
+      const paths = prepared.layers.filter((l): l is PathLayer => l.kind === "path" && ids.includes(l.id) && l.visible);
+      const regions = builderRegions(paths.map((l) => ({ id: l.id, subpaths: l.subpaths, x: l.x, y: l.y })));
+      const picked = [...new Set(points(p).map((q) => (regionAtPoint(regions, q) ?? fail(`El punto ${q.x}, ${q.y} no cae en ninguna forma.`)).id))];
+      if (p.erase !== true && picked.length < 2) fail("Para unir, da puntos en dos o más regiones distintas.");
+      app().commit("Constructor de formas", () => applyShapeBuilder(prepared, ids, p.erase === true ? [] : [picked], p.erase === true ? picked : []).doc);
+    },
+  },
+  "vector.pintar": {
+    about: "Pintura interactiva: rellena el recinto que encierran unos trazos.",
+    params: "layerIds (los trazos); at {x,y} dentro del recinto; color #rrggbb",
+    run(p) {
+      const ids = vectors(p, 1), at = points({ points: [p.at] })[0];
+      const made = paintRegion(doc(), ids, at, color(p, "#6d5efc"));
+      if (!made.id) fail("Ahí no hay un recinto cerrado por los trazos.");
+      app().commit("Pintar recinto", () => made.doc);
+    },
+  },
   "video.anadir": {
     about: "Pone en la línea de tiempo un medio que ya está en el proyecto.",
     params: "mediaId; at? (segundos)",
@@ -420,7 +467,7 @@ export const ACTIONS: Record<string, Action> = {
   },
   "archivo.importar": {
     about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, subtítulos .srt, fuente .ttf/.otf, perfil .icc, preajuste .xmp (se aplica a layerId), RAW o PSD.",
-    params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión); replaceLayerId? (sustituye el contenido de ese objeto inteligente); layerId? (para .xmp). Un PSD siempre abre un proyecto nuevo.",
+    params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión); replaceLayerId? (sustituye el contenido de ese objeto inteligente); layerId? (para .xmp); post? foto|reel (la imagen entra como publicación del perfil). Un PSD siempre abre un proyecto nuevo.",
     async run(p, file) {
       if (!file) return fail("No se recibió el archivo.");
       if (/\.estudio(-propuesta)?$/i.test(file.name)) return fail("Un proyecto no se importa: la persona lo abre y comparte su copia.");
@@ -456,6 +503,12 @@ export const ACTIONS: Record<string, Action> = {
         try { await openRaw(file, { wb: "camera", half: false, autoBright: true, lens: true }); } finally { useRaw.setState({ fresh: false }); }
         return;
       }
+      if (p.post !== undefined) {
+        const { imageAsset } = await import("../content/profileActions");
+        const asset = await imageAsset(file).catch(() => fail("No se pudo leer esa imagen."));
+        app().commit("Importar al perfil", (d) => addImportedPost(d, asset, pick(p, "post", ["foto", "reel"] as const)).doc);
+        return;
+      }
       if (p.space !== undefined) app().switchWorkspace(pick(p, "space", ["foto", "dibujo", "vector", "video", "ui", "motion"]));
       if (app().workspace === "video" && !/\.psd$/i.test(file.name)) {
         await (await import("../video/videoStore")).importFiles([file], { addToTimeline: p.addToTimeline !== false });
@@ -465,18 +518,20 @@ export const ACTIONS: Record<string, Action> = {
     },
   },
   "video.subtitulos": {
-    about: "Escucha el montaje y escribe los subtítulos con el modelo local ya descargado. Solo en la app en vivo.",
-    params: "language?: es|en|auto",
+    about: "Escucha el montaje y escribe los subtítulos con el modelo local ya descargado. En la copia, el modelo se descarga la primera vez.",
+    params: "language?: es|en|auto; model? base|small",
     async run(p) {
       const { engineAvailable, listModels } = await import("../video/subtitles/engine");
-      if (!engineAvailable()) fail("Los subtítulos automáticos necesitan la app instalada: en la copia impórtalos desde un archivo .srt.");
+      if (!engineAvailable()) fail("Aquí no está el motor de voz: importa los subtítulos desde un archivo .srt.");
       const { transcribe, useSubs } = await import("../video/subtitles/subtitleStore");
       const s = useSubs.getState();
-      // El agente no descarga modelos: usa el que la persona ya tenga.
-      if (!(await listModels()).some((m) => m.id === s.model && m.downloaded)) fail("La persona aún no ha descargado el modelo de voz: que lo haga en Video › Subtítulos.");
+      // En la app el agente no descarga modelos: usa uno que la persona ya tenga.
+      const model = p.model === undefined ? s.model : pick(p, "model", ["base", "small"] as const);
+      if (!(await listModels()).some((m) => m.id === model && m.downloaded)) fail("La persona aún no ha descargado ese modelo de voz: que lo haga en Video › Subtítulos.");
       app().switchWorkspace("video");
-      s.set({ language: pick(p, "language", ["es", "en", "auto"], "auto") as typeof s.language });
-      await transcribe();
+      const before = s.model;
+      s.set({ language: pick(p, "language", ["es", "en", "auto"], "auto") as typeof s.language, model });
+      try { await transcribe(); } finally { useSubs.getState().set({ model: before }); }
       const error = useSubs.getState().error;
       if (error) fail(error);
     },
@@ -619,5 +674,7 @@ export async function runAction(name: string, params: Params, author: AgentAutho
   const after = doc(), changed = after !== before;
   const error = messages.find((m) => m.kind === "error");
   if (error && !changed) fail(error.text);
+  // Si no pasó nada, el agente tiene que saber por qué.
+  if (!changed && !messages.length && !name.startsWith("seleccion.")) messages.push({ kind: "info", text: "No cambió nada: la función no encontró sobre qué actuar con esos datos." });
   return { changed, newProjectId: after.id !== before.id ? after.id : undefined, messages: messages.map((m) => m.text) };
 }

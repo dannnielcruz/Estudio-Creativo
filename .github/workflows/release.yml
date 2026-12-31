@@ -101,7 +101,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
-        with: { workspaces: "apps/estudio-mcp -> target" }
+        with: { workspaces: "apps/estudio-mcp -> target\napps/estudio-voz -> target" }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @estudio/copia test
       - run: node tools/copia/build.mjs --solo-actualizacion dist/copia

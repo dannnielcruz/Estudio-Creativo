@@ -1,8 +1,10 @@
 /** Exportación pedida por un agente: la misma imagen que sacaría «Exportar como PNG/JPG». Rust escribe el archivo. */
 import {
-  applyInks, approxCmykBytes, bytesToBase64, carouselSlides, contentOf, encodeEps, encodeTiffCmyk, exportRiveUi, exportSvg, siteFiles, zipFiles, type StudioDocument,
+  applyInks, approxCmykBytes, bytesToBase64, carouselSlides, contentOf, encodeEps, encodeTiffCmyk, exportRiveUi, exportSvg, postsToIcs, scheduledPosts, visiblePosts, siteFiles, zipFiles, type StudioDocument,
 } from "@estudio/document";
+import { publishPackage } from "../content/calendarActions";
 import { exportSocial } from "../content/export";
+import { renderProfilePng } from "../content/profileRender";
 import { encodeCanvas } from "../encodeImage";
 import { renderForWeb } from "../exportWeb";
 import { riveUiHooks } from "../rive/uiHooks";
@@ -16,7 +18,7 @@ import { pdfOf } from "../vectorActions";
 
 const MAX_BYTES = 200 * 1024 * 1024;
 
-export const EXPORT_FORMATS = ["png", "jpg", "pdf", "svg", "video", "psd", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive"] as const;
+export const EXPORT_FORMATS = ["png", "jpg", "pdf", "svg", "video", "psd", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive", "calendario", "paquete", "perfil"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export const exportFormat = (v: unknown): ExportFormat => EXPORT_FORMATS.find((f) => f === v) ?? "png";
 
@@ -79,6 +81,26 @@ export async function renderExport(doc: StudioDocument, format: ExportFormat) {
     await ensureAssets(doc);
     const { bytes, warnings } = await exportRiveUi(doc.ui, null, riveUiHooks(doc));
     return { ...(await reply(doc, new Blob([bytes as BlobPart], { type: "application/octet-stream" }), "riv")), warnings };
+  }
+  if (format === "calendario") {
+    const posts = scheduledPosts(doc).filter((p) => p.status !== "publicada");
+    if (!posts.length) throw new Error("No hay publicaciones con fecha.");
+    return reply(doc, new Blob([postsToIcs(doc, posts, new Date())], { type: "text/calendar" }), "ics");
+  }
+  if (format === "paquete") {
+    await ensureAssets(doc);
+    const posts = scheduledPosts(doc).filter((p) => p.status !== "publicada");
+    if (!posts.length) throw new Error("No hay publicaciones con fecha.");
+    const files: { path: string; data: Uint8Array }[] = [];
+    for (const [i, post] of posts.entries()) {
+      for (const f of await publishPackage(doc, post)) files.push({ path: `${String(i + 1).padStart(2, "0")}-${post.at!.slice(0, 10)}/${f.path}`, data: f.data });
+    }
+    return reply(doc, zip(files), "zip");
+  }
+  if (format === "perfil") {
+    if (!visiblePosts(doc).length) throw new Error("El perfil todavía no tiene publicaciones.");
+    await ensureAssets(doc);
+    return reply(doc, await renderProfilePng(doc, false), "png");
   }
   if (format === "carrusel" || format === "paginas") {
     await ensureAssets(doc);

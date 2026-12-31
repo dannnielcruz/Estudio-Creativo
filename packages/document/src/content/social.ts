@@ -1,4 +1,5 @@
 import { cleanMerges } from "./book";
+import { normalizeDecks, type Deck } from "./decks";
 import { patchStyled } from "../textruns";
 import { uid } from "../ids";
 import { updateLayer } from "../document";
@@ -25,7 +26,7 @@ export interface Carousel {
 }
 export interface IconProject { id: string; name: string; artboardId: string; template: string }
 /** Datos del espacio Contenido: solo referencias (mesas, plantillas); el dibujo vive en `layers`/`artboards` (ADR 0007). */
-export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[]; profile?: ProfileData }
+export interface ContentData { carousels: Carousel[]; icons: IconProject[]; book?: BookData; paragraphStyles?: ParagraphStyle[]; tables?: TableSpec[]; profile?: ProfileData; decks?: Deck[] }
 export const emptyContent = (): ContentData => ({ carousels: [], icons: [] });
 export const contentOf = (doc: Pick<StudioDocument, "content">): ContentData => doc.content ?? emptyContent();
 
@@ -48,6 +49,7 @@ export function normalizeContent(raw: any, doc: Pick<StudioDocument, "artboards"
   const styles = normalizeParagraphStyles(raw.paragraphStyles); if (styles.length) out.paragraphStyles = styles;
   const tables = normalizeTables(raw.tables, ids); if (tables.length) out.tables = tables;
   const profile = normalizeProfile(raw.profile, { assets: doc.assets ?? {}, artboards: ids }); if (profile) out.profile = profile;
+  const decks = normalizeDecks(raw.decks, ids); if (decks.length) out.decks = decks;
   return out;
 }
 

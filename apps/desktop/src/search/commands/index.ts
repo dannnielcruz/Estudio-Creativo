@@ -12,3 +12,4 @@ import "./carrusel";
 import "./perfil";
 import "./calendario";
 import "./reel";
+import "./presentaciones";

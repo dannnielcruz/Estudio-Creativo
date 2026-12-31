@@ -86,8 +86,13 @@ const orderOf = (doc: StudioDocument) => doc.layers.map((l) => l.id);
 function targetsOf(commands: Command[]): { keys: Set<string>; added: Set<string> } {
   const keys = new Set<string>();
   const added = new Set<string>();
+  /** Las láminas nuevas nombran sus capas a partir del id de la orden. */
+  const made: string[] = [];
   for (const c of commands) {
-    if (c.type === "layer.addText") {
+    if (c.type === "deck.manual") made.push(`${c.deckId}-`);
+    else if (c.type === "deck.addSlide") made.push(`${c.slideId}-`);
+    else if (c.type === "deck.create") continue;
+    else if (c.type === "layer.addText") {
       added.add(c.layerId);
     } else if ("path" in c) {
       if (c.type === "doc.insert" && c.path.length === 1) {
@@ -100,6 +105,7 @@ function targetsOf(commands: Command[]): { keys: Set<string>; added: Set<string>
       else if (!added.has(layer)) keys.add(layer);
     } else if (!added.has(c.layerId)) keys.add(c.layerId);
   }
+  for (const key of keys) if (made.some((prefix) => key.startsWith(prefix))) keys.delete(key);
   return { keys, added };
 }
 

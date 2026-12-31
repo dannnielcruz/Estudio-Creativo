@@ -8,11 +8,14 @@ import { IconLeft, IconRight, IconStage } from "./IconView";
 import { BookLeft, BookRight, BookStage } from "./BookView";
 import { ProfileLeft, ProfileRight, ProfileStage } from "./ProfileView";
 import { CalendarLeft, CalendarRight, CalendarStage } from "./CalendarView";
+import { DeckLeft, DeckRight, DeckStage } from "./DeckView";
+import { Presenter } from "./Presenter";
 
 const KINDS = [
   { id: "redes", label: "Redes sociales", icon: "post" },
   { id: "iconos", label: "Íconos", icon: "grid" },
   { id: "documento", label: "Documento", icon: "file" },
+  { id: "presentacion", label: "Presentaciones y manual", icon: "play" },
 ] as const;
 
 /** Una sola barra: la vista de Contenido y, dentro de «Crear», un selector de qué se crea (no una segunda fila de pestañas). */
@@ -47,13 +50,14 @@ export function ContentWorkspace() {
   return (
     <div className={"ws ws-content ct-view-" + view}>
       <div className="ws-body">
-        {view === "calendario" ? <CalendarLeft /> : !crear ? <ProfileLeft /> : tab === "redes" ? <SocialLeft /> : tab === "iconos" ? <IconLeft /> : <BookLeft />}
+        {view === "calendario" ? <CalendarLeft /> : !crear ? <ProfileLeft /> : tab === "redes" ? <SocialLeft /> : tab === "iconos" ? <IconLeft /> : tab === "documento" ? <BookLeft /> : <DeckLeft />}
         <main className="ct-center">
           <ContentBar />
-          {view === "calendario" ? <CalendarStage /> : !crear ? <ProfileStage /> : tab === "redes" ? <SocialStage /> : tab === "iconos" ? <IconStage /> : <BookStage />}
+          {view === "calendario" ? <CalendarStage /> : !crear ? <ProfileStage /> : tab === "redes" ? <SocialStage /> : tab === "iconos" ? <IconStage /> : tab === "documento" ? <BookStage /> : <DeckStage />}
         </main>
-        {view === "calendario" ? <CalendarRight /> : !crear ? <ProfileRight /> : tab === "redes" ? <SocialRight /> : tab === "iconos" ? <IconRight /> : <BookRight />}
+        {view === "calendario" ? <CalendarRight /> : !crear ? <ProfileRight /> : tab === "redes" ? <SocialRight /> : tab === "iconos" ? <IconRight /> : tab === "documento" ? <BookRight /> : <DeckRight />}
       </div>
+      <Presenter />
     </div>
   );
 }

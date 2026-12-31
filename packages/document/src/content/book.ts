@@ -3,6 +3,7 @@ import { uid } from "../ids";
 import { newShapeLayer, newTextLayer } from "../document";
 import type { Artboard, Layer, StudioDocument, TextLayer } from "../types";
 import { brandOf, brandRoles } from "./brand";
+import { deckSlideIds } from "./decks";
 import { artboardRight, cloneLayers, contentOf, layersInArtboard, removeArtboardWithLayers } from "./social";
 
 /** Documento de varias páginas (M1, ADR 0052): páginas = mesas en orden, páginas maestras, estilos de párrafo y tablas. Todo se dibuja con las capas comunes. */
@@ -47,11 +48,11 @@ const withBook = (doc: StudioDocument, fn: (b: BookData) => BookData): StudioDoc
 
 /** Páginas del documento, en orden (excluye las maestras). */
 export function bookPages(doc: StudioDocument): Artboard[] {
-  const b = bookOf(doc); const masters = new Set(b.masters);
+  const b = bookOf(doc); const masters = new Set(b.masters); const slides = deckSlideIds(doc);
   const byId = new Map(doc.artboards.map((a) => [a.id, a]));
-  const ordered = b.pages.filter((id) => byId.has(id) && !masters.has(id));
+  const ordered = b.pages.filter((id) => byId.has(id) && !masters.has(id) && !slides.has(id));
   const seen = new Set(ordered);
-  const rest = doc.artboards.filter((a) => !masters.has(a.id) && !seen.has(a.id));
+  const rest = doc.artboards.filter((a) => !masters.has(a.id) && !seen.has(a.id) && !slides.has(a.id));
   return [...ordered, ...rest.map((a) => a.id)].map((id) => byId.get(id)!);
 }
 export const bookMasters = (doc: StudioDocument): Artboard[] => bookOf(doc).masters.map((id) => doc.artboards.find((a) => a.id === id)).filter((a): a is Artboard => !!a);

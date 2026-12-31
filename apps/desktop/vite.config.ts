@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 1420, strictPort: true, host: "127.0.0.1" },
-  optimizeDeps: { exclude: ["libraw-wasm", "@jsquash/avif"] },
+  optimizeDeps: { exclude: ["libraw-wasm", "@jsquash/avif"], include: ["@mediapipe/tasks-vision"] },
   build: { target: "es2022", sourcemap: false },
 });

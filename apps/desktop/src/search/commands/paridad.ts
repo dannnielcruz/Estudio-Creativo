@@ -6,6 +6,7 @@ import { openLevels } from "../../maskOps";
 import { defineCommands } from "../registry";
 import { goSpace } from "./general";
 import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importEpsFile, offsetSelection, outlineStrokeSelection, simplifySelection } from "../../vectorActions";
+import { autoRoto, autoVertical, openSilences } from "../../video/auto/autoStore";
 import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, markRange, clearRange, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { addGenerator } from "../../components/GeneratorSection";
@@ -71,6 +72,9 @@ defineCommands(<Command[]>[
   { id: "video.mezcla", title: "Modo de mezcla del clip", hint: "Multiplicar, trama, superponer…", ...vid, keywords: "blend mode multiply screen overlay mezcla capas superponer multiplicar transparencia doble exposicion", run: () => goSpace("video") },
   { id: "video.recorte-bordes", title: "Recortar bordes del clip", hint: "Quita franjas por lado", ...vid, keywords: "crop clip recortar bordes barras negras letterbox encuadre", run: () => goSpace("video") },
   { id: "video.rotoscopia", title: "Rotoscopía (máscara dibujada a mano)", hint: "Recorta una figura del video con fotogramas clave", ...vid, keywords: "roto rotoscoping rotobrush mascara recortar persona silueta fotogramas clave quitar fondo magic mask roto brush", run: () => goSpace("video") },
+  { id: "video.quitar-silencios", title: "Quitar silencios", hint: "Busca las pausas, las muestra y las corta", ...vid, keywords: "remove silence jump cut cortes automaticos pausas silencios recortar voz muletillas editar solo", run: () => { goSpace("video"); void openSilences(); } },
+  { id: "video.vertical-auto", title: "Vertical automático siguiendo a la persona", hint: "Pasa a 9:16 y encuadra al sujeto", ...vid, keywords: "auto reframe smart reframe reencuadre automatico vertical 9:16 seguir sujeto persona reels tiktok shorts historias", run: () => { goSpace("video"); void autoVertical(); } },
+  { id: "video.recortar-persona", title: "Rotoscopía automática de personas", hint: "Quita el fondo del video sin pantalla verde", ...vid, keywords: "auto rotoscoping rotobrush magic mask quitar fondo del video persona automatico silueta sin croma remove background video", run: () => { goSpace("video"); void autoRoto(); } },
   { id: "video.croma", title: "Croma (pantalla verde)", hint: "Quita un color de fondo del clip", ...vid, keywords: "chroma key green screen pantalla verde fondo azul keying quitar fondo video ultra key", run: () => goSpace("video") },
   { id: "motion.recortar-trazo", title: "Recortar trazo y oscilación", hint: "Trim paths y wiggle en Motion", space: "motion", group: "Espacio", keywords: "trim paths dibujar linea animada trazo que se dibuja wiggle temblor vibrar aleatorio", run: () => goSpace("motion") },
   { id: "revelado.ajustes-locales", title: "Ajustes locales (degradado, radial, pincel)", hint: "Corrige solo una zona de la foto", space: "revelado", group: "Espacio", keywords: "local adjustments graduated filter radial filter adjustment brush degradado graduado filtro radial pincel de ajuste oscurecer cielo aclarar cara solo una parte retoque selectivo dodge burn", run: () => goSpace("revelado") },

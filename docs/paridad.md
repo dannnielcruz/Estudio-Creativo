@@ -147,6 +147,7 @@ De más a menos importante:
 | Proxies, multicámara, edición anidada                                                                                                                                          | 3    | ✅ proxies, multicámara por sonido (ADR 0082) y secuencias anidadas (ADR 0083)                                    | C   |        |
 | Plantillas y efectos prediseñados (CapCut)                                                                                                                                     | 2    | ✅ presets de Motion; no de Video                                                                                 | B   | W3     |
 | Exportar con ajustes (resolución, bitrate, solo audio, GIF)                                                                                                                    | 4    | ✅ tamaño, calidad, tasa, solo audio (WAV) y GIF animado                                                          | B   | W3     |
+| Cortes automáticos: quitar silencios y reencuadre vertical siguiendo al sujeto                                                                                                 | 2    | ✅ con vista previa de cortes (ADR 0100) y vertical por persona (ADR 0101)                                        | B   |        |
 
 ## Motion (After Effects, Apple Motion, Rive, Jitter)
 

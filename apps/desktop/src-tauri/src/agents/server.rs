@@ -194,8 +194,8 @@ impl Drop for Busy<'_> {
 /// La app dibuja la imagen; el archivo lo escribe Rust, en la carpeta del permiso y solo si sigue vigente.
 async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: Option<ProjectRef>, at: u64) -> Value {
     let format = match request.params["format"].as_str().unwrap_or("png") {
-        format @ ("png" | "jpg" | "pdf" | "svg" | "video" | "psd") => format,
-        _ => return failure("invalid_request", "Se exporta png, jpg, pdf, svg, psd o video."),
+        format @ ("png" | "jpg" | "pdf" | "svg" | "video" | "psd" | "tiff" | "web" | "eps" | "html" | "carrusel" | "paginas" | "audio" | "gif") => format,
+        _ => return failure("invalid_request", "Ese formato de exportación no existe."),
     };
     let folder = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).and_then(|g| g.export_dir.clone());
     let (Some(folder), Some(project)) = (folder, open) else {
@@ -216,6 +216,10 @@ async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: 
     let extension = match (format, drawn["extension"].as_str()) {
         ("video", Some("webm")) => "webm",
         ("video", _) => "mp4",
+        ("tiff", _) => "tif",
+        ("web", _) => "webp",
+        ("html" | "carrusel" | "paginas", _) => "zip",
+        ("audio", _) => "wav",
         (other, _) => other,
     };
     let bytes = match export::decode(drawn["data"].as_str().unwrap_or_default(), extension) {

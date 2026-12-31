@@ -4,7 +4,7 @@
  * copia del paquete Linux, así que el resultado y sus límites son los mismos.
  */
 import {
-  addAsset, createDocument, cropDocument, FILTERS, updateLayer, type BooleanOp, type FilterId, type Layer, type MaskMode, type RasterLayer,
+  addAsset, createDocument, createField, cropDocument, liquifyBrush, defaultWarp, FILTERS, GENERATOR_KINDS, setEnvelope, updateLayer, type BooleanOp, type FilterId, type Layer, type MaskMode, type RasterLayer,
 } from "@estudio/document";
 import { applyFilterToLayer, rasterizeActive } from "../filterOps";
 import { mergeDown, mergeVisible, flattenImage, fillActive, clearActive } from "../layerOps";
@@ -20,11 +20,11 @@ import { createCanvas, ensureAssets, getBitmap, renderLayers } from "../render";
 import { beginRetouch, retouchTo, setCloneSource, type RetouchTool } from "../retouchOps";
 import { applyShape, invertSelection, lassoSelect, marqueeMask, modifySelection, setMask, wandSelect } from "../selectionOps";
 import { useApp } from "../store";
-import { removeBackground, selectionFromLayer, selectSubjectAuto } from "../warpOps";
+import { liquifyActive, removeBackground, selectionFromLayer, selectSubjectAuto } from "../warpOps";
 import { stampTip } from "../draw/brushEngine";
 import { useVector } from "../vectorStore";
 import {
-  alignSelection, blendSelection, booleanOp, distributeSelection, groupSelection, offsetSelection, outlineStrokeSelection, simplifySelection, textSelectionToPaths, ungroupSelection,
+  alignSelection, blendSelection, booleanOp, cutSelectedNodes, distributeSelection, groupSelection, offsetSelection, outlineStrokeSelection, simplifySelection, textSelectionToPaths, ungroupSelection,
 } from "../vectorActions";
 
 export interface AgentAuthor { id: string; name: string }
@@ -79,6 +79,13 @@ function commitPixels(label: string, l: RasterLayer, canvas: HTMLCanvasElement) 
   const asset = commitFull(l.assetId, canvas);
   app().commit(label, (d) => updateLayer(addAsset(d, asset), l.id, { assetId: asset.id } as Partial<RasterLayer>));
 }
+
+/** Un clip de la línea de tiempo por su id. */
+function clip(p: Params, key = "clipId"): string {
+  const id = p[key];
+  return typeof id === "string" && doc().timeline.tracks?.some((t) => t.clips.some((c) => c.id === id)) ? id : fail(`No existe ese clip: indica «${key}».`);
+}
+const clipIds = (p: Params) => (Array.isArray(p.clipIds) ? p.clipIds.map((id) => clip({ clipId: id })) : []);
 
 /** El documento visible a tamaño real: lo que mira la varita. */
 function composite() {
@@ -183,6 +190,24 @@ export const ACTIONS: Record<string, Action> = {
         return void puppetWarpActive(pins.map((q) => ({ x: num(q, "x", -1e5, 1e5), y: num(q, "y", -1e5, 1e5), tx: num(q, "tx", -1e5, 1e5), ty: num(q, "ty", -1e5, 1e5) })));
       }
       meshWarpActive(p.warp as Parameters<typeof meshWarpActive>[0]);
+    },
+  },
+  "imagen.licuar": {
+    about: "Licúa una capa de imagen: empujar, inflar, encoger, remolino o restaurar.",
+    params: "layerId; strokes: [{points:[{x,y}] en el documento, mode: push|bloat|pinch|twirl|restore, size?, strength? 0..1}]",
+    run(p) {
+      const l = raster(p);
+      const strokes = Array.isArray(p.strokes) && p.strokes.length && p.strokes.length <= 200 ? (p.strokes as Params[]) : fail("«strokes» debe ser una lista de 1 a 200 trazos.");
+      const field = createField(l.width, l.height);
+      for (const s of strokes) {
+        const list = points(s), mode = pick(s, "mode", ["push", "bloat", "pinch", "twirl", "restore"], "push");
+        const radius = num(s, "size", 2, 4000, 120) / 2, strength = num(s, "strength", 0, 1, 0.5);
+        list.forEach((q, i) => {
+          const from = list[i - 1] ?? q;
+          liquifyBrush(field, mode, q.x - l.x, q.y - l.y, radius, strength, q.x - from.x, q.y - from.y);
+        });
+      }
+      liquifyActive(l.id, field);
     },
   },
   "imagen.recortar": {
@@ -391,11 +416,27 @@ export const ACTIONS: Record<string, Action> = {
     },
   },
   "archivo.importar": {
-    about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, preajuste .xmp, RAW o PSD.",
-    params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión). Un PSD siempre abre un proyecto nuevo.",
+    about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, subtítulos .srt, fuente, perfil .icc, preajuste .xmp, RAW o PSD.",
+    params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión); replaceLayerId? (sustituye el contenido de esa capa). Un PSD siempre abre un proyecto nuevo.",
     async run(p, file) {
       if (!file) return fail("No se recibió el archivo.");
       if (/\.estudio(-propuesta)?$/i.test(file.name)) return fail("Un proyecto no se importa: la persona lo abre y comparte su copia.");
+      if (/\.(ttf|otf|woff2?)$/i.test(file.name)) {
+        const { importFontFiles } = await import("../projectFonts");
+        const r = await importFontFiles([{ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }]);
+        if (!r.added.length) fail("No se pudo leer esa fuente.");
+        return;
+      }
+      if (/\.ic[cm]$/i.test(file.name)) return (await import("../icc")).useIcc.getState().loadFile(file);
+      if (p.replaceLayerId !== undefined) {
+        raster({ layerId: p.replaceLayerId });
+        return (await import("../smartOps")).replaceSmartContent(file);
+      }
+      if (/\.srt$/i.test(file.name)) {
+        app().switchWorkspace("video");
+        await (await import("../video/videoStore")).importSrt(file);
+        return;
+      }
       if (/\.xmp$/i.test(file.name)) {
         const report = await (await import("../lrImport")).importXmpFiles([file]);
         if (report[0]?.error) fail(report[0].error);
@@ -413,6 +454,113 @@ export const ACTIONS: Record<string, Action> = {
         return;
       }
       await (await import("../importFile")).importIntoApp(file);
+    },
+  },
+  "video.subtitulos": {
+    about: "Escucha el montaje y escribe los subtítulos con el modelo local ya descargado. Solo en la app en vivo.",
+    params: "language?: es|en|auto",
+    async run(p) {
+      const { engineAvailable, listModels } = await import("../video/subtitles/engine");
+      if (!engineAvailable()) fail("Los subtítulos automáticos necesitan la app instalada: en la copia impórtalos desde un archivo .srt.");
+      const { transcribe, useSubs } = await import("../video/subtitles/subtitleStore");
+      const s = useSubs.getState();
+      // El agente no descarga modelos: usa el que la persona ya tenga.
+      if (!(await listModels()).some((m) => m.id === s.model && m.downloaded)) fail("La persona aún no ha descargado el modelo de voz: que lo haga en Video › Subtítulos.");
+      app().switchWorkspace("video");
+      s.set({ language: pick(p, "language", ["es", "en", "auto"], "auto") as typeof s.language });
+      await transcribe();
+      const error = useSubs.getState().error;
+      if (error) fail(error);
+    },
+  },
+  "video.golpes": {
+    about: "Corta los clips en los golpes de la música.",
+    params: "every? (cada cuántos golpes); clipIds?",
+    async run(p) {
+      app().switchWorkspace("video");
+      const { useVideo } = await import("../video/videoStore");
+      useVideo.getState().set({ selected: clipIds(p) });
+      (await import("../video/reelActions")).cutOnBeats(Math.round(num(p, "every", 1, 64, 1)));
+    },
+  },
+  "video.estabilizar": {
+    about: "Estabiliza un clip de video.",
+    params: "clipId",
+    async run(p) {
+      app().switchWorkspace("video");
+      const { stabilizeClip } = await import("../video/videoStore");
+      await stabilizeClip(clip(p), () => undefined);
+    },
+  },
+  "video.congelar": {
+    about: "Congela el fotograma de un instante.",
+    params: "time (s); seconds? (cuánto dura); clipId?",
+    async run(p) {
+      app().switchWorkspace("video");
+      const { freezeAtPlayhead, player, useVideo } = await import("../video/videoStore");
+      if (p.clipId !== undefined) useVideo.getState().set({ selected: [clip(p)] });
+      await player.seek(num(p, "time", 0, 1e6));
+      await freezeAtPlayhead(num(p, "seconds", 0.1, 60, 2));
+    },
+  },
+  "video.seguir": {
+    about: "Sigue un punto de un clip y, opcionalmente, hace que otro clip lo acompañe.",
+    params: "clipId; time (s); x, y (desde el centro del lienzo); followerId?",
+    async run(p) {
+      app().switchWorkspace("video");
+      const { player, useVideo } = await import("../video/videoStore");
+      const { pickTrackPoint, followPoint } = await import("../video/trackStore");
+      const source = clip(p);
+      await player.seek(num(p, "time", 0, 1e6));
+      useVideo.getState().set({ trackPick: source });
+      pickTrackPoint({ x: num(p, "x", -1e5, 1e5), y: num(p, "y", -1e5, 1e5) });
+      // El análisis sigue solo: se espera a que termine.
+      for (let i = 0; i < 6000; i++) {
+        await new Promise((done) => setTimeout(done, 100));
+        if (useVideo.getState().tracking === null) break;
+      }
+      useVideo.getState().set({ trackPick: null });
+      if (p.followerId !== undefined) followPoint(source, clip(p, "followerId"));
+    },
+  },
+  "video.sticker": {
+    about: "Añade un sticker de la app en un instante del montaje.",
+    params: "id: flecha|estrella|corazon|nuevo|atencion|circulo…; time? (s)",
+    async run(p) {
+      app().switchWorkspace("video");
+      const { STICKERS } = await import("../video/stickers");
+      const id = STICKERS.find((s) => s.id === p.id)?.id ?? fail(`«id» debe ser uno de: ${STICKERS.map((s) => s.id).join(", ")}.`);
+      const { player } = await import("../video/videoStore");
+      if (p.time !== undefined) await player.seek(num(p, "time", 0, 1e6));
+      await (await import("../video/reelActions")).addSticker(id);
+    },
+  },
+  "vector.envoltura": {
+    about: "Deforma trazados con una envoltura (arco) o una malla.",
+    params: "layerIds; bend? -1..1; vertical?",
+    run(p) {
+      const ids = vectors(p, 1);
+      app().commit("Envoltura", (d) => setEnvelope(d, ids, { ...defaultWarp(), bend: num(p, "bend", -1, 1, 0.5), vertical: p.vertical === true } as ReturnType<typeof defaultWarp>));
+    },
+  },
+  "vector.cortar": {
+    about: "Corta un trazado en los nodos indicados.",
+    params: "layerId; nodes: [{sub, idx}]",
+    run(p) {
+      const l = layer(p);
+      if (l.kind !== "path") return fail("Esa función necesita un trazado.");
+      const nodes = Array.isArray(p.nodes) && p.nodes.length ? (p.nodes as Params[]) : fail("«nodes» debe ser una lista de {sub, idx}.");
+      app().switchWorkspace("vector");
+      useVector.setState({ sel: [l.id], nodes: nodes.map((n) => ({ layerId: l.id, sub: Math.round(num(n, "sub", 0, 10_000)), idx: Math.round(num(n, "idx", 0, 100_000)) })) });
+      cutSelectedNodes();
+    },
+  },
+  "vector.generativa": {
+    about: "Añade una forma generativa en el centro del lienzo.",
+    params: `kind: ${GENERATOR_KINDS.join("|")}`,
+    async run(p) {
+      const kind = pick(p, "kind", GENERATOR_KINDS);
+      (await import("../components/GeneratorSection")).addGenerator(kind);
     },
   },
   "proyecto.nuevo": {

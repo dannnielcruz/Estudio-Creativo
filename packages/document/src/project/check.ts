@@ -1,5 +1,6 @@
 import { sanitizeRuns } from "../textruns";
 import { sanitizeTextWarp } from "../textwarp";
+import { sanitizeBoard } from "../board";
 import { GRID_MAX } from "../meshgrid";
 import { ENVELOPE_PRESETS } from "../envelope";
 import { sanitizeGenerator } from "../generative";
@@ -276,6 +277,8 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.letterSpacing !== undefined ? { letterSpacing: num(l, "letterSpacing", path, 0, -200, 1000) } : {}),
         ...(l.underline === true ? { underline: true } : {}),
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
+        ...(l.boxHeight !== undefined ? { boxHeight: num(l, "boxHeight", path, 100, 1, 100000) } : {}),
+        ...(typeof l.nextFrame === "string" && l.nextFrame ? { nextFrame: str(l, "nextFrame", path, "", 200) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
         ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
         ...(sanitizeTextWarp(l.warp) ? { warp: sanitizeTextWarp(l.warp) } : {}),
@@ -431,6 +434,8 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
     background: strOrNull(d, "background", "documento", null), layers, artboards, assets, timeline,
     createdAt: num(d, "createdAt", "documento", now, 0, 1e15), updatedAt: num(d, "updatedAt", "documento", now, 0, 1e15),
   };
+  const board = sanitizeBoard(d.board);
+  if (board?.items.length) doc.board = board;
   if (d.guides !== undefined && d.guides !== null) {
     const guides = arr(d.guides, "guides", 200).flatMap((g) => {
       if (!isRec(g) || (g.axis !== "x" && g.axis !== "y") || typeof g.pos !== "number" || !Number.isFinite(g.pos) || typeof g.id !== "string" || !g.id || g.id.length > 200) return [];

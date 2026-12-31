@@ -1,6 +1,7 @@
 // Modelo de Motion: composiciones con fotogramas clave sobre las capas del documento compartido.
 // Las composiciones viven en `doc.timeline.comps`, indexadas por id de capa: las capas creadas en Foto o Vector
 // se animan sin copiarlas. Todo son funciones puras (inmutables) para poder deshacer/rehacer.
+import { sanitizeStates } from "./motionstates";
 import { normalizeFps } from "./timebase";
 import { uid } from "./ids";
 import {
@@ -58,6 +59,8 @@ export const MATTE_MODES: { id: MatteMode; label: string }[] = [
 export interface Composition {
   id: string; name: string; fps: number; duration: number;
   anims: Record<string, LayerAnim>;
+  /** Máquina de estados: el primero es el de partida. */
+  states?: import("./motionstates").MotionState[];
 }
 
 export interface Motion { version: 1; activeId: string; comps: Composition[] }
@@ -820,6 +823,7 @@ export function sanitizeMotion(raw: unknown): Motion | undefined {
     return {
       id: typeof c?.id === "string" ? c.id : uid("comp"), name: typeof c?.name === "string" ? c.name : "Composición",
       fps: normalizeFps(Math.max(1, num(c?.fps, 30)), 120), duration: clampNum(num(c?.duration, 5), 0.1, 600), anims,
+      ...(sanitizeStates(c?.states, clampNum(num(c?.duration, 5), 0.1, 600)) ? { states: sanitizeStates(c?.states, clampNum(num(c?.duration, 5), 0.1, 600)) } : {}),
     };
   });
   return { version: 1, activeId: comps.some((c) => c.id === r.activeId) ? r.activeId : comps[0].id, comps };

@@ -5,7 +5,7 @@ import { UiIcon } from "./UiIcon";
 import { exportSelectedFrame, groupSelection, toggleAutoLayout, createComponentFromSelection } from "../../uiActions";
 
 const MODES: { id: UiMode; label: string; icon: string }[] = [
-  { id: "design", label: "Diseño", icon: "frame" }, { id: "prototype", label: "Prototipo", icon: "link" }, { id: "inspect", label: "Inspeccionar", icon: "code" },
+  { id: "design", label: "Diseño", icon: "frame" }, { id: "prototype", label: "Prototipo", icon: "link" }, { id: "inspect", label: "Inspeccionar", icon: "code" }, { id: "board", label: "Pizarra", icon: "frame" },
 ];
 
 export function UiOptions() {
@@ -23,7 +23,9 @@ export function UiOptions() {
       </div>}
       {mode === "prototype" && <span className="hint small" style={{ marginLeft: 0 }}>Selecciona un elemento y arrastra el círculo de su borde derecho hasta otra pantalla para conectarlas.</span>}
       {mode === "inspect" && <span className="hint small" style={{ marginLeft: 0 }}>Haz clic en cualquier elemento para ver sus medidas y su CSS.</span>}
+      {mode === "board" && <span className="hint small" style={{ marginLeft: 0 }}>Lienzo sin bordes para ideas: notas, formas, trazos y conectores.</span>}
       <span className="grow" />
+      {mode !== "board" && <>
       {mode === "design" && <label className="opt chk"><input type="checkbox" checked={showGrids} onChange={(e) => setShowGrids(e.target.checked)} /> Cuadrículas</label>}
       <div className="btn-row zoom-row">
         <button className="icon-btn sm" onClick={() => zoomBy(1 / 1.25)} title="Alejar"><UiIcon name="minus" size={14} /></button>
@@ -35,6 +37,7 @@ export function UiOptions() {
       <button className="btn sm" onClick={() => exportSelectedFrame("png")} title="Exportar la pantalla seleccionada como PNG"><UiIcon name="download" size={14} /> PNG</button>
       <button className="btn sm" onClick={() => exportSelectedFrame("svg")} title="Exportar la pantalla seleccionada como SVG"><UiIcon name="download" size={14} /> SVG</button>
       <button className="btn sm primary" onClick={() => setPlaying(true)} data-act="play-top"><UiIcon name="playBtn" size={14} /> Reproducir</button>
+      </>}
     </div>
   );
 }

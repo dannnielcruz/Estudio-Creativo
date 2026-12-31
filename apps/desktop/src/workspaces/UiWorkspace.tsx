@@ -13,6 +13,7 @@ import { UiProtoPanel } from "../components/ui/UiProto";
 import { UiInspectPanel } from "../components/ui/UiInspect";
 import { UiPlayer } from "../components/ui/UiPlayer";
 import { createComponentFromSelection, ensureUi, getUi, patchSelection, toggleAutoLayout } from "../uiActions";
+import { BoardView } from "../board/BoardView";
 import { typing } from "../shortcuts/keys";
 
 export function UiWorkspace() {
@@ -35,7 +36,7 @@ export function UiWorkspace() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement; if (typing(t, e)) return;
-      const u = useUi.getState(); if (u.playing || u.editing) return;
+      const u = useUi.getState(); if (u.playing || u.editing || u.mode === "board") return;
       const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
       if (mod && e.altKey && k === "k") { e.preventDefault(); createComponentFromSelection(); return; }
       if (mod && k === "0") { e.preventDefault(); u.fit(); return; }
@@ -55,14 +56,14 @@ export function UiWorkspace() {
   return (
     <div className="ws ws-ui">
       <UiOptions />
-      <div className="ws-body">
+      {mode === "board" ? <div className="ws-body" data-testid="board"><BoardView /></div> : <div className="ws-body">
         <UiToolbar />
         <UiLeft />
         <UiCanvas />
         {mode === "design" && <div className="ui-right"><UiDesignPanel /></div>}
         {mode === "prototype" && <div className="ui-right"><UiProtoPanel /></div>}
         {mode === "inspect" && <div className="ui-right"><UiInspectPanel /></div>}
-      </div>
+      </div>}
       {playing && <UiPlayer />}
     </div>
   );

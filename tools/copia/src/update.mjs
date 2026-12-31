@@ -49,10 +49,10 @@ async function request(url) {
   const signal = AbortSignal.timeout(20 * 60_000);
   let at = new URL(url);
   for (let hop = 0; hop < 6; hop++) {
-    const blocked = (why) =>
-      new Error(
-        `No se pudo descargar ${basename(at.pathname)} desde ${at.hostname} (${why}). Comprueba que este equipo tenga salida a ${at.hostname}.`,
-      );
+    const blocked = (why) => {
+      const hint = why === 404 ? "Todavía no está publicado." : `Comprueba que este equipo tenga salida a ${at.hostname}.`;
+      return new Error(`No se pudo descargar ${basename(at.pathname)} desde ${at.hostname} (${why}). ${hint}`);
+    };
     let response;
     try {
       response = await fetch(at, { signal, redirect: "manual" });

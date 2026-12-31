@@ -6,6 +6,7 @@ import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { MotionCanvas } from "../components/MotionCanvas";
 import { MotionTimeline } from "../components/MotionTimeline";
+import { RigSection } from "../components/MotionRig";
 import { StatesSection } from "../components/MotionStates";
 import { CameraSection, CompositionSection, EaseSection, ExportSection, LayerSection, OnionSection, PresetsSection, PropertiesSection, runExport } from "../components/MotionPanels";
 import { HistoryPanel } from "../components/Panels";
@@ -105,6 +106,7 @@ export function MotionWorkspace() {
           <CameraSection />
           <PropertiesSection />
           <PresetsSection />
+          <RigSection />
           <EaseSection />
           <StatesSection />
           <LayerSection />

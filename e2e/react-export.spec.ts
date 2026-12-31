@@ -200,12 +200,10 @@ test("UI: formas, imagen, componentes anidados, estados, modos y versión adapta
     g.fillStyle = "#2b9a66";
     g.fillRect(20, 0, 20, 20);
     const src = canvas.toDataURL("image/png");
-    useApp
-      .getState()
-      .commit("Imagen", (d: any) => ({
-        ...d,
-        assets: { ...d.assets, foto: { id: "foto", name: "Foto", type: "image/png", width: 40, height: 20, src } },
-      }));
+    useApp.getState().commit("Imagen", (d: any) => ({
+      ...d,
+      assets: { ...d.assets, foto: { id: "foto", name: "Foto", type: "image/png", width: 40, height: 20, src } },
+    }));
 
     let ui = D.createUiData();
     const pg = ui.pages[0].id;

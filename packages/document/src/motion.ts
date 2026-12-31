@@ -2,6 +2,8 @@
 // Las composiciones viven en `doc.timeline.comps`, indexadas por id de capa: las capas creadas en Foto o Vector
 // se animan sin copiarlas. Todo son funciones puras (inmutables) para poder deshacer/rehacer.
 import { sanitizeStates } from "./motionstates";
+import { sanitizeRig, skinPins, solveRig, isRestPose } from "./rig";
+import type { PuppetPin } from "./puppet";
 import { normalizeFps } from "./timebase";
 import { uid } from "./ids";
 import {
@@ -59,6 +61,8 @@ export const MATTE_MODES: { id: MatteMode; label: string }[] = [
 export interface Composition {
   id: string; name: string; fps: number; duration: number;
   anims: Record<string, LayerAnim>;
+  /** Esqueleto: huesos, cinemática inversa y capas unidas. Sus animaciones van en `anims`, por id de hueso u objetivo. */
+  rig?: import("./rig").Rig;
   /** Máquina de estados: el primero es el de partida. */
   states?: import("./motionstates").MotionState[];
 }
@@ -526,6 +530,8 @@ export interface Resolved {
   /** Valores animados de la sombra (solo los que la animación define); null si no hay ninguno */
   shadow: { opacity?: number; dx?: number; dy?: number; blur?: number } | null;
   visible: boolean;
+  /** Chinchetas con las que los huesos doblan la capa (coordenadas del documento, antes de `matrix`). */
+  skin?: PuppetPin[];
   /** Centro de la capa y punto de ancla en coordenadas del documento (sin transformar) */
   center: { x: number; y: number };
   anchor: { x: number; y: number };
@@ -606,6 +612,11 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
   const out = new Map<string, Resolved>();
   const byId = new Map(doc.layers.map((l) => [l.id, l]));
   const visiting = new Set<string>();
+  // Huesos rígidos: la capa gira con su hueso y quien la tiene de principal la sigue. Una capa con hueso propio
+  // (o que se dobla) parte de su principal sin posar, para no girar dos veces.
+  const rig = comp.rig && Object.keys(comp.rig.binds).length ? comp.rig : null;
+  const pose = rig ? solveRig(comp, t) : null;
+  const unposed = new Map<string, Matrix>();
   const go = (id: string): Resolved | null => {
     const done = out.get(id); if (done) return done;
     const l = byId.get(id); if (!l || visiting.has(id)) return null;
@@ -614,8 +625,12 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     const r = resolveOne(doc, comp, l, a, t, box);
     const parent = a?.parentId ? go(a.parentId) : null;
     visiting.delete(id);
+    const base = parent ? mul(unposed.get(a!.parentId!)!, r.local) : r.local;
+    unposed.set(id, base);
+    const bind = rig?.binds[id];
+    const bone = bind?.mode === "rigid" ? pose!.bones.get(bind.boneId) : undefined;
     const res: Resolved = {
-      matrix: parent ? mul(parent.matrix, r.local) : r.local,
+      matrix: bone && !isRestPose(bone.matrix) ? mul(bone.matrix, base) : bind ? base : parent ? mul(parent.matrix, r.local) : r.local,
       depth: numAt(a, "z", t),
       opacity: r.opacity, color: r.color, reveal: r.reveal, blur: r.blur, fx: r.fx, shadow: r.shadow, trim: r.trim, center: r.center, anchor: r.anchor,
       visible: r.visible,
@@ -624,8 +639,19 @@ export function resolveFrame(doc: StudioDocument, comp: Composition, t: number, 
     return res;
   };
   for (const l of doc.layers) go(l.id);
+  if (pose) skinRig(rig!, pose, out);
   projectCamera(doc, comp, t, out);
   return out;
+}
+
+/** Las capas en malla llevan las chinchetas que salen de la postura del instante. */
+function skinRig(rig: import("./rig").Rig, pose: import("./rig").RigPose, out: Map<string, Resolved>) {
+  for (const [id, bind] of Object.entries(rig.binds)) {
+    const r = out.get(id);
+    if (!r || bind.mode !== "mesh") continue;
+    const pins = skinPins(rig, pose, bind.boneIds);
+    if (pins.length) out.set(id, { ...r, skin: pins });
+  }
 }
 
 /** Distancia focal de la cámara: a esta distancia una capa se ve a su tamaño. */
@@ -829,6 +855,7 @@ export function sanitizeMotion(raw: unknown): Motion | undefined {
     return {
       id: typeof c?.id === "string" ? c.id : uid("comp"), name: typeof c?.name === "string" ? c.name : "Composición",
       fps: normalizeFps(Math.max(1, num(c?.fps, 30)), 120), duration: clampNum(num(c?.duration, 5), 0.1, 600), anims,
+      ...(sanitizeRig(c?.rig) ? { rig: sanitizeRig(c.rig) } : {}),
       ...(sanitizeStates(c?.states, clampNum(num(c?.duration, 5), 0.1, 600)) ? { states: sanitizeStates(c?.states, clampNum(num(c?.duration, 5), 0.1, 600)) } : {}),
     };
   });

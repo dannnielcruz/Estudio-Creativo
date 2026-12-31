@@ -97,3 +97,4 @@ export * from "./hyphenate";
 export * from "./puppet";
 export * from "./textflow";
 export * from "./board";
+export * from "./rig";

@@ -11,6 +11,7 @@ import { sanitizeClipLut, type ClipLut, type LutItem } from "./lut";
 import type { Adjustments, StudioDocument } from "./types";
 import { sanitizeStabilize } from "./stabilize";
 import { sanitizeTracker } from "./tracker";
+import { sanitizeRoto } from "./roto";
 import { sanitizeMulticam } from "./multicam";
 import { projectBeats, sanitizeBeats, sanitizeCaption, sanitizeEnter, sanitizeLoop, type CaptionStyle, type ClipEnter, type LoopType } from "./reel";
 
@@ -119,6 +120,8 @@ export interface VClip {
   stabilize?: import("./stabilize").ClipStabilize;
   /** Punto seguido en el medio (ADR 0083). */
   tracker?: import("./tracker").PointTrack;
+  /** Máscara de rotoscopía (ADR 0096). */
+  roto?: import("./roto").ClipRoto;
   /** Otras cámaras que grabaron lo mismo (multicámara). */
   multicam?: import("./multicam").ClipMulticam;
   /** Frase del guion de la que salió este audio (ADR 0064). */
@@ -919,7 +922,7 @@ export function normalizeTracks(raw: any, fps = 30, media: Record<string, MediaI
       muted: !!t.muted, hidden: !!t.hidden, locked: !!t.locked, ...(t.subtitles === true && t.kind !== "audio" ? { subtitles: true } : {}), ...(t.voice === true && t.kind === "audio" ? { voice: true } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any): VClip => ({
         kind: "media", mediaId: null, name: "Clip", start: 0, duration: 1, in: 0, volume: 1, fadeIn: 0, fadeOut: 0,
-        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, tracker: c.kind === "media" ? sanitizeTracker(c.tracker) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined, multicam: c.kind !== "title" ? sanitizeMulticam(c.multicam) : undefined,
+        opacity: 1, x: 0, y: 0, scale: 1, rotation: 0, ...c, id: c.id ?? uid("clip"), keys: sanitizeKeys(c.keys), reverse: c.reverse === true && c.kind !== "title" ? true : undefined, curve: c.kind !== "title" ? sanitizeCurve(c.curve) : undefined, lut: sanitizeClipLut(c.lut), blend: sanitizeBlend(c.blend), crop: sanitizeCrop(c.crop), chroma: sanitizeChroma(c.chroma), stabilize: c.kind !== "title" ? sanitizeStabilize(c.stabilize) : undefined, tracker: c.kind === "media" ? sanitizeTracker(c.tracker) : undefined, roto: c.kind !== "title" ? sanitizeRoto(c.roto) : undefined, audioFx: sanitizeAudioFx(c.audioFx), speech: normalizeClipSpeech(c.speech), words: sanitizeWords(c.words), caption: c.kind === "title" ? sanitizeCaption(c.caption) : undefined, enter: sanitizeEnter(c.enter), loop: sanitizeLoop(c.loop), beats: c.kind !== "title" ? sanitizeBeats(c.beats) : undefined, multicam: c.kind !== "title" ? sanitizeMulticam(c.multicam) : undefined,
         ...(c.title ? { title: cleanTitle(c.title) } : {}),
       })),
     }))

@@ -24,6 +24,8 @@ interface VideoUi {
   guides: string;
   /** Clip para el que se espera que se pulse un punto a seguir en la vista previa. */
   trackPick: string | null;
+  /** Clip cuya máscara de rotoscopía se está dibujando sobre la vista previa. */
+  rotoEdit: string | null;
   /** Avance del análisis de seguimiento (0..1) o null. */
   tracking: number | null;
   /** Entrada y salida marcadas para exportar solo un tramo (de la sesión, no se guarda). `null` = sin marcar. */
@@ -32,7 +34,7 @@ interface VideoUi {
 }
 
 export const useVideo = create<VideoUi>((set) => ({
-  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null, range: null,
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null, rotoEdit: null, range: null,
   set: (p) => set(p),
 }));
 

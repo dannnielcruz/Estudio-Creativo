@@ -158,6 +158,8 @@ export function useTouchNav(ref: RefObject<HTMLElement | null>, adapter: NavAdap
 
     const down = (e: PointerEvent) => {
       if (isSynthetic() || drawing()) return;
+      // Capas con tiradores propios (máscaras, puntos): el dedo les llega tal cual.
+      if ((e.target as Element | null)?.closest?.("[data-direct-touch]")) return;
       const now = performance.now(); guard.note(e, now);
       if (kindOf(e) !== "touch") return;
       if (guard.blocks(e, now)) { stop(e); return; }

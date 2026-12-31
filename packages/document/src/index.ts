@@ -14,6 +14,7 @@ export * from "./lens";
 export * from "./catalog";
 export * from "./stabilize";
 export * from "./tracker";
+export * from "./roto";
 export * from "./generative";
 export * from "./tracking";
 export * from "./symbols";

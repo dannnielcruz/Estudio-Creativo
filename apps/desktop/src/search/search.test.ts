@@ -34,6 +34,7 @@ describe("buscador inteligente", () => {
     ["ojo rojo", "herramienta.foto.redeye"],
     ["bajorrelieve", "filtro.emboss"],
     ["pantalla verde", "video.croma"],
+    ["rotoscoping", "video.rotoscopia"],
     ["offset path", "vector.desplazar"],
     ["poner bandera en el video", "video.marcador"],
     ["secuencia anidada", "video.secuencia"],

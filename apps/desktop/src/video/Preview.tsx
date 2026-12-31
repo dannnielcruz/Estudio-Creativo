@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { player, transport, useVideo } from "./videoStore";
 import { MulticamBar } from "./Multicam";
 import { pickTrackPoint } from "./trackStore";
+import { RotoOverlay } from "./Roto";
 import { Icon } from "../components/Icon";
 import { useTouchNav, type NavAdapter, type View } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
@@ -48,6 +49,7 @@ export function Preview() {
         <canvas ref={ref} width={1280} height={Math.round((1280 * doc.height) / doc.width)} data-testid="video-canvas" />
         {doc.height > doc.width && <SafeGuides id={guides} />}
         <TrackOverlay />
+        <RotoOverlay />
         {empty && (
           <div className="vid-empty">
             <Icon name="film" size={34} />
@@ -73,7 +75,7 @@ function TrackOverlay() {
   return (
     <>
       {pick && (
-        <div className="vid-track-pick" data-testid="track-pick" onPointerDown={(e) => {
+        <div className="vid-track-pick" data-testid="track-pick" data-direct-touch onPointerDown={(e) => {
           e.stopPropagation();
           const r = e.currentTarget.getBoundingClientRect();
           pickTrackPoint({ x: ((e.clientX - r.left) / r.width - 0.5) * doc.width, y: ((e.clientY - r.top) / r.height - 0.5) * doc.height });

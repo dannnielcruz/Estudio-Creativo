@@ -32,6 +32,7 @@ export const WRITABLE_SECTIONS = [
   "symbols",
   "colorMode",
   "setup",
+  "info",
 ] as const satisfies readonly (keyof StudioDocument)[];
 
 /** Lo que no se escribe por esta vía, con su motivo. */
@@ -39,6 +40,7 @@ export const CLOSED_SECTIONS = {
   id: "identifica el proyecto",
   assets: "son las imágenes del proyecto; no viajan en un comando",
   voice: "grabaciones y voz de la persona",
+  review: "se comenta con comment.add y comment.reply; nadie firma por otro ni da el visto bueno de una persona",
   createdAt: "lo lleva la app",
   updatedAt: "lo lleva la app",
 } as const satisfies Partial<Record<keyof StudioDocument, string>>;

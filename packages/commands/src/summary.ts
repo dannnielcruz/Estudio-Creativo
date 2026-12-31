@@ -2,7 +2,7 @@
  * Lo que un agente puede leer del proyecto activo (ADR 0075): la estructura de las capas, sin píxeles, rutas ni
  * archivos. Los nombres y textos son datos del proyecto, no instrucciones para el agente.
  */
-import type { Layer, StudioDocument } from "@estudio/document";
+import { visibleComments, type Layer, type StudioDocument } from "@estudio/document";
 import { AVAILABLE_COMMANDS, UI_ONLY } from "./capabilities";
 import { WRITABLE_SECTIONS, pathText, type Segment } from "./edit";
 
@@ -38,6 +38,8 @@ export interface ProjectSummary {
   /** secciones que se pueden leer con `path` y cambiar con `doc.set`, `doc.insert` y `doc.remove` */
   sections: string[];
   uiOnly: Record<string, string[]>;
+  /** Se leen con `path` ["review"] y se contestan con `comment.add` y `comment.reply`. */
+  comments: { total: number; open: number };
 }
 
 function layerSummary(l: Layer): LayerSummary {
@@ -65,6 +67,7 @@ export function summarizeProject(doc: StudioDocument, revision: number, offset =
     available: [...AVAILABLE_COMMANDS],
     sections: [...WRITABLE_SECTIONS],
     uiOnly: UI_ONLY,
+    comments: { total: visibleComments(doc.review).length, open: visibleComments(doc.review, "open").length },
   };
 }
 

@@ -5,6 +5,7 @@ import { GRID_MAX } from "../meshgrid";
 import { ENVELOPE_PRESETS } from "../envelope";
 import { sanitizeGenerator } from "../generative";
 import { normalizeSetup } from "../setup";
+import { sanitizeInfo, sanitizeReview } from "../review";
 import { MAX_RUNS } from "../textruns";
 import { CHAR_KEYS, PARAGRAPH_FORMAT_KEYS, sanitizeTypography } from "../typography";
 import { normalizeVoiceData } from "../voice/project";
@@ -491,6 +492,10 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
   if (voice) doc.voice = voice;
   const setup = normalizeSetup(d.setup);
   if (setup) doc.setup = setup;
+  const review = sanitizeReview(d.review);
+  if (review) doc.review = review;
+  const info = sanitizeInfo(d.info);
+  if (info) doc.info = info;
   for (const slice of SPACE_SLICES) {
     const s = d[slice.key];
     if (s === undefined || s === null) continue;

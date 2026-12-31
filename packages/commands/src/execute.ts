@@ -4,7 +4,9 @@
  */
 import {
   LIMITS,
+  addComment,
   addLayer,
+  addReply,
   moveLayer,
   addDeck,
   addSlide,
@@ -59,7 +61,13 @@ function groupsStayTogether(doc: StudioDocument): boolean {
 
 /** Lo que un comando cambia, para contárselo a quien lo pidió. */
 const touched = (cmd: Command): string =>
-  "path" in cmd ? (editedLayer(cmd) ?? String(cmd.path[0])) : "deckId" in cmd ? cmd.deckId : cmd.layerId;
+  "path" in cmd
+    ? (editedLayer(cmd) ?? String(cmd.path[0]))
+    : "deckId" in cmd
+      ? cmd.deckId
+      : "commentId" in cmd
+        ? cmd.commentId
+        : cmd.layerId;
 
 type DeckCommand = Extract<Command, { deckId: string }>;
 
@@ -83,7 +91,32 @@ function applyDeck(doc: StudioDocument, cmd: DeckCommand): StudioDocument {
   return next;
 }
 
-function apply(doc: StudioDocument, cmd: Command): StudioDocument {
+function applyComment(
+  doc: StudioDocument,
+  cmd: Extract<Command, { type: "comment.add" | "comment.reply" }>,
+  author: HistoryAuthor,
+): StudioDocument {
+  const who = { name: author.name, agent: true };
+  if (cmd.type === "comment.reply") {
+    const found = doc.review?.comments.find((c) => c.id === cmd.commentId);
+    if (!found) throw new Refused("target_not_found", `No existe el comentario «${cmd.commentId}».`);
+    if (found.replies.some((r) => r.id === cmd.replyId)) throw new Refused("duplicate_id", `Ya existe «${cmd.replyId}».`);
+    return addReply(doc, cmd.commentId, { id: cmd.replyId, who, text: cmd.text });
+  }
+  if (doc.review?.comments.some((c) => c.id === cmd.commentId)) throw new Refused("duplicate_id", `Ya existe «${cmd.commentId}».`);
+  const layer = cmd.layerId === undefined ? undefined : target(doc, cmd.layerId);
+  if ((cmd.x === undefined) !== (cmd.y === undefined)) throw new Refused("invalid_request", "El punto necesita «x» e «y».");
+  const point = cmd.x === undefined ? {} : { x: cmd.x, y: cmd.y!, ...(layer ? { dx: cmd.x - layer.x, dy: cmd.y! - layer.y } : {}) };
+  return addComment(doc, {
+    id: cmd.commentId,
+    who,
+    text: cmd.text,
+    anchor: { space: "foto", ...(layer ? { layerId: layer.id } : {}), ...point },
+  });
+}
+
+function apply(doc: StudioDocument, cmd: Command, author: HistoryAuthor): StudioDocument {
+  if (cmd.type === "comment.add" || cmd.type === "comment.reply") return applyComment(doc, cmd, author);
   if (cmd.type === "doc.set" || cmd.type === "doc.insert" || cmd.type === "doc.remove") {
     const next = applyEdit(doc, cmd);
     if (next.layers !== doc.layers && !groupsStayTogether(next))
@@ -173,7 +206,7 @@ export class CommandSession {
     const changed = new Set<string>();
     for (const [commandIndex, cmd] of request.commands.entries()) {
       try {
-        const after = apply(next, cmd);
+        const after = apply(next, cmd, author);
         if (after !== next) changed.add(touched(cmd));
         next = after;
       } catch (e) {

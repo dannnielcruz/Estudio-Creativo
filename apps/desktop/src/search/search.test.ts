@@ -134,6 +134,9 @@ describe("buscador inteligente", () => {
     ["hacer mas grande la foto", "imagen.escalar2"],
     ["borrar objeto de la foto", "ia.rellenar"],
     ["foto muy oscura", "capa.ajuste"],
+    ["visto bueno", "comentarios.ver"],
+    ["carpetas por cliente", "proyectos.ver"],
+    ["etiquetar", "proyectos.organizar"],
   ];
   for (const [q, id] of cases) {
     it(`«${q}» → ${id}`, () => { expect(top(q, 3)).toContain(id); });

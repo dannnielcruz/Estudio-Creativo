@@ -1,6 +1,7 @@
 import { record } from "./perf";
 import type { WorkspaceId } from "./workspaces";
 import { materializeSources } from "./raster";
+import { noteProject, removeEntry } from "./projects/catalog";
 import { openProject, openProjectText, writeProjectPackage, type StudioDocument } from "@estudio/document";
 
 const DB = "estudio-creativo";
@@ -39,6 +40,8 @@ export async function saveProject(doc: StudioDocument): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+  // El catálogo de Proyectos es un índice: si falla, el proyecto ya quedó guardado.
+  await noteProject(doc).catch(() => undefined);
 }
 
 export async function loadProject(id: string): Promise<StudioDocument | null> {
@@ -62,6 +65,7 @@ export async function deleteProject(id: string): Promise<void> {
   });
   db.close();
   setRecents(getRecents().filter((r) => r.id !== id));
+  await removeEntry(id).catch(() => undefined);
   // Su historial de versiones se borra con él.
   await (await import("./versions/store")).deleteProjectVersions(id).catch(() => undefined);
 }

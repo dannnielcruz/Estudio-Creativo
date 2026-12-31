@@ -1,3 +1,4 @@
+import { BoardComments } from "../../review/surfaces";
 import { fitInset } from "../../fitInset";
 import { createSnapper, snapDrag, type Snapper } from "../../snapping";
 import { SnapOverlay } from "../SnapOverlay";
@@ -333,6 +334,11 @@ export function UiCanvas() {
 
   return (
     <div className={"viewport ui-viewport" + (tool === "hand" ? " grab" : "") + (mode !== "design" ? ` mode-${mode}` : "")} ref={ref} data-testid="ui-canvas">
+      <div className="cm-host">
+        <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(${panX}px, ${panY}px) scale(${zoom})` }}>
+          <BoardComments zoom={zoom} />
+        </div>
+      </div>
       <svg ref={svgRef} width={size.w} height={size.h} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={onDouble}
         onPointerLeave={() => !drag.current && hover && useUi.getState().setHover(null)} style={{ cursor: tool === "hand" ? "grab" : tool !== "move" ? "crosshair" : "default" }}>
         <defs><pattern id="ui-dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--border-strong)" opacity=".5" /></pattern></defs>

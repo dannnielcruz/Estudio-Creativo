@@ -81,6 +81,8 @@ describe("archivo de propuesta", () => {
       "layer.setPosition",
       "layer.reorder",
       "layer.addText",
+      "comment.add",
+      "comment.reply",
       "deck.manual",
       "deck.create",
       "deck.addSlide",

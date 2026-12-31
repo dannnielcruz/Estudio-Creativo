@@ -61,6 +61,7 @@ const CONTENT: Record<string, string> = {
   ".kf.lin": "forma del fotograma clave",
   ".kf.hold": "forma del fotograma clave",
   ".mo-keybtn i": "rombo del fotograma clave",
+  ".cm-pin": "globo que señala el punto comentado",
 };
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

@@ -22,5 +22,6 @@ export const UI_ONLY: Record<string, string[]> = {
   ui: ["componentes, páginas y prototipos"],
   contenido: ["carruseles, calendario y publicación"],
   marca: ["kit de marca"],
+  comentarios: ["resolver, borrar y dar el visto bueno"],
   proyecto: ["crear, abrir, guardar, exportar, compartir y ajustes del lienzo"],
 };

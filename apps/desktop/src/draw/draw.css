@@ -45,6 +45,8 @@
 .app[data-input] .draw-preset canvas { color: var(--text); max-width: 100%; }
 .draw-first { position: fixed; z-index: 62; top: calc(var(--topbar-h) + var(--sp-4)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 20px; border-radius: var(--r-pill); background: var(--glass-strong-t); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--island-shadow), var(--shadow-lg); font-size: var(--fs-sm); }
 .draw-first .draw-item { flex: none; }
+/* Ventana angosta (tablet partida): el aviso va abajo, fuera del lienzo, para no tapar la cápsula. */
+@media (max-width: 700px) { .app:not([data-draw="true"]) .draw-first { top: auto !important; bottom: var(--sp-4); } }
 .draw-axis { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 6; opacity: .7; pointer-events: none; }
 .draw-ray { stroke: var(--accent); stroke-width: 1; opacity: .28; pointer-events: none; }
 .draw-vp { fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke: var(--accent); stroke-width: 2; pointer-events: all; touch-action: none; cursor: grab; }

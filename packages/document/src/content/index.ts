@@ -8,4 +8,5 @@ export * from "./profile";
 export * from "./icons";
 export * from "./zip";
 export * from "./book";
+export * from "./decks";
 export * from "./calendar";

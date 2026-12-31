@@ -5,6 +5,7 @@ import { useApp } from "../../store";
 import { pickFiles } from "../../platform";
 import { Icon } from "../../components/Icon";
 import { transport } from "../videoStore";
+import { openRecorder } from "../recorder/recordStore";
 import { VoiceLicenses } from "./Licenses";
 import { measuredPace, onTablet, voiceBackend, voiceEngine, type InstallProgress, type VoiceStatus } from "./engine";
 import { addLine, addVoice, cancelVoice, generate, importLineAudio, installVoice, refreshStatus, uninstallVoice, moveLine, removeLine, removeVoice, setDuck, setVoiceFlag, subtitlesFromScript, updateLine, useVoice, voiceData } from "./voiceStore";
@@ -55,6 +56,7 @@ export function VoicePanel() {
           })}
         </ol>
       )}
+      <button className="btn sm" data-testid="voice-record" onClick={openRecorder}><Icon name="mic" size={14} /> Grabar mi voz</button>
       <div className="subs-row">
         <button className="btn sm" data-testid="voice-add-line" onClick={addLine}><Icon name="plus" size={14} /> Frase</button>
         {engine && (busy || pending > 0) && <button className="btn primary sm" data-testid="voice-generate-all" disabled={!!busy} onClick={() => void generate()}>{busy ? `Generando ${progress}…` : `Generar ${pending}`}</button>}

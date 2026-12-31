@@ -1,0 +1,9 @@
+.record-veil { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: flex-start; padding: var(--sp-5); }
+.record-card { width: min(320px, 92vw); display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-card); box-shadow: var(--shadow); }
+.record-card h3 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; }
+.record-card .btn-row { justify-content: flex-end; }
+.record-card select { max-width: 190px; }
+.record-big { margin: 0; text-align: center; font-size: var(--fs-3xl); font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; gap: var(--sp-2); }
+.record-dot { width: 12px; height: 12px; border-radius: 50%; background: #e5484d; }
+.record-meter { height: 8px; border-radius: var(--r-pill); background: var(--surface3); overflow: hidden; }
+.record-meter i { display: block; height: 100%; background: var(--accent-strong); transition: width 90ms linear; }

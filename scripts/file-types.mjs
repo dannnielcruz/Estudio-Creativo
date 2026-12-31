@@ -46,6 +46,8 @@ export function infoPlist() {
 <!-- Generado por scripts/file-types.mjs. Tauri lo mezcla con su Info.plist. -->
 <plist version="1.0">
 <dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Estudio Creativo usa el micrófono solo cuando pulsas «Grabar voz» en Video.</string>
   <key>UTImportedTypeDeclarations</key>
   <array>
 ${types}

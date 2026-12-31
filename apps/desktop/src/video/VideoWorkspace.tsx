@@ -15,6 +15,7 @@ import { Icon } from "../components/Icon";
 import {
   deleteSelected, toggleMarker, markRange, clearRange, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo, switchCamera } from "./videoStore";
 import "./video.css";
+import { openRecorder } from "./recorder/recordStore";
 import { typing } from "../shortcuts/keys";
 import { PanelPin } from "../touch/PanelPin";
 
@@ -84,6 +85,7 @@ export function VideoWorkspace() {
         <span className="hint small kbd-hint">Espacio reproduce · S corta · Supr borra · Mayús+Supr borra y cierra el hueco · C cuchilla · J K L velocidad</span>
         <button className="btn sm" data-testid="reel-format" onClick={setReelFormat} title="Lienzo vertical 1080 × 1920 para reels"><Icon name="phone" size={14} /> Reel 9:16</button>
         <span className="grow" />
+        <button className="btn sm" data-testid="record-voice" onClick={openRecorder} title="Grabar tu voz con el micrófono"><Icon name="mic" size={14} /> Grabar voz</button>
         <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
         <button className="btn sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>
       </div>

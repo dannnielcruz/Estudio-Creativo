@@ -1,6 +1,7 @@
 import { LibraryDialog } from "./components/LibraryDialog";
 import { PsdDialog } from "./components/PsdDialog";
 import { HistoryDialog } from "./versions/HistoryDialog";
+import { RecordVoice } from "./video/recorder/RecordVoice";
 import { startVersions } from "./versions/auto";
 import { StatusCapsule } from "./components/StatusCapsule";
 import { toggleQuickMask } from "./quickMask";
@@ -360,6 +361,7 @@ export default function App() {
       <LibraryDialog />
       <PsdDialog />
       <HistoryDialog />
+      <RecordVoice />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

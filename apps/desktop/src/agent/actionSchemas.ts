@@ -52,9 +52,10 @@ export const SCHEMAS = {
     strokes: z.array(obj({ points: path(), size: opt(n(1, 2000)), color: opt(hex), opacity: opt(n(0, 1)), hardness: opt(n(0, 100)), erase: opt(z.boolean()) })).min(1).max(200),
   }),
   "imagen.retocar": obj({
-    layerId: opt(id), tool: z.enum(["clone", "heal", "spot", "smudge", "dodge", "blur", "sharpen", "sponge", "redeye", "bgerase"]),
-    points: path(), size: opt(n(1, 2000)), strength: opt(n(1, 100)), source: opt(at),
+    layerId: opt(id), tool: z.enum(["clone", "heal", "spot", "smudge", "dodge", "blur", "sharpen", "sponge", "redeye", "bgerase", "pattern", "history"]),
+    points: path(), size: opt(n(1, 2000)), strength: opt(n(1, 100)), source: opt(at), pattern: opt(id), step: opt(n(0, 10_000)),
   }),
+  "imagen.patron": obj({ op: z.enum(["fill", "define"]), layerId: opt(id), pattern: opt(id) }),
   "imagen.capa": obj({
     layerId: opt(id),
     op: z.enum(["fill", "clear", "rasterize", "merge-down", "merge-visible", "flatten", "flip-h", "flip-v", "transform", "mask-reveal", "mask-hide", "mask-selection", "mask-invert", "mask-apply", "mask-delete", "remove-background"]),
@@ -67,6 +68,8 @@ export const SCHEMAS = {
   "vector.envoltura": obj({ layerIds: list, bend: opt(n(-1, 1)), vertical: opt(z.boolean()) }),
   "vector.cortar": obj({ layerId: id, nodes: z.array(obj({ sub: n(0, 10_000), idx: n(0, 100_000) })).min(1).max(1000) }),
   "vector.generativa": obj({ kind: z.enum(GENERATOR_KINDS) }),
+  "vector.constructor": obj({ layerIds: list, points: path(), erase: opt(z.boolean()) }),
+  "vector.pintar": obj({ layerIds: list, at, color: opt(hex) }),
   "video.anadir": obj({ mediaId: id, at: opt(n(0, 1e6)) }),
   "video.quitar-silencios": obj({ clipId: opt(id), threshold: opt(n(-90, 0)), minSilence: opt(n(0.1, 30)), pad: opt(n(0, 5)), shiftOthers: opt(z.boolean()) }),
   "video.vertical-auto": none,
@@ -80,7 +83,7 @@ export const SCHEMAS = {
   "revelado.seleccionar": obj({ layerId: opt(id), subject: z.enum(["sky", "person"]) }),
   "archivo.importar": obj({
     file: z.string().min(1).max(255), space: opt(z.enum(["foto", "dibujo", "vector", "video", "ui", "motion"])),
-    asProject: opt(z.boolean()), addToTimeline: opt(z.boolean()), replaceLayerId: opt(id), layerId: opt(id),
+    asProject: opt(z.boolean()), addToTimeline: opt(z.boolean()), replaceLayerId: opt(id), layerId: opt(id), post: opt(z.enum(["foto", "reel"])),
   }),
   "proyecto.nuevo": obj({ name: opt(z.string().max(200)), width: opt(side), height: opt(side), background: opt(hex.nullable()) }),
 };

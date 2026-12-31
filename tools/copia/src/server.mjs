@@ -306,7 +306,7 @@ server.registerTool(
       "Exporta tu copia como imagen (png, jpg, web, tiff), documento (pdf, svg, eps, psd), video, audio, gif o ZIP (html, carrusel, paginas) nuevo en la carpeta. No sobrescribe ningún archivo.",
     inputSchema: {
       format: z
-        .enum(["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive"])
+        .enum(["png", "jpg", "pdf", "svg", "psd", "video", "tiff", "web", "eps", "html", "carrusel", "paginas", "audio", "gif", "rive", "calendario", "paquete", "perfil"])
         .optional(),
       name: z.string().max(60).optional(),
     },

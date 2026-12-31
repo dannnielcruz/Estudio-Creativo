@@ -366,6 +366,59 @@ test("cada función para agentes hace lo suyo sobre la copia", async ({ browserN
     expect(statSync(join(folder, json.file)).size, format).toBeGreaterThan(40);
   }
 
+  // Patrones, historial, constructor de formas y pintura interactiva.
+  await blank();
+  await bring("cielo.jpg");
+  const painted = (await layers()).filter((l) => l.kind === "raster").at(-1)!.id;
+  await run("imagen.patron", { op: "fill", layerId: painted, pattern: "cuadros" });
+  await says("seleccion.crear", { shape: "rect", x: 0, y: 0, width: 40, height: 40 });
+  await says("imagen.patron", { op: "define" }, "guardado");
+  await says("seleccion.crear", { shape: "none" });
+  const stroke = [
+    { x: 100, y: 100 },
+    { x: 160, y: 100 },
+  ];
+  await run("imagen.retocar", { layerId: painted, tool: "pattern", pattern: "puntos", points: stroke, size: 30 });
+  const saved2 = (await call("project_save")).json.file;
+  await call("project_open", { file: saved2 });
+  await run("imagen.filtro", { layerId: painted, filter: "invert" });
+  await run("imagen.retocar", { layerId: painted, tool: "history", step: 0, points: stroke, size: 30 });
+  await blank();
+  await bring("formas.svg", { space: "vector" });
+  const [first2, second2] = await vector();
+  const corner = async (id: string) => (await value("layers", { id })) as { x: number; y: number };
+  const one = await corner(first2);
+  const two = await corner(second2);
+  await run("vector.pintar", { layerIds: [first2], at: { x: one.x + 20, y: one.y + 20 }, color: "#00ff00" });
+  await run("vector.constructor", {
+    layerIds: [first2, second2],
+    points: [
+      { x: one.x + 20, y: one.y + 20 },
+      { x: two.x + 90, y: two.y + 90 },
+    ],
+  });
+
+  // Perfil y calendario: el agente prepara las publicaciones y saca los archivos; publicar sigue fuera.
+  await blank();
+  for (const format of ["calendario", "paquete", "perfil"]) expect((await call("project_export", { format })).error, format).toBe(true);
+  await run("archivo.importar", { file: "cielo.jpg", post: "foto" });
+  const [post] = (await value("content", "profile", "posts")) as { id: string }[];
+  const at = ["content", "profile", "posts", { id: post.id }];
+  const dated = await call("project_apply", {
+    commands: [
+      { type: "doc.set", path: [...at, "at"], value: "2031-05-04T10:30" },
+      { type: "doc.set", path: [...at, "network"], value: "instagram" },
+      { type: "doc.set", path: [...at, "remind"], value: 30 },
+    ],
+  });
+  expect(dated.error, dated.json.error).toBe(false);
+  for (const format of ["calendario", "paquete", "perfil"]) {
+    const { json, error } = await call("project_export", { format, name: `redes-${format}` });
+    expect(error, `${format}: ${json.error}`).toBe(false);
+    expect(statSync(join(folder, json.file)).size, format).toBeGreaterThan(40);
+  }
+  expect(readFileSync(join(folder, "redes-calendario.ics"), "utf8")).toContain("BEGIN:VALARM");
+
   // Rive sale de un proyecto con pantallas; los datos los pone el propio agente.
   await blank(400, 800);
   const added = await call("project_apply", {

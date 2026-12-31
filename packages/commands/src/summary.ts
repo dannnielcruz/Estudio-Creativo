@@ -4,6 +4,7 @@
  */
 import type { Layer, StudioDocument } from "@estudio/document";
 import { AVAILABLE_COMMANDS, UI_ONLY } from "./capabilities";
+import { WRITABLE_SECTIONS, pathText, type Segment } from "./edit";
 
 export const SUMMARY_LIMITS = { layers: 500, text: 500 } as const;
 
@@ -34,6 +35,8 @@ export interface ProjectSummary {
   offset: number;
   totalLayers: number;
   available: string[];
+  /** secciones que se pueden leer con `path` y cambiar con `doc.set`, `doc.insert` y `doc.remove` */
+  sections: string[];
   uiOnly: Record<string, string[]>;
 }
 
@@ -60,6 +63,59 @@ export function summarizeProject(doc: StudioDocument, revision: number, offset =
     offset: from,
     totalLayers: doc.layers.length,
     available: [...AVAILABLE_COMMANDS],
+    sections: [...WRITABLE_SECTIONS],
     uiOnly: UI_ONLY,
   };
+}
+
+export const READ_LIMITS = { chars: 60_000, string: 4_000 } as const;
+
+/** Claves que no salen: apuntan a archivos o guardan datos binarios. */
+const HIDDEN = new Set(["link", "src", "thumb"]);
+
+function redact(value: unknown): unknown {
+  if (typeof value === "string") {
+    if (value.startsWith("data:")) return `[datos: ${value.length} caracteres]`;
+    return value.length > READ_LIMITS.string ? `${value.slice(0, READ_LIMITS.string)}… [recortado]` : value;
+  }
+  if (Array.isArray(value)) return value.map(redact);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([k]) => !HIDDEN.has(k))
+      .map(([k, v]) => [k, redact(v)]),
+  );
+}
+
+/** Para algo demasiado grande: qué hay dentro, para pedir una parte. */
+function outline(value: object): unknown {
+  const describe = (v: unknown) => {
+    if (Array.isArray(v)) return `lista de ${v.length}`;
+    return v && typeof v === "object" ? `objeto con ${Object.keys(v).length} campos` : typeof v;
+  };
+  if (Array.isArray(value)) {
+    return value.slice(0, 500).map((v, i) => (v && typeof v === "object" && "id" in v ? { id: (v as { id: unknown }).id } : i));
+  }
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, describe(v)]));
+}
+
+/** Una parte del documento, con las mismas rutas que usan los comandos. */
+export function readProject(doc: StudioDocument, path: Segment[]): { path: Segment[]; value?: unknown; outline?: unknown } {
+  let node: unknown = doc;
+  for (const [depth, segment] of path.entries()) {
+    const key =
+      typeof segment === "object"
+        ? Array.isArray(node)
+          ? node.findIndex((x) => (x as { id?: unknown } | null)?.id === segment.id)
+          : -1
+        : segment;
+    if (!node || typeof node !== "object" || !Object.hasOwn(node, key) || HIDDEN.has(String(key)) || (depth === 0 && key === "voice")) {
+      throw new Error(`No existe ${pathText(path.slice(0, depth + 1))}.`);
+    }
+    node = (node as Record<string | number, unknown>)[key];
+  }
+  // Las imágenes se enumeran sin su contenido.
+  const value = redact(node);
+  if (value && typeof value === "object" && JSON.stringify(value).length > READ_LIMITS.chars) return { path, outline: outline(value) };
+  return { path, value };
 }

@@ -59,6 +59,26 @@ comprobar el permiso antes de publicar el archivo. Una a la vez y 10 por hora.
   firmar como el agente; se corta quitando la clave en la app.
 - La relee quien la recibe: la app vuelve a validar firma, proyecto, comandos y conflictos.
 
+## Regla de la copia (31 dic 2026)
+
+Pedida por Dani: un agente que parte de un proyecto trabaja siempre en una copia, y en esa copia puede hacer lo que
+necesite, incluido borrar contenido y exportar.
+
+- **Paquete de copia.** `project_apply` cambia una copia en memoria, `project_save` la escribe como `.estudio` nuevo
+  con **otro id** (abrirlo en la app no pisa el proyecto de la biblioteca) y sin vínculos a archivos externos, y
+  `project_export` saca PNG o JPG. Todo archivo se crea sin sobrescribir. Sustituye la condición anterior de exportar
+  solo desde Mac, Windows o tablet; la paridad de píxeles sigue sin garantizarse. La propuesta queda como opción.
+- **Edición general.** `doc.set`, `doc.insert` y `doc.remove` llegan a cualquier dato del documento. Cada cambio pasa
+  por `validateDocument` y se rechaza si el formato descartaría o recortaría algo. No escribe imágenes, medios, voz,
+  rutas de archivos ni el id. Publicar, enviar, gastar y cambiar cuentas siguen sin existir.
+- **App en vivo.** Al dar permiso, la app crea una copia (otro id, «… — copia de <agente> <fecha>», sin vínculos a
+  archivos), la abre en otra pestaña y ata el permiso a ella; el original no se vuelve a escribir. Además, la interfaz
+  solo atiende a un agente sobre una copia que ella misma hizo. `project_edit` cambia la copia (permiso de 8 horas) y
+  cada cambio es un paso de deshacer con el nombre del agente. Las copias quedan en la biblioteca local y ocupan lo que
+  ocupe el proyecto sin los medios, que se comparten; en la tablet no hay agentes en vivo.
+- **Funciones nuevas.** `apps/desktop/src/search/agentes-cobertura.test.ts` falla si una función del buscador no
+  declara cómo llega un agente a ella o por qué no, y `edit.test.ts` si el documento gana una sección sin declarar.
+
 ## Falta
 
 - Video, PDF y TIFF no se exportan por aquí.

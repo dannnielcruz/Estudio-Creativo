@@ -53,6 +53,10 @@ export const BLEND_MODE_NAMES = [
   "luminosity",
 ] as const;
 
+/** Un paso dentro del documento: nombre de campo, posición en una lista o elemento de una lista por su id. */
+const segment = z.union([z.string().min(1).max(200), z.int().min(0).max(1_000_000), z.strictObject({ id: ref })]);
+const path = z.array(segment).min(1).max(24);
+
 export const command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("layer.rename"), layerId: ref, name }),
   z.strictObject({ type: z.literal("layer.setVisible"), layerId: ref, visible: z.boolean() }),
@@ -74,6 +78,10 @@ export const command = z.discriminatedUnion("type", [
       .regex(/^#[0-9a-fA-F]{6}$/)
       .optional(),
   }),
+  /** Edición general (ver `edit.ts`): vale para cualquier parte del proyecto que el formato acepte. */
+  z.strictObject({ type: z.literal("doc.set"), path, value: z.json() }),
+  z.strictObject({ type: z.literal("doc.insert"), path, value: z.json(), index: z.int().min(0).max(1_000_000).optional() }),
+  z.strictObject({ type: z.literal("doc.remove"), path }),
 ]);
 
 /** Una petición es una transacción: se aplican todos los comandos o ninguno, con una sola entrada de historial. */

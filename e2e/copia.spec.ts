@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -93,12 +93,34 @@ test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ 
   const made = await call("project_propose", { commands, name: "../sky" });
   expect(made.json).toMatchObject({ file: "sky.estudio-propuesta" });
   const key = (await call("project_signing_key")).json.publicKey;
+
+  // La copia de trabajo: el agente borra, cambia, guarda y exporta; el archivo abierto queda idéntico byte a byte.
+  const original = readFileSync(join(folder, "copia.estudio"));
+  const work = await call("project_apply", {
+    commands: [
+      { type: "doc.remove", path: ["layers", { id: first.id }] },
+      { type: "doc.set", path: ["background"], value: "#ff0000" },
+    ],
+  });
+  expect(work.json).toMatchObject({ applied: 2, unsavedChanges: 2 });
+  expect((await call("project_summary")).json.layers).toEqual([]);
+  expect((await call("project_summary", { path: ["background"] })).json.value).toBe("#ff0000");
+  const saved = [(await call("project_save")).json.file, (await call("project_save")).json.file];
+  expect(new Set(saved).size).toBe(2);
+  const exported = [(await call("project_export")).json.file, (await call("project_export")).json.file];
+  expect(exported).toEqual(["copia.png", "copia (2).png"]);
+  expect(readFileSync(join(folder, "copia.png")).subarray(1, 4).toString()).toBe("PNG");
+  const again = await call("project_open", { file: saved[0] });
+  expect(again.json.layers).toEqual([]);
+  expect(again.json.projectId).not.toBe(summary.json.projectId);
+  expect(readFileSync(join(folder, "copia.estudio")).equals(original)).toBe(true);
+
   await client.close();
   expect(
     readdirSync(folder)
       .filter((f) => f !== ".firma")
       .sort(),
-  ).toEqual(["copia.estudio", "sky.estudio-propuesta"]);
+  ).toEqual(["copia.estudio", "sky.estudio-propuesta", ...saved, ...exported].sort());
 
   // La persona: confía en la clave, abre la propuesta y la aplica a su proyecto.
   await dialog.getByLabel("Nombre del firmante").fill("Sky");

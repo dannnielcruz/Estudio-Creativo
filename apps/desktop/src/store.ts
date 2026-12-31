@@ -243,7 +243,12 @@ export const useApp = create<AppState>((set, get) => {
     }, 1500);
   };
   /** Espera a que lo pendiente esté guardado (el documento que se aparca no debe perder cambios). */
+  /** El último documento que quedó guardado. */
+  let written: StudioDocument | null = null;
   const settle = async () => {
+    // Lo que ya está escrito tal cual no se reescribe al cambiar de documento: sus bytes quedan intactos
+    // (un agente entra en una copia y el original no se vuelve a tocar, ADR 0080).
+    if (!saving && !get().dirty && get().doc === written) return;
     for (let i = 0; i < 4; i++) {
       await get().flush();
       while (saving) await sleep(40);
@@ -360,7 +365,7 @@ export const useApp = create<AppState>((set, get) => {
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
       upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc), modes: modesUsed(doc) });
-      await saveProject(doc).catch(() => undefined);
+      await saveProject(doc).then(() => { written = doc; }, () => undefined);
       set({ recents: getRecents() });
     },
     async openProjectBytes(bytes) {
@@ -623,6 +628,7 @@ export const useApp = create<AppState>((set, get) => {
         record("autosave:encode", performance.now() - t0);
         const t1 = performance.now();
         await saveProject(doc);
+        written = doc;
         const t2 = performance.now();
         const thumb = makeThumbnail(doc);
         upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb, modes: modesUsed(doc) });

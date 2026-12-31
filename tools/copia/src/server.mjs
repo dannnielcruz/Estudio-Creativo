@@ -302,8 +302,8 @@ server.registerTool(
 server.registerTool(
   "project_export",
   {
-    description: "Exporta tu copia como PNG, JPG, PDF, SVG o video nuevo en la carpeta. No sobrescribe ningún archivo.",
-    inputSchema: { format: z.enum(["png", "jpg", "pdf", "svg", "video"]).optional(), name: z.string().max(60).optional() },
+    description: "Exporta tu copia como PNG, JPG, PDF, SVG, PSD o video nuevo en la carpeta. No sobrescribe ningún archivo.",
+    inputSchema: { format: z.enum(["png", "jpg", "pdf", "svg", "psd", "video"]).optional(), name: z.string().max(60).optional() },
   },
   tool(async ({ format = "png", name }) => {
     const { data, width, height, extension, missingFonts, missingMedia } = await call("export", format);

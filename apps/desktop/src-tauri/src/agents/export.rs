@@ -34,6 +34,7 @@ pub fn decode(data: &str, extension: &str) -> Result<Vec<u8>, &'static str> {
         "png" => bytes.starts_with(b"\x89PNG"),
         "jpg" => bytes.starts_with(b"\xff\xd8\xff"),
         "pdf" => bytes.starts_with(b"%PDF-"),
+        "psd" => bytes.starts_with(b"8BPS"),
         "svg" => bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml"),
         "mp4" => bytes.get(4..8) == Some(b"ftyp"),
         "webm" => bytes.starts_with(b"\x1a\x45\xdf\xa3"),

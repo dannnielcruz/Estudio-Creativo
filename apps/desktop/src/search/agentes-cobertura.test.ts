@@ -28,7 +28,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   exportar: {
     how: "project_export saca el mismo resultado",
-    ids: `exportar.png exportar.jpg exportar.pdf vector.exportar-pdf`,
+    ids: `exportar.png exportar.jpg exportar.pdf vector.exportar-pdf exportar.psd`,
   },
   funcion: {
     how: "project_run ejecuta la misma función de la app (apps/desktop/src/agent/actions.ts)",
@@ -48,7 +48,7 @@ const COVERAGE: Record<string, { how: string; ids: string }> = {
   },
   interfaz: {
     how: "no cambia el proyecto (vista, navegación, portapapeles, preferencias o historial de la persona)",
-    ids: `app.inicio archivo.guardar archivo.guardar-como archivo.propuesta edicion.deshacer edicion.rehacer edicion.copiar edicion.cortar edicion.pegar ajustes.preferencias herramienta.foto.move herramienta.foto.eyedropper herramienta.foto.ruler herramienta.foto.zoom herramienta.foto.hand foto.definir-patron foto.pinceles color.prueba-cmyk accion.grabar carrusel.vista-previa perfil.abrir calendario.abrir video.scopes video.entrada video.salida video.sin-rango video.salir-secuencia reel.guias vista.tema-oscuro vista.enfoque vista.panel vista.reglas vista.iman-borde vista.cuadricula vista.reglas-vector vista.reglas-ui vista.reglas-motion vista.guias-ocultar-foto vista.guias-bloquear-foto vista.guias-ocultar-vector vista.guias-bloquear-vector vista.guias-ocultar-ui vista.guias-bloquear-ui vista.guias-ocultar-motion vista.guias-bloquear-motion`,
+    ids: `app.inicio archivo.versiones archivo.guardar archivo.guardar-como archivo.propuesta edicion.deshacer edicion.rehacer edicion.copiar edicion.cortar edicion.pegar ajustes.preferencias herramienta.foto.move herramienta.foto.eyedropper herramienta.foto.ruler herramienta.foto.zoom herramienta.foto.hand foto.definir-patron foto.pinceles color.prueba-cmyk accion.grabar carrusel.vista-previa perfil.abrir calendario.abrir video.scopes video.entrada video.salida video.sin-rango video.salir-secuencia reel.guias vista.tema-oscuro vista.enfoque vista.panel vista.reglas vista.iman-borde vista.cuadricula vista.reglas-vector vista.reglas-ui vista.reglas-motion vista.guias-ocultar-foto vista.guias-bloquear-foto vista.guias-ocultar-vector vista.guias-bloquear-vector vista.guias-ocultar-ui vista.guias-bloquear-ui vista.guias-ocultar-motion vista.guias-bloquear-motion video.grabar-voz`,
   },
   ia: {
     how: "usa IA externa o de pago: fuera hasta que la persona lo autorice",

@@ -62,6 +62,8 @@ export async function deleteProject(id: string): Promise<void> {
   });
   db.close();
   setRecents(getRecents().filter((r) => r.id !== id));
+  // Su historial de versiones se borra con él.
+  await (await import("./versions/store")).deleteProjectVersions(id).catch(() => undefined);
 }
 
 export function getRecents(): RecentItem[] {

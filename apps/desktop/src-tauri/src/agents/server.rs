@@ -194,8 +194,8 @@ impl Drop for Busy<'_> {
 /// La app dibuja la imagen; el archivo lo escribe Rust, en la carpeta del permiso y solo si sigue vigente.
 async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: Option<ProjectRef>, at: u64) -> Value {
     let format = match request.params["format"].as_str().unwrap_or("png") {
-        format @ ("png" | "jpg" | "pdf" | "svg" | "video") => format,
-        _ => return failure("invalid_request", "Se exporta png, jpg, pdf, svg o video."),
+        format @ ("png" | "jpg" | "pdf" | "svg" | "video" | "psd") => format,
+        _ => return failure("invalid_request", "Se exporta png, jpg, pdf, svg, psd o video."),
     };
     let folder = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).and_then(|g| g.export_dir.clone());
     let (Some(folder), Some(project)) = (folder, open) else {

@@ -43,7 +43,7 @@ Si uno está bloqueado, sigue la versión anterior y se dice cuál falta (en `es
 3. `project_apply` cambia tu copia: añadir, modificar y borrar contenido.
 4. `project_run` ejecuta funciones de la app: seleccionar, filtros, pintar, retocar, deformar, vectores, video
    automático, cielo y persona, importar archivos de la carpeta y crear proyectos. Sin `action` devuelve el catálogo.
-5. `project_save` la guarda como `.estudio` nuevo y `project_export` saca PNG, JPG, PDF, SVG o video nuevos.
+5. `project_save` la guarda como `.estudio` nuevo y `project_export` saca PNG, JPG, PDF, SVG, PSD o video nuevos.
 6. Opcional: `project_propose` firma los cambios hechos con `project_apply` para que la persona los aplique a su
    original (`project_signing_key`). Si usaste `project_run`, entrega la copia guardada.
 
@@ -66,5 +66,5 @@ Si los permisos quedan más abiertos, o hay un enlace simbólico, no se usa.
 
 ## Lo que no hace
 
-Subtítulos automáticos, voz, IA externa o de pago, nube y publicación: se hacen en la app. Todavía no exporta PSD. La
+Subtítulos automáticos, voz, IA externa o de pago, nube y publicación: se hacen en la app. La
 vista previa y las exportaciones se parecen a las de la app, sin garantizar píxeles iguales.

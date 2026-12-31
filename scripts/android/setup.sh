@@ -55,6 +55,12 @@ import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
 if "REQUEST_INSTALL_PACKAGES" not in s:
     s = s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application', 1)
+# Grabar voz en Video: la tablet pide el permiso la primera vez (lo gestiona el WebView de Tauri).
+for perm in ("RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"):
+    if "android.permission." + perm not in s:
+        s = s.replace("<application", '<uses-permission android:name="android.permission.%s" />\n    <application' % perm, 1)
+if "android.hardware.microphone" not in s:
+    s = s.replace("<application", '<uses-feature android:name="android.hardware.microphone" android:required="false" />\n    <application', 1)
 open(p, "w", encoding="utf-8").write(s)
 PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"

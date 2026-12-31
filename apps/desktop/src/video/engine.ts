@@ -331,6 +331,8 @@ export class Player {
   readonly pool = new MediaPool(() => this.audio, previewUrl);
   private remap = new RemapAudio(() => this.audio);
   time = 0; playing = false; rate = 1; direction: 1 | -1 = 1;
+  /** Reproducir sin sonido (mientras se graba la voz, para que no se cuele en el micrófono). */
+  muted = false;
   private raf = 0; private wallStart = 0; private tStart = 0; private token = 0; private busy = false;
   private drawSrc: DrawSource;
 
@@ -467,11 +469,11 @@ export class Player {
         void el.play().catch(() => undefined);
       } else if (Math.abs(el.currentTime - n.src) > 0.3) el.currentTime = n.src;
       // con reducción de ruido el sonido lo da RemapAudio: el del elemento se calla
-      const g = needsBuffer(n.clip) ? 0 : n.gain ?? 0;
+      const g = needsBuffer(n.clip) || this.muted ? 0 : n.gain ?? 0;
       if (e.fx && this.audio) { e.fx.update(n.clip.audioFx, this.audio.currentTime); if (!needsBuffer(n.clip)) fxChains.set(n.clip.id, e.fx); }
       if (e.gain && this.audio) e.gain.gain.setTargetAtTime(g, this.audio.currentTime, 0.015); else el.volume = Math.min(1, g);
     }
-    this.remap.sync(t, now, this.rate);
+    this.remap.sync(t, this.muted ? [] : now, this.rate);
     // Pre-carga lo que empieza en el próximo segundo
     for (const tr of p.tracks) for (const c of tr.clips) {
       if (c.kind !== "media" || need.has(c.id) || c.start < t || c.start > t + 1.2) continue;

@@ -8,8 +8,8 @@ import { pdfOf } from "../vectorActions";
 
 const MAX_BYTES = 200 * 1024 * 1024;
 
-export type ExportFormat = "png" | "jpg" | "pdf" | "svg" | "video";
-export const exportFormat = (v: unknown): ExportFormat => (v === "jpg" || v === "pdf" || v === "svg" || v === "video" ? v : "png");
+export type ExportFormat = "png" | "jpg" | "pdf" | "svg" | "video" | "psd";
+export const exportFormat = (v: unknown): ExportFormat => (v === "jpg" || v === "pdf" || v === "svg" || v === "video" || v === "psd" ? v : "png");
 
 const reply = async (doc: StudioDocument, blob: Blob, extension: string) => {
   if (blob.size > MAX_BYTES) throw new Error("La exportación pasa de 200 MB.");
@@ -18,6 +18,11 @@ const reply = async (doc: StudioDocument, blob: Blob, extension: string) => {
 
 export async function renderExport(doc: StudioDocument, format: ExportFormat) {
   if (format === "pdf") return reply(doc, new Blob([(await pdfOf(doc)).bytes as BlobPart], { type: "application/pdf" }), "pdf");
+  if (format === "psd") {
+    const { buildPsd } = await import("../psdExport");
+    const out = await buildPsd(doc, { editableText: true });
+    return reply(doc, new Blob([out.bytes as BlobPart], { type: "image/vnd.adobe.photoshop" }), "psd");
+  }
   if (format === "svg") {
     await ensureAssets(doc);
     const svg = exportSvg(doc, { measure: measureRun, rasterText: (l) => rasterText(doc, l) });

@@ -12,11 +12,16 @@ export const MODEL_INFO: Record<ModelId, { name: string; hint: string }> = {
   turbo: { name: "Preciso", hint: "El mejor oído para audios difíciles; pide más memoria y tarda varias veces más, sobre todo en la tablet." },
 };
 
-export const engineAvailable = () => runningInTauri();
+/** En la copia para agentes no hay Tauri: el paquete pone el mismo motor detrás de esta dirección. */
+let inCopy = false;
+export async function detectCopyEngine() { inCopy = (await fetch("/speech").catch(() => null))?.ok ?? false; }
+export const engineAvailable = () => inCopy || runningInTauri();
 
 const core = () => import("@tauri-apps/api/core");
 
 export async function listModels(): Promise<ModelState[]> {
+  // En la copia el paquete baja el modelo al usarlo.
+  if (inCopy) return [{ id: "base", bytes: 59_707_625, downloaded: true }, { id: "small", bytes: 190_085_487, downloaded: true }];
   return (await core()).invoke<ModelState[]>("speech_models");
 }
 export async function downloadModel(id: ModelId, onProgress: (bytes: number) => void): Promise<void> {
@@ -26,11 +31,16 @@ export async function downloadModel(id: ModelId, onProgress: (bytes: number) => 
   await invoke("speech_download", { id, progress });
 }
 export async function deleteModel(id: ModelId): Promise<void> { await (await core()).invoke("speech_delete", { id }); }
-export async function cancelSpeech(): Promise<void> { await (await core()).invoke("speech_cancel"); }
-export async function releaseSpeech(): Promise<void> { await (await core()).invoke("speech_release"); }
+export async function cancelSpeech(): Promise<void> { if (!inCopy) await (await core()).invoke("speech_cancel"); }
+export async function releaseSpeech(): Promise<void> { if (!inCopy) await (await core()).invoke("speech_release"); }
 
 /** `audio` = PCM mono de 16 kHz. Devuelve palabras con tiempos relativos al tramo. */
 export async function transcribeChunk(audio: Float32Array, model: ModelId, language: string, first: boolean): Promise<{ words: Word[]; language: string }> {
   const bytes = new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength);
+  if (inCopy) {
+    const response = await fetch(`/speech?model=${model}&lang=${language}`, { method: "POST", body: bytes.slice() });
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+  }
   return invokeBytes("speech_transcribe", bytes, { "x-model": model, "x-lang": language, "x-first": first ? "1" : "0" });
 }

@@ -75,6 +75,9 @@ Sin `layerId` se usa la capa activa. Los puntos van en coordenadas del documento
 {"action":"imagen.filtro","params":{"layerId":"ID","filter":"invert"}}
 {"action":"imagen.pintar","params":{"layerId":"ID","strokes":[{"points":[{"x":10,"y":10},{"x":90,"y":40}],"size":10,"color":"#00ff00"}]}}
 {"action":"imagen.retocar","params":{"layerId":"ID","tool":"clone","points":[{"x":120,"y":60}],"source":{"x":20,"y":20}}}
+{"action":"imagen.retocar","params":{"layerId":"ID","tool":"pattern","pattern":"puntos","points":[{"x":20,"y":20},{"x":80,"y":20}]}}
+{"action":"imagen.retocar","params":{"layerId":"ID","tool":"history","step":0,"points":[{"x":20,"y":20},{"x":80,"y":20}]}}
+{"action":"imagen.patron","params":{"op":"fill","layerId":"ID","pattern":"cuadros"}}
 {"action":"imagen.capa","params":{"layerId":"ID","op":"mask-reveal"}}
 {"action":"imagen.tamano","params":{"op":"canvas","width":1200,"height":1200}}
 {"action":"vector.combinar","params":{"layerIds":["ID","ID2"],"op":"union"}}
@@ -83,6 +86,9 @@ Sin `layerId` se usa la capa activa. Los puntos van en coordenadas del documento
 {"action":"vector.envoltura","params":{"layerIds":["ID"],"bend":0.6}}
 {"action":"vector.cortar","params":{"layerId":"ID","nodes":[{"sub":0,"idx":1}]}}
 {"action":"vector.generativa","params":{"kind":"espiral"}}
+{"action":"vector.constructor","params":{"layerIds":["ID","ID2"],"points":[{"x":20,"y":20},{"x":90,"y":90}]}}
+{"action":"vector.pintar","params":{"layerIds":["ID"],"at":{"x":20,"y":20},"color":"#00ff00"}}
+{"action":"archivo.importar","params":{"file":"foto.jpg","post":"foto"}}
 {"action":"video.anadir","params":{"mediaId":"ID","at":0}}
 {"action":"video.quitar-silencios","params":{"clipId":"ID"}}
 {"action":"video.vertical-auto","params":{}}
@@ -96,12 +102,19 @@ Sin `layerId` se usa la capa activa. Los puntos van en coordenadas del documento
 {"action":"revelado.seleccionar","params":{"layerId":"ID","subject":"sky"}}
 ```
 
-`video.subtitulos` solo funciona en la app; en la copia importa un `.srt` con `archivo.importar`. Para importar, el
+`video.subtitulos` escucha el montaje con el mismo motor de la app. La primera vez descarga el modelo de voz
+(`base`, 57 MB, o `small`, 181 MB) desde huggingface.co; el audio no sale del equipo. Si no hay red, pon el archivo del
+modelo en la carpeta `modelos` de la instalación (el aviso dice cuál) o importa un `.srt` con `archivo.importar`. Para importar, el
 archivo tiene que estar en la carpeta de copias (imagen, SVG, EPS, video, audio, `.srt`, fuente `.ttf`/`.otf`, `.icc`,
 `.xmp`, RAW o PSD).
 
+## Perfil y calendario
+
+`archivo.importar` con `post` mete una imagen en la cuadrícula del perfil. La fecha, la red y el aviso se ponen con
+`project_apply` (`content › profile › posts › {id} › at`, `network`, `remind` en minutos). `project_export` saca
+`calendario` (`.ics`, con los recordatorios), `paquete` (imágenes y textos de cada publicación con fecha) y `perfil`
+(la cuadrícula en PNG). Publicar lo hace la persona.
+
 ## Lo que no se puede
 
-Sello de motivos, pincel de historia y rellenar con motivo; constructor de formas y pintura interactiva; grabar voz;
-archivos de calendario (`.ics`) y paquetes de publicación; publicar, enviar, gastar, cambiar cuentas e IA externa o de
-pago.
+Grabar voz; publicar, enviar, gastar, cambiar cuentas e IA externa o de pago.

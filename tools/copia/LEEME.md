@@ -32,9 +32,15 @@ Dominios a los que necesita salida (HTTPS):
 | `objects.githubusercontent.com`        | Reserva: GitHub lo usó antes para las descargas |
 | `nodejs.org`                           | Solo cuando cambia Node                         |
 | `storage.googleapis.com`               | Solo cuando cambia Chromium                     |
+| `huggingface.co`, `us.aws.cdn.hf.co`   | Modelo de voz, la primera vez que subtitulas    |
 
 Si uno está bloqueado, sigue la versión anterior y se dice cuál falta (en `estudio-copia --update`,
 `actualizacion.log` y el aviso de `project_open`). Tu carpeta de copias y tu clave de firma no se tocan.
+
+## Subtítulos
+
+`video.subtitulos` usa el mismo motor que la app (whisper.cpp) y el audio no sale de la máquina. La primera vez descarga
+el modelo (`small`, 181 MB; `base`, 57 MB) y comprueba su huella. Queda en `modelos/`, junto a la instalación.
 
 ## Uso
 
@@ -68,5 +74,5 @@ Si los permisos quedan más abiertos, o hay un enlace simbólico, no se usa.
 
 ## Lo que no hace
 
-Subtítulos automáticos, voz, IA externa o de pago, nube y publicación: se hacen en la app. La
+Grabar voz, IA externa o de pago, nube y publicación: se hacen en la app. La
 vista previa y las exportaciones se parecen a las de la app, sin garantizar píxeles iguales.

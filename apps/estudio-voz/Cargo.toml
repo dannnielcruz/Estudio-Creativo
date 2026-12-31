@@ -1,0 +1,17 @@
+[package]
+name = "estudio-voz"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+# Subtítulos en el paquete de copia: el mismo whisper.cpp y los mismos ajustes que la app.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+whisper-rs = "0.16"
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[workspace]

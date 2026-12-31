@@ -7,10 +7,8 @@ import { command, type Command } from "./schema";
 export const AVAILABLE_COMMANDS = command.options.map((o) => o.shape.type.value) as Command["type"][];
 
 export const UI_ONLY: Record<string, string[]> = {
-  foto: ["sello de motivos, pincel de historia y rellenar con motivo"],
-  vector: ["constructor de formas y pintura interactiva"],
-  video: ["subtítulos automáticos en la copia (se importan desde .srt)", "grabar voz"],
-  contenido: ["publicar, archivos de calendario (.ics), recordatorios y paquetes de publicación"],
+  video: ["grabar voz"],
+  contenido: ["publicar en redes (se preparan el calendario .ics y el paquete; publica la persona)"],
   comentarios: ["resolver, borrar y dar el visto bueno"],
   proyecto: ["abrir otro archivo del equipo", "compartir, enviar, gastar, cuentas e IA externa o de pago"],
 };

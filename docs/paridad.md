@@ -30,7 +30,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 | Filtros nuevos: relieve, bordes, remolino, ondulación, viñeta, desenfoque radial, mediana, mín/máx (mosaico = Pixelar) | 7    | ✅ (mosaico = Pixelar)                                                                                                                              | A   | F1       |
 | Pincel de curación puntual y de curación, parche, ojos rojos                                                           | 6    | ✅ puntual, pincel, parche (⇧J) y ojos rojos                                                                                                        | A   | F2       |
 | Licuar (empujar, hinchar, contraer, remolino)                                                                          | 5    | ✅ pinceles empujar, hinchar, pellizcar, remolino y restaurar (ADR 0046)                                                                            | B   | F3       |
-| Deformar/malla, perspectiva, marioneta                                                                                 | 5    | ✅ transformación libre (ADR 0036), sesgar/perspectiva (ADR 0046) y malla con formas; sin marioneta                                                 | B   | F3       |
+| Deformar/malla, perspectiva, marioneta                                                                                 | 5    | ✅ transformación libre (ADR 0036), sesgar/perspectiva (ADR 0046), malla y marioneta (ADR 0092)                                                     | B   | F3       |
 | Relleno según contenido / quitar objeto                                                                                | 4    | 🟡 «Rellenar según el entorno» y «Mover según contenido» sin IA (buenos en fondos lisos o con textura); para escenas complejas, IA con llave propia | B   |          |
 | Quitar fondo con un clic                                                                                               | 5    | ✅ local sin IA como máscara (ADR 0086), o con tu IA conectada                                                                                      | B   | F4       |
 | Selección de sujeto automática                                                                                         | 5    | ✅ local sin IA o con tu IA conectada (respaldo local) + refinar borde (ADR 0046, 0047)                                                             | B   | F4       |
@@ -48,7 +48,7 @@ Se parte de `docs/brechas.md` y `docs/brechas-2.md` (todo lo allí es ✅ salvo 
 
 De más a menos importante:
 
-1. Marioneta, notas y segmentos, marco de una fila o columna — C.
+1. Notas y segmentos, marco de una fila o columna — C.
 2. **Texto**: deformar con formas y con malla libre ya está, y sigue editable (ADR 0090, 0091).
 3. Lienzo infinito — C. Lotes: acción, tamaño y formato ya están.
 4. 3D, plugins y vídeo dentro de Foto: ⛔ fuera de alcance.

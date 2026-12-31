@@ -69,6 +69,8 @@ describe("buscador inteligente", () => {
     ["pintar recintos entre lineas", "vector.pintura-interactiva"],
     ["deformar en bandera con envoltura", "vector.envoltura"],
     ["gradient mesh", "vector.malla-degradado"],
+    ["marioneta", "imagen.marioneta"],
+    ["puppet warp", "imagen.marioneta"],
     ["abrir un archivo postscript", "vector.importar-eps"],
     ["medir distancia y angulo", "herramienta.foto.ruler"],
     ["dividir figuras superpuestas y borrar partes", "herramienta.vector.builder"],

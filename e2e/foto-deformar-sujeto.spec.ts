@@ -232,3 +232,50 @@ test("Foto: deformar con malla mueve un punto, usa una forma, deforma la máscar
   await expect.poll(async () => (await layer(page)).height).toBeGreaterThan(190);
   expect(errors).toEqual([]);
 });
+
+test("Foto: marioneta clava chinchetas, mueve una parte, deforma la máscara y se deshace", async ({ page }) => {
+  const errors = await boot(page);
+  await openScene(page);
+  await expect.poll(async () => (await layer(page))?.width).toBe(240);
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/maskOps.ts")).addMask("reveal");
+  });
+  const before = await layer(page);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("marioneta");
+  await page.keyboard.press("Enter");
+  const canvas = page.getByTestId("puppet-preview");
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  const at = (u: number, v: number) => [box.x + box.width * u, box.y + box.height * v] as const;
+  // Dos chinchetas fijas a la izquierda y una a la derecha que se estira hacia fuera.
+  for (const [u, v] of [
+    [0.3, 0.3],
+    [0.3, 0.7],
+    [0.75, 0.5],
+  ])
+    await page.mouse.click(...at(u, v));
+  await expect(page.getByTestId("puppet-pin-2")).toBeVisible();
+  const [x, y] = at(0.75, 0.5);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 90, y - 40, { steps: 6 });
+  await page.mouse.up();
+  await page.screenshot({ path: "test-results/marioneta.png" });
+  await page.getByTestId("photo-dialog-ok").click();
+  await expect.poll(async () => (await layer(page)).assetId).not.toBe(before.assetId);
+  const after = await layer(page);
+  expect(after.width).toBeGreaterThan(before.width + 20);
+  expect(after.mask.assetId).not.toBe(before.mask.assetId);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().undo());
+  expect((await layer(page)).assetId).toBe(before.assetId);
+
+  // Una chincheta se quita con su botón.
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/photoOps.ts")).usePhotoDialog.getState().open("puppet");
+  });
+  await page.mouse.click(...at(0.5, 0.5));
+  await page.getByTestId("puppet-remove").click();
+  await expect(page.getByTestId("puppet-pin-0")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

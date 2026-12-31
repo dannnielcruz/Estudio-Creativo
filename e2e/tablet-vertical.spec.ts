@@ -126,6 +126,14 @@ test("todos los modos: hoja colapsada, pestañas y el modo activo a la vista", a
   page.on("framenavigated", (f) => f === page.mainFrame() && console.log("nav", f.url()));
   await open(page);
   await addRectLayer(page);
+  // Aunque la barra de arriba se pase de ancho (fuentes más anchas, medida a destiempo), ningún modo se guarda en «⋯».
+  await page.addStyleTag({ content: ".app[data-sheet] header.topbar .brand { min-width: 1200px; }" });
+  await page.evaluate(() => (window as any).__studio.useApp.getState().rename("Un nombre de proyecto bastante largo"));
+  await expect(page.locator("nav.switcher .ws-more")).toHaveCount(0);
+  await page
+    .locator("style")
+    .last()
+    .evaluate((el) => el.remove());
   for (const mode of ["Dibujo", "Vector", "Revelado", "Video", "Motion", "UI / Web", "Contenido", "Marca"]) {
     // Antes de tocar la pestaña, que esté; si no, se deja dicho qué hay en pantalla.
     await expect(page.locator("nav.switcher .ws-tab", { hasText: mode }), mode)

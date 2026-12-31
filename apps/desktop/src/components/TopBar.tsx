@@ -82,13 +82,13 @@ function railOverflows(h: HTMLElement) {
   return false;
 }
 
-function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) {
+function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[], scrolls: boolean) {
   const [rail, setRail] = useState<Rail>(RAIL_FULL);
   // El reinicio va ANTES de la medición: si fuera después, su valor pisaría el ajuste de la misma pasada
   // y el riel quedaba completo, montado sobre las acciones (Video, Motion…).
   useLayoutEffect(() => { setRail(RAIL_FULL); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const h = head.current; if (!h) return;
+    const h = head.current; if (!h || scrolls) return;
     if (!railOverflows(h)) return;
     setRail((r) => (r.mode === "full" ? { mode: "compact", n: WORKSPACES.length } : r.mode === "compact" && !r.tight ? { ...r, tight: true } : r.mode === "compact" && !r.snug ? { ...r, snug: true } : r.mode === "compact" ? { mode: "more", n: WORKSPACES.length - 1, tight: true, snug: true } : r.n > 1 ? { ...r, n: r.n - 1 } : r));
   });
@@ -98,7 +98,8 @@ function useRailFit(head: React.RefObject<HTMLElement | null>, deps: unknown[]) 
     const ro = new ResizeObserver(() => { if (h.clientWidth !== w) { w = h.clientWidth; setRail(RAIL_FULL); } });
     ro.observe(h); return () => ro.disconnect();
   }, [head]);
-  return rail;
+  // Si el riel se desliza (tablet en vertical) no hay nada que encoger: van todos los modos, con su nombre.
+  return scrolls ? RAIL_FULL : rail;
 }
 
 export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave(): void; onExport(t: "png" | "jpg" | "tiff" | "pdf"): void }) {
@@ -111,7 +112,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
   const sheetMode = useSheetMode();
   const head = useRef<HTMLElement>(null);
   const windowsOpen = useSession((s) => s.windows);
-  const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name]);
+  const rail = useRailFit(head, [inEditor, workspace, windowsOpen, doc?.id, doc?.name, sheetMode], sheetMode);
   const { nav, pill } = useSwitcherPill(inEditor ? workspace : null, rail.mode + rail.n + !!rail.tight + !!rail.snug);
   const shown = rail.mode === "more" ? (() => { const ids = new Set<string>(); if (inEditor) ids.add(workspace); for (const w of WORKSPACES) if (ids.size < rail.n) ids.add(w.id); return WORKSPACES.filter((w) => ids.has(w.id)); })() : WORKSPACES;
   const hidden = WORKSPACES.filter((w) => !shown.includes(w));

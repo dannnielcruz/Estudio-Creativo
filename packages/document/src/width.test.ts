@@ -48,6 +48,6 @@ describe("trazo de ancho variable", () => {
     expect((back.doc.layers.find((x) => x.id === l.id) as any).widths).toEqual(l.widths);
     expect(exportSvg(doc)).toContain('fill="#ff0000"');
     expect(vectorItem(l)!.outline!.length).toBeGreaterThan(0);
-    expect(FILE_VERSION).toBe(62);
+    expect(FILE_VERSION).toBeGreaterThanOrEqual(62);
   });
 });

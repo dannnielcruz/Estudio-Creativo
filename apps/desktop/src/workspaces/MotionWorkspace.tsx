@@ -1,11 +1,13 @@
 import { scrollCue } from "../chrome/scrollCue";
 import { GeneratorSection } from "../components/GeneratorSection";
 import { useEffect } from "react";
+import { LottieNotes, pickLottie } from "../motion/lottieImport";
 import { fpsLabel, buildShape, newPathLayer, newShapeLayer, newTextLayer, addLayer } from "@estudio/document";
 import { useApp } from "../store";
 import { pickFiles } from "../platform";
 import { MotionCanvas } from "../components/MotionCanvas";
 import { MotionTimeline } from "../components/MotionTimeline";
+import { RigSection } from "../components/MotionRig";
 import { StatesSection } from "../components/MotionStates";
 import { CameraSection, CompositionSection, EaseSection, ExportSection, LayerSection, OnionSection, PresetsSection, PropertiesSection, runExport } from "../components/MotionPanels";
 import { HistoryPanel } from "../components/Panels";
@@ -35,6 +37,7 @@ function MotionOptions() {
         <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nueva elipse", () => newShapeLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), width: s, height: s, shape: "ellipse", fill: "#6d5efc" })); }} data-act="add-ellipse"><Icon name="circle" size={14} /> Elipse</button>
         <button className="btn sm" onClick={() => { const s = Math.round(u / 4); add("Nueva estrella", () => ({ ...newPathLayer({ x: Math.round(cx - s / 2), y: Math.round(cy - s / 2), subpaths: buildShape("star", s, s), fill: "#f59e0b" }), name: "Estrella" })); }}>★ Estrella</button>
         <button className="btn sm" onClick={async () => { const f = await pickFiles("image/*", true); for (const x of f) await useApp.getState().importImage(x); }}><Icon name="image" size={14} /> Imagen</button>
+        <button className="btn sm" onClick={() => void pickLottie()} data-act="import-lottie" title="Traer una animación Lottie (.json o .lottie) como capas editables"><Icon name="upload" size={14} /> Lottie</button>
       </div>
       <span className="vsep" />
       <div className="btn-row">
@@ -45,6 +48,7 @@ function MotionOptions() {
       <button className={"btn sm" + (onion.on ? " primary" : "")} aria-pressed={onion.on} onClick={() => setOnion({ on: !onion.on })} title="Muestra fotogramas anteriores (rojo) y siguientes (verde)" data-act="onion"><Icon name="onion" size={14} /> Papel cebolla</button>
       <span className="hint small">{comp.name} · {fpsLabel(comp.fps)} fps · {comp.duration}s</span>
       <span className="grow" />
+      <LottieNotes />
       <button className="btn sm" disabled={busy !== null} onClick={() => void runExport()}><Icon name="download" size={14} /> {busy !== null ? `Exportando ${Math.round(busy * 100)}%` : `Exportar ${EXPORT_INFO[kind].label}`}</button>
     </div>
   );
@@ -105,6 +109,7 @@ export function MotionWorkspace() {
           <CameraSection />
           <PropertiesSection />
           <PresetsSection />
+          <RigSection />
           <EaseSection />
           <StatesSection />
           <LayerSection />

@@ -1,4 +1,4 @@
-# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v64)
+# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v63)
 
 | v60 | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste. |
 
@@ -100,6 +100,7 @@ proyecto.estudio
 | v59    | v60 añade `brand.source` (marca guardada de la que viene el kit) y `title.plate` (placa de color de un título de video), opcionales (ADR 0123 y 0124).                                                                                                                                                                                                                                                                                                                              |
 | v60    | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste.                                                                                                                                                                                                                                                         |
 | v61    | v62 añade `widths` en trazados (ancho variable a lo largo del trazo, ADR 0132), opcional. Un lector anterior dibuja el ancho uniforme.                                                                                                                                                                                                                                                                                                                                              |
+| v62    | v63 añade `timeline.comps[].rig` (huesos, cinemática inversa y capas unidas) y sus animaciones por id de hueso u objetivo, opcional (ADR 0136). Un lector anterior lo descarta.                                                                                                                                                                                                                                                                                                     |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 

@@ -13,13 +13,14 @@ import { useTouchNav, type NavAdapter } from "../touch/touchNav";
 import { useTouchGestures } from "../touch/gestures";
 import { openCtxAt } from "../touch/ctxMenu";
 import {
-  applyMatrix, invertMatrix, motionPath, numAt, resolveFrame, type Layer, type Matrix, type Resolved,
+  applyMatrix, invertMatrix, motionPath, numAt, resolveFrame, solveRig, type Layer, type Matrix, type Resolved,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { ensureAssets, layerBounds, onBitmapLoaded, pickLayer } from "../render";
 import { renderMotionFrame, renderOnion } from "../motion/motionRender";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { Icon } from "./Icon";
+import { RigOverlay } from "./MotionRig";
 
 type Drag =
   | { kind: "move"; id: string; p0: { x: number; y: number }; x0: number; y0: number; inv: Matrix | null; snap: Snapper | null }
@@ -38,6 +39,7 @@ export function MotionCanvas() {
   const zoomSetting = useMotion((s) => s.zoom);
   const onion = useMotion((s) => s.onion);
   const playing = useMotion((s) => s.playing);
+  const rigMode = useMotion((s) => s.rigMode);
   const comp = compOf(doc)!;
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -94,8 +96,13 @@ export function MotionCanvas() {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * doc.width, y: ((e.clientY - r.top) / r.height) * doc.height };
   };
+  /** Matriz del espacio en el que se mueve una capa: su principal y, si está pegada a un hueso, el giro de este. */
   const parentMatrix = (id: string): Matrix | null => {
-    const pid = comp.anims[id]?.parentId; return pid ? res.get(pid)?.matrix ?? null : null;
+    const pid = comp.anims[id]?.parentId; const parent = pid ? res.get(pid)?.matrix ?? null : null;
+    const bind = comp.rig?.binds[id];
+    const bone = bind?.mode === "rigid" ? solveRig(comp, t).bones.get(bind.boneId) : undefined;
+    // Con principal, se toma su matriz sin el hueso: basta para arrastrar.
+    return bone && !parent ? bone.matrix : parent;
   };
 
   /** Caja recta de una capa en el fotograma actual. */
@@ -175,7 +182,7 @@ export function MotionCanvas() {
   const r: Resolved | undefined = sel ? res.get(sel.id) : undefined;
   const handlePx = 1 / zoom; // 1 px de pantalla en unidades de documento
   let overlay: React.ReactNode = null;
-  if (sel && r && r.visible) {
+  if (sel && r && r.visible && rigMode === "off") {
     const b = layerBounds(sel); const M = r.matrix;
     const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => applyMatrix(M, x, y));
     const ad = applyMatrix(M, r.anchor.x, r.anchor.y);
@@ -225,6 +232,7 @@ export function MotionCanvas() {
             <rect x={0} y={0} width={doc.width} height={doc.height} fill="transparent" />
             {showRulers && <GuideLines guides={doc.guides ?? []} zoom={zoom} />}
             {overlay}
+            {rigMode !== "off" && !playing && <RigOverlay zoom={zoom} toDoc={toDoc} />}
             <SnapOverlay snap={drag.current?.kind === "move" ? drag.current.snap?.last ?? null : null} zoom={zoom} />
           </svg>
           <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `scale(${zoom})` }}>

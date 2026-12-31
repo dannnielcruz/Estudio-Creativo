@@ -5,7 +5,7 @@ import { useSidewaysWheel } from "../wheel";
 import { useTimelineTouch } from "../touch/timelineTouch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nominalFps,
-  CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt,
+  CAMERA_ID, CAMERA_LABELS, CAMERA_PROPS, PROPS, moveKeyframes, numAt, propsFor, setLayerAnim, snapTime, toggleAnimated, toggleKeyframe, valueAt, rigOf,
   type Composition, type KeyRef, type Keyframe, type Layer, type PropId, type StudioDocument,
 } from "@estudio/document";
 import { useApp } from "../store";
@@ -17,6 +17,8 @@ import { ColorControl } from "../color";
 
 const ROW_H = 26, TOUCH_ROW_H = 48, DEX_ROW_H = 44;
 const sameRef = (a: KeyRef, b: KeyRef) => a.id === b.id;
+
+const boneLabel = (comp: Composition, id: string) => [...rigOf(comp).bones, ...rigOf(comp).iks].find((x) => x.id === id)?.name ?? null;
 
 function Ruler({ comp, pps, onScrub }: { comp: Composition; pps: number; onScrub: (t: number) => void }) {
   const ticks: React.ReactNode[] = [];
@@ -83,7 +85,8 @@ export function MotionTimeline() {
   const startKeyDrag = (e: React.PointerEvent, ref: KeyRef) => {
     e.stopPropagation(); if (e.button !== 0) return;
     const refs = select(ref, e.shiftKey || e.metaKey || e.ctrlKey);
-    setActive(ref.layerId);
+    // Los huesos no son capas: se seleccionan en su panel.
+    if (boneLabel(comp, ref.layerId)) mo().setRig({ rigSel: ref.layerId }); else setActive(ref.layerId);
     const x0 = e.clientX; const startDoc = useApp.getState().doc!; let moved = false;
     const mv = (ev: PointerEvent) => {
       const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return; moved = true;
@@ -141,6 +144,42 @@ export function MotionTimeline() {
           </div>,
         );
       }
+    }
+  }
+  // Huesos y objetivos con animación.
+  const rig = rigOf(comp);
+  for (const part of [...rig.bones, ...rig.iks]) {
+    const a = comp.anims[part.id];
+    const props = (["rotation", "x", "y"] as const).filter((p) => (a?.tracks[p]?.length ?? 0) > 0);
+    if (!props.length) continue;
+    const open = expanded[part.id] ?? true;
+    rows.push(
+      <div key={part.id} className="mt-row layer" style={{ height: rowH }} data-testid="bone-row">
+        <div className="mt-label">
+          <button className={"mt-twirl" + (open ? " open" : "")} aria-label={open ? "Plegar" : "Desplegar"} aria-expanded={open} onClick={() => mo().toggleExpanded(part.id, !open)}><Icon name="chevron" size={13} /></button>
+          <button className="mt-propname" onClick={() => mo().setRig({ rigSel: part.id })}>{part.name}</button>
+        </div>
+        <div className="mt-track" style={{ width: trackW }} />
+      </div>,
+    );
+    if (!open) continue;
+    for (const p of props) {
+      const tr = a!.tracks[p]!;
+      const onKey = tr.some((k) => Math.abs(k.t - t) < 0.5 / comp.fps);
+      rows.push(
+        <div key={part.id + p} className="mt-row prop" style={{ height: rowH }}>
+          <div className="mt-label sub">
+            <button className="mo-watch on" title="Quitar animación" aria-pressed onClick={() => useApp.getState().commit("Animar hueso", (d) => toggleAnimated(d, null, part.id, p, t))}><Icon name="stopwatch" size={14} /></button>
+            <button className="mt-propname" onClick={() => mo().setGraphProp({ layerId: part.id, prop: p })}>{PROPS[p].label}</button>
+            <NumField value={numAt(a, p, t)} width={58} step={1} decimals={p === "rotation" ? 1 : 0} onCommit={(v) => setProps(part.id, [[p, v]], "Posar hueso")} />
+            <button className={"mo-keybtn" + (onKey ? " on" : "")} title={onKey ? "Quitar fotograma" : "Agregar fotograma en el cabezal"} onClick={() => useApp.getState().commit("Fotograma", (d) => toggleKeyframe(d, null, part.id, p, t))}><i /></button>
+          </div>
+          <div className="mt-track" style={{ width: trackW }}>
+            {tr.map((k) => <KfDot key={k.id} k={k} left={k.t * pps} selected={sel.some((r) => r.id === k.id)}
+              onDown={(e) => startKeyDrag(e, { layerId: part.id, prop: p, id: k.id })} onJump={() => mo().setT(k.t)} />)}
+          </div>
+        </div>,
+      );
     }
   }
   const layers = doc.layers.slice().reverse();
@@ -243,7 +282,7 @@ function MotionGraph({ doc, comp }: { doc: StudioDocument; comp: Composition }) 
     const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el);
     setSize({ w: el.clientWidth, h: el.clientHeight }); return () => ro.disconnect();
   }, []);
-  const layer = gp?.layerId === CAMERA_ID && comp.anims[CAMERA_ID] ? { id: CAMERA_ID, name: "Cámara" } : doc.layers.find((l) => l.id === (gp?.layerId ?? activeId));
+  const layer = gp?.layerId === CAMERA_ID && comp.anims[CAMERA_ID] ? { id: CAMERA_ID, name: "Cámara" } : gp && boneLabel(comp, gp.layerId) ? { id: gp.layerId, name: boneLabel(comp, gp.layerId)! } : doc.layers.find((l) => l.id === (gp?.layerId ?? activeId));
   const a = layer ? comp.anims[layer.id] : undefined;
   const animated = (Object.keys(a?.tracks ?? {}) as PropId[]).filter((p) => p !== "color" && (a!.tracks[p]?.length ?? 0) > 0);
   const prop: PropId | null = gp && gp.layerId === layer?.id && animated.includes(gp.prop) ? gp.prop : animated[0] ?? null;

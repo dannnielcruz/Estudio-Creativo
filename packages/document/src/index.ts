@@ -113,3 +113,5 @@ export * from "./imaging/batch";
 export * from "./imaging/deep";
 export * from "./imaging/hdr";
 export * from "./imaging/pano";
+export * from "./rig";
+export * from "./lottie-import";

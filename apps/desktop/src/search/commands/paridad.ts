@@ -1,5 +1,7 @@
 import { addSubjectMask } from "../../segment/subjectLocal";
 import { importLightroomPresets } from "../../lrImport";
+import { pickLottie } from "../../motion/lottieImport";
+import { useMotion } from "../../motion/motionStore";
 import { exportUiRive } from "../../rive/uiExport";
 import { useFigma } from "../../figmaStore";
 import { pickFiles } from "../../platform";
@@ -17,7 +19,7 @@ import { addGenerator } from "../../components/GeneratorSection";
 import { linkToNewFrame } from "../../components/FrameControls";
 import { useUi } from "../../uiStore";
 import { useContent } from "../../content/contentStore";
-import { exportHtml } from "../../uiActions";
+import { exportHtml, exportReact } from "../../uiActions";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
 import { toggleGuidesHidden, toggleGuidesLocked } from "../../guideStore";
 import type { Command } from "../types";
@@ -37,9 +39,12 @@ defineCommands(<Command[]>[
   { id: "contenido.documento", title: "Documento de varias páginas", hint: "Páginas, maestras, estilos de párrafo y tablas", space: "contenido", needsDoc: true, group: "Espacio", keywords: "multipage multipagina paginas maestras master pages estilos de parrafo paragraph styles tablas table folleto revista libro indesign publisher pdf", run: () => { goSpace("contenido"); useContent.getState().set({ view: "crear", tab: "documento" }); } },
   { id: "ui.importar-figma", title: "Importar de Figma…", hint: "Páginas, marcos, auto layout, textos, estilos y componentes", space: "ui", needsDoc: true, group: "Archivo", keywords: "import figma importar traer diseno archivo fig marcos auto layout componentes", run: () => { goSpace("ui"); useFigma.getState().show(true); } },
   { id: "ui.exportar-rive", title: "Exportar prototipo a Rive (.riv)", hint: "Pantallas, transiciones y estados interactivos", space: "ui", needsDoc: true, group: "Archivo", keywords: "export rive riv animacion interactiva maquina de estados prototipo interacciones runtime", run: () => { goSpace("ui"); void exportUiRive(); } },
+  { id: "ui.exportar-react", title: "Exportar a React (proyecto .zip)", hint: "Componentes, variantes, estilos y enlaces entre pantallas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export react jsx tsx typescript vite componentes codigo programador desarrollo handoff app web", run: () => { goSpace("ui"); void exportReact(); } },
   { id: "ui.exportar-html", title: "Exportar página HTML o sitio estático", hint: "HTML y CSS con versiones responsivas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export html css sitio web estatico site responsive breakpoints media queries grid pagina webflow framer", run: () => { goSpace("ui"); void exportHtml(null, "sitio"); } },
   { id: "ui.pizarra", title: "Pizarra con lienzo infinito", hint: "Notas, formas, conectores y dibujo a mano", space: "ui", needsDoc: true, group: "Espacio", keywords: "whiteboard pizarra pizarron lienzo infinito figjam miro notas adhesivas post-it lluvia de ideas brainstorming mapa mental diagrama de flujo conectores", run: () => { goSpace("ui"); useUi.getState().setMode("board"); } },
   { id: "ui.estados", title: "Estados interactivos en el prototipo", hint: "Una instancia cambia de variante al hacer clic o pasar el cursor", space: "ui", needsDoc: true, group: "Espacio", keywords: "interactive components componentes interactivos estados hover presionado variantes microinteraccion maquina de estados", run: () => { goSpace("ui"); useUi.getState().setMode("prototype"); } },
+  { id: "motion.huesos", title: "Huesos para animar personajes", hint: "Esqueleto con cinemática directa e inversa", space: "motion", needsDoc: true, group: "Capa", keywords: "bones rigging esqueleto personaje cinematica inversa ik fk marioneta articulaciones animar extremidades", run: () => { goSpace("motion"); useMotion.getState().setRig({ rigMode: "draw" }); } },
+  { id: "motion.importar-lottie", title: "Importar Lottie", hint: "Animación .json o .lottie como capas editables", space: "motion", needsDoc: true, group: "Archivo", keywords: "lottie bodymovin import json traer abrir dotlottie", run: () => { goSpace("motion"); void pickLottie(); } },
   { id: "motion.estados", title: "Máquina de estados de la animación", hint: "Tramos que cambian al hacer clic, pasar el cursor o terminar", space: "motion", needsDoc: true, group: "Espacio", keywords: "state machine maquina de estados rive interactiva animacion estados transiciones disparadores", run: () => goSpace("motion") },
   { id: "ui.biblioteca", title: "Bibliotecas compartidas de componentes", hint: "Publicar e importar componentes y estilos entre proyectos", space: "ui", needsDoc: true, group: "Espacio", keywords: "shared library biblioteca componentes estilos publicar importar compartir proyectos design system sistema de diseno", run: () => goSpace("ui") },
   { id: "ui.smart-animate", title: "Animación inteligente (Smart Animate)", hint: "Transición de prototipo que mueve capas con el mismo nombre", space: "ui", needsDoc: true, group: "Espacio", keywords: "smart animate animacion inteligente transicion prototipo interpolar capas mismo nombre", run: () => goSpace("ui") },

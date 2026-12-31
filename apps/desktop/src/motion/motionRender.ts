@@ -1,6 +1,6 @@
 import { setFont } from "../canvasFont";
 import {
-  applyMotionFx, generatorFrame, numAt, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer, isRich,
+  applyMotionFx, generatorFrame, numAt, puppetFunction, warpMesh, particlesAt, resolveFrame, wiggleSeed, type LayerAnim, type Composition, type MatteMode, type Layer, type Resolved, type StudioDocument, type TextLayer, isRich,
 } from "@estudio/document";
 import { trimSubpaths } from "@estudio/document";
 import { createCanvas, fontString, layerBounds, paintSegments, renderLayers, textMetrics, textRows } from "../render";
@@ -67,7 +67,32 @@ function drawParticles(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: La
   }
 }
 
+/** La capa doblada por los huesos: se pinta sola en reposo y se deforma como con la marioneta. */
+function drawSkinned(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, anim: LayerAnim | undefined, t: number) {
+  const b = layerBounds(l), pad = 8;
+  const tf = ctx.getTransform();
+  // Resolución del destino, sin pasar de un tamaño razonable.
+  const scale = Math.min(Math.max(1e-3, Math.hypot(tf.a, tf.b)), 4096 / Math.max(1, b.width + pad * 2, b.height + pad * 2));
+  const ox = Math.floor(b.x) - pad, oy = Math.floor(b.y) - pad;
+  const w = Math.max(1, Math.ceil((b.width + pad * 2 + 1) * scale)), h = Math.max(1, Math.ceil((b.height + pad * 2 + 1) * scale));
+  const sprite = createCanvas(w, h), sx = sprite.getContext("2d", { willReadFrequently: true })!;
+  sx.setTransform(scale, 0, 0, scale, -ox * scale, -oy * scale);
+  drawResolved(sx, doc, { ...l, opacity: 1, blendMode: "normal" }, { ...r, matrix: [1, 0, 0, 1, 0, 0], opacity: 1, skin: undefined }, anim, t);
+  const f = puppetFunction(r.skin!.map((p) => ({ x: (p.x - ox) * scale, y: (p.y - oy) * scale, tx: (p.tx - ox) * scale, ty: (p.ty - oy) * scale })));
+  const warped = warpMesh(sx.getImageData(0, 0, w, h).data, w, h, f, 48);
+  if (!warped) return;
+  const out = createCanvas(warped.width, warped.height);
+  out.getContext("2d")!.putImageData(new ImageData(warped.data as Uint8ClampedArray<ArrayBuffer>, warped.width, warped.height), 0, 0);
+  ctx.save();
+  ctx.transform(...r.matrix);
+  ctx.globalAlpha = l.opacity * r.opacity;
+  ctx.globalCompositeOperation = l.blendMode === "normal" ? "source-over" : (l.blendMode as GlobalCompositeOperation);
+  ctx.drawImage(out, ox + warped.offsetX / scale, oy + warped.offsetY / scale, warped.width / scale, warped.height / scale);
+  ctx.restore();
+}
+
 function drawResolved(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, r: Resolved, anim?: LayerAnim, t = 0) {
+  if (r.skin) { drawSkinned(ctx, doc, l, r, anim, t); return; }
   ctx.save();
   ctx.transform(...r.matrix);
   let sl = styledLayer(l, r);

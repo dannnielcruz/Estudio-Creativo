@@ -24,6 +24,11 @@ interface MotionUi {
   /** Lo que la última exportación no pudo traducir. */
   exportWarnings: string[];
   presetDur: number | null;
+  /** Huesos: apagado, dibujando el esqueleto o posándolo. */
+  rigMode: "off" | "draw" | "pose";
+  /** Hueso u objetivo seleccionado. */
+  rigSel: string | null;
+  setRig(p: Partial<Pick<MotionUi, "rigMode" | "rigSel">>): void;
 
   setT(t: number): void;
   setPlaying(p: boolean): void;
@@ -42,6 +47,8 @@ export const useMotion = create<MotionUi>((set, get) => ({
   t: 0, playing: false, loop: true, selKeys: [], expanded: {}, pps: 120, view: "timeline", graphProp: null,
   zoom: "fit", onion: { on: false, before: 2, after: 2, stepFrames: 4, solo: true },
   exportKind: "mp4", exportScale: 1, exporting: null, exportWarnings: [], presetDur: null,
+  rigMode: "off", rigSel: null,
+  setRig: (p) => set(p),
   setT: (t) => set({ t: Math.max(0, t) }),
   setPlaying: (playing) => set({ playing }),
   setLoop: (loop) => set({ loop }),

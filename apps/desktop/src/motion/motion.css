@@ -131,3 +131,23 @@
 .mo-states-stage canvas { max-width: 100%; max-height: 100%; min-height: 0; cursor: pointer; background: #fff; border-radius: var(--r-card); touch-action: manipulation; }
 .state-head { flex-wrap: nowrap; }
 .state-head input { flex: 1; min-width: 0; }
+
+/* Huesos */
+.mo-bone polygon, .mo-bone circle { fill: var(--surface); fill-opacity: .85; stroke: var(--accent); }
+.mo-bone.sel polygon, .mo-bone.sel circle { fill: var(--accent); }
+.mo-bone polygon, .mo-bone circle:not(.hit) { pointer-events: none; }
+.mo-rig .hit { fill: transparent; stroke: transparent; cursor: grab; }
+.mo-rig .hit.root { cursor: move; }
+.mo-rig-pad { cursor: crosshair; }
+.mo-ik path { fill: var(--surface); stroke: var(--text); pointer-events: none; }
+.mo-ik.sel path { fill: var(--accent); }
+.mo-draft { stroke: var(--accent); stroke-linecap: round; pointer-events: none; }
+.mo-rig-modes { align-self: stretch; }
+.mo-rig-modes button { flex: 1; }
+.mo-bones { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+.mo-bones button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r-box); color: var(--text); padding: 4px 8px; min-height: 28px; cursor: pointer; }
+.mo-bones button.on { background: var(--accent-soft); color: var(--accent-text); font-weight: var(--fw-semibold); }
+.mo-bones button.ik { font-size: .92em; }
+@media (pointer: coarse) { .mo-bones button { min-height: 44px; } }
+.mo-bind.opt-line { flex-direction: column; align-items: stretch; }
+.mo-bind > span { overflow-wrap: anywhere; }

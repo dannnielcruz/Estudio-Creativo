@@ -294,7 +294,17 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
 }
 
 /** Máscara de un ajuste local como lienzo (alfa = intensidad). */
-function maskCanvas(l: LocalAdjust, w: number, h: number): HTMLCanvasElement {
+const autoMasks = new Map<string, HTMLCanvasElement>();
+export function maskCanvas(l: LocalAdjust, w: number, h: number): HTMLCanvasElement {
+  // la máscara automática no cambia mientras se mueven los ajustes: se guarda la última de cada tamaño
+  const key = l.kind === "mask" && l.mask ? `${w}x${h}|${l.invert}|${l.mask.rle}` : null;
+  const hit = key ? autoMasks.get(key) : undefined; if (hit) return hit;
+  const c = buildMaskCanvas(l, w, h);
+  if (key) { autoMasks.set(key, c); while (autoMasks.size > 4) autoMasks.delete(autoMasks.keys().next().value!); }
+  return c;
+}
+
+function buildMaskCanvas(l: LocalAdjust, w: number, h: number): HTMLCanvasElement {
   const m = localMask(l, w, h); const c = document.createElement("canvas"); c.width = w; c.height = h;
   const ctx = c.getContext("2d")!; const img = ctx.createImageData(w, h);
   for (let i = 0; i < m.length; i++) img.data[i * 4 + 3] = m[i];

@@ -1,12 +1,14 @@
 import { defaultAdjustments, isNeutral, normalizeAdjustments } from "./develop";
 import type { Adjustments, StudioDocument } from "./types";
 import { uid } from "./ids";
+import { resizeMask, unpackMask, type PackedMask } from "./segmask";
 
 /**
  * Ajuste local de Revelado: aplica unos ajustes solo donde lo dice una máscara de degradado, elipse o pincel
  * (Lightroom: ajustes locales). Las coordenadas van normalizadas 0..1 sobre la imagen, para no depender de su resolución.
  */
-export type LocalKind = "linear" | "radial" | "brush";
+export type LocalKind = "linear" | "radial" | "brush" | "mask";
+export type SubjectKind = "sky" | "person";
 export interface BrushStroke { size: number; pts: [number, number][] }
 export interface LocalAdjust {
   id: string; kind: LocalKind; enabled: boolean; invert: boolean;
@@ -16,6 +18,9 @@ export interface LocalAdjust {
   /** 0..100: suavidad del borde (radial y pincel). */
   feather: number;
   strokes: BrushStroke[];
+  /** Selección automática (kind "mask"): qué se detectó y su máscara, guardada en el proyecto. */
+  subject?: SubjectKind;
+  mask?: PackedMask;
 }
 
 export const MAX_LOCALS = 12;
@@ -30,7 +35,7 @@ export function newLocal(kind: LocalKind, g: Partial<Pick<LocalAdjust, "x0" | "y
   return {
     id: uid("loc"), kind, enabled: true, invert: false, adj: defaultAdjustments(),
     x0: g.x0 ?? 0.5, y0: g.y0 ?? (radial ? 0.5 : 0.25), x1: g.x1 ?? (radial ? 0.25 : 0.5), y1: g.y1 ?? (radial ? 0.25 : 0.75),
-    feather: kind === "linear" ? 0 : 50, strokes: [],
+    feather: kind === "linear" || kind === "mask" ? 0 : 50, strokes: [],
   };
 }
 
@@ -38,7 +43,7 @@ export function sanitizeLocals(raw: unknown): LocalAdjust[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: LocalAdjust[] = [];
   for (const r of raw.slice(0, MAX_LOCALS)) {
-    if (!r || typeof r !== "object" || !["linear", "radial", "brush"].includes((r as LocalAdjust).kind)) continue;
+    if (!r || typeof r !== "object" || !["linear", "radial", "brush", "mask"].includes((r as LocalAdjust).kind)) continue;
     const l = r as Partial<LocalAdjust>;
     const strokes: BrushStroke[] = [];
     if (l.kind === "brush" && Array.isArray(l.strokes)) {
@@ -48,10 +53,12 @@ export function sanitizeLocals(raw: unknown): LocalAdjust[] | undefined {
         if (pts.length) strokes.push({ size: fin(s.size, 0.05, 0.001, 1), pts });
       }
     }
+    if (l.kind === "mask" && !(l.mask && unpackMask(l.mask))) continue;
     out.push({
       id: typeof l.id === "string" && l.id ? l.id.slice(0, 80) : uid("loc"), kind: l.kind as LocalKind, enabled: l.enabled !== false, invert: l.invert === true,
       adj: normalizeAdjustments(l.adj), x0: fin(l.x0, 0.5, -1, 2), y0: fin(l.y0, 0.5, -1, 2), x1: fin(l.x1, 0.5, -1, 2), y1: fin(l.y1, 0.5, -1, 2),
       feather: fin(l.feather, 50, 0, 100), strokes,
+      ...(l.kind === "mask" ? { subject: l.subject === "person" ? "person" as const : "sky" as const, mask: { w: l.mask!.w, h: l.mask!.h, rle: l.mask!.rle } } : {}),
     });
   }
   return out.length ? out : undefined;
@@ -76,6 +83,9 @@ export function localMask(l: LocalAdjust, w: number, h: number): Uint8ClampedArr
       const d = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
       if (d <= inner) m[y * w + x] = 1; else if (d >= 1) m[y * w + x] = 0; else { const k = (d - inner) / (1 - inner || 1); m[y * w + x] = 1 - k * k * (3 - 2 * k); }
     }
+  } else if (l.kind === "mask") {
+    const src = l.mask ? unpackMask(l.mask) : null;
+    if (src) { const r = resizeMask(src, l.mask!.w, l.mask!.h, w, h); for (let i = 0; i < m.length; i++) m[i] = r[i] / 255; }
   } else {
     const f = clamp(l.feather / 100, 0, 1), side = Math.max(w, h);
     for (const s of l.strokes) {

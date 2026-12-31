@@ -4,7 +4,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   publicDir: false,
-  optimizeDeps: { exclude: ["libraw-wasm"] },
+  optimizeDeps: { exclude: ["libraw-wasm", "onnxruntime-web"], include: ["@mediapipe/tasks-vision"] },
+  worker: { format: "es" },
   build: {
     target: "es2022",
     sourcemap: false,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HARMONY_LABELS, brandOf, brandPalette, cmykToRgb, rgbToCmyk, type Harmony } from "@estudio/document";
+import { HARMONY_LABELS, PURE_BLACK, RICH_BLACK, brandOf, brandPalette, rgbToCmyk, spotName, type Harmony, type Ink } from "@estudio/document";
+import { addInk } from "../colorMode";
 import { useApp } from "../store";
 import { Icon } from "../components/Icon";
 import { Dropper } from "./Dropper";
@@ -149,7 +150,6 @@ export function ColorPanel({ value, alpha = false, onChange, onCommit, compact, 
 
   const format = store.format === "cmyk" && !cmyk ? "hex" : store.format;
   const [h, s, l] = rgbToHsl(rgb);
-  const ink = rgbToCmyk(...rgb);
   const fields: { label: string; value: number; max: number; set(n: number): void }[] =
     format === "rgb"
       ? (["R", "G", "B"] as const).map((label, i) => ({ label, value: rgb[i], max: 255, set: (n) => liveRgb(rgb.map((c, j) => (j === i ? n : c)) as Rgb) }))
@@ -159,9 +159,7 @@ export function ColorPanel({ value, alpha = false, onChange, onCommit, compact, 
             { label: "S", value: Math.round(s), max: 100, set: (n) => liveRgb(hslToRgb(h, n, l)) },
             { label: "L", value: Math.round(l), max: 100, set: (n) => liveRgb(hslToRgb(h, s, n)) },
           ]
-        : format === "cmyk"
-          ? (["c", "m", "y", "k"] as const).map((k) => ({ label: k.toUpperCase(), value: Math.round(ink[k] * 100), max: 100, set: (n) => liveRgb(cmykToRgb({ ...ink, [k]: n / 100 })) }))
-          : [];
+        : [];
 
   const swatches = (title: string, colors: { value: string; name?: string }[], id: string) =>
     colors.length > 0 && (
@@ -270,6 +268,7 @@ export function ColorPanel({ value, alpha = false, onChange, onCommit, compact, 
           )}
         </>
       )}
+      {format === "cmyk" && !compact && <InkGroup key={solid} hex={solid} onPick={pick} />}
       {swatches("Recientes", store.recent.map((c) => ({ value: c })), "recent")}
       {!compact && (
         <>
@@ -298,6 +297,48 @@ export function ColorPanel({ value, alpha = false, onChange, onCommit, compact, 
             pick(c);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/** Valores C/M/Y/K exactos, negros y tintas planas de un documento CMYK: llegan tal cual al PDF (ADR 0107). */
+function InkGroup({ hex, onPick }: { hex: string; onPick(color: string): void }) {
+  const inks = useApp((s) => s.doc?.print?.inks) ?? {};
+  const own = inks[hex];
+  const approx = rgbToCmyk(...(parseHex(hex)?.rgb ?? [0, 0, 0]));
+  const base: Ink = own ?? { c: Math.round(approx.c * 100), m: Math.round(approx.m * 100), y: Math.round(approx.y * 100), k: Math.round(approx.k * 100) };
+  const [draft, setDraft] = useState(base);
+  const [name, setName] = useState(own?.spot ?? "");
+  const use = (ink: Ink) => onPick(addInk(ink));
+  const done = () => { if (["c", "m", "y", "k"].some((k) => draft[k as "c"] !== base[k as "c"])) use({ c: draft.c, m: draft.m, y: draft.y, k: draft.k }); };
+  const spots = Object.entries(inks).filter(([, i]) => i.spot);
+  return (
+    <div className="color-group" data-testid="color-inks">
+      {/* los cuatro valores se aplican juntos: al salir del grupo o con Enter */}
+      <div className="color-fields" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) done(); }}>
+        {(["c", "m", "y", "k"] as const).map((k) => (
+          <label key={k}>
+            <span>{k.toUpperCase()}</span>
+            <input value={String(draft[k])} aria-label={k.toUpperCase()} inputMode="numeric" autoComplete="off" onFocus={(e) => e.target.select()}
+              onChange={(e) => { const v = +e.target.value; if (Number.isFinite(v)) setDraft((d) => ({ ...d, [k]: Math.min(100, Math.max(0, v)) })); }}
+              onKeyDown={(e) => { if (e.key === "Enter") done(); }} />
+          </label>
+        ))}
+      </div>
+      <span className="color-title">{own ? (own.spot ? `Tinta plana «${own.spot}»` : "Valores exactos: llegan así al PDF") : "Equivalente aproximado de este color"}</span>
+      <div className="btn-row">
+        <button type="button" className="btn sm" onClick={() => use(PURE_BLACK)} title="C 0 M 0 Y 0 K 100: texto y líneas finas">Negro puro</button>
+        <button type="button" className="btn sm" onClick={() => use(RICH_BLACK)} title="C 60 M 40 Y 40 K 100: fondos negros grandes">Negro enriquecido</button>
+      </div>
+      <div className="btn-row">
+        <input value={name} placeholder="Nombre de tinta plana" aria-label="Nombre de tinta plana" data-testid="spot-name" onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+        <button type="button" className="btn sm" data-testid="spot-add" disabled={!spotName(name)} onClick={() => use({ c: draft.c, m: draft.m, y: draft.y, k: draft.k, spot: name })}>Usar como tinta plana</button>
+      </div>
+      {spots.length > 0 && (
+        <div className="color-swatches">
+          {spots.map(([h, i]) => <button key={h} type="button" className="color-dot" style={{ "--c": h } as React.CSSProperties} aria-label={`Tinta plana ${i.spot}`} title={i.spot} onClick={() => onPick(h)} />)}
+        </div>
       )}
     </div>
   );

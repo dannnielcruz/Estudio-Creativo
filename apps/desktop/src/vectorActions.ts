@@ -1,3 +1,4 @@
+import { cmykVector, rgbToCmykBytes } from "./cmykPdf";
 import { fontForLayer, pdfTextLayout } from "./pdfFonts";
 import { type TextLayer,
   alignLayers, blendLayers, boundsOf, booleanLayers, cutAtNodes, offsetSubpaths, outlineStroke, simplifySubpath, transformSubpaths, transformLayers, distributeLayers, exportSvg, expandGroups, groupLayers, parseSvg, parseEps, epsSource, encodeEps, placeImportedLayers,
@@ -343,7 +344,8 @@ export async function exportPdfFile(artboardId?: string) {
   try {
     const doc = app.doc; await ensureAssets(doc);
     const ab = artboardId ? doc.artboards.find((a) => a.id === artboardId) : undefined;
-    const r = await encodePdfVector(doc, { artboardId, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
+    const cmyk = doc.colorMode === "cmyk" ? await cmykVector(doc, undefined, !ab) : undefined;
+    const r = await encodePdfVector(doc, { artboardId, cmyk, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
     const name = ab && doc.artboards.length > 1 ? `${doc.name} - ${ab.name}` : doc.name;
     if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
       app.toast(`PDF exportado: ${r.vectorLayers} capas vectoriales${r.textLayers ? `, ${r.textLayers} de texto real` : ""}${r.rasterLayers ? ` y ${r.rasterLayers} como imagen (fotos, efectos o texto sin tipografía incrustable)` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
@@ -357,7 +359,8 @@ export async function exportBookPdf(pageIds?: string[]) {
   try {
     const doc = app.doc; await ensureAssets(doc);
     const pages = pdfPages(doc, pageIds); if (!pages.length) return;
-    const r = await encodePdfVector(doc, { pages, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
+    const cmyk = doc.colorMode === "cmyk" ? { convert: rgbToCmykBytes } : undefined;
+    const r = await encodePdfVector(doc, { pages, cmyk, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
     if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${doc.name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
       app.toast(`PDF de ${pages.length} ${pages.length === 1 ? "página" : "páginas"} exportado${r.textLayers ? `, con ${r.textLayers} textos reales` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);
   } catch { app.toast("No se pudo exportar el PDF.", "error"); }

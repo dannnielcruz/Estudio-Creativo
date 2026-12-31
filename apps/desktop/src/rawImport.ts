@@ -1,7 +1,10 @@
 import { create } from "zustand";
-import { suggestLens, setLayerAdjustments, makeAdjustments } from "@estudio/document";
+import { suggestLens, setLayerAdjustments, makeAdjustments, newDeep, type Deep } from "@estudio/document";
 import { useApp } from "./store";
 import { createCanvas } from "./render";
+import { putDeep } from "./deepStore";
+import { canvasFile, deepFile } from "./deepOpen";
+import { androidApp } from "./platform";
 
 export { RAW_EXT, RAW_ACCEPT, RAW_EXTENSIONS, isRawFile } from "./rawExt";
 
@@ -14,35 +17,47 @@ export interface RawOptions {
   autoBright: boolean;
   /** poner la sugerencia de corrección de lente según la focal */
   lens: boolean;
+  /** conservar los 16 bits por canal que entrega el revelado del RAW */
+  deep: boolean;
 }
-export const DEFAULT_RAW: RawOptions = { wb: "camera", half: false, autoBright: true, lens: true };
+export const DEFAULT_RAW: RawOptions = { wb: "camera", half: false, autoBright: true, lens: true, deep: true };
+/** Megapíxeles hasta los que se conservan los 16 bits: más no cabe con holgura en 8 GB o en la tablet. */
+export const deepLimit = () => (androidApp() ? 26e6 : 50e6);
 
 export interface RawInfo { make: string; model: string; lens: string; iso: number; shutter: number; aperture: number; focal: number; focal35: number }
 
-/** Decodifica un RAW a un lienzo sRGB de 8 bits y devuelve los datos de la toma. */
-export async function decodeRaw(file: File, o: RawOptions): Promise<{ canvas: HTMLCanvasElement; info: RawInfo }> {
+/** Decodifica un RAW a sRGB (lienzo de 8 bits y, con `deep`, también los 16) y devuelve los datos de la toma. */
+export async function decodeRaw(file: File, o: RawOptions): Promise<{ canvas: HTMLCanvasElement; info: RawInfo; deep?: Deep; tooBig?: boolean }> {
   const { default: LibRaw } = await import("libraw-wasm");
   const raw = new LibRaw();
   try {
     await raw.open(new Uint8Array(await file.arrayBuffer()), {
       useCameraWb: o.wb === "camera", useAutoWb: o.wb === "auto", halfSize: o.half, noAutoBright: !o.autoBright,
-      outputBps: 8, outputColor: 1, userQual: 3, useCameraMatrix: 1,
+      outputBps: o.deep ? 16 : 8, outputColor: 1, userQual: 3, useCameraMatrix: 1,
     });
     const meta = await raw.metadata(true);
     const img = await raw.imageData();
     if (!img || !img.width || !img.height) throw new Error("No se pudo revelar este archivo RAW.");
-    const { width: w, height: h, colors } = img, src = img.data as Uint8Array;
+    const { width: w, height: h, colors } = img;
+    // Con 16 bits LibRaw puede entregar los bytes sueltos (en el orden del equipo).
+    const src = o.deep && img.data instanceof Uint8Array ? new Uint16Array(img.data.buffer, img.data.byteOffset, img.data.byteLength / 2) : img.data;
+    const wide = src instanceof Uint16Array, deep = wide && w * h <= deepLimit() ? newDeep(w, h) : undefined, shift = wide ? 8 : 0;
     const c = createCanvas(w, h), ctx = c.getContext("2d")!, out = ctx.createImageData(w, h);
     for (let i = 0, j = 0, n = w * h; i < n; i++, j += 4) {
       const k = i * colors;
-      out.data[j] = src[k]; out.data[j + 1] = colors > 2 ? src[k + 1] : src[k]; out.data[j + 2] = colors > 2 ? src[k + 2] : src[k]; out.data[j + 3] = 255;
+      for (let ch = 0; ch < 3; ch++) {
+        const v = src[colors > 2 ? k + ch : k];
+        out.data[j + ch] = v >> shift;
+        if (deep) deep.data[i * 3 + ch] = v;
+      }
+      out.data[j + 3] = 255;
     }
     ctx.putImageData(out, 0, 0);
     const info: RawInfo = {
       make: meta?.camera_make ?? "", model: meta?.camera_model ?? "", lens: meta?.lens?.Lens ?? "", iso: meta?.iso_speed ?? 0, shutter: meta?.shutter ?? 0,
       aperture: meta?.aperture ?? 0, focal: meta?.focal_len ?? 0, focal35: meta?.lens?.FocalLengthIn35mmFormat || meta?.focal_len || 0,
     };
-    return { canvas: c, info };
+    return { canvas: c, info, deep, tooBig: wide && !deep };
   } finally { raw.dispose(); }
 }
 
@@ -56,9 +71,9 @@ export const useRaw = create<RawStore>((set) => ({ file: null, busy: false, fres
 /** Revela el RAW y lo abre como foto en Revelado (proyecto nuevo, o capa nueva si ya hay uno abierto). */
 export async function openRaw(file: File, o: RawOptions): Promise<void> {
   const app = useApp.getState();
-  const { canvas, info } = await decodeRaw(file, o);
-  const blob: Blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("No se pudo preparar la imagen."))), "image/png"));
-  const png = new File([blob], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
+  const { canvas, info, deep, tooBig } = await decodeRaw(file, o);
+  const name = file.name.replace(/\.[^.]+$/, "") + ".png";
+  const png = deep ? await deepFile(deep, name) : await canvasFile(canvas, name);
   const inEditor = !useRaw.getState().fresh && !!app.doc && app.screen === "editor";
   if (inEditor) await useApp.getState().importImage(png); else await useApp.getState().openFile(png);
   const st = useApp.getState(), id = st.activeLayerId;
@@ -67,6 +82,9 @@ export async function openRaw(file: File, o: RawOptions): Promise<void> {
     if (s.lensDistortion || s.lensVignette || s.lensCa) st.commit("Sugerencia de lente", (d) => setLayerAdjustments(d, id, makeAdjustments(s)));
   }
   st.switchWorkspace("revelado");
+  const asset = st.doc?.layers.find((l) => l.id === id);
+  if (deep && asset?.kind === "raster" && asset.assetId) putDeep(asset.assetId, deep);
   const d = describeRaw(info);
-  useApp.getState().toast(d ? `RAW revelado: ${d}` : "RAW revelado");
+  const note = tooBig ? " · Es demasiado grande para conservar 16 bits en este equipo: se abrió a 8." : deep ? " · 16 bits" : "";
+  useApp.getState().toast((d ? `RAW revelado: ${d}` : "RAW revelado") + note);
 }

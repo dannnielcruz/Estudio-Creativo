@@ -25,11 +25,13 @@ export function RawDialog() {
           <select value={o.half ? "half" : "full"} disabled={busy} data-testid="raw-size" onChange={(e) => setO({ ...o, half: e.target.value === "half" })}>
             <option value="full">Completo</option><option value="half">Mitad (4 veces más rápido y ligero)</option>
           </select></label>
+        <label className="opt-line"><span>Conservar 16 bits (más calidad, proyecto más pesado)</span>
+          <input type="checkbox" checked={o.deep} disabled={busy} data-testid="raw-deep" onChange={(e) => setO({ ...o, deep: e.target.checked })} /></label>
         <label className="opt-line"><span>Brillo automático</span>
           <input type="checkbox" checked={o.autoBright} disabled={busy} onChange={(e) => setO({ ...o, autoBright: e.target.checked })} /></label>
         <label className="opt-line"><span>Sugerir corrección de lente según la focal</span>
           <input type="checkbox" checked={o.lens} disabled={busy} data-testid="raw-lens" onChange={(e) => setO({ ...o, lens: e.target.checked })} /></label>
-        <p className="hint small">Se revela a sRGB de 8 bits y se abre en Revelado; la exposición, el color y la lente se afinan ahí sin tocar la imagen.</p>
+        <p className="hint small">Se revela a sRGB{o.deep ? " de 16 bits por canal" : " de 8 bits"} y se abre en Revelado; la exposición, el color y la lente se afinan ahí sin tocar la imagen.</p>
         <div className="btn-row" style={{ justifyContent: "flex-end" }}>
           <button className="btn" disabled={busy} onClick={() => useRaw.getState().close()}>Cancelar</button>
           <button className="btn primary" disabled={busy} data-testid="raw-open" onClick={go} autoFocus>{busy ? "Revelando…" : "Abrir"}</button>

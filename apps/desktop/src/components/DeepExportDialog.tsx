@@ -1,0 +1,70 @@
+import { useState } from "react";
+import { create } from "zustand";
+import { normalizeAdjustments, safeName, type RasterLayer } from "@estudio/document";
+import { withTask } from "../busy";
+import { deepJob, hasDeep, pngBytes } from "../deepStore";
+import { saveFile } from "../platform";
+import { useApp } from "../store";
+import { Shell } from "./WarpDialogs";
+
+export const useDeepExport = create<{ layerId: string | null; show(layerId: string | null): void }>((set) => ({ layerId: null, show: (layerId) => set({ layerId }) }));
+
+/** La foto de 16 bits sobre la que actuar: la activa o la de más arriba. */
+export function deepLayer(): RasterLayer | undefined {
+  const s = useApp.getState();
+  const photos = (s.doc?.layers ?? []).filter((l): l is RasterLayer => l.kind === "raster" && hasDeep(l.assetId));
+  return photos.find((l) => l.id === s.activeLayerId) ?? photos.at(-1);
+}
+
+export function openDeepExport() {
+  const l = deepLayer();
+  if (l) useDeepExport.getState().show(l.id);
+  else useApp.getState().toast("Esta opción es para fotos de 16 bits: un RAW, un HDR o un panorama.");
+}
+
+/** Guarda la foto revelada a 16 bits por canal y a la resolución del original. */
+export function DeepExportDialog() {
+  return useDeepExport((s) => s.layerId) ? <Body /> : null;
+}
+
+function Body() {
+  const layerId = useDeepExport((s) => s.layerId)!;
+  const [format, setFormat] = useState<"tiff" | "png">("tiff");
+  const [progress, setProgress] = useState<number | null>(null);
+  const close = () => useDeepExport.getState().show(null);
+
+  const run = async () => {
+    const doc = useApp.getState().doc;
+    const l = doc?.layers.find((x) => x.id === layerId);
+    if (progress !== null || !doc || l?.kind !== "raster" || !l.assetId) return;
+    setProgress(0);
+    try {
+      await withTask("una foto de 16 bits que se está exportando", async () => {
+        const png = await pngBytes(doc.assets[l.assetId!].src);
+        const out = await deepJob<Uint8Array>("export", {
+          png, format, docWidth: doc.width, docHeight: doc.height,
+          adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
+          framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
+        }, [png.buffer], setProgress);
+        const ext = format === "tiff" ? "tif" : "png";
+        const saved = await saveFile({ blob: new Blob([out as BlobPart], { type: format === "tiff" ? "image/tiff" : "image/png" }), defaultName: `${safeName(l.name)}-16bits.${ext}`, filterName: format === "tiff" ? "TIFF de 16 bits" : "PNG de 16 bits", extensions: [ext] });
+        if (saved) { useApp.getState().toast("Foto exportada a 16 bits."); close(); }
+      });
+    } catch (e) { useApp.getState().toast((e as Error).message, "error"); }
+    setProgress(null);
+  };
+
+  return (
+    <Shell title="Exportar en 16 bits" id="deep-export-title" onCancel={() => { if (progress === null) close(); }} onOk={() => void run()} okLabel="Exportar">
+      <div className="photo-fields">
+        <label className="opt">Formato
+          <select data-testid="deep-format" value={format} disabled={progress !== null} onChange={(e) => setFormat(e.target.value as "tiff" | "png")}>
+            <option value="tiff">TIFF (imprenta y retoque)</option><option value="png">PNG (más pequeño)</option>
+          </select>
+        </label>
+        {progress !== null && <p role="status" data-testid="deep-progress">Revelando a tamaño completo… {Math.round(progress * 100)} %</p>}
+        <p className="hint">Lleva los ajustes de Revelado, el recorte y el enderezado. No incluye textos ni otras capas: para eso usa Exportar.</p>
+      </div>
+    </Shell>
+  );
+}

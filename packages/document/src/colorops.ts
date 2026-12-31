@@ -48,12 +48,12 @@ export function rangeWeight(range: SelectiveRange, r: number, g: number, b: numb
   }
 }
 
-export function applySelective(data: Uint8ClampedArray, sel: SelectiveColor): void {
+export function applySelective(data: Uint8ClampedArray | Uint16Array, sel: SelectiveColor, max = 255, stride = 4): void {
   const list = SELECTIVE_RANGES.filter((x) => sel.ranges[x.id]).map((x) => [x.id, sel.ranges[x.id]!] as const);
   if (!list.length) return;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0) continue;
-    const src = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255], out = [0, 0, 0];
+  for (let i = 0; i < data.length; i += stride) {
+    if (stride === 4 && data[i + 3] === 0) continue;
+    const src = [data[i] / max, data[i + 1] / max, data[i + 2] / max], out = [0, 0, 0];
     for (const [id, ink] of list) {
       const w = rangeWeight(id, src[0], src[1], src[2]);
       if (w <= 0) continue;
@@ -65,7 +65,7 @@ export function applySelective(data: Uint8ClampedArray, sel: SelectiveColor): vo
         out[c] += d * w;
       }
     }
-    for (let c = 0; c < 3; c++) data[i + c] = Math.round(clamp(src[c] + out[c], 0, 1) * 255);
+    for (let c = 0; c < 3; c++) data[i + c] = Math.round(clamp(src[c] + out[c], 0, 1) * max);
   }
 }
 
@@ -82,18 +82,19 @@ function fromHsl(h: number, s: number, l: number): [number, number, number] {
   return [r + m, g + m, b + m];
 }
 
-export function applyReplaceColor(data: Uint8ClampedArray, rep: ReplaceColor): void {
+export function applyReplaceColor(data: Uint8ClampedArray | Uint16Array, rep: ReplaceColor, max = 255, stride = 4): void {
   const from = [1, 3, 5].map((i) => parseInt(rep.from.slice(i, i + 2), 16));
   // Dentro de la mitad interior de la tolerancia cambia del todo; después se difumina.
   const outer = rep.fuzziness * 1.5, inner = outer / 2;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0) continue;
-    const dist = Math.hypot(data[i] - from[0], data[i + 1] - from[1], data[i + 2] - from[2]);
+  const k = 255 / max;
+  for (let i = 0; i < data.length; i += stride) {
+    if (stride === 4 && data[i + 3] === 0) continue;
+    const dist = Math.hypot(data[i] * k - from[0], data[i + 1] * k - from[1], data[i + 2] * k - from[2]);
     const w = clamp((outer - dist) / (outer - inner), 0, 1);
     if (!w) continue;
-    const [h, s, l] = toHsl(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255);
+    const [h, s, l] = toHsl(data[i] / max, data[i + 1] / max, data[i + 2] / max);
     const nl = rep.l >= 0 ? l + (1 - l) * (rep.l / 100) : l * (1 + rep.l / 100);
     const to = fromHsl(h + rep.h, clamp(s * (1 + rep.s / 100), 0, 1), clamp(nl, 0, 1));
-    for (let c = 0; c < 3; c++) data[i + c] = Math.round(data[i + c] + (to[c] * 255 - data[i + c]) * w);
+    for (let c = 0; c < 3; c++) data[i + c] = Math.round(data[i + c] + (to[c] * max - data[i + c]) * w);
   }
 }

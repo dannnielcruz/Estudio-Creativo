@@ -18,6 +18,8 @@ import { matches } from "../shortcuts/keys";
 import { Icon } from "../components/Icon";
 import { pickFiles } from "../platform";
 import { RAW_ACCEPT } from "../rawExt";
+import { deepFor, hasDeep } from "../deepStore";
+import { openDeepExport } from "../components/DeepExportDialog";
 
 const isImageLayer = (l: { kind: string; assetId?: string | null }): l is RasterLayer => l.kind === "raster" && !!(l as RasterLayer).assetId;
 
@@ -63,6 +65,7 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
   const bmp = getBitmap(layer.assetId);
   const [, bump] = useState(0);
   useEffect(() => onBitmapLoaded(() => bump((n) => n + 1)), []);
+  const deepReady = !!deepFor(layer.assetId);
 
   const W = bmp?.width ?? layer.width, H = bmp?.height ?? layer.height;
   const fit = useCallback(() => {
@@ -86,13 +89,13 @@ function Viewer({ layer, onHist }: { layer: RasterLayer; onHist(h: Histogram): v
       const dpr = pixelRatio();
       const want = Math.min(4096, Math.max(1024, Math.ceil(Math.max(W, H) * view.zoom * dpr)));
       const src = proxyFor(layer.assetId!, bmp, want);
-      developLayerInto(a, src, layer.adjustments ?? defaultAdjustments(), layer.local, { maxSize: 8192 });
+      developLayerInto(a, src, layer.adjustments ?? defaultAdjustments(), layer.local, { maxSize: 8192, deep: deepFor(layer.assetId) });
       if (b.width !== src.width || b.height !== src.height) { b.width = src.width; b.height = src.height; }
       const bc = b.getContext("2d")!; bc.clearRect(0, 0, b.width, b.height); bc.drawImage(src, 0, 0);
       clearTimeout(histTimer.current);
       histTimer.current = window.setTimeout(() => onHist(histogramOf(a, 200)), 60);
     });
-  }, [key, bmp, layer.assetId, Math.round(view.zoom * 20), W, H]);  
+  }, [key, bmp, layer.assetId, Math.round(view.zoom * 20), W, H, deepReady]);  
 
   // Antes/después temporal con la tecla \
   useEffect(() => {
@@ -264,6 +267,7 @@ export function RevealWorkspace() {
         <span className="hint small" style={{ marginLeft: 0 }}>Mantén <kbd>\</kbd> para ver el antes</span>
         <span className="grow" />
         <div className="btn-row">
+          {layer && hasDeep(layer.assetId) && <button className="btn sm" data-testid="reveal-deep-export" onClick={openDeepExport} title="TIFF o PNG de 16 bits a tamaño completo">Exportar en 16 bits</button>}
           <button className="btn sm" disabled={!layer} onClick={copy}>Copiar ajustes</button>
           <button className="btn sm" disabled={!layer || !clipboard} onClick={paste}>Pegar ajustes</button>
           <button className="btn sm" disabled={!layer || images.length < 2} onClick={syncAll} title="Aplica estos ajustes a todas las fotos del proyecto">Sincronizar todas</button>

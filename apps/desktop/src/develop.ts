@@ -1,4 +1,4 @@
-import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, applyColorOps, hasColorOps, buildChannelLuts, computeHistogram, developImageData, isNeutral, type Adjustments, type Histogram } from "@estudio/document";
+import { hasLocalEffect, localMask, type LocalAdjust, BAND_HUES, BAND_WIDTH, applyColorOps, hasColorOps, buildChannelLuts, computeHistogram, developImageData, isNeutral, downscaleDeep, type Deep, type Adjustments, type Histogram } from "@estudio/document";
 
 /**
  * Motor de revelado en WebGL. Procesa una imagen con los ajustes (misma matemática que
@@ -223,11 +223,57 @@ function sourceTexture(g: Gpu, src: HTMLCanvasElement, fresh: boolean) {
   return e;
 }
 
+// ---------- Origen de 16 bits ----------
+
+/** 0..65535 → número de media precisión (0..1), de una vez para todos los valores posibles. */
+let halfLut: Uint16Array | null = null;
+function halfTable(): Uint16Array {
+  if (halfLut) return halfLut;
+  const f = new Float32Array(1), u = new Uint32Array(f.buffer);
+  halfLut = new Uint16Array(65536);
+  for (let i = 1; i < 65536; i++) {
+    f[0] = i / 65535;
+    const x = u[0], exp = ((x >>> 23) & 255) - 112, man = x & 0x7fffff;
+    halfLut[i] = exp <= 0 ? (man | 0x800000) >> (14 - exp) : (exp << 10) + ((man + 0x1000) >> 13);
+  }
+  return halfLut;
+}
+
+const deepTextures = new WeakMap<Deep, Map<number, { tex: WebGLTexture; w: number; h: number }>>();
+let lastDeep: { tex: WebGLTexture; deep: Deep; size: number }[] = [];
+/** Sube la foto de 16 bits a la GPU reducida a `size`; null si el equipo no admite texturas de media precisión. */
+function deepTexture(g: Gpu, deep: Deep, size: number) {
+  const { gl } = g;
+  const half = gl.getExtension("OES_texture_half_float");
+  if (!half || !gl.getExtension("OES_texture_half_float_linear")) return null;
+  const sizes = deepTextures.get(deep) ?? new Map<number, { tex: WebGLTexture; w: number; h: number }>();
+  deepTextures.set(deep, sizes);
+  const hit = sizes.get(size);
+  if (hit) return hit;
+  const small = downscaleDeep(deep, size), { width: w, height: h } = small, lut = halfTable();
+  // Con los renglones de abajo arriba, igual que las texturas de 8 bits (que se suben volteadas).
+  const data = new Uint16Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 3, o = (h - 1 - y) * w * 3; x < w * 3; x++) data[o + x] = lut[small.data[i + x]];
+  const e = { tex: gl.createTexture()!, w, h };
+  setTex(gl, e.tex, 0);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
+  gl.getError();
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, w, h, 0, gl.RGB, half.HALF_FLOAT_OES, data);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(e.tex); return null; }
+  sizes.set(size, e);
+  lastDeep.push({ tex: e.tex, deep, size });
+  while (lastDeep.length > 3) { const old = lastDeep.shift()!; gl.deleteTexture(old.tex); deepTextures.get(old.deep)?.delete(old.size); }
+  return e;
+}
+
 export interface DevelopOptions {
   /** Lado máximo del resultado (vista previa rápida). */
   maxSize?: number;
   /** Si el origen cambia sin cambiar de objeto (pintura en curso), vuelve a subirlo a la GPU. */
   fresh?: boolean;
+  /** La misma imagen con 16 bits: el revelado parte de ella (el resultado en pantalla es de 8). */
+  deep?: Deep;
 }
 
 /** Revela `src` con `adj` y dibuja el resultado en `target` (se crea si no se pasa). */
@@ -258,10 +304,8 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   g.canvas.width = w; g.canvas.height = h;
   gl.viewport(0, 0, w, h);
   gl.useProgram(g.prog);
-  const e = sourceTexture(g, source, fresh);
-  if (k < 1) { // no conservar texturas de lienzos temporales
-    // se libera después de dibujar
-  }
+  const wide = opts.deep ? deepTexture(g, opts.deep, Math.max(w, h)) : null;
+  const e = wide ?? sourceTexture(g, source, fresh);
   setTex(gl, e.tex, 0); gl.uniform1i(u.uTex, 0);
 
   const luts = buildChannelLuts(adj.curves, 256, adj.levels, adj.wheels);
@@ -289,7 +333,7 @@ export function developInto(target: HTMLCanvasElement, src: HTMLCanvasElement, a
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   tctx.drawImage(g.canvas, 0, 0);
   if (hasColorOps(adj)) { const img = tctx.getImageData(0, 0, w, h); applyColorOps(img.data, adj); tctx.putImageData(img, 0, 0); }
-  if (k < 1) { gl.deleteTexture(e.tex); g.cache.delete(source); }
+  if (k < 1 && !wide) { gl.deleteTexture(e.tex); g.cache.delete(source); }
   return target;
 }
 

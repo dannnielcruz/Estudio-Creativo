@@ -90,6 +90,7 @@ import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
 import { PreferencesDialog } from "./components/PreferencesDialog";
 import { BatchDialog } from "./components/BatchDialog";
+import { DeepExportDialog } from "./components/DeepExportDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { typing } from "./shortcuts/keys";
@@ -360,6 +361,7 @@ export default function App() {
       <Palette />
       <PreferencesDialog />
       <BatchDialog />
+      <DeepExportDialog />
       <LibraryDialog />
       <PsdDialog />
       <HistoryDialog />

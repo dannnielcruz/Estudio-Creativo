@@ -24,7 +24,7 @@ test("Lote: varias fotos reducidas y convertidas en un .zip", async ({ page }) =
   ]);
   await expect(page.getByTestId("batch-count")).toHaveText("2 fotos");
   await page.getByTestId("batch-max").selectOption("720");
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Aplicar|Aceptar/ }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("photo-dialog-ok").click()]);
   const out = path.join(test.info().outputDir, "fotos.zip");
   await dl.saveAs(out);
   const zip = readFileSync(out).toString("latin1");
@@ -79,7 +79,7 @@ test("Lote con una acción: se aplica a cada foto y el proyecto abierto no cambi
   await chooser.setFiles([{ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") }]);
   await page.getByTestId("batch-action").selectOption("m1");
   await page.getByTestId("batch-format").selectOption("png");
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Aplicar|Aceptar/ }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("photo-dialog-ok").click()]);
   const out = path.join(test.info().outputDir, "a.png");
   await dl.saveAs(out);
   const left = await page.evaluate(async (b64) => {

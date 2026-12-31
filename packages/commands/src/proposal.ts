@@ -9,6 +9,7 @@ import { FILE_VERSION, sha256Hex, type StudioDocument } from "@estudio/document"
 import * as ed from "@noble/ed25519";
 import { Unzip, UnzipInflate, strToU8, zipSync } from "fflate";
 import { z } from "zod";
+import { canonical, editedLayer, normalized } from "./edit";
 import { COMMAND_LIMITS, command, type Command } from "./schema";
 
 export const PROPOSAL_FORMAT = "estudio-propuesta";
@@ -75,20 +76,38 @@ export interface Pairing {
   revoked?: boolean;
 }
 
-/** Texto estable de un valor: claves ordenadas y sin `null` ni `undefined`, para que guardar y abrir no cambie la huella. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value)
-      .filter(([, v]) => v !== null && v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
-
 export const fingerprint = (value: unknown): Promise<string> => sha256Hex(strToU8(canonical(value)));
 const orderOf = (doc: StudioDocument) => doc.layers.map((l) => l.id);
+
+/**
+ * De qué depende cada comando: una capa concreta, o una sección entera (`@timeline`, `@ui`…). Añadir a una lista de
+ * primer nivel no pisa nada. `added` son las capas que la propia propuesta crea.
+ */
+function targetsOf(commands: Command[]): { keys: Set<string>; added: Set<string> } {
+  const keys = new Set<string>();
+  const added = new Set<string>();
+  for (const c of commands) {
+    if (c.type === "layer.addText") {
+      added.add(c.layerId);
+    } else if ("path" in c) {
+      if (c.type === "doc.insert" && c.path.length === 1) {
+        const id = (c.value as { id?: unknown } | null)?.id;
+        if (c.path[0] === "layers" && typeof id === "string") added.add(id);
+        continue;
+      }
+      const layer = editedLayer(c);
+      if (!layer) keys.add(`@${String(c.path[0])}`);
+      else if (!added.has(layer)) keys.add(layer);
+    } else if (!added.has(c.layerId)) keys.add(c.layerId);
+  }
+  return { keys, added };
+}
+
+/** El valor actual de un objetivo, o `undefined` si ya no existe. */
+function targetValue(doc: StudioDocument, key: string): unknown {
+  if (!key.startsWith("@")) return doc.layers.find((l) => l.id === key);
+  return normalized(doc)[key.slice(1) as keyof StudioDocument] ?? null;
+}
 
 export interface WriteProposalInput {
   id: string;
@@ -104,9 +123,9 @@ export interface WriteProposalInput {
 export async function writeProposal(input: WriteProposalInput): Promise<Uint8Array> {
   const commands = strToU8(JSON.stringify(z.array(command).min(1).max(COMMAND_LIMITS.commands).parse(input.commands)));
   const targets: Record<string, string> = {};
-  for (const c of input.commands) {
-    const layer = c.type === "layer.addText" ? undefined : input.doc.layers.find((l) => l.id === c.layerId);
-    if (layer) targets[layer.id] = await fingerprint(layer);
+  for (const key of targetsOf(input.commands).keys) {
+    const value = targetValue(input.doc, key);
+    if (value !== undefined) targets[key] = await fingerprint(value);
   }
   const now = input.now ?? Date.now();
   const manifest = manifestSchema.parse({
@@ -230,17 +249,11 @@ export async function readProposal(bytes: Uint8Array, context: ReadProposalConte
 /** Antes de aplicar: ¿siguen igual las capas que la propuesta toca? Lo que la persona cambió no se pisa. */
 export async function proposalConflicts(doc: StudioDocument, proposal: Proposal): Promise<ProposalError | null> {
   const changed = new Set<string>();
-  const added = new Set<string>();
-  for (const c of proposal.commands) {
-    if (c.type === "layer.addText") {
-      added.add(c.layerId);
-      continue;
-    }
-    if (added.has(c.layerId)) continue;
-    const layer = doc.layers.find((l) => l.id === c.layerId);
+  for (const key of targetsOf(proposal.commands).keys) {
+    const value = targetValue(doc, key);
     // Un objeto tocado sin huella declarada cuenta como conflicto: no hay forma de saber si cambió.
-    if (!layer || !Object.hasOwn(proposal.manifest.targets, c.layerId)) changed.add(c.layerId);
-    else if ((await fingerprint(layer)) !== proposal.manifest.targets[c.layerId]) changed.add(c.layerId);
+    if (value === undefined || !Object.hasOwn(proposal.manifest.targets, key)) changed.add(key);
+    else if ((await fingerprint(value)) !== proposal.manifest.targets[key]) changed.add(key);
   }
   const reorders = proposal.commands.some((c) => c.type === "layer.reorder");
   const moved = reorders && (await fingerprint(orderOf(doc))) !== proposal.manifest.orderHash;

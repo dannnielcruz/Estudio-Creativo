@@ -20,3 +20,7 @@
 - Medido en Node: HDR de 3 × 12 MP, 11 s y 1,1 GB; panorama de 5 × 12 MP (28 MP), 16 s y 2 GB.
 - El HDR solo corrige desplazamientos, no giros. El panorama supone que la cámara gira sobre sí misma: con
   objetos muy cercanos habrá paralaje.
+
+## Mezcla de las uniones
+
+La mezcla por bandas usa hasta 9 niveles. Con 6, un panorama real con cielo liso mostraba franjas verticales donde cada foto oscurece hacia su borde.

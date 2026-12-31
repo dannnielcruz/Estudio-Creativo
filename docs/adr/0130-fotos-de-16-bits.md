@@ -20,3 +20,7 @@
 - Tope para conservar 16 bits: 50 MP en escritorio y 26 MP en tablet; por encima se abre a 8 bits con aviso.
 - Medido en Chromium sin GPU (memoria de todo el navegador): 24 MP, abrir 13 s y 3,3 GB, exportar 11 s y 4,6 GB,
   proyecto de 77 MB; 45 MP, 24 s y 4,4 GB, exportar 20 s y 5,4 GB, proyecto de 142 MB.
+
+## Mapa de ganancia de los DNG
+
+Los teléfonos guardan en el DNG un mapa (OpcodeList2, «GainMap») que corrige la caída de luz y el tinte hacia las esquinas. LibRaw no lo aplica: las fotos de un Pixel salían con una mancha clara al centro y esquinas verdosas. Se aplica sobre la salida del decodificador (`imaging/gainmap.ts`), volviendo a color de cámara. Con brillo automático, este se calcula después de corregir, para no quemar las luces. En esos archivos ya no se sugiere además la viñeta de lente. Solo cambia lo que se revela a partir de ahora: las fotos ya abiertas guardan sus píxeles. No se aplica la corrección de distorsión (OpcodeList3).

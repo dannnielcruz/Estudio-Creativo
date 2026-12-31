@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { suggestLens, setLayerAdjustments, makeAdjustments, newDeep, type Deep } from "@estudio/document";
+import { suggestLens, setLayerAdjustments, makeAdjustments, newDeep, readGainMaps, applyGainMaps, type Deep } from "@estudio/document";
 import { useApp } from "./store";
 import { createCanvas } from "./render";
 import { putDeep } from "./deepStore";
@@ -27,21 +27,25 @@ export const deepLimit = () => (androidApp() ? 26e6 : 50e6);
 export interface RawInfo { make: string; model: string; lens: string; iso: number; shutter: number; aperture: number; focal: number; focal35: number }
 
 /** Decodifica un RAW a sRGB (lienzo de 8 bits y, con `deep`, también los 16) y devuelve los datos de la toma. */
-export async function decodeRaw(file: File, o: RawOptions): Promise<{ canvas: HTMLCanvasElement; info: RawInfo; deep?: Deep; tooBig?: boolean }> {
+export async function decodeRaw(file: File, o: RawOptions): Promise<{ canvas: HTMLCanvasElement; info: RawInfo; deep?: Deep; tooBig?: boolean; shaded?: boolean }> {
   const { default: LibRaw } = await import("libraw-wasm");
   const raw = new LibRaw();
   try {
-    await raw.open(new Uint8Array(await file.arrayBuffer()), {
-      useCameraWb: o.wb === "camera", useAutoWb: o.wb === "auto", halfSize: o.half, noAutoBright: !o.autoBright,
-      outputBps: o.deep ? 16 : 8, outputColor: 1, userQual: 3, useCameraMatrix: 1,
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Antes de abrir: el decodificador se queda con los bytes.
+    const gains = readGainMaps(bytes);
+    await raw.open(bytes, {
+      useCameraWb: o.wb === "camera", useAutoWb: o.wb === "auto", halfSize: o.half, noAutoBright: !o.autoBright || !!gains,
+      outputBps: o.deep || gains ? 16 : 8, outputColor: 1, userQual: 3, useCameraMatrix: 1,
     });
     const meta = await raw.metadata(true);
     const img = await raw.imageData();
     if (!img || !img.width || !img.height) throw new Error("No se pudo revelar este archivo RAW.");
     const { width: w, height: h, colors } = img;
     // Con 16 bits LibRaw puede entregar los bytes sueltos (en el orden del equipo).
-    const src = o.deep && img.data instanceof Uint8Array ? new Uint16Array(img.data.buffer, img.data.byteOffset, img.data.byteLength / 2) : img.data;
-    const wide = src instanceof Uint16Array, deep = wide && w * h <= deepLimit() ? newDeep(w, h) : undefined, shift = wide ? 8 : 0;
+    const src = (o.deep || gains) && img.data instanceof Uint8Array ? new Uint16Array(img.data.buffer, img.data.byteOffset, img.data.byteLength / 2) : img.data;
+    const shaded = !!gains && !!meta?.color_data?.rgb_cam && applyGainMaps(src as Uint8Array | Uint16Array, w, h, colors, meta.flip, meta.color_data.rgb_cam, gains, o.autoBright ? 0.01 : undefined);
+    const wide = src instanceof Uint16Array, keep = wide && o.deep, deep = keep && w * h <= deepLimit() ? newDeep(w, h) : undefined, shift = wide ? 8 : 0;
     const c = createCanvas(w, h), ctx = c.getContext("2d")!, out = ctx.createImageData(w, h);
     for (let i = 0, j = 0, n = w * h; i < n; i++, j += 4) {
       const k = i * colors;
@@ -57,7 +61,7 @@ export async function decodeRaw(file: File, o: RawOptions): Promise<{ canvas: HT
       make: meta?.camera_make ?? "", model: meta?.camera_model ?? "", lens: meta?.lens?.Lens ?? "", iso: meta?.iso_speed ?? 0, shutter: meta?.shutter ?? 0,
       aperture: meta?.aperture ?? 0, focal: meta?.focal_len ?? 0, focal35: meta?.lens?.FocalLengthIn35mmFormat || meta?.focal_len || 0,
     };
-    return { canvas: c, info, deep, tooBig: wide && !deep };
+    return { canvas: c, info, deep, tooBig: keep && !deep, shaded };
   } finally { raw.dispose(); }
 }
 
@@ -71,14 +75,16 @@ export const useRaw = create<RawStore>((set) => ({ file: null, busy: false, fres
 /** Revela el RAW y lo abre como foto en Revelado (proyecto nuevo, o capa nueva si ya hay uno abierto). */
 export async function openRaw(file: File, o: RawOptions): Promise<void> {
   const app = useApp.getState();
-  const { canvas, info, deep, tooBig } = await decodeRaw(file, o);
+  const { canvas, info, deep, tooBig, shaded } = await decodeRaw(file, o);
   const name = file.name.replace(/\.[^.]+$/, "") + ".png";
   const png = deep ? await deepFile(deep, name) : await canvasFile(canvas, name);
   const inEditor = !useRaw.getState().fresh && !!app.doc && app.screen === "editor";
   if (inEditor) await useApp.getState().importImage(png); else await useApp.getState().openFile(png);
   const st = useApp.getState(), id = st.activeLayerId;
   if (o.lens && id && st.doc) {
+    // Si el archivo ya corrigió la caída de luz, no se sugiere otra vez.
     const s = suggestLens(info.focal35);
+    if (shaded) s.lensVignette = 0;
     if (s.lensDistortion || s.lensVignette || s.lensCa) st.commit("Sugerencia de lente", (d) => setLayerAdjustments(d, id, makeAdjustments(s)));
   }
   st.switchWorkspace("revelado");

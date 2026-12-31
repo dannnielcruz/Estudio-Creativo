@@ -101,6 +101,7 @@ export * from "./puppet";
 export * from "./textflow";
 export * from "./board";
 export * from "./imaging/exif";
+export * from "./imaging/gainmap";
 export * from "./imaging/batch";
 export * from "./imaging/deep";
 export * from "./imaging/hdr";

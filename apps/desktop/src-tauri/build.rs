@@ -3,6 +3,8 @@ fn main() {
     // biblioteca de soporte de clang, que Rust no enlaza: sin esto la app no enlaza en Mac con chip Apple.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-arg={}", clang_runtime());
+        // La app abre desde macOS 11 y ScreenCaptureKit no existe antes del 12.3: enlace débil para que no se cierre.
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
     }
     tauri_build::build()
 }

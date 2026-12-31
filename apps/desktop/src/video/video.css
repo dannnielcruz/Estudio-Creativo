@@ -105,6 +105,7 @@
 .clip.audio { background-color: color-mix(in srgb, var(--ws-ui) 55%, #10121a); border-color: color-mix(in srgb, var(--ws-ui) 55%, #000); }
 .clip.audio::before { display: none; }
 .clip.title { background-color: color-mix(in srgb, var(--ws-marca) 70%, #10121a); border-color: color-mix(in srgb, var(--ws-marca) 55%, #000); }
+.clip.adjust { background-color: color-mix(in srgb, var(--ws-revelado, #7a5cc7) 62%, #10121a); border-color: color-mix(in srgb, var(--ws-revelado, #7a5cc7) 55%, #000); background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.12) 0 6px, transparent 6px 12px); }
 .clip.sequence { background-color: color-mix(in srgb, var(--ws-vector, #e8a13a) 60%, #10121a); border-color: color-mix(in srgb, var(--ws-vector, #e8a13a) 55%, #000); }
 .clip.sel { outline: 2px solid var(--text); outline-offset: 1px; z-index: 2; }
 .clip.razor { cursor: crosshair; }

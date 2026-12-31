@@ -1,4 +1,4 @@
-import { clipRemapped, clipSourceTime, clipSpeed, denoiseSteps, type VClip } from "@estudio/document";
+import { clipRemapped, clipSourceTime, clipSpeed, denoiseSteps, type VClip, type VTrack } from "@estudio/document";
 import { buildFxChain, fxChains, type FxChain } from "./audioFx";
 import { mediaBlob } from "./mediaStore";
 
@@ -44,8 +44,8 @@ export async function cleanAudio(make: (channels: number, length: number, rate: 
 export class RemapAudio {
   private decoded = new Map<string, AudioBuffer | null | "pending">();
   private built = new Map<string, { key: string; buf: AudioBuffer | "pending" | null }>();
-  private live = new Map<string, { key: string; src: AudioBufferSourceNode; gain: GainNode; fx: FxChain }>();
-  constructor(private ctx: () => AudioContext | null) {}
+  private live = new Map<string, { key: string; bus: AudioNode; src: AudioBufferSourceNode; gain: GainNode; fx: FxChain }>();
+  constructor(private ctx: () => AudioContext | null, private busFor: (track: VTrack) => AudioNode | null) {}
 
   private async decode(ctx: AudioContext, mediaId: string): Promise<AudioBuffer | null> {
     const have = this.decoded.get(mediaId); if (have && have !== "pending") return have; if (have === "pending") return null;
@@ -76,7 +76,7 @@ export class RemapAudio {
   stopAll() { for (const id of [...this.live.keys()]) this.stop(id); }
 
   /** Un paso de reproducción hacia adelante en `t`: arranca, ajusta o detiene el sonido de los clips remapeados. */
-  sync(t: number, audible: { track: { muted: boolean }; clip: VClip; gain: number }[], rate: number) {
+  sync(t: number, audible: { track: VTrack; clip: VClip; gain: number }[], rate: number) {
     const ctx = this.ctx(); if (!ctx) return;
     const now = new Set<string>();
     for (const a of audible) {
@@ -84,14 +84,15 @@ export class RemapAudio {
       const b = this.prepare(ctx, a.clip); if (!b || b === "pending") continue;
       now.add(a.clip.id);
       let l = this.live.get(a.clip.id); const key = keyOf(a.clip);
-      if (l && l.key !== key) { this.stop(a.clip.id); l = undefined; }
+      const bus = this.busFor(a.track) ?? ctx.destination;
+      if (l && (l.key !== key || l.bus !== bus)) { this.stop(a.clip.id); l = undefined; }
       if (!l) {
         const src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = rate;
         const gain = ctx.createGain(); gain.gain.value = a.gain;
         // mismo ecualizador, compresor y balance que los demás clips
-        const fx = buildFxChain(ctx); fxChains.set(a.clip.id, fx); src.connect(gain).connect(fx.input); fx.output.connect(ctx.destination);
+        const fx = buildFxChain(ctx); fxChains.set(a.clip.id, fx); src.connect(gain).connect(fx.input); fx.output.connect(bus);
         src.start(0, Math.max(0, Math.min(b.duration - 0.001, t - a.clip.start)));
-        l = { key, src, gain, fx }; this.live.set(a.clip.id, l);
+        l = { key, bus, src, gain, fx }; this.live.set(a.clip.id, l);
       }
       l.fx.update(a.clip.audioFx, ctx.currentTime);
       l.gain.gain.setTargetAtTime(a.gain, ctx.currentTime, 0.015);

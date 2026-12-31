@@ -18,6 +18,7 @@ import {
   deleteSelected, toggleMarker, markRange, clearRange, duplicateSelected, importFiles, freezeAtPlayhead, reverseSelected, player, splitAtPlayhead, transport, useVideo, switchCamera } from "./videoStore";
 import "./video.css";
 import { openRecorder } from "./recorder/recordStore";
+import { openScreenRecorder } from "../screenrec/store";
 import { typing } from "../shortcuts/keys";
 import { PanelPin } from "../touch/PanelPin";
 
@@ -89,6 +90,7 @@ export function VideoWorkspace() {
         <button className="btn sm" data-testid="vertical-auto" disabled={!hasClips} onClick={() => void autoVertical()} title="Pasar a vertical 9:16 siguiendo a la persona"><Icon name="phone" size={14} /> Vertical automático</button>
         <button className="btn sm" data-testid="silence-auto" disabled={!hasClips} onClick={() => void openSilences()} title="Buscar y cortar las pausas del clip elegido"><Icon name="scissors" size={14} /> Quitar silencios</button>
         <span className="grow" />
+        <button className="btn sm" data-testid="record-screen" onClick={() => void openScreenRecorder()} title="Grabar la pantalla para un tutorial o una demo"><Icon name="play" size={14} /> Grabar pantalla</button>
         <button className="btn sm" data-testid="record-voice" onClick={openRecorder} title="Grabar tu voz con el micrófono"><Icon name="mic" size={14} /> Grabar voz</button>
         <button className="btn sm" onClick={async () => { const f = await pickFiles("video/*,audio/*,image/*,.mkv,.mov,.m4v", true); if (f.length) await importFiles(f); }}><Icon name="upload" size={14} /> Importar</button>
         <button className="btn sm" disabled={!hasClips} onClick={() => set({ exportOpen: true })} title="Exportar el video (Ctrl/⌘+E)" data-testid="export"><Icon name="download" size={14} /> Exportar</button>

@@ -1,5 +1,7 @@
 # Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v64)
 
+| v60 | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste. |
+
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
 ## Política de versiones
@@ -96,6 +98,7 @@ proyecto.estudio
 | v57    | v58 añade la selección automática de cielo o persona como ajuste local de Revelado (`local[].kind = "mask"`, `subject`, `mask`), opcional. También las tintas exactas de impresión de los documentos CMYK (`print`, ADR 0107).                                                                                                                                                                                                                                                      |
 | v58    | v59 añade `review` (comentarios y visto bueno, ADR 0120) e `info` (cliente, carpeta y etiquetas, ADR 0121), opcionales. Un lector anterior abre el proyecto solo para ver.                                                                                                                                                                                                                                                                                                          |
 | v59    | v60 añade `brand.source` (marca guardada de la que viene el kit) y `title.plate` (placa de color de un título de video), opcionales (ADR 0123 y 0124).                                                                                                                                                                                                                                                                                                                              |
+| v60    | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste.                                                                                                                                                                                                                                                         |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 

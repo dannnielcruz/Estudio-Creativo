@@ -58,7 +58,7 @@ export function unnestClip(v: VideoProject, clipId: string): { video: VideoProje
       const speed = round3(clipSpeed(x) * sp);
       const id = uid("clip"); ids.push(id);
       const { speed: _s, ...rest } = x; void _s;
-      return [{ ...rest, id, start: round3(c.start + (a - from) / sp), duration: round3((b - a) / sp), in: round3(x.kind === "title" ? x.in : x.in + (a - x.start) * clipSpeed(x)), ...(x.kind !== "title" && speed !== 1 ? { speed } : {}) }];
+      return [{ ...rest, id, start: round3(c.start + (a - from) / sp), duration: round3((b - a) / sp), in: round3(x.kind === "title" || x.kind === "adjust" ? x.in : x.in + (a - x.start) * clipSpeed(x)), ...(x.kind !== "title" && x.kind !== "adjust" && speed !== 1 ? { speed } : {}) }];
     });
     if (!clips.length) continue;
     const fits = (t: VTrack) => t.kind === inner.kind && !t.locked && clips.every((x) => !overlaps(t, x.start, clipEnd(x)));

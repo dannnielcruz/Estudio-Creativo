@@ -1,6 +1,7 @@
 import { ReviewPanel } from "./review/ReviewPanel";
 import { ProjectsDialog } from "./projects/ProjectsDialog";
 import { ProjectInfoDialog } from "./projects/ProjectInfoDialog";
+import { ScreenRec } from "./screenrec/ScreenRec";
 import { LibraryDialog } from "./components/LibraryDialog";
 import { DeckTemplateDialog } from "./content/DeckTemplateDialog";
 import { PsdDialog } from "./components/PsdDialog";
@@ -372,6 +373,7 @@ export default function App() {
       <PsdDialog />
       <HistoryDialog />
       <RecordVoice />
+      <ScreenRec />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

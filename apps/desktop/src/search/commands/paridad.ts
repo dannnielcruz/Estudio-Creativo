@@ -1,5 +1,5 @@
 import { pickFiles } from "../../platform";
-import { defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
+import { chainOf, defaultMesh, defaultWarp, setEnvelope, setPathStyle } from "@estudio/document";
 import { useVector } from "../../vectorStore";
 import { definePattern, fillWithPattern } from "../../patterns";
 import { openLevels } from "../../maskOps";
@@ -9,6 +9,7 @@ import { blendSelection, cutSelectedNodes, exportPdfFile, exportEpsFile, importE
 import { freezeAtPlayhead, leaveSequence, nestSelected, reverseSelected, toggleMarker, markRange, clearRange, useVideo } from "../../video/videoStore";
 import { useApp } from "../../store";
 import { addGenerator } from "../../components/GeneratorSection";
+import { linkToNewFrame } from "../../components/FrameControls";
 import { useContent } from "../../content/contentStore";
 import { exportHtml } from "../../uiActions";
 import { groupSelectedLayers, ungroupSelectedLayers } from "../../groupOps";
@@ -19,6 +20,14 @@ const vec = { space: "vector" as const, needsDoc: true, group: "Capa" as const }
 const vid = { space: "video" as const, needsDoc: true, group: "Espacio" as const };
 
 defineCommands(<Command[]>[
+  { id: "texto.enlazar", title: "Texto enlazado: seguir en otro marco", hint: "Lo que no cabe en un cuadro continúa en el siguiente", needsDoc: true, group: "Capa", keywords: "texto enlazado marcos encadenar flujo de texto linked text frames thread columnas indesign continuar pagina cuadro", run: () => {
+    const s = useApp.getState(); const l = s.doc?.layers.find((x) => x.id === s.activeLayerId);
+    if (!l || l.kind !== "text") { s.toast("Selecciona primero un texto en cuadro."); return; }
+    if (!l.boxWidth || l.pathId) { s.toast("Ponlo primero como texto en cuadro."); return; }
+    let id: string | null = null;
+    s.commit("Enlazar marco nuevo", (d) => { const tail = chainOf(d, l.id); const r = linkToNewFrame(d, tail ? tail[tail.length - 1].id : l.id, (f) => ({ x: f.x + f.boxWidth! + 24, y: f.y })); id = r.id; return r.doc; });
+    if (id) useApp.getState().setActive(id);
+  } },
   { id: "contenido.documento", title: "Documento de varias páginas", hint: "Páginas, maestras, estilos de párrafo y tablas", space: "contenido", needsDoc: true, group: "Espacio", keywords: "multipage multipagina paginas maestras master pages estilos de parrafo paragraph styles tablas table folleto revista libro indesign publisher pdf", run: () => { goSpace("contenido"); useContent.getState().set({ view: "crear", tab: "documento" }); } },
   { id: "ui.exportar-html", title: "Exportar página HTML o sitio estático", hint: "HTML y CSS con versiones responsivas", space: "ui", needsDoc: true, group: "Archivo", keywords: "export html css sitio web estatico site responsive breakpoints media queries grid pagina webflow framer", run: () => { goSpace("ui"); void exportHtml(null, "sitio"); } },
   { id: "ui.biblioteca", title: "Bibliotecas compartidas de componentes", hint: "Publicar e importar componentes y estilos entre proyectos", space: "ui", needsDoc: true, group: "Espacio", keywords: "shared library biblioteca componentes estilos publicar importar compartir proyectos design system sistema de diseno", run: () => goSpace("ui") },

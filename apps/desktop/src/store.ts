@@ -4,7 +4,7 @@ import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
 import type { WetKind } from "./draw/wet";
 import {
-  History, syncLivePaint, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
+  History, reflowStories, syncLivePaint, type HistoryAuthor, addAsset, addLayer, createDocument, duplicateLayer, getLayer, moveLayer,
   newAsset, newRasterLayer, removeLayer, renameDocument, updateLayer,
   uid, type Mask, type OpenedProject,
   type Layer, type StudioDocument, type BlendMode,
@@ -12,7 +12,7 @@ import {
 import type { CommandResponse } from "@estudio/commands";
 import { agentRevision, applyAgentRequest } from "./agent/apply";
 import type { WorkspaceId } from "./workspaces";
-import { ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
+import { textContentHeight, ensureAssets, createCanvas, loadImage, makeThumbnail, pinDocument, releaseUnused, setBitmap } from "./render";
 import { materializeSources, paintState } from "./raster";
 import { modesUsed } from "./recentModes";
 import { isRawFile } from "./rawExt";
@@ -278,7 +278,9 @@ export const useApp = create<AppState>((set, get) => {
     const g = gesture; gesture = null;
     const { doc, readOnly } = get();
     if (!g || g.label === null || !doc || !history || readOnly || (!mirrorMode && history.current === doc)) return;
-    if (!mirrorMode) history.push(doc, g.label);
+    const flowed = reflowStories(doc, history.current, textContentHeight);
+    if (flowed !== doc) applyDoc(flowed);
+    if (!mirrorMode) history.push(flowed, g.label);
     syncHist();
     syncHooks.local?.("commit", g.label);
   };
@@ -426,7 +428,9 @@ export const useApp = create<AppState>((set, get) => {
     commit(label, fn) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
-      const next = syncLivePaint(fn(doc));
+      const changed = syncLivePaint(fn(doc));
+      // Los marcos de texto enlazados se vuelven a repartir tras cada cambio.
+      const next = changed === doc ? changed : reflowStories(changed, doc, textContentHeight);
       if (next === doc && (mirrorMode || history.current === doc)) return;
       if (gesture) { gesture.label = label; applyDoc(next); syncHooks.local?.("preview"); return; }
       if (!mirrorMode) history.push(next, label);
@@ -451,7 +455,10 @@ export const useApp = create<AppState>((set, get) => {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
       if (gesture) { gesture.label = label; return; }
-      if (!mirrorMode) history.push(doc, label);
+      // Mientras se escribe o se arrastra no se reparte; al terminar, sí.
+      const flowed = reflowStories(doc, history.current, textContentHeight);
+      if (flowed !== doc) applyDoc(flowed);
+      if (!mirrorMode) history.push(flowed, label);
       syncHist();
       syncHooks.local?.("commit", label);
     },

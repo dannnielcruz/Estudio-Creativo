@@ -42,6 +42,11 @@ export function fitText(text: string, box: { width: number; height: number }, ma
 export function approxBox(l: Layer): Box {
   if (l.kind === "text") {
     const lines = l.text.split("\n");
+    // En cuadro manda el cuadro: el ancho es el suyo y las líneas se ajustan dentro.
+    if (l.boxWidth) {
+      const wrapped = lines.reduce((n, t) => n + Math.max(1, Math.ceil(estimateTextWidth(t, l.fontSize, l.bold) / l.boxWidth!)), 0);
+      return { x: l.x, y: l.y, width: l.boxWidth, height: l.boxHeight ?? wrapped * l.fontSize * (l.lineHeight ?? 1.2) };
+    }
     return { x: l.x, y: l.y, width: Math.max(1, ...lines.map((t) => estimateTextWidth(t, l.fontSize, l.bold))), height: Math.max(1, lines.length) * l.fontSize * 1.2 };
   }
   if (l.kind === "raster") return { x: l.x, y: l.y, width: l.width, height: l.height };

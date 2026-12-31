@@ -102,7 +102,7 @@ De más a menos importante:
 | Generador de paletas (armonías)                                                        | 3    | ✅                                                                                       | A   |        |
 | Documentos de varias páginas con páginas maestras                                      | 3    | ✅ pestaña Documento de Contenido (ADR 0051)                                             | B   | M1     |
 | Estilos de párrafo y de carácter                                                       | 3    | ✅ párrafo vinculados al texto; carácter como estilos guardados que se copian (ADR 0086) | B   | M1     |
-| Texto enlazado entre marcos y flujo de texto                                           | 2    | ❌                                                                                       | C   |        |
+| Texto enlazado entre marcos y flujo de texto                                           | 2    | ✅ marcos enlazados, también entre páginas (ADR 0093)                                    | C   |        |
 | Tablas                                                                                 | 3    | ✅ editor de celdas, encabezado, filas alternas y celdas combinadas                      | B   | M1     |
 | Exportar PDF multipágina, presentaciones                                               | 4    | ✅ PDF multipágina con maestras (presentaciones, no)                                     | B   | M1     |
 | Biblioteca de fotos/ilustraciones/elementos de stock                                   | 3    | ⛔ requiere licencias y servicios de pago; se ofrece IA e importar                       | B   |        |

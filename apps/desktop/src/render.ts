@@ -178,7 +178,16 @@ export function paintSegments(ctx: CanvasRenderingContext2D, segments: RunSegmen
   }
 }
 
-export function textMetrics(l: TextLayer) {
+/** Alto que pide el texto, sin contar el alto fijado del marco (para repartir texto enlazado). */
+export const textContentHeight = (l: TextLayer) => textMetrics({ ...l, boxHeight: undefined }).height;
+
+export interface TextSize { lines: string[]; lh: number; sp: number; widths: number[]; width: number; height: number }
+
+export function textMetrics(l: TextLayer): TextSize {
+  if (l.boxHeight && l.boxWidth && !l.pathId) {
+    const m = textMetrics({ ...l, boxHeight: undefined });
+    return { ...m, height: l.boxHeight };
+  }
   if (isRich(l)) {
     const box = textBox(l);
     const lines = box.rows.map((r) => r.segments.map((s) => s.text).join("")), widths = box.rows.map((r) => r.width);

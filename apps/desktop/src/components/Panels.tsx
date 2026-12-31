@@ -1,3 +1,4 @@
+import { FrameControls } from "./FrameControls";
 import { usePhotoDialog } from "../photoOps";
 import { useLibrary } from "../elementLibrary";
 import { TypographyPanel, applyParagraph, keepCaret, paragraphValue, type Caret, type TextPatch } from "./TypographyPanel";
@@ -322,8 +323,9 @@ export function TextControls({ l }: { l: Extract<Layer, { kind: "text" }> }) {
           onRuns={(runs, live) => { if (!live) useApp.getState().endPreview("Editar texto"); patchLayer(l.id, { runs } as Partial<Layer>, "Estilo de texto", live); }} onRunsEnd={() => useApp.getState().endPreview("Estilo de texto")} />
         <div style={{ display: "contents" }} data-text-style onMouseDown={keepTextFocus}>
         <label className="opt">Tipografía<FontSelect value={shown.fontFamily} onChange={(f) => patch({ fontFamily: f } as Partial<typeof l>, "Tipografía")} testId="text-font" onPreview={(css) => previewTextFont(l.id, css)} /></label>
-        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
+        <div className="row">{!l.pathId && <button className={"chip" + (l.boxWidth ? " on" : "")} aria-pressed={!!l.boxWidth} data-testid="text-box-toggle" title="Texto en cuadro: se ajusta al ancho" onClick={() => patch({ boxWidth: l.boxWidth ? undefined : Math.max(120, Math.round(textMetrics(l).width)), ...(l.boxWidth ? { boxHeight: undefined, nextFrame: undefined } : {}) } as Partial<typeof l>, l.boxWidth ? "Texto libre" : "Texto en cuadro")}>{l.boxWidth ? "Cuadro" : "Libre"}</button>}
           {l.boxWidth ? <label className="opt">Ancho<NumberInput min={24} data-testid="text-box-w" value={Math.round(l.boxWidth)} onValue={(n) => patch({ boxWidth: n } as Partial<typeof l>, "Ancho del cuadro")} /></label> : null}</div>
+        <FrameControls layer={l} />
         <div className="row" {...keepCaret}>
           <button className="chip" data-testid="text-bullets" title="Pone o quita viñetas en las líneas elegidas (o en todas)" onClick={() => typo(toggleList(l, "bullet", caret?.start, caret?.end) as Partial<typeof l>, "Viñetas")}>• Viñetas</button>
           <button className="chip" data-testid="text-numbers" title="Numera las líneas elegidas (o todas)" onClick={() => typo(toggleList(l, "number", caret?.start, caret?.end) as Partial<typeof l>, "Lista numerada")}>1. Números</button>

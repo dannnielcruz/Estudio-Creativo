@@ -115,8 +115,11 @@ export function layersInArtboard(doc: StudioDocument, ab: Pick<Artboard, "x" | "
 /** Copia capas con ids nuevos (conserva los grupos), desplazadas (dx, dy). */
 export function cloneLayers(layers: Layer[], dx = 0, dy = 0): Layer[] {
   const groups = new Map<string, string>();
+  const ids = new Map(layers.map((l) => [l.id, uid("layer")]));
   return layers.map((l) => {
-    const copy = { ...l, id: uid("layer"), x: l.x + dx, y: l.y + dy } as Layer;
+    const copy = { ...l, id: ids.get(l.id)!, x: l.x + dx, y: l.y + dy } as Layer;
+    // El texto enlazado sigue dentro de la copia; un enlace hacia fuera se corta.
+    if (copy.kind === "text" && copy.nextFrame) copy.nextFrame = ids.get(copy.nextFrame);
     if (l.groupId) { if (!groups.has(l.groupId)) groups.set(l.groupId, uid("group")); copy.groupId = groups.get(l.groupId)!; }
     return copy;
   });

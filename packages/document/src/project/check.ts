@@ -276,6 +276,8 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         ...(l.letterSpacing !== undefined ? { letterSpacing: num(l, "letterSpacing", path, 0, -200, 1000) } : {}),
         ...(l.underline === true ? { underline: true } : {}),
         ...(l.boxWidth !== undefined ? { boxWidth: num(l, "boxWidth", path, 100, 1, 100000) } : {}),
+        ...(l.boxHeight !== undefined ? { boxHeight: num(l, "boxHeight", path, 100, 1, 100000) } : {}),
+        ...(typeof l.nextFrame === "string" && l.nextFrame ? { nextFrame: str(l, "nextFrame", path, "", 200) } : {}),
         ...(typeof l.styleId === "string" && l.styleId ? { styleId: str(l, "styleId", path, "", 200) } : {}),
         ...(l.runs === undefined ? {} : { runs: readRuns(l.runs, `${path}.runs`) }),
         ...(sanitizeTextWarp(l.warp) ? { warp: sanitizeTextWarp(l.warp) } : {}),

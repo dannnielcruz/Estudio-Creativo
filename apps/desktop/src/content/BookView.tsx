@@ -1,10 +1,11 @@
+import { linkToNewFrame } from "../components/FrameControls";
 import { StyledTextarea } from "../components/StyledTextarea";
 import { useState } from "react";
 import { NumberInput } from "../components/NumberInput";
 import { mergeAt, mergeCells, splitCell,
   addBookPage, addLayer, addMaster, addParagraphStyle, applyParagraphStyle, bookMasters, bookOf, bookPages, defaultParagraphStyles, detachParagraphStyle, masterOf, moveBookPage,
   newTable, pageNumber, paragraphStylesOf, parseTableText, removeBookPage, removeMaster, removeParagraphStyle, removeTable, setDefaultMaster, setPageMaster, setStartNumber, styleFromLayer,
-  tablesOf, updateLayer, updateParagraphStyle, upsertTable, withMaster, layersInArtboard, type Artboard, type StudioDocument, type TableSpec, type TextLayer, newTextLayer,
+  tablesOf, updateLayer, updateParagraphStyle, upsertTable, withMaster, layersInArtboard, type Artboard, type StudioDocument, type TableSpec, type TextLayer, type Layer, newTextLayer,
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
@@ -148,7 +149,24 @@ function PageSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
 function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
   const commit = useApp((s) => s.commit); const preview = useApp((s) => s.preview); const endPreview = useApp((s) => s.endPreview);
   const styles = paragraphStylesOf(doc);
-  const texts = layersInArtboard(doc, page).filter((l): l is TextLayer => l.kind === "text" && !l.groupId).sort((a, b) => a.y - b.y || a.x - b.x);
+  // Un texto largo sin marco se sale de la página y sigue siendo de ella: cuenta donde empieza.
+  const inside = new Set(layersInArtboard(doc, page).map((l) => l.id));
+  const starts = (l: Layer) => l.x >= page.x && l.x < page.x + page.width && l.y >= page.y && l.y < page.y + page.height;
+  const texts = doc.layers.filter((l): l is TextLayer => l.kind === "text" && !l.groupId && (inside.has(l.id) || starts(l))).sort((a, b) => a.y - b.y || a.x - b.x);
+  const ui = useContent();
+  /** El marco llena la página desde donde está y el resto del texto pasa a la misma posición de la siguiente (se crea si falta). */
+  const flowToNextPage = (l: TextLayer, from: Artboard) => {
+    let pageId = from.id;
+    commit("Seguir en la página siguiente", (d) => {
+      const pages = bookPages(d); const i = pages.findIndex((p) => p.id === from.id);
+      let next = d, target = pages[i + 1];
+      if (!target) { const r = addBookPage(d); next = r.doc; target = r.page; }
+      const framed = { ...next, layers: next.layers.map((x) => (x.id === l.id && x.kind === "text" && !x.boxHeight ? { ...x, boxHeight: Math.max(x.fontSize * 2, from.y + from.height - 48 - x.y) } : x)) };
+      pageId = target.id;
+      return linkToNewFrame(framed, l.id, (f) => ({ x: target!.x + (f.x - from.x), y: target!.y + (f.y - from.y) })).doc;
+    });
+    ui.set({ selectedId: pageId });
+  };
   const addText = () => commit("Nuevo texto", (d) => {
     const st = styles.find((s) => /cuerpo/i.test(s.name)) ?? styles[0];
     const layer = newTextLayer({ x: page.x + 48, y: page.y + 96, text: "Escribe aquí tu texto", boxWidth: page.width - 96, name: "Texto" });
@@ -166,6 +184,7 @@ function TextSection({ doc, page }: { doc: StudioDocument; page: Artboard }) {
               <option value="">Sin estilo</option>{styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <button className="btn sm" title="Guardar este aspecto como estilo" onClick={() => commit("Crear estilo", (d) => styleFromLayer(d, l.id, `Estilo ${styles.length + 1}`).doc)}>Crear estilo</button>
+            {l.boxWidth && !l.nextFrame ? <button className="btn sm" data-testid="book-flow-page" title="El texto que no quepa sigue en la página siguiente" onClick={() => flowToNextPage(l, page)}>Seguir en la página siguiente</button> : null}
           </div>
         </div>
       ))}

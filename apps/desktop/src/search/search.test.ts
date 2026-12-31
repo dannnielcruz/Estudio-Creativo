@@ -70,6 +70,7 @@ describe("buscador inteligente", () => {
     ["deformar en bandera con envoltura", "vector.envoltura"],
     ["gradient mesh", "vector.malla-degradado"],
     ["marioneta", "imagen.marioneta"],
+    ["texto enlazado", "texto.enlazar"],
     ["puppet warp", "imagen.marioneta"],
     ["abrir un archivo postscript", "vector.importar-eps"],
     ["medir distancia y angulo", "herramienta.foto.ruler"],

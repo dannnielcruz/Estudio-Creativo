@@ -91,3 +91,4 @@ export * from "./multicam";
 export * from "./typography";
 export * from "./hyphenate";
 export * from "./puppet";
+export * from "./textflow";

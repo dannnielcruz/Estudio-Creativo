@@ -123,6 +123,10 @@ export interface TextLayer extends LayerBase, Typography {
   underline?: boolean;
   /** Texto en cuadro: ancho en px al que se ajustan las líneas. Ausente = texto libre (sin cuadro). */
   boxWidth?: number;
+  /** Alto del marco: el texto que no quepa pasa al siguiente marco enlazado. */
+  boxHeight?: number;
+  /** Id del siguiente marco de la misma historia (texto enlazado, ADR 0093). */
+  nextFrame?: string;
   /** Giro libre en grados, alrededor del centro del texto. */
   rotation?: number;
   /** Capa de trazado (`PathLayer`) sobre la que corre el texto. */

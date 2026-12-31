@@ -11,6 +11,26 @@ const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const sdk = createRequire(path("../tools/copia/package.json"));
 const load = (id: string) => import(pathToFileURL(sdk.resolve(id)).href);
 
+/** WAV mono de 16 bits: tramos de `seconds` con tono (1) o silencio (0). */
+function tone(parts: number[], seconds: number): Buffer {
+  const rate = 8000,
+    n = parts.length * seconds * rate,
+    out = Buffer.alloc(44 + n * 2);
+  out.write("RIFF", 0);
+  out.writeUInt32LE(36 + n * 2, 4);
+  out.write("WAVEfmt ", 8);
+  [16, 1, 1].forEach((v, i) => (i ? out.writeUInt16LE(v, 18 + i * 2) : out.writeUInt32LE(v, 16)));
+  out.writeUInt32LE(rate, 24);
+  out.writeUInt32LE(rate * 2, 28);
+  out.writeUInt16LE(2, 32);
+  out.writeUInt16LE(16, 34);
+  out.write("data", 36);
+  out.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++)
+    if (parts[Math.floor(i / (seconds * rate))]) out.writeInt16LE(Math.round(Math.sin(i / 3) * 12000), 44 + i * 2);
+  return out;
+}
+
 test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ page }, info) => {
   test.skip(process.platform !== "linux", "El paquete de copia es para Linux.");
   test.setTimeout(240_000);
@@ -115,12 +135,91 @@ test("sacar una copia, proponer desde el paquete y aplicar en la app", async ({ 
   expect(again.json.projectId).not.toBe(summary.json.projectId);
   expect(readFileSync(join(folder, "copia.estudio")).equals(original)).toBe(true);
 
+  // Funciones de la app sobre la copia (ADR 0112): píxeles, geometría, importar y exportar.
+  const run = async (action: string, params: Record<string, unknown> = {}) => {
+    const result = await call("project_run", { action, params });
+    expect(result.json.error, `${action}: ${result.json.error}`).toBeUndefined();
+    return result.json;
+  };
+  const catalog = (await call("project_run")).json.actions.map((x: any) => x.action);
+  expect(catalog).toEqual(expect.arrayContaining(["imagen.filtro", "seleccion.crear", "archivo.importar", "video.vertical-auto"]));
+  expect((await call("project_run", { action: "archivo.listar" })).json.files).toContain("copia.png");
+  expect((await call("project_run", { action: "archivo.importar", params: { file: "../copia.png" } })).error).toBe(true);
+  await run("proyecto.nuevo", { name: "Del agente", width: 200, height: 120, background: "#ffffff" });
+  await run("archivo.importar", { file: "copia.png" });
+  const kinds = (await call("project_summary")).json.layers;
+  const image = kinds.at(-1).id;
+  const changes: [string, Record<string, unknown>][] = [
+    ["imagen.filtro", { layerId: image, filter: "invert" }],
+    ["seleccion.crear", { shape: "rect", x: 5, y: 5, width: 60, height: 40 }],
+    ["imagen.capa", { layerId: image, op: "fill", color: "#00ff00" }],
+    ["seleccion.crear", { shape: "none" }],
+    [
+      "imagen.pintar",
+      {
+        layerId: image,
+        strokes: [
+          {
+            points: [
+              { x: 10, y: 80 },
+              { x: 150, y: 80 },
+            ],
+            size: 12,
+            color: "#0000ff",
+          },
+        ],
+      },
+    ],
+    [
+      "imagen.retocar",
+      {
+        layerId: image,
+        tool: "blur",
+        points: [
+          { x: 40, y: 40 },
+          { x: 80, y: 40 },
+        ],
+        size: 30,
+      },
+    ],
+    ["imagen.degradado", { layerId: image, from: { x: 0, y: 0 }, to: { x: 100, y: 0 }, color: "#000000", color2: "#ff0000" }],
+    ["imagen.tamano", { op: "canvas", width: 240, height: 140 }],
+    ["imagen.vectorizar", { layerId: image }],
+  ];
+  for (const [action, params] of changes) await run(action, params);
+  const sky = await run("revelado.seleccionar", { layerId: image, subject: "sky" });
+  expect(sky.messages.join(" ")).not.toContain("No se pudo detectar");
+  console.log("cielo:", JSON.stringify(sky));
+  const formats: string[] = [];
+  for (const format of ["pdf", "svg"]) formats.push((await call("project_export", { format, name: "salida" })).json.file);
+  expect(formats).toEqual(["salida.pdf", "salida.svg"]);
+  expect((await call("project_propose", { name: "no" })).error).toBe(true);
+  const own = (await call("project_save")).json.file;
+  expect((await call("project_open", { file: own })).json.width).toBe(240);
+  expect(readFileSync(join(folder, "copia.estudio")).equals(original)).toBe(true);
+
+  // Video y modelos locales: corren también sin ventana.
+  writeFileSync(join(folder, "voz.wav"), tone([1, 0, 1], 2));
+  await run("proyecto.nuevo", { name: "Video", width: 320, height: 180 });
+  await run("archivo.importar", { file: "voz.wav", space: "video" });
+  const clips = async () => (await call("project_summary", { path: ["timeline", "tracks"] })).json.value.flatMap((t: any) => t.clips);
+  const [voice] = await clips();
+  await run("video.quitar-silencios", { clipId: voice.id });
+  expect((await clips()).length).toBe(2);
+  await run("archivo.importar", { file: "copia.png", space: "video" });
+  await run("video.vertical-auto");
+  const person = await call("project_run", { action: "video.recortar-persona", params: {} });
+  // La imagen de la prueba no tiene a nadie: basta con que el modelo cargue y lo diga.
+  expect(person.json.error).toContain("No encontré a ninguna persona");
+  const movie = (await call("project_export", { format: "video", name: "montaje" })).json;
+  expect(movie.file).toMatch(/^montaje\.(mp4|webm)$/);
+
   await client.close();
   expect(
     readdirSync(folder)
       .filter((f) => f !== ".firma")
       .sort(),
-  ).toEqual(["copia.estudio", "sky.estudio-propuesta", ...saved, ...exported].sort());
+  ).toEqual(["copia.estudio", "sky.estudio-propuesta", ...saved, ...exported, ...formats, own, "voz.wav", movie.file].sort());
 
   // La persona: confía en la clave, abre la propuesta y la aplica a su proyecto.
   await dialog.getByLabel("Nombre del firmante").fill("Sky");

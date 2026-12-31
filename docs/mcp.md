@@ -19,15 +19,16 @@ pruebas.
 - Si la función tiene comando en el buscador, pon su id en la lista `datos` de
   `apps/desktop/src/search/agentes-cobertura.test.ts`.
 
-**2. La app tiene que calcular el resultado** (geometría, análisis). Hace falta un comando propio y puro:
+**2. La app tiene que calcular el resultado** (píxeles, geometría, análisis, modelos locales, archivos). Regístrala
+en `apps/desktop/src/agent/actions.ts`: nombre, qué hace, parámetros validados y la llamada a la misma función que usa
+la interfaz. El agente la ejecuta con `project_run`, en la app en vivo y en la copia de Sky (ADR 0112). Luego pon su id
+en la lista `funcion` de `apps/desktop/src/search/agentes-cobertura.test.ts`.
 
-- `packages/commands/src/schema.ts` (forma) y `execute.ts` (qué hace); luego `pnpm --filter @estudio/commands schema`.
-- Cómo se cuenta en la pantalla de revisión: `apps/desktop/src/agent/proposals.ts`.
-- Su descripción para el agente: `tools/copia/src/server.mjs` y `apps/estudio-mcp/src/main.rs`.
-- La lista de comandos de `packages/commands/src/proposal.test.ts`, y una lista `comando` en la prueba de cobertura.
+- La función no puede abrir diálogos ni selectores de archivo: recibe todo en `params` (o el archivo ya leído).
+- Sus avisos (`toast`) le llegan al agente; un aviso de error sin cambios se devuelve como fallo.
+- Si de verdad es un dato calculado que debe poder ir en una propuesta, hazlo comando puro en `packages/commands`.
 
-Los comandos hoy son síncronos y no pintan píxeles. Si tu función necesita lienzo, IA local o crear un archivo de
-medios, declárala en `pixeles`, `calculo` o `archivos` y avisa al hilo de agentes para hacer esa vía.
+Lo que aún no tiene función está en las listas `pixeles`, `calculo` y `archivos` de esa prueba.
 
 **3. No es para agentes.** Ponla en la lista que diga por qué (`interfaz`, `ia`, `fueraDelProyecto`…). Publicar,
 enviar, gastar y cambiar cuentas no se ofrecen nunca sin que la persona lo pida expresamente.

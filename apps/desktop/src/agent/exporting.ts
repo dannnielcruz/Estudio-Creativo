@@ -1,13 +1,33 @@
 /** Exportación pedida por un agente: la misma imagen que sacaría «Exportar como PNG/JPG». Rust escribe el archivo. */
-import { bytesToBase64, type StudioDocument } from "@estudio/document";
+import { bytesToBase64, exportSvg, type StudioDocument } from "@estudio/document";
 import { proofCanvas } from "../colorMode";
 import { withDensity } from "../density";
 import { missingFonts } from "../projectFonts";
-import { exportBitmap, exportBlob } from "../render";
+import { ensureAssets, exportBitmap, exportBlob, measureRun, rasterText } from "../render";
+import { pdfOf } from "../vectorActions";
 
-const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_BYTES = 200 * 1024 * 1024;
 
-export async function renderExport(doc: StudioDocument, format: "png" | "jpg") {
+export type ExportFormat = "png" | "jpg" | "pdf" | "svg" | "video";
+export const exportFormat = (v: unknown): ExportFormat => (v === "jpg" || v === "pdf" || v === "svg" || v === "video" ? v : "png");
+
+const reply = async (doc: StudioDocument, blob: Blob, extension: string) => {
+  if (blob.size > MAX_BYTES) throw new Error("La exportación pasa de 200 MB.");
+  return { data: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), extension, width: doc.width, height: doc.height, name: doc.name, missingFonts: missingFonts(doc) };
+};
+
+export async function renderExport(doc: StudioDocument, format: ExportFormat) {
+  if (format === "pdf") return reply(doc, new Blob([(await pdfOf(doc)).bytes as BlobPart], { type: "application/pdf" }), "pdf");
+  if (format === "svg") {
+    await ensureAssets(doc);
+    const svg = exportSvg(doc, { measure: measureRun, rasterText: (l) => rasterText(doc, l) });
+    return reply(doc, new Blob([svg], { type: "image/svg+xml" }), "svg");
+  }
+  if (format === "video") {
+    const { exportVideo } = await import("../video/export");
+    const out = await exportVideo(doc, { height: Math.min(doc.height, 1080), quality: "alta" });
+    return reply(doc, out.blob, out.ext);
+  }
   const type = format === "png" ? "image/png" : "image/jpeg";
   let blob: Blob;
   if (doc.colorMode === "cmyk") {
@@ -22,7 +42,5 @@ export async function renderExport(doc: StudioDocument, format: "png" | "jpg") {
     }
     blob = await new Promise<Blob>((done, fail) => flat.toBlob((b) => (b ? done(b) : fail(new Error("No se pudo exportar."))), type, 0.92));
   } else blob = await exportBlob(doc, type);
-  blob = await withDensity(blob, doc.setup?.dpi);
-  if (blob.size > MAX_BYTES) throw new Error("La imagen pasa de 50 MB.");
-  return { data: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), width: doc.width, height: doc.height, name: doc.name, missingFonts: missingFonts(doc) };
+  return reply(doc, await withDensity(blob, doc.setup?.dpi), format);
 }

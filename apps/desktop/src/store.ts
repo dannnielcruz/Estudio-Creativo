@@ -133,6 +133,8 @@ interface AppState {
    * (arrastrar o escribir un valor).
    */
   beginGesture(): () => void;
+  /** Lo que hace una función de la app a petición de un agente queda como un solo paso, con su nombre. */
+  asAgent(author: HistoryAuthor, label: string, fn: () => Promise<void>): Promise<void>;
   undo(): void; redo(): void; jumpHistory(i: number): void;
   remote: {
     apply(doc: StudioDocument, label: string | null, hist?: { labels: string[]; index: number }): void;
@@ -175,7 +177,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let history: History<StudioDocument> | null = null;
 /** Agrupación abierta por `beginGesture`: cuántos la usan y la etiqueta del último cambio. */
-let gesture: { depth: number; label: string | null } | null = null;
+let gesture: { depth: number; label: string | null; agent?: { author: HistoryAuthor; label: string } } | null = null;
 /** Ventana espejo de un proyecto compartido (ADR 0056): no guarda ni lleva el historial; lo pide al anfitrión. */
 let mirrorMode = false;
 /** Puente con la sincronía entre ventanas (multiwin/session.ts). */
@@ -285,7 +287,7 @@ export const useApp = create<AppState>((set, get) => {
     if (!g || g.label === null || !doc || !history || readOnly || (!mirrorMode && history.current === doc)) return;
     const flowed = reflowStories(doc, history.current, textContentHeight);
     if (flowed !== doc) applyDoc(flowed);
-    if (!mirrorMode) history.push(flowed, g.label);
+    if (!mirrorMode) history.push(flowed, g.agent?.label ?? g.label, g.agent?.author);
     syncHist();
     syncHooks.local?.("commit", g.label);
   };
@@ -455,6 +457,12 @@ export const useApp = create<AppState>((set, get) => {
         open = false;
         if (gesture === g && --g.depth === 0) flushGesture();
       };
+    },
+    async asAgent(author, label, fn) {
+      flushGesture();
+      const end = get().beginGesture();
+      gesture!.agent = { author, label };
+      try { await fn(); } finally { end(); }
     },
     endPreview(label) {
       const { doc, readOnly } = get();

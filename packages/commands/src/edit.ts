@@ -32,6 +32,7 @@ export const WRITABLE_SECTIONS = [
   "symbols",
   "colorMode",
   "setup",
+  "print",
 ] as const satisfies readonly (keyof StudioDocument)[];
 
 /** Lo que no se escribe por esta vía, con su motivo. */

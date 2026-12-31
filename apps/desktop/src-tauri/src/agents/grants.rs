@@ -44,6 +44,8 @@ pub struct Grant {
     /// Carpeta elegida por la persona; solo en un permiso de exportar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub export_dir: Option<String>,
+    #[serde(default)]
+    pub import_dir: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -115,6 +117,7 @@ impl Grants {
             expires_at: now + seconds.min(level.max_seconds()),
             paused: false,
             export_dir: None,
+            import_dir: None,
         });
         self.save()?;
         Ok(secret)
@@ -124,6 +127,22 @@ impl Grants {
     pub fn set_export_dir(&mut self, agent_id: &str, folder: String) -> io::Result<()> {
         for g in self.list.iter_mut().filter(|g| g.agent_id == agent_id && g.level == Level::Export) {
             g.export_dir = Some(folder.clone());
+        }
+        self.save()
+    }
+
+    /// De dónde puede traer archivos a su copia. Exige poder editarla.
+    pub fn set_import_dir(&mut self, agent_id: &str, folder: String) -> io::Result<()> {
+        for g in self.list.iter_mut().filter(|g| g.agent_id == agent_id && g.level != Level::Read) {
+            g.import_dir = Some(folder.clone());
+        }
+        self.save()
+    }
+
+    /// El agente creó un proyecto y la app lo abrió: su permiso pasa a ese, con la misma caducidad y carpetas.
+    pub fn rebind(&mut self, agent_id: &str, project: ProjectRef) -> io::Result<()> {
+        for g in self.list.iter_mut().filter(|g| g.agent_id == agent_id) {
+            g.project = project.clone();
         }
         self.save()
     }

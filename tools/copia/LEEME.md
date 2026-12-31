@@ -41,12 +41,15 @@ Si uno está bloqueado, sigue la versión anterior y se dice cuál falta (en `es
 1. `project_open` abre un `.estudio` de la carpeta. Lo que hagas vive en una copia en memoria.
 2. `project_summary` (con `path`, una parte concreta) y `project_preview` para mirar.
 3. `project_apply` cambia tu copia: añadir, modificar y borrar contenido.
-4. `project_save` la guarda como `.estudio` nuevo y `project_export` saca un PNG o JPG nuevo.
-5. Opcional: `project_propose` firma los cambios para que la persona los aplique a su original (`project_signing_key`).
+4. `project_run` ejecuta funciones de la app: seleccionar, filtros, pintar, retocar, deformar, vectores, video
+   automático, cielo y persona, importar archivos de la carpeta y crear proyectos. Sin `action` devuelve el catálogo.
+5. `project_save` la guarda como `.estudio` nuevo y `project_export` saca PNG, JPG, PDF, SVG o video nuevos.
+6. Opcional: `project_propose` firma los cambios hechos con `project_apply` para que la persona los aplique a su
+   original (`project_signing_key`). Si usaste `project_run`, entrega la copia guardada.
 
 Si tu cliente fija las herramientas permitidas por nombre, aprueba las nuevas (`project_apply`, `project_save`,
-`project_export`) una vez. Solo lee y escribe dentro de `--folder`, no abre puertos y el navegador interno no tiene
-salida a la red.
+`project_export`, `project_run`) una vez; las funciones nuevas llegan dentro de `project_run`. Solo lee y escribe
+dentro de `--folder`, no abre puertos y el navegador interno no tiene salida a la red.
 
 ## Confiar en la firma
 
@@ -63,6 +66,5 @@ Si los permisos quedan más abiertos, o hay un enlace simbólico, no se usa.
 
 ## Lo que no hace
 
-Subtítulos automáticos, voz, IA de imagen, nube y publicación: se hacen en la app. Tampoco pinta píxeles ni añade
-imágenes o medios nuevos, y no exporta video ni PDF. La vista previa y la exportación se parecen a las de la app, sin
-garantizar píxeles iguales.
+Subtítulos automáticos, voz, IA externa o de pago, nube y publicación: se hacen en la app. Todavía no exporta PSD. La
+vista previa y las exportaciones se parecen a las de la app, sin garantizar píxeles iguales.

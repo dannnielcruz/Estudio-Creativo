@@ -8,7 +8,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const MAX_BYTES: usize = 50 * 1024 * 1024;
+pub const MAX_BYTES: usize = 200 * 1024 * 1024;
+pub const MAX_IMPORT: u64 = 100 * 1024 * 1024;
 
 /// Solo el nombre: sin separadores, sin puntos al principio y sin caracteres que Windows rechaza.
 pub fn file_stem(requested: &str) -> String {
@@ -26,14 +27,58 @@ pub fn file_stem(requested: &str) -> String {
 /// Los bytes tienen que ser de verdad del formato pedido: la carpeta no es para escribir cualquier cosa.
 pub fn decode(data: &str, extension: &str) -> Result<Vec<u8>, &'static str> {
     if data.len() / 4 * 3 > MAX_BYTES {
-        return Err("La imagen pasa de 50 MB.");
+        return Err("La exportación pasa de 200 MB.");
     }
     let bytes = STANDARD.decode(data).map_err(|_| "La app devolvió una imagen ilegible.")?;
-    let magic: &[u8] = if extension == "png" { b"\x89PNG" } else { b"\xff\xd8\xff" };
-    if !bytes.starts_with(magic) {
+    let valid = match extension {
+        "png" => bytes.starts_with(b"\x89PNG"),
+        "jpg" => bytes.starts_with(b"\xff\xd8\xff"),
+        "pdf" => bytes.starts_with(b"%PDF-"),
+        "svg" => bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml"),
+        "mp4" => bytes.get(4..8) == Some(b"ftyp"),
+        "webm" => bytes.starts_with(b"\x1a\x45\xdf\xa3"),
+        _ => false,
+    };
+    if !valid {
         return Err("La app devolvió una imagen ilegible.");
     }
     Ok(bytes)
+}
+
+/// Lee un archivo de la carpeta de importación: solo un nombre suelto, que no salga de ella por un enlace.
+pub fn read_import(folder: &Path, name: &str) -> Result<Vec<u8>, &'static str> {
+    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', ':']) {
+        return Err("Da el nombre de un archivo de la carpeta, sin ruta.");
+    }
+    let missing = "Ese archivo no está en la carpeta autorizada.";
+    let root = fs::canonicalize(folder).map_err(|_| missing)?;
+    let real = fs::canonicalize(root.join(name)).map_err(|_| missing)?;
+    if real.parent() != Some(root.as_path()) {
+        return Err(missing);
+    }
+    let info = fs::metadata(&real).map_err(|_| missing)?;
+    if !info.is_file() {
+        return Err(missing);
+    }
+    if info.len() > MAX_IMPORT {
+        return Err("El archivo pasa de 100 MB.");
+    }
+    fs::read(&real).map_err(|_| "No se pudo leer el archivo.")
+}
+
+/// Los archivos que hay para importar (solo nombres).
+pub fn list_imports(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| !n.starts_with('.'))
+        .collect();
+    names.sort();
+    names.truncate(500);
+    names
 }
 
 /// Archivo a medio escribir: si no se llega a publicar, desaparece.
@@ -93,6 +138,16 @@ mod tests {
         }
         drop(Partial::write(&folder, &bytes).unwrap());
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+        assert_eq!(list_imports(&folder), ["a (2).png", "a.png"]);
+        assert_eq!(read_import(&folder, "a.png").unwrap(), bytes);
+        for bad in ["../a.png", "/etc/passwd", "..", "no.png"] {
+            assert!(read_import(&folder, bad).is_err(), "{bad}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("/etc/hostname", folder.join("fuera.txt")).unwrap();
+            assert!(read_import(&folder, "fuera.txt").is_err());
+        }
         fs::remove_dir_all(folder).unwrap();
     }
 }

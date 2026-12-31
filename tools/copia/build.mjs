@@ -140,6 +140,14 @@ function notices() {
   );
   for (const p of cargo.packages)
     if (p.name !== "estudio-mcp") entries.set(`${p.name} (Rust)`, { license: p.license ?? "", text: texts(dirname(p.manifest_path)) });
+  const model = (name, license, ...files) => entries.set(name, { license, text: files.map((f) => readFileSync(f, "utf8").trim()) });
+  model(
+    "Modelo PP-MobileSeg (cielo y personas)",
+    "Apache-2.0",
+    "apps/desktop/public/models/README.md",
+    "apps/desktop/public/models/LICENSE-pp-mobileseg.txt",
+  );
+  model("Modelos de MediaPipe (personas en video)", "Apache-2.0", "apps/desktop/src/segment/models/LICENCIAS.md");
   return (
     "Software de terceros incluido en este paquete.\n" +
     [...entries]

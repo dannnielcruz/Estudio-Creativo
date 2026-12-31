@@ -106,6 +106,31 @@ test("dar permiso a un agente: trabaja en una copia y el original no cambia; pau
   await page.waitForTimeout(1500);
   expect(await stored(original.id)).toBe(before);
 
+  // Funciones de la app (ADR 0112): importar lo que Rust leyó, un filtro como un paso del agente y un proyecto nuevo.
+  const run = async (id: number, params: Record<string, unknown>) => {
+    const count = (await agents(page)).replies.length;
+    await page.evaluate((request) => (window as any).__agentRequest(request), {
+      id,
+      method: "project.run",
+      params: { agent: { id: "a1", name: "Sky" }, ...params },
+      projectId: (await agents(page)).project,
+    });
+    await expect.poll(async () => (await agents(page)).replies.length).toBe(count + 1);
+    const reply = (await agents(page)).replies.at(-1);
+    expect(reply, JSON.stringify(reply.value)).toMatchObject({ id, ok: true });
+    return reply.value;
+  };
+  await run(20, { action: "archivo.importar", params: { file: "foto.png" }, fileName: "foto.png", fileData: exported.value.data });
+  const image = await page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.at(-1).id);
+  expect(await run(21, { action: "imagen.filtro", params: { layerId: image, filter: "invert" } })).toMatchObject({ changed: true });
+  expect(await page.evaluate(() => (window as any).__studio.useApp.getState().histLabels.at(-1))).toBe(
+    "Aplica un filtro a una capa de imagen",
+  );
+  const made = await run(22, { action: "proyecto.nuevo", params: { name: "Del agente" } });
+  await expect.poll(async () => (await agents(page)).project).toBe(made.newProjectId);
+  await page.evaluate(() => (window as any).__studio.useApp.getState().flush());
+  expect(await stored(original.id)).toBe(before);
+
   await dialog.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByTestId("agents-indicator")).toHaveAttribute("data-sharing", "true");
   await page.getByTestId("agents-indicator").click();
@@ -124,8 +149,8 @@ test("dar permiso a un agente: trabaja en una copia y el original no cambia; pau
     (id) => (window as any).__agentRequest({ id: 12, method: "project.edit", params: { commands: [] }, projectId: id }),
     original.id,
   );
-  await expect.poll(async () => (await agents(page)).replies.length).toBe(6);
-  expect((await agents(page)).replies[5]).toMatchObject({ id: 12, ok: false, value: "Los agentes solo trabajan sobre su copia." });
+  await expect.poll(async () => (await agents(page)).replies.length).toBe(9);
+  expect((await agents(page)).replies[8]).toMatchObject({ id: 12, ok: false, value: "Los agentes solo trabajan sobre su copia." });
   expect(await page.evaluate(() => (window as any).__studio.useApp.getState().doc.layers.length)).toBe(original.layers);
   expect(errors).toEqual([]);
 });

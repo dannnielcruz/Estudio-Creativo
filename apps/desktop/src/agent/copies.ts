@@ -32,9 +32,14 @@ export const unlinked = (doc: StudioDocument): StudioDocument => ({
 const two = (n: number) => String(n).padStart(2, "0");
 
 /** La copia sobre la que trabajará `agent`, con un nombre que se reconoce entre los recientes. */
+/** También cuenta como copia un proyecto que el propio agente creó: no hay original que proteger. */
+export function rememberAgentProject(id: string): void {
+  localStorage.setItem(KEY, JSON.stringify([...list(), id].slice(-REMEMBERED)));
+}
+
 export function agentCopy(doc: StudioDocument, agent: string, now = new Date()): StudioDocument {
   const when = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`;
   const copy = { ...unlinked(doc), id: uid("doc"), name: `${doc.name.slice(0, 400)} — copia de ${agent} ${when}`, createdAt: now.getTime(), updatedAt: now.getTime() };
-  localStorage.setItem(KEY, JSON.stringify([...list(), copy.id].slice(-REMEMBERED)));
+  rememberAgentProject(copy.id);
   return copy;
 }

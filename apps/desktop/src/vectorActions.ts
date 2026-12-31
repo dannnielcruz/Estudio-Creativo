@@ -338,14 +338,20 @@ export async function rasterizeLayer(doc: StudioDocument, l: Layer) {
 }
 
 /** Exporta una mesa (o todo el lienzo) como PDF vectorial. */
+/** El PDF del documento (o de una mesa), con texto y vectores reales. */
+export async function pdfOf(doc: StudioDocument, artboardId?: string) {
+  await ensureAssets(doc);
+  const cmyk = doc.colorMode === "cmyk" ? await cmykVector(doc, undefined, !artboardId) : undefined;
+  return encodePdfVector(doc, { artboardId, cmyk, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
+}
+
 export async function exportPdfFile(artboardId?: string) {
   const app = useApp.getState();
   if (!app.doc) return;
   try {
-    const doc = app.doc; await ensureAssets(doc);
+    const doc = app.doc;
     const ab = artboardId ? doc.artboards.find((a) => a.id === artboardId) : undefined;
-    const cmyk = doc.colorMode === "cmyk" ? await cmykVector(doc, undefined, !ab) : undefined;
-    const r = await encodePdfVector(doc, { artboardId, cmyk, deflate, title: doc.name, rasterize: (l) => rasterizeLayer(doc, l), fontFor: fontForLayer, textLayout: pdfTextLayout });
+    const r = await pdfOf(doc, ab?.id);
     const name = ab && doc.artboards.length > 1 ? `${doc.name} - ${ab.name}` : doc.name;
     if (await saveFile({ blob: new Blob([r.bytes as BlobPart], { type: "application/pdf" }), defaultName: `${name}.pdf`, filterName: "PDF", extensions: ["pdf"] }))
       app.toast(`PDF exportado: ${r.vectorLayers} capas vectoriales${r.textLayers ? `, ${r.textLayers} de texto real` : ""}${r.rasterLayers ? ` y ${r.rasterLayers} como imagen (fotos, efectos o texto sin tipografía incrustable)` : ""}.${r.notes.length ? " " + r.notes[0] : ""}`);

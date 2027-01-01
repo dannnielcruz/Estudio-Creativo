@@ -126,29 +126,40 @@ jobs:
           tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
           releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
-            Novedades de esta versión:
+            Novedades de esta versión (desde la 0.1.11):
 
             Trabajo en equipo y con clientes
             - Comentarios y visto bueno dentro del proyecto.
             - Proyectos por cliente, con carpetas, etiquetas y búsqueda.
-            - Varias marcas guardadas para reutilizarlas en cualquier proyecto.
+            - Varias marcas guardadas, manual de marca y presentaciones, con salida en PDF.
             - Plantillas de video y de presentación, y elementos listos para usar.
+            - Publicar en redes desde la tablet (cada envío te pide confirmación).
 
             Video
+            - Graba tu voz o la pantalla (en Mac también el sonido del equipo, desde macOS 13).
             - Mezclador de audio por pista y capas de ajuste que cubren varios clips.
-            - Grabar la pantalla con micrófono (en Mac también el sonido del equipo, desde macOS 13).
+            - Quitar silencios, vertical automático a 9:16 y rotoscopía de personas (automática o a mano).
 
             Foto y Revelado
+            - Selección del cielo o la persona de un toque y preajustes de Lightroom (.xmp).
             - Exportar en lote con marca de agua y datos de cámara.
             - HDR, panoramas y fotos RAW en 16 bits.
+            - Exportar a PSD. Deformación de marioneta y texto con malla libre.
 
             Diseño y animación
-            - Importar archivos de Figma.
+            - Importar archivos de Figma y exportar a React y a Rive.
+            - CMYK para imprenta: tintas exactas, tintas planas, sangrado y marcas de corte.
             - Trazos de ancho variable en Vector; con el S Pen siguen la presión.
-            - Exportar a React desde UI / Web.
-            - Animar personajes con huesos e importar animaciones Lottie.
+            - Animar personajes con huesos, importar animaciones Lottie y estados interactivos.
+            - Pizarra sin bordes y texto enlazado entre cuadros y páginas.
 
-            Límites: de Figma, las figuras vectoriales llegan como imagen; las capas dobladas con huesos salen quietas en Lottie y Rive; las presentaciones no tienen transiciones ni notas; los agentes no publican, no envían, no inician grabaciones ni usan tu llave de Figma.
+            En toda la app
+            - Historial de versiones para volver a como estaba un proyecto antes.
+            - Tamaño de la interfaz (90 a 130 %) y alto contraste.
+            - Los agentes pueden usar las funciones de la app, siempre sobre una copia del proyecto.
+            - La selección y la rotoscopía automáticas corren en tu equipo: no suben fotos ni videos.
+
+            Límites: la rotoscopía y el vertical automáticos solo siguen personas; el CMYK y el PSD no se han probado en una imprenta ni en Photoshop; de Figma, las figuras vectoriales llegan como imagen; las capas dobladas con huesos salen quietas en Lottie y Rive; las presentaciones no tienen transiciones ni notas; el historial no pasa a otro equipo; los agentes no publican, no envían, no inician grabaciones ni usan tu llave de Figma.
 
             Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
             En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).

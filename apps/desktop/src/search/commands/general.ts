@@ -3,6 +3,8 @@ import { useBatch } from "../../components/BatchDialog";
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
 import { useApp } from "../../store";
+import { useAppearance } from "../../appearanceStore";
+import { UI_SCALES, scaleLabel } from "../../uiScale";
 import { usePrefs } from "../../prefsStore";
 import { WORKSPACES, type WorkspaceId } from "../../workspaces";
 import { PRESET_GROUPS } from "@estudio/document";
@@ -21,6 +23,9 @@ import { agentsSupported } from "../../agent/access";
 import { useAgentsDialog } from "../../components/AgentsDialog";
 import { useProposalDialog } from "../../components/ProposalDialog";
 import { useNewProject } from "../../components/newProject/store";
+import { usePsdExport } from "../../components/PsdDialog";
+import { openRecorder } from "../../video/recorder/recordStore";
+import { useVersions } from "../../versions/HistoryDialog";
 
 const app = () => useApp.getState();
 
@@ -46,6 +51,11 @@ export function goSpace(id: WorkspaceId) {
 }
 
 defineCommands([
+  ...UI_SCALES.map<Command>((v) => ({
+    id: `interfaz.tamano-${Math.round(v * 100)}`, title: `Tamaño de la interfaz: ${scaleLabel(v)}`, hint: "Toda la app más chica o más grande; también en Apariencia", group: "Vista", icon: "palette",
+    keywords: "tamano interfaz escala agrandar achicar letra grande chica botones pequenos ui scale scaling zoom de la interfaz accesibilidad vista", run: () => useAppearance.getState().set({ uiScale: v }),
+  })),
+  { id: "interfaz.alto-contraste", title: "Alto contraste", hint: "Activa o desactiva fondos lisos, letra marcada y bordes visibles", group: "Vista", icon: "palette", keywords: "high contrast accesibilidad baja vision ver mejor bordes texto legible contraste alto apariencia", run: () => useAppearance.getState().set({ highContrast: !useAppearance.getState().highContrast }) },
   ...WORKSPACES.map<Command>((w) => ({
     id: `espacio.${w.id}`, title: `Ir a ${w.label}`, hint: w.tagline, group: "Espacio", icon: w.icon, space: undefined,
     keywords: `${w.label} espacio workspace modo ${SPACE_WORDS[w.id]}`,
@@ -58,6 +68,8 @@ defineCommands([
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.importar-fuente", title: "Importar fuente…", hint: "Añade un archivo .ttf, .otf o .ttc", group: "Archivo", keywords: "tipografia tipo de letra font instalar ttf otf cargar", run: () => void importFonts() },
   { id: "archivo.inter-de-la-app", title: "Pasar el proyecto a la Inter de la app", hint: "Para que el texto se vea igual en todos los equipos", group: "Archivo", keywords: "tipografia tipo de letra font inter unificar", run: () => projectToAppInter() },
+  { id: "video.grabar-voz", title: "Grabar voz", hint: "Con el micrófono, sobre el video", group: "Espacio", icon: "mic", space: "video", keywords: "grabar narracion voz en off voice over microfono audio locucion record", run: () => { goSpace("video"); openRecorder(); } },
+  { id: "archivo.versiones", title: "Historial de versiones…", hint: "Volver a como estaba el proyecto antes", group: "Archivo", needsDoc: true, icon: "history", keywords: "versiones anteriores restaurar recuperar ayer copia de seguridad respaldo volver atras historial", run: () => useVersions.getState().show(true) },
   { id: "archivo.ajustes", title: "Ajustes del proyecto…", hint: "Lienzo, ppp, fondo, color, fps y audio", group: "Archivo", needsDoc: true, keywords: "configuracion documento propiedades ppp dpi unidades sangrado fondo del proyecto", run: () => useProjectSettings.getState().set(true) },
   { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
@@ -68,6 +80,7 @@ defineCommands([
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
   { id: "exportar.web", title: "Exportar para web (WebP, AVIF, calidad y escala)", hint: "WebP, AVIF, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },
+  { id: "exportar.psd", title: "Exportar a Photoshop (PSD)…", hint: "Con capas, máscaras y grupos", group: "Archivo", needsDoc: true, keywords: "export psd photoshop adobe capas compartir enviar", run: () => usePsdExport.getState().show(true) },
   { id: "exportar.tiff", title: "Exportar como TIFF CMYK", group: "Archivo", needsDoc: true, keywords: "export imprenta impresion cmyk cuatricromia", run: () => appActions().exportAs("tiff") },
   { id: "exportar.pdf", title: "Exportar PDF de imprenta", hint: "Con sangrado y marcas de corte", group: "Archivo", needsDoc: true, keywords: "export print imprimir imprenta sangrado bleed marcas de corte", run: () => appActions().exportAs("pdf") },
   { id: "edicion.deshacer", title: "Deshacer", group: "Edición", shortcut: "Ctrl/⌘ Z", needsDoc: true, keywords: "undo revertir atras ultimo cambio", run: () => app().undo() },

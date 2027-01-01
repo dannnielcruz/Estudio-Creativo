@@ -10,6 +10,7 @@ use super::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use std::{
     collections::HashMap,
     fs,
@@ -40,10 +41,12 @@ pub trait Host: Send + Sync + 'static {
     fn call(&self, method: String, params: Value, project: ProjectRef) -> Reply;
 }
 
-/// Los únicos métodos que existen, con el permiso que pide cada uno. Ninguno cambia el proyecto.
+/// Los únicos métodos que existen, con el permiso que pide cada uno. El proyecto del permiso es siempre una copia
+/// hecha para el agente (la app la crea al dar el permiso): `project.edit` no alcanza otra cosa.
 fn required_level(method: &str) -> Option<Level> {
     match method {
         "project.summary" | "project.preview" => Some(Level::Read),
+        "project.edit" | "project.run" => Some(Level::Edit),
         "project.export" => Some(Level::Export),
         _ => None,
     }
@@ -100,12 +103,19 @@ async fn answer(shared: &Shared, host: &dyn Host, line: &[u8]) -> Value {
     } else {
         // `authorize` ya comprobó que hay proyecto abierto y que es el autorizado.
         let project = open.clone().unwrap_or(ProjectRef { id: String::new(), path: String::new() });
-        match host.call(request.method.clone(), request.params.clone(), project).await {
-            Ok(value) => match still_allowed(shared, host, &request, need) {
-                Some(denied) => failure(denied.code(), denied.message()),
-                None => json!({ "ok": true, "result": value }),
+        match prepare(shared, &request) {
+            Err(message) => failure("not_available", message),
+            Ok(Prepared::Answer(value)) => json!({ "ok": true, "result": value }),
+            Ok(Prepared::Ask(params)) => match host.call(request.method.clone(), params, project).await {
+                Ok(value) => {
+                    adopt(shared, host, &request, &value);
+                    match still_allowed(shared, host, &request, need) {
+                        Some(denied) => failure(denied.code(), denied.message()),
+                        None => json!({ "ok": true, "result": value }),
+                    }
+                }
+                Err(message) => failure("not_available", &message),
             },
-            Err(message) => failure("not_available", &message),
         }
     };
     // Un nombre de agente inventado por quien no está emparejado no debe inflar el registro.
@@ -122,6 +132,53 @@ async fn answer(shared: &Shared, host: &dyn Host, line: &[u8]) -> Value {
 }
 
 /// Revocar o pausar mientras la app preparaba la respuesta también la detiene.
+enum Prepared {
+    /// Se contesta sin preguntar a la interfaz.
+    Answer(Value),
+    Ask(Value),
+}
+
+/// Lo que la interfaz recibe: quién pide según el permiso (nunca la petición) y, al importar, el archivo leído aquí.
+/// Nada de lo que traiga el agente en esos campos llega a la interfaz.
+fn prepare(shared: &Shared, request: &Request) -> Result<Prepared, &'static str> {
+    let mut params = request.params.clone();
+    let Some(object) = params.as_object_mut() else {
+        return Ok(Prepared::Ask(params));
+    };
+    object.remove("fileName");
+    object.remove("fileData");
+    let grant = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).cloned();
+    object.insert("agent".into(), json!({ "id": request.agent_id, "name": grant.as_ref().map(|g| g.agent_name.clone()) }));
+    if request.method == "project.run" {
+        let folder = grant.and_then(|g| g.import_dir);
+        let action = object.get("action").and_then(Value::as_str);
+        if action == Some("archivo.listar") {
+            let folder = folder.ok_or("Este permiso no tiene carpeta para importar.")?;
+            return Ok(Prepared::Answer(json!({ "files": export::list_imports(Path::new(&folder)) })));
+        }
+        if action == Some("archivo.importar") {
+            let folder = folder.ok_or("Este permiso no tiene carpeta para importar.")?;
+            let name = object.get("params").and_then(|p| p["file"].as_str()).ok_or("Falta «file».")?.to_owned();
+            let bytes = export::read_import(Path::new(&folder), &name)?;
+            object.insert("fileData".into(), json!(STANDARD.encode(bytes)));
+            object.insert("fileName".into(), json!(name));
+        }
+    }
+    Ok(Prepared::Ask(params))
+}
+
+/// Tras crear un proyecto, el permiso pasa a él solo si de verdad es el que quedó a la vista.
+fn adopt(shared: &Shared, host: &dyn Host, request: &Request, value: &Value) {
+    if request.method != "project.run" {
+        return;
+    }
+    if let (Some(id), Some(open)) = (value["newProjectId"].as_str(), host.open_project()) {
+        if open.id == id {
+            let _ = shared.grants.lock().unwrap().rebind(&request.agent_id, open);
+        }
+    }
+}
+
 fn still_allowed(shared: &Shared, host: &dyn Host, request: &Request, need: Level) -> Option<Denied> {
     shared.grants.lock().unwrap().authorize(&request.agent_id, &request.secret, need, host.open_project().as_ref(), now()).err()
 }
@@ -136,10 +193,9 @@ impl Drop for Busy<'_> {
 
 /// La app dibuja la imagen; el archivo lo escribe Rust, en la carpeta del permiso y solo si sigue vigente.
 async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: Option<ProjectRef>, at: u64) -> Value {
-    let (extension, format) = match request.params["format"].as_str().unwrap_or("png") {
-        "png" => ("png", "png"),
-        "jpg" => ("jpg", "jpg"),
-        _ => return failure("invalid_request", "Solo se exporta PNG o JPG."),
+    let format = match request.params["format"].as_str().unwrap_or("png") {
+        format @ ("png" | "jpg" | "pdf" | "svg" | "video" | "psd" | "tiff" | "web" | "eps" | "html" | "carrusel" | "paginas" | "audio" | "gif" | "rive" | "calendario" | "paquete" | "perfil") => format,
+        _ => return failure("invalid_request", "Ese formato de exportación no existe."),
     };
     let folder = shared.grants.lock().unwrap().list().iter().find(|g| g.agent_id == request.agent_id).and_then(|g| g.export_dir.clone());
     let (Some(folder), Some(project)) = (folder, open) else {
@@ -156,6 +212,19 @@ async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: 
         Ok(value) => value,
         Err(message) => return failure("not_available", &message),
     };
+    // El video sale en MP4 o, si el equipo no codifica H.264, en WebM.
+    let extension = match (format, drawn["extension"].as_str()) {
+        ("video", Some("webm")) => "webm",
+        ("video", _) => "mp4",
+        ("tiff", _) => "tif",
+        ("web", _) => "webp",
+        ("html" | "carrusel" | "paginas" | "paquete", _) => "zip",
+        ("calendario", _) => "ics",
+        ("perfil", _) => "png",
+        ("audio", _) => "wav",
+        ("rive", _) => "riv",
+        (other, _) => other,
+    };
     let bytes = match export::decode(drawn["data"].as_str().unwrap_or_default(), extension) {
         Ok(bytes) => bytes,
         Err(message) => return failure("not_available", message),
@@ -169,7 +238,18 @@ async fn export_file(shared: &Shared, host: &dyn Host, request: &Request, open: 
         partial.publish(folder, &stem, extension).map(Ok)
     });
     match written {
-        Ok(Ok(file)) => json!({ "ok": true, "result": { "file": file, "bytes": bytes.len(), "width": drawn["width"], "height": drawn["height"] } }),
+        Ok(Ok(file)) => {
+            let mut result = json!({ "file": file, "bytes": bytes.len(), "width": drawn["width"], "height": drawn["height"] });
+            let fonts: Vec<&str> = drawn["missingFonts"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            let mut notes: Vec<String> = drawn["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+            if !fonts.is_empty() {
+                notes.insert(0, format!("Faltan fuentes ({}): ese texto se ve con otra letra.", fonts.join(", ")));
+            }
+            if !notes.is_empty() {
+                result["aviso"] = json!(notes.join(" "));
+            }
+            json!({ "ok": true, "result": result })
+        }
         Ok(Err(denied)) => failure(denied.code(), denied.message()),
         Err(_) => failure("not_available", "No se pudo escribir en la carpeta elegida."),
     }
@@ -334,6 +414,30 @@ mod tests {
         }
         assert_eq!(answer(&shared, &Fake, &call("sky", &writer, json!({}))).await["error"]["code"], "not_available");
         assert_eq!(fs::read_dir(&out).unwrap().count(), EXPORTS_PER_HOUR);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn importa_solo_de_la_carpeta_autorizada() {
+        let dir = std::env::temp_dir().join(format!("estudio-mcp-imp-{}", std::process::id()));
+        let inbox = dir.join("entrada");
+        fs::create_dir_all(&inbox).unwrap();
+        fs::write(inbox.join("foto.png"), b"abc").unwrap();
+        fs::write(dir.join("secreto.txt"), b"no").unwrap();
+        let shared = Shared::open(&dir).unwrap();
+        let secret = shared.grants.lock().unwrap().pair("sky", "Sky", Fake.open_project().unwrap(), Level::Edit, 60, now()).unwrap();
+        let request = |params: Value| Request { agent_id: "sky".into(), secret: secret.clone(), method: "project.run".into(), params };
+        let import = |file: &str| request(json!({ "action": "archivo.importar", "params": { "file": file }, "fileData": "bm8=" }));
+
+        assert!(prepare(&shared, &import("foto.png")).is_err(), "sin carpeta no se lee nada");
+        shared.grants.lock().unwrap().set_import_dir("sky", inbox.display().to_string()).unwrap();
+        assert!(prepare(&shared, &import("../secreto.txt")).is_err());
+        let Ok(Prepared::Ask(params)) = prepare(&shared, &import("foto.png")) else { panic!("debía leer el archivo") };
+        assert_eq!(params["fileData"], "YWJj");
+        let Ok(Prepared::Ask(other)) = prepare(&shared, &request(json!({ "action": "imagen.filtro", "fileData": "bm8=" }))) else { panic!() };
+        assert!(other.get("fileData").is_none(), "el agente no puede colar un archivo");
+        let Ok(Prepared::Answer(list)) = prepare(&shared, &request(json!({ "action": "archivo.listar" }))) else { panic!() };
+        assert_eq!(list["files"], json!(["foto.png"]));
         fs::remove_dir_all(dir).unwrap();
     }
 }

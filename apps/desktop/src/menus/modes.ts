@@ -1,3 +1,4 @@
+import { exportUiRive } from "../rive/uiExport";
 import { cutOnBeats, setReelFormat, zoomClip } from "../video/reelActions";
 import type { WorkspaceId } from "../workspaces";
 import { useApp } from "../store";
@@ -17,6 +18,7 @@ import { exportProfile, importPosts, moveSelectedPost, openProfile, removeSelect
 import { exportIcs, exportPackage, openCalendar, unscheduleSelected } from "../content/calendarActions";
 import { duplicateCurrentSlide, goToSlide, moveCurrentSlide, openPreview, removeCurrentSlide } from "../content/carouselActions";
 import type { MenuDef, MenuItemDef } from "./types";
+import { usePsdExport } from "../components/PsdDialog";
 
 const vecSel = () => useVector.getState().sel.length === 0;
 const exportMenu = (formats: ("png" | "jpg" | "tiff" | "pdf")[]): MenuDef => ({
@@ -24,6 +26,7 @@ const exportMenu = (formats: ("png" | "jpg" | "tiff" | "pdf")[]): MenuDef => ({
   items: [
     ...formats.map((f) => ({ label: { png: "PNG (con transparencia)", jpg: "JPG (más ligero)", tiff: "TIFF CMYK (imprenta)", pdf: "PDF CMYK / PDF/X-4 (imprenta)" }[f], run: () => appActions().exportAs(f) })),
     { label: "Para web: WebP, calidad y escala…", run: () => usePhotoDialog.getState().open("exportWeb") },
+    { label: "PSD (Photoshop, con capas)…", run: () => usePsdExport.getState().show(true) },
   ],
 });
 
@@ -114,6 +117,7 @@ function uiMenus(): MenuDef[] {
     { id: "proto", label: "Prototipo", icon: "play", items: [{ label: "Reproducir el prototipo", keys: "mod+enter", run: () => useUi.getState().setPlaying(true) }] },
     { id: "file", label: "Archivo", icon: "download", items: [
       { label: "Exportar marco como PNG", run: () => void U.exportSelectedFrame("png") }, { label: "Exportar marco como JPG", run: () => void U.exportSelectedFrame("jpg") }, { label: "Exportar marco como SVG", run: () => void U.exportSelectedFrame("svg") },
+      { label: "Exportar prototipo a Rive", run: () => void exportUiRive() },
     ] },
   ];
 }

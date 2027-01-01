@@ -3,7 +3,8 @@ export type Stop = "low" | "mid" | "high";
 export const STOPS: Stop[] = ["low", "mid", "high"];
 
 export function stopHeight(stop: Stop, viewportH: number): number {
-  if (stop === "low") return Math.max(128, Math.round(viewportH * 0.095));
+  // Con la interfaz agrandada quedan menos puntos de alto y la fila de vistazo necesita los mismos: 148 la deja entera.
+  if (stop === "low") return viewportH < 1340 && viewportH >= 1100 ? 148 : Math.max(128, Math.round(viewportH * 0.095));
   return Math.round(viewportH * (stop === "mid" ? 0.45 : 0.85));
 }
 

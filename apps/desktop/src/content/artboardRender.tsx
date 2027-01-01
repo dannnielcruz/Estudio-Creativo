@@ -1,3 +1,4 @@
+import { pixelRatio } from "../uiScale";
 import { useEffect, useRef, useState } from "react";
 import { approxBox, visibleLayers, type Artboard, type StudioDocument } from "@estudio/document";
 import { createCanvas, ensureAssets, onBitmapLoaded, renderDocument } from "../render";
@@ -34,7 +35,7 @@ export function ArtboardCanvas({ doc, ab, width, height, transparent, className,
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
       const c = ref.current; if (!c) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, pixelRatio());
       const w = Math.max(1, Math.round(width * dpr)), h = Math.max(1, Math.round(height * dpr));
       void ensureAssets(doc).then(() => {
         if (!live || !ref.current) return;

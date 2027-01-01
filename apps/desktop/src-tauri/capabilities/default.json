@@ -5,6 +5,8 @@
   "windows": ["main", "win-*"],
   "permissions": [
     "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:webview:allow-set-webview-zoom",
     "dialog:allow-save",
     "dialog:allow-open",
     "fs:allow-write-file",

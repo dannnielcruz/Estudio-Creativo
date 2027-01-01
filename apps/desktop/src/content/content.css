@@ -214,3 +214,18 @@
   .app[data-input="touch"] .cal-month .cal-day button.cal-chip { flex-direction:column; gap:0; padding:2px; border-radius:var(--r-thumb); line-height:1.2; }
 }
 .cal-warn { margin:0; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-box); background:var(--danger-soft); color:var(--danger); font-size:var(--fs-sm); font-weight:var(--fw-semibold); }
+
+/* Presentaciones y manual de marca. */
+.deck-layouts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-2); }
+.deck-slide-actions { flex:none; display:flex; justify-content:center; flex-wrap:wrap; gap:var(--sp-2); padding:0 var(--sp-3) var(--sp-3); }
+.deck-empty { display:flex; flex-direction:column; align-items:center; gap:var(--sp-3); max-width:44ch; text-align:center; color:var(--text-2); }
+.deck-empty .btn-row { justify-content:center; flex-wrap:wrap; }
+.presenter { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; background:#000; touch-action:none; user-select:none; -webkit-user-select:none; outline:none; }
+.presenter canvas { display:block; }
+.presenter-bar { position:absolute; left:50%; bottom:max(12px, env(safe-area-inset-bottom)); translate:-50% 0; display:flex; align-items:center; gap:4px; padding:4px 8px; border-radius:999px; background:rgba(20,20,24,.78); color:#fff; opacity:.35; transition:opacity .15s; }
+.presenter-bar:hover, .presenter-bar:focus-within { opacity:1; }
+:root[data-contrast="high"] .presenter-bar { opacity:1; background:#000; border:1px solid #fff; }
+@media (pointer:coarse) { .presenter-bar { opacity:.7; } }
+.presenter-bar button { min-width:44px; height:44px; border:0; border-radius:999px; background:transparent; color:inherit; font-size:24px; display:grid; place-items:center; }
+.presenter-bar button:disabled { opacity:.35; }
+.presenter-bar span { min-width:64px; text-align:center; font-variant-numeric:tabular-nums; }

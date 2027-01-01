@@ -550,8 +550,8 @@ export const multiplyMatrix = mul;
 
 export type BoxFn = (l: Layer) => Box;
 
-/** Transformación local de una capa en `t` (sin principal). */
-function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAnim | undefined, t: number, box: BoxFn): Omit<Resolved, "matrix" | "depth"> & { local: Matrix } {
+/** Posición, ancla, giro y escala locales de una capa en `t`, con trayecto y oscilación ya aplicados. */
+export function localPose(doc: StudioDocument, l: Layer, a: LayerAnim | undefined, t: number, box: BoxFn = boxOfLayer) {
   const b = box(l);
   const center = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const anchor = { x: center.x + numAt(a, "anchorX", t), y: center.y + numAt(a, "anchorY", t) };
@@ -571,6 +571,12 @@ function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAn
     dx += wx * wiggleNoise(seed, x); dy += wy * wiggleNoise(seed + 1, x); rot += wr * wiggleNoise(seed + 2, x);
   }
   const sx = numAt(a, "scaleX", t) / 100, sy = numAt(a, "scaleY", t) / 100;
+  return { center, anchor, dx, dy, rot, sx, sy };
+}
+
+/** Transformación local de una capa en `t` (sin principal). */
+function resolveOne(doc: StudioDocument, comp: Composition, l: Layer, a: LayerAnim | undefined, t: number, box: BoxFn): Omit<Resolved, "matrix" | "depth"> & { local: Matrix } {
+  const { center, anchor, dx, dy, rot, sx, sy } = localPose(doc, l, a, t, box);
   const r = (rot * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
   const local = mul(T(dx, dy), mul(T(anchor.x, anchor.y), mul([cs, sn, -sn, cs, 0, 0], mul([sx, 0, 0, sy, 0, 0], T(-anchor.x, -anchor.y)))));
   const out = a?.outT ?? comp.duration;

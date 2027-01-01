@@ -49,6 +49,12 @@ Colores con rol (principal, secundario, acento, claro, oscuro), tipografía de t
 - Interfaz: `apps/desktop/src/content/` (`ContentWorkspace`, `SocialView`, `IconView`, `export.ts`, `artboardRender.tsx`, `contentStore.ts`, `content.css`) y `workspaces/BrandKit.tsx`.
 - E2E: `e2e/contenido.spec.ts` (exporta, descomprime y comprueba dimensiones, transparencia y cabeceras `.ico`/`.icns`) y la auditoría de estados en `e2e/estados.spec.ts`.
 
+## Presentaciones y manual de marca (ADR 0103)
+
+En Contenido → Crear → **Presentaciones y manual** (o «Manual de marca (PDF)» desde el kit). Se añaden láminas por
+disposición, se editan sus textos e imagen a la derecha (o todo en «Editar en Vector»), se presentan a pantalla completa
+(flechas, espacio, toque o deslizamiento; Esc sale) y se exportan a PDF, una página por lámina.
+
 ## Documento multipágina (ADR 0051)
 
 La pestaña **Documento** de Contenido arma textos largos y folletos con las mismas mesas y capas del proyecto:

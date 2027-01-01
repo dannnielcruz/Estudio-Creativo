@@ -10,6 +10,7 @@ import {
 } from "./fileio";
 import { remoteRead, remoteStat, remoteWrite, type RemoteEntry, type RemoteExpect, type Account } from "./remoteio";
 import { importIntoApp } from "./importFile";
+import { versionOnSave } from "./versions/auto";
 
 /**
  * Dónde está guardado el proyecto abierto cuando vive en el disco (o en una carpeta de nube) de la
@@ -90,7 +91,7 @@ async function writeFileNow(path: string, expect: Expect, opts: { copy?: boolean
     const bytes = new Uint8Array(await built.blob.arrayBuffer());
     const out = isContentUri(path) ? await writeContent(path, bytes, d.name) : await projectWrite(path, bytes, expect);
     if (out.status === "conflict") { set({ conflict: { kind: out.current ? "changed" : "missing", path } }); return false; }
-    if (!opts.copy) { set({ ref: { path, sig: out.stat }, conflict: null, disk: null }); await useApp.getState().flush(); }
+    if (!opts.copy) { set({ ref: { path, sig: out.stat }, conflict: null, disk: null }); await useApp.getState().flush(); versionOnSave(); }
     const left = built.skippedMedia.length;
     toast(opts.copy ? "Copia guardada (puede perder datos que esta versión no entiende)"
       : left ? `Proyecto guardado; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible): reconéctalo al abrir`
@@ -146,6 +147,7 @@ async function writeRemoteNow(t: RemoteTarget, expect: RemoteExpect, opts: { cop
       const remote: RemoteRef = { ...t, id: out.id, rev: out.rev };
       set({ ref: { path: remoteLabel(t), sig: { mtime: 0, size: bytes.length }, remote }, conflict: null, disk: null });
       await useApp.getState().flush();
+      versionOnSave();
     }
     const left = built.skippedMedia.length;
     toast(left ? `Proyecto guardado en ${PROVIDER_LABEL[t.provider]}; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible)`
@@ -181,7 +183,7 @@ export const fileActions = {
         const built = await buildProjectFile(d);
         noteFonts(built.restrictedFonts);
         if (await saveFile({ blob: built.blob, defaultName: name, filterName: "Proyecto de Estudio", extensions: ["estudio"] })) {
-          if (!copy) await useApp.getState().flush();
+          if (!copy) { await useApp.getState().flush(); versionOnSave(); }
           const left = built.skippedMedia.length;
           toast(copy ? "Copia guardada (puede perder datos que esta versión no entiende)"
             : left ? `Proyecto guardado; ${left} medio${left > 1 ? "s" : ""} no se incluyó (límite 1 GB o archivo no disponible): reconéctalo al abrir`

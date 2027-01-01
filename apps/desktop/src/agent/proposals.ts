@@ -2,7 +2,7 @@
  * Propuestas de agentes (ADR 0075): en quién se confía y qué pasa al abrir un archivo. Vale en escritorio, tablet y
  * navegador, sin red. La lista de firmantes es de este equipo: ningún proyecto puede añadirse a ella.
  */
-import { CommandSession, PROTOCOL_VERSION, proposalConflicts, readProposal, signerId, type Command, type Pairing, type Proposal } from "@estudio/commands";
+import { CommandSession, PROTOCOL_VERSION, proposalConflicts, readProposal, signerId, type Command, type EditCommand, type Pairing, type Proposal } from "@estudio/commands";
 import { base64ToBytes, bytesToBase64, type StudioDocument } from "@estudio/document";
 
 const KEY = "estudio.agentes.firmas";
@@ -37,10 +37,42 @@ const pairing = (id: string): Pairing | undefined => {
   return signer && { id: signer.id, name: signer.name, publicKey: base64ToBytes(signer.publicKey) };
 };
 
+const SECTIONS: Record<string, string> = {
+  name: "nombre del proyecto", width: "ancho del lienzo", height: "alto del lienzo", background: "fondo", layers: "capas",
+  artboards: "mesas", timeline: "línea de tiempo y animación", ui: "diseño de interfaz", brand: "kit de marca",
+  content: "contenido", guides: "guías", board: "pizarra", groups: "grupos", channels: "selecciones guardadas",
+  charStyles: "estilos de texto", symbols: "símbolos", colorMode: "modo de color", setup: "ajustes del lienzo", print: "tintas de imprenta",
+};
+
+const short = (value: unknown) => {
+  const text = typeof value === "string" ? `«${value}»` : JSON.stringify(value);
+  return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+};
+
+/** La edición general en palabras: qué se toca, dónde y con qué. */
+function describeEdit(c: EditCommand, names: Map<string, string>): string {
+  const [section, ...rest] = c.path;
+  let where = SECTIONS[String(section)] ?? String(section);
+  const first = rest[0];
+  if (section === "layers" && typeof first === "object") {
+    rest.shift();
+    where = `la capa «${names.get(first.id) ?? first.id}»`;
+  }
+  const detail = rest.map((s) => (typeof s === "object" ? `#${s.id}` : typeof s === "number" ? `n.º ${s + 1}` : s)).join(" › ");
+  const at = detail ? `${where} › ${detail}` : where;
+  if (c.type === "doc.remove") return `Quitar ${at}`;
+  if (c.type === "doc.insert") return `Añadir en ${at}: ${short(c.value)}`;
+  return `Cambiar ${at} a ${short(c.value)}`;
+}
+
 /** Lo que hará cada comando, en palabras. Los nombres son los que la capa tiene justo antes de ese comando. */
 export function describeCommands(doc: StudioDocument, commands: Command[]): string[] {
   const names = new Map(doc.layers.map((l) => [l.id, l.name]));
   return commands.map((c) => {
+    if (c.type === "doc.set" || c.type === "doc.insert" || c.type === "doc.remove") return describeEdit(c, names);
+    if (c.type === "deck.manual") return "Crear el manual de marca con el kit del proyecto";
+    if (c.type === "deck.create") return `Crear la presentación «${c.name ?? "Presentación"}»`;
+    if (c.type === "deck.addSlide") return `Añadir una lámina${c.title ? ` «${c.title}»` : ""} a la presentación`;
     if (c.type === "layer.addText") {
       names.set(c.layerId, c.name ?? c.text);
       return `Añadir el texto «${c.text}»`;

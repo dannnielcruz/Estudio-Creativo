@@ -723,6 +723,24 @@ function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderO
   else drawShape(ctx, l);
 }
 
+/**
+ * Píxeles de una sola capa en `region` (coordenadas de documento): contenido y superposiciones, sin opacidad, mezcla
+ * ni recorte. Con `bake`, además su máscara y sus estilos quedan dentro de la imagen; la región debe ser el lienzo.
+ */
+export function renderLayerAlone(doc: StudioDocument, l: Layer, region: Rect, bake: boolean): HTMLCanvasElement {
+  lookupLayers = doc.layers;
+  const out = createCanvas(region.width, region.height); const ctx = out.getContext("2d")!;
+  ctx.translate(-region.x, -region.y);
+  drawLayerContent(ctx, l, {});
+  if (bake) applyLayerMask(ctx, doc, l, {});
+  applyOverlays(ctx, l);
+  if (!bake || !hasFx(l)) return out;
+  const styled = composeFx(out, l);
+  const c = createCanvas(out.width, out.height); c.getContext("2d")!.drawImage(styled, 0, 0);
+  releaseTemp(styled);
+  return c;
+}
+
 /** Deja en el lienzo solo lo que la máscara de la capa deja ver. */
 function applyLayerMask(ctx: CanvasRenderingContext2D, doc: StudioDocument, l: Layer, opts: RenderOptions) {
   const m = l.mask; if (!m || !m.enabled) return;

@@ -7,6 +7,8 @@ import {
 } from "@estudio/document";
 import { useApp } from "../store";
 import { useDevelop } from "../developStore";
+import { addSubjectMask, SUBJECT_LABEL, useSegmenting } from "../segment/subjectLocal";
+import { importLightroomPresets, useXmpReport } from "../lrImport";
 import { HistoryPanel, Section } from "./Panels";
 import { CatalogPanel } from "./CatalogPanel";
 import { Icon } from "./Icon";
@@ -186,6 +188,7 @@ export function HslPanel({ adj, set, done }: { adj: Adjustments; set: ReturnType
 
 export function PresetsPanel({ adj, set, layerId }: { adj: Adjustments; set: ReturnType<typeof useAdjust>["set"]; layerId: string | undefined }) {
   const user = useDevelop((s) => s.presets); const dev = useDevelop.getState();
+  const report = useXmpReport((s) => s.report);
   const [name, setName] = useState("");
   const apply = (p: DevelopPreset, mode: "replace" | "add" = "replace") => set(applyPreset(adj, p, mode), false, `Preajuste: ${p.name}`);
   const save = () => {
@@ -202,6 +205,20 @@ export function PresetsPanel({ adj, set, layerId }: { adj: Adjustments; set: Ret
     <div className="presets-panel">
       <div className="chips">{BUILTIN_PRESETS.map(chip)}</div>
       {user.length > 0 && <><div className="hint small">Mis preajustes</div><div className="chips">{user.map(chip)}</div></>}
+      <div className="btn-row">
+        <button className="btn sm" data-act="import-xmp" onClick={() => void importLightroomPresets()}><Icon name="upload" size={13} /> Importar de Lightroom (.xmp)</button>
+      </div>
+      {report && (
+        <div className="hint small" data-testid="xmp-report" role="status">
+          {report.map((r) => (
+            <div key={r.file}>
+              <b>{r.name ?? r.file}</b>: {r.error ?? (r.skipped.length ? `no se pudo traducir ${r.skipped.join(", ")}.` : "todo traducido.")}
+              {r.approximate.length ? ` Aproximado: ${r.approximate.join(", ")}.` : ""}
+            </div>
+          ))}
+          <div>Lightroom calcula distinto: el resultado se parece, no es idéntico. <button className="link" onClick={() => useXmpReport.setState({ report: null })}>Cerrar</button></div>
+        </div>
+      )}
       <div className="row">
         <input value={name} placeholder="Nombre del preajuste" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && layerId && save()} aria-label="Nombre del preajuste" style={{ flex: 1, minWidth: 0 }} />
         <button className="btn sm" disabled={!layerId || isNeutral(adj)} onClick={save} data-act="save-preset"><Icon name="plus" size={13} /> Guardar</button>
@@ -216,9 +233,10 @@ const LOCAL_KEYS: [NumericAdjustment, string, number?][] = [
   ["exposure", "Exposición", 0.05], ["contrast", "Contraste"], ["highlights", "Luces altas"], ["shadows", "Sombras"],
   ["temperature", "Temperatura"], ["saturation", "Saturación"], ["clarity", "Claridad"], ["sharpen", "Nitidez"], ["denoise", "Reducir ruido"],
 ];
-const KIND_LABEL = { linear: "Degradado", radial: "Radial", brush: "Pincel" } as const;
+const KIND_LABEL = { linear: "Degradado", radial: "Radial", brush: "Pincel", mask: "Selección" } as const;
 
 function LocalPanel({ layer }: { layer: RasterLayer | undefined }) {
+  const busy = useSegmenting((s) => s.busy);
   const tool = useDevelop((s) => s.localTool); const setTool = useDevelop((s) => s.setLocalTool);
   const selId = useDevelop((s) => s.localSel); const setSel = useDevelop((s) => s.setLocalSel);
   const brushSize = useDevelop((s) => s.brushSize); const setBrushSize = useDevelop((s) => s.setBrushSize);
@@ -238,12 +256,20 @@ function LocalPanel({ layer }: { layer: RasterLayer | undefined }) {
             title={k === "brush" ? "Pinta dónde aplicar los ajustes" : k === "linear" ? "Arrastra de la zona con efecto total hacia donde se apaga" : "Arrastra desde el centro hacia el borde"}>{label}</button>
         ))}
       </div>
+      <div className="btn-row">
+        {(["sky", "person"] as const).map((k) => (
+          <button key={k} className="btn sm" data-auto-mask={k} disabled={!layer || !!busy} onClick={() => void addSubjectMask(k)}
+            title={k === "sky" ? "Detecta el cielo y deja los ajustes solo ahí" : "Detecta a las personas y deja los ajustes solo ahí"}>
+            {busy === k ? "Buscando…" : k === "sky" ? "Seleccionar cielo" : "Seleccionar persona"}
+          </button>
+        ))}
+      </div>
       {tool && <span className="hint small">{tool === "brush" ? "Pinta sobre la foto." : "Arrastra sobre la foto."}</span>}
       {tool === "brush" && <Slider label="Tamaño del pincel" value={Math.round(brushSize * 100)} min={1} max={50} reset={6} onChange={(n) => setBrushSize(n / 100)} onDone={() => {}} />}
       {list.map((l, i) => (
         <div key={l.id} className={"local-item" + (l.id === selId ? " on" : "")} data-local={l.kind} onClick={() => setSel(l.id)}>
           <input type="checkbox" checked={l.enabled} aria-label="Activo" onClick={(e) => e.stopPropagation()} onChange={(e) => patch(l, { enabled: e.target.checked }, "Activar ajuste local")} />
-          <span className="grow">{KIND_LABEL[l.kind]} {i + 1}</span>
+          <span className="grow">{l.subject ? SUBJECT_LABEL[l.subject] : KIND_LABEL[l.kind]} {i + 1}</span>
           <button className="icon-btn sm" title="Eliminar" aria-label="Eliminar ajuste local" onClick={(e) => { e.stopPropagation(); if (layer) { if (selId === l.id) setSel(null); app.commit("Quitar ajuste local", (d) => removeLocal(d, layer.id, l.id)); } }}><Icon name="trash" size={13} /></button>
         </div>
       ))}
@@ -252,7 +278,7 @@ function LocalPanel({ layer }: { layer: RasterLayer | undefined }) {
           <div className="btn-row">
             <label className="opt"><input type="checkbox" checked={sel.invert} onChange={(e) => patch(sel, { invert: e.target.checked }, "Invertir máscara local")} data-testid="local-invert" /> Invertir</label>
           </div>
-          {sel.kind !== "linear" && <Slider label="Suavidad del borde" value={sel.feather} min={0} max={100} reset={50} onChange={(n) => patch(sel, { feather: n }, "", true)} onDone={() => app.endPreview("Suavidad local")} />}
+          {(sel.kind === "radial" || sel.kind === "brush") && <Slider label="Suavidad del borde" value={sel.feather} min={0} max={100} reset={50} onChange={(n) => patch(sel, { feather: n }, "", true)} onDone={() => app.endPreview("Suavidad local")} />}
           {LOCAL_KEYS.map(([k, label, step]) => {
             const [min, max] = RANGES[k];
             return <Slider key={k} id={"local-" + k} label={label} value={sel.adj[k]} min={min} max={max} step={step} digits={step ? 2 : 0}

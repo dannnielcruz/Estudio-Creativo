@@ -1,4 +1,8 @@
 import { LibraryDialog } from "./components/LibraryDialog";
+import { PsdDialog } from "./components/PsdDialog";
+import { HistoryDialog } from "./versions/HistoryDialog";
+import { RecordVoice } from "./video/recorder/RecordVoice";
+import { startVersions } from "./versions/auto";
 import { StatusCapsule } from "./components/StatusCapsule";
 import { toggleQuickMask } from "./quickMask";
 import { redoTransformStep, undoTransformStep, useTransform } from "./transformOps";
@@ -38,7 +42,7 @@ import { exportBitmap, exportBlob, createCanvas } from "./render";
 import { proofCanvas } from "./colorMode";
 import { startLinkWatcher } from "./linkOps";
 import { iccReady, iccRgbaToCmyk, restoreIcc, useIcc } from "./icc";
-import { encodeTiffCmyk } from "@estudio/document";
+import { applyInks, approxCmykBytes, encodeTiffCmyk } from "@estudio/document";
 import { exportPrintPdf } from "./printOps";
 import { withDensity } from "./density";
 import { pickFiles, saveFile, androidApp, fileName } from "./platform";
@@ -151,7 +155,9 @@ export default function App() {
         const flat = await exportBitmap(d);
         const px = flat.getContext("2d")!.getImageData(0, 0, flat.width, flat.height);
         const icc = iccReady() ? useIcc.getState().profile : null;
-        const tiff = icc ? encodeTiffCmyk(px.data, flat.width, flat.height, d.setup?.dpi ?? 300, { cmyk: iccRgbaToCmyk(px.data), icc: icc.bytes }) : encodeTiffCmyk(px.data, flat.width, flat.height, d.setup?.dpi ?? 300);
+        const cmyk = icc ? iccRgbaToCmyk(px.data) : approxCmykBytes(px.data);
+        if (d.colorMode === "cmyk") applyInks(cmyk, px.data, d.print);
+        const tiff = encodeTiffCmyk(px.data, flat.width, flat.height, d.setup?.dpi ?? 300, { cmyk, ...(icc ? { icc: icc.bytes } : {}) });
         const blob = new Blob([tiff as BlobPart], { type: "image/tiff" });
         if (await saveFile({ blob, defaultName: `${d.name}.tif`, filterName: "TIFF CMYK", extensions: ["tif"] })) useApp.getState().toast(icc ? `Exportado como TIFF CMYK con el perfil ${icc.name}` : "Exportado como TIFF CMYK (conversión aproximada: carga un perfil ICC en Editar para una conversión real)");
         return;
@@ -188,6 +194,7 @@ export default function App() {
   useEffect(() => startAndroidUpdates(), []);
   useEffect(() => void loadImportedFonts(), []);
   useEffect(() => startAgentBridge(), []);
+  useEffect(() => startVersions(), []);
 
   useShortcutDispatch();
   useEffect(() => startNativeMenus(), []);
@@ -354,6 +361,9 @@ export default function App() {
       <PreferencesDialog />
       <BatchDialog />
       <LibraryDialog />
+      <PsdDialog />
+      <HistoryDialog />
+      <RecordVoice />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

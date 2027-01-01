@@ -20,7 +20,7 @@ use tauri::ipc::Request;
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
 
-use crate::accounts::{default_store, SecretStore, REAUTH};
+use crate::accounts::{default_store, open_browser, SecretStore, REAUTH};
 use crate::oauth::{self, now_secs};
 
 /// Aviso de «vence pronto».
@@ -403,18 +403,13 @@ pub fn guide_url(raw: &str) -> Result<url::Url, String> {
 
 pub fn init(app: &tauri::AppHandle) -> Result<Publisher, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let open_url: OpenUrl = Arc::new(|u: String| {
-        if !u.starts_with("https://") {
-            return Err("URL de inicio de sesión no válida.".into());
-        }
-        open::that(u).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
-    });
+    let open_url: OpenUrl = Arc::new(open_browser);
     Ok(Publisher::new(dir.join("publicaciones.json"), default_store(), Endpoints::real(), open_url))
 }
 
 #[tauri::command]
 pub fn publish_open(url: String) -> Result<(), String> {
-    open::that(guide_url(&url)?.as_str()).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+    open_browser(guide_url(&url)?.to_string())
 }
 
 #[tauri::command]

@@ -172,25 +172,28 @@ impl Config {
         Config {
             endpoints: Arc::new(Endpoints::real),
             client_id: Arc::new(|p: Provider| p.client_id()),
-            open_url: Arc::new(|u: String| {
-                // Solo se abren las URL de autorización construidas aquí (https de los proveedores).
-                if !u.starts_with("https://") {
-                    return Err("URL de inicio de sesión no válida.".into());
-                }
-                #[cfg(target_os = "android")]
-                {
-                    cloud_auth("open", &u).map(drop)
-                }
-                #[cfg(not(target_os = "android"))]
-                {
-                    open::that(u).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
-                }
-            }),
+            open_url: Arc::new(open_browser),
             ports: oauth::LOOPBACK_PORTS.to_vec(),
             chunk: remote::DEFAULT_CHUNK,
             login_timeout: Duration::from_secs(300),
             native: google_native::platform(),
         }
+    }
+}
+
+/// Abre una dirección https en el navegador del equipo (en la tablet, por el sistema).
+pub(crate) fn open_browser(u: String) -> Result<(), String> {
+    // Solo se abren las URL construidas por la app (autorizaciones y guías, todas https).
+    if !u.starts_with("https://") {
+        return Err("URL de inicio de sesión no válida.".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        cloud_auth("open", &u).map(drop)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        open::that(u).map_err(|e| format!("No se pudo abrir el navegador: {e}"))
     }
 }
 

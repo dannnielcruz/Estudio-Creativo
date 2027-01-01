@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { Icon } from "../components/Icon";
+import { useVersions } from "../versions/HistoryDialog";
 import { useApp } from "../store";
 import type { WorkspaceId } from "../workspaces";
 import { exportItems } from "../menus/exportItems";
@@ -36,6 +37,7 @@ function fileMenu(a: Actions, workspace: WorkspaceId): MenuDef {
   return {
     id: "archivo", label: "Archivo", icon: "save", items: [
       e("Guardar", a.onSave, "sheet-save"), e("Abrir archivo o imagen…", a.onOpen), e("Ajustes del proyecto…", () => useProjectSettings.getState().set(true), "sheet-settings"),
+      e("Historial de versiones…", () => useVersions.getState().show(true), "sheet-versions"),
       ...(cloudAvailable() ? [e("Abrir desde la nube…", () => useFile.getState().setDialog("open")), e("Guardar en la nube…", () => useFile.getState().setDialog("save")), e("Importar desde la nube…", () => useFile.getState().setDialog("import"))] : []),
       ...(desktopFiles() ? [e("Guardar como…", () => void fileActions.saveAs())] : []),
       "sep",

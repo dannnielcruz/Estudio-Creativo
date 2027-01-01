@@ -298,7 +298,9 @@ export function removeCurvePoint(pts: CurvePoint[], index: number): CurvePoint[]
 
 // ---------- Presets ----------
 
-export interface DevelopPreset { id: string; name: string; adjustments: Adjustments; builtin?: boolean }
+export interface DevelopPreset { id: string; name: string; adjustments: Adjustments; builtin?: boolean;
+  /** Si está, el preajuste solo cambia estos ajustes y deja los demás como están (preajustes de Lightroom). */
+  keys?: (keyof Adjustments)[] }
 
 const S = (pts: [number, number][]): CurvePoint[] => pts.map(([x, y]) => ({ x, y }));
 const preset = (id: string, name: string, p: Partial<Adjustments> & { rgbCurve?: [number, number][] }): DevelopPreset => {
@@ -325,7 +327,12 @@ export function makeUserPreset(name: string, a: Adjustments): DevelopPreset {
 
 /** Aplica un preajuste conservando (opcionalmente) las curvas actuales. */
 export function applyPreset(current: Adjustments, p: DevelopPreset, mode: "replace" | "add" = "replace"): Adjustments {
-  if (mode === "replace") return normalizeAdjustments(p.adjustments);
+  if (mode === "replace") {
+    if (!p.keys) return normalizeAdjustments(p.adjustments);
+    const next: Record<string, unknown> = { ...current };
+    for (const k of p.keys) next[k] = p.adjustments[k];
+    return normalizeAdjustments(next as unknown as Adjustments);
+  }
   const out = { ...current };
   for (const k of NUMERIC_KEYS) out[k] = clamp(current[k] + p.adjustments[k], RANGES[k][0], RANGES[k][1]);
   out.hsl = current.hsl.map((b, i) => ({ h: clamp(b.h + p.adjustments.hsl[i].h, -100, 100), s: clamp(b.s + p.adjustments.hsl[i].s, -100, 100), l: clamp(b.l + p.adjustments.hsl[i].l, -100, 100) }));
@@ -485,8 +492,14 @@ export function lensResample(data: Uint8ClampedArray, width: number, height: num
 
 // ---------- Preajustes como archivo ----------
 
+export function cleanKeys(raw: unknown): { keys?: (keyof Adjustments)[] } {
+  if (!Array.isArray(raw)) return {};
+  const all = [...Object.keys(defaultAdjustments()), "levels", "wheels", "gradientMap", "selective", "replaceColor"];
+  return { keys: raw.filter((k): k is keyof Adjustments => typeof k === "string" && all.includes(k)) };
+}
+
 export const presetsToJson = (presets: DevelopPreset[]): string =>
-  JSON.stringify({ type: "estudio-presets", version: 1, presets: presets.map(({ name, adjustments }) => ({ name, adjustments })) }, null, 2);
+  JSON.stringify({ type: "estudio-presets", version: 1, presets: presets.map(({ name, adjustments, keys }) => ({ name, adjustments, ...(keys ? { keys } : {}) })) }, null, 2);
 
 /** Lee un archivo de preajustes; los valores fuera de rango se limitan. Lanza si el archivo no es de preajustes. */
 export function presetsFromJson(text: string): DevelopPreset[] {
@@ -494,5 +507,5 @@ export function presetsFromJson(text: string): DevelopPreset[] {
   if (raw?.type !== "estudio-presets" || !Array.isArray(raw.presets)) throw new Error("No es un archivo de preajustes");
   return raw.presets
     .filter((p) => p && typeof p.name === "string" && p.adjustments)
-    .map((p) => makeUserPreset(p.name, normalizeAdjustments(p.adjustments)));
+    .map((p) => ({ ...makeUserPreset(p.name, normalizeAdjustments(p.adjustments)), ...cleanKeys(p.keys) }));
 }

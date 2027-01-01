@@ -257,7 +257,7 @@ button.swatch { padding:0; } .swatch i { position:absolute; inset:0; }
 .hist { display:flex; flex-direction:column; gap:3px; } .hist canvas { width:100%; height:90px; border-radius:var(--r-box); background:#15161c; display:block; } .hist-scale { display:flex; justify-content:space-between; font-size:var(--fs-sm); color:var(--muted); }
 .curve { display:flex; flex-direction:column; gap:8px; } .curve svg { border-radius:var(--r-box); touch-action:none; cursor:crosshair; display:block; }
 .curve-bg { fill:#15161c; } .curve-grid { stroke:rgba(255,255,255,.1); } .curve-diag { stroke:rgba(255,255,255,.22); stroke-dasharray:4 4; } .curve-pt { fill:#15161c; stroke-width:2; }
-.hsl { display:flex; flex-direction:column; gap:8px; } .swatches { display:flex; gap:6px; } .band { width:28px; height:28px; border-radius:50%; border:2px solid transparent; box-shadow:0 0 0 1px var(--border); opacity:.75; position:relative; }
+.hsl { display:flex; flex-direction:column; gap:8px; } .swatches { display:flex; flex-wrap:wrap; gap:6px; } .band { width:28px; height:28px; border-radius:50%; border:2px solid transparent; box-shadow:0 0 0 1px var(--border); opacity:.75; position:relative; }
 .band.on { border-color:var(--text); opacity:1; scale:1.1; } .band.chg::after { content:""; position:absolute; right:-2px; top:-2px; width:8px; height:8px; border-radius:50%; background:var(--text); border:2px solid var(--surface); }
 .band-name { margin:0; } .chips { display:flex; flex-wrap:wrap; gap:6px; }
 .preset-chip { display:inline-flex; align-items:center; border-radius:999px; background:var(--surface2); border:1px solid var(--border); overflow:hidden; } .preset-chip:hover { border-color:var(--accent); }

@@ -6,12 +6,17 @@ import {
   LIMITS,
   addLayer,
   moveLayer,
+  addDeck,
+  addSlide,
+  buildBrandManual,
+  deckById,
   newTextLayer,
   updateLayer,
   type HistoryAuthor,
   type Layer,
   type StudioDocument,
 } from "@estudio/document";
+import { EditRefused, applyEdit, editedLayer } from "./edit";
 import { parseRequest } from "./parse";
 import type { Command, CommandError, CommandRequest, CommandResponse } from "./schema";
 
@@ -52,7 +57,40 @@ function groupsStayTogether(doc: StudioDocument): boolean {
   return true;
 }
 
+/** Lo que un comando cambia, para contárselo a quien lo pidió. */
+const touched = (cmd: Command): string =>
+  "path" in cmd ? (editedLayer(cmd) ?? String(cmd.path[0])) : "deckId" in cmd ? cmd.deckId : cmd.layerId;
+
+type DeckCommand = Extract<Command, { deckId: string }>;
+
+function applyDeck(doc: StudioDocument, cmd: DeckCommand): StudioDocument {
+  const deck = deckById(doc, cmd.deckId);
+  let next: StudioDocument;
+  if (cmd.type === "deck.addSlide") {
+    if (!deck) throw new Refused("target_not_found", `No existe la presentación «${cmd.deckId}».`);
+    if (doc.artboards.some((a) => a.id === cmd.slideId)) throw new Refused("duplicate_id", `Ya existe una mesa «${cmd.slideId}».`);
+    const given = { ...(cmd.title === undefined ? {} : { title: cmd.title }), ...(cmd.body === undefined ? {} : { body: cmd.body }) };
+    next = addSlide(doc, cmd.deckId, cmd.layout, { id: cmd.slideId, ...given }).doc;
+  } else {
+    // Volver a generar pisaría los retoques de la persona: un agente solo crea.
+    if (deck) throw new Refused("duplicate_id", `Ya existe la presentación «${cmd.deckId}».`);
+    next =
+      cmd.type === "deck.manual"
+        ? buildBrandManual(doc, { deckId: cmd.deckId }).doc
+        : addDeck(doc, { id: cmd.deckId, ...(cmd.name === undefined ? {} : { name: cmd.name }) }).doc;
+  }
+  if (next === doc || next.layers.length > LIMITS.layers) throw new Refused("not_available", "El proyecto no admite más láminas.");
+  return next;
+}
+
 function apply(doc: StudioDocument, cmd: Command): StudioDocument {
+  if (cmd.type === "doc.set" || cmd.type === "doc.insert" || cmd.type === "doc.remove") {
+    const next = applyEdit(doc, cmd);
+    if (next.layers !== doc.layers && !groupsStayTogether(next))
+      throw new Refused("not_available", "Ese cambio separaría un grupo: sus capas tienen que quedar juntas.");
+    return next;
+  }
+  if (cmd.type === "deck.manual" || cmd.type === "deck.create" || cmd.type === "deck.addSlide") return applyDeck(doc, cmd);
   if (cmd.type === "layer.addText") {
     if (doc.layers.some((l) => l.id === cmd.layerId)) throw new Refused("duplicate_id", `Ya existe una capa «${cmd.layerId}».`);
     if (doc.layers.length >= LIMITS.layers) throw new Refused("not_available", "El proyecto ya tiene el máximo de capas.");
@@ -136,10 +174,10 @@ export class CommandSession {
     for (const [commandIndex, cmd] of request.commands.entries()) {
       try {
         const after = apply(next, cmd);
-        if (after !== next) changed.add(cmd.layerId);
+        if (after !== next) changed.add(touched(cmd));
         next = after;
       } catch (e) {
-        if (e instanceof Refused) return this.refuse({ code: e.code, message: e.message, commandIndex });
+        if (e instanceof Refused || e instanceof EditRefused) return this.refuse({ code: e.code, message: e.message, commandIndex });
         throw e;
       }
     }

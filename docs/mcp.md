@@ -1,4 +1,42 @@
-# Claude maneja la app: servidor MCP
+# Agentes y la app
+
+Hay dos cosas distintas: el **acceso de agentes que viaja con la app** (la app en vivo y el paquete de copia,
+ADR 0080) y, más abajo, el **MCP de desarrollo** de `tools/mcp`.
+
+## Si añades una función: cómo llega a los agentes
+
+Un agente trabaja siempre sobre una copia. Toda función nueva elige uno de estos tres caminos; si no, fallan las
+pruebas.
+
+**1. Solo cambia datos del proyecto** (lo normal). No hay que programar nada: el agente la consigue con `doc.set`,
+`doc.insert` y `doc.remove`. Haz esto:
+
+- El dato nuevo se lee en `packages/document/src/project/check.ts`, como exige `.estudio`. Lo que el validador no lee,
+  el comando lo rechaza.
+- Si es una **sección nueva** del documento, decláralo en `packages/commands/src/edit.ts`: `WRITABLE_SECTIONS`, o
+  `CLOSED_SECTIONS` con su motivo.
+- Si el dato apunta a un archivo o guarda binarios, su clave va en `CLOSED_KEYS`.
+- Si la función tiene comando en el buscador, pon su id en la lista `datos` de
+  `apps/desktop/src/search/agentes-cobertura.test.ts`.
+
+**2. La app tiene que calcular el resultado** (píxeles, geometría, análisis, modelos locales, archivos). Regístrala
+en `apps/desktop/src/agent/actions.ts`: nombre, qué hace, parámetros y su contrato estricto en `actionSchemas.ts` (sin él no se ejecuta) y la llamada a la misma función que usa
+la interfaz. El agente la ejecuta con `project_run`, en la app en vivo y en la copia de Sky (ADR 0112). Luego pon su id
+en la lista `funcion` de `apps/desktop/src/search/agentes-cobertura.test.ts`.
+
+- Añade su fila en la prueba «cada función para agentes…» de `e2e/copia.spec.ts`; si falta, falla.
+- La función no puede abrir diálogos ni selectores de archivo: recibe todo en `params` (o el archivo ya leído).
+- Sus avisos (`toast`) le llegan al agente; un aviso de error sin cambios se devuelve como fallo.
+- Si de verdad es un dato calculado que debe poder ir en una propuesta, hazlo comando puro en `packages/commands`.
+
+Lo que aún no tiene función está en las listas `pixeles`, `calculo` y `archivos` de esa prueba.
+
+**3. No es para agentes.** Ponla en la lista que diga por qué (`interfaz`, `ia`, `fueraDelProyecto`…). Publicar,
+enviar, gastar y cambiar cuentas no se ofrecen nunca sin que la persona lo pida expresamente.
+
+`pnpm --filter @estudio/desktop test agentes-cobertura` y `pnpm --filter @estudio/commands test` dicen qué falta.
+
+# Claude maneja la app: servidor MCP de desarrollo
 
 `tools/mcp` es un servidor [MCP](https://modelcontextprotocol.io) local (stdio). Abre la versión web de la app
 en un navegador sin ventana y trabaja sobre el documento real: lo que se ve y se exporta es lo mismo que en la

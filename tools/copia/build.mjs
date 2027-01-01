@@ -41,7 +41,7 @@ const expected = playwright.browsers.find((b) => b.name === "chromium-headless-s
 if (expected !== runtime.chromium.version) throw new Error(`playwright-core espera Chromium ${expected}: actualiza runtime.json.`);
 
 run("pnpm", ["exec", "vite", "build", "--config", "vite.copy.config.ts"], join(root, "apps/desktop"));
-run("cargo", ["build", "--release", "--locked"], join(root, "apps/estudio-mcp"));
+for (const crate of ["estudio-mcp", "estudio-voz"]) run("cargo", ["build", "--release", "--locked"], join(root, "apps", crate));
 
 const name = `estudio-copia-linux-${version}`;
 const stage = join(out, name);
@@ -50,8 +50,8 @@ for (const d of ["app/dist", "bin", "app/src"]) mkdirSync(join(stage, d), { recu
 cpSync(join(here, "src"), join(stage, "app/src"), { recursive: true });
 cpSync(join(here, "dist/page"), join(stage, "app/dist/page"), { recursive: true });
 writeFileSync(join(stage, "app/dist/version.txt"), version + "\n");
-cpSync(join(root, "apps/estudio-mcp/target/release/estudio-mcp"), join(stage, "bin/estudio-mcp"));
-cpSync(join(here, "LEEME.md"), join(stage, "LEEME.md"));
+for (const crate of ["estudio-mcp", "estudio-voz"]) cpSync(join(root, "apps", crate, "target/release", crate), join(stage, "bin", crate));
+for (const doc of ["LEEME.md", "GUIA.md"]) cpSync(join(here, doc), join(stage, doc));
 
 // Dependencias de producción, instaladas sueltas (sin los enlaces del espacio de trabajo).
 const pkg = json(join(here, "package.json"));
@@ -106,7 +106,7 @@ function full() {
   symlinkSync(`../../runtime/${dirs.chromium}`, join(install, "versiones", version, "chromium"));
   symlinkSync(`versiones/${version}`, join(install, "actual"));
   cpSync(join(here, "clave-publica.txt"), join(install, "clave-publica.txt"));
-  cpSync(join(here, "LEEME.md"), join(install, "LEEME.md"));
+  for (const doc of ["LEEME.md", "GUIA.md"]) cpSync(join(here, doc), join(install, doc));
   cpSync(join(here, "estudio-copia"), join(install, "estudio-copia"));
   chmodSync(join(install, "estudio-copia"), 0o755);
   run("tar", ["-czf", `${top}.tar.gz`, "--owner=0", "--group=0", top], out);
@@ -127,19 +127,30 @@ function notices() {
   );
   for (const list of Object.values(npm))
     for (const p of list) entries.set(p.name, { license: p.license, text: (p.paths ?? []).filter(existsSync).flatMap(texts) });
-  const cargo = JSON.parse(
-    capture("cargo", [
-      "metadata",
-      "--manifest-path",
-      "apps/estudio-mcp/Cargo.toml",
-      "--format-version",
-      "1",
-      "--filter-platform",
-      "x86_64-unknown-linux-gnu",
-    ]),
+  for (const crate of ["estudio-mcp", "estudio-voz"]) {
+    const manifest = `apps/${crate}/Cargo.toml`;
+    const cargo = JSON.parse(
+      capture("cargo", ["metadata", "--manifest-path", manifest, "--format-version", "1", "--filter-platform", "x86_64-unknown-linux-gnu"]),
+    );
+    for (const p of cargo.packages) {
+      if (p.name === crate) continue;
+      const dir = dirname(p.manifest_path);
+      // whisper.cpp va dentro de whisper-rs-sys, con su propia licencia.
+      const vendored = join(dir, "whisper.cpp");
+      entries.set(`${p.name} (Rust)`, {
+        license: p.license ?? "",
+        text: [...texts(dir), ...(existsSync(vendored) ? texts(vendored) : [])],
+      });
+    }
+  }
+  const model = (name, license, ...files) => entries.set(name, { license, text: files.map((f) => readFileSync(f, "utf8").trim()) });
+  model(
+    "Modelo PP-MobileSeg (cielo y personas)",
+    "Apache-2.0",
+    "apps/desktop/public/models/README.md",
+    "apps/desktop/public/models/LICENSE-pp-mobileseg.txt",
   );
-  for (const p of cargo.packages)
-    if (p.name !== "estudio-mcp") entries.set(`${p.name} (Rust)`, { license: p.license ?? "", text: texts(dirname(p.manifest_path)) });
+  model("Modelos de MediaPipe (personas en video)", "Apache-2.0", "apps/desktop/src/segment/models/LICENCIAS.md");
   return (
     "Software de terceros incluido en este paquete.\n" +
     [...entries]

@@ -133,10 +133,19 @@ export function AssistPanel({ photo }: { photo?: boolean }) {
 const HINT_KEY = "estudio.draw.hint";
 /** La primera vez se explica qué hacen los dedos aquí; después no vuelve a salir. */
 function FirstHint() {
+  const [top, setTop] = useState(0);
   const [show, setShow] = useState(() => { try { return useTouch.getState().touchCapable && !localStorage.getItem(HINT_KEY); } catch { return false; } });
+  // Sobre el lienzo, por debajo de las barras (en vertical ocupan varias filas).
+  useLayoutEffect(() => {
+    if (!show) return;
+    const canvas = document.querySelector(".ws .viewport"); if (!canvas) return;
+    const place = () => setTop(Math.round(canvas.getBoundingClientRect().top));
+    const watch = new ResizeObserver(place); watch.observe(canvas); place();
+    return () => watch.disconnect();
+  }, [show]);
   if (!show) return null;
   return (
-    <div className="draw-first" role="status" data-testid="draw-first-hint">
+    <div className="draw-first" role="status" data-testid="draw-first-hint" style={top ? { top: `calc(${top}px + var(--sp-3))` } : undefined}>
       <span>Tu mano no dibuja. Con el lápiz lejos, un toque con dos dedos deshace y al pellizcar acercas y giras.</span>
       <button className="draw-item on" data-testid="draw-first-ok" onClick={() => { try { localStorage.setItem(HINT_KEY, "1"); } catch { /* sin almacenamiento */ } setShow(false); }}>Entendido</button>
     </div>

@@ -7,20 +7,7 @@ import { command, type Command } from "./schema";
 export const AVAILABLE_COMMANDS = command.options.map((o) => o.shape.type.value) as Command["type"][];
 
 export const UI_ONLY: Record<string, string[]> = {
-  capas: [
-    "crear imágenes, formas o trazados",
-    "borrar, duplicar, combinar, agrupar o bloquear capas",
-    "editar un texto que ya existe (contenido, fuente, tamaño o color)",
-    "máscaras, estilos, ajustes y filtros",
-  ],
-  foto: ["selecciones, recorte, retoque, transformación y pintura"],
-  dibujo: ["pinceles y trazos"],
-  vector: ["nodos, rellenos, degradados y operaciones entre formas"],
-  revelado: ["todos los ajustes de revelado"],
-  video: ["clips, pistas, audio y subtítulos"],
-  motion: ["composiciones y animaciones"],
-  ui: ["componentes, páginas y prototipos"],
-  contenido: ["carruseles, calendario y publicación"],
-  marca: ["kit de marca"],
-  proyecto: ["crear, abrir, guardar, exportar, compartir y ajustes del lienzo"],
+  video: ["grabar voz"],
+  contenido: ["publicar en redes (se preparan el calendario .ics y el paquete; publica la persona)"],
+  proyecto: ["abrir otro archivo del equipo", "compartir, enviar, gastar, cuentas e IA externa o de pago"],
 };

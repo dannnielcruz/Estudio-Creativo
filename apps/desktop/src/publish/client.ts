@@ -14,8 +14,8 @@ export class PublishError extends Error {
   constructor(message: string, readonly reauth: boolean) { super(message); }
 }
 
-/** Publicar solo existe en Mac y Windows: ahí hay llavero del sistema. */
-export const canPublish = () => runningInTauri() && !/Android/i.test(navigator.userAgent);
+/** Publicar existe en la app instalada (Mac, Windows y tablet): ahí hay dónde guardar el permiso cifrado. */
+export const canPublish = runningInTauri;
 
 async function call<T>(cmd: string, args?: Record<string, unknown> | Uint8Array): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");

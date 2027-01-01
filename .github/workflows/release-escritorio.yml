@@ -1,0 +1,177 @@
+name: Publicar escritorio
+# Se llama desde release.yml. Es un flujo aparte solo para poder pasar los identificadores de las nubes como secretos:
+# así GitHub los oculta en los registros aunque en el repositorio estén como variables.
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: false, default: "" }
+      solo_mac_arm: { type: boolean, required: false, default: false }
+    secrets:
+      APPLE_CERTIFICATE: { required: false }
+      APPLE_CERTIFICATE_PASSWORD: { required: false }
+      APPLE_SIGNING_IDENTITY: { required: false }
+      APPLE_ID: { required: false }
+      APPLE_PASSWORD: { required: false }
+      APPLE_TEAM_ID: { required: false }
+      TAURI_SIGNING_PRIVATE_KEY: { required: false }
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: { required: false }
+      TAURI_UPDATER_PUBKEY: { required: false }
+      AZURE_CLIENT_ID: { required: false }
+      AZURE_CLIENT_SECRET: { required: false }
+      AZURE_TENANT_ID: { required: false }
+      AZURE_SIGNING_ENDPOINT: { required: false }
+      AZURE_SIGNING_ACCOUNT: { required: false }
+      AZURE_SIGNING_PROFILE: { required: false }
+      RELEASES_REPO_TOKEN: { required: false }
+      ESTUDIO_GOOGLE_CLIENT_ID: { required: false }
+      ESTUDIO_GOOGLE_CLIENT_SECRET: { required: false }
+      ESTUDIO_MICROSOFT_CLIENT_ID: { required: false }
+      ESTUDIO_DROPBOX_CLIENT_ID: { required: false }
+permissions:
+  contents: write
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Mac solo con chip Apple: ya no se publica para Mac con Intel.
+        include: >-
+          ${{ fromJSON(inputs.solo_mac_arm
+          && '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"}]'
+          || '[{"os":"macos-latest","args":"--target aarch64-apple-darwin","rust_target":"aarch64-apple-darwin"},{"os":"windows-latest","args":"","rust_target":""}]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.rust_target }}" }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: "apps/desktop/src-tauri -> target" }
+
+      - name: La etiqueta coincide con la versión de la app
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión $v de tauri.conf.json"; exit 1; }
+
+      # Solo se exportan al entorno los secretos que existen (una variable vacía haría fallar la firma).
+      - name: Preparar credenciales disponibles
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+        run: |
+          for k in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID \
+                   TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
+                   AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID; do
+            v="${!k}"
+            if [ -n "$v" ]; then
+              d="EOF_$RANDOM$RANDOM"
+              { echo "$k<<$d"; echo "$v"; echo "$d"; } >> "$GITHUB_ENV"
+            fi
+          done
+          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_ID" ]; then echo "MAC_NOTARIZE=true" >> "$GITHUB_ENV"; fi
+          echo "Firma Mac: $([ -n "$APPLE_CERTIFICATE" ] && echo sí || echo no) · Notarización: $([ -n "$APPLE_ID" ] && echo sí || echo no) · Actualizador: $([ -n "$TAURI_UPDATER_PUBKEY" ] && echo sí || echo no) · Firma Windows: $([ -n "$AZURE_CLIENT_ID" ] && echo sí || echo no)"
+          node scripts/release-config.mjs
+        # release-config.mjs lee las variables AZURE_*/TAURI_UPDATER_PUBKEY de este mismo paso.
+        id: cfg
+
+      - name: Herramienta de firma de Windows
+        if: runner.os == 'Windows' && steps.cfg.outputs.windows_signing == 'true'
+        run: cargo install trusted-signing-cli --locked
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+      # El programa que usan los agentes de IA (ADR 0080) va junto a la app.
+      - name: Puente MCP
+        shell: bash
+        run: node scripts/build-mcp-bridge.mjs ${{ matrix.rust_target }}
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          # Con RELEASES_REPO los instaladores y latest.json se publican en ese repo público
+          # (token con permiso de escritura solo sobre él); si no, en este mismo repo.
+          GITHUB_TOKEN: ${{ vars.RELEASES_REPO && secrets.RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+          # Identificadores públicos de las cuentas de nube (llegan como secretos para que no se impriman; vacíos = sin ese servicio).
+          ESTUDIO_GOOGLE_CLIENT_ID: ${{ secrets.ESTUDIO_GOOGLE_CLIENT_ID }}
+          ESTUDIO_GOOGLE_CLIENT_SECRET: ${{ secrets.ESTUDIO_GOOGLE_CLIENT_SECRET }}
+          ESTUDIO_MICROSOFT_CLIENT_ID: ${{ secrets.ESTUDIO_MICROSOFT_CLIENT_ID }}
+          ESTUDIO_DROPBOX_CLIENT_ID: ${{ secrets.ESTUDIO_DROPBOX_CLIENT_ID }}
+        with:
+          projectPath: apps/desktop
+          owner: ${{ steps.cfg.outputs.release_owner }}
+          repo: ${{ steps.cfg.outputs.release_repo }}
+          # El commit del código no existe en el repo de releases: la etiqueta se crea sobre su rama principal.
+          releaseCommitish: ${{ vars.RELEASES_REPO && 'main' || '' }}
+          tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+          releaseName: "Estudio Creativo ${{ inputs.tag || github.ref_name }}"
+          releaseBody: |
+            Novedades de esta versión:
+
+            Video
+            - Graba tu voz con el micrófono sin salir de Video.
+            - Quitar silencios: revisas los cortes propuestos antes de aplicarlos.
+            - Vertical automático: pasa a 9:16 siguiendo a la persona.
+            - Rotoscopía automática de personas (o a mano, dibujando el contorno en unos cuantos fotogramas).
+
+            Foto y Revelado
+            - Revelado selecciona el cielo o la persona de un toque e importa preajustes de Lightroom (.xmp).
+            - Exportar a PSD para quien usa Photoshop.
+            - Deformación de marioneta con chinchetas. Texto: deformar con malla libre.
+
+            Diseño, marca y publicación
+            - Presentaciones y manual de marca, con salida en PDF.
+            - CMYK para imprenta: tintas exactas, tintas planas, sangrado y marcas de corte.
+            - Publicar en redes desde la tablet (cada envío te pide confirmación).
+            - Pizarra con lienzo sin bordes en UI / Web, y estados interactivos en UI / Web y Motion.
+            - Exportar a Rive (.riv) desde Motion y UI / Web.
+            - Texto enlazado: lo que no cabe en un cuadro sigue en otro, también en otra página.
+
+            En toda la app
+            - Historial de versiones para volver a como estaba un proyecto antes.
+            - Tamaño de la interfaz (90 a 130 %) y alto contraste.
+            - Los agentes pueden usar las funciones de la app, siempre sobre una copia del proyecto.
+            - La selección y la rotoscopía automáticas corren en tu equipo: no suben fotos ni videos.
+
+            Límites: la rotoscopía y el vertical automáticos solo siguen personas; el CMYK y el PSD no se han probado en una imprenta ni en Photoshop; las presentaciones no tienen transiciones ni notas; el historial no pasa a otro equipo.
+
+            Actualiza Mac, Windows y tablet: los proyectos guardados con esta versión no se pueden editar en las anteriores.
+            En la tablet con la 0.1.6 o posterior, la versión nueva aparece sola: toca «Instalar». Con una anterior, instala el APK a mano (encima, sin desinstalar).
+            Instaladores para Mac con chip Apple, Windows y tablet Android. Los de Mac y Windows no están firmados: consulta docs/desktop/instalar-sin-firma.md.
+          # Publicación directa: el actualizador de las apps instaladas solo ve releases públicos.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: ${{ steps.cfg.outputs.updater == 'true' }}
+          # Reintenta la subida de archivos si falla la conexión con GitHub.
+          retryAttempts: 2
+          args: >-
+            ${{ matrix.args }}
+            --config src-tauri/tauri.release.conf.json
+            ${{ steps.cfg.outputs.updater == 'true' && '--features updater' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.tag == '' }}
+        with:
+          name: release-${{ matrix.os }}
+          path: |
+            apps/desktop/src-tauri/target/**/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/**/release/bundle/nsis/*.exe

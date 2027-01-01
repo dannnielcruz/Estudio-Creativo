@@ -49,12 +49,24 @@ if "SystemBars.fit" not in s:
         sys.exit("MainActivity cambió: no se encontró " + call)
     s = s.replace(call, call + "\n    SystemBars.fit(this)", 1)
     open(p, "w", encoding="utf-8").write(s)
+if "useWideViewPort" not in s:
+    # «Tamaño de la interfaz» usa la etiqueta viewport (la vista web de Android no tiene zoom propio).
+    end = s.rstrip()
+    body = end[:-1] if end.endswith("}") else end + " {\n"
+    s = body.rstrip() + "\n\n  override fun onWebViewCreate(webView: android.webkit.WebView) {\n    super.onWebViewCreate(webView)\n    webView.settings.useWideViewPort = true\n  }\n}\n"
+    open(p, "w", encoding="utf-8").write(s)
 PY
 python3 - "$MANIFEST" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
 if "REQUEST_INSTALL_PACKAGES" not in s:
     s = s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application', 1)
+# Grabar voz en Video: la tablet pide el permiso la primera vez (lo gestiona el WebView de Tauri).
+for perm in ("RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"):
+    if "android.permission." + perm not in s:
+        s = s.replace("<application", '<uses-permission android:name="android.permission.%s" />\n    <application' % perm, 1)
+if "android.hardware.microphone" not in s:
+    s = s.replace("<application", '<uses-feature android:name="android.hardware.microphone" android:required="false" />\n    <application', 1)
 open(p, "w", encoding="utf-8").write(s)
 PY
 PRO="$GEN/app/proguard-rules.pro"; touch "$PRO"

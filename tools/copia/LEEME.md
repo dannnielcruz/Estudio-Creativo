@@ -1,7 +1,8 @@
 # estudio-copia-linux
 
 Servidor MCP (stdio) para que un agente trabaje sobre una **copia** de un proyecto de Estudio Creativo en una máquina
-Linux x86_64 aparte. No cambia el proyecto original: deja una propuesta firmada que la persona revisa en su app.
+Linux x86_64 aparte. El agente trabaja siempre sobre su copia: edita, guarda y exporta archivos nuevos. Nunca
+sobrescribe un archivo, así que el original queda como estaba.
 
 ## Instalarlo (una sola vez)
 
@@ -31,14 +32,32 @@ Dominios a los que necesita salida (HTTPS):
 | `objects.githubusercontent.com`        | Reserva: GitHub lo usó antes para las descargas |
 | `nodejs.org`                           | Solo cuando cambia Node                         |
 | `storage.googleapis.com`               | Solo cuando cambia Chromium                     |
+| `huggingface.co`, `us.aws.cdn.hf.co`   | Modelo de voz, la primera vez que subtitulas    |
 
 Si uno está bloqueado, sigue la versión anterior y se dice cuál falta (en `estudio-copia --update`,
 `actualizacion.log` y el aviso de `project_open`). Tu carpeta de copias y tu clave de firma no se tocan.
 
+## Subtítulos
+
+`video.subtitulos` usa el mismo motor que la app (whisper.cpp) y el audio no sale de la máquina. La primera vez descarga
+el modelo (`small`, 181 MB; `base`, 57 MB) y comprueba su huella. Queda en `modelos/`, junto a la instalación.
+
 ## Uso
 
-Herramientas: `project_open`, `project_summary`, `project_preview`, `project_propose`, `project_signing_key`.
-Solo lee y escribe dentro de `--folder`, no abre puertos y el navegador interno no tiene salida a la red.
+La lista completa de comandos y funciones, con un ejemplo de cada uno, está en `GUIA.md`.
+
+1. `project_open` abre un `.estudio` de la carpeta. Lo que hagas vive en una copia en memoria.
+2. `project_summary` (con `path`, una parte concreta) y `project_preview` para mirar.
+3. `project_apply` cambia tu copia: añadir, modificar y borrar contenido.
+4. `project_run` ejecuta funciones de la app: seleccionar, filtros, pintar, retocar, deformar, vectores, video
+   automático, cielo y persona, importar archivos de la carpeta y crear proyectos. Sin `action` devuelve el catálogo.
+5. `project_save` la guarda como `.estudio` nuevo y `project_export` saca PNG, JPG, WebP, TIFF, PDF, SVG, EPS, PSD, video, audio, GIF, Rive o ZIP (web de UI, carrusel o todas las mesas).
+6. Opcional: `project_propose` firma los cambios hechos con `project_apply` para que la persona los aplique a su
+   original (`project_signing_key`). Si usaste `project_run`, entrega la copia guardada.
+
+Si tu cliente fija las herramientas permitidas por nombre, aprueba las nuevas (`project_apply`, `project_save`,
+`project_export`, `project_run`) una vez; las funciones nuevas llegan dentro de `project_run`. Solo lee y escribe
+dentro de `--folder`, no abre puertos y el navegador interno no tiene salida a la red.
 
 ## Confiar en la firma
 
@@ -55,5 +74,5 @@ Si los permisos quedan más abiertos, o hay un enlace simbólico, no se usa.
 
 ## Lo que no hace
 
-Subtítulos automáticos, voz, IA de imagen, nube, publicación y exportación final: se hacen en la app. La vista previa
-se parece a la de la app, sin garantizar píxeles iguales.
+Grabar voz, IA externa o de pago, nube y publicación: se hacen en la app. La
+vista previa y las exportaciones se parecen a las de la app, sin garantizar píxeles iguales.

@@ -2,11 +2,12 @@ import {
   BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat, getFirstEncodableVideoCodec,
 } from "mediabunny";
 import { frameCountFor, frameTime,
-  GifEncoder, buildPalette, encodeApng, exportLottie, type Composition, type LottieImage, type StudioDocument, type TextLayer,
+  exportRiveMotion, GifEncoder, buildPalette, encodeApng, exportLottie, type Composition, type LottieImage, type StudioDocument, type TextLayer,
 } from "@estudio/document";
 import { rasterText, createCanvas, ensureAssets, layerBounds, renderLayers } from "../render";
 import { renderMotionFrame } from "./motionRender";
 import type { ExportKind } from "./motionStore";
+import { riveHooks } from "../rive/hooks";
 
 export interface ExportResult { blob: Blob; ext: string; mime: string; warnings: string[] }
 export interface ExportOptions { scale: number; onProgress: (p: number) => void; signal?: { cancelled: boolean }; time?: number }
@@ -17,6 +18,7 @@ export const EXPORT_INFO: Record<ExportKind, { label: string; ext: string; hint:
   gif: { label: "GIF animado", ext: "gif", hint: "Funciona en cualquier lado (hasta 256 colores)" },
   apng: { label: "PNG animado", ext: "png", hint: "Colores completos y transparencia" },
   lottie: { label: "Lottie (JSON)", ext: "json", hint: "Animación vectorial ligera para apps y web" },
+  riv: { label: "Rive (.riv)", ext: "riv", hint: "Animación interactiva; con estados sale como máquina de estados" },
   png: { label: "PNG (fotograma actual)", ext: "png", hint: "Una imagen del instante del cabezal" },
 };
 
@@ -119,6 +121,9 @@ export async function exportMotion(kind: ExportKind, doc: StudioDocument, comp: 
   else if (kind === "lottie") {
     const { json, warnings } = exportLottie(doc, comp, { rasterText: (l) => rasterText(doc, l) });
     res = { blob: new Blob([JSON.stringify(json)], { type: "application/json" }), ext: "json", mime: "application/json", warnings };
+  } else if (kind === "riv") {
+    const { bytes, warnings } = await exportRiveMotion(doc, comp, riveHooks(doc));
+    res = { blob: new Blob([bytes as BlobPart], { type: "application/octet-stream" }), ext: "riv", mime: "application/octet-stream", warnings };
   } else {
     const fc = frameCanvas(doc, o.scale);
     drawFrame(fc, doc, comp, o.time ?? 0, false);

@@ -60,7 +60,10 @@
 
 /* Línea de tiempo */
 .mt { flex: none; height: 330px; display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border); min-width: 0; }
-.mt-head { flex: none; display: flex; align-items: center; gap: var(--sp-3); height: 42px; padding: 0 var(--sp-3); border-bottom: 1px solid var(--border); }
+.mt-head { flex: none; display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-height: 42px; padding: 0 var(--sp-3); border-bottom: 1px solid var(--border); }
+/* Panel angosto (tablet en vertical): los grupos bajan de fila en vez de aplastarse. */
+.mt-head > * { flex-shrink: 0; }
+.mt-time { white-space: nowrap; }
 .mt-head .grow { flex: 1; }
 .mt-transport { display: flex; align-items: center; gap: var(--sp-1); }
 .mt-transport .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }

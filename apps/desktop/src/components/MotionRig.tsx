@@ -1,10 +1,11 @@
 // Huesos en Motion (ADR 0136): panel para armar el esqueleto y unir capas, y la capa del lienzo para dibujar y posar.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addBone, addIk, applyMatrix, ikChain, invertMatrix, newBone, numAt, removeBone, removeIk, renameBone, rigOf, setBind,
   solveRig, toggleAnimated, toggleKeyframe, updateIk, withComp, PROPS,
   type Bone, type Composition, type PropId, type Rig, type RigBind, type StudioDocument,
 } from "@estudio/document";
+import { useChrome } from "../chrome/chromeStore";
 import { useApp } from "../store";
 import { compOf, setProps, useMotion } from "../motion/motionStore";
 import { NumField } from "./MotionPanels";
@@ -73,6 +74,16 @@ export function RigSection() {
     edit("Cinemática inversa", (c) => { const r = addIk(c, bone!.id, Math.min(2, depthOf(rigOf(c), bone!) + 1)); id = r.id; return r.comp; });
     if (id) setRig({ rigSel: id, rigMode: "pose" });
   };
+  // Al elegir una herramienta desde el buscador, el panel queda más abajo: se abre y se trae a la vista.
+  const tools = useRef<HTMLDivElement>(null);
+  const setSection = useChrome((s) => s.setSection);
+  useEffect(() => {
+    if (mode === "off") return;
+    setSection("motion:Huesos", true);
+    // Espera a que la sección termine de desplegarse para saber cuánto ocupa.
+    const id = setTimeout(() => tools.current?.closest("section")?.scrollIntoView({ block: "nearest" }), 450);
+    return () => clearTimeout(id);
+  }, [mode, setSection]);
   // Los huesos se listan como árbol: cada hijo debajo de su principal.
   const tree: Bone[] = [];
   const walk = (parentId: string | null) => { for (const b of rig.bones) if (b.parentId === parentId) { tree.push(b); walk(b.id); } };
@@ -80,7 +91,7 @@ export function RigSection() {
 
   return (
     <Section title="Huesos" defaultOpen={rig.bones.length > 0}>
-      <div className="seg sm mo-rig-modes" role="group" aria-label="Herramienta de huesos">
+      <div ref={tools} className="seg sm mo-rig-modes" role="group" aria-label="Herramienta de huesos">
         {(["draw", "pose"] as const).map((m) => (
           <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} disabled={m === "pose" && !rig.bones.length} data-rig-mode={m}
             onClick={() => setRig({ rigMode: mode === m ? "off" : m })}>{m === "draw" ? "Dibujar huesos" : "Posar"}</button>

@@ -19,7 +19,7 @@
 .mix-hint { align-self: center; max-width: 180px; }
 /* Con poca altura (tablet acostada, interfaz grande) volumen y balance van lado a lado y silenciar/solo quedan a la vista. */
 @container (max-height: 270px) {
-  .mix-strip { width: 300px; gap: var(--sp-1); }
+  .mix-strip { width: 220px; gap: var(--sp-1); }
   .mix-controls { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: var(--sp-2); }
   .mix-db, .mix-hint { display: none; }
   .mix-toggles { grid-column: 1 / -1; margin-top: 0; }
@@ -27,8 +27,15 @@
 }
 /* Aún más bajo: silenciar y solo suben a la línea del nombre para que quepan varias pistas. */
 @container (max-height: 180px) {
-  .mix-strip { position: relative; width: 264px; padding-block: var(--sp-1); }
+  .mix-strip { position: relative; width: 220px; padding-block: var(--sp-1); }
   .mix-name { min-height: 48px; line-height: 48px; padding-right: 104px; }
   .mix-toggles { position: absolute; top: var(--sp-1); right: var(--sp-2); }
   .mix-toggles .btn { flex: none; min-width: 44px; }
+}
+/* Centro angosto (tablet en vertical): pistas estrechas, para que se vea al menos una junto a la general. */
+@container (max-width: 460px) {
+  .mix-strip { width: 168px; }
+  .mix-controls { display: flex; }
+  .mix-db, .mix-hint { display: none; }
+  .mix-toggles { margin-top: auto; }
 }

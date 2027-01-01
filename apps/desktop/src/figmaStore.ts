@@ -1,6 +1,7 @@
 /** Importar de Figma (ADR 0133): la llave vive en el almacén seguro del sistema (Rust); aquí solo se sabe si existe. */
 import { addAsset, createUiData, figmaFileKey, figmaImageRefs, importFigma, newAsset, LIMITS, type Asset, type FigmaFile, type FigmaImport, type StudioDocument } from "@estudio/document";
 import { create } from "zustand";
+import { runningInTauri } from "./platform";
 import { loadImage } from "./render";
 import { useApp } from "./store";
 import { useUi } from "./uiStore";
@@ -23,7 +24,7 @@ export const useFigma = create<FigmaState>((set, get) => ({
   show(open) {
     generation++;
     set({ open, busy: null, error: null, result: null });
-    if (!open) return;
+    if (!open || !runningInTauri()) return; // en el navegador el diálogo solo explica que falta la app
     void invoke<boolean>("figma_token_has").then((hasToken) => set({ hasToken })).catch((e) => set({ hasToken: false, error: String(e) }));
   },
   async saveToken(token) {

@@ -114,12 +114,13 @@ export async function totalBytes(): Promise<number> {
 }
 
 // ---------- Crear ----------
-const hashes = new WeakMap<Asset, { hash: string; bytes: Uint8Array; mime: string }>();
+/** Solo se recuerda la huella: los bytes de una foto grande ocupan demasiado para guardarlos aquí. */
+const hashes = new WeakMap<Asset, { hash: string; size: number; mime: string }>();
 async function assetBlob(a: Asset) {
   let h = hashes.get(a);
   if (!h) {
     const { bytes, mime } = dataUrlToBytes(a.src);
-    h = { hash: await sha256Hex(bytes), bytes, mime: a.mime || mime };
+    h = { hash: await sha256Hex(bytes), size: bytes.length, mime: a.mime || mime };
     hashes.set(a, h);
   }
   return h;
@@ -133,13 +134,13 @@ export async function createVersion(input: StudioDocument, kind: VersionKind, la
   await materializeSources(input);
   const doc = pruneAssets(input);
   const assets: VersionInfo["assets"] = {};
-  const blobs = new Map<string, Uint8Array>();
+  const blobs = new Map<string, Asset>();
   const meta: Record<string, Omit<Asset, "src">> = {};
   for (const a of Object.values(doc.assets)) {
     const b = await assetBlob(a);
-    assets[a.id] = { hash: b.hash, size: b.bytes.length, mime: b.mime, width: a.width, height: a.height };
+    assets[a.id] = { hash: b.hash, size: b.size, mime: b.mime, width: a.width, height: a.height };
     meta[a.id] = { id: a.id, mime: b.mime, width: a.width, height: a.height };
-    blobs.set(b.hash, b.bytes);
+    blobs.set(b.hash, a);
   }
   const raw = strToU8(JSON.stringify({ ...doc, assets: meta }));
   const key = await sha256Hex(strToU8(`${await sha256Hex(raw)}|${Object.values(assets).map((a) => a.hash).sort().join()}`));
@@ -159,9 +160,9 @@ export async function createVersion(input: StudioDocument, kind: VersionKind, la
         const tx = db.transaction([VERSIONS, BLOBS], "readwrite");
         const finished = done(tx);
         const store = tx.objectStore(BLOBS);
-        for (const [hash, bytes] of blobs) {
+        for (const [hash, asset] of blobs) {
           const req = store.count(hash);
-          req.onsuccess = () => { if (!req.result) store.put(new Blob([bytes as BlobPart]), hash); };
+          req.onsuccess = () => { if (!req.result) store.put(new Blob([dataUrlToBytes(asset.src).bytes as BlobPart]), hash); };
         }
         tx.objectStore(VERSIONS).put(row);
         await finished;

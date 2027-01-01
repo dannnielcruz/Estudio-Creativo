@@ -2,7 +2,8 @@ import { useState } from "react";
 import { create } from "zustand";
 import { normalizeAdjustments, safeName, type RasterLayer } from "@estudio/document";
 import { withTask } from "../busy";
-import { deepJob, hasDeep, pngBytes } from "../deepStore";
+import { deepJob, hasDeep, lendDeep, pngBytes, returnDeep } from "../deepStore";
+import type { Exported } from "../deep.worker";
 import { saveFile } from "../platform";
 import { useApp } from "../store";
 import { Shell } from "./WarpDialogs";
@@ -40,14 +41,20 @@ function Body() {
     setProgress(0);
     try {
       await withTask("una foto de 16 bits que se está exportando", async () => {
-        const png = await pngBytes(doc.assets[l.assetId!].src);
-        const out = await deepJob<Uint8Array>("export", {
-          png, format, docWidth: doc.width, docHeight: doc.height,
-          adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
-          framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
-        }, [png.buffer], setProgress);
+        const id = l.assetId!;
+        // Si la foto ya está en memoria se presta; si no, el proceso la lee del PNG.
+        const deep = lendDeep(id), png = deep ? undefined : await pngBytes(doc.assets[id].src);
+        let out: Exported;
+        try {
+          out = await deepJob<Exported>("export", {
+            deep, png, format, docWidth: doc.width, docHeight: doc.height,
+            adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
+            framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
+          }, [(deep ? deep.data : png!).buffer], setProgress);
+        } catch (e) { returnDeep(id); throw e; }
+        returnDeep(id, out.deep);
         const ext = format === "tiff" ? "tif" : "png";
-        const saved = await saveFile({ blob: new Blob([out as BlobPart], { type: format === "tiff" ? "image/tiff" : "image/png" }), defaultName: `${safeName(l.name)}-16bits.${ext}`, filterName: format === "tiff" ? "TIFF de 16 bits" : "PNG de 16 bits", extensions: [ext] });
+        const saved = await saveFile({ blob: new Blob(out.parts as BlobPart[], { type: format === "tiff" ? "image/tiff" : "image/png" }), defaultName: `${safeName(l.name)}-16bits.${ext}`, filterName: format === "tiff" ? "TIFF de 16 bits" : "PNG de 16 bits", extensions: [ext] });
         if (saved) { useApp.getState().toast("Foto exportada a 16 bits."); close(); }
       });
     } catch (e) { useApp.getState().toast((e as Error).message, "error"); }

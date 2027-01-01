@@ -3,10 +3,10 @@
  * intermedio de mapeo de tonos, así que el resultado se ve natural. Todo se calcula en el equipo.
  */
 import { newDeep, type Deep } from "./deep";
-import { collapse, down, gaussianPyramid, laplacianPyramid, levelsFor, plane, type Plane } from "./pyramid";
+import { collapse, down, gaussianPyramid, levelsFor, plane, pyramidScratch, type Plane } from "./pyramid";
 
-export const luma = (d: Deep): Plane => {
-  const out = plane(d.width, d.height);
+/** La luz de cada píxel. `out` permite reutilizar un plano: en fotos grandes cada uno son decenas de MB. */
+export const luma = (d: Deep, out = plane(d.width, d.height)): Plane => {
   for (let i = 0, j = 0; i < out.d.length; i++, j += 3) out.d[i] = (0.2126 * d.data[j] + 0.7152 * d.data[j + 1] + 0.0722 * d.data[j + 2]) / 65535;
   return out;
 };
@@ -58,22 +58,26 @@ export function alignOffset(ref: Plane, img: Plane): { dx: number; dy: number } 
   return { dx, dy };
 }
 
-function shift(d: Deep, dx: number, dy: number): Deep {
+/** Desplaza la foto. Con `inPlace` lo hace sobre ella misma, recorriéndola en el orden que no pisa lo que falta. */
+function shift(d: Deep, dx: number, dy: number, inPlace: boolean): Deep {
   if (!dx && !dy) return d;
-  const out = newDeep(d.width, d.height);
-  for (let y = 0; y < d.height; y++) {
-    const sy = Math.min(d.height - 1, Math.max(0, y + dy));
-    for (let x = 0; x < d.width; x++) {
-      const sx = Math.min(d.width - 1, Math.max(0, x + dx)), i = (sy * d.width + sx) * 3, o = (y * d.width + x) * 3;
-      out.data[o] = d.data[i]; out.data[o + 1] = d.data[i + 1]; out.data[o + 2] = d.data[i + 2];
+  const { width: w, height: h } = d, out = inPlace ? d : newDeep(w, h), line = new Uint16Array(w * 3);
+  for (let n = 0; n < h; n++) {
+    const y = dy >= 0 ? n : h - 1 - n, sy = Math.min(h - 1, Math.max(0, y + dy));
+    const from = d.data.subarray(sy * w * 3, (sy + 1) * w * 3);
+    for (let x = 0; x < w; x++) {
+      const sx = Math.min(w - 1, Math.max(0, x + dx)) * 3, o = x * 3;
+      line[o] = from[sx]; line[o + 1] = from[sx + 1]; line[o + 2] = from[sx + 2];
     }
+    out.data.set(line, y * w * 3);
   }
   return out;
 }
 
 /** Cuánto «vale» cada píxel de una foto: contraste, color y estar bien expuesto. */
-function weights(d: Deep): Plane {
-  const { width: w, height: h } = d, g = luma(d), out = plane(w, h);
+function weights(d: Deep, g: Plane, out: Plane): Plane {
+  const { width: w, height: h } = d;
+  luma(d, g);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, j = i * 3;
     const r = d.data[j] / 65535, gg = d.data[j + 1] / 65535, b = d.data[j + 2] / 65535, m = (r + gg + b) / 3;
@@ -117,7 +121,12 @@ function deghost(w: Plane, ref: Plane, img: Plane) {
   for (let i = 0; i < w.d.length; i++) w.d[i] *= 1 - 0.999 * Math.min(1, moved.d[i] * 2);
 }
 
-export interface HdrOptions { align: boolean; deghost: boolean }
+export interface HdrOptions {
+  align: boolean;
+  deghost: boolean;
+  /** quien llama ya no necesita las fotos: se sustituyen por las alineadas para no tener dos copias */
+  release?: boolean;
+}
 export interface HdrResult { image: Deep; offsets: { dx: number; dy: number }[]; reference: number }
 
 /** Funde 2 o más exposiciones del mismo tamaño. */
@@ -125,38 +134,40 @@ export function mergeHdr(shots: Deep[], o: HdrOptions, progress: (f: number) => 
   if (shots.length < 2) throw new Error("Elige al menos dos fotos con distinta exposición.");
   const { width: w, height: h } = shots[0];
   if (shots.some((s) => s.width !== w || s.height !== h)) throw new Error("Las fotos del HDR deben tener el mismo tamaño (misma cámara y orientación).");
-  const lumas = shots.map(luma);
   // La referencia es la exposición del medio.
-  const order = lumas.map((p, i) => { let s = 0; for (const v of p.d) s += v; return [s, i]; }).sort((a, b) => a[0] - b[0]);
+  const gray = plane(w, h);
+  const order = shots.map((shot, i) => { let s = 0; for (const v of luma(shot, gray).d) s += v; return [s, i]; }).sort((a, b) => a[0] - b[0]);
   const reference = order[order.length >> 1][1];
-  const offsets = shots.map((_, i) => (o.align && i !== reference ? alignOffset(lumas[reference], lumas[i]) : { dx: 0, dy: 0 }));
-  const aligned = shots.map((s, i) => shift(s, offsets[i].dx, offsets[i].dy));
+  const base = luma(shots[reference]);
+  const offsets = shots.map((shot, i) => (o.align && i !== reference ? alignOffset(base, luma(shot, gray)) : { dx: 0, dy: 0 }));
+  // La de referencia no se mueve, así que su luz sigue valiendo después de alinear.
+  const aligned = shots.map((shot, i) => shift(shot, offsets[i].dx, offsets[i].dy, !!o.release));
   progress(0.15);
-  const ref = o.deghost ? luma(aligned[reference]) : null;
+  const scratch = plane(w, h);
   const weightOf = (i: number) => {
-    const p = weights(aligned[i]);
-    if (ref && i !== reference) deghost(p, ref, luma(aligned[i]));
+    const p = weights(aligned[i], gray, scratch);
+    if (o.deghost && i !== reference) deghost(p, base, gray);
     return p;
   };
   const total = plane(w, h);
   for (let i = 0; i < aligned.length; i++) { const p = weightOf(i); for (let k = 0; k < total.d.length; k++) total.d[k] += p.d[k]; progress(0.15 + (0.25 * (i + 1)) / aligned.length); }
   const levels = levelsFor(w, h, 9);
-  let blended: Plane[][] | null = null;
+  const pyramid = pyramidScratch(w, h, levels);
+  const blended = [0, 1, 2].map(() => pyramid.sizes.map(([a, b]) => plane(a, b)));
+  const ch = plane(w, h);
   for (let i = 0; i < aligned.length; i++) {
     const p = weightOf(i);
     for (let k = 0; k < p.d.length; k++) p.d[k] /= total.d[k];
-    const mask = gaussianPyramid(p, levels);
-    blended ??= [0, 1, 2].map(() => mask.map((m) => plane(m.w, m.h)));
+    const mask = pyramid.mask(p);
     for (let c = 0; c < 3; c++) {
-      const ch = plane(w, h);
       for (let k = 0; k < ch.d.length; k++) ch.d[k] = aligned[i].data[k * 3 + c] / 65535;
-      laplacianPyramid(ch, levels).forEach((lv, l) => { const acc = blended![c][l].d, m = mask[l].d; for (let k = 0; k < acc.length; k++) acc[k] += lv.d[k] * m[k]; });
+      pyramid.accumulate(blended[c], ch, mask);
       progress(0.4 + (0.55 * (i * 3 + c + 1)) / (aligned.length * 3));
     }
   }
   const image = newDeep(w, h);
   for (let c = 0; c < 3; c++) {
-    const p = collapse(blended![c]);
+    const p = collapse(blended[c]);
     for (let k = 0; k < p.d.length; k++) image.data[k * 3 + c] = Math.round(Math.min(1, Math.max(0, p.d[k])) * 65535);
   }
   progress(1);

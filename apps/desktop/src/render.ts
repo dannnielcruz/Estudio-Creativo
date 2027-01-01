@@ -505,11 +505,12 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
 
 // ---- Revelado: resultado en caché por (imagen, ajustes) ----
 const developed = new Map<string, HTMLCanvasElement>();
-function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean): HTMLCanvasElement {
+function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean, draft = false): HTMLCanvasElement {
   const hasLocal = hasLocalEffect(l.local);
   if ((!l.adjustments || isNeutral(l.adjustments)) && !hasLocal) return bmp;
   const adj = l.adjustments ?? defaultAdjustments();
   if (live) return developLayerInto(document.createElement("canvas"), bmp, adj, l.local, { fresh: true });
+  if (draft && Math.max(bmp.width, bmp.height) > 1024) return developLayerInto(document.createElement("canvas"), bmp, adj, l.local, { maxSize: 1024 });
   // Las fotos de 16 bits se revelan desde sus 16 bits y sin el tope de 4096 px.
   const deep = deepFor(l.assetId);
   const key = `${l.assetId}|${adjustmentsKey(adj)}|${hasLocal ? JSON.stringify(l.local) : ""}${deep ? "|16" : ""}`;
@@ -517,7 +518,13 @@ function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean):
   if (c) { developed.delete(key); developed.set(key, c); return c; }
   c = developLayerInto(document.createElement("canvas"), bmp, adj, l.local, deep ? { deep, maxSize: 8192 } : undefined);
   developed.set(key, c);
-  while (developed.size > 8) developed.delete(developed.keys().next().value!);
+  // Se guardan los últimos, pero sin pasar de unos 200 MB: mover un control en una foto grande crea uno por paso.
+  let pixels = 0;
+  for (const v of developed.values()) pixels += v.width * v.height;
+  for (const [k, v] of developed) {
+    if (developed.size <= 1 || (developed.size <= 8 && pixels <= 48e6)) break;
+    developed.delete(k); pixels -= v.width * v.height;
+  }
   return c;
 }
 
@@ -534,6 +541,8 @@ export interface RenderOptions {
   liveMask?: Map<string, HTMLCanvasElement>;
   /** no dibujar esta capa (el texto que se está escribiendo directamente en el lienzo) */
   hideLayerId?: string | null;
+  /** miniatura: el revelado se calcula sobre una copia pequeña, sin ocupar la memoria de la foto entera */
+  draft?: boolean;
 }
 
 export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
@@ -719,7 +728,7 @@ function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderO
     const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);
     if (bmp) {
-      const img = developedBitmap(l, bmp, !!liveBmp);
+      const img = developedBitmap(l, bmp, !!liveBmp, opts.draft);
       if (l.rotation) { ctx.save(); ctx.translate(l.x + l.width / 2, l.y + l.height / 2); ctx.rotate((l.rotation * Math.PI) / 180); ctx.drawImage(img, -l.width / 2, -l.height / 2, l.width, l.height); ctx.restore(); }
       else ctx.drawImage(img, l.x, l.y, l.width, l.height);
     }
@@ -855,7 +864,7 @@ export function makeThumbnail(doc: StudioDocument, max = 240): string {
   const tc = t.getContext("2d")!;
   tc.imageSmoothingQuality = "medium";
   tc.save(); tc.scale(w / doc.width, h / doc.height);
-  renderDocument(tc, doc);
+  renderDocument(tc, doc, { draft: true });
   tc.restore();
   tc.globalCompositeOperation = "destination-over";
   tc.fillStyle = "#ffffff"; tc.fillRect(0, 0, w, h);

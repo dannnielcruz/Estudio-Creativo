@@ -445,38 +445,34 @@ export function composePanorama(shots: Deep[], cams: Cameras, o: PanoOptions, pr
   const levels = levelsFor(W, H, 9), align = 1 << (levels - 1);
   const size = [[W, H]];
   for (let l = 1; l < levels; l++) size.push([(size[l - 1][0] + 1) >> 1, (size[l - 1][1] + 1) >> 1]);
-  const acc = [0, 1, 2].map(() => size.map(([w, h]) => plane(w, h)));
-  const total = size.map(([w, h]) => plane(w, h));
-  cams.used.forEach((u, i) => {
-    // La caja se amplía para que la mezcla tenga margen y sus niveles caigan en píxeles enteros del lienzo.
-    const b = canvas.boxes[i], pad = align * 2;
-    const x = Math.max(0, Math.floor((b.x - pad) / align) * align), y = Math.max(0, Math.floor((b.y - pad) / align) * align);
-    const box = { x, y, w: Math.min(W - x, Math.ceil((b.x + b.w + pad - x) / align) * align), h: Math.min(H - y, Math.ceil((b.y + b.h + pad - y) / align) * align) };
-    const mask = plane(box.w, box.h), pos = new Float32Array(box.w * box.h * 2);
-    warp(canvas, box, cams.rot[i], shots[u], focal, 1, (k, sx, sy) => {
-      pos[k * 2] = sx; pos[k * 2 + 1] = sy;
-      mask.d[k] = owner[(box.y + ((k / box.w) | 0)) * W + box.x + (k % box.w)] === i ? 1 : 0;
-    });
-    const masks = gaussianPyramid(mask, levels);
-    const add = (target: Plane[], source: Plane[], weighted: boolean) => source.forEach((lv, l) => {
-      const ox = box.x >> l, oy = box.y >> l, t = target[l], m = masks[l].d;
-      for (let yy = 0; yy < lv.h && oy + yy < t.h; yy++) for (let xx = 0; xx < lv.w && ox + xx < t.w; xx++) {
-        const k = yy * lv.w + xx;
-        t.d[(oy + yy) * t.w + ox + xx] += weighted ? lv.d[k] * m[k] : lv.d[k];
-      }
-    });
-    add(total, masks, false);
-    for (let c = 0; c < 3; c++) {
-      const ch = plane(box.w, box.h);
-      for (let k = 0; k < ch.d.length; k++) ch.d[k] = Math.min(1, bilinear(shots[u], pos[k * 2], pos[k * 2 + 1], c) * gains[i]);
-      add(acc[c], laplacianPyramid(ch, levels), true);
-      progress(0.15 + (0.75 * (i * 3 + c + 1)) / (n * 3));
-    }
-  });
+  // Un canal cada vez: la mezcla de los tres a la vez pide el triple de memoria.
   const image = newDeep(W, H);
   for (let c = 0; c < 3; c++) {
-    acc[c].forEach((lv, l) => { for (let k = 0; k < lv.d.length; k++) lv.d[k] = total[l].d[k] > 1e-4 ? lv.d[k] / total[l].d[k] : 0; });
-    const p = collapse(acc[c]);
+    const acc = size.map(([w, h]) => plane(w, h)), total = size.map(([w, h]) => plane(w, h));
+    cams.used.forEach((u, i) => {
+      // La caja se amplía para que la mezcla tenga margen y sus niveles caigan en píxeles enteros del lienzo.
+      const b = canvas.boxes[i], pad = align * 2;
+      const x = Math.max(0, Math.floor((b.x - pad) / align) * align), y = Math.max(0, Math.floor((b.y - pad) / align) * align);
+      const box = { x, y, w: Math.min(W - x, Math.ceil((b.x + b.w + pad - x) / align) * align), h: Math.min(H - y, Math.ceil((b.y + b.h + pad - y) / align) * align) };
+      const mask = plane(box.w, box.h), ch = plane(box.w, box.h);
+      warp(canvas, box, cams.rot[i], shots[u], focal, 1, (k, sx, sy) => {
+        ch.d[k] = Math.min(1, bilinear(shots[u], sx, sy, c) * gains[i]);
+        mask.d[k] = owner[(box.y + ((k / box.w) | 0)) * W + box.x + (k % box.w)] === i ? 1 : 0;
+      });
+      const masks = gaussianPyramid(mask, levels);
+      const add = (target: Plane[], source: Plane[], weighted: boolean) => source.forEach((lv, l) => {
+        const ox = box.x >> l, oy = box.y >> l, t = target[l], m = masks[l].d;
+        for (let yy = 0; yy < lv.h && oy + yy < t.h; yy++) for (let xx = 0; xx < lv.w && ox + xx < t.w; xx++) {
+          const k = yy * lv.w + xx;
+          t.d[(oy + yy) * t.w + ox + xx] += weighted ? lv.d[k] * m[k] : lv.d[k];
+        }
+      });
+      add(total, masks, false);
+      add(acc, laplacianPyramid(ch, levels), true);
+      progress(0.15 + (0.75 * (c * n + i + 1)) / (n * 3));
+    });
+    acc.forEach((lv, l) => { for (let k = 0; k < lv.d.length; k++) lv.d[k] = total[l].d[k] > 1e-4 ? lv.d[k] / total[l].d[k] : 0; });
+    const p = collapse(acc);
     for (let k = 0; k < p.d.length; k++) image.data[k * 3 + c] = owner[k] < 0 ? 65535 : Math.round(Math.min(1, Math.max(0, p.d[k])) * 65535);
   }
   progress(1);

@@ -15,9 +15,9 @@
 
 ## Límites (equipos de 8 GB y tablet)
 
-- HDR: hasta 7 fotos; 26 MP cada una (tablet 16). Panorama: hasta 16 fotos y 50 MP de resultado (tablet 26).
+- HDR: hasta 7 fotos; cuantas más, menor es cada una (en computadora de unos 23 MP con 2 a unos 17 MP con 7; en tablet, tres cuartos). Panorama: hasta 16 fotos, 66 MP entre todas y 26 MP de resultado. Al reducir se avisa. Un equipo con 4 GB usa el 60 % de estos topes.
   Si hay que reducir, se avisa; el cálculo se puede cancelar.
-- Medido en Node: HDR de 3 × 12 MP, 11 s y 1,1 GB; panorama de 5 × 12 MP (28 MP), 16 s y 2 GB.
+- Medido en Chromium sin GPU, sobre la app en reposo: HDR de 3 y 7 RAW de 21 MP, 1,5 GB; panorama de 6 × 10 MP, 1,7 GB y unos 35 s.
 - El HDR solo corrige desplazamientos, no giros. El panorama supone que la cámara gira sobre sí misma: con
   objetos muy cercanos habrá paralaje.
 

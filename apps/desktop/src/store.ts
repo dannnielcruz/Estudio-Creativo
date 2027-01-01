@@ -119,8 +119,9 @@ interface AppState {
   /** Abre bytes de un `.estudio` (paquete o JSON heredado). Lo usan el selector, el arrastre y el doble clic de Tauri. */
   openProjectBytes(bytes: Uint8Array): Promise<void>;
   openRecent(id: string, ws?: WorkspaceId): Promise<void>;
-  openFile(file: File): Promise<void>;
-  importImage(file: File): Promise<void>;
+  /** `decoded`: el lienzo ya dibujado de esa imagen, para no descomprimirla otra vez (fotos grandes). */
+  openFile(file: File, decoded?: HTMLCanvasElement): Promise<void>;
+  importImage(file: File, decoded?: HTMLCanvasElement): Promise<void>;
   rename(name: string): void;
 
   /** Aplica cambio y lo registra en el historial. */
@@ -390,7 +391,7 @@ export const useApp = create<AppState>((set, get) => {
         await get().openDocument(doc, ws);
       } catch { get().toast("No se pudo abrir el proyecto.", "error"); }
     },
-    async openFile(file) {
+    async openFile(file, decoded) {
       try {
         if (!file.size) return get().toast(EMPTY_FILE_MESSAGE, "error");
         if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
@@ -402,23 +403,24 @@ export const useApp = create<AppState>((set, get) => {
         } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
           await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {
-          const src = await readFileAsDataURL(file);
-          const img = await loadImage(src);
-          get().newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: img.naturalWidth, height: img.naturalHeight, background: null }, "foto");
-          await get().importImage(file);
+          const size = decoded ?? await loadImage(await readFileAsDataURL(file));
+          const width = "naturalWidth" in size ? size.naturalWidth : size.width, height = "naturalHeight" in size ? size.naturalHeight : size.height;
+          get().newProject({ name: file.name.replace(/\.[^.]+$/, ""), width, height, background: null }, "foto");
+          await get().importImage(file, decoded);
         } else get().toast("Formato no compatible.", "error");
       } catch (e) { get().toast((e as Error).message || "No se pudo abrir el archivo.", "error"); }
     },
-    async importImage(file) {
+    async importImage(file, decoded) {
       const { doc } = get();
       if (!doc) return;
       if (isRawFile(file)) { (await import("./rawImport")).useRaw.getState().ask(file); return; }
       try {
         const src = await readFileAsDataURL(file);
-        const img = await loadImage(src);
-        const w = img.naturalWidth, h = img.naturalHeight;
+        const img = decoded ? null : await loadImage(src);
+        const w = decoded?.width ?? img!.naturalWidth, h = decoded?.height ?? img!.naturalHeight;
         const asset = newAsset(src, w, h, file.type || "image/png");
-        const c = createCanvas(w, h); c.getContext("2d")!.drawImage(img, 0, 0);
+        const c = decoded ?? createCanvas(w, h);
+        if (img) c.getContext("2d")!.drawImage(img, 0, 0);
         setBitmap(asset.id, c);
         registerDeep(asset);
         // ajustar al lienzo si es más grande

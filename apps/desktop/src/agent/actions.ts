@@ -466,7 +466,7 @@ export const ACTIONS: Record<string, Action> = {
     },
   },
   "archivo.importar": {
-    about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, subtítulos .srt, fuente .ttf/.otf, perfil .icc, preajuste .xmp (se aplica a layerId), RAW o PSD.",
+    about: "Trae al proyecto un archivo de la carpeta autorizada: imagen, SVG, EPS, video, audio, subtítulos .srt, animación Lottie .json/.lottie, fuente .ttf/.otf, perfil .icc, preajuste .xmp (se aplica a layerId), RAW o PSD.",
     params: "file: nombre del archivo en la carpeta; space?: foto|dibujo|vector|video|ui|motion; asProject? (RAW como proyecto nuevo); addToTimeline? (con space video, sí por omisión); replaceLayerId? (sustituye el contenido de ese objeto inteligente); layerId? (para .xmp); post? foto|reel (la imagen entra como publicación del perfil). Un PSD siempre abre un proyecto nuevo.",
     async run(p, file) {
       if (!file) return fail("No se recibió el archivo.");
@@ -484,6 +484,16 @@ export const ACTIONS: Record<string, Action> = {
         raster({ layerId: p.replaceLayerId });
         return (await import("../smartOps")).replaceSmartContent(file);
       }
+      if (/\.(lottie|json)$/i.test(file.name)) {
+        const { importLottie, readLottieFile, addLottie, LOTTIE_MAX_BYTES } = await import("@estudio/document");
+        if (file.size > LOTTIE_MAX_BYTES) fail("El archivo es demasiado grande.");
+        const { layerBounds } = await import("../render");
+        const res = importLottie(readLottieFile(new Uint8Array(await file.arrayBuffer())), { box: layerBounds });
+        app().switchWorkspace("motion");
+        app().commit("Importar Lottie", (d) => addLottie(d, res));
+        app().toast([`Lottie importado: ${res.layers.length} capas.`, ...res.warnings].join(" "), "info");
+        return;
+      }
       if (/\.srt$/i.test(file.name)) {
         app().switchWorkspace("video");
         await (await import("../video/videoStore")).importSrt(file);
@@ -500,7 +510,7 @@ export const ACTIONS: Record<string, Action> = {
       if (/\.(dng|cr2|cr3|nef|arw|raf|orf|rw2|pef|srw)$/i.test(file.name)) {
         const { openRaw, useRaw } = await import("../rawImport");
         useRaw.setState({ fresh: p.asProject === true });
-        try { await openRaw(file, { wb: "camera", half: false, autoBright: true, lens: true }); } finally { useRaw.setState({ fresh: false }); }
+        try { await openRaw(file, { wb: "camera", half: false, autoBright: true, lens: true, deep: true }); } finally { useRaw.setState({ fresh: false }); }
         return;
       }
       if (p.post !== undefined) {

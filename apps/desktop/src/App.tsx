@@ -1,4 +1,10 @@
+import { ReviewPanel } from "./review/ReviewPanel";
+import { ProjectsDialog } from "./projects/ProjectsDialog";
+import { ProjectInfoDialog } from "./projects/ProjectInfoDialog";
+import { ScreenRec } from "./screenrec/ScreenRec";
 import { LibraryDialog } from "./components/LibraryDialog";
+import { DeckTemplateDialog } from "./content/DeckTemplateDialog";
+import { FigmaDialog } from "./components/FigmaDialog";
 import { PsdDialog } from "./components/PsdDialog";
 import { HistoryDialog } from "./versions/HistoryDialog";
 import { RecordVoice } from "./video/recorder/RecordVoice";
@@ -90,6 +96,8 @@ import { ModeMenus } from "./components/PhotoMenus";
 import { ShortcutsDialog } from "./shortcuts/ShortcutsDialog";
 import { PreferencesDialog } from "./components/PreferencesDialog";
 import { BatchDialog } from "./components/BatchDialog";
+import { DeepExportDialog } from "./components/DeepExportDialog";
+import { MergeDialog } from "./components/MergeDialog";
 import { toolForKey } from "./shortcuts/toolKeys";
 import { useShortcutDispatch } from "./shortcuts/dispatch";
 import { typing } from "./shortcuts/keys";
@@ -297,6 +305,9 @@ export default function App() {
         </div>
       )}
       {editor && <DocTabs />}
+      <ReviewPanel />
+      <ProjectsDialog />
+      <ProjectInfoDialog />
       <RecordingPill />
       {editor && !sheetMode && <PanelHandles />}
       {sheetShown && <BottomSheet />}
@@ -360,10 +371,15 @@ export default function App() {
       <Palette />
       <PreferencesDialog />
       <BatchDialog />
+      <DeepExportDialog />
+      <MergeDialog />
       <LibraryDialog />
+      <DeckTemplateDialog />
+      <FigmaDialog />
       <PsdDialog />
       <HistoryDialog />
       <RecordVoice />
+      <ScreenRec />
       <ShortcutsDialog />
       <UpdateCard />
       <UpdateLock />

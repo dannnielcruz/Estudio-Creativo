@@ -411,7 +411,7 @@ export function outlineStrokeSelection() {
     const out = outlineStroke(l);
     if (!out.length) return null;
     const fill = typeof l.stroke === "string" || typeof l.stroke === "object" ? l.stroke : "#000000";
-    return withSubpaths(l, transformSubpaths(out, [1, 0, 0, 1, l.x, l.y]), { fill, stroke: null, strokeWidth: 0, fillRule: "evenodd", dash: [] });
+    return withSubpaths(l, transformSubpaths(out, [1, 0, 0, 1, l.x, l.y]), { fill, stroke: null, strokeWidth: 0, fillRule: l.widths?.length ? "nonzero" : "evenodd", dash: [], widths: undefined });
   });
 }
 /** Desplazar trazado: copia ensanchada o encogida de los trazados cerrados. */

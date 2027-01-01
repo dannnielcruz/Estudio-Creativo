@@ -6,12 +6,14 @@ import { GRID_MAX } from "../meshgrid";
 import { ENVELOPE_PRESETS } from "../envelope";
 import { sanitizeGenerator } from "../generative";
 import { normalizeSetup } from "../setup";
+import { sanitizeInfo, sanitizeReview } from "../review";
 import { MAX_RUNS } from "../textruns";
 import { CHAR_KEYS, PARAGRAPH_FORMAT_KEYS, sanitizeTypography } from "../typography";
 import { normalizeVoiceData } from "../voice/project";
-import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Envelope, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline } from "../types";
+import { GRADIENT_SCALE, MAX_OVERLAYS, type TextRun, BLEND_MODES, PATTERN_KINDS, type Anchor, type Artboard, type Asset, type BlendMode, type Envelope, type Gradient, type Layer, type LayerFx, type LayerGroup, type LayerMask, type Paint, type PathBrush, type PathLayer, type StudioDocument, type Subpath, type Timeline, type WidthPoint } from "../types";
+import { MAX_WIDTH_FACTOR, MAX_WIDTH_POINTS, normalizeWidths } from "../width";
 import { SPACE_SLICES } from "../spaces";
-import { normalizeTracks, type MediaItem, type MediaKind, type VSequence, type VTrack } from "../video";
+import { normalizeTracks, cleanMaster, type MediaItem, type MediaKind, type VSequence, type VTrack } from "../video";
 import { newComposition, sanitizeMotion } from "../motion";
 import { normalizeAdjustments, isNeutral } from "../develop";
 import { uid } from "../ids";
@@ -213,6 +215,14 @@ function readRuns(raw: unknown, path: string): TextRun[] {
   });
 }
 
+function readWidths(raw: unknown, path: string): { widths?: WidthPoint[] } {
+  const widths = normalizeWidths(arr(raw, path, MAX_WIDTH_POINTS).map((item, i) => {
+    const at = `${path}[${i}]`; const r = rec(item, at);
+    return { t: num(r, "t", at, 0, 0, 1), l: num(r, "l", at, 1, 0, MAX_WIDTH_FACTOR), r: num(r, "r", at, 1, 0, MAX_WIDTH_FACTOR) };
+  }));
+  return widths ? { widths } : {};
+}
+
 const BRUSH_SHAPES = ["circle", "square", "diamond", "star", "leaf", "arrow"] as const;
 function readBrush(b: Rec, path: string): PathBrush {
   return {
@@ -299,6 +309,7 @@ function readLayer(raw: unknown, i: number, assetIds: ReadonlySet<string>): Laye
         strokeWidth: num(l, "strokeWidth", path, 0, 0, 1e5), dash,
         cap: oneOf(l, "cap", path, ["butt", "round", "square"] as const, "butt"), join: oneOf(l, "join", path, ["miter", "round", "bevel"] as const, "miter"),
         miterLimit: num(l, "miterLimit", path, 4, 0, 1000), fillRule: oneOf(l, "fillRule", path, ["nonzero", "evenodd"] as const, "nonzero"),
+        ...(l.widths !== undefined && l.widths !== null ? readWidths(l.widths, `${path}.widths`) : {}),
         ...(isRec(l.brush) ? { brush: readBrush(l.brush, `${path}.brush`) } : {}),
         ...(isRec(l.envelope) ? { envelope: readEnvelope(l.envelope, `${path}.envelope`) } : {}),
         ...(sanitizeGenerator(l.generator) ? { generator: sanitizeGenerator(l.generator) } : {}),
@@ -351,6 +362,7 @@ function checkTracks(raw: unknown, path: string) {
   tracks.forEach((t, i) => {
     const to = rec(t, `${path}[${i}]`);
     if (to.id !== undefined) str(to, "id", `${path}[${i}]`, undefined, 200);
+    for (const k of ["volume", "pan"]) if (to[k] !== undefined) num(to, k, `${path}[${i}]`, 0);
     if (to.clips === undefined) return;
     arr(to.clips, `${path}[${i}].clips`, LIMITS.clipsTotal).forEach((c, j) => {
       clips++;
@@ -359,7 +371,7 @@ function checkTracks(raw: unknown, path: string) {
       for (const k of ["start", "duration", "in", "volume", "speed", "fadeIn", "fadeOut", "opacity", "x", "y", "scale", "rotation"]) if (co[k] !== undefined) num(co, k, p, 0);
       if (co.id !== undefined) str(co, "id", p, undefined, 200);
       if (co.mediaId !== undefined && co.mediaId !== null) str(co, "mediaId", p, undefined, 200);
-      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title", "sequence"] as const, "media");
+      if (co.kind !== undefined) oneOf(co, "kind", p, ["media", "title", "sequence", "adjust"] as const, "media");
       if (co.sequenceId !== undefined) str(co, "sequenceId", p, undefined, 200);
     });
   });
@@ -397,7 +409,8 @@ function readTimeline(d: Rec, version: number): Timeline {
   }
   const markers = sanitizeMarkers(tl?.markers);
   const duckDb = typeof tl?.duckDb === "number" && tl.duckDb > 0 ? Math.min(tl.duckDb, 40) : undefined;
-  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}), ...(Object.keys(sequences).length ? { sequences } : {}), ...(seqPath.length ? { seqPath } : {}) };
+  const master = cleanMaster(tl?.master);
+  return { fps, media, tracks, comps, activeComp: motion?.activeId ?? comps[0].id, ...(Object.keys(luts).length ? { luts } : {}), ...(markers ? { markers } : {}), ...(duckDb ? { duckDb } : {}), ...(master ? { master } : {}), ...(Object.keys(sequences).length ? { sequences } : {}), ...(seqPath.length ? { seqPath } : {}) };
 }
 
 /**
@@ -494,6 +507,10 @@ export function validateDocument(raw: unknown, version: number): StudioDocument 
   if (voice) doc.voice = voice;
   const setup = normalizeSetup(d.setup);
   if (setup) doc.setup = setup;
+  const review = sanitizeReview(d.review);
+  if (review) doc.review = review;
+  const info = sanitizeInfo(d.info);
+  if (info) doc.info = info;
   for (const slice of SPACE_SLICES) {
     const s = d[slice.key];
     if (s === undefined || s === null) continue;

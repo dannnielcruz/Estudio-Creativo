@@ -72,7 +72,7 @@ function removeSlideBoard(doc: StudioDocument, artboardId: string): StudioDocume
 // ---------- Construcción de láminas ----------
 
 /** Lienzo de trabajo de una lámina: todo en coordenadas de la lámina, con ids reproducibles a partir del suyo. */
-class Sheet {
+export class Sheet {
   layers: Layer[] = [];
   private n = 0;
   constructor(readonly ab: Artboard) {}
@@ -109,7 +109,7 @@ const background = (s: Sheet, color: string) => s.rect(0, 0, W, H, color, { name
 /** Logotipo que mejor sirve: la variante pedida o, si no, la primera. */
 const logoOf = (kit: BrandKit, variant = "principal"): BrandLogo | undefined => kit.logos.find((l) => l.variant === variant) ?? kit.logos[0];
 /** El logotipo, o el nombre de la marca escrito si todavía no hay ninguno. */
-function mark(s: Sheet, doc: StudioDocument, look: Look, x: number, y: number, w: number, h: number, color: string, logo = logoOf(look.kit)) {
+export function mark(s: Sheet, doc: StudioDocument, look: Look, x: number, y: number, w: number, h: number, color: string, logo = logoOf(look.kit)) {
   if (logo && doc.assets[logo.assetId]) return s.image(doc, logo.assetId, x, y, w, h, { name: logo.name });
   const size = Math.round(Math.max(20, Math.min(h * 0.5, (w / Math.max(1, estimateTextWidth(look.kit.name, 100, true))) * 90)));
   s.text(look.kit.name, x, y + (h - size * 1.25) / 2, w, { fontSize: size, bold: true, align: "center", color, fontFamily: look.kit.fonts.heading });
@@ -166,7 +166,7 @@ function layout(s: Sheet, doc: StudioDocument, id: SlideLayout, t: SlideText) {
 /** Mesa nueva a la derecha de todo. */
 const newSlideBoard = (doc: StudioDocument, id: string, name: string): Artboard => ({ id, name, x: artboardRight(doc) + 120, y: 0, ...SLIDE_SIZE });
 
-function insertSlide(doc: StudioDocument, deckId: string, slideId: string, name: string, build: (s: Sheet) => void, index?: number): StudioDocument {
+export function insertSlide(doc: StudioDocument, deckId: string, slideId: string, name: string, build: (s: Sheet) => void, index?: number): StudioDocument {
   const deck = deckById(doc, deckId); if (!deck || deck.slides.length >= MAX_DECK_SLIDES || doc.artboards.some((a) => a.id === slideId)) return doc;
   const ab = newSlideBoard(doc, slideId, name); const sheet = new Sheet(ab); build(sheet);
   // Un elemento que la persona sacó de su lámina sobrevive a volver a generarla: su id no se repite.

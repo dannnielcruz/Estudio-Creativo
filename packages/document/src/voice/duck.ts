@@ -12,7 +12,8 @@ export function duckGain(v: Pick<VideoProject, "tracks" | "duckDb">, track: VTra
   if (!v.duckDb || track.kind !== "audio" || track.voice) return 1;
   let amount = 0;
   for (const voice of v.tracks) {
-    if (!voice.voice || voice.muted) continue;
+    // Una voz que no se oye (silenciada, a cero o fuera por un solo) no baja la música.
+    if (!voice.voice || voice.muted || voice.volume === 0 || (v.tracks.some((t) => t.solo) && !voice.solo)) continue;
     for (const c of voice.clips) {
       const before = c.start - t, after = t - clipEnd(c);
       const a = before <= 0 && after <= 0 ? 1 : before > 0 ? 1 - before / ATTACK : 1 - after / RELEASE;

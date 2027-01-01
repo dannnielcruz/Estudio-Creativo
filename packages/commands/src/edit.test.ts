@@ -81,6 +81,20 @@ describe("edición general", () => {
       refused(doc, command, "invalid_request");
   });
 
+  it("comenta y responde firmando como agente, sin escribir la sección directamente", () => {
+    const next = applied(
+      project(),
+      { type: "comment.add", commentId: "comentario-1", text: "Revisé esto", layerId: "a", x: 5, y: 6 },
+      { type: "comment.reply", commentId: "comentario-1", replyId: "respuesta-1", text: "Y esto" },
+    );
+    expect(next.review!.comments[0]).toMatchObject({ author: "Sky", agent: true, anchor: { layerId: "a", x: 5, y: 6, dx: 5, dy: 6 } });
+    expect(next.review!.comments[0]!.replies[0]).toMatchObject({ author: "Sky", agent: true });
+    refused(next, { type: "doc.set", path: ["review"], value: {} }, "invalid_request");
+    refused(next, { type: "comment.reply", commentId: "no-existe", replyId: "respuesta-2", text: "x" }, "target_not_found");
+    refused(next, { type: "comment.add", commentId: "comentario-1", text: "x" }, "duplicate_id");
+    refused(next, { type: "comment.add", commentId: "comentario-2", text: "x", author: "Dani" }, "invalid_request");
+  });
+
   it("respeta el candado, menos para mostrar, ocultar o quitarlo", () => {
     const doc = project({ layers: [newShapeLayer({ id: "a", x: 0, y: 0, locked: true })] });
     refused(doc, { type: "doc.remove", path: ["layers", a] }, "target_locked");

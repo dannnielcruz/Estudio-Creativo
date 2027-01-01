@@ -8,6 +8,7 @@ import { clampNum, parseHexColor, type Keyframe } from "./keyframes";
 import { boundsOf } from "./path";
 import { gradientGeometry, isGradient, boxOfLayer, paintFallbackColor, colorAlpha, hasStopAlpha } from "./vector";
 import type { Paint, PathLayer, ShapeLayer, StudioDocument, TextLayer } from "./types";
+import { rigExportWarnings, rigMoves, rigidFollow } from "./rig";
 
 // =====================================================================
 // Lottie
@@ -118,6 +119,7 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
   const warnings: string[] = [];
   const warn = (s: string) => { if (!warnings.includes(s)) warnings.push(s); };
   if (comp.anims["@camera"]) warn("La cámara 2.5D no se exporta a Lottie.");
+  for (const w of rigExportWarnings(comp, doc.layers, "Lottie")) warn(w);
   const fps = comp.fps, W = doc.width, H = doc.height;
   const op = Math.max(1, Math.round(comp.duration * fps));
   const layers: any[] = [];
@@ -175,12 +177,18 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
       return { a: 1, k: bakedKeys(Math.min(...times), Math.max(...times), fps, (t) => [r4(ax(t) - origin.x), r4(ay(t) - origin.y), 0]) };
     })();
 
+    // Pegada a un hueso: posición y giro se escriben fotograma a fotograma.
+    const follow = rigidFollow(comp, l.id);
+    const at = (t: number) => follow!(t, px(t), py(t), rotChan.fn(t));
+    const baked = (fn: (t: number) => number): any => (rigMoves(comp) ? { a: 1, k: bakedKeys(0, comp.duration, fps, (t) => [r4(fn(t))]) } : staticProp(r4(fn(0))));
+
     const ks: any = {
       o: scalarChannel(opChan, fps, l.opacity),
       r: scalarChannel(rotChan, fps),
       p: { s: true, x: scalarChannel(xChan, fps), y: scalarChannel(yChan, fps) },
       a: aProp, s: sProp,
     };
+    if (follow) { ks.r = baked((t) => at(t).rot); ks.p = { s: true, x: baked((t) => at(t).x), y: baked((t) => at(t).y) }; }
 
     const lay: any = {
       ddd: 0, ind: indexOf.get(l.id), nm: l.name, sr: 1, ks,
@@ -261,6 +269,7 @@ export function exportLottie(doc: StudioDocument, source: Composition, opts: Lot
         }
         const fl = lottiePaint(p.fill, lb, p.x, p.y, p.fillRule, warn, override && p.fill ? override : null, fps);
         if (fl) items.push(fl);
+        if (p.widths?.length && p.stroke) warn(`El trazo de ancho variable de «${l.name}» no existe en Lottie: sale con el grosor uniforme.`);
         if (p.brush) warn(`El pincel de arte de «${l.name}» no existe en Lottie: sale con el trazo normal.`);
         const st = lottieStroke(p.stroke, p.strokeWidth, p.cap, p.join, p.dash, warn, l.name);
         if (st) { if (override && !p.fill) st.c = colorProp(override, fps); items.push(st); }

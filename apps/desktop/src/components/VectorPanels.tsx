@@ -20,6 +20,7 @@ import { useVector } from "../vectorStore";
 import { MeshEditor } from "./VectorAdvanced";
 import { FxSection, RepeaterSection, Section, TextControls } from "./Panels";
 import { BrandDots } from "./BrandDots";
+import { WidthControls } from "./WidthControls";
 import { Icon } from "./Icon";
 import {
   alignSelection, blendSelection, spaceSelection, distributeSelection, duplicateSelection, dropLayer, deleteSelection, exportSvgFile, exportPdfFile, flipSelection, moveSelectionTo, reorderSelection,
@@ -277,6 +278,7 @@ export function VectorAppearance() {
             <button className={cur.fillRule === "evenodd" ? "on" : ""} onClick={() => apply({ fillRule: "evenodd" }, "Regla de relleno", false)}>Con huecos</button></div></div>
         </>
       )}
+      {main && cur.stroke && <WidthControls key={main.id} layer={main} />}
       {main && cur.stroke && <BrushControls brush={main.brush} apply={apply} done={done} />}
       {!ids.length && <p className="hint">Se aplica a lo que dibujes después. Selecciona un objeto para editar el suyo.</p>}
     </Section>

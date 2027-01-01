@@ -1,8 +1,9 @@
+import { variableOutline } from "./width";
 /** Operaciones de trazado de Vector: contorno de trazo, desplazar trazado, simplificar y cortar (tijeras). */
 import polygonClipping from "polygon-clipping";
 import type { PathLayer, Subpath } from "./types";
 import { anchor, flattenSubpath, type Pt } from "./path";
-import { regionOf, regionToSubpaths } from "./boolean";
+import { regionOf, regionToSubpaths, booleanRegions } from "./boolean";
 
 type Ring = [number, number][];
 type Multi = Ring[][];
@@ -73,7 +74,20 @@ export function strokeRegion(subpaths: Subpath[], spec: StrokeSpec): Multi {
 }
 
 /** Contorno de trazo: convierte el trazo de la capa en una forma rellena (coordenadas relativas a la capa). Ignora guiones. */
-export function outlineStroke(layer: Pick<PathLayer, "subpaths" | "strokeWidth" | "join" | "cap" | "miterLimit">): Subpath[] {
+export function outlineStroke(layer: Pick<PathLayer, "subpaths" | "strokeWidth" | "join" | "cap" | "miterLimit"> & Pick<PathLayer, "widths">): Subpath[] {
+  if (layer.widths?.length) {
+    // ancho variable: las piezas del contorno se funden en una sola región limpia
+    const pieces = variableOutline(layer.subpaths, { width: layer.strokeWidth, widths: layer.widths, join: layer.join, cap: layer.cap, miterLimit: layer.miterLimit, pieces: true });
+    if (!pieces.length) return [];
+    // La unión es sensible a bordes casi iguales: se redondea antes y, si aun así falla, quedan las piezas sueltas
+    // (con relleno «nonzero» se ven igual).
+    const round = (v: number) => Math.round(v * 100) / 100;
+    try {
+      return regionToSubpaths(booleanRegions("union", pieces.map((p) => ({ subpaths: [{ closed: true, nodes: p.nodes.map((a) => ({ ...a, x: round(a.x), y: round(a.y) })) }], x: 0, y: 0 }))));
+    } catch {
+      return pieces;
+    }
+  }
   return regionToSubpaths(strokeRegion(layer.subpaths, { width: layer.strokeWidth, join: layer.join, cap: layer.cap, miterLimit: layer.miterLimit }));
 }
 

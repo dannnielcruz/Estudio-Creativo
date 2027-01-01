@@ -1,0 +1,41 @@
+.mixer { flex: 1; min-height: 0; container-type: size; display: flex; gap: var(--sp-2); padding: var(--sp-2); }
+.mix-tracks { flex: 1; min-width: 0; display: flex; gap: var(--sp-2); overflow: auto; }
+.mix-strip { flex: none; width: 168px; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-card); overflow-y: auto; }
+.mix-strip.master { border-color: var(--border-strong); }
+.mix-strip.silenced .mix-name, .mix-strip.silenced .mix-meter { opacity: 0.45; }
+.mix-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mix-body { display: flex; gap: var(--sp-2); flex: 1; min-height: 0; }
+.mix-controls { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.mix-controls label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); }
+.mix-controls label > span { display: flex; justify-content: space-between; gap: var(--sp-1); }
+.mix-controls input[type="range"] { width: 100%; min-width: 0; touch-action: none; }
+.mix-db { font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.mix-toggles { display: flex; gap: var(--sp-1); margin-top: auto; }
+.mix-toggles .btn { flex: 1; justify-content: center; }
+.mix-meter { flex: none; display: flex; gap: 2px; width: 16px; min-height: 90px; padding-top: 3px; border-top: 3px solid transparent; }
+.mix-meter.clipping { border-top-color: #e5484d; }
+.mix-meter span { position: relative; flex: 1; background: var(--surface3); border-radius: var(--r-pill); overflow: hidden; }
+.mix-meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent-strong); }
+.mix-hint { align-self: center; max-width: 180px; }
+/* Con poca altura (tablet acostada, interfaz grande) volumen y balance van lado a lado y silenciar/solo quedan a la vista. */
+@container (max-height: 270px) {
+  .mix-strip { width: 220px; gap: var(--sp-1); }
+  .mix-controls { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: var(--sp-2); }
+  .mix-db, .mix-hint { display: none; }
+  .mix-toggles { grid-column: 1 / -1; margin-top: 0; }
+  .mix-meter { min-height: 0; }
+}
+/* Aún más bajo: silenciar y solo suben a la línea del nombre para que quepan varias pistas. */
+@container (max-height: 180px) {
+  .mix-strip { position: relative; width: 220px; padding-block: var(--sp-1); }
+  .mix-name { min-height: 48px; line-height: 48px; padding-right: 104px; }
+  .mix-toggles { position: absolute; top: var(--sp-1); right: var(--sp-2); }
+  .mix-toggles .btn { flex: none; min-width: 44px; }
+}
+/* Centro angosto (tablet en vertical): pistas estrechas, para que se vea al menos una junto a la general. */
+@container (max-width: 460px) {
+  .mix-strip { width: 168px; }
+  .mix-controls { display: flex; }
+  .mix-db, .mix-hint { display: none; }
+  .mix-toggles { margin-top: auto; }
+}

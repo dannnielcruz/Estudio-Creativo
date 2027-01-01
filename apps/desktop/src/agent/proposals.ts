@@ -3,7 +3,7 @@
  * navegador, sin red. La lista de firmantes es de este equipo: ningún proyecto puede añadirse a ella.
  */
 import { CommandSession, PROTOCOL_VERSION, proposalConflicts, readProposal, signerId, type Command, type EditCommand, type Pairing, type Proposal } from "@estudio/commands";
-import { base64ToBytes, bytesToBase64, type StudioDocument } from "@estudio/document";
+import { VIDEO_TEMPLATES, deckTemplateById, elementById, base64ToBytes, bytesToBase64, type StudioDocument } from "@estudio/document";
 
 const KEY = "estudio.agentes.firmas";
 
@@ -41,7 +41,7 @@ const SECTIONS: Record<string, string> = {
   name: "nombre del proyecto", width: "ancho del lienzo", height: "alto del lienzo", background: "fondo", layers: "capas",
   artboards: "mesas", timeline: "línea de tiempo y animación", ui: "diseño de interfaz", brand: "kit de marca",
   content: "contenido", guides: "guías", board: "pizarra", groups: "grupos", channels: "selecciones guardadas",
-  charStyles: "estilos de texto", symbols: "símbolos", colorMode: "modo de color", setup: "ajustes del lienzo", print: "tintas de imprenta",
+  charStyles: "estilos de texto", info: "cliente, carpeta y etiquetas", symbols: "símbolos", colorMode: "modo de color", setup: "ajustes del lienzo", print: "tintas de imprenta",
 };
 
 const short = (value: unknown) => {
@@ -70,8 +70,15 @@ export function describeCommands(doc: StudioDocument, commands: Command[]): stri
   const names = new Map(doc.layers.map((l) => [l.id, l.name]));
   return commands.map((c) => {
     if (c.type === "doc.set" || c.type === "doc.insert" || c.type === "doc.remove") return describeEdit(c, names);
+    if (c.type === "comment.add") return `Comentar: «${c.text}»`;
+    if (c.type === "comment.reply") return `Responder a un comentario: «${c.text}»`;
     if (c.type === "deck.manual") return "Crear el manual de marca con el kit del proyecto";
-    if (c.type === "deck.create") return `Crear la presentación «${c.name ?? "Presentación"}»`;
+    if (c.type === "deck.create") {
+      const tpl = c.template ? deckTemplateById(c.template) : undefined;
+      return tpl ? `Crear la presentación «${c.name ?? tpl.name}» desde la plantilla «${tpl.name}»` : `Crear la presentación «${c.name ?? "Presentación"}»`;
+    }
+    if (c.type === "element.insert") return `Insertar el elemento «${elementById(c.elementId)?.name ?? c.elementId}»`;
+    if (c.type === "video.addTemplate") return `Añadir la plantilla de video «${VIDEO_TEMPLATES.find((t) => t.id === c.template)!.name}» en el segundo ${c.at ?? 0}`;
     if (c.type === "deck.addSlide") return `Añadir una lámina${c.title ? ` «${c.title}»` : ""} a la presentación`;
     if (c.type === "layer.addText") {
       names.set(c.layerId, c.name ?? c.text);

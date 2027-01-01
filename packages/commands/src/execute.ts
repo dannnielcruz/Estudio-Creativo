@@ -4,7 +4,9 @@
  */
 import {
   LIMITS,
+  addComment,
   addLayer,
+  addReply,
   moveLayer,
   addDeck,
   addSlide,
@@ -15,6 +17,9 @@ import {
   type HistoryAuthor,
   type Layer,
   type StudioDocument,
+  addDeckFromTemplate,
+  addVideoTemplate,
+  insertElement,
 } from "@estudio/document";
 import { EditRefused, applyEdit, editedLayer } from "./edit";
 import { parseRequest } from "./parse";
@@ -59,7 +64,27 @@ function groupsStayTogether(doc: StudioDocument): boolean {
 
 /** Lo que un comando cambia, para contárselo a quien lo pidió. */
 const touched = (cmd: Command): string =>
-  "path" in cmd ? (editedLayer(cmd) ?? String(cmd.path[0])) : "deckId" in cmd ? cmd.deckId : cmd.layerId;
+  "path" in cmd
+    ? (editedLayer(cmd) ?? String(cmd.path[0]))
+    : "deckId" in cmd
+      ? cmd.deckId
+      : "commentId" in cmd
+        ? cmd.commentId
+        : "layerId" in cmd
+          ? cmd.layerId
+          : cmd.id;
+
+function applyInsert(doc: StudioDocument, cmd: Extract<Command, { type: "element.insert" | "video.addTemplate" }>): StudioDocument {
+  const taken = (id: string) => id === cmd.id || id.startsWith(`${cmd.id}-`);
+  if (doc.layers.some((l) => taken(l.id)) || doc.timeline.tracks.some((t) => t.clips.some((c) => taken(c.id))))
+    throw new Refused("duplicate_id", `Ya hay algo con el id «${cmd.id}».`);
+  if (cmd.type === "video.addTemplate") return addVideoTemplate(doc, cmd.template, cmd.at ?? 0, cmd.id).doc;
+  if (cmd.artboardId !== undefined && !doc.artboards.some((a) => a.id === cmd.artboardId))
+    throw new Refused("target_not_found", `No existe la mesa «${cmd.artboardId}».`);
+  const next = insertElement(doc, cmd.elementId, { idBase: cmd.id, artboardId: cmd.artboardId, x: cmd.x, y: cmd.y, width: cmd.width }).doc;
+  if (next.layers.length > LIMITS.layers) throw new Refused("not_available", "El proyecto ya tiene el máximo de capas.");
+  return next;
+}
 
 type DeckCommand = Extract<Command, { deckId: string }>;
 
@@ -77,13 +102,40 @@ function applyDeck(doc: StudioDocument, cmd: DeckCommand): StudioDocument {
     next =
       cmd.type === "deck.manual"
         ? buildBrandManual(doc, { deckId: cmd.deckId }).doc
-        : addDeck(doc, { id: cmd.deckId, ...(cmd.name === undefined ? {} : { name: cmd.name }) }).doc;
+        : cmd.template
+          ? addDeckFromTemplate(doc, cmd.template, { id: cmd.deckId, ...(cmd.name === undefined ? {} : { name: cmd.name }) }).doc
+          : addDeck(doc, { id: cmd.deckId, ...(cmd.name === undefined ? {} : { name: cmd.name }) }).doc;
   }
   if (next === doc || next.layers.length > LIMITS.layers) throw new Refused("not_available", "El proyecto no admite más láminas.");
   return next;
 }
 
-function apply(doc: StudioDocument, cmd: Command): StudioDocument {
+function applyComment(
+  doc: StudioDocument,
+  cmd: Extract<Command, { type: "comment.add" | "comment.reply" }>,
+  author: HistoryAuthor,
+): StudioDocument {
+  const who = { name: author.name, agent: true };
+  if (cmd.type === "comment.reply") {
+    const found = doc.review?.comments.find((c) => c.id === cmd.commentId);
+    if (!found) throw new Refused("target_not_found", `No existe el comentario «${cmd.commentId}».`);
+    if (found.replies.some((r) => r.id === cmd.replyId)) throw new Refused("duplicate_id", `Ya existe «${cmd.replyId}».`);
+    return addReply(doc, cmd.commentId, { id: cmd.replyId, who, text: cmd.text });
+  }
+  if (doc.review?.comments.some((c) => c.id === cmd.commentId)) throw new Refused("duplicate_id", `Ya existe «${cmd.commentId}».`);
+  const layer = cmd.layerId === undefined ? undefined : target(doc, cmd.layerId);
+  if ((cmd.x === undefined) !== (cmd.y === undefined)) throw new Refused("invalid_request", "El punto necesita «x» e «y».");
+  const point = cmd.x === undefined ? {} : { x: cmd.x, y: cmd.y!, ...(layer ? { dx: cmd.x - layer.x, dy: cmd.y! - layer.y } : {}) };
+  return addComment(doc, {
+    id: cmd.commentId,
+    who,
+    text: cmd.text,
+    anchor: { space: "foto", ...(layer ? { layerId: layer.id } : {}), ...point },
+  });
+}
+
+function apply(doc: StudioDocument, cmd: Command, author: HistoryAuthor): StudioDocument {
+  if (cmd.type === "comment.add" || cmd.type === "comment.reply") return applyComment(doc, cmd, author);
   if (cmd.type === "doc.set" || cmd.type === "doc.insert" || cmd.type === "doc.remove") {
     const next = applyEdit(doc, cmd);
     if (next.layers !== doc.layers && !groupsStayTogether(next))
@@ -91,6 +143,7 @@ function apply(doc: StudioDocument, cmd: Command): StudioDocument {
     return next;
   }
   if (cmd.type === "deck.manual" || cmd.type === "deck.create" || cmd.type === "deck.addSlide") return applyDeck(doc, cmd);
+  if (cmd.type === "element.insert" || cmd.type === "video.addTemplate") return applyInsert(doc, cmd);
   if (cmd.type === "layer.addText") {
     if (doc.layers.some((l) => l.id === cmd.layerId)) throw new Refused("duplicate_id", `Ya existe una capa «${cmd.layerId}».`);
     if (doc.layers.length >= LIMITS.layers) throw new Refused("not_available", "El proyecto ya tiene el máximo de capas.");
@@ -173,7 +226,7 @@ export class CommandSession {
     const changed = new Set<string>();
     for (const [commandIndex, cmd] of request.commands.entries()) {
       try {
-        const after = apply(next, cmd);
+        const after = apply(next, cmd, author);
         if (after !== next) changed.add(touched(cmd));
         next = after;
       } catch (e) {

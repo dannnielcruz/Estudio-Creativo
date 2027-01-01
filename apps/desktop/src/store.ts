@@ -1,4 +1,6 @@
-import { APP_INTER, EMPTY_FILE_MESSAGE } from "@estudio/document";
+import { APP_INTER, EMPTY_FILE_MESSAGE, mergeReview, newestInfo, onlyNotes, reviewNews } from "@estudio/document";
+import { getEntry, noteProject } from "./projects/catalog";
+import { registerDeep } from "./deepStore";
 import { create } from "zustand";
 import { forgetAgentAccess } from "./agent/access";
 import type { BrushTexture, BrushTip } from "./draw/brushEngine";
@@ -25,7 +27,7 @@ import { record } from "./perf";
 import { gamutHex } from "./colorMode";
 
 export type CropRatio = "free" | "original" | "1:1" | "3:2" | "2:3" | "4:3" | "3:4" | "5:4" | "4:5" | "16:9" | "9:16";
-export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "livepaint" | "ruler" | "direct" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "magLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
+export type ToolId = "patch" | "patternStamp" | "historyBrush" | "move" | "marquee" | "brush" | "eraser" | "text" | "shape" | "crop" | "zoom" | "hand" | "pen" | "pencil" | "builder" | "livepaint" | "ruler" | "direct" | "width" | "artboard" | "eyedropper" | "bucket" | "gradient" | "lasso" | "polyLasso" | "magLasso" | "quickSelect" | "wand" | "blurBrush" | "sharpenBrush" | "sponge" | "clone" | "smudge" | "dodge" | "heal" | "spot" | "redeye" | "magicEraser" | "bgEraser";
 export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface ToolOptions {
@@ -118,10 +120,13 @@ interface AppState {
   /** Abre bytes de un `.estudio` (paquete o JSON heredado). Lo usan el selector, el arrastre y el doble clic de Tauri. */
   openProjectBytes(bytes: Uint8Array): Promise<void>;
   openRecent(id: string, ws?: WorkspaceId): Promise<void>;
-  openFile(file: File): Promise<void>;
-  importImage(file: File): Promise<void>;
+  /** `decoded`: el lienzo ya dibujado de esa imagen, para no descomprimirla otra vez (fotos grandes). */
+  openFile(file: File, decoded?: HTMLCanvasElement): Promise<void>;
+  importImage(file: File, decoded?: HTMLCanvasElement): Promise<void>;
   rename(name: string): void;
 
+  /** Cambia comentarios u organización del proyecto: se guarda, pero no entra en deshacer (ADR 0120). */
+  annotate(fn: (d: StudioDocument) => StudioDocument): void;
   /** Aplica cambio y lo registra en el historial. */
   commit(label: string, fn: (d: StudioDocument) => StudioDocument): void;
   /** Aplica cambio sin historial (arrastre en vivo). */
@@ -291,6 +296,15 @@ export const useApp = create<AppState>((set, get) => {
     syncHist();
     syncHooks.local?.("commit", g.label);
   };
+  /** Deshacer y rehacer cambian el diseño, no lo que se comentó ni la organización del proyecto. */
+  const keepNotes = (state: StudioDocument) => {
+    const cur = get().doc;
+    if (!cur || (state.review === cur.review && state.info === cur.info)) return state;
+    const next = { ...state };
+    if (cur.review) next.review = cur.review; else delete next.review;
+    if (cur.info) next.info = cur.info; else delete next.info;
+    return history!.replace(next);
+  };
   return {
     screen: "home", workspace: "foto", theme: storedTheme(), doc: null, dirty: false, readOnly: null,
     activeLayerId: null, selection: null, selMask: null, showRulers: false, layerSel: [], gridSize: 0, snapEdges: storedSnap(), proofCmyk: false, editTarget: "layer", cropRect: null,
@@ -366,7 +380,9 @@ export const useApp = create<AppState>((set, get) => {
         activeLayerId: doc.layers.at(-1)?.id ?? null, selection: null, selMask: null, cropRect: null, wsUi: freshWsUi() });
       syncHist();
       if (readOnly) return; // nada se escribe de un proyecto que esta versión no entiende por completo
-      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb: makeThumbnail(doc), modes: modesUsed(doc) });
+      const thumb = makeThumbnail(doc), modes = modesUsed(doc);
+      upsertRecent({ id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), thumb, modes });
+      await noteProject(doc, { thumb, modes }).catch(() => undefined);
       await saveProject(doc).then(() => { written = doc; }, () => undefined);
       set({ recents: getRecents() });
     },
@@ -375,8 +391,15 @@ export const useApp = create<AppState>((set, get) => {
       await adoptPackageMedia(opened.doc.timeline.media, opened.media);
       await adoptProjectFonts(opened.fonts);
       await forgetAgentAccess(opened.doc.id);
-      await get().openDocument(opened.doc, "foto", opened.readOnly);
+      // Lo comentado u organizado en este equipo no se pierde al abrir una copia del archivo que no lo traía.
+      if (get().doc?.id === opened.doc.id) await get().flush();
+      const known = opened.readOnly ? undefined : await getEntry(opened.doc.id).catch(() => undefined);
+      const kept = reviewNews(opened.doc.review, known?.review);
+      const review = mergeReview(opened.doc.review, known?.review), info = newestInfo(opened.doc.info, known?.info);
+      const doc = known ? { ...opened.doc, ...(review ? { review } : {}), ...(info ? { info } : {}) } : opened.doc;
+      await get().openDocument(doc, "foto", opened.readOnly);
       const notes: string[] = [];
+      if (kept) notes.push(`Se conservaron ${kept} comentario${kept > 1 ? "s" : ""} o respuesta${kept > 1 ? "s" : ""} de este equipo que el archivo no traía: guarda para que viajen con él.`);
       if (opened.readOnly) notes.push("Proyecto de una versión más nueva: se abre solo para ver; no se guardará encima.");
       else if (opened.migratedFrom !== null) notes.push(`Proyecto actualizado desde el formato v${opened.migratedFrom}. Al guardar se convierte al paquete nuevo.`);
       if (opened.missingMedia.length) notes.push(`Faltan ${opened.missingMedia.length} archivos de medios: reconéctalos en Video.`);
@@ -386,12 +409,14 @@ export const useApp = create<AppState>((set, get) => {
     },
     async openRecent(id, ws) {
       try {
+        // Reabrir el que ya está en memoria: primero se guarda, o se leería la copia de antes.
+        if (get().doc?.id === id) await settle();
         const doc = await loadProject(id);
         if (!doc) return get().toast("No se encontró el proyecto guardado.", "error");
         await get().openDocument(doc, ws);
       } catch { get().toast("No se pudo abrir el proyecto.", "error"); }
     },
-    async openFile(file) {
+    async openFile(file, decoded) {
       try {
         if (!file.size) return get().toast(EMPTY_FILE_MESSAGE, "error");
         if (/\.estudio$/i.test(file.name) || file.type === "application/json" || file.type === "application/zip") {
@@ -403,24 +428,26 @@ export const useApp = create<AppState>((set, get) => {
         } else if (/\.psd$/i.test(file.name) || file.type === "image/vnd.adobe.photoshop") {
           await (await import("./psdImport")).openPsdFile(file);
         } else if (file.type.startsWith("image/")) {
-          const src = await readFileAsDataURL(file);
-          const img = await loadImage(src);
-          get().newProject({ name: file.name.replace(/\.[^.]+$/, ""), width: img.naturalWidth, height: img.naturalHeight, background: null }, "foto");
-          await get().importImage(file);
+          const size = decoded ?? await loadImage(await readFileAsDataURL(file));
+          const width = "naturalWidth" in size ? size.naturalWidth : size.width, height = "naturalHeight" in size ? size.naturalHeight : size.height;
+          get().newProject({ name: file.name.replace(/\.[^.]+$/, ""), width, height, background: null }, "foto");
+          await get().importImage(file, decoded);
         } else get().toast("Formato no compatible.", "error");
       } catch (e) { get().toast((e as Error).message || "No se pudo abrir el archivo.", "error"); }
     },
-    async importImage(file) {
+    async importImage(file, decoded) {
       const { doc } = get();
       if (!doc) return;
       if (isRawFile(file)) { (await import("./rawImport")).useRaw.getState().ask(file); return; }
       try {
         const src = await readFileAsDataURL(file);
-        const img = await loadImage(src);
-        const w = img.naturalWidth, h = img.naturalHeight;
+        const img = decoded ? null : await loadImage(src);
+        const w = decoded?.width ?? img!.naturalWidth, h = decoded?.height ?? img!.naturalHeight;
         const asset = newAsset(src, w, h, file.type || "image/png");
-        const c = createCanvas(w, h); c.getContext("2d")!.drawImage(img, 0, 0);
+        const c = decoded ?? createCanvas(w, h);
+        if (img) c.getContext("2d")!.drawImage(img, 0, 0);
         setBitmap(asset.id, c);
+        registerDeep(asset);
         // ajustar al lienzo si es más grande
         const s = Math.min(1, doc.width / w, doc.height / h);
         const lw = Math.round(w * s), lh = Math.round(h * s);
@@ -432,6 +459,17 @@ export const useApp = create<AppState>((set, get) => {
     },
     rename(name) { get().commit("Renombrar proyecto", (d) => renameDocument(d, name)); },
 
+    annotate(fn) {
+      flushGesture();
+      const { doc, readOnly } = get();
+      if (!doc || !history || readOnly) return;
+      const changed = fn(doc);
+      if (changed === doc) return;
+      const next = { ...changed, updatedAt: Date.now() };
+      if (!mirrorMode) history.replace(next);
+      applyDoc(next);
+      syncHooks.local?.("commit", "Comentarios");
+    },
     commit(label, fn) {
       const { doc, readOnly } = get();
       if (!doc || !history || readOnly) return;
@@ -479,19 +517,19 @@ export const useApp = create<AppState>((set, get) => {
       flushGesture();
       if (get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.("undo");
-      if (history?.canUndo) { applyDoc(history.undo()); syncHist(); syncHooks.local?.("history"); }
+      if (history?.canUndo) { applyDoc(keepNotes(history.undo())); syncHist(); syncHooks.local?.("history"); }
     },
     redo() {
       flushGesture();
       if (get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.("redo");
-      if (history?.canRedo) { applyDoc(history.redo()); syncHist(); syncHooks.local?.("history"); }
+      if (history?.canRedo) { applyDoc(keepNotes(history.redo())); syncHist(); syncHooks.local?.("history"); }
     },
     jumpHistory(i) {
       flushGesture();
       if (!history || get().readOnly) return;
       if (mirrorMode) return syncHooks.request?.({ jump: i });
-      applyDoc(history.jump(i)); syncHist(); syncHooks.local?.("history");
+      applyDoc(keepNotes(history.jump(i))); syncHist(); syncHooks.local?.("history");
     },
 
     /** Sincronía entre ventanas (ADR 0056): documento y etiquetas que llegan de otra ventana. */
@@ -499,7 +537,9 @@ export const useApp = create<AppState>((set, get) => {
       /** Cambio que viene de fuera. `label` = entrada de historial (solo el anfitrión la guarda). */
       apply(doc, label, hist) {
         pinDocument(doc);
-        if (label && !mirrorMode && history) history.push(doc, label);
+        if (label && !mirrorMode && history) {
+          if (onlyNotes(history.current, doc)) history.replace(doc); else history.push(doc, label);
+        }
         applyDoc(doc);
         if (mirrorMode) { set(hist ? { histLabels: hist.labels, histIndex: hist.index } : {}); return; }
         syncHist();

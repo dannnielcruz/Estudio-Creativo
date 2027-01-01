@@ -1,4 +1,6 @@
-# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v39)
+# Formato `.estudio` (versión actual: ver `FILE_VERSION`, hoy v63)
+
+| v60 | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste. |
 
 Un `.estudio` es un **zip** (cualquier descompresor lo abre; renómbralo a `.zip` para inspeccionarlo).
 
@@ -94,6 +96,11 @@ proyecto.estudio
 | v55    | sin cambios de estructura; v56 añade `warp.mesh` (malla libre en texto) y `boxHeight` / `nextFrame` (texto enlazado), `board` (pizarra), los estados de Motion (`comps[].states`) las interacciones de cambio de estado en UI y la máscara de rotoscopía de los clips (`roto`), opcionales. Un lector anterior los descarta: cada marco conserva el texto que mostraba.                                                                                                             |
 | v56    | v57 añade las presentaciones y el manual de marca (`content.decks`), opcional.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | v57    | v58 añade la selección automática de cielo o persona como ajuste local de Revelado (`local[].kind = "mask"`, `subject`, `mask`), opcional. También las tintas exactas de impresión de los documentos CMYK (`print`, ADR 0107).                                                                                                                                                                                                                                                      |
+| v58    | v59 añade `review` (comentarios y visto bueno, ADR 0120) e `info` (cliente, carpeta y etiquetas, ADR 0121), opcionales. Un lector anterior abre el proyecto solo para ver.                                                                                                                                                                                                                                                                                                          |
+| v59    | v60 añade `brand.source` (marca guardada de la que viene el kit) y `title.plate` (placa de color de un título de video), opcionales (ADR 0123 y 0124).                                                                                                                                                                                                                                                                                                                              |
+| v60    | v61 añade `volume`, `pan` y `solo` en pistas de Video, `master` en la línea de tiempo y el clip `adjust` (capa de ajuste), opcionales (ADR 0126-0127). Un lector anterior descarta los niveles y no abre la capa de ajuste.                                                                                                                                                                                                                                                         |
+| v61    | v62 añade `widths` en trazados (ancho variable a lo largo del trazo, ADR 0132), opcional. Un lector anterior dibuja el ancho uniforme.                                                                                                                                                                                                                                                                                                                                              |
+| v62    | v63 añade `timeline.comps[].rig` (huesos, cinemática inversa y capas unidas) y sus animaciones por id de hueso u objetivo, opcional (ADR 0136). Un lector anterior lo descarta.                                                                                                                                                                                                                                                                                                     |
 
 Código: `packages/document/src/project/` (`check.ts` validación, `package.ts` escritura/lectura del zip, `open.ts` detección de formato, `relink.ts`). Pruebas: `packages/document/src/project.test.ts` (unitarias) y `e2e/proyecto.spec.ts` (flujo completo en el navegador).
 
@@ -116,3 +123,7 @@ El **alfa** del PNG es la visibilidad (255 = visible). La caja `x, y, width, hei
 | `stroke` | `enabled`, `color`, `opacity`, `width`, `position` (`outside` o `inside`) |
 
 Un color que no sea `#rrggbb` o un valor fuera de rango es archivo dañado.
+
+## Ancho variable del trazo (v62)
+
+`layer.widths` (opcional, solo en trazados): hasta 200 puntos `{ "t": 0..1, "l": 0..20, "r": 0..20 }`, ordenados por `t`. `t` es la fracción de la longitud de cada subtrazado y `l`/`r` multiplican medio grosor a cada lado (ADR 0132). Sin puntos, el trazo es uniforme.

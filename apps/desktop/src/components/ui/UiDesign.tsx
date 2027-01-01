@@ -17,7 +17,7 @@ import {
 import { useApp } from "../../store";
 import { useUi } from "../../uiStore";
 import {
-  commitUi, createComponentFromSelection, duplicateSelection, exportFrame, exportHtml, getUi, groupSelection, layoutPage, loadDemo, patchLive, patchSelection, previewUi, setImageFor, toggleAutoLayout,
+  commitUi, createComponentFromSelection, duplicateSelection, exportFrame, exportHtml, exportReact, getUi, groupSelection, layoutPage, loadDemo, patchLive, patchSelection, previewUi, setImageFor, toggleAutoLayout,
   topFrameOf, ungroupSelection, deleteSelection,
 } from "../../uiActions";
 import { addScreen } from "@estudio/document";
@@ -558,6 +558,7 @@ export function ExportSection() {
       <div className="btn-row wrap">
         <button className="btn sm" onClick={() => void exportHtml(id, "pantalla")} data-export="html" title="Una página web con HTML y CSS, con sus versiones responsivas">Página HTML</button>
         <button className="btn sm" onClick={() => void exportHtml(null, "sitio")} data-export="site" title="Todas las pantallas como sitio estático en .zip, con los enlaces del prototipo">Sitio (.zip)</button>
+        <button className="btn sm" onClick={() => void exportReact()} data-export="react" title="Proyecto de React en .zip: componentes con sus variantes, estilos, enlaces entre pantallas y versión adaptable">React (.zip)</button>
       </div>
     </Section>
   );

@@ -9,6 +9,7 @@ import { useUi } from "../uiStore";
 import * as ui from "../uiActions";
 import * as vec from "../vectorActions";
 import { useVector } from "../vectorStore";
+import { removeWidthPoint } from "../widthTool";
 import { useVideo } from "../video/videoStore";
 import { duplicateSelected } from "../video/videoStore";
 import { useMotion } from "../motion/motionStore";
@@ -94,7 +95,7 @@ const vector: Commands = {
   cut: () => { if (copyLayers(layers.chosenIds())) vec.deleteSelection(); },
   paste: () => { void pasteLayers(); },
   duplicate: () => vec.duplicateSelection(),
-  remove: () => vec.deleteSelection(),
+  remove: () => { if (!removeWidthPoint()) vec.deleteSelection(); },
   group: () => vec.groupSelection(),
   ungroup: () => vec.ungroupSelection(),
   order: (dir) => vec.reorderSelection(dir),

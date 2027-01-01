@@ -2,7 +2,7 @@ import { useTextPreview } from "../textPreview";
 import { create } from "zustand";
 import {
   patchStyled, angleOffsets, createMulticam, switchAngle, syncLag, addLut, addMarker, removeMarker, formatSrt, importSubtitles, parseCube, parseSrt, setClipLut, subtitleCues,
-  addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, nestClips, openSequence, closeSequence, unnestClip, getVideo, newMediaClip, newTitleClip,
+  addAdjustLayer, setTrackMix, setMaster, type MasterMix, type StudioDocument, addMedia, addTrack, applyTransition, clipEnd, clipFitsTrack, createVideoProject, deleteClips, duplicateClip, findClip, nestClips, openSequence, closeSequence, unnestClip, getVideo, newMediaClip, newTitleClip,
   editClip, freezeFrame, setClipReverse, setClipCurve, type TimeCurve, formatTimecode, placeClip, rippleInsert, projectDuration, setClipValue, toggleClipAnimated, toggleClipKey, removeMedia, setClipSpeed, removeTrack, removeTransition, splitClip, updateClip, updateTrack, updateVideo,
   type ClipProp, type MediaItem, type TitleStyle, type VTransitionType, type VClip, type VideoProject,
 } from "@estudio/document";
@@ -19,6 +19,8 @@ interface VideoUi {
   selected: string[];
   tool: VideoTool; snap: boolean; pps: number; panel: VideoPanel;
   missing: string[]; importing: number;
+  /** El mezclador ocupa el lugar de las pistas. */
+  mixerOpen: boolean;
   exportOpen: boolean;
   /** Guía de zonas seguras sobre la vista previa (id de formato social); "" = sin guía. No se exporta. */
   guides: string;
@@ -34,7 +36,7 @@ interface VideoUi {
 }
 
 export const useVideo = create<VideoUi>((set) => ({
-  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, exportOpen: false, guides: "", trackPick: null, tracking: null, rotoEdit: null, range: null,
+  time: 0, playing: false, selected: [], tool: "select", snap: true, pps: 60, panel: "media", missing: [], importing: 0, mixerOpen: false, exportOpen: false, guides: "", trackPick: null, tracking: null, rotoEdit: null, range: null,
   set: (p) => set(p),
 }));
 
@@ -191,6 +193,25 @@ export function toggleClipAnim(id: string, prop: ClipProp, key: boolean) {
   app().commit(key ? "Fotograma clave" : "Animar propiedad", (d: any) => updateVideo(d, (v) => editClip(v, id, (c) => (key ? toggleClipKey(c, prop, t, fps) : toggleClipAnimated(c, prop, t, fps)))));
   setTimeout(() => player.refresh(), 0);
 }
+/** Mezclador: cambios de una pista o de la salida general. `live` mientras se arrastra un control. */
+function mix(fn: (v: VideoProject) => VideoProject, live: boolean, label: string) {
+  const change = (d: StudioDocument) => updateVideo(d, fn);
+  if (live) app().preview(change); else app().commit(label, change);
+  setTimeout(() => player.refresh(), 0);
+}
+export const mixActions = {
+  track: (id: string, patch: Parameters<typeof setTrackMix>[2], live = false, label = "Mezclador") => mix((v) => setTrackMix(v, id, patch), live, label),
+  master: (patch: MasterMix, live = false, label = "Mezclador") => mix((v) => setMaster(v, patch), live, label),
+};
+
+/** Capa de ajuste sobre los clips elegidos (o 5 s desde el cabezal), lista para moverle el color. */
+export function addAdjustment() {
+  if (!app().doc) return;
+  let id = "";
+  edit("Capa de ajuste", (v) => { const r = addAdjustLayer(v, sel(), { start: player.time, duration: 5 }); id = r.id; return r.video; });
+  if (id) { select([id]); useVideo.setState({ mixerOpen: false }); }
+}
+
 export const endPatch = (label: string) => { app().endPreview(label); setTimeout(() => player.refresh(), 0); };
 
 export function patchTitle(id: string, patch: Partial<TitleStyle>, live = false) {

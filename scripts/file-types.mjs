@@ -47,7 +47,7 @@ export function infoPlist() {
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Estudio Creativo usa el micrófono solo cuando pulsas «Grabar voz» en Video.</string>
+  <string>Estudio Creativo usa el micrófono solo cuando pulsas «Grabar voz» o «Grabar pantalla».</string>
   <key>UTImportedTypeDeclarations</key>
   <array>
 ${types}

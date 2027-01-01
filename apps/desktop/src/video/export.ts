@@ -3,9 +3,10 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, WebMOutputFormat,
   getFirstEncodableAudioCodec, getFirstEncodableVideoCodec,
 } from "mediabunny";
-import { GifEncoder, buildPalette, normalizeLoudness, frameCountFor, frameTime, audioSettings, audioGain, duckGain, clipEnd, clipRemapped, clipSpeed, frameAt, flatItems, audioTracks, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
+import { GifEncoder, buildPalette, normalizeLoudness, frameCountFor, frameTime, audioSettings, audioGain, duckGain, trackMix, clipEnd, clipRemapped, clipSpeed, frameAt, flatItems, audioTracks, getVideo, projectDuration, type StudioDocument } from "@estudio/document";
 import { createCanvas } from "../render";
 import { buildFxChain } from "./audioFx";
+import { MixGraph } from "./mixGraph";
 import { MediaPool, drawFrame, seekElement, type DrawSource } from "./engine";
 import { decodeBlob, imageFor, loadImageFor, mediaBlob } from "./mediaStore";
 
@@ -86,10 +87,11 @@ async function exportGif(doc: StudioDocument, opts: ExportOptions, W: number, H:
 /** Mezcla todo el audio del proyecto (volumen, fundidos y cruces) con la frecuencia y canales del proyecto (48 kHz estéreo si no dice otra cosa). */
 async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, signal?: AbortSignal, normalize?: boolean): Promise<AudioBuffer | null> {
   const v = getVideo(doc); const dur = projectDuration(v); const { sampleRate: rate, channels } = audioSettings(doc);
-  const jobs = audioTracks(v).filter((t) => !t.muted).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
+  const jobs = audioTracks(v).filter((t) => trackMix(v, t).gain > 0).flatMap((t) => t.clips.filter((c) => c.kind === "media" && v.media[c.mediaId ?? ""]?.hasAudio && v.media[c.mediaId ?? ""].kind !== "image").map((c) => ({ t, c })));
   if (!jobs.length || dur <= 0) return null;
   const ctx = new OfflineAudioContext(channels, Math.ceil(dur * rate), rate);
   const cache = new Map<string, AudioBuffer | null>();
+  const mixer = new MixGraph(ctx);
   let n = 0;
   for (const { t, c } of jobs) {
     if (signal?.aborted) throw new ExportCancelled();
@@ -102,7 +104,7 @@ async function mixAudio(doc: StudioDocument, onProgress: (v: number) => void, si
     const decoded = cache.get(id); if (!decoded) continue;
     const buf = await cleanAudio((ch, len, r) => ctx.createBuffer(ch, len, r), decoded, c);
     const src = ctx.createBufferSource();
-    const g = ctx.createGain(); const fx = buildFxChain(ctx); fx.update(c.audioFx, 0); src.connect(g).connect(fx.input); fx.output.connect(ctx.destination);
+    const g = ctx.createGain(); const fx = buildFxChain(ctx); fx.update(c.audioFx, 0); src.connect(g).connect(fx.input); fx.output.connect(mixer.input(v, t));
     const gainAt = (x: number) => audioGain(t, c, x) * duckGain(v, t, x);
     const step = 0.04; g.gain.setValueAtTime(gainAt(c.start + 1e-4), Math.max(0, c.start));
     for (let x = c.start + step; x < clipEnd(c); x += step) g.gain.linearRampToValueAtTime(gainAt(x), x);

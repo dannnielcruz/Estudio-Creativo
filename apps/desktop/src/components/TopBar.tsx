@@ -17,6 +17,8 @@ import { useAi } from "../ai/aiStore";
 import { usePhotoDialog } from "../photoOps";
 import { usePalette } from "../search/paletteStore";
 import { useSchool } from "../school/schoolStore";
+import { useReview } from "../review/reviewStore";
+import { visibleComments } from "@estudio/document";
 import { play } from "../chrome/sound";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { useNewProject } from "./newProject/store";
@@ -31,6 +33,19 @@ import { TouchDock } from "../touch/TouchDock";
 import { useSheetMode } from "../touch/useSheetMode";
 import { scrollCue } from "../chrome/scrollCue";
 import { MenuButton, MenuSheet } from "../touch/MenuSheet";
+
+/** Comentarios del proyecto, con cuántos siguen abiertos. */
+function ReviewButton() {
+  const open = useReview((s) => s.open);
+  const n = useApp((s) => (s.doc ? visibleComments(s.doc.review, "open").length : 0));
+  return (
+    // En tablet la barra va justa: el botón solo ocupa sitio cuando hay algo que ver (si no, está en el menú).
+    <button className={"icon-btn cm-button" + (open ? " lit" : "") + (n || open ? "" : " cm-quiet")} onClick={() => useReview.getState().show(!open)} aria-pressed={open} data-testid="review-button"
+      title={n ? `Comentarios (${n} sin resolver)` : "Comentarios y visto bueno"} aria-label="Comentarios">
+      <Icon name="comment" />{n > 0 && <span className="cm-count" data-testid="review-count">{n}</span>}
+    </button>
+  );
+}
 
 /** Píldora deslizante del switcher de espacios: un resorte que, si cambias de idea a medio camino, sigue desde donde va. */
 function useSwitcherPill(activeId: string | null, layoutKey = "") {
@@ -216,6 +231,7 @@ export function TopBar({ onOpen, onSave, onExport }: { onOpen(): void; onSave():
                 ...others.map((o) => ({ label: `Enviar capas a «${o.name}»`, testid: `send-to-${o.id}`, onClick: () => void sendSelectionTo(o.id) })),
               ]} />
             <SaveStatus />
+            <ReviewButton />
             <button className="icon-btn tb-file tb-history" onClick={() => useVersions.getState().show(true)} title="Historial de versiones" aria-label="Historial de versiones" data-testid="versions-open"><Icon name="history" /></button>
             <button className={"btn tb-file tb-slim" + (glow ? " glow" : "")} onClick={doSave} aria-label="Guardar" title="Guardar (Ctrl/⌘+S)"><Icon name="save" size={16} /> <span>Guardar</span></button>
             {androidApp() && <button className="btn tb-file tb-slim" onClick={() => void fileActions.saveAs()} data-testid="save-as-button" title="Guardar como…">Guardar como</button>}

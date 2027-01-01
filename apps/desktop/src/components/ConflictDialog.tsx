@@ -23,7 +23,7 @@ export function ConflictDialog() {
         <p>
           <b>{name}</b> {missing
             ? "se movió o se borró desde que lo abriste. Tus cambios siguen en la app y no se perdió nada."
-            : "fue modificado por otra app, otro equipo o el sincronizador de tu nube desde que lo abriste. Si guardas ahora, esa versión se perdería."}
+            : "fue modificado por otra app, otro equipo o el sincronizador de tu nube desde que lo abriste. Si guardas ahora, el diseño de esa versión se perdería. Sus comentarios se juntan con los tuyos en cualquier caso."}
         </p>
         <div className="modal-actions">
           <button className="btn primary" onClick={() => void fileActions.resolveConflict("copy")} data-testid="conflict-copy">Guardar mi versión como copia…</button>

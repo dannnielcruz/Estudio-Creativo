@@ -387,6 +387,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; border:0; border-
 /* UI / Web en ventanas angostas (o al 130 %): los modos y las exportaciones van sin icono para que «Reproducir» quepa
    aunque la letra del sistema sea más ancha. */
 @media (max-width: 1300px) { .optionsbar.ui-options .seg button svg, .optionsbar.ui-options > button.btn:not(.primary) svg { display: none; } }
+@media (max-width: 1300px) { .optionsbar.ui-options { gap: var(--sp-2); } .optionsbar.ui-options .opt-long { display: none; } }
 
 /* ───── Inicio · bento (Fase 2b) ───── */
 .bento { display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); grid-auto-rows: minmax(88px, auto); gap: var(--sp-3); margin-top: var(--sp-5); }

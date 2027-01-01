@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { addAsset, applyFilter, updateLayer, type FilterId, type Layer, type RasterLayer } from "@estudio/document";
+import { addAsset, applyFilter, updateLayer, type FilterId, type Layer, type RasterLayer, widthReach } from "@estudio/document";
 import { useApp } from "./store";
 import { blockSmart } from "./smartOps";
 import { commitFull } from "./raster";
@@ -64,7 +64,7 @@ export function rasterizeActive() {
     const ex = (Math.abs(Math.cos(a)) * b.width + Math.abs(Math.sin(a)) * b.height) / 2, ey = (Math.abs(Math.sin(a)) * b.width + Math.abs(Math.cos(a)) * b.height) / 2;
     b = { x: cx - ex, y: cy - ey, width: ex * 2, height: ey * 2 };
   }
-  const pad = l.kind === "path" || l.kind === "shape" ? Math.ceil(l.strokeWidth) : 0;
+  const pad = l.kind === "path" || l.kind === "shape" ? Math.ceil(l.strokeWidth * (l.kind === "path" ? widthReach(l) : 1)) : 0;
   const bx = Math.floor(b.x - pad), by = Math.floor(b.y - pad);
   const w = Math.max(1, Math.ceil(b.x + b.width + pad) - bx), h = Math.max(1, Math.ceil(b.y + b.height + pad) - by);
   if (w > 16384 || h > 16384) { st.toast("La capa es demasiado grande para rasterizar.", "error"); return; }

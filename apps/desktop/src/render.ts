@@ -1,9 +1,10 @@
 import { setFont } from "./canvasFont";
-import { activeWarp, textWarpFunction, warpedBox, warpMesh, brushSubpaths, repeatCopy, repeatCount,
+import { activeWarp, textWarpFunction, warpedBox, warpMesh, brushSubpaths, layerStrokeOutline, repeatCopy, repeatCount,
   adjustmentsKey, defaultAdjustments, groupOf, groupIsPlain, hasLocalEffect, hasFx, boundsOf, layerAssetIds as layerIds, gradientGeometry, isGradient, isMesh, meshQuads, type MeshPaint, isRich, layoutRuns, layoutText, type RunSegment, type TextAntialias, type FullStyle, activeOverlays, overlayBox, patternShapes, paintFallbackColor, isNeutral, layerBox, pathToD, textOnPathGlyphs, wrapTextLines,
   type Asset, type Layer, type Paint, type Pattern, type PathLayer, type RasterLayer, type ShapeLayer, type StudioDocument, type TextLayer, type StyledText,
 } from "@estudio/document";
 import { develop, developLayerInto } from "./develop";
+import { deepFor, onDeepLoaded, registerDeep } from "./deepStore";
 import { onOtFontLoaded, otFamily } from "./otFonts";
 import { perfApi, record } from "./perf";
 import { collect, getVersionBitmap, isVersion, setDecodedLookup, setOnRestored, setPinned } from "./raster";
@@ -38,6 +39,7 @@ export function setLayerOverride(layerId: string, o: LayerOverride | null) {
 }
 
 export const onBitmapLoaded = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+onDeepLoaded(() => listeners.forEach((f) => f()));
 // Una variante OpenType recién cargada también obliga a volver a dibujar.
 onOtFontLoaded(() => listeners.forEach((f) => f()));
 
@@ -102,6 +104,7 @@ async function decodeAsset(a: Asset) {
   const c = createCanvas(img.naturalWidth || a.width, img.naturalHeight || a.height);
   c.getContext("2d")!.drawImage(img, 0, 0);
   bitmaps.set(a.id, c);
+  registerDeep(a);
 }
 
 const measureCtx = createCanvas(1, 1).getContext("2d")!;
@@ -485,6 +488,16 @@ function brushPath(l: PathLayer): Path2D {
   return path;
 }
 
+const variableCache = new WeakMap<object, { key: string; path: Path2D }>();
+function variablePath(l: PathLayer): Path2D {
+  const key = JSON.stringify([l.widths, l.strokeWidth, l.cap, l.join, l.miterLimit, l.dash]);
+  const e = variableCache.get(l.subpaths);
+  if (e && e.key === key) return e.path;
+  const path = new Path2D(pathToD(layerStrokeOutline(l) ?? []));
+  variableCache.set(l.subpaths, { key, path });
+  return path;
+}
+
 function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
   const { path, box } = pathFor(l);
   ctx.save();
@@ -492,6 +505,8 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
   if (l.fill) { ctx.fillStyle = paintFor(ctx, l.fill, box); ctx.fill(path, l.fillRule); }
   if (l.brush && l.stroke) {
     ctx.fillStyle = paintFor(ctx, l.stroke, box); ctx.fill(brushPath(l), "nonzero");
+  } else if (l.widths?.length && l.stroke && l.strokeWidth > 0) {
+    ctx.fillStyle = paintFor(ctx, l.stroke, box); ctx.fill(variablePath(l), "nonzero");
   } else if (l.stroke && l.strokeWidth > 0) {
     ctx.strokeStyle = paintFor(ctx, l.stroke, box); ctx.lineWidth = l.strokeWidth;
     ctx.lineCap = l.cap; ctx.lineJoin = l.join; ctx.miterLimit = l.miterLimit; ctx.setLineDash(l.dash);
@@ -502,17 +517,26 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, l: PathLayer) {
 
 // ---- Revelado: resultado en caché por (imagen, ajustes) ----
 const developed = new Map<string, HTMLCanvasElement>();
-function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean): HTMLCanvasElement {
+function developedBitmap(l: RasterLayer, bmp: HTMLCanvasElement, live: boolean, draft = false): HTMLCanvasElement {
   const hasLocal = hasLocalEffect(l.local);
   if ((!l.adjustments || isNeutral(l.adjustments)) && !hasLocal) return bmp;
   const adj = l.adjustments ?? defaultAdjustments();
   if (live) return developLayerInto(document.createElement("canvas"), bmp, adj, l.local, { fresh: true });
-  const key = `${l.assetId}|${adjustmentsKey(adj)}|${hasLocal ? JSON.stringify(l.local) : ""}`;
+  if (draft && Math.max(bmp.width, bmp.height) > 1024) return developLayerInto(document.createElement("canvas"), bmp, adj, l.local, { maxSize: 1024 });
+  // Las fotos de 16 bits se revelan desde sus 16 bits y sin el tope de 4096 px.
+  const deep = deepFor(l.assetId);
+  const key = `${l.assetId}|${adjustmentsKey(adj)}|${hasLocal ? JSON.stringify(l.local) : ""}${deep ? "|16" : ""}`;
   let c = developed.get(key);
   if (c) { developed.delete(key); developed.set(key, c); return c; }
-  c = developLayerInto(document.createElement("canvas"), bmp, adj, l.local);
+  c = developLayerInto(document.createElement("canvas"), bmp, adj, l.local, deep ? { deep, maxSize: 8192 } : undefined);
   developed.set(key, c);
-  while (developed.size > 8) developed.delete(developed.keys().next().value!);
+  // Se guardan los últimos, pero sin pasar de unos 200 MB: mover un control en una foto grande crea uno por paso.
+  let pixels = 0;
+  for (const v of developed.values()) pixels += v.width * v.height;
+  for (const [k, v] of developed) {
+    if (developed.size <= 1 || (developed.size <= 8 && pixels <= 48e6)) break;
+    developed.delete(k); pixels -= v.width * v.height;
+  }
   return c;
 }
 
@@ -529,6 +553,8 @@ export interface RenderOptions {
   liveMask?: Map<string, HTMLCanvasElement>;
   /** no dibujar esta capa (el texto que se está escribiendo directamente en el lienzo) */
   hideLayerId?: string | null;
+  /** miniatura: el revelado se calcula sobre una copia pequeña, sin ocupar la memoria de la foto entera */
+  draft?: boolean;
 }
 
 export function renderDocument(ctx: CanvasRenderingContext2D, doc: StudioDocument, opts: RenderOptions = {}) {
@@ -714,7 +740,7 @@ function drawLayerContent(ctx: CanvasRenderingContext2D, l: Layer, opts: RenderO
     const liveBmp = opts.live?.get(l.id) ?? previews.get(l.id);
     const bmp = liveBmp ?? getBitmap(l.assetId);
     if (bmp) {
-      const img = developedBitmap(l, bmp, !!liveBmp);
+      const img = developedBitmap(l, bmp, !!liveBmp, opts.draft);
       if (l.rotation) { ctx.save(); ctx.translate(l.x + l.width / 2, l.y + l.height / 2); ctx.rotate((l.rotation * Math.PI) / 180); ctx.drawImage(img, -l.width / 2, -l.height / 2, l.width, l.height); ctx.restore(); }
       else ctx.drawImage(img, l.x, l.y, l.width, l.height);
     }
@@ -815,6 +841,7 @@ export function hitPath(l: PathLayer, px: number, py: number, tol = 4): boolean 
   c.lineCap = l.cap; c.lineJoin = l.join;
   const hit = c.isPointInStroke(path, x, y);
   c.restore();
+  if (l.widths?.length && l.stroke && c.isPointInPath(variablePath(l), x, y, "nonzero")) return true;
   return hit && (!!l.stroke || !l.fill || tol > 0);
 }
 
@@ -850,7 +877,7 @@ export function makeThumbnail(doc: StudioDocument, max = 240): string {
   const tc = t.getContext("2d")!;
   tc.imageSmoothingQuality = "medium";
   tc.save(); tc.scale(w / doc.width, h / doc.height);
-  renderDocument(tc, doc);
+  renderDocument(tc, doc, { draft: true });
   tc.restore();
   tc.globalCompositeOperation = "destination-over";
   tc.fillStyle = "#ffffff"; tc.fillRect(0, 0, w, h);

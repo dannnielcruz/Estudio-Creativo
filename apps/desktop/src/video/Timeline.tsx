@@ -5,6 +5,7 @@ import { useTimelineTouch } from "../touch/timelineTouch";
 import { useTouchGestures } from "../touch/gestures";
 import { openCtxAt } from "../touch/ctxMenu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Mixer } from "./Mixer";
 import {
   clipBeatTimes, clipEnd, clipFitsTrack, openSequenceName, formatDuration, fpsLabel, getVideo, moveClip, projectDuration, snapMove, snapPoints, snapTo, trimClip, updateVideo,
   type VClip, type VTrack, type VideoProject,
@@ -13,7 +14,7 @@ import type { TimelineMarker } from "@estudio/document";
 import { useApp } from "../store";
 import { PEAKS_PER_SEC, hasMedia, peaksFor, subscribeMedia } from "./mediaStore";
 import { patchClip,
-  addToTimeline, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, nestSelected, leaveSequence, openClipSequence, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
+  addToTimeline, addAdjustment, freezeAtPlayhead, insertAtPlayhead, toggleMarker, deleteSelected, duplicateSelected, nestSelected, leaveSequence, openClipSequence, importFiles, player, splitAtPlayhead, splitClipAt, trackActions, transport, useVideo,
 } from "./videoStore";
 import { Icon } from "../components/Icon";
 import { scrollCue } from "../chrome/scrollCue";
@@ -57,7 +58,7 @@ function ClipView({ clip, track, project, pps, selected, razor, onDown }: ClipPr
   const h = rowH(track) - 8;
   const missing = clip.kind === "media" && !!m && !hasMedia(m.id);
   const isAudio = m?.kind === "audio";
-  const cls = ["clip", clip.kind === "title" ? "title" : clip.kind === "sequence" ? "sequence" : isAudio ? "audio" : "video", selected ? "sel" : "", razor ? "razor" : "", missing ? "missing" : "", clip.transition ? "has-tr" : "", renaming ? "renaming" : ""].join(" ");
+  const cls = ["clip", clip.kind === "title" ? "title" : clip.kind === "adjust" ? "adjust" : clip.kind === "sequence" ? "sequence" : isAudio ? "audio" : "video", selected ? "sel" : "", razor ? "razor" : "", missing ? "missing" : "", clip.transition ? "has-tr" : "", renaming ? "renaming" : ""].join(" ");
   const style: React.CSSProperties = { left, width };
   if (m?.thumb && !isAudio) style.backgroundImage = `url(${m.thumb})`;
   return (
@@ -113,6 +114,7 @@ export function Timeline() {
   const doc = useApp((s) => s.doc)!;
   const { selected, tool, snap, pps } = useVideo();
   const set = useVideo((s) => s.set);
+  const mixerOpen = useVideo((s) => s.mixerOpen);
   const project = getVideo(doc); const dur = projectDuration(project);
   const openName = openSequenceName(project);
   const scroller = useRef<HTMLDivElement>(null);
@@ -161,7 +163,7 @@ export function Timeline() {
       const r = el.getBoundingClientRect(); setZoom(pps * zoomFactor(e), e.clientX - r.left);
     };
     el.addEventListener("wheel", wheel, { passive: false }); return () => el.removeEventListener("wheel", wheel);
-  }, [pps, setZoom]);
+  }, [pps, setZoom, mixerOpen]);
 
   const timeAt = (clientX: number) => { const el = scroller.current; if (!el) return player.time; const r = el.getBoundingClientRect(); return Math.max(0, (clientX - r.left + el.scrollLeft - HEAD_W) / pps); };
 
@@ -245,6 +247,9 @@ export function Timeline() {
     <div className="vid-timeline" data-testid="timeline">
       <div className="tl-toolbar" ref={scrollCue}>
         <ModBar inline />
+        <button className={"btn sm" + (mixerOpen ? " active" : "")} aria-pressed={mixerOpen} onClick={() => set({ mixerOpen: !mixerOpen })} title="Mezclador: volumen, balance, silenciar y solo por pista" aria-label="Mezclador" data-testid="mixer-toggle"><Icon name="sliders" size={14} /><span className="tl-lbl"> Mezclador</span></button>
+        <button className="btn sm" onClick={addAdjustment} title="Capa de ajuste: un mismo color para todos los clips que queden debajo (elige clips para cubrirlos)" aria-label="Capa de ajuste" data-testid="add-adjust"><Icon name="palette" size={14} /><span className="tl-lbl"> Ajuste</span></button>
+        <span className="vsep" />
         <div className="seg sm">
           <button className={tool === "select" ? "on" : ""} onClick={() => set({ tool: "select" })} title="Seleccionar y mover (V)" aria-label="Seleccionar"><Icon name="cursor" size={14} /><span className="tl-lbl"> Seleccionar</span></button>
           <button className={tool === "razor" ? "on" : ""} onClick={() => set({ tool: "razor" })} title="Cuchilla: clic en un clip para cortarlo (C)" aria-label="Cuchilla" data-testid="razor"><Icon name="razor" size={14} /><span className="tl-lbl"> Cuchilla</span></button>
@@ -266,7 +271,8 @@ export function Timeline() {
         <button className="vbtn sm" onClick={() => setZoom(pps * 1.4)} title="Acercar (Ctrl/⌘ + rueda)" aria-label="Acercar"><Icon name="zoom" size={16} /></button>
         <button className="btn sm" onClick={fit} title="Ajustar todo el proyecto a la ventana" aria-label="Ajustar"><Icon name="fit" size={14} /><span className="tl-lbl"> Ajustar</span></button>
       </div>
-      <div className="tl-scroll" ref={scroller} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".clip,.tl-head,.tl-ruler")) return; set({ selected: [] }); }}>
+      {mixerOpen && <Mixer />}
+      <div className="tl-scroll" style={mixerOpen ? { display: "none" } : undefined} ref={scroller} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".clip,.tl-head,.tl-ruler")) return; set({ selected: [] }); }}>
         <div className="tl-content" style={{ width: HEAD_W + contentW }}>
           <div className="tl-rulerrow" style={{ height: RULER_H }}>
             <div className="tl-corner" style={{ width: HEAD_W }}><span>{fpsLabel(project.fps)} fps</span></div>

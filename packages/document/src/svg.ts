@@ -8,6 +8,7 @@ import { ellipsePath, fmt, linePath, multiply, parsePathData, pathToD, rectPath,
 import { colorAlpha, newPathLayer, paintFallbackColor, withStopAlpha } from "./vector";
 import { paintDef } from "./paintsvg";
 import { brushSubpaths } from "./brush";
+import { layerStrokeOutline } from "./width";
 import { repeatCopy, repeatCount } from "./repeater";
 import type { TextLayer, Gradient, Layer, Paint, PathLayer, StudioDocument, Subpath } from "./types";
 
@@ -79,6 +80,8 @@ export function exportSvg(doc: StudioDocument, opts: SvgExportOptions = {}): str
         const bd = pathToD(brushSubpaths(l));
         return `<g${tr}${common(l)}><path${a}/><path d="${bd}" fill="${esc(paint(l.stroke, l))}"/></g>`;
       }
+      const variable = layerStrokeOutline(l);
+      if (variable) return `<g${tr}${common(l)}><path${a}/><path d="${pathToD(variable)}" fill="${esc(paint(l.stroke, l))}"/></g>`;
       if (l.stroke && l.strokeWidth > 0) {
         a += ` stroke="${esc(paint(l.stroke, l))}" stroke-width="${fmt(l.strokeWidth)}"`;
         if (l.cap !== "butt") a += ` stroke-linecap="${l.cap}"`;

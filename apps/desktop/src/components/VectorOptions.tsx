@@ -4,6 +4,7 @@ import type { BooleanOp, VectorShape } from "@estudio/document";
 import { SHAPE_NAMES } from "@estudio/document";
 import { useApp } from "../store";
 import { useVector } from "../vectorStore";
+import { useWidth } from "../widthTool";
 import { Icon } from "./Icon";
 import { Menu } from "../chrome/Menu";
 import { ToolModes } from "./Toolbar";
@@ -21,6 +22,7 @@ const OPS: { op: BooleanOp; icon: string; label: string; tip: string }[] = [
 export function VectorOptions() {
   const tool = useApp((s) => s.wsUi.vector.tool);
   const v = useVector();
+  const width = useWidth();
   const nSel = v.sel.length;
   const hasGroup = useApp((st) => !!st.doc?.layers.some((l) => v.sel.includes(l.id) && (l as { groupId?: string }).groupId));
   const [offset, setOffset] = useState(8);
@@ -46,6 +48,8 @@ export function VectorOptions() {
       {tool === "livepaint" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Clic en un recinto entre trazos = pintarlo con el relleno actual · Con trazos seleccionados solo cuentan esos</span>}
       {tool === "ruler" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Arrastra para medir: distancia, ángulo y desplazamientos (Mayús = ángulos de 45°).</span>}
       {tool === "pencil" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Dibuja a mano alzada: se convierte en una curva con pocos nodos. Con Alt cierra la forma.</span>}
+      {tool === "pencil" && <label className="opt" title="Con S Pen o tableta, apretar más engrosa el trazo"><input type="checkbox" checked={width.pressure} onChange={(e) => width.set({ pressure: e.target.checked })} data-testid="vector-pressure" /> Presión del lápiz</label>}
+      {tool === "width" && <span className="hint small" style={{ marginLeft: 0 }}>Arrastra sobre el borde de un trazado para engrosar o afinar · El cuadrado mueve el punto · Alt = un solo lado · Supr = borrar punto</span>}
       {tool === "direct" && <span className="hint small" style={{ marginLeft: 0 }}>Clic en un trazado y luego en sus nodos · Doble clic en la línea = agregar nodo · Doble clic en un nodo = suave/esquina · Supr = borrar nodo</span>}
       {tool === "move" && <span className="hint small kbd-hint" style={{ marginLeft: 0 }}>Clic o arrastra para seleccionar · Mayús = sumar · Esquinas = cambiar tamaño</span>}
       {tool === "artboard" && <span className="hint small" style={{ marginLeft: 0 }}>Arrastra para crear una mesa · Clic en una mesa para elegirla o moverla</span>}

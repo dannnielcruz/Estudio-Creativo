@@ -29,6 +29,8 @@ export class History<T> {
     this.index = this.entries.length - 1;
     return state;
   }
+  /** Cambia la entrada actual sin añadir un paso: comentarios y organización no entran en deshacer (ADR 0120). */
+  replace(state: T): T { this.entries[this.index] = { ...this.entries[this.index]!, state }; return state; }
   undo(): T { if (this.canUndo) this.index--; return this.current; }
   redo(): T { if (this.canRedo) this.index++; return this.current; }
   jump(i: number): T { this.index = Math.max(0, Math.min(this.entries.length - 1, i)); return this.current; }

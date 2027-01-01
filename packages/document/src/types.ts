@@ -246,6 +246,9 @@ export interface Envelope {
 /** Pintura interactiva: el relleno es el recinto de `sources` que contiene `seed` (coordenadas de documento). */
 export interface LivePaint { sources: string[]; seed: { x: number; y: number }; sig: string }
 
+/** Ancho del trazo en la posición `t` (0..1 de la longitud): `l` y `r` son múltiplos de medio grosor a cada lado. */
+export interface WidthPoint { t: number; l: number; r: number }
+
 /** Trazado vectorial. Las coordenadas de los nodos son locales; la capa se ubica con x, y. */
 export interface PathLayer extends LayerBase {
   kind: "path";
@@ -264,6 +267,8 @@ export interface PathLayer extends LayerBase {
   live?: LivePaint;
   /** forma hecha por fórmula (ADR 0083) */
   generator?: import("./generative").Generator;
+  /** Ancho variable del trazo (ADR 0132); sin puntos, el grosor es uniforme. */
+  widths?: WidthPoint[];
   /** pincel de arte o dispersión; si existe, sustituye al trazo normal */
   brush?: PathBrush;
   /** Si existe, este trazado forma parte de una instancia del símbolo `id`; `w`/`h` = tamaño del maestro con el que se generó (ADR 0052). */
@@ -353,6 +358,8 @@ export interface Artboard {
  */
 export interface Timeline {
   duckDb?: number;
+  /** Salida general del mezclador de Video (ADR 0126). */
+  master?: import("./video").MasterMix;
   fps: number;
   media: Record<string, MediaItem>;
   tracks: VTrack[];
@@ -431,6 +438,10 @@ export interface StudioDocument {
   print?: import("./inks").PrintData;
   /** Unidades, resolución, sangrado y audio del proyecto (ADR 0059). */
   setup?: DocSetup;
+  /** Comentarios y visto bueno (ADR 0120). No se dibujan ni se exportan. Ausente = ninguno. */
+  review?: import("./review").ReviewData;
+  /** Cliente, carpeta y etiquetas para encontrar el proyecto (ADR 0121). */
+  info?: import("./review").ProjectInfo;
   createdAt: number;
   updatedAt: number;
 }

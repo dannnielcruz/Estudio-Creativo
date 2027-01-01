@@ -356,6 +356,56 @@ test("lo que la auditoría de Sky marcaba como imposible", async ({ browserName:
     ).toBe("RIVE");
   });
 
+  // Lo que suma la v0.1.13.
+  await check("Comentar y responder", async () => {
+    await run("proyecto.nuevo", { width: 400, height: 400 });
+    await apply(
+      { type: "comment.add", commentId: "comentario-1", text: "Revisar" },
+      { type: "comment.reply", commentId: "comentario-1", replyId: "respuesta-1", text: "Hecho" },
+    );
+    expect(await value("review", "comments", { id: "comentario-1" })).toMatchObject({ agent: true });
+  });
+  await check("Elementos, plantillas y presentación con plantilla", async () => {
+    await apply(
+      { type: "element.insert", elementId: "sello-nuevo", id: "sello-prueba" },
+      { type: "video.addTemplate", template: "intro", id: "intro-prueba", at: 0 },
+      { type: "deck.create", deckId: "presentacion-1", template: "propuesta" },
+    );
+    expect((await layers()).length).toBeGreaterThan(1);
+  });
+  await check("Mezclador y capa de ajuste", async () => {
+    const tracks = (await value("timeline", "tracks")) as { id: string }[];
+    await apply(set(["timeline", "tracks", { id: tracks[0].id }, "volume"], 0.5));
+  });
+  await check("Importar Lottie", async () => {
+    const ks = { p: { a: 0, k: [100, 100, 0] } };
+    const rect = { ty: "rc", p: { a: 0, k: [0, 0] }, s: { a: 0, k: [50, 50] }, r: { a: 0, k: 0 } };
+    const fill = { ty: "fl", c: { a: 0, k: [1, 0, 0, 1] }, o: { a: 0, k: 100 } };
+    writeFileSync(
+      join(folder, "anim.json"),
+      JSON.stringify({
+        v: "5.7.0",
+        fr: 30,
+        ip: 0,
+        op: 30,
+        w: 200,
+        h: 200,
+        layers: [{ ty: 4, nm: "Caja", ip: 0, op: 30, st: 0, ks, shapes: [rect, fill] }],
+      }),
+    );
+    await run("archivo.importar", { file: "anim.json" });
+  });
+  await check("Exportar a React", async () => {
+    await run("proyecto.nuevo", { width: 400, height: 800 });
+    await apply(set(["ui"], addNode(createUiData(), newUiNode("frame", { w: 360, h: 640 }), null)));
+    await exported("react");
+  });
+  await check("RAW a 16 bits y exportarlo", async () => {
+    await run("proyecto.nuevo", { width: 400, height: 300 });
+    await ok("project_run", { action: "archivo.importar", params: { file: "prueba.dng", asProject: true } });
+    await exported("foto16");
+  });
+
   await client.close();
   writeFileSync(info.outputPath("auditoria.txt"), rows.map((r) => `${r.error ? "FALLA" : "ok"}\t${r.punto}\t${r.error ?? ""}`).join("\n"));
   console.log(rows.map((r) => `${r.error ? "FALLA" : "ok   "} ${r.punto} ${r.error ?? ""}`).join("\n"));

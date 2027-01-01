@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { uid } from "@estudio/document";
+import { mergeReview, openProject, reviewNews, uid } from "@estudio/document";
 import { buildProjectFile } from "./project";
 import { useApp } from "./store";
 import { fileName, isContentUri, saveFile, writeContentUri } from "./platform";
@@ -78,6 +78,19 @@ const remoteError = (e: unknown, fallback: string) => {
 async function pickSavePath(defaultPath: string): Promise<string | null> {
   const { save } = await import("@tauri-apps/plugin-dialog");
   return save({ defaultPath, filters: [{ name: "Proyecto de Estudio", extensions: ["estudio"] }] });
+}
+
+/**
+ * Antes de escribir encima de un archivo que cambió, trae los comentarios que tenga: reemplazar el diseño no debe
+ * borrar lo que otra persona comentó en esa versión.
+ */
+async function keepReview(read: () => Promise<Uint8Array>) {
+  try {
+    const other = (await openProject(await read())).doc;
+    const app = useApp.getState();
+    if (!app.doc || other.id !== app.doc.id || !reviewNews(app.doc.review, other.review)) return;
+    app.annotate((d) => ({ ...d, review: mergeReview(d.review, other.review)! }));
+  } catch { /* el archivo de antes no se puede leer: se escribe lo actual */ }
 }
 
 /** Escribe el proyecto en `path`. `true` si quedó guardado; `false` si hubo conflicto o error (ya avisado). */
@@ -285,12 +298,17 @@ export const fileActions = {
     set({ conflict: null });
     if (c.remote) {
       const t = targetOf(c.remote);
+      const remoteId = c.remote.id, account = c.remote.account;
+      if (choice === "overwrite" && c.kind !== "missing" && remoteId) await keepReview(() => remoteRead(account, remoteId));
       if (choice === "overwrite") await writeRemote(c.kind === "missing" ? { ...t, id: undefined } : t, { kind: "force" });
       else if (choice === "reload") await fileActions.reload();
       else await writeRemote({ ...t, id: undefined, name: `${stripExt(c.remote.name)} (copia en conflicto).estudio` }, { kind: "absent" });
       return;
     }
-    if (choice === "overwrite") await writeTo(c.path, { kind: "force" });
+    if (choice === "overwrite") {
+      if (c.kind !== "missing" && !isContentUri(c.path)) await keepReview(() => projectRead(c.path));
+      await writeTo(c.path, { kind: "force" });
+    }
     else if (choice === "reload") await fileActions.openPath(c.path);
     else {
       const { dir } = splitPath(c.path); const cur = useApp.getState().doc;

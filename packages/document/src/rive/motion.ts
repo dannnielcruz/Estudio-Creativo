@@ -1,5 +1,6 @@
 // Composición de Motion → Rive. Misma geometría que la vista previa (`localPose`), con capas como nodos anidados.
 // Lo que Rive no puede representar se dibuja como imagen (si no cambia con el tiempo) o se avisa; nada se pierde en silencio.
+import { rigExportWarnings, rigMoves, rigidFollow } from "../rig";
 import { fpsRational } from "../timebase";
 import { CAMERA_ID, EFFECT_PROPS, cameraFocal, expandLoops, localPose, numAt, pathSampler, type Composition, type LayerAnim, type PropId } from "../motion";
 import { clampNum, type Keyframe } from "../keyframes";
@@ -49,6 +50,7 @@ export async function exportRiveMotion(doc: StudioDocument, source: Composition,
   // Las repeticiones se escriben como fotogramas de verdad.
   const comp = expandLoops(source);
   const looped = new Set(Object.entries(source.anims).filter(([, a]) => a.loop).map(([id]) => id));
+  for (const w of rigExportWarnings(comp, doc.layers, "Rive")) warn(w);
   const rate = fpsRational(comp.fps), fps = Math.round(rate.num / rate.den);
   if (Math.abs(rate.num / rate.den - fps) > 0.001) warn(`Rive solo admite fotogramas por segundo enteros: ${comp.fps} sale como ${fps}.`);
   const last = Math.max(1, Math.round(comp.duration * fps));
@@ -75,8 +77,14 @@ export async function exportRiveMotion(doc: StudioDocument, source: Composition,
     if (a?.pathLayerId && !(path?.kind === "path" && pathSampler(path))) warn(`“${l.name}”: el trazado asignado ya no existe.`);
     const wiggles = !!a && (["wiggleX", "wiggleY", "wiggleRot"] as PropId[]).some((p) => a.tracks[p]?.length || a.values[p]);
     const follows = path?.kind === "path";
-    const pose = (t: number) => localPose(doc, l, a, t, boxOfLayer);
-    const bake = wiggles || looped.has(l.id);
+    const follow = rigidFollow(comp, l.id);
+    const pose = (t: number) => {
+      const p = localPose(doc, l, a, t, boxOfLayer);
+      if (!follow) return p;
+      const q = follow(t, p.anchor.x + p.dx, p.anchor.y + p.dy, p.rot);
+      return { ...p, dx: q.x - p.anchor.x, dy: q.y - p.anchor.y, rot: q.rot };
+    };
+    const bake = wiggles || looped.has(l.id) || (!!follow && rigMoves(comp));
     const along = follows ? tracksOf(a, "pathT") : [];
     const x = channel((t) => pose(t).anchor.x + pose(t).dx, [...tracksOf(a, "x", "anchorX"), ...along], fps, last, { bake: bake || (follows && along.length > 0) });
     const yy = channel((t) => pose(t).anchor.y + pose(t).dy, [...tracksOf(a, "y", "anchorY"), ...along], fps, last, { bake: bake || (follows && along.length > 0) });
@@ -175,6 +183,7 @@ export async function exportRiveMotion(doc: StudioDocument, source: Composition,
     const odd = l.mask ? "tiene máscara de capa"
       : l.fx?.shadow?.enabled || l.fx?.glow?.enabled || l.fx?.stroke?.enabled || activeOverlays(l).length ? "tiene estilos de capa"
       : l.kind === "path" && l.brush ? "usa un pincel de arte"
+      : l.kind === "path" && l.stroke && l.widths?.length ? "tiene un trazo de ancho variable"
       : paints.some((p) => p && typeof p !== "string" && !isGradient(p)) ? "usa un motivo o una malla de relleno"
       : null;
 

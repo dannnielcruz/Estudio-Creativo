@@ -7,17 +7,18 @@ import { measureRun, paintSegments, runFont, textBox, textRows } from "../render
 import { RemapAudio, needsBuffer } from "./remapAudio";
 import {
   applyChroma, applyLut, audibleAt, flatItems, stabCorrection, clipEnd, clipRemapped, clipSpeed, frameAt, isNeutral, projectDuration,
-  activeWord, captionWords, clipMotion,
-  type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject,
+  activeWord, captionWords, clipMotion, audioTracks,
+  type ClipChroma, type FrameItem, type LutItem, type VClip, type VideoProject, type VTrack,
 } from "@estudio/document";
 import { developInto } from "../develop";
 import { buildFxChain, fxChains, type FxChain } from "./audioFx";
+import { MixGraph } from "./mixGraph";
 import { createCanvas } from "../render";
 import { imageFor, loadImageFor, mediaUrl } from "./mediaStore";
 import { previewUrl } from "./proxyStore";
 
 /** Un elemento <video>/<audio> por clip, creado cuando hace falta y liberado cuando deja de usarse. */
-interface PoolEntry { el: HTMLVideoElement | HTMLAudioElement; url: string; used: number; gain?: GainNode; fx?: FxChain }
+interface PoolEntry { el: HTMLVideoElement | HTMLAudioElement; url: string; used: number; gain?: GainNode; fx?: FxChain; bus?: AudioNode }
 
 export class MediaPool {
   private map = new Map<string, PoolEntry>();
@@ -33,11 +34,17 @@ export class MediaPool {
       el.preload = "auto"; (el as HTMLVideoElement).playsInline = true; el.src = url;
       e = { el, url, used: performance.now() };
       const ctx = this.audioCtx();
-      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); fxChains.set(clip.id, e.fx); src.connect(e.gain).connect(e.fx.input); e.fx.output.connect(ctx.destination); } catch { /* ya conectado */ } }
+      if (ctx) { try { const src = ctx.createMediaElementSource(el); e.gain = ctx.createGain(); e.fx = buildFxChain(ctx); fxChains.set(clip.id, e.fx); src.connect(e.gain).connect(e.fx.input); } catch { /* ya conectado */ } }
       this.map.set(clip.id, e);
     }
     e.used = performance.now();
     return e;
+  }
+  /** Manda el sonido de un clip al canal de su pista (hasta entonces no suena). */
+  route(e: PoolEntry, bus: AudioNode) {
+    if (!e.fx || e.bus === bus) return;
+    if (e.bus) e.fx.output.disconnect(e.bus);
+    e.fx.output.connect(bus); e.bus = bus;
   }
   has(id: string) { return this.map.has(id); }
   ids() { return [...this.map.keys()]; }
@@ -129,7 +136,13 @@ function rotoscoped(src: CanvasImageSource, sw: number, sh: number, clip: VClip,
 
 const titleFont = (t: NonNullable<VClip["title"]>) => `${t.italic ? "italic " : ""}${t.bold ? "bold " : ""}${t.fontSize}px ${t.fontFamily}`;
 
+/** Caja del título: con placa, el texto se alinea dentro de ella (con un margen) y la caja es la de la placa. */
 export function titleSize(ctx: CanvasRenderingContext2D, clip: VClip) {
+  const m = textSize(ctx, clip); const p = clip.title!.plate;
+  return p ? { ...m, width: p.width, height: Math.max(p.height, m.height) } : m;
+}
+
+function textSize(ctx: CanvasRenderingContext2D, clip: VClip) {
   const t = clip.title!; setFont(ctx, titleFont(t));
   if (isRich(t)) {
     const box = textBox(t);
@@ -154,7 +167,7 @@ function wordPieces(t: TitleStyle, a: number, b: number) {
 
 /** Palabra por palabra: coloca cada palabra por separado para poder animarla (ADR 0065). */
 function drawCaption(ctx: CanvasRenderingContext2D, clip: VClip, local: number) {
-  const t = clip.title!; const cap = clip.caption!; const m = titleSize(ctx, clip);
+  const t = clip.title!; const cap = clip.caption!; const m = textSize(ctx, clip);
   const words = captionWords(clip); const on = activeWord(words, local);
   ctx.textBaseline = "middle"; ctx.textAlign = "center";
   if (cap.anim === "una") {
@@ -205,10 +218,18 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(10,8,14,.75)"; ctx.lineWidth = size * 0.12; ctx.strokeText(text, x, y); ctx.fillText(text, x, y);
 }
 
+function drawPlate(ctx: CanvasRenderingContext2D, t: TitleStyle) {
+  if (!t.plate || !t.background) return;
+  const { width: w, height: h, radius = 0 } = t.plate;
+  ctx.fillStyle = t.background; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(radius, w / 2, h / 2)); ctx.fill();
+}
+
 function drawTitle(ctx: CanvasRenderingContext2D, clip: VClip, local: number, reveal: number) {
+  drawPlate(ctx, clip.title!);
   if (clip.caption) { setFont(ctx, titleFont(clip.title!)); drawCaption(ctx, clip, local); return; }
-  const t = clip.title!; const m = titleSize(ctx, clip);
-  if (t.background) { const pad = t.fontSize * 0.3; ctx.fillStyle = t.background; ctx.fillRect(-m.width / 2 - pad, -m.height / 2 - pad * 0.6, m.width + pad * 2, m.height + pad * 1.2); }
+  const t = clip.title!; const m = textSize(ctx, clip);
+  if (t.plate) m.width = Math.max(1, t.plate.width - Math.min(t.fontSize, t.plate.width * 0.1) * 2);
+  if (t.background && !t.plate) { const pad = t.fontSize * 0.3; ctx.fillStyle = t.background; ctx.fillRect(-m.width / 2 - pad, -m.height / 2 - pad * 0.6, m.width + pad * 2, m.height + pad * 1.2); }
   ctx.fillStyle = t.color; ctx.textBaseline = "middle"; ctx.textAlign = t.align;
   const x = t.align === "left" ? -m.width / 2 : t.align === "right" ? m.width / 2 : 0;
   let left = reveal >= 1 ? Infinity : Math.ceil(t.text.replace(/\n/g, "").length * reveal);
@@ -257,6 +278,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: VideoProject, 
 function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number, project: VideoProject, it: FrameItem, src: DrawSource, local: number, depth = 0) {
   const c = it.clip; if (it.alpha <= 0.001 && it.transition?.type !== "flash") return;
   let source: CanvasImageSource | null = null, sw = 0, sh = 0;
+  if (c.kind === "adjust") { drawAdjust(ctx, W, H, project, it); return; }
   if (c.kind !== "title") {
     if (c.kind === "sequence") {
       // La secuencia se compone aparte, con fondo transparente, y luego se trata como una imagen.
@@ -316,6 +338,24 @@ function drawItem(ctx: CanvasRenderingContext2D, W: number, H: number, k: number
   }
 }
 
+/** Capa de ajuste: toma lo que ya se dibujó debajo, le aplica color y LUT, y lo devuelve con su opacidad. */
+function drawAdjust(ctx: CanvasRenderingContext2D, W: number, H: number, project: VideoProject, it: FrameItem) {
+  const c = it.clip;
+  const adj = c.adjustments && !isNeutral(c.adjustments) ? c.adjustments : null;
+  const lut = c.lut && c.lut.amount > 0 ? project.luts?.[c.lut.id] : undefined;
+  if (!adj && !lut) return;
+  let source: CanvasImageSource = ctx.canvas;
+  if (adj) source = developed(source, W, H, adj, Math.max(W, H));
+  if (lut) source = graded(source, W, H, lut, c.lut!.amount, Math.max(W, H));
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = Math.max(0, Math.min(1, it.alpha));
+  // Dentro de una secuencia el fondo es transparente: la capa no pinta donde no había nada.
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.drawImage(source, 0, 0, W, H);
+  ctx.restore();
+}
+
 // ---------- Reproductor (vista previa) ----------
 
 export interface PlayerHost { project(): VideoProject; size(): { w: number; h: number; projW: number }; onTime(t: number): void; onState(playing: boolean): void }
@@ -329,7 +369,8 @@ export class Player {
   private ctx2d: CanvasRenderingContext2D | null = null;
   private audio: AudioContext | null = null;
   readonly pool = new MediaPool(() => this.audio, previewUrl);
-  private remap = new RemapAudio(() => this.audio);
+  private graph: MixGraph | null = null;
+  private remap = new RemapAudio(() => this.audio, (track) => this.mixer()?.input(this.host.project(), track) ?? null);
   time = 0; playing = false; rate = 1; direction: 1 | -1 = 1;
   /** Reproducir sin sonido (mientras se graba la voz, para que no se cuele en el micrófono). */
   muted = false;
@@ -344,6 +385,24 @@ export class Player {
     };
   }
 
+  /** Canales del mezclador, creados con el primer sonido. */
+  private mixer(): MixGraph | null {
+    if (!this.audio) return null;
+    return (this.graph ??= new MixGraph(this.audio, true));
+  }
+
+  /** Aplica al sonido que ya suena el volumen, balance, silencio y solo del proyecto. */
+  private syncMix() {
+    const p = this.host.project(); this.graph?.update(p, audioTracks(p));
+  }
+
+  /** Pico reciente (izquierda, derecha) de una pista o, sin id, de la salida general. Solo mientras se reproduce. */
+  level(trackId?: string): [number, number] {
+    if (!this.playing || this.direction !== 1 || !this.graph) return [0, 0];
+    const children = trackId ? audioTracks(this.host.project()).filter((t) => t.parent === trackId).map((t) => t.id) : [];
+    return this.graph.level(trackId, children);
+  }
+
   attach(canvas: HTMLCanvasElement | null) { this.canvas = canvas; this.ctx2d = canvas?.getContext("2d") ?? null; }
   duration() { return projectDuration(this.host.project()); }
 
@@ -351,7 +410,7 @@ export class Player {
   ghostRoto(id: string | null) { this.drawSrc.ghostRoto = id; this.refresh(); }
 
   /** Dibuja el estado actual sin mover el cabezal (p. ej. tras editar). */
-  refresh() { void this.seek(this.time); }
+  refresh() { this.syncMix(); void this.seek(this.time); }
 
   private draw(t: number) {
     const ctx = this.ctx2d; if (!ctx || !this.canvas) return;
@@ -448,13 +507,15 @@ export class Player {
 
   private syncForward(p: VideoProject, t: number) {
     const keep = new Set<string>(); const now = audibleAt(p, t);
-    const need = new Map<string, { clip: VClip; src: number; gain: number | null }>();
-    for (const it of flatItems(frameAt(p, t))) if (it.clip.kind === "media") need.set(it.clip.id, { clip: it.clip, src: it.sourceTime, gain: null });
-    for (const a of now) { const n = need.get(a.clip.id); if (n) n.gain = a.gain; else need.set(a.clip.id, { clip: a.clip, src: a.sourceTime, gain: a.gain }); }
+    const need = new Map<string, { clip: VClip; src: number; gain: number | null; track: VTrack }>();
+    this.syncMix();
+    for (const it of flatItems(frameAt(p, t))) if (it.clip.kind === "media") need.set(it.clip.id, { clip: it.clip, src: it.sourceTime, gain: null, track: it.track });
+    for (const a of now) { const n = need.get(a.clip.id); if (n) { n.gain = a.gain; n.track = a.track; } else need.set(a.clip.id, { clip: a.clip, src: a.sourceTime, gain: a.gain, track: a.track }); }
     for (const [id, n] of need) {
       keep.add(id);
       const e = this.pool.get(n.clip, p); if (!e) continue;
       const el = e.el;
+      const mix = this.mixer(); if (mix) this.pool.route(e, mix.input(p, n.track));
       if (clipRemapped(n.clip)) {
         // Al revés o con curva: el elemento no puede reproducirse así; se busca el cuadro (el sonido lo da RemapAudio).
         if (!el.paused) el.pause();
@@ -484,7 +545,7 @@ export class Player {
     this.draw(t);
   }
 
-  dispose() { this.remap.stopAll(); this.pause(); cancelAnimationFrame(this.raf); this.pool.dispose(); void this.audio?.close(); this.audio = null; }
+  dispose() { this.remap.stopAll(); this.pause(); cancelAnimationFrame(this.raf); this.pool.dispose(); void this.audio?.close(); this.audio = null; this.graph = null; }
 }
 
 export { clipEnd, loadImageFor };

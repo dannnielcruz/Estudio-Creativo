@@ -9,6 +9,7 @@ import { isRich } from "./textruns";
 import { hasFx } from "./layerfx";
 import { applyInks, inkFor } from "./inks";
 import { CROP_MARK, pdfText, pdfXmp } from "./pdfx";
+import { layerStrokeOutline } from "./width";
 import { groupOf, groupIsPlain } from "./groups";
 import { ellipsePath, rectPath, type Box } from "./path";
 import { colorAlpha, gradientGeometry, hasStopAlpha, isGradient, isMesh, meshQuads, paintFallbackColor } from "./vector";
@@ -91,7 +92,7 @@ function boundsOfSubs(subs: Subpath[]): Box {
   return x0 === Infinity ? { x: 0, y: 0, width: 1, height: 1 } : { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0) };
 }
 
-interface VectorItem { subs: Subpath[]; fill: Paint | null; stroke: Paint | null; strokeWidth: number; dash: number[]; cap: PathLayer["cap"]; join: PathLayer["join"]; miter: number; evenodd: boolean }
+interface VectorItem { subs: Subpath[]; fill: Paint | null; stroke: Paint | null; strokeWidth: number; dash: number[]; cap: PathLayer["cap"]; join: PathLayer["join"]; miter: number; evenodd: boolean; /** contorno del trazo de ancho variable: se rellena con el color del borde */ outline?: Subpath[] }
 
 /** Trazado equivalente de una capa vectorial (en coordenadas del documento), o null si no es vectorial pura. */
 export function vectorItem(l: Layer): VectorItem | null {
@@ -100,7 +101,11 @@ export function vectorItem(l: Layer): VectorItem | null {
   // Cónico o borde con paradas transparentes: el PDF no los dibuja como vector sin perder la transparencia.
   if ((l.kind === "path" || l.kind === "shape") && ((typeof l.fill === "object" && l.fill?.type === "conic" && hasStopAlpha(l.fill)) || hasStopAlpha(l.stroke))) return null;
   if (l.kind === "path" && l.brush) return null; // el pincel de arte se rasteriza
-  if (l.kind === "path") return { subs: l.subpaths.map((s) => ({ closed: s.closed, nodes: s.nodes.map((a) => ({ ...a, x: a.x + l.x, y: a.y + l.y })) })), fill: l.fill, stroke: l.stroke, strokeWidth: l.strokeWidth, dash: l.dash, cap: l.cap, join: l.join, miter: l.miterLimit, evenodd: l.fillRule === "evenodd" };
+  if (l.kind === "path") {
+    const move = (subs: Subpath[]) => subs.map((s) => ({ closed: s.closed, nodes: s.nodes.map((a) => ({ ...a, x: a.x + l.x, y: a.y + l.y })) }));
+    const variable = layerStrokeOutline(l);
+    return { subs: move(l.subpaths), fill: l.fill, stroke: l.stroke, strokeWidth: l.strokeWidth, dash: l.dash, cap: l.cap, join: l.join, miter: l.miterLimit, evenodd: l.fillRule === "evenodd" , ...(variable ? { outline: move(variable) } : {}) };
+  }
   if (l.kind === "shape") {
     const x = l.x + Math.min(0, l.width), y = l.y + Math.min(0, l.height), w = Math.abs(l.width), h = Math.abs(l.height);
     const base = { stroke: l.stroke, strokeWidth: l.strokeWidth, dash: [] as number[], join: "miter" as const, miter: 4, evenodd: false };
@@ -270,7 +275,7 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
     if (v && v.subs.length) {
       vectorLayers++;
       c += `q ${g ? `${g} gs ` : ""}\n`;
-      const hasStroke = !!v.stroke && v.strokeWidth > 0;
+      const hasStroke = !v.outline && !!v.stroke && v.strokeWidth > 0;
       if (isGradient(v.fill)) c += paintShading(v.fill, v.subs, v.evenodd);
       if (isMesh(v.fill)) c += paintMesh(v.fill, v.subs, v.evenodd);
       const solidFill = isGradient(v.fill) || isMesh(v.fill) ? null : v.fill;
@@ -283,6 +288,13 @@ export async function encodePdfVector(doc0: StudioDocument, o: PdfVectorOptions)
       if (solidFill && hasStroke) c += `${ops}${v.evenodd ? "B*" : "B"}\n`;
       else if (solidFill) c += `${ops}${v.evenodd ? "f*" : "f"}\n`;
       else if (hasStroke) c += `${ops}S\n`;
+      if (v.outline && v.stroke) {
+        if (isGradient(v.stroke)) c += paintShading(v.stroke, v.outline, false);
+        else {
+          if (isMesh(v.stroke)) notes.push(`El borde con malla de «${l.name}» sale con un color sólido.`);
+          c += `${paintOp(solid(v.stroke)!, false)}\n${pathOps(v.outline)}f\n`;
+        }
+      }
       c += "Q\n";
       continue;
     }

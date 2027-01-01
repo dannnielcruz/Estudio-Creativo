@@ -1,5 +1,7 @@
 import { saveToLibrary, useLibrary } from "../../elementLibrary";
 import { useBatch } from "../../components/BatchDialog";
+import { useMerge } from "../../components/MergeDialog";
+import { openDeepExport } from "../../components/DeepExportDialog";
 import { cloudAvailable } from "../../fileio";
 import { androidApp } from "../../platform";
 import { useApp } from "../../store";
@@ -25,7 +27,12 @@ import { useProposalDialog } from "../../components/ProposalDialog";
 import { useNewProject } from "../../components/newProject/store";
 import { usePsdExport } from "../../components/PsdDialog";
 import { openRecorder } from "../../video/recorder/recordStore";
+import { openScreenRecorder } from "../../screenrec/store";
+import { addAdjustment, useVideo } from "../../video/videoStore";
 import { useVersions } from "../../versions/HistoryDialog";
+import { useReview } from "../../review/reviewStore";
+import { useProjects, useProjectInfo } from "../../projects/projectsStore";
+import { cachedCatalog } from "../../projects/catalog";
 
 const app = () => useApp.getState();
 
@@ -68,15 +75,25 @@ defineCommands([
   { id: "archivo.guardar-como", title: "Guardar como…", hint: "Guarda una copia con otro nombre o lugar", group: "Archivo", needsDoc: true, keywords: "save as copia duplicar archivo", run: () => void fileActions.saveAs() },
   { id: "archivo.importar-fuente", title: "Importar fuente…", hint: "Añade un archivo .ttf, .otf o .ttc", group: "Archivo", keywords: "tipografia tipo de letra font instalar ttf otf cargar", run: () => void importFonts() },
   { id: "archivo.inter-de-la-app", title: "Pasar el proyecto a la Inter de la app", hint: "Para que el texto se vea igual en todos los equipos", group: "Archivo", keywords: "tipografia tipo de letra font inter unificar", run: () => projectToAppInter() },
+  { id: "video.grabar-pantalla", title: "Grabar pantalla", hint: "Para tutoriales y demos, con micrófono", group: "Espacio", icon: "play", needsDoc: true, keywords: "grabar pantalla screencast screen recording tutorial demo capturar video de la pantalla record", run: () => void openScreenRecorder() },
+  { id: "video.mezclador", title: "Mezclador de audio", hint: "Volumen, balance, silenciar, solo y medidores por pista", group: "Espacio", icon: "sliders", space: "video", keywords: "mezclador mixer audio volumen de pista balance solo silenciar medidor vumetro master general decibelios", run: () => { goSpace("video"); useVideo.setState({ mixerOpen: true }); } },
+  { id: "video.capa-ajuste", title: "Capa de ajuste en Video", hint: "Un mismo color para varios clips a la vez", group: "Espacio", icon: "palette", space: "video", keywords: "capa de ajuste adjustment layer color varios clips a la vez correccion lut grupo", run: () => { goSpace("video"); addAdjustment(); } },
   { id: "video.grabar-voz", title: "Grabar voz", hint: "Con el micrófono, sobre el video", group: "Espacio", icon: "mic", space: "video", keywords: "grabar narracion voz en off voice over microfono audio locucion record", run: () => { goSpace("video"); openRecorder(); } },
   { id: "archivo.versiones", title: "Historial de versiones…", hint: "Volver a como estaba el proyecto antes", group: "Archivo", needsDoc: true, icon: "history", keywords: "versiones anteriores restaurar recuperar ayer copia de seguridad respaldo volver atras historial", run: () => useVersions.getState().show(true) },
+  { id: "comentarios.ver", title: "Comentarios y visto bueno", hint: "Comentar, responder, resolver y aprobar dentro del proyecto", group: "Archivo", needsDoc: true, icon: "comment", keywords: "comentario comment nota anotar revisar revision feedback aprobar aprobacion approval visto bueno cliente frame.io", run: () => useReview.getState().show(true) },
+  { id: "proyectos.ver", title: "Proyectos y clientes…", hint: "Buscar por cliente, carpeta o etiqueta", group: "Archivo", icon: "folders", keywords: "carpetas organizar etiquetas tags clientes biblioteca de proyectos buscar proyecto finder", run: () => useProjects.getState().show(true) },
+  { id: "proyectos.organizar", title: "Cliente, carpeta y etiquetas…", hint: "Organizar este proyecto", group: "Archivo", needsDoc: true, icon: "folders", keywords: "organizar clasificar etiquetar tag cliente carpeta", run: () => useProjectInfo.getState().show(app().doc?.id ?? null) },
   { id: "archivo.ajustes", title: "Ajustes del proyecto…", hint: "Lienzo, ppp, fondo, color, fps y audio", group: "Archivo", needsDoc: true, keywords: "configuracion documento propiedades ppp dpi unidades sangrado fondo del proyecto", run: () => useProjectSettings.getState().set(true) },
   { id: "archivo.nube-abrir", when: cloudAvailable, title: "Abrir desde la nube…", hint: androidApp() ? "Google Drive" : "Drive, OneDrive, Dropbox, iCloud", group: "Archivo", keywords: "cloud google drive onedrive dropbox icloud remoto cuenta", run: () => useFile.getState().setDialog("open") },
   { id: "archivo.nube-guardar", when: cloudAvailable, title: "Guardar en la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud subir sincronizar", run: () => useFile.getState().setDialog("save") },
   { id: "archivo.nube-importar", when: cloudAvailable, title: "Importar desde la nube…", group: "Archivo", needsDoc: true, keywords: "cloud google drive onedrive dropbox icloud traer imagen", run: () => useFile.getState().setDialog("import") },
+  { id: "archivo.elementos", title: "Elementos listos para usar", hint: "Insignias, flechas, etiquetas, marcos y maquetas con tu marca", group: "Archivo", keywords: "elementos stickers formas flechas insignias sellos botones globos marcos adornos maquetas mockup clipart recursos canva", run: () => useLibrary.getState().show(true, "listos") },
   { id: "archivo.biblioteca", title: "Biblioteca de elementos…", hint: "Logos y adornos guardados para cualquier proyecto", group: "Archivo", keywords: "library biblioteca compartida entre proyectos recursos logos stickers elementos reutilizar guardados", run: () => useLibrary.getState().show(true) },
   { id: "capa.guardar-biblioteca", title: "Guardar capas en la biblioteca", hint: "Para usarlas en otros proyectos", group: "Capa", needsDoc: true, keywords: "library biblioteca guardar elemento reutilizar otro proyecto logo recurso", run: () => void saveToLibrary() },
-  { id: "exportar.lote", title: "Convertir fotos por lotes…", hint: "Redimensiona y cambia de formato varias a la vez", group: "Archivo", keywords: "batch lote varias fotos a la vez convertir redimensionar reducir peso jpg png webp carpeta masivo", run: () => useBatch.getState().show(true) },
+  { id: "foto.hdr", title: "Unir en HDR…", hint: "Funde varias exposiciones de la misma escena", group: "Archivo", keywords: "hdr alto rango dinamico exposiciones bracketing horquillado fusionar contraluz merge", run: () => useMerge.getState().show("hdr") },
+  { id: "foto.panorama", title: "Crear panorama…", hint: "Une varias fotos en una panorámica", group: "Archivo", keywords: "panorama panoramica unir coser fotos 360 gran angular stitch photomerge", run: () => useMerge.getState().show("pano") },
+  { id: "foto.exportar-16", title: "Exportar en 16 bits (TIFF o PNG)…", hint: "Foto RAW, HDR o panorama a máxima calidad y tamaño completo", group: "Archivo", keywords: "16 bits tiff png maxima calidad raw imprenta exportar tamaño completo", run: openDeepExport },
+  { id: "exportar.lote", title: "Exportar fotos por lotes…", hint: "Marca de agua, datos de cámara, tamaño, formato y nombre", group: "Archivo", keywords: "batch lote varias fotos a la vez convertir redimensionar reducir peso jpg png webp carpeta masivo marca de agua watermark exif metadatos camara ubicacion gps renombrar", run: () => useBatch.getState().show(true) },
   { id: "exportar.png", title: "Exportar como PNG", hint: "Con transparencia", group: "Archivo", needsDoc: true, keywords: "export descargar imagen transparente sacar imagen final", run: () => appActions().exportAs("png") },
   { id: "exportar.jpg", title: "Exportar como JPG", hint: "Más ligero", group: "Archivo", needsDoc: true, keywords: "export jpeg descargar foto comprimir peso ligero web", run: () => appActions().exportAs("jpg") },
   { id: "exportar.web", title: "Exportar para web (WebP, AVIF, calidad y escala)", hint: "WebP, AVIF, JPG o PNG", group: "Archivo", needsDoc: true, keywords: "export webp avif web calidad escala tamano comprimir optimizar peso", run: () => usePhotoDialog.getState().open("exportWeb") },
@@ -98,6 +115,11 @@ defineCommands([
 // Proyectos recientes y capas del proyecto abierto: cambian en cada búsqueda.
 defineProvider(() => app().recents.slice(0, 12).map<Command>((r) => ({
   id: `reciente.${r.id}`, title: `Abrir «${r.name}»`, hint: `${r.width}×${r.height} px`, group: "Proyecto", keywords: "reciente proyecto abrir continuar", run: () => void app().openRecent(r.id),
+})));
+// Proyectos organizados: se buscan por cliente, carpeta o etiqueta.
+defineProvider(() => cachedCatalog().filter((e) => e.info?.client || e.info?.folder || e.info?.tags?.length).map<Command>((e) => ({
+  id: `proyecto.${e.id}`, title: `Abrir «${e.name}»`, hint: [e.info?.client, e.info?.folder].filter(Boolean).join(" · "), group: "Proyecto",
+  keywords: ["proyecto cliente", e.info?.client, e.info?.folder, ...(e.info?.tags ?? [])].filter(Boolean).join(" "), run: () => void app().openRecent(e.id),
 })));
 defineProvider(() => {
   const s = app(); if (s.screen !== "editor" || !s.doc) return [];

@@ -238,5 +238,5 @@ function Preview({ file, settings }: { file: File; settings: BatchSettings }) {
     });
     return () => { live = false; };
   }, [source, settings.mark, settings.ext]);
-  return <canvas ref={ref} data-testid="batch-preview" aria-label="Vista previa de la primera foto" style={{ maxWidth: "100%", maxHeight: 220, objectFit: "contain", alignSelf: "center", borderRadius: 6 }} />;
+  return <canvas ref={ref} data-testid="batch-preview" aria-label="Vista previa de la primera foto" style={{ maxWidth: "100%", maxHeight: 220, objectFit: "contain", alignSelf: "center", borderRadius: "var(--r-thumb)" }} />;
 }

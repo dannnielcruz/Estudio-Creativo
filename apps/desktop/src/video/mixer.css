@@ -14,7 +14,7 @@
 .mix-toggles .btn { flex: 1; justify-content: center; }
 .mix-meter { flex: none; display: flex; gap: 2px; width: 16px; min-height: 90px; padding-top: 3px; border-top: 3px solid transparent; }
 .mix-meter.clipping { border-top-color: #e5484d; }
-.mix-meter span { position: relative; flex: 1; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+.mix-meter span { position: relative; flex: 1; background: var(--surface3); border-radius: var(--r-pill); overflow: hidden; }
 .mix-meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent-strong); }
 .mix-hint { align-self: center; max-width: 180px; }
 /* Con poca altura (tablet acostada, interfaz grande) volumen y balance van lado a lado y silenciar/solo quedan a la vista. */

@@ -16,6 +16,8 @@ export function deepJob<T>(op: DeepOp, job: DeepJobs[DeepOp], transfer: Transfer
       if (!w) return;
       if ("progress" in data) return w.progress?.(data.progress);
       waiting.delete(data.id);
+      // Sin nada pendiente se cierra: así su memoria se devuelve ya, no cuando el navegador quiera.
+      if (!waiting.size) { worker?.terminate(); worker = null; }
       if ("error" in data) w.fail(new Error(data.error)); else w.ok(data.done);
     };
     worker.onerror = () => {
@@ -57,8 +59,24 @@ export function registerDeep(asset: Asset) { if (isDeepSource(asset.src)) source
 export const hasDeep = (assetId: string | null) => !!assetId && sources.has(assetId);
 
 export function putDeep(assetId: string, deep: Deep) {
+  lent.delete(assetId);
   cache.delete(assetId); cache.set(assetId, deep);
-  while (cache.size > 2) cache.delete(cache.keys().next().value!);
+  // Dos fotos como mucho, y una sola si son grandes.
+  while (cache.size > 2 || (cache.size > 1 && [...cache.values()].reduce((s, d) => s + d.width * d.height, 0) > 30e6)) cache.delete(cache.keys().next().value!);
+}
+
+const lent = new Set<string>();
+/**
+ * Saca la foto de la memoria para dársela al proceso aparte sin copiarla. Mientras tanto no se vuelve a leer;
+ * al terminar hay que devolverla con `returnDeep`.
+ */
+export function lendDeep(assetId: string): Deep | undefined {
+  const d = cache.get(assetId);
+  if (d) { cache.delete(assetId); lent.add(assetId); }
+  return d;
+}
+export function returnDeep(assetId: string, deep?: Deep) {
+  if (deep) putDeep(assetId, deep); else lent.delete(assetId);
 }
 
 function load(assetId: string): Promise<Deep | undefined> {
@@ -80,6 +98,6 @@ export function deepFor(assetId: string | null): Deep | undefined {
   if (!assetId || !sources.has(assetId)) return undefined;
   const hit = cache.get(assetId);
   if (hit) { putDeep(assetId, hit); return hit; }
-  if (!failed.has(assetId)) void load(assetId);
+  if (!failed.has(assetId) && !lent.has(assetId)) void load(assetId);
   return undefined;
 }

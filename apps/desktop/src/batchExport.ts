@@ -90,7 +90,9 @@ export async function openSource(file: File, wantExif: boolean): Promise<Source 
   if (isRawFile(file)) {
     const { decodeRaw, DEFAULT_RAW } = await import("./rawImport");
     const r = await decodeRaw(file, { ...DEFAULT_RAW, deep: false }).catch(() => null);
-    return r && { image: r.canvas!, exif: exif ?? (wantExif ? exifFromShot(r.info) : null), close: () => { r.canvas!.width = 0; } };
+    if (!r) return r;
+    const image = r.canvas();
+    return { image, exif: exif ?? (wantExif ? exifFromShot(r.info) : null), close: () => { image.width = 0; } };
   }
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
   return bmp && { image: bmp, exif, close: () => bmp.close() };

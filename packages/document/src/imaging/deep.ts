@@ -2,7 +2,7 @@
  * Fotos de 16 bits por canal (RAW, HDR y panoramas): se guardan como PNG de 16 bits dentro del proyecto (las
  * versiones anteriores de la app lo abren igual, a 8 bits) y se revelan sin pasar por 8 bits.
  */
-import { unzlibSync, zlibSync } from "fflate";
+import { Unzlib, Zlib } from "fflate";
 import type { Adjustments } from "../types";
 import { applyColorOps, developPixel, hasLens, isNeutral, lensSource, prepareDevelop } from "../develop";
 import { hasLocalEffect, localMask, type LocalAdjust } from "../localadj";
@@ -21,23 +21,40 @@ const chunk = (type: string, body: Uint8Array) => {
   return out;
 };
 
-export function encodePng16(d: Deep): Uint8Array {
-  const { width: w, height: h, data } = d, row = w * 6;
-  const raw = new Uint8Array((row + 1) * h), line = new Uint8Array(row);
-  for (let y = 0; y < h; y++) {
-    for (let i = 0, j = y * w * 3; i < row; i += 2, j++) { line[i] = data[j] >> 8; line[i + 1] = data[j] & 255; }
-    const at = y * (row + 1);
-    raw[at] = 1; // filtro «izquierda»: barato y comprime bien las fotos
-    for (let i = 0; i < row; i++) raw[at + 1 + i] = line[i] - (i >= 6 ? line[i - 6] : 0);
-  }
-  const head = new Uint8Array(13), v = new DataView(head.buffer);
-  v.setUint32(0, w); v.setUint32(4, h); head[8] = 16; head[9] = 2;
-  const parts = [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), chunk("IHDR", head), chunk("IDAT", zlibSync(raw, { level: 1 })), chunk("IEND", new Uint8Array())];
+/** Une trozos en un solo bloque (solo cuando hace falta: duplica la memoria de lo que une). */
+function join(parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
+
+/**
+ * El PNG en trozos, comprimido por franjas: nunca hay en memoria una segunda copia de la foto sin comprimir
+ * ni una del archivo entero. Los trozos sirven tal cual para un `Blob`.
+ */
+export function encodePng16Parts(d: Deep): Uint8Array[] {
+  const { width: w, height: h, data } = d, row = w * 6, band = Math.max(1, Math.floor(1_000_000 / (row + 1)));
+  const head = new Uint8Array(13), v = new DataView(head.buffer);
+  v.setUint32(0, w); v.setUint32(4, h); head[8] = 16; head[9] = 2;
+  const parts = [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), chunk("IHDR", head)];
+  const zip = new Zlib({ level: 1 });
+  zip.ondata = (packed) => { if (packed.length) parts.push(chunk("IDAT", packed)); };
+  const line = new Uint8Array(row);
+  for (let y0 = 0; y0 < h; y0 += band) {
+    const rows = Math.min(band, h - y0), raw = new Uint8Array((row + 1) * rows);
+    for (let y = 0; y < rows; y++) {
+      for (let i = 0, j = (y0 + y) * w * 3; i < row; i += 2, j++) { line[i] = data[j] >> 8; line[i + 1] = data[j] & 255; }
+      const at = y * (row + 1);
+      raw[at] = 1; // filtro «izquierda»: barato y comprime bien las fotos
+      for (let i = 0; i < row; i++) raw[at + 1 + i] = line[i] - (i >= 6 ? line[i - 6] : 0);
+    }
+    zip.push(raw, y0 + rows >= h);
+  }
+  parts.push(chunk("IEND", new Uint8Array()));
+  return parts;
+}
+export const encodePng16 = (d: Deep): Uint8Array => join(encodePng16Parts(d));
 
 /** ¿Es un PNG de 16 bits RGB? Basta con su cabecera (los primeros 26 bytes). */
 export const isPng16 = (b: Uint8Array) => b.length > 25 && b[0] === 0x89 && b[1] === 0x50 && b[24] === 16 && b[25] === 2;
@@ -47,47 +64,51 @@ export function decodePng16(b: Uint8Array): Deep {
   if (!isPng16(b) || b[28] !== 0) throw new Error("No es una imagen de 16 bits compatible.");
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const w = v.getUint32(16), h = v.getUint32(20), row = w * 6;
-  const idat: Uint8Array[] = [];
+  const out = newDeep(w, h);
+  let prev = new Uint8Array(row), line = new Uint8Array(row), y = 0, filled = 0, filter = -1;
+  // Se descomprime por trozos y cada renglón se convierte en cuanto está completo.
+  const take = (raw: Uint8Array) => {
+    for (let at = 0; at < raw.length && y < h; ) {
+      if (filter < 0) { filter = raw[at++]; continue; }
+      const n = Math.min(row - filled, raw.length - at);
+      line.set(raw.subarray(at, at + n), filled);
+      at += n; filled += n;
+      if (filled < row) continue;
+      if (filter) for (let i = 0; i < row; i++) {
+        const left = i >= 6 ? line[i - 6] : 0, up = prev[i];
+        let p = 0;
+        if (filter === 1) p = left;
+        else if (filter === 2) p = up;
+        else if (filter === 3) p = (left + up) >> 1;
+        else if (filter === 4) {
+          const c = i >= 6 ? prev[i - 6] : 0, q = left + up - c, a = Math.abs(q - left), bb = Math.abs(q - up), cc = Math.abs(q - c);
+          p = a <= bb && a <= cc ? left : bb <= cc ? up : c;
+        }
+        line[i] += p;
+      }
+      for (let i = 0, j = y * w * 3; i < row; i += 2, j++) out.data[j] = (line[i] << 8) | line[i + 1];
+      [prev, line] = [line, prev];
+      y++; filled = 0; filter = -1;
+    }
+  };
+  const unzip = new Unzlib(take);
   for (let at = 8; at + 12 <= b.length; ) {
     const len = v.getUint32(at), type = String.fromCharCode(...b.subarray(at + 4, at + 8));
-    if (type === "IDAT") idat.push(b.subarray(at + 8, at + 8 + len));
+    // En trozos pequeños para que lo descomprimido no se acumule.
+    if (type === "IDAT") for (let k = 0; k < len; k += 65536) unzip.push(b.subarray(at + 8 + k, at + 8 + Math.min(len, k + 65536)));
     if (type === "IEND") break;
     at += 12 + len;
   }
-  let packed = idat[0];
-  if (idat.length > 1) {
-    packed = new Uint8Array(idat.reduce((s, p) => s + p.length, 0));
-    let at = 0;
-    for (const p of idat) { packed.set(p, at); at += p.length; }
-  }
-  const raw = unzlibSync(packed, { out: new Uint8Array((row + 1) * h) });
-  const out = newDeep(w, h);
-  let prev = new Uint8Array(row), line = new Uint8Array(row);
-  for (let y = 0; y < h; y++) {
-    const at = y * (row + 1), filter = raw[at];
-    for (let i = 0; i < row; i++) {
-      const left = i >= 6 ? line[i - 6] : 0, up = prev[i];
-      let p = 0;
-      if (filter === 1) p = left;
-      else if (filter === 2) p = up;
-      else if (filter === 3) p = (left + up) >> 1;
-      else if (filter === 4) {
-        const c = i >= 6 ? prev[i - 6] : 0, q = left + up - c, a = Math.abs(q - left), bb = Math.abs(q - up), cc = Math.abs(q - c);
-        p = a <= bb && a <= cc ? left : bb <= cc ? up : c;
-      }
-      line[i] = raw[at + 1 + i] + p;
-    }
-    for (let i = 0, j = y * w * 3; i < row; i += 2, j++) out.data[j] = (line[i] << 8) | line[i + 1];
-    [prev, line] = [line, prev];
-  }
+  unzip.push(new Uint8Array(0), true);
+  if (y < h) throw new Error("La imagen de 16 bits está incompleta.");
   return out;
 }
 
 /** TIFF RGB de 16 bits sin compresión: lo abre cualquier programa de foto o imprenta. */
-export function encodeTiff16(d: Deep): Uint8Array {
+export function encodeTiff16Parts(d: Deep): Uint8Array[] {
   const bytes = d.data.length * 2, entries = 12;
   const bitsAt = 8 + 2 + entries * 12 + 4, resAt = bitsAt + 6, dataAt = resAt + 16;
-  const out = new Uint8Array(dataAt + bytes), v = new DataView(out.buffer);
+  const out = new Uint8Array(dataAt), v = new DataView(out.buffer);
   out.set([0x49, 0x49, 42, 0]); v.setUint32(4, 8, true); v.setUint16(8, entries, true);
   const tags: [number, number, number, number][] = [
     [256, 4, 1, d.width], [257, 4, 1, d.height], [258, 3, 3, bitsAt], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, dataAt],
@@ -100,9 +121,10 @@ export function encodeTiff16(d: Deep): Uint8Array {
   });
   for (let i = 0; i < 3; i++) v.setUint16(bitsAt + i * 2, 16, true);
   for (const at of [resAt, resAt + 8]) { v.setUint32(at, 300, true); v.setUint32(at + 4, 1, true); }
-  for (let i = 0; i < d.data.length; i++) v.setUint16(dataAt + i * 2, d.data[i], true);
-  return out;
+  // Los píxeles van tal como están en memoria (todos los equipos de la app guardan el byte bajo primero).
+  return [out, new Uint8Array(d.data.buffer, d.data.byteOffset, bytes)];
 }
+export const encodeTiff16 = (d: Deep): Uint8Array => join(encodeTiff16Parts(d));
 
 /** Reduce por promedio de bloques hasta que el lado mayor no pase de `max`. */
 export function downscaleDeep(d: Deep, max: number): Deep {
@@ -232,7 +254,7 @@ function developPass(src: Deep, adj: Adjustments, progress: (f: number) => void)
 export function developDeep(src: Deep, adj: Adjustments | undefined, local?: LocalAdjust[], progress: (f: number) => void = () => {}): Deep {
   const passes = hasLocalEffect(local) ? local!.filter((l) => l.enabled && !isNeutral(l.adj) && !(l.kind === "brush" && !l.strokes.length)) : [];
   const total = passes.length + 1;
-  let out = !adj || isNeutral(adj) ? { ...src, data: src.data.slice() } : developPass(src, adj, (f) => progress(f / total));
+  let out = !adj || isNeutral(adj) ? (passes.length ? { ...src, data: src.data.slice() } : src) : developPass(src, adj, (f) => progress(f / total));
   passes.forEach((l, n) => {
     const dev = developPass(out, l.adj, (f) => progress((n + 1 + f) / total));
     const mask = localMask(l, out.width, out.height);

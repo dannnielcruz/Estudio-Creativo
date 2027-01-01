@@ -2,7 +2,8 @@ import { useState } from "react";
 import { create } from "zustand";
 import { normalizeAdjustments, safeName, type RasterLayer, type StudioDocument } from "@estudio/document";
 import { withTask } from "../busy";
-import { deepJob, hasDeep, pngBytes, registerDeep } from "../deepStore";
+import { deepJob, hasDeep, lendDeep, pngBytes, registerDeep, returnDeep } from "../deepStore";
+import type { Exported } from "../deep.worker";
 import { saveFile } from "../platform";
 import { useApp } from "../store";
 import { Shell } from "./WarpDialogs";
@@ -24,13 +25,19 @@ export function openDeepExport() {
 
 /** La foto de 16 bits revelada, a la resolución del original. */
 async function renderDeep(doc: StudioDocument, l: RasterLayer, format: "tiff" | "png", progress?: (f: number) => void): Promise<Blob> {
-  const png = await pngBytes(doc.assets[l.assetId!].src);
-  const out = await deepJob<Uint8Array>("export", {
-    png, format, docWidth: doc.width, docHeight: doc.height,
-    adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
-    framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
-  }, [png.buffer], progress);
-  return new Blob([out as BlobPart], { type: format === "tiff" ? "image/tiff" : "image/png" });
+  const id = l.assetId!;
+  // Si la foto ya está en memoria se presta; si no, el proceso la lee del PNG.
+  const deep = lendDeep(id), png = deep ? undefined : await pngBytes(doc.assets[id].src);
+  let out: Exported;
+  try {
+    out = await deepJob<Exported>("export", {
+      deep, png, format, docWidth: doc.width, docHeight: doc.height,
+      adjustments: l.adjustments && normalizeAdjustments(l.adjustments), local: l.local,
+      framing: { x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation },
+    }, [(deep ? deep.data : png!).buffer], progress);
+  } catch (e) { returnDeep(id); throw e; }
+  returnDeep(id, out.deep);
+  return new Blob(out.parts as BlobPart[], { type: format === "tiff" ? "image/tiff" : "image/png" });
 }
 
 /** Lo mismo que «Exportar en 16 bits», en TIFF, para un agente. */

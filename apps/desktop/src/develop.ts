@@ -240,7 +240,8 @@ function halfTable(): Uint16Array {
 }
 
 const deepTextures = new WeakMap<Deep, Map<number, { tex: WebGLTexture; w: number; h: number }>>();
-let lastDeep: { tex: WebGLTexture; deep: Deep; size: number }[] = [];
+/** Se recuerda el mapa de texturas y no la foto, para no retenerla en memoria. */
+let lastDeep: { tex: WebGLTexture; sizes: Map<number, unknown>; size: number }[] = [];
 /** Sube la foto de 16 bits a la GPU reducida a `size`; null si el equipo no admite texturas de media precisión. */
 function deepTexture(g: Gpu, deep: Deep, size: number) {
   const { gl } = g;
@@ -262,8 +263,8 @@ function deepTexture(g: Gpu, deep: Deep, size: number) {
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(e.tex); return null; }
   sizes.set(size, e);
-  lastDeep.push({ tex: e.tex, deep, size });
-  while (lastDeep.length > 3) { const old = lastDeep.shift()!; gl.deleteTexture(old.tex); deepTextures.get(old.deep)?.delete(old.size); }
+  lastDeep.push({ tex: e.tex, sizes, size });
+  while (lastDeep.length > 3) { const old = lastDeep.shift()!; gl.deleteTexture(old.tex); old.sizes.delete(old.size); }
   return e;
 }
 

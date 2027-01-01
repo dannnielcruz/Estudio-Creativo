@@ -331,7 +331,7 @@ export function reactProject(ui: UiData, o: ReactOptions = {}): ReactProject {
 
   // ----- tipografías -----
   const families_ = new Set<string>();
-  const useFont = (css: string) => { families_.add(css); };
+  const addFamily = (css: string) => { families_.add(css); };
   const textStyleClass = new Map<string, string>(); { const t = new Set<string>(); for (const s of Object.values(ui.styles.texts)) textStyleClass.set(s.id, unique(`texto-${slug(s.name)}`, t, "-")); }
 
   // ----- rutas de pantallas -----
@@ -390,7 +390,7 @@ export function reactProject(ui: UiData, o: ReactOptions = {}): ReactProject {
       const from = Math.max(at, r.start), to = Math.min(text.length, r.end);
       if (to <= from) continue;
       const props = runProps(n, r);
-      if (r.fontFamily) useFont(r.fontFamily);
+      if (r.fontFamily) addFamily(r.fontFamily);
       if (from > at) out += `{${q(text.slice(at, from))}}`;
       out += props.length ? `<span style={${runStyle(props)}}>{${q(text.slice(from, to))}}</span>` : `{${q(text.slice(from, to))}}`;
       at = to;
@@ -448,7 +448,7 @@ export function reactProject(ui: UiData, o: ReactOptions = {}): ReactProject {
     if (isRoot && !scope.screen) attrs += " {...eventos}";
     let out: string;
     if (n.type === "text") {
-      useFont(n.fontFamily);
+      addFamily(n.fontFamily);
       const prop = mem?.text.get(rel);
       const own = n.runs?.length ? richText(n) : `{${q(n.text ?? "")}}`;
       const content = !prop ? own : n.runs?.length ? `{${prop} === undefined ? <>${own}</> : ${prop}}` : `{${prop} ?? ${q(n.text ?? "")}}`;
@@ -689,7 +689,7 @@ ${body}
   const faces: string[] = [];
   let inter = false;
   const fontTaken = new Set<string>();
-  for (const s of Object.values(ui.styles.texts)) useFont(s.fontFamily);
+  for (const s of Object.values(ui.styles.texts)) addFamily(s.fontFamily);
   for (const css of families_) {
     if (css === APP_INTER) { inter = true; continue; }
     const family = css.split(",")[0].replace(/['"]/g, "").trim();

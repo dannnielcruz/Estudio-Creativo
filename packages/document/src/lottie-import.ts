@@ -487,6 +487,7 @@ export function importLottie(data: unknown, opts: LottieImportOptions = {}): Lot
         const style = str(font?.fStyle);
         const size = clamp(num(s.s, 40), 1, 2000);
         const align = s.j === 1 ? "right" : s.j === 2 ? "center" : "left";
+        // eslint-disable-next-line no-control-regex -- Lottie separa los renglones con U+0003
         const text = (typeof s.t === "string" ? s.t : "").slice(0, 5000).replace(/\r\n?|\u0003/g, "\n");
         const l: TextLayer = {
           ...base, id: uid("layer"), kind: "text", name, text, fontFamily: family, fontSize: size, bold: /bold|black|heavy/i.test(style), italic: /italic|oblique/i.test(style),

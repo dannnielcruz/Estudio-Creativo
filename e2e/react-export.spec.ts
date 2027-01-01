@@ -30,7 +30,7 @@ function build(zip: string) {
     try {
       execFileSync(process.execPath, args, { cwd: dir, stdio: "pipe" });
     } catch (e: any) {
-      throw new Error(`${args[0]}\n${e.stdout}\n${e.stderr}`);
+      throw new Error(`${args[0]}\n${e.stdout}\n${e.stderr}`, { cause: e });
     }
   };
   run([join(dir, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", "."]);
